@@ -8656,6 +8656,42 @@ abstract class AppLocalizations {
   /// **'Ask Every Time'**
   String get deviceAccessAsk;
 
+  /// No description provided for @deviceConnectionNotices.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection Notices'**
+  String get deviceConnectionNotices;
+
+  /// No description provided for @deviceConnectionNoticesOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Whoever\'s at the computer gets a notification when someone connects and leaves.'**
+  String get deviceConnectionNoticesOn;
+
+  /// No description provided for @deviceConnectionNoticesOff.
+  ///
+  /// In en, this message translates to:
+  /// **'No notification. Its tray icon still shows who\'s connected.'**
+  String get deviceConnectionNoticesOff;
+
+  /// No description provided for @deviceConnectionNoticesOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'It can be changed when it\'s online.'**
+  String get deviceConnectionNoticesOffline;
+
+  /// No description provided for @evConnectionNoticesOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned on connection notices on {pc}'**
+  String evConnectionNoticesOn(String who, String pc);
+
+  /// No description provided for @evConnectionNoticesOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned off connection notices on {pc}'**
+  String evConnectionNoticesOff(String who, String pc);
+
   /// No description provided for @deviceNotes.
   ///
   /// In en, this message translates to:

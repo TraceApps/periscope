@@ -139,6 +139,8 @@ export function describe(e) {
       return { icon: 'bolt', text: `${who} woke ${d.host}${wakeExtra(d)}` };
     case 'host_power':
       return { icon: 'power', text: `${who} ${{ sleep: 'put', restart: 'restarted', shutdown: 'shut down' }[d.action] ?? 'powered'} ${d.host}${d.action === 'sleep' ? ' to sleep' : ''}`, warn: true };
+    case 'connection_notices':
+      return { icon: 'bell', text: `${who} turned ${d.on ? 'on' : 'off'} connection notices on ${pc}` };
     case 'diagnostics_on':
       return { icon: 'chart', text: `${who} turned on detailed logging on ${pc}, ${d.keep ? 'until turned off' : 'for an hour'}` };
     case 'diagnostics_off':

@@ -19,6 +19,11 @@ void main() {
         'Installing controller support on WIN-DESKTOP failed: the administrator approval at the computer was declined');
   });
 
+  test('connection notice events read the same as the web console', () {
+    expect(line('connection_notices', {'on': true}), 'Jay turned on connection notices on WIN-DESKTOP');
+    expect(line('connection_notices', {'on': false}), 'Jay turned off connection notices on WIN-DESKTOP');
+  });
+
   test('virtual display driver events read the same as the web console', () {
     expect(line('display_support', {'action': 'install'}), 'Jay asked WIN-DESKTOP to install its virtual display');
     expect(line('display_support', {'action': 'update'}), 'Jay asked WIN-DESKTOP to update its virtual display');

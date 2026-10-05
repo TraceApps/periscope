@@ -28,21 +28,17 @@ impl ksni::Tray for Tray {
     }
 
     fn icon_name(&self) -> String {
-        if self.status.viewer.is_some() {
-            "periscope-agent-active".into()
-        } else {
-            "periscope-agent".into()
-        }
+        icon_for(self.status.tray_state()).into()
     }
 
     // Also as pixels, for panels that don't find the named icon (or were
     // started before it was put in place): teal, which reads on dark and
     // light panels alike, as the named one does after Plasma recolors it.
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-        let active = self.status.viewer.is_some();
+        let name = icon_for(self.status.tray_state());
         PIXMAPS
             .iter()
-            .filter(|(is_active, ..)| *is_active == active)
+            .filter(|(icon, ..)| *icon == name)
             .map(|(_, size, data)| ksni::Icon {
                 width: *size,
                 height: *size,
@@ -61,10 +57,11 @@ impl ksni::Tray for Tray {
     }
 
     fn status(&self) -> ksni::Status {
-        if self.status.viewer.is_some() {
-            ksni::Status::Active
-        } else {
-            ksni::Status::Passive
+        use crate::settings::TrayState;
+        match self.status.tray_state() {
+            TrayState::Asking => ksni::Status::NeedsAttention,
+            TrayState::Recording | TrayState::Connected => ksni::Status::Active,
+            TrayState::Offline | TrayState::Idle => ksni::Status::Passive,
         }
     }
 
@@ -160,10 +157,19 @@ impl ksni::Tray for Tray {
 
 impl Tray {
     fn line(&self) -> String {
-        match &self.status.viewer {
-            Some(name) => format!("{name} is connected"),
-            None => "Nobody is connected".into(),
-        }
+        self.status.tray_line()
+    }
+}
+
+/// The icon for how things are (see Status::tray_state), by name.
+fn icon_for(state: crate::settings::TrayState) -> &'static str {
+    use crate::settings::TrayState;
+    match state {
+        TrayState::Idle => "periscope-agent",
+        TrayState::Connected => "periscope-agent-active",
+        TrayState::Recording => "periscope-agent-recording",
+        TrayState::Asking => "periscope-agent-asking",
+        TrayState::Offline => "periscope-agent-offline",
     }
 }
 
@@ -174,22 +180,35 @@ pub(crate) fn open(url: &str) {
 
 /// The tray's icons, drawn in the panel's own color where Plasma recolors
 /// the ColorScheme-Text class, and teal where it doesn't (a dark default
-/// was invisible on a dark panel), with a green dot while someone's
-/// watching.
-const ICONS: [(&str, &str); 2] = [
+/// was invisible on a dark panel), with a dot for what's going on: green
+/// while someone's watching, red while they're recording, amber while
+/// someone's asking to connect; faded with no way to the server.
+const ICONS: [(&str, &str); 5] = [
     ("periscope-agent", include_str!("../icons/periscope-agent.svg")),
     ("periscope-agent-active", include_str!("../icons/periscope-agent-active.svg")),
+    ("periscope-agent-recording", include_str!("../icons/periscope-agent-recording.svg")),
+    ("periscope-agent-asking", include_str!("../icons/periscope-agent-asking.svg")),
+    ("periscope-agent-offline", include_str!("../icons/periscope-agent-offline.svg")),
 ];
 
 /// The icons as pixels (ARGB, from icons/*.svg in teal, see icons/pixmaps):
-/// whether it's the someone's-connected one, its size, its pixels.
-const PIXMAPS: [(bool, i32, &[u8]); 6] = [
-    (false, 22, include_bytes!("../icons/pixmaps/periscope-agent-22.argb")),
-    (false, 44, include_bytes!("../icons/pixmaps/periscope-agent-44.argb")),
-    (false, 64, include_bytes!("../icons/pixmaps/periscope-agent-64.argb")),
-    (true, 22, include_bytes!("../icons/pixmaps/periscope-agent-active-22.argb")),
-    (true, 44, include_bytes!("../icons/pixmaps/periscope-agent-active-44.argb")),
-    (true, 64, include_bytes!("../icons/pixmaps/periscope-agent-active-64.argb")),
+/// which one, its size, its pixels.
+const PIXMAPS: [(&str, i32, &[u8]); 15] = [
+    ("periscope-agent", 22, include_bytes!("../icons/pixmaps/periscope-agent-22.argb")),
+    ("periscope-agent", 44, include_bytes!("../icons/pixmaps/periscope-agent-44.argb")),
+    ("periscope-agent", 64, include_bytes!("../icons/pixmaps/periscope-agent-64.argb")),
+    ("periscope-agent-active", 22, include_bytes!("../icons/pixmaps/periscope-agent-active-22.argb")),
+    ("periscope-agent-active", 44, include_bytes!("../icons/pixmaps/periscope-agent-active-44.argb")),
+    ("periscope-agent-active", 64, include_bytes!("../icons/pixmaps/periscope-agent-active-64.argb")),
+    ("periscope-agent-recording", 22, include_bytes!("../icons/pixmaps/periscope-agent-recording-22.argb")),
+    ("periscope-agent-recording", 44, include_bytes!("../icons/pixmaps/periscope-agent-recording-44.argb")),
+    ("periscope-agent-recording", 64, include_bytes!("../icons/pixmaps/periscope-agent-recording-64.argb")),
+    ("periscope-agent-asking", 22, include_bytes!("../icons/pixmaps/periscope-agent-asking-22.argb")),
+    ("periscope-agent-asking", 44, include_bytes!("../icons/pixmaps/periscope-agent-asking-44.argb")),
+    ("periscope-agent-asking", 64, include_bytes!("../icons/pixmaps/periscope-agent-asking-64.argb")),
+    ("periscope-agent-offline", 22, include_bytes!("../icons/pixmaps/periscope-agent-offline-22.argb")),
+    ("periscope-agent-offline", 44, include_bytes!("../icons/pixmaps/periscope-agent-offline-44.argb")),
+    ("periscope-agent-offline", 64, include_bytes!("../icons/pixmaps/periscope-agent-offline-64.argb")),
 ];
 
 /// Puts the icons where every desktop looks for an app's own: the user's

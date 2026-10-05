@@ -25,6 +25,52 @@ pub struct Status {
     pub viewer: Option<String>,
     /// Whether the screen is taken (the desktop shows it's being shared).
     pub screen: bool,
+    /// Whether the one watching is recording what's on the screen.
+    pub recording: bool,
+    /// Someone's asking to connect, waiting for an answer at the computer.
+    pub asking: bool,
+    /// Whether it's connected to its Periscope Server (None: it has none).
+    pub server: Option<bool>,
+}
+
+/// What the tray icon shows, most pressing first: someone asking to come in
+/// (an answer's wanted here), recording, someone connected, no way to the
+/// server, or nothing going on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrayState {
+    Asking,
+    Recording,
+    Connected,
+    Offline,
+    Idle,
+}
+
+impl Status {
+    pub fn tray_state(&self) -> TrayState {
+        if self.asking {
+            TrayState::Asking
+        } else if self.viewer.is_some() && self.recording {
+            TrayState::Recording
+        } else if self.viewer.is_some() {
+            TrayState::Connected
+        } else if self.server == Some(false) {
+            TrayState::Offline
+        } else {
+            TrayState::Idle
+        }
+    }
+
+    /// The same in words, for the icon's tip and its menu.
+    pub fn tray_line(&self) -> String {
+        let who = self.viewer.as_deref().unwrap_or("Someone");
+        match self.tray_state() {
+            TrayState::Asking => "Someone is asking to connect".into(),
+            TrayState::Recording => format!("{who} is connected and recording"),
+            TrayState::Connected => format!("{who} is connected"),
+            TrayState::Offline => "Nobody is connected; can't reach the Periscope Server".into(),
+            TrayState::Idle => "Nobody is connected".into(),
+        }
+    }
 }
 
 pub struct Settings {
@@ -51,6 +97,10 @@ pub struct Notice {
 #[cfg_attr(not(windows), allow(dead_code))]
 static NOTICES: Mutex<std::collections::VecDeque<Notice>> = Mutex::new(std::collections::VecDeque::new());
 static CLIENT_SEEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// A setting the server's page shows was changed here: what this agent can
+/// do is said to the server again (see server.rs).
+pub static ABOUT_CHANGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Queues [notice] for the tray client, when one has asked lately; false
 /// when none is there (the caller shows it another way).
@@ -107,7 +157,16 @@ impl Settings {
                 .drain(..)
                 .map(|n| json!({ "title": n.title, "body": n.body, "open": n.open }))
                 .collect();
-            let body = json!({ "viewer": status.viewer, "screen": status.screen, "version": env!("CARGO_PKG_VERSION"), "notes": notes });
+            let body = json!({
+                "viewer": status.viewer,
+                "screen": status.screen,
+                "recording": status.recording,
+                "asking": status.asking,
+                "server": status.server,
+                "version": env!("CARGO_PKG_VERSION"),
+                "build": crate::update::build(),
+                "notes": notes,
+            });
             return Some(
                 tiny_http::Response::from_data(body.to_string().into_bytes())
                     .with_header(header("Content-Type", "application/json"))
@@ -173,6 +232,11 @@ impl Settings {
             (tiny_http::Method::Get, "/api/state") => false,
             (tiny_http::Method::Post, "/api/ask-every-time") => {
                 access.ask_every_time = body.trim() == "on";
+                true
+            }
+            (tiny_http::Method::Post, "/api/connection-notices") => {
+                access.quiet_connections = body.trim() != "on";
+                ABOUT_CHANGED.store(true, std::sync::atomic::Ordering::Relaxed);
                 true
             }
             (tiny_http::Method::Post, "/api/password") => {
@@ -318,6 +382,7 @@ impl Settings {
             "screen": status.screen,
             "devices": devices,
             "askEveryTime": access.ask_every_time,
+            "connectionNotices": !access.quiet_connections,
             "password": access.password.is_some(),
             "code": code,
             "about": self.about,
@@ -345,4 +410,25 @@ fn text(status: u16, message: &str) -> Response {
     tiny_http::Response::from_data(message.as_bytes().to_vec())
         .with_status_code(status)
         .with_header(header("Content-Type", "text/plain; charset=utf-8"))
+}
+
+#[cfg(test)]
+mod tray_state_tests {
+    use super::*;
+
+    #[test]
+    fn the_most_pressing_state_shows() {
+        let mut s = Status { viewer: Some("Jay".into()), recording: true, asking: true, server: Some(false), ..Default::default() };
+        assert_eq!(s.tray_state(), TrayState::Asking);
+        s.asking = false;
+        assert_eq!(s.tray_state(), TrayState::Recording);
+        assert_eq!(s.tray_line(), "Jay is connected and recording");
+        s.recording = false;
+        assert_eq!(s.tray_state(), TrayState::Connected);
+        s.viewer = None;
+        assert_eq!(s.tray_state(), TrayState::Offline);
+        s.server = None;
+        assert_eq!(s.tray_state(), TrayState::Idle);
+        assert_eq!(s.tray_line(), "Nobody is connected");
+    }
 }

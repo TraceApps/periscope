@@ -4,6 +4,8 @@
 
 ### Added
 
+- **The tray icon says what's going on:** a dot at its bottom right, green while someone's connected, red while they're recording, amber while someone's asking to connect, and the icon faded when the agent can't reach its server; pointing at it says the same in words. Windows 11 keeps it on the taskbar rather than under the arrow, unless you hide it.
+- **Connection Notices:** whoever's at the computer gets a notification when someone connects and when they leave (on by default; a dropped connection that comes straight back isn't announced twice). Turned off on the computer's page (app and web console) or the agent's settings page; it shows in Activity.
 - **Virtual displays on Windows:** an admin installs **Virtual Display** from a Windows computer's page (app and web console), and **Monitors > Virtual Display** in a session then adds a display the size of your screen, beside the computer's own (which keep their layout), and the primary display in Game Mode while you look at it. A computer with no monitor plugged in gets one, so there's a desktop to show. It uses the Virtual Display Driver (MIT licensed, signed), needs the service, and shows in Activity.
 - **Driver updates are watched:** the drivers the Windows agent installs (ViGEmBus for controllers, the Virtual Display Driver) are each pinned to a release and checked for newer ones every week, and the computer's page offers Update when one's out.
 - **Upgrade to Full Access:** a Windows computer whose agent runs for one person can become the service from its page (admins, app and web console) or from the agent's settings page at the computer, once someone there approves Windows' prompt. It keeps its identity, its place on the server and its paired devices, so it stays the same computer, with no second entry and nothing to pair again. The same goes for `periscope-agent install-service` from a terminal, on Windows and Linux.
@@ -28,6 +30,7 @@
 
 ### Fixed
 
+- **A Windows computer running the service has its tray icon right away:** after installing or upgrading to the service (or an update), someone already signed in had no icon until they signed in again. The service starts it for them, and an icon from before an update hands over to the new one.
 - **A browser on the same network as a Windows computer connects straight across, not through the server's relay:** Windows Firewall dropped what the browser sent before the agent had sent it anything, and a browser hides its own address from the computer. The service now lets viewers in through Windows Firewall (UDP on any network; its page over TCP on private and work networks only), and takes the rules away when it's uninstalled.
 - **The Linux app no longer crashes when it's quit with a session open:** a picture arriving as it closed aborted it.
 - **A Windows computer running the service can update more than once:** the second update failed with "can't move periscope-agent.exe aside: Access is denied", because the service's own process still ran the build the first update had set aside. That build is now moved out of the way and cleared once nothing runs it.
@@ -48,6 +51,10 @@
 - **Keep On set at the computer while the server couldn't be reached is kept** when the agent connects again, instead of the computer's page turning it off; a change made on the page while the computer was away still reaches it.
 - **A recording in the app ends cleanly where the picture changes size or format** (a remote desktop resized, a fallback from H.265), instead of a frozen or broken file, and Video waits until a recording is saved. Closing the session while a recording is starting no longer leaves it running.
 - Recording and log file names are made safe for any host or computer name.
+
+### Security
+
+- **The Windows service no longer shows a tray icon of its own:** its worker runs as SYSTEM, and that icon's menu opened the browser and windows as SYSTEM on the signed-in person's desktop. The person's own tray icon does all of it.
 
 ## [1.0.0-dev09] - 2026-10-04
 

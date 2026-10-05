@@ -869,6 +869,61 @@ pub(crate) fn ring() {
     }
 }
 
+/// Who's watching now, in the status the tray and settings page show: a
+/// new viewer isn't recording yet.
+fn set_viewer(status: &Mutex<settings::Status>, who: Option<String>) {
+    let mut s = status.lock().unwrap();
+    s.viewer = who;
+    s.screen = true;
+    s.recording = false;
+}
+
+/// How long a viewer has to be gone before whoever's at the computer is told
+/// it left: one whose network dropped for a moment and came straight back
+/// isn't said to have left and connected again.
+const GONE_FOR: Duration = Duration::from_secs(10);
+
+/// Tells whoever's at the computer when a viewer connects and when it
+/// leaves, as notifications, unless that's turned off (the computer's page,
+/// or the settings page here); the tray icon shows it either way.
+#[derive(Default)]
+struct ConnectionNotices {
+    /// The viewer last said to have connected.
+    told: Option<String>,
+    /// Since when nobody's been watching, after that one.
+    gone_since: Option<Instant>,
+}
+
+impl ConnectionNotices {
+    fn follow(&mut self, now: Option<&str>, approvals: Option<&approve::Approvals>) {
+        let on = || approvals.is_some() && !crate::access::Access::load().quiet_connections;
+        match now {
+            Some(name) => {
+                self.gone_since = None;
+                if self.told.as_deref() != Some(name) {
+                    self.told = Some(name.to_owned());
+                    if on() && let Some(a) = approvals {
+                        logln!("told the computer: {name} connected");
+                        a.note("Connected".to_owned(), format!("{name} is connected to this computer."));
+                    }
+                }
+            }
+            None => {
+                let Some(name) = self.told.clone() else { return };
+                let since = *self.gone_since.get_or_insert_with(Instant::now);
+                if since.elapsed() >= GONE_FOR {
+                    self.told = None;
+                    self.gone_since = None;
+                    if on() && let Some(a) = approvals {
+                        logln!("told the computer: {name} disconnected");
+                        a.note("Disconnected".to_owned(), format!("{name} disconnected."));
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// How often the loop looks round when nothing rings: viewers joining,
 /// the clipboard, files going out.
 const LOOK_ROUND: Duration = Duration::from_millis(5);
@@ -1236,8 +1291,18 @@ fn stream(
     let mut last_rate = MAX_RATE;
     // When the watching viewer was last noted as here (joining::seen_now).
     let mut noted = Instant::now();
+    let mut notices = ConnectionNotices::default();
     loop {
         crate::logs::viewers(joining.len() + usize::from(viewer.is_some()));
+        // Someone at the computer being asked to let a viewer in (the tray
+        // icon shows it), and told who connects and leaves.
+        let asking = joining.iter().any(Joining::waiting_at_computer);
+        let now = {
+            let mut s = status.lock().unwrap();
+            s.asking = asking;
+            s.viewer.clone()
+        };
+        notices.follow(now.as_deref(), approvals.as_ref());
         LISTENING.store(
             viewer.as_ref().is_some_and(|v| !v.paused && v.sound_on && v.sound.is_some()),
             std::sync::atomic::Ordering::Relaxed,
@@ -1329,7 +1394,7 @@ fn stream(
                 }
             }
             let who = j.as_ref().map(Joining::who);
-            *status.lock().unwrap() = settings::Status { viewer: who.clone(), screen: true };
+            set_viewer(&status, who.clone());
             viewer = j.map(|j| j.viewer);
             if let Some(v) = viewer.as_mut() {
                 *BELL.lock().unwrap() = v.peer.waker().map_err(|e| logln!("no waker for the viewer: {e:#}")).ok();
@@ -1378,7 +1443,11 @@ fn stream(
                         d.set_primary(false);
                     }
                     source.next(cap, view, wait, false);
-                    status.lock().unwrap().viewer = None;
+                    {
+                        let mut s = status.lock().unwrap();
+                        s.viewer = None;
+                        s.recording = false;
+                    }
                     // AGENT_LET_GO=seconds, for testing.
                     let after = std::env::var("AGENT_LET_GO")
                         .ok()
@@ -1398,7 +1467,11 @@ fn stream(
             // Nobody is here, whether or not the screen is held: a viewer that
             // went while it wasn't (capture ended under it) must not leave
             // the computer "in use", which holds an update back forever.
-            status.lock().unwrap().viewer = None;
+            {
+                let mut s = status.lock().unwrap();
+                s.viewer = None;
+                s.recording = false;
+            }
             continue;
         };
         idle_since = None;
@@ -1467,7 +1540,7 @@ fn stream(
         // by one that isn't there.
         if v.connected && viewer_silent(v.peer.silent_for()) {
             logln!("viewer silent for {} s: letting it go", v.peer.silent_for().as_secs());
-            *status.lock().unwrap() = settings::Status { viewer: None, screen: true };
+            set_viewer(&status, None);
             viewer = None;
             continue;
         }
@@ -1483,7 +1556,7 @@ fn stream(
             {
                 let _ = old.peer.run_until(Instant::now() + Duration::from_millis(50));
             }
-            *status.lock().unwrap() = settings::Status { viewer: None, screen: true };
+            set_viewer(&status, None);
             viewer = None;
             continue;
         }
@@ -1637,6 +1710,7 @@ fn stream(
                             // Whoever is at the computer is told, either way.
                             let who = status.lock().unwrap().viewer.clone().unwrap_or_else(|| "A viewer".to_owned());
                             logln!("{who} {} recording", if on { "started" } else { "stopped" });
+                            status.lock().unwrap().recording = on;
                             if let Some(a) = &approvals {
                                 a.tell(
                                     if on { "Session Being Recorded".to_owned() } else { "Recording Stopped".to_owned() },

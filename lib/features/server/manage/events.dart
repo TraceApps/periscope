@@ -331,6 +331,13 @@ EventLine describeEvent(
         'restart' => l.evPowerRestart(who, s('host')),
         _ => l.evPowerShutDown(who, s('host')),
       }, warn: true);
+    case 'connection_notices':
+      return EventLine(
+        Icons.notifications_outlined,
+        d['on'] == true
+            ? l.evConnectionNoticesOn(who, pc)
+            : l.evConnectionNoticesOff(who, pc),
+      );
     case 'diagnostics_on':
       return EventLine(
         Icons.show_chart_rounded,

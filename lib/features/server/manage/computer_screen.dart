@@ -329,6 +329,26 @@ class _ComputerScreenState extends State<ComputerScreen>
     if (mounted) setState(() => _busy = false);
   }
 
+  /// Whether whoever's at the computer is told who connects and leaves (its
+  /// agent keeps it; the web page has the same).
+  Future<void> _connectionNotices(bool on) async {
+    setState(() => _busy = true);
+    final ok = await attempt(
+      context,
+      () => _server.api(
+        'POST',
+        '/devices/${widget.id}/connection-notices',
+        body: <String, Object>{'on': on},
+      ),
+    );
+    if (ok) {
+      // Its agent answers with what it can do, the setting in it.
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      await reload();
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
   /// Detailed logging: 'off', for an 'hour', or kept on ('keep').
   Future<void> _diagnostics(String choice) async {
     setState(() => _busy = true);
@@ -599,6 +619,22 @@ class _ComputerScreenState extends State<ComputerScreen>
                     : null,
               ),
             ),
+            if (manage && about['connection_notices'] is bool)
+              SettingsRow(
+                icon: Icons.notifications_outlined,
+                title: l.deviceConnectionNotices,
+                subtitle: !online
+                    ? l.deviceConnectionNoticesOffline
+                    : about['connection_notices'] == true
+                    ? l.deviceConnectionNoticesOn
+                    : l.deviceConnectionNoticesOff,
+                trailing: Switch(
+                  value: about['connection_notices'] == true,
+                  onChanged: online && !_busy
+                      ? (v) => unawaited(_connectionNotices(v))
+                      : null,
+                ),
+              ),
             SettingsLink(
               icon: Icons.notes_rounded,
               title: l.deviceNotes,

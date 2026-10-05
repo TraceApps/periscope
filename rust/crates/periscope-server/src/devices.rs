@@ -792,6 +792,37 @@ pub async fn controller_support(
     Ok(Json(json!({ "ok": true })))
 }
 
+/// Whether whoever's at computer [id] is told when someone connects and
+/// leaves (its agent keeps it, and says it again in what it can do), for
+/// whoever manages it.
+#[derive(Deserialize)]
+pub struct ConnectionNotices {
+    on: bool,
+}
+
+pub async fn connection_notices(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Path(id): Path<i64>,
+    Json(c): Json<ConnectionNotices>,
+) -> ApiResult<Json<Value>> {
+    let name: String = {
+        let db = app.db.lock().unwrap();
+        manageable(&db, &user, id)?;
+        db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))?
+    };
+    {
+        let agents = app.agents.lock().unwrap();
+        let Some(live) = agents.get(&id) else {
+            return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} is offline. It can be changed when it's online.")));
+        };
+        let _ = live.tx.send(json!({ "type": "connection_notices", "on": c.on, "by": user.name }).to_string());
+    }
+    activity::record(&app.db.lock().unwrap(), Actor::User(&user), "connection_notices", Some((id, &name)), json!({ "on": c.on }), &ip);
+    Ok(Json(json!({ "ok": true })))
+}
+
 /// Installs or updates the virtual display driver on computer [id]
 /// (Windows: the Virtual Display Driver, which a viewer's display needs),
 /// for an admin, as controller support is: its agent (the service, which

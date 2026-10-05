@@ -23,6 +23,7 @@ pub fn about() -> About {
     about.gamepad_driver_action = crate::controller_support::action().map(str::to_owned);
     about.display_driver = crate::display_support::installed();
     about.display_driver_action = crate::display_support::action().map(str::to_owned);
+    about.connection_notices = Some(!crate::access::Access::load().quiet_connections);
     about.virtual_display = crate::virtual_display::available();
     // Said where there's someone to chat with (see serve.rs).
     about.chat = false;

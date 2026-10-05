@@ -470,6 +470,9 @@ pub struct About {
     /// "update"; nothing when it's up to date, or it can't (only the
     /// Windows service can).
     pub display_driver_action: Option<String>,
+    /// Whether whoever's at the computer is told when a viewer connects
+    /// and leaves (None: an agent from before that setting).
+    pub connection_notices: Option<bool>,
     /// A virtual display can be made here for the viewer's screen ("V").
     pub virtual_display: bool,
     /// Chat with whoever's at the computer ("c").

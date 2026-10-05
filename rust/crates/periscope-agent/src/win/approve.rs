@@ -25,7 +25,8 @@ const WAIT: u32 = 60;
 
 enum Question {
     Ask { title: String, body: String, answer: Sender<Answer> },
-    Tell { title: String, body: String, open: Option<String> },
+    /// [boxed]: shown in a box when there's no tray icon to show it.
+    Tell { title: String, body: String, open: Option<String>, boxed: bool },
 }
 
 /// Where questions go; each is answered on its own receiver.
@@ -48,11 +49,12 @@ impl Approvals {
                             let _ = answer.send(if yes { Answer::Yes } else { Answer::No });
                         });
                     }
-                    Question::Tell { title, body, open } => {
+                    Question::Tell { title, body, open, boxed } => {
                         // The tray icon's, or the tray client's (the service has
                         // none of its own), or a box that needn't be answered.
                         if !super::tray::notify(&title, &body, open.clone())
                             && !crate::settings::queue_notice(crate::settings::Notice { title: title.clone(), body: body.clone(), open })
+                            && boxed
                         {
                             std::thread::spawn(move || {
                                 message(&title, &body, MB_OK | MB_ICONINFORMATION, WAIT, false);
@@ -82,7 +84,7 @@ impl Approvals {
     /// Windows notification for a program like this, so replies are typed
     /// in the conversation.
     pub fn chat(&self, from: &str, text: &str, _reply: Box<dyn Fn(String) + Send + Sync>, open: Option<String>) {
-        let _ = self.questions.send(Question::Tell { title: format!("Message from {from}"), body: text.to_owned(), open });
+        let _ = self.questions.send(Question::Tell { title: format!("Message from {from}"), body: text.to_owned(), open, boxed: true });
     }
 
     /// As [tell]: Windows' notifications go by themselves, so how long
@@ -93,7 +95,13 @@ impl Approvals {
 
     /// Shows a notice at the computer.
     pub fn tell(&self, title: String, body: String) {
-        let _ = self.questions.send(Question::Tell { title, body, open: None });
+        let _ = self.questions.send(Question::Tell { title, body, open: None, boxed: true });
+    }
+
+    /// A notice only where notifications go (the tray icon's), never a box
+    /// to close: one that's fine to miss (who connected).
+    pub fn note(&self, title: String, body: String) {
+        let _ = self.questions.send(Question::Tell { title, body, open: None, boxed: false });
     }
 }
 

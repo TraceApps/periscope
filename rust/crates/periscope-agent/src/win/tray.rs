@@ -34,10 +34,13 @@ const ID_CODE: usize = 12;
 const ID_UNINSTALL: usize = 13;
 const ID_QUIT: usize = 14;
 
-/// The icons, as on Linux (icons/pixmaps, ARGB): idle and someone's
+/// The icons, as on Linux (icons/pixmaps, ARGB): idle, someone's
 /// connected, at the size Windows scales best from.
 const IDLE: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-64.argb");
 const ACTIVE: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-active-64.argb");
+const RECORDING: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-recording-64.argb");
+const ASKING: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-asking-64.argb");
+const OFFLINE: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-offline-64.argb");
 const SIZE: i32 = 64;
 
 struct Note {
@@ -55,7 +58,8 @@ struct Shared {
     /// What the last notification opens when clicked.
     last_open: Mutex<Option<String>>,
     hwnd: Mutex<isize>,
-    icons: (isize, isize),
+    /// By state: idle, connected, recording, asking, offline.
+    icons: [isize; 5],
 }
 
 static TRAY: OnceLock<Shared> = OnceLock::new();
@@ -68,16 +72,30 @@ static CLIENT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::ne
 /// service (`periscope-agent tray`, started at sign-in): the icon follows who is
 /// connected, notices appear as its notifications, Settings opens the
 /// service's page (administrators only, as always). Runs until Quit.
-pub fn run_client(port: u16) -> windows::core::Result<()> {
-    use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+///
+/// [replacing]: started by one of an older build, which is quitting: its
+/// place is waited for.
+pub fn run_client(port: u16, replacing: bool) -> windows::core::Result<()> {
+    use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError};
     use windows::Win32::System::Threading::CreateMutexW;
+    // This program as it is now, before an update can move it aside.
+    let mine = crate::update::build().to_owned();
     // One per person.
     // SAFETY: a named mutex held for this process's life.
     unsafe {
         let name = wide("Local\\PeriscopeAgentTray");
-        let _held = CreateMutexW(None, true, PCWSTR(name.as_ptr()))?;
-        if GetLastError() == ERROR_ALREADY_EXISTS {
-            return Ok(());
+        let mut tries = 0;
+        loop {
+            let held = CreateMutexW(None, true, PCWSTR(name.as_ptr()))?;
+            if GetLastError() != ERROR_ALREADY_EXISTS {
+                break;
+            }
+            let _ = CloseHandle(held);
+            tries += 1;
+            if !replacing || tries > 30 {
+                return Ok(());
+            }
+            std::thread::sleep(Duration::from_millis(200));
         }
     }
     CLIENT.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -94,7 +112,26 @@ pub fn run_client(port: u16) -> windows::core::Result<()> {
                     *status.lock().unwrap() = Status {
                         viewer: body["viewer"].as_str().map(str::to_owned),
                         screen: body["screen"].as_bool().unwrap_or(false),
+                        recording: body["recording"].as_bool().unwrap_or(false),
+                        asking: body["asking"].as_bool().unwrap_or(false),
+                        server: body["server"].as_bool(),
                     };
+                    // The service was updated: this tray hands over to the
+                    // new build (with its icons and words), then goes.
+                    if let Some(build) = body["build"].as_str()
+                        && !build.is_empty()
+                        && !mine.is_empty()
+                        && build != mine
+                    {
+                        logln!("tray: the service was updated; starting its new tray");
+                        let started = std::process::Command::new(super::paths::system_exe())
+                            .args(["tray", &port.to_string(), "--replacing"])
+                            .spawn();
+                        if started.is_ok() {
+                            remove();
+                            crate::logs::exit(0);
+                        }
+                    }
                     for n in body["notes"].as_array().into_iter().flatten() {
                         notify(
                             n["title"].as_str().unwrap_or("Periscope Agent"),
@@ -146,9 +183,16 @@ pub fn notify(title: &str, body: &str, open: Option<String>) -> bool {
     true
 }
 
-/// Starts the tray icon, following [status] as it changes.
+/// Starts the tray icon, following [status] as it changes. Not in the
+/// service's worker, which is SYSTEM: an icon of its own would sit beside
+/// the person's tray (`periscope-agent tray`), and its menu would open the
+/// browser and windows as SYSTEM on their desktop. Its notices go to their
+/// tray instead (see settings::queue_notice).
 pub fn start(status: Arc<Mutex<Status>>, url: String, approvals: Option<Approvals>) {
-    let icons = (icon(IDLE), icon(ACTIVE));
+    if super::paths::service_mode() && !CLIENT.load(std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
+    let icons = [icon(IDLE), icon(ACTIVE), icon(RECORDING), icon(ASKING), icon(OFFLINE)];
     if TRAY
         .set(Shared {
             status,
@@ -201,6 +245,11 @@ fn run() -> windows::core::Result<()> {
         let created = RegisterWindowMessageW(PCWSTR(wide("TaskbarCreated").as_ptr()));
         *tray.hwnd.lock().unwrap() = hwnd.0 as isize;
         add(hwnd);
+        // Windows lists the icon once it's been added.
+        let _ = std::thread::Builder::new().name("tray-shown".into()).spawn(|| {
+            std::thread::sleep(Duration::from_secs(3));
+            show_on_taskbar();
+        });
         SetTimer(Some(hwnd), TIMER, 500, None);
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
@@ -239,7 +288,7 @@ fn add(hwnd: HWND) {
     let mut d = data(hwnd);
     d.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
     d.uCallbackMessage = WM_TRAY;
-    d.hIcon = HICON(if status.viewer.is_some() { tray.icons.1 } else { tray.icons.0 } as *mut _);
+    d.hIcon = HICON(icon_for(&tray.icons, &status) as *mut _);
     copy(&mut d.szTip, &tip(&status));
     // SAFETY: the data describes this window's icon.
     unsafe {
@@ -254,11 +303,69 @@ fn tip(status: &Status) -> String {
     format!("Periscope Agent: {}", line(status))
 }
 
-fn line(status: &Status) -> String {
-    match &status.viewer {
-        Some(name) => format!("{name} is connected"),
-        None => "Nobody is connected".into(),
+/// The icon kept on the taskbar rather than under its arrow, where Windows
+/// 11 puts a new one: it says when someone's watching this screen, which
+/// is no use out of sight. Once, for an icon nobody has chosen for yet;
+/// hidden by someone (in Settings, or by dragging it away) stays hidden.
+fn show_on_taskbar() {
+    use windows::Win32::System::Registry::{
+        HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE, REG_DWORD, RRF_RT_ANY, RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW,
+        RegSetValueExW,
+    };
+    use windows::core::PWSTR;
+    const LIST: &str = r"Control Panel\NotifyIconSettings";
+    let list = wide(LIST);
+    let mut key = HKEY::default();
+    // SAFETY: the person's own icon list, read and the one value set, the
+    // keys closed.
+    unsafe {
+        if RegOpenKeyExW(HKEY_CURRENT_USER, PCWSTR(list.as_ptr()), None, KEY_READ, &mut key).is_err() {
+            return;
+        }
+        for index in 0.. {
+            let mut name = [0u16; 64];
+            let mut len = name.len() as u32;
+            if RegEnumKeyExW(key, index, Some(PWSTR(name.as_mut_ptr())), &mut len, None, None, None, None).is_err() {
+                break;
+            }
+            let entry = format!(r"{LIST}\{}", String::from_utf16_lossy(&name[..len as usize]));
+            // Its program, by path (Program Files written as its folder id).
+            let ours = crate::machine::registry(HKEY_CURRENT_USER, &entry, "ExecutablePath")
+                .is_some_and(|p| p.to_lowercase().ends_with(r"\periscope agent\periscope-agent.exe"));
+            if !ours {
+                continue;
+            }
+            let path = wide(&entry);
+            let value = wide("IsPromoted");
+            let chosen = RegGetValueW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr()), PCWSTR(value.as_ptr()), RRF_RT_ANY, None, None, None).is_ok();
+            if chosen {
+                continue;
+            }
+            let mut sub = HKEY::default();
+            if RegOpenKeyExW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr()), None, KEY_SET_VALUE, &mut sub).is_ok() {
+                let _ = RegSetValueExW(sub, PCWSTR(value.as_ptr()), None, REG_DWORD, Some(&1u32.to_le_bytes()));
+                let _ = RegCloseKey(sub);
+                logln!("tray: the icon kept on the taskbar");
+            }
+        }
+        let _ = RegCloseKey(key);
     }
+}
+
+/// The icon for how things are (see Status::tray_state).
+fn icon_for(icons: &[isize; 5], status: &Status) -> isize {
+    use crate::settings::TrayState;
+    icons[match status.tray_state() {
+        TrayState::Idle => 0,
+        TrayState::Connected => 1,
+        TrayState::Recording => 2,
+        TrayState::Asking => 3,
+        TrayState::Offline => 4,
+    }]
+}
+
+fn line(status: &Status) -> String {
+    status.tray_line()
 }
 
 /// The icon and its tip brought up to date, when things changed.
@@ -271,7 +378,7 @@ fn refresh(hwnd: HWND) {
     }
     let mut d = data(hwnd);
     d.uFlags = NIF_ICON | NIF_TIP | NIF_SHOWTIP;
-    d.hIcon = HICON(if now.viewer.is_some() { tray.icons.1 } else { tray.icons.0 } as *mut _);
+    d.hIcon = HICON(icon_for(&tray.icons, &now) as *mut _);
     copy(&mut d.szTip, &tip(&now));
     // SAFETY: as in add.
     unsafe {

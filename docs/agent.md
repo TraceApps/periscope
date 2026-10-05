@@ -76,10 +76,14 @@ What it does and doesn't do as SYSTEM:
   command-line settings (`periscope-agent password`, `code`, `devices`,
   `join`) act on the service's settings when it's installed, and need an
   administrator's prompt.
-- **A tray icon** for whoever signs in (the installer sets it to start at
-  sign-in, `periscope-agent tray`): it shows who's connected, the agent's
-  notices appear as its notifications, and **Settings** opens the service's
-  page (administrators only). Without it, notices are message boxes.
+- **A tray icon** for whoever signs in (it starts at sign-in, and the
+  service starts it for someone signed in already, after an install, an
+  upgrade or an update; `periscope-agent tray`): it shows who's connected,
+  the agent's notices appear as its notifications, and **Settings** opens
+  the service's page (administrators only). Windows 11 would tuck a new icon
+  under the taskbar's arrow; this one is kept on the taskbar, unless you
+  hide it. Without it, notices are message boxes. The service shows no icon
+  of its own.
 - The service replaces a per-user install of the same computer: installing
   it carries over that copy's identity, server membership, paired devices
   and password, stops it and takes it out of sign-in, the Start menu and
@@ -239,11 +243,28 @@ at the computer is asked, so they can see it's really you.
 
 ## The tray icon and settings
 
-The agent's tray icon says who's connected, and its menu has:
+The agent's tray icon shows what's going on with a dot at its bottom right,
+and says it in words when you point at it:
+
+| Icon | Means |
+|---|---|
+| No dot | Nobody is connected |
+| Green dot | Someone is connected |
+| Red dot | Someone is connected and recording the screen |
+| Amber dot | Someone is asking to connect, waiting for an answer here |
+| Faded | Nobody is connected, and the agent can't reach its Periscope Server |
+
+**Connection Notices** (on by default) also says when someone connects and
+when they leave, as notifications; a viewer whose connection drops and comes
+straight back isn't announced twice. Turn it off on the settings page, or on
+the computer's page in the app or the web console.
+
+Its menu has:
 
 - **Settings…** opens the agent's settings page in your browser (also at
   `http://127.0.0.1:8740/settings`, from the computer only): who's connected
-  now, paired devices (and unpairing them), Ask Every Time, the password,
+  now, paired devices (and unpairing them), Ask Every Time, Connection
+  Notices, the password,
   one-time codes and this computer's details.
 - **One-Time Code…** makes a code and shows it in a notification.
 - **Uninstall…** opens the settings page at its Uninstall section.

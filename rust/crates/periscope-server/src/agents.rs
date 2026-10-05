@@ -24,6 +24,9 @@
 //!   "state":"downloading","detail":"…"}` as it goes (`approval`,
 //!   `installing`, then `done` or `failed`) and, once done or failed, a
 //!   fresh `{"type":"about","about":{…}}`;
+//! * server → agent, from its page: `{"type":"connection_notices","on":true,
+//!   "by":"Jay"}`, whether whoever's at the computer is told who connects
+//!   and leaves, answered with a fresh `{"type":"about",…}`;
 //! * server → agent, from its page: `{"type":"display_support","by":"Jay"}`,
 //!   install or update the virtual display driver (Windows), followed in
 //!   the same way by `{"type":"display_support_status",…}` and `about`.

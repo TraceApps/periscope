@@ -233,6 +233,7 @@ async fn main() -> Result<()> {
         .route("/devices/{id}/disconnect", post(devices::disconnect))
         .route("/devices/{id}/controller-support", post(devices::controller_support))
         .route("/devices/{id}/display-support", post(devices::display_support))
+        .route("/devices/{id}/connection-notices", post(devices::connection_notices))
         .route("/devices/{id}/upgrade", post(devices::upgrade))
         .route("/sessions", get(devices::sessions))
         .route("/devices/bulk", post(devices::bulk))

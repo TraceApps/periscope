@@ -176,6 +176,21 @@
     else toast(`${name} hasn't answered yet. It may still be starting, or the wake didn't reach it.`, { ms: 10000, action: { label: 'Wake Again', run: wake } });
   }
 
+  // Whether whoever's at the computer is told who connects and leaves: its
+  // agent keeps it (the app's computer page has the same).
+  let noticing = $state(false);
+  async function setConnectionNotices(on) {
+    noticing = true;
+    try {
+      await api('POST', `/devices/${id}/connection-notices`, { on });
+      d.about.connection_notices = on;
+      setTimeout(load, 1500);
+    } catch (e) {
+      toast(e.message, { error: true });
+    }
+    noticing = false;
+  }
+
   async function setDiagnostics(choice) {
     diagnosing = true;
     try {
@@ -568,6 +583,18 @@
               {d.access === 'ask' ? 'Ask Every Time' : 'Connect Right Away'}
             {/if}
           </dd>
+          {#if d.manage && d.about?.connection_notices != null}
+            <dt>Connection Notices</dt>
+            <dd>
+              <Segmented small label="Connection Notices" value={d.about.connection_notices} disabled={noticing || !d.online}
+                onchange={setConnectionNotices} options={[{ value: false, label: 'Off' }, { value: true, label: 'Notify' }]} />
+              <span class="muted small">{!d.online
+                ? 'It can be changed when it\'s online.'
+                : d.about.connection_notices
+                  ? 'Whoever\'s at the computer gets a notification when someone connects and leaves.'
+                  : 'No notification. Its tray icon still shows who\'s connected.'}</span>
+            </dd>
+          {/if}
         {/if}
       </dl>
     </section>

@@ -360,7 +360,7 @@ fn main() -> Result<()> {
         #[cfg(windows)]
         Some("tray") => {
             let port = args.get(2).and_then(|p| p.parse().ok()).unwrap_or(8740);
-            win::tray::run_client(port)?;
+            win::tray::run_client(port, args.iter().any(|a| a == "--replacing"))?;
         }
         Some("dump") => {
             // A few seconds of the test pattern as an H.264 file, for

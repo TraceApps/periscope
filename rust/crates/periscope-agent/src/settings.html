@@ -113,6 +113,11 @@
         <span>Someone at this computer allows every connection, even from paired devices.</span></div>
       <label class="switch"><input type="checkbox" id="ask"><span></span></label>
     </div>
+    <div class="row">
+      <div class="what"><b>Connection Notices</b>
+        <span>A notification here when someone connects and leaves. The tray icon shows who's connected either way.</span></div>
+      <label class="switch"><input type="checkbox" id="notices"><span></span></label>
+    </div>
     <div class="row" style="flex-wrap: wrap">
       <div class="what"><b>Password</b>
         <span id="passwordState">&nbsp;</span></div>
@@ -274,6 +279,7 @@ function show(s) {
   }
 
   $('ask').checked = s.askEveryTime;
+  $('notices').checked = s.connectionNotices;
   $('diagnostics').value = s.diagnosticsKept ? 'keep' : s.diagnosticsMinutes > 0 ? 'on' : 'off';
   $('diagnosticsState').textContent = s.diagnosticsKept
     ? `On until turned off. ${a.id === 'windows' ? 'Kept to the last 10 MB.' : 'The system journal limits its size.'}`
@@ -362,6 +368,7 @@ async function refresh() {
 }
 
 $('ask').onchange = async e => show(await api('POST', '/api/ask-every-time', e.target.checked ? 'on' : 'off'));
+$('notices').onchange = async e => show(await api('POST', '/api/connection-notices', e.target.checked ? 'on' : 'off'));
 $('diagnostics').onchange = async e => show(await api('POST', '/api/diagnostics', e.target.value));
 // The logs, each to copy or save; the same words as the server's page and
 // the app (the web console's lib/logs.js).

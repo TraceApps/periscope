@@ -63,6 +63,7 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'host_wake_sent',
     'host_power',
     'diagnostics_on',
+    'connection_notices',
     'diagnostics_off',
     'logs_fetched',
     'install_link_made',

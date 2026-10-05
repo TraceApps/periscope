@@ -39,6 +39,9 @@ pub struct Access {
     pub devices: Vec<Device>,
     /// Someone at the computer allows every connection, paired or not.
     pub ask_every_time: bool,
+    /// Whoever's at the computer isn't told when a viewer connects and
+    /// leaves (they are, by default; the tray icon shows it either way).
+    pub quiet_connections: bool,
     /// The password, hashed (Argon2), when one is set.
     pub password: Option<String>,
     /// A one-time code and when it stops working.

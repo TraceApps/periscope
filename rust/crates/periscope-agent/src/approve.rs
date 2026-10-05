@@ -137,6 +137,12 @@ impl Approvals {
         self.tell_for(title, body, NOTICE);
     }
 
+    /// A notice that's fine to miss (who connected): a notification, as
+    /// every notice is here.
+    pub fn note(&self, title: String, body: String) {
+        self.tell(title, body);
+    }
+
     /// Shows a notice that stays [stays] (a code to type, say).
     pub fn tell_for(&self, title: String, body: String, stays: Duration) {
         let _ = self.questions.send(Question {

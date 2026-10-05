@@ -551,6 +551,11 @@ impl Joining {
         None
     }
 
+    /// Waiting for someone at the computer to answer whether it may come in.
+    pub fn waiting_at_computer(&self) -> bool {
+        self.asked.is_some()
+    }
+
     fn ask_at_computer(&mut self, asked: Asked, approvals: Option<&Approvals>) -> Option<Step> {
         if self.asked.is_some() {
             return None;

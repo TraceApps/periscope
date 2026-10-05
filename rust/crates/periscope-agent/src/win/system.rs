@@ -562,6 +562,9 @@ fn remove_firewall_rules() {
 fn supervise() {
     let mut session = u32::MAX;
     let mut worker: Option<Worker> = None;
+    // The session the tray icon was last seen to, so it's started once
+    // there and Quit on it holds until the next sign-in.
+    let mut tray_for = u32::MAX;
     let mut failures = 0u32;
     while !STOPPING.load(Ordering::SeqCst) {
         // SAFETY: plain query.
@@ -602,9 +605,83 @@ fn supervise() {
                 }
             }
         }
+        // The signed-in person's tray icon, which their sign-in starts: one
+        // signed in before the service was installed or upgraded (or
+        // before it started again) would otherwise have none until the next.
+        if now != u32::MAX && now != tray_for && worker.is_some() {
+            match start_tray(now) {
+                Ok(Some(started)) => {
+                    logln!("service: tray icon {started} started in session {now}");
+                    tray_for = now;
+                }
+                Ok(None) => tray_for = now,
+                // Nobody signed in yet (the sign-in screen): their sign-in
+                // starts it; looked at again if the session changes.
+                Err(_) => {}
+            }
+        }
         std::thread::sleep(Duration::from_secs(2));
     }
     drop(worker);
+}
+
+/// The tray icon in [session], as the person signed in there, unless one's
+/// running there already: its process id when started, None when there was
+/// one. An error when nobody's signed in.
+fn start_tray(session: u32) -> Result<Option<u32>> {
+    use windows::Win32::Security::{IsWellKnownSid, WinLocalSystemSid};
+    use windows::Win32::System::RemoteDesktop::{WTS_PROCESS_INFOW, WTSEnumerateProcessesW, WTSFreeMemory, WTSQueryUserToken};
+    // SAFETY: the person's token, used and closed here; the process list
+    // read and freed; strings outlive CreateProcessAsUserW.
+    unsafe {
+        let mut token = HANDLE::default();
+        WTSQueryUserToken(session, &mut token).context("nobody is signed in")?;
+        let result = (|| -> Result<Option<u32>> {
+            // Theirs already: any of this program's processes there that
+            // isn't SYSTEM's (the worker).
+            let mut list: *mut WTS_PROCESS_INFOW = std::ptr::null_mut();
+            let mut count = 0u32;
+            WTSEnumerateProcessesW(None, 0, 1, &mut list, &mut count).context("couldn't list the processes")?;
+            let running = std::slice::from_raw_parts(list, count as usize).iter().any(|p| {
+                p.SessionId == session
+                    && p.pProcessName.to_string().is_ok_and(|n| n.eq_ignore_ascii_case("periscope-agent.exe"))
+                    && !p.pUserSid.is_invalid()
+                    && !IsWellKnownSid(p.pUserSid, WinLocalSystemSid).as_bool()
+            });
+            WTSFreeMemory(list.cast());
+            if running {
+                return Ok(None);
+            }
+            let mut cmd = wide(&format!("\"{}\" tray", paths::system_exe().display()));
+            let mut desktop = wide(r"winsta0\default");
+            let mut env: *mut c_void = std::ptr::null_mut();
+            let have_env = CreateEnvironmentBlock(&mut env, Some(token), false).is_ok();
+            let si = STARTUPINFOW { cb: size_of::<STARTUPINFOW>() as u32, lpDesktop: PWSTR(desktop.as_mut_ptr()), ..Default::default() };
+            let mut pi = PROCESS_INFORMATION::default();
+            let made = CreateProcessAsUserW(
+                Some(token),
+                PCWSTR::null(),
+                Some(PWSTR(cmd.as_mut_ptr())),
+                None,
+                None,
+                false,
+                CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW,
+                if have_env { Some(env.cast_const()) } else { None },
+                PCWSTR::null(),
+                &si,
+                &mut pi,
+            );
+            if have_env {
+                let _ = DestroyEnvironmentBlock(env);
+            }
+            made.context("couldn't start the tray icon")?;
+            let _ = CloseHandle(pi.hThread);
+            let _ = CloseHandle(pi.hProcess);
+            Ok(Some(pi.dwProcessId))
+        })();
+        let _ = CloseHandle(token);
+        result
+    }
 }
 
 /// The worker process, in a session; ended when dropped.

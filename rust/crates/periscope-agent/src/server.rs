@@ -162,6 +162,15 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         other => anyhow::anyhow!("couldn't connect to {}: {other}", e.url),
     })?;
     logln!("connected to {}", e.url);
+    status.lock().unwrap().server = Some(true);
+    // Not connected once this returns, however it does.
+    struct Dropped<'a>(&'a Arc<Mutex<Status>>);
+    impl Drop for Dropped<'_> {
+        fn drop(&mut self) {
+            self.0.lock().unwrap().server = Some(false);
+        }
+    }
+    let _dropped = Dropped(status);
     read_timeout(&mut ws, Duration::from_secs(1));
     let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": crate::update::build(), "reports_update": true, "runs_as": runs_as(help) });
     // What can be done here, as it is now: a controller driver installed
@@ -231,6 +240,9 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
             }
             told_controllers = controllers.revision;
         }
+        if crate::settings::ABOUT_CHANGED.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            ws.send(Message::text(json!({ "type": "about", "about": fresh(about, help) }).to_string()))?;
+        }
         let displays = crate::display_support::progress();
         if displays.revision != told_displays {
             ws.send(Message::text(json!({ "type": "display_support_status", "state": displays.state, "detail": displays.detail }).to_string()))?;
@@ -258,7 +270,7 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         match ws.read() {
             Ok(Message::Close(_)) => return Ok(()),
             Ok(Message::Text(text)) => {
-                if let Some(reply) = handle(&text, door, e, status, help) {
+                if let Some(reply) = handle(&text, door, e, status, about, help) {
                     ws.send(Message::text(reply.to_string()))?;
                 }
             }
@@ -293,6 +305,7 @@ fn handle(
     door: &Door,
     e: &Enrollment,
     status: &Arc<Mutex<Status>>,
+    about: &About,
     help: bool,
 ) -> Option<serde_json::Value> {
     let m: serde_json::Value = serde_json::from_str(text).ok()?;
@@ -373,6 +386,18 @@ fn handle(
             crate::controller_support::start();
             None
         }
+        // Tell whoever's at the computer when a viewer connects and leaves,
+        // or don't (the computer's page on the server); what it can do is
+        // said again, with the setting as it is now.
+        "connection_notices" => {
+            let mut access = crate::access::Access::load();
+            access.quiet_connections = m["on"].as_bool() == Some(false);
+            if let Err(e) = access.save() {
+                logln!("couldn't keep the connection notices setting: {e:#}");
+            }
+            logln!("{} turned connection notices {}", m["by"].as_str().unwrap_or("The server"), if access.quiet_connections { "off" } else { "on" });
+            Some(json!({ "type": "about", "about": fresh(about, help) }))
+        }
         // Install or update the virtual display driver (Windows), asked
         // for on the computer's page on the server.
         "display_support" if !help => {
@@ -431,6 +456,7 @@ fn fresh(about: &About, help: bool) -> About {
     about.gamepad_driver_action = crate::controller_support::action().filter(|_| !help).map(str::to_owned);
     about.display_driver = crate::display_support::installed();
     about.display_driver_action = crate::display_support::action().filter(|_| !help).map(str::to_owned);
+    about.connection_notices = Some(!crate::access::Access::load().quiet_connections).filter(|_| !help);
     about.virtual_display = crate::virtual_display::available();
     about
 }

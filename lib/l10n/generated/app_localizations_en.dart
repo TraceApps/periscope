@@ -5239,6 +5239,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceAccessAsk => 'Ask Every Time';
 
   @override
+  String get deviceConnectionNotices => 'Connection Notices';
+
+  @override
+  String get deviceConnectionNoticesOn =>
+      'Whoever\'s at the computer gets a notification when someone connects and leaves.';
+
+  @override
+  String get deviceConnectionNoticesOff =>
+      'No notification. Its tray icon still shows who\'s connected.';
+
+  @override
+  String get deviceConnectionNoticesOffline =>
+      'It can be changed when it\'s online.';
+
+  @override
+  String evConnectionNoticesOn(String who, String pc) {
+    return '$who turned on connection notices on $pc';
+  }
+
+  @override
+  String evConnectionNoticesOff(String who, String pc) {
+    return '$who turned off connection notices on $pc';
+  }
+
+  @override
   String get deviceNotes => 'Notes';
 
   @override
