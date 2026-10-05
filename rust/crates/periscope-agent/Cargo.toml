@@ -118,3 +118,5 @@ zip = { version = "8.6", default-features = false, features = ["deflate"] }
 
 [build-dependencies]
 bindgen = "0.72"
+# The program's name, version and icon on Windows (build.rs).
+embed-resource = "3"

@@ -14,6 +14,7 @@
 
 ### Changed
 
+- **Windows says "Periscope Agent":** its notifications, Task Manager, Explorer and firewall prompts name the agent and show its icon, instead of "periscope-agent.exe".
 - **A still screen turns sharp:** once the picture stops changing after motion (scrolling, a dragged window), the agent sends it a few more times, and each one fixes up what was blurred while it moved (text after scrolling, a window after dragging), instead of leaving it soft until the next change. A picture held back by a bad moment on the network now climbs back by itself on a still screen too, more slowly than on a busy one.
 - **Frames stay on the graphics card (NVIDIA on Windows):** the screen goes straight from the card to its encoder, instead of to memory, converted there and back again. Other cards go through memory as before, and it switches back by itself if anything fails; a `no-gpu-path` file in the agent's settings folder turns it off.
 - **A lost packet no longer holds up the pointer:** pointer moves go on a channel of their own, unordered and never resent, from the browser viewer and the app alike, so on Wi-Fi or a phone network a lost one is simply replaced by the next instead of stalling everything behind it. Clicks and keys stay in order, each with the pointer where it was. Older agents get moves as before.
