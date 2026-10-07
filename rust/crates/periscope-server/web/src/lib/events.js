@@ -253,6 +253,7 @@ function wakeExtra(d) {
   if (d.via) return d.result?.error ? `, through ${d.via}, but it couldn't send it` : `, through ${d.via}`;
   if ((Array.isArray(d.asked) && d.asked.length) || d.relayed === true || d.relayed > 0) return ', through a computer on its network';
   if (d.direct) return ', from the server';
+  if (d.unicast && d.network) return ', to its network and straight to its address';
   if (d.unicast) return ', straight to its address';
   return Array.isArray(d.asked) ? ', but nothing on its network could send it' : '';
 }

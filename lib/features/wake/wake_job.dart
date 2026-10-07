@@ -358,6 +358,10 @@ String describeWakeAnswer(Map<String, Object?> r) {
   }
   if (r['unicast'] == true) {
     final to = r['to'] as String?;
+    final network = r['network'] as String?;
+    if (network != null) {
+      return 'to its network ($network) and straight to its address${to == null ? '' : ' ($to)'}';
+    }
     return 'straight to its address${to == null ? '' : ' ($to)'}, no broadcast';
   }
   final through = list('through');

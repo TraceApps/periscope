@@ -31,4 +31,9 @@ void main() {
     expect(line('display_support_failed', {'why': 'a virtual display is in use: try again once its viewer has left'}),
         'Installing the virtual display on WIN-DESKTOP failed: a virtual display is in use: try again once its viewer has left');
   });
+
+  test('wake events say when it went to the network as well as the address', () {
+    expect(line('wake_sent', {'asked': <String>[], 'unicast': '198.51.100.159', 'network': '198.51.100.255'}), 'Jay woke WIN-DESKTOP, to its network and straight to its address');
+    expect(line('wake_sent', {'asked': <String>[], 'unicast': '192.0.2.106'}), 'Jay woke WIN-DESKTOP, straight to its address');
+  });
 }

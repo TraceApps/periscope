@@ -278,10 +278,12 @@ async fn wake_host(app: &Arc<App>, user: &User, ip: &ClientIp, id: i64, login: W
     // host's network when it's known, else any of theirs.
     let me = crate::devices::server_ip();
     let server_on_lan = matches!((me, lan), (Some(me), Some(host)) if me.octets()[..3] == host.octets()[..3]);
-    let report = crate::devices::pass_wake(app, std::slice::from_ref(&mac), Some(user.id), server_on_lan, trace, |agent_nets| match lan {
+    let on_its_network = |agent_nets: &[crate::devices::Net]| match lan {
         Some(ip) => agent_nets.iter().filter_map(|n| n.v4).any(|a| a.octets()[..3] == ip.octets()[..3]),
         None => true,
-    });
+    };
+    // One address: its network is the one it wakes on.
+    let report = crate::devices::pass_wake(app, std::slice::from_ref(&mac), Some(user.id), server_on_lan, server_on_lan, trace, on_its_network, on_its_network);
     let detail = json!({ "host": row.label, "asked": report.asked, "skipped": report.skipped, "direct": report.direct, "server": report.server.map(|s| s.to_string()), "target": lan.map(|t| t.to_string()) });
     if !report.sent() {
         // Nothing on its network could send it: the Wake Router for it can.
@@ -291,16 +293,19 @@ async fn wake_host(app: &Arc<App>, user: &User, ip: &ClientIp, id: i64, login: W
             let woken = Woken { kind: "host_wake_sent", device: None, detail };
             return wake_through(app, user, ip, relay, &row.label, &mac, lan, login, woken, trace).await;
         }
-        // No way onto its network: straight to its address, as the app sends it too.
+        // No way onto its network: to its network's broadcast address and
+        // straight to its address, as the app sends it too.
         if let Some(to) = lan
-            && crate::devices::send_unicast(&mac, to, trace)
+            && crate::devices::send_across(&mac, to, trace)
         {
+            let network = crate::devices::network_broadcast(to).map(|n| n.to_string());
             if !again {
                 let mut detail = detail;
                 detail["unicast"] = json!(to.to_string());
+                detail["network"] = json!(network);
                 activity::record(&app.db.lock().unwrap(), Actor::User(user), "host_wake_sent", None, detail, ip);
             }
-            return Ok(Json(json!({ "ok": true, "unicast": true, "to": to.to_string() })));
+            return Ok(Json(json!({ "ok": true, "unicast": true, "to": to.to_string(), "network": network })));
         }
         if !again {
             activity::record(&app.db.lock().unwrap(), Actor::User(user), "host_wake_sent", None, detail, ip);

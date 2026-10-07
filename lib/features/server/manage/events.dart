@@ -505,6 +505,7 @@ String _wakeExtra(AppLocalizations l, Map<String, Object?> d) {
     return l.evWakeRelayed;
   }
   if (d['direct'] == true) return l.evWakeDirect;
+  if (d['unicast'] is String && d['network'] is String) return l.evWakeAcross;
   if (d['unicast'] is String) return l.evWakeUnicast;
   return asked is List ? l.evWakeNotSent : '';
 }

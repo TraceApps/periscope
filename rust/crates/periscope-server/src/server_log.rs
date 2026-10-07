@@ -148,7 +148,11 @@ pub fn summary(v: &Value) -> String {
         return if on.is_empty() { format!("sent through {via}") } else { format!("sent through {via} on {on}") };
     }
     if v["unicast"] == true {
-        return format!("sent straight to its address ({}), no broadcast", v["to"].as_str().unwrap_or("unicast"));
+        let to = v["to"].as_str().unwrap_or("unicast");
+        return match v["network"].as_str() {
+            Some(network) => format!("sent to its network ({network}) and straight to its address ({to})"),
+            None => format!("sent straight to its address ({to}), no broadcast"),
+        };
     }
     let through = list("through");
     match (through.is_empty(), v["direct"] == true) {
@@ -244,5 +248,9 @@ mod tests {
         assert_eq!(summary(&json!({ "ok": true, "relayed": false, "direct": true, "through": [] })), "sent from the server");
         assert_eq!(summary(&json!({ "ask": "login", "via": "Router" })), "needs Router's sign-in first (login)");
         assert_eq!(summary(&json!({ "ok": true, "unicast": true, "to": "192.0.2.106" })), "sent straight to its address (192.0.2.106), no broadcast");
+        assert_eq!(
+            summary(&json!({ "ok": true, "unicast": true, "to": "198.51.100.159", "network": "198.51.100.255" })),
+            "sent to its network (198.51.100.255) and straight to its address (198.51.100.159)"
+        );
     }
 }

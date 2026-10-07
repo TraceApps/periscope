@@ -62,6 +62,7 @@ export async function deviceUp(id) {
 export function wakeAnswer(r) {
   if (r?.ask) return `asks for ${r.via ?? 'the router'}'s sign-in`;
   if (r?.via) return `through ${r.via}${r.on?.length ? ` on ${r.on.join(', ')}` : ''}`;
+  if (r?.unicast && r.network) return `to its network (${r.network}) and straight to its address${r.to ? ` (${r.to})` : ''}`;
   if (r?.unicast) return `straight to its address${r.to ? ` (${r.to})` : ''}, no broadcast`;
   const through = (r?.through ?? []).join(', ');
   if (through) return `passed on by ${through}${r.direct ? ', and from the server' : ''}`;

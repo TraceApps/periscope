@@ -8062,6 +8062,12 @@ abstract class AppLocalizations {
   /// **', straight to its address'**
   String get evWakeUnicast;
 
+  /// No description provided for @evWakeAcross.
+  ///
+  /// In en, this message translates to:
+  /// **', to its network and straight to its address'**
+  String get evWakeAcross;
+
   /// No description provided for @evWakeThrough.
   ///
   /// In en, this message translates to:

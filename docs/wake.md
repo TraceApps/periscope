@@ -78,6 +78,20 @@ kept with your account: every device you sign in on, and the web console's
 **Account > Wake Routers**, share the same list, and the web console wakes
 through them too.
 
+When the server wakes a computer, a Wake Through comes first: the
+computer's own, or the one on the same machine saved as a host (matched by
+its MAC), as the app does. Otherwise it goes by the address the computer
+wakes at (its wired one, when it has one), not every address it has: a
+desktop on Wi-Fi beside the server but wired to another network wakes on the
+wired one. The server and your computers with the agent broadcast on any
+network they share with it, but only reaching the network it wakes on is
+enough; otherwise a Wake Router for it goes next, and failing that, the
+server sends to that network's broadcast address and straight to the
+computer's address. Those last two often don't get through a router to a
+sleeping computer, so a Wake Router or a Wake Through is the dependable way
+to wake a computer on another network. (Saved hosts and Wake Routers reach
+the server only with the web terminal on.)
+
 ## Shortcuts
 
 - **Quick Settings tile** (Android): wakes a chosen host without opening the

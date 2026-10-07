@@ -1037,26 +1037,59 @@ pub(crate) async fn wake_device(app: &Arc<App>, user: &User, ip: &ClientIp, id: 
         return crate::gateway::wake_through(app, user, ip, relay, &name, &mac, target, login, woken, trace).await;
     }
     let macs: Vec<String> = nets.iter().filter_map(|n| n.mac.clone()).collect();
+    // The same machine saved as a host here, with a Wake Through (the app's
+    // choice, kept with the host): through that, as the app wakes it.
+    let saved = saved_host_wake_via(&app.db.lock().unwrap(), user.id, &macs)?;
+    let relay = match &saved {
+        Some((_, via)) => crate::gateway::relay_host(app, user.id, via)?,
+        None => None,
+    };
+    if let (Some((host, _)), Some(relay)) = (saved, relay) {
+        let mac = wake_mac.unwrap_or_default();
+        trace.line(format!("MAC {mac} (from the agent's report), target {}", target.map(|t| t.to_string()).unwrap_or_else(|| "unknown".into())));
+        trace.line(format!("route: through {} at {} (the Wake Through of {host}, the same machine saved as a host)", relay.label, relay.at()));
+        let woken = crate::gateway::Woken { kind: "wake_sent", device: Some((id, &name)), detail: json!({}) };
+        return crate::gateway::wake_through(app, user, ip, relay, &name, &mac, target, login, woken, trace).await;
+    }
     trace.line(format!("MACs {} (from the agent's report), target {}", macs.join(", "), target.map(|t| t.to_string()).unwrap_or_else(|| "unknown".into())));
-    let server_on_lan = server_ip().is_some_and(|me| nets.iter().filter_map(|n| n.v4).any(|b| me.octets()[..3] == b.octets()[..3]));
-    let report = pass_wake(app, &macs, None, server_on_lan, trace, |agent_nets| agent_nets.iter().any(|a| shares_lan(a, &nets)));
+    // Sent on every network it shares with the server or an agent, as
+    // before, but only the network of the address it wakes at (its wired
+    // one, first) counts: a computer on Wi-Fi beside the server and wired
+    // elsewhere wakes on the wired network, which a broadcast here never
+    // reaches, so a Wake Router or the send across goes too.
+    let wake_nets = wake_networks(&nets, target);
+    let server_on_lan = server_ip().is_some_and(|me| on_network(me, &nets));
+    let server_on_target = server_ip().is_some_and(|me| on_network(me, &wake_nets));
+    let report = pass_wake(
+        app,
+        &macs,
+        None,
+        server_on_lan,
+        server_on_target,
+        trace,
+        |agent_nets| agent_nets.iter().any(|a| shares_lan(a, &nets)),
+        |agent_nets| agent_nets.iter().any(|a| shares_lan(a, &wake_nets)),
+    );
     let detail = json!({ "asked": report.asked, "skipped": report.skipped, "direct": report.direct, "server": report.server.map(|s| s.to_string()) });
-    if !report.sent() {
+    if !report.reached {
         let (router, has_routers) = crate::gateway::wake_router_for(app, user.id, None, target, trace)?;
         if let (Some(relay), Some(mac)) = (router, wake_mac.clone()) {
             let woken = crate::gateway::Woken { kind: "wake_sent", device: Some((id, &name)), detail };
             return crate::gateway::wake_through(app, user, ip, relay, &name, &mac, target, login, woken, trace).await;
         }
-        // No way onto its network: straight to its address, as the app sends it too.
+        // No way onto its network: to its network's broadcast address and
+        // straight to its address, as the app sends it too.
         if let (Some(to), Some(mac)) = (target, wake_mac)
-            && send_unicast(&mac, to, trace)
+            && send_across(&mac, to, trace)
         {
+            let network = network_broadcast(to).map(|n| n.to_string());
             if !again {
                 let mut detail = detail;
                 detail["unicast"] = json!(to.to_string());
+                detail["network"] = json!(network);
                 activity::record(&app.db.lock().unwrap(), Actor::User(user), "wake_sent", Some((id, &name)), detail, ip);
             }
-            return Ok(Json(json!({ "ok": true, "unicast": true, "to": to.to_string() })));
+            return Ok(Json(json!({ "ok": true, "unicast": true, "to": to.to_string(), "network": network })));
         }
         if !again {
             activity::record(&app.db.lock().unwrap(), Actor::User(user), "wake_sent", Some((id, &name)), detail, ip);
@@ -1104,11 +1137,12 @@ pub(crate) fn address_text(name: &str, resolved: Option<std::net::Ipv4Addr>) -> 
     }
 }
 
-/// Where a router finds a computer: its first wired or Wi-Fi IPv4 address it
-/// reported, and the MAC of the network that address is on (else its first
-/// MAC).
+/// Where a computer wakes: its wired IPv4 address (the network a sleeping
+/// computer wakes on, most often), else its Wi-Fi one, whatever order it
+/// listed them in, and the MAC of the network that address is on (else its
+/// first MAC).
 fn wake_address(nets: &[Net]) -> (Option<std::net::Ipv4Addr>, Option<String>) {
-    let target = nets.iter().find_map(|n| n.v4);
+    let target = nets.iter().filter(|n| n.wired).find_map(|n| n.v4).or_else(|| nets.iter().find_map(|n| n.v4));
     let mac = nets.iter().find(|n| target.is_some() && n.v4 == target).and_then(|n| n.mac.clone()).or_else(|| nets.iter().find_map(|n| n.mac.clone()));
     (target, mac)
 }
@@ -1122,6 +1156,10 @@ pub(crate) struct WakeReport {
     pub skipped: Vec<String>,
     /// Whether the server sent it itself (it is on the computer's network).
     pub direct: bool,
+    /// Whether it went out on the network the computer wakes on (the server
+    /// or an agent there sent it), rather than only on another of its
+    /// networks.
+    pub reached: bool,
     /// The address the server reaches networks from.
     pub server: Option<std::net::Ipv4Addr>,
 }
@@ -1169,7 +1207,20 @@ impl WakeReport {
 /// networks [on_lan] accepts (they send it from inside that network), and
 /// straight from the server too, for a computer on the server's own network.
 /// [only_owner] limits the agents asked to one person's.
-pub(crate) fn pass_wake(app: &App, macs: &[String], only_owner: Option<i64>, server_on_lan: bool, trace: &mut WakeTrace, on_lan: impl Fn(&[Net]) -> bool) -> WakeReport {
+/// [on_target] and [server_on_target]: whether an agent, and the server, are
+/// on the network the computer wakes on in particular (the report says it
+/// reached that network only then).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn pass_wake(
+    app: &App,
+    macs: &[String],
+    only_owner: Option<i64>,
+    server_on_lan: bool,
+    server_on_target: bool,
+    trace: &mut WakeTrace,
+    on_lan: impl Fn(&[Net]) -> bool,
+    on_target: impl Fn(&[Net]) -> bool,
+) -> WakeReport {
     let online: Vec<(String, Vec<Net>, tokio::sync::mpsc::UnboundedSender<String>)> = {
         let agents = app.agents.lock().unwrap();
         let db = app.db.lock().unwrap();
@@ -1187,6 +1238,7 @@ pub(crate) fn pass_wake(app: &App, macs: &[String], only_owner: Option<i64>, ser
     let mut asked = Vec::new();
     let mut asked_at = Vec::new();
     let mut skipped = Vec::new();
+    let mut asked_on_target = false;
     for (name, agent_nets, tx) in &online {
         let at: Vec<String> = agent_nets.iter().filter_map(|n| n.v4).map(|a| a.to_string()).collect();
         let at = if at.is_empty() { "no address reported".to_owned() } else { at.join(", ") };
@@ -1198,6 +1250,7 @@ pub(crate) fn pass_wake(app: &App, macs: &[String], only_owner: Option<i64>, ser
             if tx.send(json!({ "type": "wake", "mac": mac }).to_string()).is_ok() && !asked.contains(name) {
                 asked.push(name.clone());
                 asked_at.push(format!("{name} ({at})"));
+                asked_on_target |= on_target(agent_nets);
             }
         }
     }
@@ -1205,7 +1258,11 @@ pub(crate) fn pass_wake(app: &App, macs: &[String], only_owner: Option<i64>, ser
     trace.line(format!(
         "server at {}, {}",
         server.map(|s| s.to_string()).unwrap_or_else(|| "an unknown address".into()),
-        if server_on_lan { "on its network (same /24)" } else { "not on its network, so it doesn't broadcast itself" }
+        match (server_on_lan, server_on_target) {
+            (true, true) => "on its network (same /24)",
+            (true, false) => "on one of its networks (same /24), not the one it wakes on: broadcasts here too, and goes on",
+            _ => "not on its network, so it doesn't broadcast itself",
+        }
     ));
     trace.line(match (asked_at.is_empty(), skipped.is_empty()) {
         (true, true) => "agents: none of the owner's computers with the agent is online".to_owned(),
@@ -1220,7 +1277,8 @@ pub(crate) fn pass_wake(app: &App, macs: &[String], only_owner: Option<i64>, ser
     if server_on_lan {
         trace.line(format!("from the server: broadcast to 255.255.255.255 ports 9/7 {}", if direct { "sent" } else { "failed" }));
     }
-    WakeReport { asked, skipped, direct, server }
+    let reached = (direct && server_on_target) || asked_on_target;
+    WakeReport { asked, skipped, direct, reached, server }
 }
 
 /// A network a computer is on: its IPv4 (for matching a LAN) and MAC (to
@@ -1228,6 +1286,8 @@ pub(crate) fn pass_wake(app: &App, macs: &[String], only_owner: Option<i64>, ser
 pub(crate) struct Net {
     pub(crate) v4: Option<std::net::Ipv4Addr>,
     mac: Option<String>,
+    /// A wired network (the one a sleeping computer wakes on, most often).
+    wired: bool,
 }
 
 /// The networks from a machine report, wired and Wi-Fi only (not VPNs,
@@ -1242,6 +1302,7 @@ fn networks(machine: &str) -> Vec<Net> {
                 .map(|n| Net {
                     v4: n["address"].as_str().and_then(|s| s.parse().ok()),
                     mac: n["mac"].as_str().map(str::to_owned),
+                    wired: n["kind"].as_str() == Some("wired"),
                 })
                 .collect()
         })
@@ -1251,6 +1312,37 @@ fn networks(machine: &str) -> Vec<Net> {
 /// The IPv4 addresses a computer reported on its wired and Wi-Fi networks.
 pub(crate) fn lan_addresses(machine: &str) -> Vec<std::net::Ipv4Addr> {
     networks(machine).iter().filter_map(|n| n.v4).collect()
+}
+
+/// The networks a wake goes to: the one with the address it's woken at
+/// ([target]), or all of them when there's none.
+fn wake_networks(nets: &[Net], target: Option<std::net::Ipv4Addr>) -> Vec<Net> {
+    nets.iter()
+        .filter(|n| target.is_none() || n.v4 == target)
+        .map(|n| Net { v4: n.v4, mac: n.mac.clone(), wired: n.wired })
+        .collect()
+}
+
+/// Whether [me] is on one of [nets] (the same /24).
+fn on_network(me: std::net::Ipv4Addr, nets: &[Net]) -> bool {
+    nets.iter().filter_map(|n| n.v4).any(|b| me.octets()[..3] == b.octets()[..3])
+}
+
+/// One of [user]'s saved hosts for the same machine (by any of [macs]) that
+/// has a Wake Through: its name, and the host it's woken through.
+fn saved_host_wake_via(db: &rusqlite::Connection, user: i64, macs: &[String]) -> rusqlite::Result<Option<(String, String)>> {
+    let same = |a: &str, b: &str| a.replace('-', ":").eq_ignore_ascii_case(&b.replace('-', ":"));
+    let mut stmt = db.prepare("SELECT label, options FROM saved_hosts WHERE user_id = ?1")?;
+    let rows = stmt.query_map(params![user], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+    for row in rows {
+        let (label, options) = row?;
+        let options: Value = serde_json::from_str(&options).unwrap_or_default();
+        let (Some(mac), Some(via)) = (options["mac"].as_str(), options["wake_via"].as_str().filter(|v| !v.is_empty())) else { continue };
+        if macs.iter().any(|m| same(m, mac)) {
+            return Ok(Some((label, via.to_owned())));
+        }
+    }
+    Ok(None)
 }
 
 /// Whether network [a] is on the same LAN as any of [nets]: same IPv4 /24,
@@ -1285,14 +1377,31 @@ fn send_magic(mac: &str) -> bool {
     [9u16, 7].iter().any(|port| socket.send_to(&packet, SocketAddr::from((Ipv4Addr::BROADCAST, *port))).is_ok())
 }
 
-/// Sends a magic packet for [mac] straight to [to], the computer's own address,
-/// as the app does alongside its broadcast. It can cross from one network to
-/// another, which a broadcast can't, and arrives where the computer's router
-/// still remembers it (or its network card answers for it while it sleeps).
-pub(crate) fn send_unicast(mac: &str, to: std::net::Ipv4Addr, trace: &mut WakeTrace) -> bool {
-    let sent = unicast(mac, to);
-    trace.line(format!("unicast: MAC {mac} straight to {to} ports 9/7 {}", if sent { "sent (arrives only while its router remembers it)" } else { "not sent" }));
-    sent
+/// Sends a magic packet for [mac] across to another network, as the app does
+/// alongside its broadcast: to that network's broadcast address ([to]'s /24,
+/// .255), which its router passes on where it's let to (a sleeping computer
+/// can't answer for its address, so this is the one that wakes it), and
+/// straight to [to], which arrives while the router still remembers it.
+pub(crate) fn send_across(mac: &str, to: std::net::Ipv4Addr, trace: &mut WakeTrace) -> bool {
+    let to_network = match network_broadcast(to) {
+        Some(network) => {
+            let sent = unicast(mac, network);
+            trace.line(format!("its network: MAC {mac} to {network} ports 9/7 {}", if sent { "sent (arrives only where its router passes it on)" } else { "not sent" }));
+            sent
+        }
+        None => false,
+    };
+    let straight = unicast(mac, to);
+    trace.line(format!("unicast: MAC {mac} straight to {to} ports 9/7 {}", if straight { "sent (arrives only while its router remembers it)" } else { "not sent" }));
+    to_network || straight
+}
+
+/// The broadcast address of [to]'s network, taken to be a /24 (the home and
+/// office case, as the app takes it too), for private addresses only: a
+/// public or Tailscale address's .255 is someone else's machine.
+pub(crate) fn network_broadcast(to: std::net::Ipv4Addr) -> Option<std::net::Ipv4Addr> {
+    let [a, b, c, _] = to.octets();
+    to.is_private().then(|| std::net::Ipv4Addr::new(a, b, c, 255))
 }
 
 fn unicast(mac: &str, to: std::net::Ipv4Addr) -> bool {
@@ -1303,6 +1412,8 @@ fn unicast(mac: &str, to: std::net::Ipv4Addr) -> bool {
         packet[6 + i * 6..6 + i * 6 + 6].copy_from_slice(&bytes);
     }
     let Ok(socket) = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)) else { return false };
+    // A network's broadcast address is refused without it.
+    let _ = socket.set_broadcast(true);
     [9u16, 7].iter().filter(|port| socket.send_to(&packet, SocketAddr::from((to, **port))).is_ok()).count() > 0
 }
 
@@ -2340,5 +2451,65 @@ mod controller_support_tests {
         // Done stays done, however long ago.
         let done = json!({ "state": "done", "detail": "", "at": now - 99_999 });
         assert_eq!(controller_status(&done)["state"], "done");
+    }
+}
+
+#[cfg(test)]
+mod wake_network_tests {
+    use super::*;
+
+    /// OFFICE-DESKTOP as it reported itself: wired on 10.0.2.x (which wakes
+    /// it), Wi-Fi on 10.0.1.x beside the server at 192.0.2.4.
+    const REPORT: &str = r#"{"addresses":[
+        {"network":"enp37s0","address":"198.51.100.159","mac":"00:00:5e:00:53:11","kind":"wired"},
+        {"network":"wlan0","address":"192.0.2.202","mac":"00:00:5e:00:53:12","kind":"wifi"}]}"#;
+
+    #[test]
+    fn a_computer_wired_elsewhere_isnt_on_the_servers_network() {
+        let nets = networks(REPORT);
+        let (target, mac) = wake_address(&nets);
+        assert_eq!(target, Some("198.51.100.159".parse().unwrap()));
+        assert_eq!(mac.as_deref(), Some("00:00:5e:00:53:11"));
+        let server: std::net::Ipv4Addr = "192.0.2.4".parse().unwrap();
+        // Any address it has is on the server's network (the Wi-Fi)...
+        assert!(on_network(server, &nets));
+        // ...but not the one it's woken at, so the server doesn't broadcast
+        // here and call it sent.
+        assert!(!on_network(server, &wake_networks(&nets, target)));
+        // An agent beside it on the wired network can send it; one on the
+        // Wi-Fi network can't.
+        let wired_agent = Net { v4: Some("198.51.100.20".parse().unwrap()), mac: None, wired: true };
+        let wifi_agent = Net { v4: Some("192.0.2.30".parse().unwrap()), mac: None, wired: false };
+        assert!(shares_lan(&wired_agent, &wake_networks(&nets, target)));
+        assert!(!shares_lan(&wifi_agent, &wake_networks(&nets, target)));
+    }
+
+    #[test]
+    fn the_wired_address_is_woken_whatever_order_it_came_in() {
+        // Wi-Fi listed first (a dock's NIC comes after it).
+        let nets = networks(r#"{"addresses":[
+            {"network":"wlan0","address":"192.0.2.202","mac":"00:00:5e:00:53:12","kind":"wifi"},
+            {"network":"enx00e04c","address":"198.51.100.159","mac":"00:00:5e:00:53:11","kind":"wired"}]}"#);
+        let (target, mac) = wake_address(&nets);
+        assert_eq!(target, Some("198.51.100.159".parse().unwrap()));
+        assert_eq!(mac.as_deref(), Some("00:00:5e:00:53:11"));
+        // Wi-Fi only: that's where it wakes.
+        let nets = networks(r#"{"addresses":[{"network":"wlan0","address":"192.0.2.202","mac":"00:00:5e:00:53:12","kind":"wifi"}]}"#);
+        assert_eq!(wake_address(&nets).0, Some("192.0.2.202".parse().unwrap()));
+    }
+
+    #[test]
+    fn its_networks_broadcast_only_on_private_addresses() {
+        assert_eq!(network_broadcast("198.51.100.159".parse().unwrap()), Some("198.51.100.255".parse().unwrap()));
+        assert_eq!(network_broadcast("192.168.1.20".parse().unwrap()), Some("192.168.1.255".parse().unwrap()));
+        // Tailscale, public: someone else's .255.
+        assert_eq!(network_broadcast("100.101.102.103".parse().unwrap()), None);
+        assert_eq!(network_broadcast("203.0.113.7".parse().unwrap()), None);
+    }
+
+    #[test]
+    fn with_no_address_every_network_counts() {
+        let nets = networks(r#"{"addresses":[{"network":"enp3s0","mac":"00:00:5e:00:53:11","kind":"wired"}]}"#);
+        assert_eq!(wake_networks(&nets, None).len(), nets.len());
     }
 }

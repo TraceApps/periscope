@@ -2133,6 +2133,7 @@
   "evWakeRelayed": ", through a computer on its network",
   "evWakeDirect": ", from the server",
   "evWakeUnicast": ", straight to its address",
+  "evWakeAcross": ", to its network and straight to its address",
   "evWakeThrough": ", through {via}",
   "@evWakeThrough": {"placeholders": {"via": {"type": "String"}}},
   "evWakeThroughFailed": ", through {via}, but it couldn't send it",

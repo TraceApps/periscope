@@ -104,7 +104,16 @@ pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, d
     let _ = std::thread::Builder::new().name("server".into()).spawn(move || {
         let mut wait = Duration::from_secs(1);
         loop {
+            let began = std::time::Instant::now();
             let result = run(&enrollment, &about, &status, &door, help);
+            // A connection that held a good while, then dropped (the
+            // computer slept, the network changed): tried again at once, not
+            // after the waits grown by failures long ago. One dropped soon
+            // after (a proxy that lets no pings through, say) waits longer
+            // each time, as a failure does.
+            if began.elapsed() > Duration::from_secs(300) {
+                wait = Duration::from_secs(1);
+            }
             // Not reached (from the start too, before ever connecting).
             if result.is_err() {
                 status.lock().unwrap().server = Some(false);
@@ -205,7 +214,23 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
     // The computer's page on the server, kept current (the disks fill, the
     // addresses change): every ten minutes.
     let mut described = std::time::Instant::now();
+    // When anything last came from the server (it pings every 30 s), and
+    // when this last pinged it: a connection that died without a word (the
+    // computer slept, and the server let it go meanwhile) is noticed and
+    // made again, instead of the computer showing offline there until the
+    // next thing sent fails.
+    let mut heard = std::time::Instant::now();
+    let mut pinged = std::time::Instant::now();
+    let mut clock = (std::time::SystemTime::now(), std::time::Instant::now());
     loop {
+        if slept(clock.0, clock.1) {
+            anyhow::bail!("the computer slept: connecting again");
+        }
+        clock = (std::time::SystemTime::now(), std::time::Instant::now());
+        if pinged.elapsed() > PING_EVERY {
+            ws.send(Message::Ping(Vec::new().into()))?;
+            pinged = std::time::Instant::now();
+        }
         if described.elapsed() > Duration::from_secs(600) {
             ws.send(Message::text(json!({ "type": "machine", "machine": crate::machine::machine() }).to_string()))?;
             described = std::time::Instant::now();
@@ -272,7 +297,15 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         } else {
             read_timeout(&mut ws, Duration::from_secs(1));
         }
-        match ws.read() {
+        let read = ws.read();
+        if read.is_ok() {
+            heard = std::time::Instant::now();
+        } else if heard.elapsed() > SILENT_FOR {
+            // Looked at after reading, so pings waiting behind a slow turn of
+            // the loop count.
+            anyhow::bail!("nothing from the server for {} s: connecting again", heard.elapsed().as_secs());
+        }
+        match read {
             Ok(Message::Close(_)) => return Ok(()),
             Ok(Message::Text(text)) => {
                 if let Some(reply) = handle(&text, door, e, status, about, help) {
@@ -285,6 +318,25 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
             Err(err) => return Err(err.into()),
         }
     }
+}
+
+/// How often the server is pinged, and how long nothing at all may come from
+/// it (its pings, every 30 s, and the answers to these) before the
+/// connection is taken for dead.
+const PING_EVERY: Duration = Duration::from_secs(30);
+const SILENT_FOR: Duration = Duration::from_secs(75);
+
+/// Whether the computer slept between [wall] and [mono] (the clock and this
+/// process's timer, read together) and now: the clock moved on much further
+/// than the timer, which doesn't count time asleep (Linux).
+fn slept(wall: std::time::SystemTime, mono: std::time::Instant) -> bool {
+    let on_clock = std::time::SystemTime::now().duration_since(wall).unwrap_or_default();
+    asleep_between(on_clock, mono.elapsed())
+}
+
+/// [slept], from how far the clock and the timer each moved.
+fn asleep_between(on_clock: Duration, on_timer: Duration) -> bool {
+    on_clock > on_timer + Duration::from_secs(20)
 }
 
 /// The file worker behind the server's web file browser, made when first asked.
@@ -461,7 +513,7 @@ fn fresh(about: &About, help: bool) -> About {
     about.gamepad_driver_action = crate::controller_support::action().filter(|_| !help).map(str::to_owned);
     about.display_driver = crate::display_support::installed();
     about.display_driver_action = crate::display_support::action().filter(|_| !help).map(str::to_owned);
-    about.connection_notices = Some(!crate::access::Access::load().quiet_connections).filter(|_| !help);
+    about.connection_notices = (!help).then(|| !crate::access::Access::load().quiet_connections);
     about.virtual_display = crate::virtual_display::available();
     about
 }
@@ -473,4 +525,18 @@ fn read_timeout(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>, t: Duration) {
         _ => return,
     };
     let _ = tcp.set_read_timeout(Some(t));
+}
+
+#[cfg(test)]
+mod sleep_tests {
+    use super::*;
+
+    #[test]
+    fn a_sleep_is_the_clock_running_ahead_of_the_timer() {
+        // Four hours asleep: the clock moved on, the timer barely did.
+        assert!(asleep_between(Duration::from_secs(4 * 3600 + 2), Duration::from_secs(2)));
+        // Awake: both moved alike, give or take a clock nudge.
+        assert!(!asleep_between(Duration::from_secs(61), Duration::from_secs(60)));
+        assert!(!asleep_between(Duration::from_secs(5), Duration::from_secs(1)));
+    }
 }

@@ -263,6 +263,15 @@ void main() {
       'straight to its address (192.0.2.106), no broadcast',
     );
     expect(
+      describeWakeAnswer(<String, Object?>{
+        'ok': true,
+        'unicast': true,
+        'to': '198.51.100.159',
+        'network': '198.51.100.255',
+      }),
+      'to its network (198.51.100.255) and straight to its address (198.51.100.159)',
+    );
+    expect(
       describeWakeAnswer(<String, Object?>{'ask': 'login', 'via': 'Router'}),
       "asks for Router's sign-in",
     );
