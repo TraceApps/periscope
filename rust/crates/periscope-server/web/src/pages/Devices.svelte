@@ -22,6 +22,7 @@
   import Hosts from './Hosts.svelte';
   import { has, matches, parse, tagToken, toggle } from '../lib/filter.js';
   import { notForShortcuts } from '../lib/shortcuts.js';
+  import { openSession, sessionTarget } from '../lib/pwa.js';
 
   let { user, onOpen, onOpenHost, gateway = false } = $props();
   let devices = $state(null);
@@ -89,7 +90,7 @@
     if (result === 'waiting') watch(d);
     else if (result === 'awake' || result === 'connect') {
       load();
-      if (result === 'connect') window.open(`/connect/${d.id}`, '_blank', 'noopener');
+      if (result === 'connect') openSession(`/connect/${d.id}`);
     }
   }
   // After a wake whose dialog was closed early, checks on the computer every couple of seconds until its
@@ -107,7 +108,7 @@
     if (woke[d.id] !== since) return;
     woke = { ...woke, [d.id]: 0 };
     load();
-    if (up) toast(`${d.name} is awake`, { action: { label: 'Connect', run: () => window.open(`/connect/${d.id}`, '_blank', 'noopener') } });
+    if (up) toast(`${d.name} is awake`, { action: { label: 'Connect', run: () => openSession(`/connect/${d.id}`) } });
     else toast(`${d.name} hasn't answered yet. It may still be starting, or the wake didn't reach it.`, { ms: 10000, action: { label: 'Wake Again', run: () => wake(d) } });
   }
   const waking = (d) => !d.online && woke[d.id] && Date.now() - woke[d.id] < 90_000;
@@ -304,8 +305,8 @@
         <span class="sub" role="cell">{ago(d.last_seen, d.online)}</span>
         <div class="actions" role="cell">
           {#if d.online}
-            <!-- In a tab of its own, so the devices stay here. -->
-            <a class="button small" class:primary={!d.viewer} href="/connect/{d.id}" target="_blank" rel="noopener">Connect</a>
+            <!-- In a tab of its own, so the devices stay here (in place in the installed app on a phone). -->
+            <a class="button small" class:primary={!d.viewer} href="/connect/{d.id}" target={sessionTarget()} rel="noopener">Connect</a>
           {:else if d.can_wake && d.manage && !waking(d)}
             <button class="button small" type="button" title="Wake It Over Its Network" disabled={flow?.id === d.id} onclick={() => wake(d)}><Icon name="bolt" size={16} />Wake</button>
           {:else}

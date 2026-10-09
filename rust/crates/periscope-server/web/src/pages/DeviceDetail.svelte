@@ -31,6 +31,7 @@
   import { toast } from '../lib/toast.svelte.js';
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { deviceUp } from '../lib/wake.js';
+  import { openSession, sessionTarget } from '../lib/pwa.js';
 
   let { id, user, onBack } = $props();
   let d = $state(null);
@@ -158,7 +159,7 @@
     wakeFlow = false;
     if (result === 'awake' || result === 'connect') {
       load();
-      if (result === 'connect') window.open(`/connect/${id}`, '_blank', 'noopener');
+      if (result === 'connect') openSession(`/connect/${id}`);
     }
     if (result !== 'waiting') return;
     waking = true;
@@ -172,7 +173,7 @@
     }
     waking = false;
     load();
-    if (up) toast(`${name} is awake`, { action: { label: 'Connect', run: () => window.open(`/connect/${id}`, '_blank', 'noopener') } });
+    if (up) toast(`${name} is awake`, { action: { label: 'Connect', run: () => openSession(`/connect/${id}`) } });
     else toast(`${name} hasn't answered yet. It may still be starting, or the wake didn't reach it.`, { ms: 10000, action: { label: 'Wake Again', run: wake } });
   }
 
@@ -360,7 +361,7 @@
         </button>
       {/if}
       {#if d.online}
-        <a class="button primary" href="/connect/{d.id}" target="_blank" rel="noopener"><Icon name="devices" size={18} />Connect</a>
+        <a class="button primary" href="/connect/{d.id}" target={sessionTarget()} rel="noopener"><Icon name="devices" size={18} />Connect</a>
       {:else}
         {#if canWake}
           <button class="button" type="button" disabled={waking || wakeFlow} onclick={wake}><Icon name="bolt" size={18} />{waking ? 'Waking…' : 'Wake'}</button>

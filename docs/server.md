@@ -131,6 +131,16 @@ saturation and brightness as in the app), **Pure Black**
 for the dark theme on OLED screens, **Text Size**, **Tight Spacing**, and
 **Reduce Motion**. Each browser keeps its own.
 
+### On your home screen
+
+The web console can be installed as an app, from your browser's menu
+(**Install Periscope** or **Add to Home Screen**; on an iPhone or iPad,
+**Share > Add to Home Screen**). It then opens in a window of its own with
+Periscope's icon, and on a phone or tablet a computer's session opens in that same
+window, with **Back to Computers** when it ends. It still needs the server:
+when the server can't be reached it says so, with **Try Again**. Browsers
+offer this only over HTTPS (or localhost).
+
 ### Two-step verification
 
 Anyone can turn it on for their own account in **Account > Two-Step

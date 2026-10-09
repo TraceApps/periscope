@@ -8,7 +8,8 @@ to install.
 
 - **Through your [Periscope Server](server.md):** sign in to its web page,
   find the computer in **Computers**, and press **Connect**. It opens in a tab
-  of its own.
+  of its own (in the same window when the web console is
+  [installed on a phone or tablet](server.md#on-your-home-screen)).
 - **On the same network, without a server:** open `http://<computer>:8740`.
   The computer asks how you'd like in, as it does for the app (pairing, a
   password, a one-time code, or someone allowing it).

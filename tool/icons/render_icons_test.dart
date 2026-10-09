@@ -3,8 +3,10 @@
 //
 //   flutter test tool/icons/render_icons_test.dart
 //
-// Writes the Android legacy and adaptive icons, the Linux window icon and the
-// Windows .ico. Run it again after changing MarkPainter or the brand colors.
+// Writes the Android legacy and adaptive icons, the Linux window icon, the
+// Windows .ico, and the web console's (its favicon, and the icons it's
+// installed with as an app). Run it again after changing MarkPainter or the
+// brand colors.
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -37,6 +39,45 @@ Future<Uint8List> _foreground(int size) => _render(size, (canvas) {
     glyph: Colors.white,
     tile: false,
   ).paint(canvas, Size.square(64 * unit));
+});
+
+/// The mark with its gradient filling the whole square (no rounded tile):
+/// for an installed web app, whose icon the system cuts to its own shape (a
+/// circle, a squircle) and iOS, which shows a transparent corner as black.
+/// The glyph is drawn [glyph] of the size, inside the middle that's always
+/// shown.
+Future<Uint8List> _bleed(int size, double glyph) => _render(size, (canvas) {
+  final s = size.toDouble();
+  final rect = Rect.fromLTWH(0, 0, s, s);
+  canvas.drawRect(
+    rect,
+    Paint()
+      ..shader = const LinearGradient(
+        colors: <Color>[_from, _to],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(rect),
+  );
+  canvas.drawRect(
+    rect,
+    Paint()
+      ..shader = LinearGradient(
+        colors: <Color>[
+          Colors.white.withValues(alpha: 0.22),
+          Colors.white.withValues(alpha: 0),
+        ],
+        begin: Alignment.topCenter,
+        end: Alignment.center,
+      ).createShader(rect),
+  );
+  final g = s * glyph;
+  canvas.translate((s - g) / 2, (s - g) / 2);
+  const MarkPainter(
+    from: _from,
+    to: _to,
+    glyph: Colors.white,
+    tile: false,
+  ).paint(canvas, Size.square(g));
 });
 
 Future<Uint8List> _render(int size, void Function(Canvas) draw) async {
@@ -102,6 +143,20 @@ void main() {
       }
 
       _write('linux/runner/resources/app_icon.png', await _tile(256));
+
+      // The web console's: its favicon, and its icons as an installed app.
+      const web = 'rust/crates/periscope-server/web/public';
+      _write('$web/favicon.ico', <int>[
+        ..._ico(<(int, Uint8List)>[
+          for (final s in <int>[16, 32, 48]) (s, await _tile(s)),
+        ]),
+      ]);
+      _write('$web/icons/icon-192.png', await _tile(192));
+      _write('$web/icons/icon-512.png', await _tile(512));
+      // Cut to a circle or a squircle by the system: the glyph stays in
+      // the middle 80% that's always shown.
+      _write('$web/icons/maskable-512.png', await _bleed(512, 0.8));
+      _write('$web/icons/apple-touch-icon.png', await _bleed(180, 1));
 
       _write('windows/runner/resources/app_icon.ico', <int>[
         ..._ico(<(int, Uint8List)>[

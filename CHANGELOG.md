@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **The web console installs as an app:** from the browser's menu (Install, or Add to Home Screen), it opens in a window of its own with Periscope's icon, and the title bar follows your theme. On a phone or tablet, a session opens in that window, with Back to Computers when it ends. When the server can't be reached it says so, with Try Again, instead of the browser's error page. It only keeps the page's own files; your computers and sessions always come from the server.
+
 ### Fixed
 
 - **The web console wakes a computer wired to another network:** a computer on Wi-Fi beside the server but wired elsewhere was taken to be on the server's network, so the server broadcast where it couldn't hear and stopped there, without trying a Wake Router. It now wakes through the Wake Through of the same machine saved as a host, as the app does; goes by the network of its wired address, whatever order it reported them in; and when nothing reaches that network, tries a Wake Router, then that network's broadcast address and the computer's own address.

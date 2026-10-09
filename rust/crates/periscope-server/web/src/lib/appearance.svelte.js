@@ -71,6 +71,9 @@ export function apply() {
   // width) is divided by it, or it would be zoomed past the window's edge.
   root.style.setProperty('--zoom', String(appearance.scale));
   document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme);
+  // The browser's (and an installed app's) bar, the page's own color.
+  const canvas = getComputedStyle(root).getPropertyValue('--canvas').trim();
+  if (canvas) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', canvas);
   for (const name of ['--accent', '--accent-hover', '--accent-muted', '--on-accent', '--alt']) root.style.removeProperty(name);
   if (appearance.accent) {
     for (const [name, value] of Object.entries(accentColors(appearance.accent, theme))) root.style.setProperty(name, value);

@@ -271,7 +271,7 @@
 </div></div>
 <div id="ended" hidden><div class="card" role="alertdialog" aria-labelledby="endedTitle">
   <h2 id="endedTitle">Disconnected</h2><p id="endedText">The session is over.</p>
-  <div class="actions"><button type="button" class="primary" id="again">Reconnect</button></div></div></div>
+  <div class="actions"><button type="button" id="home" hidden>Back to Computers</button><button type="button" class="primary" id="again">Reconnect</button></div></div></div>
 <div id="auth" hidden><div class="card" id="authCard"></div></div>
 <div id="chatPanel" hidden role="dialog" aria-labelledby="chatTitle">
   <header><h2 id="chatTitle">Chat</h2>
@@ -1972,6 +1972,13 @@ function wireMore(send, pcNow, files) {
   // Reconnect is asked for, so it goes ahead even after a Disconnect, or
   // another device or the server taking the session (they wait for it).
   document.getElementById('again').addEventListener('click', () => { leaving = false; reconnect({ asked: true }); });
+  // Opened in place by an installed web console (which has no back button
+  // on an iPhone): back to its computers. Not for a share link's guest, who
+  // has no computers there, nor a session in a tab of its own.
+  const home = document.getElementById('home');
+  home.hidden = !(CONFIG.offer?.startsWith('/api/devices/')
+    && (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true));
+  home.addEventListener('click', () => location.assign('/'));
   document.getElementById('infoClose').addEventListener('click', () => { document.getElementById('info').hidden = true; });
 }
 
@@ -3527,7 +3534,9 @@ async function connect() {
   video.addEventListener('playing', () => say(''), { once: true });
 }
 
-connect().catch(e => say('Couldn\'t connect: ' + e.message));
+// Turned away (the computer went offline, the server said no): said with a
+// way to try again, and back, rather than words on a page with no way out.
+connect().catch(e => { say(''); showEnded(e.message, 'Couldn’t Connect', 'Try Again'); });
 </script>
 </body>
 </html>

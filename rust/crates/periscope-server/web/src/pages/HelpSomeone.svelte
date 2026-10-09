@@ -6,6 +6,7 @@
   import Copy from '../lib/Copy.svelte';
   import Icon from '../lib/Icon.svelte';
   import Modal from '../lib/Modal.svelte';
+  import { sessionTarget } from '../lib/pwa.js';
 
   let { onClose } = $props();
 
@@ -76,7 +77,7 @@
   {#snippet footer(close)}
     {#if ready}
       <button class="button text" type="button" onclick={close}>Later</button>
-      <a class="button primary" href="/connect/{ready.id}" target="_blank" rel="noopener" onclick={close}>Connect</a>
+      <a class="button primary" href="/connect/{ready.id}" target={sessionTarget()} rel="noopener" onclick={close}>Connect</a>
     {:else if link}
       <button class="button" type="button" onclick={close}>Close</button>
     {:else}

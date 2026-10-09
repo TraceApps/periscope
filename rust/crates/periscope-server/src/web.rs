@@ -15,7 +15,10 @@ struct Files;
 
 pub async fn serve(uri: Uri) -> Response {
     let path = uri.path().trim_start_matches('/');
-    if path.starts_with("api/") {
+    // The app's own folders hold only built files: one that isn't there (a
+    // file from another release, asked for by a page left open) is missing,
+    // not a page, so the installed app's worker never keeps the page for it.
+    if path.starts_with("api/") || (Files::get(path).is_none() && built_folder(path)) {
         return (StatusCode::NOT_FOUND, "Not found").into_response();
     }
     if let Some(file) = Files::get(path).filter(|_| !path.is_empty()) {
@@ -48,5 +51,28 @@ pub async fn serve(uri: Uri) -> Response {
             "This build of Periscope Server has no web interface (build web/ first).",
         )
             .into_response(),
+    }
+}
+
+fn built_folder(path: &str) -> bool {
+    ["assets/", "fonts/", "icons/"].iter().any(|f| path.starts_with(f))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_missing_built_file_is_not_found() {
+        for path in ["/assets/index-gone.js", "/fonts/Gone.ttf", "/icons/gone.png", "/api/nothing"] {
+            let res = serve(path.parse().unwrap()).await;
+            assert_eq!(res.status(), StatusCode::NOT_FOUND, "{path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_page_gets_the_app() {
+        let res = serve("/computers".parse().unwrap()).await;
+        assert_ne!(res.status(), StatusCode::NOT_FOUND);
     }
 }
