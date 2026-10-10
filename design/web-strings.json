@@ -144,5 +144,8 @@
   "sessionHideDetails",
   "commonClose",
   "sessionBackToComputers",
-  "sessionChangeSignIn"
+  "sessionChangeSignIn",
+  "sessionReconnectingIn",
+  "sessionReconnectingNow",
+  "sessionReconnectNow"
 ]

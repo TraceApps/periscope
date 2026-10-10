@@ -12,6 +12,7 @@
   import DisplayOptions from '../lib/DisplayOptions.svelte';
   import WakeFlow from '../lib/WakeFlow.svelte';
   import SessionState from '../lib/SessionState.svelte';
+  import Reconnecting from '../lib/Reconnecting.svelte';
   import { DesktopView } from '../lib/desktop-view.js';
   import { TouchInterpreter } from '../lib/touch.js';
   import { capture as captureKeyboard } from '../lib/soft-keyboard.js';
@@ -34,9 +35,9 @@
   let options = $state({});
   let gatewayPassword = $state('');
   // What signed in, in this tab's memory only, to sign in again if the connection drops.
-  let creds = null;
+  let creds = $state.raw(null);
   let leaving = false;
-  let attempts = 0;
+  let attempts = $state(0);
   let reconnecting = $state(false);
   let retryTimer = null;
   // Recording and picture-in-picture, from the canvas.
@@ -372,7 +373,25 @@
     micStop(false);
     clearInterval(driveTimer);
     drive = null; filesOpen = false;
-    retryTimer = setTimeout(() => connect(null, true), 1500 * attempts);
+    // 2, 4, then 8 s, as the app waits, counted down in the note.
+    retryAt = Date.now() + 1000 * (1 << attempts);
+    retryTimer = setTimeout(retryNow, retryAt - Date.now());
+  }
+  // When the next try starts (0 once it has).
+  let retryAt = $state(0);
+  function retryNow() {
+    clearTimeout(retryTimer);
+    retryAt = 0;
+    connect(null, true);
+  }
+  // Cancel: given up on, with the picture as it was.
+  function stopRetrying() {
+    clearTimeout(retryTimer);
+    retryAt = 0;
+    reconnecting = false;
+    close();
+    stage = 'ended';
+    error ||= 'The connection was lost.';
   }
 
   function resizeTo(width, height) {
@@ -1164,6 +1183,7 @@
       aria-label="Remote desktop"
       class:hidden={stage !== 'screen'}
       class:view-only={viewOnly}
+      class:stale={reconnecting}
       style:left="{shown.x}px" style:top="{shown.y}px" style:width="{shown.width}px" style:height="{shown.height}px"
       onwheel={wheel}
       onkeydown={(e) => key(e, true)}
@@ -1306,7 +1326,7 @@
         <span class="k">{size.width}×{size.height}</span>
       </div>
     {/if}
-    {#if reconnecting}<div class="reconnecting" role="status"><span class="spinner small" aria-hidden="true"></span>Connection lost. Reconnecting ({attempts} of 3)…</div>{/if}
+    {#if reconnecting}<Reconnecting attempt={attempts} at={retryAt} onCancel={stopRetrying} onNow={retryNow} />{/if}
     {#if notice}<div class="notice" role="status">{notice}</div>{/if}
     {#if keysOpen}
       <!-- Pressing a key here keeps the phone's keyboard where it is. -->
@@ -1408,10 +1428,10 @@
     background: var(--surround); box-shadow: 0 0 0 2.5px var(--accent), 0 8px 18px rgba(0, 0, 0, 0.5); }
   .loupe canvas { display: block; width: 100%; height: 100%; }
   canvas.hidden { display: none; }
+  /* The picture as it was while it reconnects: still, grayed, softened. */
+  canvas.stale { filter: grayscale(1) brightness(0.5) blur(4px); transition: filter 0.3s; }
   canvas.view-only { cursor: not-allowed !important; }
   .rec { position: absolute; top: 18px; left: 14px; z-index: 2; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); color: var(--danger); font: 600 13px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-  .reconnecting { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: var(--r-md);
-    background: color-mix(in srgb, var(--raised) 96%, transparent); border: 1px solid var(--border-strong); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); font-size: 14px; }
   .tab { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 64px; height: 12px; padding: 0; border: 0;
     border-radius: 0 0 var(--r-md) var(--r-md); background: color-mix(in srgb, var(--accent-fill) 55%, transparent); cursor: pointer; z-index: 2; }
   .tab:hover, .tab:focus-visible { background: var(--accent-fill); }

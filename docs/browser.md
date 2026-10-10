@@ -189,7 +189,10 @@ or click the page: your first tap or key turns it on. **Mute** is in
 Switching from Wi-Fi to mobile data (or back) doesn't end the session. A
 new connection is made beside the old one and takes over as soon as its
 picture arrives, keeping the page, sound, zoom and monitor as they were.
-When a connection drops outright, the last picture stays on screen with a
-**Reconnecting** note while it tries again, for up to a minute and a half.
+When a connection drops outright, the last picture stays on screen, grayed,
+under a note counting down to the next try ("Connection lost. Reconnecting
+in 4 s"), with **Cancel** and **Reconnect Now**, for up to a minute and a
+half. The app and the web console's remote desktop and terminal say it the
+same way, counting their three tries.
 If another of your devices connects to the same computer, this tab says so
 and stays off.

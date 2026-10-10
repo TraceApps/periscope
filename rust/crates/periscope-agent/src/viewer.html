@@ -293,6 +293,19 @@
   #ended [hidden] { display: none !important; }
   @media (prefers-reduced-motion: reduce) { #ended .sweep rect, #ended .sonar::before, #ended .sonar::after, #ended .line .spin { animation: none; } }
   @media (max-width: 400px) { #ended.done .actions { flex-direction: column-reverse; align-items: stretch; width: 100%; } }
+  /* A dropped connection being made again, as the app's note: over the
+     picture as it was, grayed. */
+  #retry { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; width: min(400px, calc(100% - 32px));
+    box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 16px 8px 8px 16px; border-radius: var(--r-lg);
+    background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid var(--border-strong); box-shadow: 0 18px 50px rgb(0 0 0 / 0.4); }
+  #retry[hidden] { display: none; }
+  #retry p { display: flex; align-items: center; gap: 12px; margin: 0; padding-right: 8px; font-size: 14px; }
+  #retry .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent-fill) 25%, transparent);
+    border-top-color: var(--accent-fill); animation: spin 0.9s linear infinite; flex: none; }
+  #retry .actions { display: flex; justify-content: flex-end; gap: 4px; }
+  #retry button { font: inherit; font-size: 14px; font-weight: 600; padding: 8px 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--accent); cursor: pointer; }
+  #retry button[hidden] { display: none; }
+  video.stale { filter: grayscale(1) brightness(0.5) blur(4px); transition: filter 0.3s; }
   /* Nothing of the session's own over it. */
   body.stated #bar, body.stated #tab, body.stated #keybar, body.stated #stats, body.stated #status { display: none !important; }
   #info dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0 0 16px; }
@@ -480,6 +493,8 @@
 <div id="rec" hidden role="status"></div>
 <div id="status" role="status">Connecting…</div>
 <div id="keybar" role="toolbar" aria-label="Extra keys" hidden></div>
+<div id="retry" role="status" hidden><p><span class="spin" aria-hidden="true"></span><span id="retryText"></span></p>
+  <div class="actions"><button type="button" id="retryCancel">Cancel</button><button type="button" id="retryNow">Reconnect Now</button></div></div>
 <div id="notice" role="status" hidden></div>
 <button id="tab" aria-label="Show the toolbar" title="Toolbar" aria-expanded="false" aria-controls="bar"></button>
 <!-- In the app's order: how the connection is, Chat, View Only, Touch Mode,
@@ -3370,22 +3385,65 @@ addEventListener('online', () => { if (conn) reconnect({ quiet: conn.pc.connecti
 // old connection keeps showing what it last had meanwhile. Only then is
 // the person asked to (Reconnect).
 let reconnecting = false;
+// The note while it reconnects: counting down to the next try, or trying.
+// Reconnect Now cuts the wait short; Cancel gives up.
+const retryEl = document.getElementById('retry');
+let retryCut = null;
+let retryStopped = false;
+let retryTick = null;
+function showRetry(until = 0) {
+  clearInterval(retryTick);
+  const text = document.getElementById('retryText');
+  const paint = () => {
+    const left = until ? Math.max(1, Math.ceil((until - Date.now()) / 1000)) : 0;
+    text.textContent = left ? `Connection lost. Reconnecting in ${left} s` : 'Connection lost. Reconnecting';
+    document.getElementById('retryNow').hidden = !left;
+  };
+  paint();
+  if (until) retryTick = setInterval(paint, 250);
+  retryEl.hidden = false;
+  video.classList.add('stale');
+}
+function hideRetry() {
+  clearInterval(retryTick);
+  retryEl.hidden = true;
+  video.classList.remove('stale');
+}
+function retryWait(ms, shown) {
+  if (shown) showRetry(Date.now() + ms);
+  return new Promise(done => {
+    const t = setTimeout(done, ms);
+    retryCut = () => { clearTimeout(t); done(); };
+  }).finally(() => { retryCut = null; if (shown && !retryStopped) showRetry(0); });
+}
+document.getElementById('retryNow').addEventListener('click', () => retryCut?.());
+// Cancel: given up on now, as a Disconnect is (Reconnect on the page that
+// says so tries again).
+document.getElementById('retryCancel').addEventListener('click', () => {
+  retryStopped = true;
+  leaving = true;
+  retryCut?.();
+  try { if (pendingPc && pendingPc !== conn?.pc) pendingPc.close(); } catch {}
+  try { conn?.pc.close(); } catch {}
+  showEnded('The connection dropped, and you stopped reconnecting.');
+});
 async function reconnect({ quiet = false, asked = false } = {}) {
   if (leaving || reconnecting) return;
   reconnecting = true;
   // From the state page (Try Again, Reconnect): the connecting page while it
   // tries; otherwise the picture as it was, with a word.
   if (!stateEl.hidden) showConnecting('Connecting');
-  if (!quiet && stateEl.hidden) say('Reconnecting…');
+  retryStopped = false;
+  if (!quiet && stateEl.hidden) showRetry(0);
   const until = Date.now() + 90000;
   let wait = 0;
   for (let attempt = 0; Date.now() < until || asked; attempt++) {
     asked = false;
-    if (wait) await new Promise(r => setTimeout(r, wait));
-    if (leaving) { reconnecting = false; return; }
+    if (wait) await retryWait(wait, !quiet && stateEl.hidden);
+    if (leaving) { retryStopped = false; reconnecting = false; return; }
     // Tried quietly beside a connection thought to work, which has since
     // gone silent: said now.
-    if (quiet && silent()) { quiet = false; say('Reconnecting…'); }
+    if (quiet && silent()) { quiet = false; showRetry(0); }
     if (!navigator.onLine) {
       await new Promise(r => { addEventListener('online', r, { once: true }); setTimeout(r, 5000); });
       continue;
@@ -3395,6 +3453,8 @@ async function reconnect({ quiet = false, asked = false } = {}) {
         new Promise((resolve, reject) => { open(resolve).catch(reject); }),
         new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), 10000)),
       ]);
+      // Given up on while it was trying: not taken.
+      if (leaving) { try { next.pc.close(); } catch {} reconnecting = false; return; }
       await takeOver(next);
       reconnecting = false;
       return;
@@ -3402,15 +3462,15 @@ async function reconnect({ quiet = false, asked = false } = {}) {
       // A try that didn't get in stops trying, so it can't get in later
       // behind the next one (or keep the computer waiting on it).
       if (pendingPc && pendingPc !== conn?.pc) { try { pendingPc.close(); } catch {} pendingPc = null; }
-      if (e.final) { say(''); showEnded(e.message); reconnecting = false; return; }
+      if (e.final) { say(''); hideRetry(); showEnded(e.message); reconnecting = false; return; }
       // Not yet (a new network takes a moment): again soon, quietly while
       // the old connection still works.
-      if (!quiet) say('Reconnecting…');
       wait = Math.min(quiet ? 2000 : 8000, attempt === 0 ? 500 : wait * 2 || 1000);
     }
   }
   const blocked = await localNetworkBlocked(lastAnswer);
   say('');
+  hideRetry();
   showEnded(blocked ? LOCAL_NETWORK_BLOCKED() : "The connection dropped and didn't come back.", blocked ? "Couldn't Connect" : 'Disconnected', blocked ? 'Try Again' : 'Reconnect');
   reconnecting = false;
 }
@@ -3432,6 +3492,7 @@ async function takeOver(next) {
   attach(next);
   old?.pc.close();
   say('');
+  hideRetry();
   hideState();
 }
 
@@ -3520,6 +3581,7 @@ function hideState() {
 // Connect when it's off and this person may wake it.
 function showEnded(why, title = 'Disconnected', button = 'Reconnect') {
   tabs.gone();
+  hideRetry();
   clearTimeout(stateSlow);
   document.body.classList.add('stated');
   stateEl.classList.add('done');
@@ -3577,7 +3639,7 @@ async function wakeAndConnect() {
 const silent = () => !!conn?.beats && Date.now() - (conn.heard || Date.now()) > 3500;
 setInterval(() => {
   if (!conn || leaving || document.hidden || !silent()) return;
-  if (reconnecting) say('Reconnecting…');
+  if (reconnecting) { if (retryEl.hidden && stateEl.hidden) showRetry(0); }
   else reconnect();
 }, 500);
 // Back in front: what was heard before it went behind doesn't count.

@@ -14,6 +14,7 @@
   import Modal from '../lib/Modal.svelte';
   import FileBrowser from '../lib/FileBrowser.svelte';
   import SessionState from '../lib/SessionState.svelte';
+  import Reconnecting from '../lib/Reconnecting.svelte';
   import { t } from '../lib/i18n.js';
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { toast } from '../lib/toast.svelte.js';
@@ -231,10 +232,26 @@
     attempts++;
     reconnecting = true;
     clearTimeout(retryTimer);
-    retryTimer = setTimeout(() => {
-      ({ username, method, password, key, passphrase } = kept);
-      connect(null, true);
-    }, 1500 * attempts);
+    // 2, 4, then 8 s, as the app waits, counted down in the note.
+    retryAt = Date.now() + 1000 * (1 << attempts);
+    retryTimer = setTimeout(retryNow, retryAt - Date.now());
+  }
+  // When the next try starts (0 once it has).
+  let retryAt = $state(0);
+  function retryNow() {
+    clearTimeout(retryTimer);
+    retryAt = 0;
+    ({ username, method, password, key, passphrase } = kept);
+    connect(null, true);
+  }
+  // Cancel: given up on, with the terminal as it was.
+  function stopRetrying() {
+    clearTimeout(retryTimer);
+    retryAt = 0;
+    reconnecting = false;
+    close();
+    stage = 'ended';
+    error ||= 'The connection was lost.';
   }
 
   // Reconnect, from the ended session: with what was typed, else the form.
@@ -446,7 +463,7 @@
   <p class="error" role="alert">{error}</p>
 {/if}
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="wrap" class:hidden={stage !== 'terminal'} bind:this={wrap} style="--term-bg: {THEMES[themeKey].theme.background}" onkeydown={findKey}>
+<div class="wrap" class:hidden={stage !== 'terminal'} class:stale={reconnecting} bind:this={wrap} style="--term-bg: {THEMES[themeKey].theme.background}" onkeydown={findKey}>
   <div class="tools" role="toolbar" aria-label="Terminal">
     <!-- The browser's own: text size and colors (the app's are a pinch and its
          settings), copy, paste and clear. -->
@@ -490,7 +507,7 @@
       </span>
     </span>
   </div>
-  {#if reconnecting}<div class="reconnecting" role="status"><span class="spinner small" aria-hidden="true"></span>Connection lost. Reconnecting ({attempts} of 3)…</div>{/if}
+  {#if reconnecting}<Reconnecting attempt={attempts} at={retryAt} onCancel={stopRetrying} onNow={retryNow} />{/if}
   {#if finding}
     <div class="find">
       <input type="search" placeholder="Find in Terminal" bind:value={query} oninput={() => find()} aria-label="Find"
@@ -553,7 +570,7 @@
   .files { min-width: 0; }
   .power { display: flex; gap: 8px; flex-wrap: wrap; }
   .tool.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); }
-  .wrap { display: flex; flex-direction: column; gap: 8px; border-radius: var(--r-md); }
+  .wrap { position: relative; display: flex; flex-direction: column; gap: 8px; border-radius: var(--r-md); }
   .wrap:fullscreen { padding: 8px; background: var(--term-bg); height: 100%; }
   .wrap.hidden { display: none; }
   .tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -583,6 +600,6 @@
   .key { flex: none; min-width: 44px; height: 40px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--raised); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
   .key.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); }
   .key.locked { background: var(--accent-fill); color: var(--on-accent); }
-  .small { font-size: 13px; }
-  .reconnecting { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--r-md); border: 1px solid var(--border-strong); background: var(--raised); color: var(--text-2); font-size: 14px; }
+  /* The terminal as it was while it reconnects: grayed under the note. */
+  .wrap.stale .screen { filter: grayscale(1); opacity: 0.45; transition: opacity 0.3s; }
 </style>

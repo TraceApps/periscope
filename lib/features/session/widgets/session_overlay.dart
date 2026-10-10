@@ -226,15 +226,26 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
       fit: StackFit.expand,
       children: <Widget>[
         const ColoredBox(color: Colors.black),
+        // The picture as it was, held still, grayed and softened, so it
+        // reads as not live (the web console and the browser viewer do the
+        // same).
         if (backdrop != null)
           ImageFiltered(
             imageFilter: ui.ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-            child: Opacity(
-              opacity: 0.4,
-              child: Image.memory(
-                backdrop,
-                fit: BoxFit.contain,
-                gaplessPlayback: true,
+            child: ColorFiltered(
+              colorFilter: const ColorFilter.matrix(<double>[
+                0.2126, 0.7152, 0.0722, 0, 0, //
+                0.2126, 0.7152, 0.0722, 0, 0, //
+                0.2126, 0.7152, 0.0722, 0, 0, //
+                0, 0, 0, 1, 0,
+              ]),
+              child: Opacity(
+                opacity: 0.4,
+                child: Image.memory(
+                  backdrop,
+                  fit: BoxFit.contain,
+                  gaplessPlayback: true,
+                ),
               ),
             ),
           ),

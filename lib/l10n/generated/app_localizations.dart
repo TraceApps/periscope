@@ -1735,8 +1735,14 @@ abstract class AppLocalizations {
   /// No description provided for @sessionReconnectingIn.
   ///
   /// In en, this message translates to:
-  /// **'Connection lost. Reconnecting in {seconds}s ({attempt} of {max})'**
+  /// **'Connection lost. Reconnecting in {seconds} s ({attempt} of {max})'**
   String sessionReconnectingIn(int seconds, int attempt, int max);
+
+  /// No description provided for @sessionReconnectingNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection lost. Reconnecting ({attempt} of {max})'**
+  String sessionReconnectingNow(int attempt, int max);
 
   /// No description provided for @sessionScreenshotSaved.
   ///

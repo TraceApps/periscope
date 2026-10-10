@@ -949,7 +949,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sessionReconnectingIn(int seconds, int attempt, int max) {
-    return 'Connection lost. Reconnecting in ${seconds}s ($attempt of $max)';
+    return 'Connection lost. Reconnecting in $seconds s ($attempt of $max)';
+  }
+
+  @override
+  String sessionReconnectingNow(int attempt, int max) {
+    return 'Connection lost. Reconnecting ($attempt of $max)';
   }
 
   @override

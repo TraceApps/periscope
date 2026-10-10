@@ -416,7 +416,18 @@
       }
     }
   },
-  "sessionReconnectingIn": "Connection lost. Reconnecting in {seconds}s ({attempt} of {max})",
+  "sessionReconnectingIn": "Connection lost. Reconnecting in {seconds} s ({attempt} of {max})",
+  "sessionReconnectingNow": "Connection lost. Reconnecting ({attempt} of {max})",
+  "@sessionReconnectingNow": {
+    "placeholders": {
+      "attempt": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "@sessionReconnectingIn": {
     "placeholders": {
       "seconds": {
