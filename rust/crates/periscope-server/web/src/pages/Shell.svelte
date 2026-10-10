@@ -56,9 +56,10 @@
   ];
   // Hosts (a terminal from the browser) when the server has it on, and always
   // for an admin, who can turn it on.
-  let gateway = $state(false);
+  // null until the server says (Computers waits for it).
+  let gateway = $state(null);
   $effect(() => {
-    api('GET', '/hosts').then((r) => (gateway = r.enabled)).catch(() => {});
+    api('GET', '/hosts').then((r) => (gateway = r.enabled)).catch(() => (gateway = false));
   });
   const shown = $derived(pages.filter((p) => !p.admin || user.role === 'admin'));
 

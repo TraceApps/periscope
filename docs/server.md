@@ -92,8 +92,7 @@ to it. Without the variables it's an ordinary provider you can change.
 
 ## Setting it up
 
-On its first start, the server writes a link to set it up, one for each of
-its addresses, with a QR code of the first to scan from a phone:
+On its first start, the server writes a link to set it up. Under Docker:
 
 ```sh
 docker logs periscope
@@ -101,12 +100,15 @@ docker logs periscope
 
 ```
 First run: open one of these in a browser to set up Periscope:
-  http://192.168.1.10:28740/setup#K7Q2M-X9PDA-3RT8C
+  http://<the machine running Docker>:28740/setup#K7Q2M-X9PDA-3RT8C
   http://localhost:28740/setup#K7Q2M-X9PDA-3RT8C
 ```
 
-Open one (under Docker, the address of the machine running it; `localhost`
-on that machine), and make your admin account: your name, a username and a
+Put in the address of the machine running Docker (or use `localhost` on
+that machine). With `PERISCOPE_PUBLIC_URL` set, its link comes first, with a
+QR code to scan from a phone. Run outside a container, the server lists a
+link for each of its own addresses instead, with a QR code of the first.
+Open one and make your admin account: your name, a username and a
 password. The setup code is part of the link (after `#`, so it never reaches
 a proxy or an access log) and is filled in for you; on any other address,
 enter the code from the log.

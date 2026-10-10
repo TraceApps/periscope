@@ -164,7 +164,8 @@ async fn main() -> Result<()> {
     let users: i64 = app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
     if users == 0 {
         let code = devices::readable_token(3);
-        print!("{}", setup_lines(&code, port, public.as_deref(), &connect::own_addresses()));
+        let container = std::path::Path::new("/.dockerenv").exists() || std::path::Path::new("/run/.containerenv").exists();
+        print!("{}", setup_lines(&code, port, public.as_deref(), &connect::own_addresses(), container));
         *app.setup_code.lock().unwrap() = Some(code);
     }
 
@@ -315,18 +316,30 @@ async fn main() -> Result<()> {
 /// reach it, with the code after `#` (so it never goes to a proxy or an
 /// access log, and the page fills it in), then the first as a QR code to
 /// scan from a phone, and the code alone for any other address.
-fn setup_lines(code: &str, port: u16, public: Option<&str>, addresses: &[std::net::Ipv4Addr]) -> String {
+fn setup_lines(code: &str, port: u16, public: Option<&str>, addresses: &[std::net::Ipv4Addr], container: bool) -> String {
     let mut links: Vec<String> = Vec::new();
     if let Some(p) = public {
         links.push(format!("{}/setup#{code}", p.trim_end_matches('/')));
     }
-    links.extend(addresses.iter().map(|a| format!("http://{a}:{port}/setup#{code}")));
+    // In a container its own addresses are the container's (172.17.x.x on
+    // Docker's bridge), which nothing outside reaches: the machine running
+    // it is named instead, and only a public address is drawn as a QR code.
+    if !container {
+        links.extend(addresses.iter().map(|a| format!("http://{a}:{port}/setup#{code}")));
+    }
+    let scannable = !links.is_empty();
+    if container {
+        links.push(format!("http://<the machine running Docker>:{port}/setup#{code}"));
+    }
     links.push(format!("http://localhost:{port}/setup#{code}"));
     let mut out = String::from("First run: open one of these in a browser to set up Periscope:\n");
     for l in &links {
         out.push_str(&format!("  {l}\n"));
     }
-    if let Ok(qr) = qrcode::QrCode::new(links[0].as_bytes()) {
+    if container {
+        out.push_str(&format!("  (use the published port if you mapped {port} to another)\n"));
+    }
+    if scannable && let Ok(qr) = qrcode::QrCode::new(links[0].as_bytes()) {
         // Drawn in light on the (usually dark) terminal: what a scanner
         // expects to see as the code's light squares.
         use qrcode::render::unicode::Dense1x2;
@@ -341,10 +354,33 @@ fn setup_lines(code: &str, port: u16, public: Option<&str>, addresses: &[std::ne
 mod first_run_tests {
     #[test]
     fn the_setup_lines_carry_the_code_in_each_link() {
-        let lines = super::setup_lines("K7Q2M-X9PDA-3RT8C", 28740, Some("https://remote.example.com/"), &["192.0.2.10".parse().unwrap()]);
+        let lines = super::setup_lines("K7Q2M-X9PDA-3RT8C", 28740, Some("https://remote.example.com/"), &["192.0.2.10".parse().unwrap()], false);
         assert!(lines.contains("https://remote.example.com/setup#K7Q2M-X9PDA-3RT8C"));
         assert!(lines.contains("http://192.0.2.10:28740/setup#K7Q2M-X9PDA-3RT8C"));
         assert!(lines.contains("http://localhost:28740/setup#K7Q2M-X9PDA-3RT8C"));
         assert!(lines.contains("setup code K7Q2M-X9PDA-3RT8C"));
+        assert!(lines.contains('\u{2580}') || lines.contains('\u{2584}') || lines.contains('\u{2588}'), "a QR code");
+    }
+
+    #[test]
+    fn in_a_container_its_own_addresses_are_left_out() {
+        // Docker's bridge: the container's address reaches nothing outside.
+        let lines = super::setup_lines("K7Q2M-X9PDA-3RT8C", 28740, None, &["172.17.0.2".parse().unwrap()], true);
+        assert!(!lines.contains("172.17.0.2"));
+        assert!(lines.contains("http://<the machine running Docker>:28740/setup#K7Q2M-X9PDA-3RT8C"));
+        assert!(lines.contains("http://localhost:28740/setup#K7Q2M-X9PDA-3RT8C"));
+        // Nothing a phone could open: no QR code.
+        assert!(!lines.contains('\u{2580}') && !lines.contains('\u{2584}') && !lines.contains('\u{2588}'));
+        // With a public address, that one is drawn.
+        let public = super::setup_lines("K7Q2M-X9PDA-3RT8C", 28740, Some("https://remote.example.com"), &["172.17.0.2".parse().unwrap()], true);
+        assert!(public.contains("https://remote.example.com/setup#K7Q2M-X9PDA-3RT8C"));
+        assert!(public.contains('\u{2580}') || public.contains('\u{2584}') || public.contains('\u{2588}'));
+    }
+
+    #[test]
+    fn with_no_address_but_localhost_there_is_no_qr_code() {
+        let lines = super::setup_lines("K7Q2M-X9PDA-3RT8C", 28740, None, &[], false);
+        assert!(lines.contains("http://localhost:28740/setup#K7Q2M-X9PDA-3RT8C"));
+        assert!(!lines.contains('\u{2580}') && !lines.contains('\u{2584}') && !lines.contains('\u{2588}'));
     }
 }

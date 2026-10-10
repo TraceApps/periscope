@@ -49,6 +49,8 @@
     {#if server.name}<span class="server">{server.name}</span>{/if}
   </div>
   <section class="card">
+    <!-- Said aloud when it's in: the page changes under whoever's reading. -->
+    <p class="visually-hidden" aria-live="polite">{joinedNow ? "It's In" : ''}</p>
     {#if error === 'missing'}
       <h1>This Link Doesn't Work</h1>
       <p class="muted">This server didn't make it. Check it was copied whole, or ask for a new one.</p>
@@ -59,7 +61,7 @@
     {:else if joinedNow}
       <span class="lit" aria-hidden="true"><Icon name="check" size={30} /></span>
       <h1>It's In</h1>
-      <p class="muted">This computer joined {info.inviter}'s Periscope. You can close this page; its agent starts on its own from now on.</p>
+      <p class="muted">The computer that ran the command is in {info.inviter}'s Periscope. You can close this page; its agent starts on its own from now on.</p>
     {:else if info.used}
       <h1>Already Used</h1>
       <p class="muted">This link has added a computer already, and each one works once. Ask {info.inviter} for a new one.</p>

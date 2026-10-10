@@ -73,4 +73,52 @@ void main() {
     expect(find.text('Add Host'), findsOneWidget);
     expect(find.text('Quick Connect'), findsOneWidget);
   });
+
+  testWidgets('signed in before, the token still being read: no welcome', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final hosts = HostStore(directoryOverride: dir);
+    final settings = SettingsStore(directoryOverride: dir);
+    await tester.runAsync(() async {
+      await hosts.load();
+      await settings.load();
+      await settings.setServerAccount(
+        url: 'http://192.0.2.10:28740',
+        username: 'jay',
+        name: 'Jay',
+      );
+    });
+    final vault = Vault();
+    final server = PeriscopeServer(settings: settings, vault: vault);
+    await tester.pumpWidget(
+      AppScope(
+        hosts: hosts,
+        settings: settings,
+        vault: vault,
+        probe: const ReachabilityProbe(),
+        wake: const WakeService(),
+        keys: KeyStore(vault: vault, directoryOverride: dir),
+        tunnels: TunnelManager(),
+        sessions: SessionManager(),
+        previews: PreviewStore(directoryOverride: dir),
+        server: server,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: buildTheme(Brightness.dark),
+          home: const Scaffold(body: HostsScreen()),
+        ),
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    // The server isn't signed in yet (its token comes from the vault after
+    // the first frame), but this device has been: no welcome.
+    expect(server.signedIn, isFalse);
+    expect(find.text('Welcome to Periscope'), findsNothing);
+  });
 }

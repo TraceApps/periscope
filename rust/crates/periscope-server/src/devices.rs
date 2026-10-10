@@ -190,14 +190,14 @@ pub async fn link_status(
     Path(token): Path<String>,
 ) -> ApiResult<Json<Value>> {
     let db = app.db.lock().unwrap();
-    let found: Option<(i64, Option<i64>, Option<i64>)> = db
+    let found: Option<(i64, Option<i64>, Option<i64>, i64)> = db
         .query_row(
-            "SELECT owner_id, device_id, opened FROM join_links WHERE token = ?1",
+            "SELECT owner_id, device_id, opened, expires FROM join_links WHERE token = ?1",
             params![token],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )
         .optional()?;
-    let Some((_, device, opened)) = found.filter(|(owner, _, _)| *owner == user.id || user.admin()) else {
+    let Some((_, device, opened, expires)) = found.filter(|(owner, _, _, _)| *owner == user.id || user.admin()) else {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "That link isn't there."));
     };
     let name: Option<String> = match device {
@@ -207,7 +207,14 @@ pub async fn link_status(
         None => None,
     };
     let online = device.is_some_and(|id| app.agents.lock().unwrap().contains_key(&id));
-    Ok(Json(json!({ "joined": name, "device": device, "online": online, "opened": opened.is_some() })))
+    let usable = link_usable(device, expires, now());
+    Ok(Json(json!({ "joined": name, "device": device, "online": online, "opened": opened.is_some(), "usable": usable })))
+}
+
+/// Whether a link can still add a computer: unused and in time. A removed
+/// computer's link is used up (expires 0), though its device is gone.
+fn link_usable(device: Option<i64>, expires: i64, now: i64) -> bool {
+    device.is_none() && expires > now
 }
 
 /// What the install page shows about its link (anyone with the link).
@@ -2235,6 +2242,16 @@ pub async fn download(State(app): State<Arc<App>>, Path(file): Path<String>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_link_is_usable_unused_and_in_time() {
+        let now = 1_790_000_000;
+        assert!(link_usable(None, now + 60, now));
+        assert!(!link_usable(Some(4), now + 60, now));
+        assert!(!link_usable(None, now - 1, now));
+        // Its computer removed: the device is gone, the link used up.
+        assert!(!link_usable(None, 0, now));
+    }
 
     #[test]
     fn an_upgrade_with_no_word_for_too_long_has_failed() {

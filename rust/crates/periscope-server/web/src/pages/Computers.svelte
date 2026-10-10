@@ -7,6 +7,7 @@
      Computers refresh every few seconds while the page is in sight; saved
      hosts every minute. -->
 <script>
+  import { untrack } from 'svelte';
   import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
   import { ago } from '../lib/time.js';
@@ -64,6 +65,8 @@
     }
   }
   async function loadHosts() {
+    // Not known yet (Shell is asking): nothing decided on an empty list.
+    if (gateway === null) return;
     if (!gateway) {
       hosts = [];
       return;
@@ -556,6 +559,19 @@
     firstChecked = true;
     firstRun = admin && devices.length === 0 && hosts.length === 0;
   });
+  // It gives way to whatever's added: a saved host, or a computer that
+  // isn't the one it's waiting on (that one it shows as in, with Connect).
+  let firstPage = $state();
+  let firstJoined = $state(false);
+  $effect(() => {
+    if (!firstRun) return;
+    if (hosts?.length) { firstRun = false; return; }
+    if (!devices?.length || firstJoined || !firstPage) return;
+    untrack(() => firstPage.check()).then((mine) => {
+      if (mine) firstJoined = true;
+      else firstRun = false;
+    });
+  });
   // Which way Add Computer opens: this computer, or another.
   let addingWhere = $state('this');
 
@@ -623,7 +639,7 @@
   {#if error}<LoadError {error} onRetry={loadDevices} />{:else}<Spinner />{/if}
 {:else if firstRun}
   <!-- A new server, for an admin: add the computer this is open on. -->
-  <FirstComputer onConnect={(id) => { firstRun = false; loadDevices(); openSession(`/connect/${id}`); }}
+  <FirstComputer bind:this={firstPage} owner={user.id} onConnect={(id) => { firstRun = false; loadDevices(); openSession(`/connect/${id}`); }}
     onDone={() => { firstRun = false; loadDevices(); }}
     onAnother={() => { addingWhere = 'other'; addingComputer = true; }}
     onMany={() => { history.pushState(null, '', '/deploy'); dispatchEvent(new PopStateEvent('popstate')); }}

@@ -67,9 +67,10 @@ docker compose pull && docker compose up -d
 docker logs periscope
 ```
 
-The log says `First run: ... set it up with the code XXXXX-XXXXX-XXXXX`.
-Open `https://periscope.example.com`, enter the code, and make your admin
-account. The code only works until an admin exists, so nobody who finds the
+The log says `First run: open one of these in a browser to set up
+Periscope`, with `https://periscope.example.com/setup#XXXXX-XXXXX-XXXXX`
+first and a QR code of it. Open it (the setup code comes with the link) and
+make your admin account. The code only works until an admin exists, so nobody who finds the
 server first can take it.
 
 Then, in **Settings** on the web page, the Connections card should show

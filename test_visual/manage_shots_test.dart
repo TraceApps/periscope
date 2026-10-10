@@ -131,7 +131,11 @@ class _Fake {
             'disks': [
               {'path': '/', 'size': 1000000000000, 'free': 400000000000},
             ],
-            'boot': 1789990000,
+            // Up 19 d 11 h whenever it's drawn (a fixed boot time made
+            // the shot change with the clock).
+            'boot':
+                DateTime.now().millisecondsSinceEpoch ~/ 1000 -
+                (19 * 86400 + 11 * 3600 + 600),
             'user': 'jay',
             'battery': {'level': 80, 'charging': true},
             'addresses': [

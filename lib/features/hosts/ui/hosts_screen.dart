@@ -840,8 +840,6 @@ class _HostsScreenState extends State<HostsScreen> {
     if (await showHostEditor(context)) unawaited(_refresh());
   }
 
-  /// Add: a computer (installing Periscope), a host (RDP, VNC or SSH),
-  /// hosts from elsewhere, or what's on this network, as the web console's.
   /// Chose to use the app without a server, for now: the welcome steps aside
   /// for Add's choices.
   bool _noServer = false;
@@ -868,6 +866,8 @@ class _HostsScreenState extends State<HostsScreen> {
     ];
   }
 
+  /// Add: a computer (installing Periscope), a host (RDP, VNC or SSH),
+  /// hosts from elsewhere, or what's on this network, as the web console's.
   /// What Add offers, in its sheet and laid out in the empty list alike (the
   /// web console's choices).
   List<_AddChoice> _addChoices() {
@@ -1463,8 +1463,11 @@ class _HostsScreenState extends State<HostsScreen> {
                             SliverFillRemaining(
                               hasScrollBody: false,
                               // First launch, with no server: a welcome
-                              // with the two ways to start.
-                              child: !(server?.signedIn ?? false) && !_noServer
+                              // with the two ways to start. Never signed in,
+                              // not "not signed in yet": the token is read
+                              // after the first frame.
+                              child:
+                                  scope.settings.serverUrl == null && !_noServer
                                   ? _EmptyState(
                                       welcome: true,
                                       choices: _welcomeChoices(),

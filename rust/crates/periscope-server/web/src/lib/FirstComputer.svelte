@@ -5,49 +5,83 @@
      to check in, then says so with Connect. Another computer, many at once,
      or a machine without the agent are the quieter ways. -->
 <script>
+  import { untrack } from 'svelte';
   import { api } from './api.js';
   import { t } from './i18n.js';
   import Icon from './Icon.svelte';
   import Logo from './Logo.svelte';
   import InstallCommand from './InstallCommand.svelte';
+  import LoadError from './LoadError.svelte';
 
-  // onConnect(id): its session. onAnother, onMany, onHost: the other ways
-  // (onHost null while the server can't reach machines without the agent).
-  let { onConnect, onAnother, onMany, onHost = null, onDone } = $props();
+  // owner: who's signed in (the kept link is theirs alone). onConnect(id):
+  // its session. onAnother, onMany, onHost: the other ways (onHost null
+  // while the server can't reach machines without the agent).
+  let { owner, onConnect, onAnother, onMany, onHost = null, onDone } = $props();
 
   let link = $state(null);
   let error = $state('');
   // { name, device } once it has checked in.
   let joined = $state(null);
 
-  // One link for this visit, kept so a reload doesn't make another.
-  const KEY = 'periscope-first-link';
-  $effect(() => {
+  // One link for this visit, kept so a reload doesn't make another; kept
+  // only while the server still has it unused (not after its computer was
+  // removed, nor on a server set up again at the same address).
+  const key = () => `periscope-first-link-${owner}`;
+  async function start() {
+    error = '';
+    link = null;
     let kept = null;
-    try { kept = JSON.parse(sessionStorage.getItem(KEY) ?? 'null'); } catch {}
-    if (kept?.expires > Date.now() / 1000 + 600) { link = kept; return; }
-    api('POST', '/join-links', { group: 'Home', access: 'unattended' })
-      .then((made) => { link = made; try { sessionStorage.setItem(KEY, JSON.stringify(made)); } catch {} })
-      .catch((e) => (error = e.message));
-  });
+    try { kept = JSON.parse(sessionStorage.getItem(key()) ?? 'null'); } catch {}
+    if (kept?.token && kept.expires > Date.now() / 1000 + 600) {
+      try {
+        const s = await api('GET', `/join-links/${kept.token}`);
+        if (s.device == null && s.usable !== false) { link = kept; return; }
+      } catch {}
+    }
+    try {
+      const made = await api('POST', '/join-links', { group: 'Home', access: 'unattended' });
+      link = made;
+      try { sessionStorage.setItem(key(), JSON.stringify(made)); } catch {}
+    } catch (e) {
+      error = e.message;
+    }
+  }
+  $effect(() => { untrack(start); });
+
+  /** Whether its computer has checked in, asked now: the page's own list
+   *  can see it before this page's next look. */
+  export async function check() {
+    if (joined) return true;
+    const token = link?.token;
+    if (!token) return false;
+    try {
+      const s = await api('GET', `/join-links/${token}`);
+      if (s.joined && s.device) {
+        joined = { name: s.joined, device: s.device };
+        try { sessionStorage.removeItem(key()); } catch {}
+        return true;
+      }
+    } catch (e) {
+      // Gone from the server: a new one.
+      if (e.status === 404 && link?.token === token) start();
+    }
+    return false;
+  }
 
   $effect(() => {
     if (!link || joined) return;
-    const token = link.token;
-    const every = setInterval(async () => {
-      try {
-        const s = await api('GET', `/join-links/${token}`);
-        if (s.joined && s.device) {
-          joined = { name: s.joined, device: s.device };
-          try { sessionStorage.removeItem(KEY); } catch {}
-        }
-      } catch {}
+    const expires = link.expires;
+    const every = setInterval(() => {
+      if (Date.now() / 1000 > expires) { start(); return; }
+      check();
     }, 2000);
     return () => clearInterval(every);
   });
 </script>
 
 <section class="first" aria-labelledby="first-title">
+  <!-- Said aloud when it checks in: the waiting line goes with it. -->
+  <p class="visually-hidden" aria-live="polite">{joined ? t('firstJoined', { name: joined.name }) : ''}</p>
   {#if joined}
     <span class="lit" aria-hidden="true"><Icon name="check" size={30} /></span>
     <h2 id="first-title">{t('firstJoined', { name: joined.name })}</h2>
@@ -65,9 +99,9 @@
         <InstallCommand url={link.url} />
         <div class="waiting" role="status"><span class="pulse" aria-hidden="true"></span>{t('firstWaiting')}</div>
       {:else if error}
-        <p class="error" role="alert">{error}</p>
+        <LoadError {error} onRetry={start} />
       {:else}
-        <span class="spinner" aria-hidden="true"></span>
+        <span class="spinner" role="status" aria-label="Making the install link"></span>
       {/if}
     </div>
     <div class="other">

@@ -1,6 +1,7 @@
 <script>
   import { tick } from 'svelte';
   import { api } from '../lib/api.js';
+  import { sixDigits } from '../lib/codes.js';
   import AuthCard from './AuthCard.svelte';
   import PasswordInput from '../lib/PasswordInput.svelte';
 
@@ -59,8 +60,8 @@
   // fine), once per code typed.
   let sentFor = '';
   function typed() {
-    const digits = code.replace(/\s/g, '');
-    if (!recovery && /^\d{6}$/.test(digits) && digits !== sentFor && !busy) {
+    const digits = sixDigits(code);
+    if (!recovery && digits && digits !== sentFor && !busy) {
       sentFor = digits;
       submit();
     }
@@ -81,6 +82,9 @@
       } else {
         error = err.message;
         if (asking) code = '';
+        // Not the server turning the code down (no answer, say): the same
+        // code can go again.
+        if (!err.data?.two_step) sentFor = '';
       }
     } finally {
       busy = false;
@@ -88,6 +92,7 @@
   }
 
   async function other() {
+    sentFor = '';
     recovery = !recovery;
     code = '';
     error = '';

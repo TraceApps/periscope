@@ -16,6 +16,7 @@ import 'package:periscope/features/keys/key_store.dart';
 import 'package:periscope/features/previews/preview_store.dart';
 import 'package:periscope/features/server/periscope_server.dart';
 import 'package:periscope/features/server/account_place.dart';
+import 'package:periscope/features/server/server_settings.dart';
 import 'package:periscope/features/sessions/session_manager.dart';
 import 'package:periscope/features/tunnels/tunnel_manager.dart';
 import 'package:periscope/features/vault/vault.dart';
@@ -31,6 +32,9 @@ class _Server {
 
   /// The account has two-step verification on: this code, as well.
   String? twoStep;
+
+  /// A new server, with no admin yet.
+  bool setupNeeded = false;
 
   late final MockClient client = MockClient((r) async {
     requests.add(r);
@@ -62,9 +66,11 @@ class _Server {
           );
         }
         return http.Response('{"ok":true,"token":"t0k3n"}', 200, headers: json);
+      case ('GET', '/api/auth/providers'):
+        return http.Response('{"providers":[]}', 200, headers: json);
       case ('GET', '/api/setup'):
         return http.Response(
-          '{"needed":false,"name":"Home Lab"}',
+          '{"needed":$setupNeeded,"name":"Home Lab"}',
           200,
           headers: json,
         );
@@ -395,5 +401,83 @@ void main() {
     expect(logins(), before + 2);
     expect(find.text('Two-Step Verification'), findsNothing);
     expect(server.signedIn, isTrue);
+  });
+
+  test('a pasted setup link is split into the address and the code; '
+      'anything else is the address', () {
+    expect(
+      splitSetupLink(' http://192.0.2.10:28740/setup#k7q2m-x9pda-3rt8c '),
+      (address: 'http://192.0.2.10:28740', code: 'K7Q2M-X9PDA-3RT8C'),
+    );
+    // Behind a proxy, under a path.
+    expect(
+      splitSetupLink('https://example.com/periscope/setup#K7Q2M-X9PDA-3RT8C'),
+      (address: 'https://example.com/periscope', code: 'K7Q2M-X9PDA-3RT8C'),
+    );
+    for (final plain in <String>[
+      'https://remote.example.com:8090/',
+      'http://[2001:db8::1]:28740',
+      '192.0.2.10:28740',
+      'https://example.com/setup',
+      'https://example.com/setup#nope',
+    ]) {
+      expect(splitSetupLink(plain), (address: plain, code: null));
+    }
+  });
+
+  testWidgets('a pasted setup link offers Set Up This New Server, with the '
+      'code in and Your Name next', (tester) async {
+    final (server, fake, settings) =
+        await tester.runAsync(make) ?? (throw 'no');
+    fake.setupNeeded = true;
+    await tester.pumpWidget(
+      AppScope(
+        hosts: HostStore(directoryOverride: dir),
+        settings: settings,
+        vault: Vault(),
+        probe: const ReachabilityProbe(),
+        wake: const WakeService(),
+        keys: KeyStore(vault: Vault(), directoryOverride: dir),
+        tunnels: TunnelManager(),
+        sessions: SessionManager(),
+        previews: PreviewStore(directoryOverride: dir),
+        server: server,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: buildTheme(Brightness.dark),
+          home: const AccountPlace(),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).first,
+      'http://srv:8090/setup#K7Q2M-X9PDA-3RT8C',
+    );
+    // The address is asked what it is a moment after typing stops.
+    await tester.pump(const Duration(milliseconds: 700));
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+    final asked = fake.requests.map((r) => r.url.toString()).toList();
+    expect(asked, contains('http://srv:8090/api/setup'));
+    await tester.tap(find.text('Set Up This New Server'));
+    await tester.pumpAndSettle();
+    final code = tester.widget<TextField>(
+      find.widgetWithText(TextField, 'Setup Code'),
+    );
+    expect(code.controller!.text, 'K7Q2M-X9PDA-3RT8C');
+    expect(code.autofocus, isFalse);
+    expect(
+      tester
+          .widget<TextField>(find.widgetWithText(TextField, 'Your Name'))
+          .autofocus,
+      isTrue,
+    );
   });
 }

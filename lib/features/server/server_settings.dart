@@ -171,6 +171,17 @@ Future<bool> showServerSignIn(
   return signedIn;
 }
 
+/// The server's own setup link pasted in (http://host:port/setup#CODE):
+/// the server's address, and its setup code for Set Up This New Server.
+/// Anything else is the address as typed.
+({String address, String? code}) splitSetupLink(String text) {
+  final m = RegExp(r'^(.*?)/setup#([0-9A-Za-z]{5}(?:-[0-9A-Za-z]{5})+)$')
+      .firstMatch(text.trim());
+  return m == null
+      ? (address: text.trim(), code: null)
+      : (address: m.group(1)!, code: m.group(2)!.toUpperCase());
+}
+
 class _SignInDialog extends StatefulWidget {
   const _SignInDialog(this.server);
   final PeriscopeServer server;
@@ -188,6 +199,8 @@ class _SignInDialogState extends State<_SignInDialog> {
   );
   final TextEditingController _password = TextEditingController();
   final TextEditingController _code = TextEditingController();
+  // Back in the code after a wrong one (busy, the field let it go).
+  final FocusNode _codeFocus = FocusNode();
   bool _busy = false;
   String? _error;
 
@@ -232,15 +245,8 @@ class _SignInDialogState extends State<_SignInDialog> {
     }
   }
 
-  /// The server's own setup link pasted in (http://host:port/setup#CODE):
-  /// the server's address, and its setup code for Set Up This New Server.
-  static ({String address, String? code}) _split(String text) {
-    final m = RegExp(r'^(.*?)/setup#([0-9A-Za-z]{5}(?:-[0-9A-Za-z]{5})+)$')
-        .firstMatch(text.trim());
-    return m == null
-        ? (address: text.trim(), code: null)
-        : (address: m.group(1)!, code: m.group(2)!.toUpperCase());
-  }
+  static ({String address, String? code}) _split(String text) =>
+      splitSetupLink(text);
 
   /// Asks the address what it offers, a moment after typing stops.
   void _askOptions({Duration at = const Duration(milliseconds: 600)}) {
@@ -323,6 +329,7 @@ class _SignInDialogState extends State<_SignInDialog> {
     _user.dispose();
     _password.dispose();
     _code.dispose();
+    _codeFocus.dispose();
     super.dispose();
   }
 
@@ -358,8 +365,16 @@ class _SignInDialogState extends State<_SignInDialog> {
           if (e.twoStep) {
             _asking = true;
             _code.clear();
+          } else {
+            // Not the code turned down (no answer, say): it can go again.
+            _sentFor = '';
           }
         });
+        if (e.twoStep) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _codeFocus.requestFocus();
+          });
+        }
       }
     }
   }
@@ -370,6 +385,7 @@ class _SignInDialogState extends State<_SignInDialog> {
     TextField(
       key: ValueKey<bool>(_recovery),
       controller: _code,
+      focusNode: _codeFocus,
       autofocus: true,
       autocorrect: false,
       enabled: !_busy,
@@ -395,6 +411,7 @@ class _SignInDialogState extends State<_SignInDialog> {
                 _recovery = !_recovery;
                 _code.clear();
                 _error = null;
+                _sentFor = '';
               }),
         child: Text(
           _recovery ? l.serverUseAuthenticator : l.serverUseRecoveryCode,
@@ -734,9 +751,20 @@ class _JoinDialogState extends State<_JoinDialog> {
                       ? l.serverLinkResetBody(_found!.person)
                       : l.serverLinkInvitedBody(_found!.by),
                 ),
-                if (_setup) _field(_code, l.serverSetupCode, autofocus: true),
+                // The code from a pasted setup link is in already: on to
+                // the name.
+                if (_setup)
+                  _field(
+                    _code,
+                    l.serverSetupCode,
+                    autofocus: widget.code == null,
+                  ),
                 if (!_reset) ...<Widget>[
-                  _field(_name, l.serverYourName),
+                  _field(
+                    _name,
+                    l.serverYourName,
+                    autofocus: _setup && widget.code != null,
+                  ),
                   _field(_username, l.serverUsername),
                 ],
                 _field(

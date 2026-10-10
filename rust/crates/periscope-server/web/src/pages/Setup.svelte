@@ -3,13 +3,14 @@
      or an access log): filled in and out of the way. -->
 <script>
   import { api, sendFile, whenBack } from '../lib/api.js';
+  import { setupCodeFrom } from '../lib/codes.js';
   import PasswordInput from '../lib/PasswordInput.svelte';
   import StrengthMeter from '../lib/StrengthMeter.svelte';
   import AuthCard from './AuthCard.svelte';
 
   let { onDone } = $props();
   // From the link, if it came with one (then out of the address bar).
-  const fromLink = /^#[0-9A-Z]{5}(-[0-9A-Z]{5})+$/i.test(location.hash) ? location.hash.slice(1).toUpperCase() : '';
+  const fromLink = setupCodeFrom(location.hash);
   if (fromLink) history.replaceState(history.state, '', location.pathname + location.search);
   let code = $state(fromLink);
   let editingCode = $state(!fromLink);
@@ -42,6 +43,9 @@
       error = "The server hasn't come back. Start it again, then reload this page.";
     } catch (err) {
       error = err.message;
+      // A link from an earlier start (the code is new each time): the
+      // field shows, to type the one in the log now.
+      if (err.status === 403) editingCode = true;
     }
     restoring = '';
     busy = false;
@@ -56,6 +60,7 @@
       onDone();
     } catch (err) {
       error = err.message;
+      if (err.status === 403) editingCode = true;
     } finally {
       busy = false;
     }
