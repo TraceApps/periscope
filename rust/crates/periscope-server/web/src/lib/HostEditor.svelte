@@ -3,6 +3,7 @@
      reach; passwords and keys are typed each time and never kept. Quick
      Connect opens a machine without keeping it. -->
 <script>
+  import { t } from './i18n.js';
   import { untrack } from 'svelte';
   import { api } from './api.js';
   import Modal from './Modal.svelte';
@@ -137,35 +138,37 @@
   const fingerprintText = (fp) => (/^[0-9a-f]+$/i.test(fp ?? '') && fp.length % 2 === 0 ? fp.toUpperCase().match(/../g).join(':') : (fp ?? ''));
 </script>
 
-<Modal title={editing.id ? 'Edit Host' : router ? 'Add a Router' : 'Add Host'} onClose={() => onClose(editing.id && !host.id ? editing.id : null)}>
+<Modal title={editing.id ? t('editorEditTitle') : router ? 'Add a Router' : t('editorAddTitle')} onClose={() => onClose(editing.id && !host.id ? editing.id : null)}>
   {#snippet children(close)}
     <form class="form" onsubmit={(e) => { e.preventDefault(); save(); }}>
+      <!-- As the app's editor, in its order: Protocol, Connection, Display,
+           Network, Group and Tags, Notes; then who it's shared with. -->
+      <h3>{t('editorSectionProtocol')}</h3>
+      <div class="tiles" role="radiogroup" aria-label={t('editorSectionProtocol')}>
+        {#each [['ssh', 'SSH', 'terminal', t('editorProtocolSshBody')], ['rdp', 'RDP', 'desktop', t('editorProtocolRdpBody')], ['vnc', 'VNC', 'screen-share', t('editorProtocolVncBody')]] as [value, label, icon, body] (value)}
+          <button type="button" class="tile" role="radio" aria-checked={editing.protocol === value}
+            onclick={() => { editing.protocol = value; protocolChanged(); }}>
+            <Icon name={icon} size={22} /><b>{label}</b><span>{body}</span>
+          </button>
+        {/each}
+      </div>
+      <h3>{t('editorSectionConnection')}</h3>
       <div class="field"><label for="h-label">Name</label><input id="h-label" bind:value={editing.label} maxlength="60" required>{#if !editing.id && !router}<span class="field-hint">Quick Connect opens it without saving, so a name is only needed to save it.</span>{/if}</div>
-      <div class="field"><label for="h-protocol">Protocol</label>
-        <select id="h-protocol" bind:value={editing.protocol} onchange={protocolChanged}>
-          <option value="ssh">SSH terminal</option><option value="vnc">VNC desktop</option><option value="rdp">RDP desktop (Windows)</option>
-        </select></div>
-      <div class="field"><label for="h-group">Group (Optional)</label>
-        <input id="h-group" list="h-groups" bind:value={editing.group} maxlength="60" placeholder="Lab, Home, Clients…">
-        <datalist id="h-groups">{#each [...new Set((hosts ?? []).filter((x) => x.mine && x.group).map((x) => x.group))] as g (g)}<option value={g}></option>{/each}</datalist></div>
       <div class="field"><label for="h-address">Address</label><input id="h-address" bind:value={editing.address} placeholder="server.example.com or 192.168.1.20" autocapitalize="off" required>
         <span class="field-hint">The server connects from where it runs, so use an address it can reach, not only one your browser can.</span></div>
-      {#if editing.protocol === 'rdp'}
-        <div class="field"><label for="h-auth">Authentication</label>
-          <select id="h-auth" bind:value={editing.auth}>
-            <option value="auto">Automatic</option>
-            <option value="tls">TLS only (KDE and many Linux hosts)</option>
-            <option value="nla">NLA / CredSSP (most Windows hosts)</option>
-          </select>
-          <span class="field-hint">Leave it on Automatic unless the host refuses. KDE's remote desktop needs TLS only; most Windows machines need NLA.</span></div>
-      {/if}
-      {#if editing.protocol !== 'ssh'}
-        <DisplayOptions bind:value={editing.options} rdp={editing.protocol === 'rdp'} />
-      {/if}
       <div class="two">
         <div class="field"><label for="h-port">Port</label><input id="h-port" type="number" min="1" max="65535" bind:value={editing.port}></div>
         <div class="field"><label for="h-user">Username (Optional)</label><input id="h-user" bind:value={editing.username} autocapitalize="off" maxlength="64"></div>
       </div>
+      {#if editing.protocol === 'rdp'}
+        <div class="field"><label for="h-auth">Authentication</label>
+          <select id="h-auth" bind:value={editing.auth}>
+            <option value="auto">{t('commonAutomatic')}</option>
+            <option value="tls">{t('editorAuthTls')}</option>
+            <option value="nla">{t('editorAuthNla')}</option>
+          </select>
+          <span class="field-hint">{t('editorAuthHelp')}</span></div>
+      {/if}
       {#if editing.id && editing.mine && editing.trusted}
         <!-- The key this host showed and was trusted with, as the app's
              Trusted Servers: forgotten, the next connection asks again. -->
@@ -184,7 +187,14 @@
           {/if}
         </div>
       {/if}
+      {#if editing.protocol !== 'ssh'}
+        <h3>{t('editorSectionDisplay')}</h3>
+      {/if}
+      {#if editing.protocol !== 'ssh'}
+        <DisplayOptions bind:value={editing.options} rdp={editing.protocol === 'rdp'} />
+      {/if}
       {#if editing.mine}
+        <h3>{t('editorSectionNetwork')}</h3>
         <div class="field"><label for="h-mac">MAC Address</label>
           <input id="h-mac" value={editing.options.mac ?? ''} oninput={(e) => (editing.options = { ...editing.options, mac: e.currentTarget.value })} placeholder="aa:bb:cc:dd:ee:ff" autocapitalize="off" spellcheck="false" maxlength="17">
           <span class="field-hint">Enables Wake-on-LAN. Any separator works.</span></div>
@@ -197,14 +207,22 @@
             </select>
             <span class="field-hint">A router or another SSH host on its network wakes it (the same setting as in the app). You type that host's sign-in when you press Wake; it isn't saved.</span></div>
         {/if}
+      {/if}
+      <h3>{t('editorSectionTags')}</h3>
+      <div class="field"><label for="h-group">Group (Optional)</label>
+        <input id="h-group" list="h-groups" bind:value={editing.group} maxlength="60" placeholder="Lab, Home, Clients…">
+        <datalist id="h-groups">{#each [...new Set((hosts ?? []).filter((x) => x.mine && x.group).map((x) => x.group))] as g (g)}<option value={g}></option>{/each}</datalist></div>
+      {#if editing.mine}
         <div class="field"><label for="h-tags">Tags (Optional)</label>
           <input id="h-tags" bind:value={editing.tagText} placeholder="lab, windows, nas" autocapitalize="off"></div>
+        <label class="check"><input type="checkbox" checked={editing.options.favorite === true} onchange={(e) => (editing.options = { ...editing.options, favorite: e.currentTarget.checked })}> Add to Favorites (kept at the top of its group)</label>
+        <h3>{t('editorSectionNotes')}</h3>
         <div class="field"><label for="h-notes">Notes (Optional)</label>
           <textarea id="h-notes" rows="3" maxlength="1000" value={editing.options.notes ?? ''} oninput={(e) => (editing.options = { ...editing.options, notes: e.currentTarget.value })} placeholder="Living room PC, BIOS is F2"></textarea>
           <span class="field-hint">Never a place for passwords.</span></div>
-        <label class="check"><input type="checkbox" checked={editing.options.favorite === true} onchange={(e) => (editing.options = { ...editing.options, favorite: e.currentTarget.checked })}> Add to Favorites (kept at the top of its group)</label>
+        <h3>Sharing</h3>
         <fieldset class="share">
-          <legend>Share With</legend>
+          <legend class="visually-hidden">Share With</legend>
           <label class="check"><input type="checkbox" bind:checked={editing.shared}> Everyone on this server</label>
           {#if !editing.shared}
             {#each people.filter((p) => p.id !== user.id) as p (p.id)}
@@ -242,4 +260,16 @@
   .field-hint { font-size: 12.5px; font-weight: 400; color: var(--text-3); }
   .small { font-size: 13px; }
   .button.small { height: 34px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
+  h3 { margin: 10px 0 0; font-size: 13px; font-weight: 700; color: var(--text-2); }
+  h3:first-child { margin-top: 0; }
+  /* The protocols as the app's tiles: a choice you see whole. */
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border: 1px solid var(--border);
+    border-radius: var(--r-md); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+  .tile :global(svg) { color: var(--text-2); }
+  .tile span { font-size: 12.5px; color: var(--text-2); }
+  .tile[aria-checked='true'] { border-color: var(--accent); background: var(--accent-muted); }
+  .tile[aria-checked='true'] :global(svg) { color: var(--accent); }
+  .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (max-width: 420px) { .tiles { grid-template-columns: 1fr; } }
 </style>

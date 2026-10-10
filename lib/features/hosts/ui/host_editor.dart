@@ -1200,8 +1200,9 @@ class _ProtocolPicker extends StatelessWidget {
         ],
       ),
     );
-    // Four across fits a tablet; a phone gets two rows of two. The agent,
-    // a preview, gets a row of its own under them.
+    // Four across fits a tablet; a phone gets two rows of two. A computer
+    // with the agent is added with Add Computer, so its tile shows only for
+    // a host already saved that way.
     return LayoutBuilder(
       builder: (context, box) => Column(
         children: <Widget>[
@@ -1212,8 +1213,10 @@ class _ProtocolPicker extends StatelessWidget {
             const SizedBox(height: Tk.s2),
             row(order.sublist(2)),
           ],
-          const SizedBox(height: Tk.s2),
-          row(const <Protocol>[Protocol.agent]),
+          if (value == Protocol.agent) ...<Widget>[
+            const SizedBox(height: Tk.s2),
+            row(const <Protocol>[Protocol.agent]),
+          ],
         ],
       ),
     );

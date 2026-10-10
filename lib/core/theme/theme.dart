@@ -155,6 +155,9 @@ ThemeData buildTheme(
     ),
     inputDecorationTheme: InputDecorationThemeData(
       filled: true,
+      // The label stays at the top, as the web console's sits above its
+      // field: what a field is for doesn't vanish into it once it's filled.
+      floatingLabelBehavior: FloatingLabelBehavior.always,
       fillColor: ps.mono,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(
