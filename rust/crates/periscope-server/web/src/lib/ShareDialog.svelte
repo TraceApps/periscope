@@ -6,10 +6,10 @@
   import { t } from './i18n.js';
   import ShareSheet from './ShareSheet.svelte';
 
-  let { device, onClose } = $props();
+  let { device, admin = false, onClose } = $props();
 </script>
 
-<ShareSheet title={t('shareTitle', { name: device.name })} owner={device.owner_id} withRights
+<ShareSheet title={t('shareTitle', { name: device.name })} owner={device.owner_id} withRights {admin}
   body={device.access === 'ask' ? `${t('shareBody')} ${t('shareBodyAsk')}` : t('shareBody')}
   current={() => api('GET', `/devices/${device.id}/shares`)}
   onSave={({ people, rights }) => api('PUT', `/devices/${device.id}/shares`, { people, rights })}

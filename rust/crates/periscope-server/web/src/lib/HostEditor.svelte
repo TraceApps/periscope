@@ -131,6 +131,22 @@
   }
   // A certificate's hex fingerprint in pairs, as the app shows it.
   const fingerprintText = (fp) => (/^[0-9a-f]+$/i.test(fp ?? '') && fp.length % 2 === 0 ? fp.toUpperCase().match(/../g).join(':') : (fp ?? ''));
+
+  // The protocol tiles, and arrow keys between them as a radio group has.
+  const PROTOCOLS = [['ssh', 'SSH', 'terminal', t('editorProtocolSshBody')], ['rdp', 'RDP', 'desktop', t('editorProtocolRdpBody')], ['vnc', 'VNC', 'screen-share', t('editorProtocolVncBody')]];
+  function pickProtocol(value) {
+    editing.protocol = value;
+    protocolChanged();
+  }
+  function protocolKey(e, value) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const at = PROTOCOLS.findIndex(([v]) => v === value);
+    const next = PROTOCOLS[(at + step + PROTOCOLS.length) % PROTOCOLS.length][0];
+    pickProtocol(next);
+    e.currentTarget.parentElement.querySelectorAll('[role="radio"]')[PROTOCOLS.findIndex(([v]) => v === next)]?.focus();
+  }
 </script>
 
 <Modal title={editing.id ? t('editorEditTitle') : router ? 'Add a Router' : t('editorAddTitle')} onClose={() => onClose(editing.id && !host.id ? editing.id : null)}>
@@ -140,9 +156,11 @@
            Network, Group and Tags, Notes. Sharing is from its menu, as the app's. -->
       <h3>{t('editorSectionProtocol')}</h3>
       <div class="tiles" role="radiogroup" aria-label={t('editorSectionProtocol')}>
-        {#each [['ssh', 'SSH', 'terminal', t('editorProtocolSshBody')], ['rdp', 'RDP', 'desktop', t('editorProtocolRdpBody')], ['vnc', 'VNC', 'screen-share', t('editorProtocolVncBody')]] as [value, label, icon, body] (value)}
+        <!-- A radio group to the keyboard too: one stop, arrows to move. -->
+        {#each PROTOCOLS as [value, label, icon, body] (value)}
           <button type="button" class="tile" role="radio" aria-checked={editing.protocol === value}
-            onclick={() => { editing.protocol = value; protocolChanged(); }}>
+            tabindex={editing.protocol === value || !PROTOCOLS.some(([v]) => v === editing.protocol) && value === 'ssh' ? 0 : -1}
+            onclick={() => pickProtocol(value)} onkeydown={(e) => protocolKey(e, value)}>
             <Icon name={icon} size={22} /><b>{label}</b><span>{body}</span>
           </button>
         {/each}

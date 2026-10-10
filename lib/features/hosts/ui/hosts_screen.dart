@@ -349,7 +349,7 @@ class _HostsScreenState extends State<HostsScreen> {
       if (_status[host.id] != Reachability.reachable) {
         final d = _device(host);
         if (d != null && d.canWake && d.manage) {
-          await _wakeServer(host);
+          await _wakeServer(host, connect: true);
         } else {
           await _act(host, HostAction.computerPage);
         }
@@ -370,16 +370,18 @@ class _HostsScreenState extends State<HostsScreen> {
   /// Wakes one of the server's computers, as a saved host is woken: asked
   /// first if that's on, then the waking dialog until its agent is back
   /// online (see [ServerWakeJob]), then the same watch if it's closed early.
-  Future<void> _wakeServer(Host host) async {
+  /// [connect]: tapped while asleep, so it connects once it's up.
+  Future<void> _wakeServer(Host host, {bool connect = false}) async {
     final id = int.tryParse(
       host.id.substring(PeriscopeServer.hostPrefix.length),
     );
     if (AppScope.of(context).server == null || id == null) return;
-    if (!await confirmWake(context, host.label, thenConnect: false)) return;
+    if (!await confirmWake(context, host.label, thenConnect: connect)) return;
     if (!mounted) return;
     final outcome = await showWake(
       context,
       () => ServerWakeJob.of(context, id, host.label),
+      connecting: connect,
     );
     if (mounted) await _afterWake(host, outcome);
   }
@@ -1181,7 +1183,9 @@ class _HostsScreenState extends State<HostsScreen> {
         final d = _device(host);
         if (server != null &&
             d != null &&
-            await bulkRemove(context, server, <int>[d.id])) {
+            await (d.temporary
+                ? endHelpSession(context, server, d.id, host.label)
+                : bulkRemove(context, server, <int>[d.id]))) {
           unawaited(server.refresh());
         }
       case HostAction.delete:

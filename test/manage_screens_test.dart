@@ -615,6 +615,29 @@ void main() {
     ));
   });
 
+  testWidgets('Computers: tapping an asleep computer wakes it, then connects', (
+    tester,
+  ) async {
+    final fake = await open(tester, const HostsScreen());
+    await tester.runAsync(
+      () =>
+          AppScope.of(tester.element(find.byType(HostsScreen))).server!
+              .refresh(),
+    );
+    await settle(tester);
+    await tester.tap(find.text('Laptop'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    // Wake and Connect's dialog: Cancel, or Connect Anyway while it waits.
+    expect(find.text('Waking Laptop'), findsOneWidget);
+    expect(find.text('Connect Anyway'), findsOneWidget);
+    await settle(tester);
+    expect(fake.changes.first.$2, '/api/devices/2/wake');
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('Computers: Select All and the bar act only on what is shown', (
     tester,
   ) async {

@@ -5021,8 +5021,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String computerLastSeen(String when) {
-    return 'Last seen $when';
+  String computerStatusSeen(String status, String when) {
+    return '$status, last seen $when';
   }
 
   @override
@@ -5062,6 +5062,15 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get computerEndHelpBody =>
       'It goes from the list, and nobody can connect to it again.';
+
+  @override
+  String computerEndHelpAsk(String name) {
+    return 'End the Help Session with $name?';
+  }
+
+  @override
+  String get computerEndHelpAskBody =>
+      'You\'re disconnected, and Periscope closes on their computer. They\'d need a new help link to get help again.';
 
   @override
   String get computerHelpSession => 'Help Session';
@@ -5473,6 +5482,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get shareNobody =>
       'There\'s nobody else on this server to share with.';
+
+  @override
+  String get shareNobodyInvite => 'Invite people from People first.';
 
   @override
   String get rightControl => 'Control';
@@ -6970,7 +6982,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keeps your look, wake, session and terminal choices the same on every device you sync, the newest choice winning. Things that depend on a device (text and terminal font size, touch aids, folders, the app lock, the account signed in) stay per device.';
 
   @override
-  String get hostsGroupShare => 'Share Group';
+  String get hostsGroupShare => 'Share Hosts in Group';
 
   @override
   String shareFolderTitle(String name) {

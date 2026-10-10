@@ -126,5 +126,10 @@
   "wakeSentThrough",
   "listAnd",
   "hostsEmptyTitle",
-  "hostsEmptyBody"
+  "hostsEmptyBody",
+  "computerEndHelpAsk",
+  "computerEndHelpAskBody",
+  "computerStatusSeen",
+  "shareNobodyInvite",
+  "hostsGroupShare"
 ]

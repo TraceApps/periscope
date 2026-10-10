@@ -85,7 +85,16 @@
     draft = d[field] ?? '';
   }
 
-  async function save(field, value) {
+  // A control that didn't save goes back to what's saved: d didn't change,
+  // so nothing else would put it back.
+  function undo(el, value) {
+    if (!el) return;
+    if (el.type === 'checkbox') el.checked = !!value;
+    else el.value = value ?? '';
+  }
+
+  // [el]: the control it came from, put back if the save fails.
+  async function save(field, value, el = null) {
     saving = true;
     try {
       await api('PATCH', `/devices/${id}`, { [field]: value });
@@ -99,6 +108,7 @@
       load();
     } catch (e) {
       error = e.message;
+      undo(el, d[field]);
     }
     saving = false;
   }
@@ -121,9 +131,13 @@
   // needed) until its agent is back; closed early, watched, as on the list.
   let wakeFlow = $state(false);
   let waking = $state(false);
-  const canWake = $derived(!d?.online && d?.manage && (d?.can_wake || (m.addresses ?? []).some((a) => a.mac && (a.kind === 'wired' || a.kind === 'wifi'))));
+  // The server's word on it, as the app takes it.
+  const canWake = $derived(!d?.online && d?.manage && !!d?.can_wake);
   // Asleep, as the list says it: off, and the server can wake it.
   const asleep = $derived(!d?.online && !!d?.can_wake);
+
+  // "Offline, last seen 16 min ago", in the app's words.
+  const seen = (status) => d?.last_seen ? t('computerStatusSeen', { status, when: ago(d.last_seen, false).toLowerCase() }) : status;
 
   function wake() {
     wakeFlow = true;
@@ -158,11 +172,12 @@
     load();
   }
 
+  // Wake and Connect: up (or Connect Anyway), it connects.
   async function wakeDone(result) {
     wakeFlow = false;
-    if (result === 'awake' || result === 'connect') {
+    if (result === 'awake' || result === 'connect' || result === 'up' || result === 'anyway') {
       load();
-      if (result === 'connect') openSession(`/connect/${id}`);
+      if (result !== 'awake') openSession(`/connect/${id}`);
     }
     if (result !== 'waiting') return;
     waking = true;
@@ -183,7 +198,7 @@
   // Whether whoever's at the computer is told who connects and leaves: its
   // agent keeps it (the app's computer page has the same).
   let noticing = $state(false);
-  async function setConnectionNotices(on) {
+  async function setConnectionNotices(on, el = null) {
     noticing = true;
     try {
       await api('POST', `/devices/${id}/connection-notices`, { on });
@@ -191,11 +206,12 @@
       setTimeout(load, 1500);
     } catch (e) {
       toast(e.message, { error: true });
+      undo(el, !on);
     }
     noticing = false;
   }
 
-  async function setDiagnostics(choice) {
+  async function setDiagnostics(choice, el = null) {
     diagnosing = true;
     try {
       const r = await api('POST', `/devices/${id}/diagnostics`, { on: choice !== 'off', keep: choice === 'keep' });
@@ -204,6 +220,7 @@
       load();
     } catch (e) {
       toast(e.message, { error: true });
+      undo(el, diagnostics);
     }
     diagnosing = false;
   }
@@ -350,9 +367,9 @@
         {:else if waking}
           <StatusDot status="asleep" pulse announce={false} /><span class="asleep">{t('statusWaking')}</span>
         {:else if asleep}
-          <StatusDot status="asleep" announce={false} /><span class="asleep">{t('statusAsleep')}</span><span class="muted">last seen {ago(d.last_seen, false).toLowerCase()}</span>
+          <StatusDot status="asleep" announce={false} /><span class="asleep">{seen(t('statusAsleep'))}</span>
         {:else}
-          <StatusDot status="offline" announce={false} /><span class="muted">{t('statusOffline')}, last seen {ago(d.last_seen, false).toLowerCase()}</span>
+          <StatusDot status="offline" announce={false} /><span class="muted">{seen(t('statusOffline'))}</span>
         {/if}
         {#if d.temporary}<span class="tag-pill accent">Help Session</span>{/if}
       </div>
@@ -457,7 +474,7 @@
           <span class="label">Connecting</span>
           <span class="value">
             {#if d.manage}
-              <select aria-label="Connecting" value={d.access} onchange={(e) => save('access', e.currentTarget.value)}>
+              <select aria-label="Connecting" value={d.access} onchange={(e) => save('access', e.currentTarget.value, e.currentTarget)}>
                 <option value="unattended">Connect Right Away</option>
                 <option value="ask">Ask Every Time</option>
               </select>
@@ -470,7 +487,7 @@
         {#if d.manage}
           <div class="row">
             <span class="label">Offline Alerts</span>
-            <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={!!d.watch} onchange={(e) => save('watch', e.currentTarget.checked)}><span class="visually-hidden">Offline Alerts</span></label></span>
+            <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={!!d.watch} onchange={(e) => save('watch', e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">Offline Alerts</span></label></span>
             <span class="hint">{d.watch ? `A message goes out if it stays offline for a while, and when it's back${user.role === 'admin' ? ' (Server > Notifications)' : ''}.` : 'No message if it goes offline.'}</span>
           </div>
         {/if}
@@ -478,7 +495,7 @@
           <div class="row">
             <span class="label">Connection Notices</span>
             <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={d.about.connection_notices} disabled={noticing || !d.online}
-              onchange={(e) => setConnectionNotices(e.currentTarget.checked)}><span class="visually-hidden">Connection Notices</span></label></span>
+              onchange={(e) => setConnectionNotices(e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">Connection Notices</span></label></span>
             <span class="hint">{!d.online
               ? "It can be changed when it's online."
               : d.about.connection_notices
@@ -505,7 +522,7 @@
           <div class="row">
             <span class="label">Detailed Logging</span>
             <span class="value">
-              <select aria-label="Detailed Logging" value={diagnostics} disabled={diagnosing} onchange={(e) => setDiagnostics(e.currentTarget.value)}>
+              <select aria-label="Detailed Logging" value={diagnostics} disabled={diagnosing} onchange={(e) => setDiagnostics(e.currentTarget.value, e.currentTarget)}>
                 <option value="off">Off</option>
                 <option value="hour">For an Hour</option>
                 <option value="keep">Keep On</option>
@@ -674,11 +691,11 @@
 {/if}
 
 {#if wakeFlow && d}
-  <WakeFlow host={{ id: d.id, label: d.name }} path={`/devices/${d.id}/wake`} onDone={wakeDone} />
+  <WakeFlow host={{ id: d.id, label: d.name }} path={`/devices/${d.id}/wake`} mode="connect" onDone={wakeDone} />
 {/if}
 
 {#if sharing && d}
-  <ShareDialog device={d} onClose={(saved) => { sharing = false; if (saved) load(); }} />
+  <ShareDialog device={d} admin={user.role === 'admin'} onClose={(saved) => { sharing = false; if (saved) load(); }} />
 {/if}
 
 {#if readingLog && d}

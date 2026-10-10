@@ -180,6 +180,38 @@ Future<bool> bulkRemove(
   return runBulk(context, server, ids, 'remove', uninstall: also);
 }
 
+/// Ends the help session with computer [id] ([name]), after asking: it
+/// goes from the server and Periscope closes there. Nothing to uninstall,
+/// so not asked (the web console's RemoveDialog says the same).
+Future<bool> endHelpSession(
+  BuildContext context,
+  PeriscopeServer server,
+  int id,
+  String name,
+) async {
+  final l = context.l10n;
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l.computerEndHelpAsk(name)),
+      content: Text(l.computerEndHelpAskBody),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(l.commonCancel),
+        ),
+        FilledButton(
+          style: dangerButtonStyle(ctx),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(l.sessionsEnd),
+        ),
+      ],
+    ),
+  );
+  if (go != true || !context.mounted) return false;
+  return attempt(context, () => server.api('DELETE', '/devices/$id'));
+}
+
 /// Makes an install link and waits for the computer to join with it.
 class _AddComputer extends StatefulWidget {
   const _AddComputer(this.server);

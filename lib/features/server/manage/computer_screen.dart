@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../../hosts/model/host_os.dart';
 import '../../../app/app_scope.dart';
+import '../../../core/format.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
@@ -26,6 +27,7 @@ import '../periscope_server.dart';
 import 'events.dart';
 import 'agent_logs.dart';
 import 'manage_common.dart';
+import 'computer_bulk.dart';
 import 'share_folder.dart';
 
 /// One computer: what it is, who can reach it and how, and what its owner
@@ -182,9 +184,10 @@ class _ComputerScreenState extends State<ComputerScreen>
   /// Wakes it as a saved host is woken: asked first if that's on, then the
   /// waking dialog until its agent is back online; closed early, the page
   /// watches on and says when it's up.
-  Future<void> _wake() async {
+  /// [connect]: Wake and Connect, which connects once it's up.
+  Future<void> _wake({bool connect = false}) async {
     final name = data!['name'] as String;
-    if (!await confirmWake(context, name, thenConnect: false)) return;
+    if (!await confirmWake(context, name, thenConnect: connect)) return;
     if (!mounted) return;
     final outcome = await showWake(
       context,
@@ -194,6 +197,7 @@ class _ComputerScreenState extends State<ComputerScreen>
         name,
         wakeVia: data!['wake_via'] as String?,
       ),
+      connecting: connect,
     );
     if (!mounted) return;
     switch (outcome) {
@@ -409,6 +413,29 @@ class _ComputerScreenState extends State<ComputerScreen>
     if (saved == true) await reload();
   }
 
+  /// "Asleep, last seen 16 min ago", as the web's page says it: just now
+  /// and yesterday in lower case mid-sentence, a date as it's written.
+  static String _seen(AppLocalizations l, String status, int? unix) {
+    if (unix == null) return status;
+    final ago = timeAgo(DateTime.fromMillisecondsSinceEpoch(unix * 1000), l);
+    final when = ago == l.timeJustNow || ago == l.timeYesterday
+        ? ago.toLowerCase()
+        : ago;
+    return l.computerStatusSeen(status, when);
+  }
+
+  Future<void> _endHelp() async {
+    if (await endHelpSession(
+          context,
+          _server,
+          widget.id,
+          data!['name'] as String,
+        ) &&
+        mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
   Future<void> _remove() async {
     final l = context.l10n;
     final uninstall = ValueNotifier<bool>(false);
@@ -543,9 +570,11 @@ class _ComputerScreenState extends State<ComputerScreen>
         ? (viewer != null ? l.computerInUse(viewer) : l.computerOnline)
         : _waking
         ? l.statusWaking
-        : d['can_wake'] == true
-        ? '${l.statusAsleep}, ${l.computerLastSeen(whenText(context, (d['last_seen'] as num?)?.toInt())).toLowerCase()}'
-        : '${l.computerOffline}, ${l.computerLastSeen(whenText(context, (d['last_seen'] as num?)?.toInt())).toLowerCase()}';
+        : _seen(
+            l,
+            d['can_wake'] == true ? l.statusAsleep : l.computerOffline,
+            (d['last_seen'] as num?)?.toInt(),
+          );
     final t = Theme.of(context).textTheme;
     final files =
         online &&
@@ -635,7 +664,9 @@ class _ComputerScreenState extends State<ComputerScreen>
               )
             else if (canWake)
               FilledButton.icon(
-                onPressed: _busy || _waking ? null : () => unawaited(_wake()),
+                onPressed: _busy || _waking
+                    ? null
+                    : () => unawaited(_wake(connect: true)),
                 icon: const Icon(PsIcons.lightning, size: 18),
                 label: Text(l.hostsWakeAndConnect),
               )
@@ -1067,7 +1098,7 @@ class _ComputerScreenState extends State<ComputerScreen>
               title: temporary ? l.computerEndHelpBody : l.deviceRemoveBody,
               trailing: FilledButton(
                 style: dangerButtonStyle(context),
-                onPressed: () => unawaited(_remove()),
+                onPressed: () => unawaited(temporary ? _endHelp() : _remove()),
                 child: Text(temporary ? l.hostEndHelpSession : l.manageRemove),
               ),
             ),

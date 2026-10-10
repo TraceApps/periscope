@@ -226,7 +226,7 @@
     {#if current.path === '/devices' && deviceId}
       {#key deviceId}
         <DeviceDetail id={deviceId} {user} onBack={() => go(null, '/devices')}
-          onOpenFiles={() => go(null, `/devices/${deviceId}/files`, '/devices')} />
+          onOpenFiles={() => go(null, `/devices/${deviceId}/files`, `/devices/${deviceId}`)} />
       {/key}
     {:else if current.path === '/devices' && terminalId}
       <Terminal id={terminalId} onBack={() => go(null, '/devices')} />
@@ -240,14 +240,15 @@
     {:else if computerFilesId}
       <!-- A computer's files: from Files, back there; from its page, back to it. -->
       {#key computerFilesId}
-        <ComputerFiles id={computerFilesId} backLabel={filesFrom === '/files' ? t('navFiles') : t('hostComputerPage')}
-          onBack={() => go(null, filesFrom === '/files' ? '/files' : `/devices/${computerFilesId}`)} />
+        <!-- Back where it was opened: Files, the list, or its page. -->
+        <ComputerFiles id={computerFilesId} backLabel={filesFrom === '/files' ? t('navFiles') : filesFrom === '/devices' ? t('navHosts') : t('hostComputerPage')}
+          onBack={() => go(null, filesFrom === '/files' || filesFrom === '/devices' ? filesFrom : `/devices/${computerFilesId}`)} />
       {/key}
     {:else if current.path === '/files'}
       <Files onOpenComputer={(id) => go(null, `/devices/${id}/files`, '/files')}
         onOpenHost={(h) => go(null, `/hosts/${h.id}/files`, '/files')} />
     {:else if current.path === '/devices'}
-      <Computers {user} {gateway} onOpen={(id) => go(null, `/devices/${id}`)} onOpenFiles={(id) => go(null, `/devices/${id}/files`)}
+      <Computers {user} {gateway} onOpen={(id) => go(null, `/devices/${id}`)} onOpenFiles={(id) => go(null, `/devices/${id}/files`, '/devices')}
         onOpenHost={(h, view) => go(null, `/hosts/${h.id}/${view ?? (h.protocol === 'ssh' ? 'terminal' : 'screen')}`, '/devices')} />
     {:else if current.path === '/sessions'}
       <Sessions {user} />

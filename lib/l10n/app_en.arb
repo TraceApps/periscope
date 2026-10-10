@@ -2227,7 +2227,18 @@
   "computerOffline": "Offline",
   "computerInUse": "In Use by {who}",
   "@computerInUse": {"placeholders": {"who": {"type": "String"}}},
-  "computerLastSeen": "Last seen {when}",
+  "computerStatusSeen": "{status}, last seen {when}",
+  "@computerStatusSeen": {
+    "description": "A computer that's off, on its page: Asleep or Offline, then how long ago it was last on (16 min ago, yesterday, Oct 5).",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "computerAbout": "About This Computer",
   "computerNotKnown": "Not known yet",
   "deviceComputerName": "Computer Name",
@@ -2240,6 +2251,15 @@
   "computerRemoveTitle": "Remove This Computer",
   "computerEndHelpTitle": "End This Help Session",
   "computerEndHelpBody": "It goes from the list, and nobody can connect to it again.",
+  "computerEndHelpAsk": "End the Help Session with {name}?",
+  "@computerEndHelpAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "computerEndHelpAskBody": "You're disconnected, and Periscope closes on their computer. They'd need a new help link to get help again.",
   "@computerLastSeen": {"placeholders": {"when": {"type": "String"}}},
   "computerHelpSession": "Help Session",
   "computerSharedBy": "Shared with you by {owner}",
@@ -2380,6 +2400,7 @@
   "shareSearch": "Search people",
   "@shareRightsOnly": {"placeholders": {"rights": {"type": "String"}}},
   "shareNobody": "There's nobody else on this server to share with.",
+  "shareNobodyInvite": "Invite people from People first.",
   "rightControl": "Control",
   "rightFiles": "Files",
   "rightClipboard": "Clipboard",
@@ -2876,7 +2897,7 @@
   "syncKeepBoth": "Keep Both",
   "syncAppSettings": "Sync App Settings",
   "syncAppSettingsBody": "Keeps your look, wake, session and terminal choices the same on every device you sync, the newest choice winning. Things that depend on a device (text and terminal font size, touch aids, folders, the app lock, the account signed in) stay per device.",
-  "hostsGroupShare": "Share Group",
+  "hostsGroupShare": "Share Hosts in Group",
   "shareFolderTitle": "Share {name}",
   "@shareFolderTitle": {"placeholders": {"name": {"type": "String"}}},
   "shareFolderBody": "Everyone you share this group with can open every host in it in the web console, including ones you add later, with their own password.",

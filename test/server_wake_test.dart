@@ -26,9 +26,20 @@ import 'package:periscope/l10n/l10n.dart';
 /// [upAfter] checks of it once woken; its wake goes straight to the
 /// computer's address (`unicast`).
 class _Fake {
-  _Fake({this.upAfter = 1 << 30});
+  _Fake({
+    this.upAfter = 1 << 30,
+    this.lastSeen = 1790000000,
+    this.temporary = false,
+  });
 
   final int upAfter;
+  final int lastSeen;
+
+  /// A help session's computer rather than one installed for good.
+  final bool temporary;
+
+  /// The DELETE requests it was sent, query and all.
+  final List<Uri> deletes = <Uri>[];
   final List<String> wakes = <String>[];
   int checks = 0;
 
@@ -49,11 +60,11 @@ class _Fake {
     'fingerprint': 'AB:CD',
     'mine': true,
     'manage': true,
-    'temporary': false,
+    'temporary': temporary,
     'agent': 'current',
     'online': online,
     'viewer': null,
-    'last_seen': 1790000000,
+    'last_seen': lastSeen,
     'can_wake': !online,
     'wake_via': wakeVia,
   };
@@ -94,6 +105,9 @@ class _Fake {
       case ('POST', '/api/devices/2/wake'):
         wakes.add(r.body);
         return ok({'ok': true, 'unicast': true});
+      case ('DELETE', '/api/devices/2'):
+        deletes.add(r.url);
+        return ok({'ok': true});
       case ('PUT', '/api/devices/2/wake-via'):
         final body = jsonDecode(r.body) as Map;
         wakeViaPuts.add(body);
@@ -183,8 +197,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Wake and Connect?'), findsOneWidget);
     expect(fake.wakes, isEmpty);
-    await tester.tap(find.widgetWithText(FilledButton, 'Wake').last);
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Wake and Connect').last,
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
   }
@@ -215,7 +232,7 @@ void main() {
     expect(find.text('Laptop Did Not Answer'), findsOneWidget);
     expect(find.textContaining('forgotten its address'), findsOneWidget);
     expect(find.text('Keep Trying'), findsOneWidget);
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.text('Cancel'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 5));
   });
@@ -225,7 +242,8 @@ void main() {
   ) async {
     final fake = _Fake();
     await open(tester, fake);
-    final server = AppScope.of(tester.element(find.byType(ComputerScreen))).server!;
+    final server = AppScope.of(tester.element(find.byType(ComputerScreen)))
+        .server!;
     final laptop = server.hosts.firstWhere((h) => h.label == 'Laptop');
     expect(server.statusOf(laptop), Reachability.sleeping);
   });
@@ -276,52 +294,74 @@ void main() {
     await tester.tap(find.byType(DropdownButtonFormField<String?>));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(
-      find.textContaining('Automatic (a Periscope agent').last,
-    );
+    await tester.tap(find.textContaining('Automatic (a Periscope agent').last);
     await tester.pump();
     await settle(tester);
     expect(fake.wakeViaPuts.last, {'via': null});
     expect(fake.wakeVia, isNull);
   });
 
-  testWidgets('awake offers Connect, which opens its desktop', (tester) async {
+  testWidgets('Wake and Connect opens its desktop as soon as it is up', (
+    tester,
+  ) async {
     final fake = _Fake(upAfter: 2);
     final sessions = await open(tester, fake);
     await wake(tester, fake);
     expect(find.text('Waking Laptop'), findsOneWidget);
+    expect(sessions.sessions, isEmpty);
     for (var i = 0; i < 3; i++) {
       await tester.pump(const Duration(seconds: 2));
     }
     await tester.pump();
     expect(find.text('Laptop Is Awake'), findsOneWidget);
-    expect(find.text("It's ready."), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Connect'));
-    await tester.pump();
+    expect(find.text('Connecting now.'), findsOneWidget);
+    // Nothing to press: it connects by itself.
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 300));
     expect(sessions.sessions.single.host.id, 'server:2');
     expect(sessions.sessions.single.kind, SessionKind.desktop);
   });
 
-  testWidgets('closed early, the page watches on and says when it is up', (
-    tester,
-  ) async {
+  testWidgets('Cancel while waiting connects to nothing', (tester) async {
     final fake = _Fake(upAfter: 4);
-    await open(tester, fake);
+    final sessions = await open(tester, fake);
     await wake(tester, fake);
     await tester.pump(const Duration(seconds: 2));
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.text('Cancel'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Waking Laptop'), findsNothing);
-    expect(find.text('Waking…'), findsOneWidget);
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(seconds: 2));
     }
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Laptop is awake'), findsOneWidget);
-    expect(find.widgetWithText(SnackBarAction, 'Connect'), findsOneWidget);
+    expect(sessions.sessions, isEmpty);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('asleep, it says how long ago it was last on, in words', (
+    tester,
+  ) async {
+    final ago = DateTime.now().subtract(const Duration(minutes: 16));
+    await open(tester, _Fake(lastSeen: ago.millisecondsSinceEpoch ~/ 1000));
+    expect(find.text('Asleep, last seen 16 min ago'), findsOneWidget);
+  });
+
+  testWidgets('ending a help session asks without offering to uninstall', (
+    tester,
+  ) async {
+    final fake = _Fake(temporary: true);
+    await open(tester, fake);
+    final end = find.widgetWithText(FilledButton, 'End Help Session');
+    await tester.ensureVisible(end);
+    await tester.pump();
+    await tester.tap(end);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('End the Help Session with Laptop?'), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'End Session'));
+    await settle(tester);
+    expect(fake.deletes.single.queryParameters, isEmpty);
   });
 }

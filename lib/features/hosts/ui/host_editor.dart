@@ -540,7 +540,11 @@ class _HostEditorState extends State<_HostEditor> {
 
     return <Widget>[
       _Section(title: l.editorSectionProtocol),
-      _ProtocolPicker(value: _protocol, onChanged: _onProtocolChanged),
+      _ProtocolPicker(
+        value: _protocol,
+        onChanged: _onProtocolChanged,
+        agent: widget.existing?.protocol == Protocol.agent,
+      ),
 
       _Section(title: l.editorSectionConnection),
       TextFormField(
@@ -775,8 +779,7 @@ class _HostEditorState extends State<_HostEditor> {
         value: _wakeViaId,
         hosts: AppScope.of(context).hosts.hosts
             .where(
-              (h) =>
-                  h.protocol == Protocol.ssh && h.id != widget.existing?.id,
+              (h) => h.protocol == Protocol.ssh && h.id != widget.existing?.id,
             )
             .toList(),
         none: l.editorWakeDirect,
@@ -1162,10 +1165,17 @@ class _Section extends StatelessWidget {
 
 /// SSH, RDP and VNC as three cards, each saying what it is for.
 class _ProtocolPicker extends StatelessWidget {
-  const _ProtocolPicker({required this.value, required this.onChanged});
+  const _ProtocolPicker({
+    required this.value,
+    required this.onChanged,
+    this.agent = false,
+  });
 
   final Protocol value;
   final ValueChanged<Protocol> onChanged;
+
+  /// Saved as an agent host: its tile stays, to go back to.
+  final bool agent;
 
   @override
   Widget build(BuildContext context) {
@@ -1213,7 +1223,7 @@ class _ProtocolPicker extends StatelessWidget {
             const SizedBox(height: Tk.s2),
             row(order.sublist(2)),
           ],
-          if (value == Protocol.agent) ...<Widget>[
+          if (agent || value == Protocol.agent) ...<Widget>[
             const SizedBox(height: Tk.s2),
             row(const <Protocol>[Protocol.agent]),
           ],

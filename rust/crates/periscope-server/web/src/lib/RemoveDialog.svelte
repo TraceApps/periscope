@@ -3,6 +3,7 @@
 <script>
   import { api } from './api.js';
   import Modal from './Modal.svelte';
+  import { t } from './i18n.js';
 
   let { device, onClose } = $props();
   // Its agent uninstalled too: what's usually meant by removing a computer.
@@ -24,10 +25,10 @@
   }
 </script>
 
-<Modal title={device.temporary ? `End the Help Session with ${device.name}?` : `Remove ${device.name}?`} onClose={() => onClose(removed)}>
+<Modal title={device.temporary ? t('computerEndHelpAsk', { name: device.name }) : `Remove ${device.name}?`} onClose={() => onClose(removed)}>
   {#snippet children()}
     {#if device.temporary}
-      <p class="muted">You're disconnected, and Periscope closes on their computer. They'd need a new help link to get help again.</p>
+      <p class="muted">{t('computerEndHelpAskBody')}</p>
     {:else}
       <p class="muted">It leaves the server and everyone it's shared with. Its agent stops connecting to this server. To add it again, make a new install link.</p>
       <label class="uninstall">
@@ -42,7 +43,7 @@
   {/snippet}
   {#snippet footer(close)}
     <button class="button text" type="button" onclick={close}>Cancel</button>
-    <button class="button danger" type="button" disabled={busy} onclick={() => remove(close)}>{device.temporary ? 'End Session' : 'Remove'}</button>
+    <button class="button danger" type="button" disabled={busy} onclick={() => remove(close)}>{device.temporary ? t('sessionsEnd') : 'Remove'}</button>
   {/snippet}
 </Modal>
 

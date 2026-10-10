@@ -8278,11 +8278,11 @@ abstract class AppLocalizations {
   /// **'In Use by {who}'**
   String computerInUse(String who);
 
-  /// No description provided for @computerLastSeen.
+  /// A computer that's off, on its page: Asleep or Offline, then how long ago it was last on (16 min ago, yesterday, Oct 5).
   ///
   /// In en, this message translates to:
-  /// **'Last seen {when}'**
-  String computerLastSeen(String when);
+  /// **'{status}, last seen {when}'**
+  String computerStatusSeen(String status, String when);
 
   /// No description provided for @computerAbout.
   ///
@@ -8355,6 +8355,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'It goes from the list, and nobody can connect to it again.'**
   String get computerEndHelpBody;
+
+  /// No description provided for @computerEndHelpAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'End the Help Session with {name}?'**
+  String computerEndHelpAsk(String name);
+
+  /// No description provided for @computerEndHelpAskBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re disconnected, and Periscope closes on their computer. They\'d need a new help link to get help again.'**
+  String get computerEndHelpAskBody;
 
   /// No description provided for @computerHelpSession.
   ///
@@ -9063,6 +9075,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'There\'s nobody else on this server to share with.'**
   String get shareNobody;
+
+  /// No description provided for @shareNobodyInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite people from People first.'**
+  String get shareNobodyInvite;
 
   /// No description provided for @rightControl.
   ///
@@ -11491,7 +11509,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsGroupShare.
   ///
   /// In en, this message translates to:
-  /// **'Share Group'**
+  /// **'Share Hosts in Group'**
   String get hostsGroupShare;
 
   /// No description provided for @shareFolderTitle.

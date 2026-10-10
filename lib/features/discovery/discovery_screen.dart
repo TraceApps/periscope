@@ -223,7 +223,7 @@ class _NetworkTabState extends State<_NetworkTab>
                 // The count once there's something, with the bar above
                 // saying it's still looking.
                 child: Text(
-                  found.isEmpty
+                  _scanning && found.isEmpty
                       ? context.l10n.discoveryScanning
                       : context.l10n.discoveryFound(found.length),
                   style: t.bodyMedium?.copyWith(color: c.textSecondary),

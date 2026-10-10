@@ -256,16 +256,16 @@
   // A wake under way (see WakeFlow): a computer or a saved host, while its
   // router's sign-in is asked for and the dialog waits for it.
   let flow = $state(null);
-  function wakeDevice(d) { flow = { device: d }; }
+  function wakeDevice(d, mode = 'wake') { flow = { device: d, mode }; }
   function wakeHost(h, mode = 'wake', view) { flow = { host: h, mode, view }; }
   function flowDone(result) {
     const f = flow;
     flow = null;
     if (f.device) {
       if (result === 'waiting') watchDevice(f.device);
-      else if (result === 'awake' || result === 'connect') {
+      else if (result === 'awake' || result === 'connect' || result === 'up' || result === 'anyway') {
         loadDevices();
-        if (result === 'connect') openSession(`/connect/${f.device.id}`);
+        if (result !== 'awake') openSession(`/connect/${f.device.id}`);
       }
       return;
     }
@@ -320,7 +320,7 @@
     const d = it.device;
     if (d) {
       if (d.online) openSession(`/connect/${d.id}`);
-      else if (d.can_wake && d.manage) wakeDevice(d);
+      else if (d.can_wake && d.manage) wakeDevice(d, 'connect');
       else onOpen(d.id);
       return;
     }
@@ -507,7 +507,7 @@
     const items = [{ label: 'Rename Group', icon: 'edit', run: () => { groupError = ''; renamingGroup = { from: sec.group, to: sec.group }; } }];
     if (hostsIn(sec.group).length) {
       items.push({ label: 'Ungroup Hosts', icon: 'close', run: () => renameGroup(sec.group, '') });
-      items.push({ label: 'Share Hosts in Group', icon: 'share', run: () => shareFolder(sec.group) });
+      items.push({ label: t('hostsGroupShare'), icon: 'share', run: () => shareFolder(sec.group) });
     }
     return items;
   }
@@ -518,7 +518,8 @@
     if (d) {
       const items = [];
       if (d.online) items.push({ label: t('commonConnect'), icon: 'devices', run: () => openSession(`/connect/${d.id}`) });
-      if (d.online && d.about?.files) items.push({ label: t('navFiles'), icon: 'folder-open', run: () => onOpenFiles(d.id) });
+      // As its page has it: files unattended, and not a help session's.
+      if (d.online && d.about?.files && d.access === 'unattended' && !d.temporary) items.push({ label: t('navFiles'), icon: 'folder-open', run: () => onOpenFiles(d.id) });
       if (!d.online && d.can_wake && d.manage) items.push({ label: t('commonWake'), icon: 'bolt', run: () => wakeDevice(d) });
       if (items.length) items.push('-');
       items.push({ label: t('hostComputerPage'), icon: 'info', run: () => onOpen(d.id) });
@@ -743,14 +744,14 @@
 
 {#if flow}
   {#if flow.device}
-    <WakeFlow host={{ id: flow.device.id, label: flow.device.name }} path={`/devices/${flow.device.id}/wake`} onDone={flowDone} />
+    <WakeFlow host={{ id: flow.device.id, label: flow.device.name }} path={`/devices/${flow.device.id}/wake`} mode={flow.mode} onDone={flowDone} />
   {:else}
     <WakeFlow host={flow.host} {hosts} mode={flow.mode} onDone={flowDone} />
   {/if}
 {/if}
 
 {#if sharing}
-  <ShareDialog device={sharing} onClose={(saved) => { sharing = null; if (saved) loadDevices(); }} />
+  <ShareDialog device={sharing} {admin} onClose={(saved) => { sharing = null; if (saved) loadDevices(); }} />
 {/if}
 
 {#if removing}
@@ -805,14 +806,14 @@
 {/if}
 
 {#if sharingFolder}
-  <ShareSheet title={t('shareFolderTitle', { name: sharingFolder.name })} body={t('shareFolderBody')} everyoneToo owner={user.id}
+  <ShareSheet title={t('shareFolderTitle', { name: sharingFolder.name })} body={t('shareFolderBody')} everyoneToo owner={user.id} {admin}
     current={async () => ({ everyone: sharingFolder.shared, people: sharingFolder.shared_with })}
     onSave={({ everyone, people }) => api('PUT', '/hosts-folders/share', { name: sharingFolder.name, everyone, users: people })}
     onClose={(saved) => { sharingFolder = null; if (saved) loadHosts(); }} />
 {/if}
 
 {#if sharingHost}
-  <ShareSheet title={t('shareFolderTitle', { name: sharingHost.label })} body={t('shareHostBody')} everyoneToo owner={user.id}
+  <ShareSheet title={t('shareFolderTitle', { name: sharingHost.label })} body={t('shareHostBody')} everyoneToo owner={user.id} {admin}
     current={async () => ({ everyone: !!sharingHost.shared, people: sharingHost.shared_with ?? [] })}
     onSave={({ everyone, people }) => api('PUT', `/hosts/${sharingHost.id}/shares`, { everyone, users: people })}
     onClose={(saved) => { sharingHost = null; if (saved) loadHosts(); }} />

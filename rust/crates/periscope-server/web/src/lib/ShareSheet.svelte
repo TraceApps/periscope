@@ -4,6 +4,7 @@
      each may do. onSave({ everyone, people, rights }) saves; onClose(true)
      once it has. -->
 <script>
+  import { untrack } from 'svelte';
   import { api } from './api.js';
   import { t } from './i18n.js';
   import Modal from './Modal.svelte';
@@ -13,7 +14,8 @@
   // title, body: what it is and what sharing it means. owner: who has it
   // anyway (left out). current(): { everyone, people, rights }. everyoneToo:
   // offer Everyone on This Server. withRights: Control, Files, Clipboard.
-  let { title, body, owner = null, current, onSave, onClose, everyoneToo = false, withRights = false } = $props();
+  // admin: says how to get people to share with, when there are none.
+  let { title, body, owner = null, current, onSave, onClose, everyoneToo = false, withRights = false, admin = false } = $props();
 
   let people = $state(null);
   let chosen = $state([]);
@@ -24,6 +26,8 @@
   let query = $state('');
   let busy = $state(false);
   let error = $state('');
+  // Who could have it, or who does, couldn't be read: nothing to save over.
+  let loadFailed = $state(false);
   let saved = false;
   const KINDS = [[1, t('rightControl'), 'Move the pointer, type, and use game controllers'], [2, t('rightFiles'), 'Send and fetch files'], [4, t('rightClipboard'), 'Copy and paste between their device and it']];
   const rightsOf = (id) => rights[id] ?? 7;
@@ -33,8 +37,10 @@
     return r === 7 ? t('shareFullAccess') : r === 0 ? t('shareViewOnly') : t('shareRightsOnly', { rights: KINDS.filter(([b]) => r & b).map(([, label]) => label).join(', ') });
   };
 
+  // Once, when it opens: read untracked, so the page behind refreshing
+  // what it was opened for doesn't undo choices being made.
   $effect(() => {
-    Promise.all([api('GET', '/people/directory'), current()])
+    untrack(() => Promise.all([api('GET', '/people/directory'), current()]))
       .then(([dir, now]) => {
         people = dir.people.filter((p) => p.id !== owner);
         chosen = now.people ?? [];
@@ -43,9 +49,13 @@
       })
       .catch((e) => {
         error = e.message;
+        loadFailed = true;
         people = [];
       });
   });
+
+  // By hand rather than bind:group, which drops whoever a search has hidden.
+  const pick = (id, on) => (chosen = on ? [...chosen.filter((x) => x !== id), id] : chosen.filter((x) => x !== id));
 
   const shown = $derived((people ?? []).filter((p) => !query.trim() || `${p.name} ${p.username}`.toLowerCase().includes(query.trim().toLowerCase())));
 
@@ -85,7 +95,7 @@
             {#each shown as p (p.id)}
               <div class="person" class:on={chosen.includes(p.id)}>
                 <label class="person-pick">
-                  <input type="checkbox" value={p.id} bind:group={chosen}>
+                  <input type="checkbox" checked={chosen.includes(p.id)} onchange={(e) => pick(p.id, e.currentTarget.checked)}>
                   <span class="avatar-sm" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
                   <span class="stack"><span>{p.name}</span><span class="sub">{p.username}</span></span>
                   {#if withRights && chosen.includes(p.id)}<span class="level">{summary(p.id)}</span>{/if}
@@ -102,7 +112,7 @@
             {/each}
           </div>
         {:else}
-          <p class="muted">{t('shareNobody')}</p>
+          <p class="muted">{t('shareNobody')}{#if admin && !loadFailed} {t('shareNobodyInvite')}{/if}</p>
         {/if}
       {/if}
     {/if}
@@ -110,7 +120,7 @@
   {/snippet}
   {#snippet footer(close)}
     <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
-    <button class="button primary" type="button" disabled={busy || people === null} onclick={() => save(close)}>Save</button>
+    <button class="button primary" type="button" disabled={busy || people === null || loadFailed} onclick={() => save(close)}>Save</button>
   {/snippet}
 </Modal>
 

@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../app/app_scope.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../../hosts/model/host.dart';
@@ -316,7 +317,12 @@ class _SharePeopleListState extends State<SharePeopleList> {
           if (widget.people.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: Tk.s3),
-              child: Text(l.shareNobody),
+              // An admin can do something about it.
+              child: Text(
+                AppScope.of(context).server?.role == 'admin'
+                    ? '${l.shareNobody} ${l.shareNobodyInvite}'
+                    : l.shareNobody,
+              ),
             ),
           for (final p in shown) ...<Widget>[
             CheckboxListTile(

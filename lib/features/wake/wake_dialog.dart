@@ -50,14 +50,18 @@ enum WakeOutcome {
 /// while it waits, with the wakes sent and the time so far; "Is Awake" with
 /// Connect once it's up; why it didn't answer, with Keep Trying, after two
 /// minutes. [job] makes the wake (a fresh one for each wait).
+///
+/// [connecting]: a Wake and Connect, which ends in
+/// [WakeOutcome.connect] as soon as it's up (see [WakeDialog.connecting]).
 Future<WakeOutcome> showWake(
   BuildContext context,
-  WakeJob Function() job,
-) async {
+  WakeJob Function() job, {
+  bool connecting = false,
+}) async {
   final result = await showDialog<WakeOutcome>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => WakeDialog(job: job),
+    builder: (_) => WakeDialog(job: job, connecting: connecting),
   );
   return result ?? WakeOutcome.closed;
 }

@@ -94,4 +94,39 @@ void main() {
     expect(find.text('printer-room'), findsOneWidget);
     expect(find.text('Add SSH'), findsOneWidget);
   });
+
+  testWidgets('a scan that finds nothing says so, not that it is looking', (
+    tester,
+  ) async {
+    final hosts = HostStore(directoryOverride: dir);
+    await tester.runAsync(hosts.load);
+    await tester.pumpWidget(
+      AppScope(
+        hosts: hosts,
+        settings: SettingsStore(directoryOverride: dir),
+        vault: Vault(),
+        probe: const ReachabilityProbe(),
+        wake: const WakeService(),
+        keys: KeyStore(vault: Vault(), directoryOverride: dir),
+        tunnels: TunnelManager(),
+        sessions: SessionManager(),
+        previews: PreviewStore(directoryOverride: dir),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: buildTheme(Brightness.dark),
+          home: const DiscoveryScreen(),
+        ),
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.textContaining('Nothing answered'), findsOneWidget);
+    expect(find.text('0 hosts found'), findsOneWidget);
+    expect(
+      find.text('Looking for SSH, RDP and VNC servers nearby'),
+      findsNothing,
+    );
+  });
 }
