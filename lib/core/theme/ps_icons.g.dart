@@ -31,7 +31,6 @@ abstract final class PsIcons {
   static const IconData article = IconData(0xe0a8, fontFamily: 'PhosphorRegular');
   static const IconData at = IconData(0xe0ac, fontFamily: 'PhosphorRegular');
   static const IconData backspace = IconData(0xe0ae, fontFamily: 'PhosphorRegular');
-  static const IconData batteryHigh = IconData(0xe0c2, fontFamily: 'PhosphorRegular');
   static const IconData bell = IconData(0xe0ce, fontFamily: 'PhosphorRegular');
   static const IconData bellRinging = IconData(0xe5e8, fontFamily: 'PhosphorRegular');
   static const IconData broadcast = IconData(0xe0f2, fontFamily: 'PhosphorRegular');
@@ -76,7 +75,6 @@ abstract final class PsIcons {
   static const IconData database = IconData(0xe1de, fontFamily: 'PhosphorRegular');
   static const IconData deviceMobile = IconData(0xe1e0, fontFamily: 'PhosphorRegular');
   static const IconData devices = IconData(0xeba4, fontFamily: 'PhosphorRegular');
-  static const IconData disc = IconData(0xe564, fontFamily: 'PhosphorRegular');
   static const IconData dotsSixVertical = IconData(0xeae2, fontFamily: 'PhosphorRegular');
   static const IconData dotsThree = IconData(0xe1fe, fontFamily: 'PhosphorRegular');
   static const IconData dotsThreeVertical = IconData(0xe208, fontFamily: 'PhosphorRegular');
@@ -135,7 +133,6 @@ abstract final class PsIcons {
   static const IconData linkBreak = IconData(0xe2e4, fontFamily: 'PhosphorRegular');
   static const IconData list = IconData(0xe2f0, fontFamily: 'PhosphorRegular');
   static const IconData lock = IconData(0xe2fa, fontFamily: 'PhosphorRegular');
-  static const IconData lockKey = IconData(0xe2fe, fontFamily: 'PhosphorRegular');
   static const IconData lockOpen = IconData(0xe306, fontFamily: 'PhosphorRegular');
   static const IconData magnifyingGlass = IconData(0xe30c, fontFamily: 'PhosphorRegular');
   static const IconData magnifyingGlassPlus = IconData(0xe310, fontFamily: 'PhosphorRegular');
@@ -149,7 +146,6 @@ abstract final class PsIcons {
   static const IconData mouse = IconData(0xe33a, fontFamily: 'PhosphorRegular');
   static const IconData musicNote = IconData(0xe33c, fontFamily: 'PhosphorRegular');
   static const IconData navigationArrow = IconData(0xeade, fontFamily: 'PhosphorRegular');
-  static const IconData network = IconData(0xedde, fontFamily: 'PhosphorRegular');
   static const IconData notepad = IconData(0xe63e, fontFamily: 'PhosphorRegular');
   static const IconData numpad = IconData(0xe3c8, fontFamily: 'PhosphorRegular');
   static const IconData option = IconData(0xe8a8, fontFamily: 'PhosphorRegular');

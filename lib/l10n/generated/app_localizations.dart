@@ -7336,18 +7336,6 @@ abstract class AppLocalizations {
   /// **'Account'**
   String get manageAccount;
 
-  /// No description provided for @manageComputers.
-  ///
-  /// In en, this message translates to:
-  /// **'Computers'**
-  String get manageComputers;
-
-  /// No description provided for @manageComputersBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Rename, tag, share, wake, update and remove.'**
-  String get manageComputersBody;
-
   /// No description provided for @managePeople.
   ///
   /// In en, this message translates to:
@@ -8269,7 +8257,7 @@ abstract class AppLocalizations {
   /// No description provided for @computerInUse.
   ///
   /// In en, this message translates to:
-  /// **'In use by {who}'**
+  /// **'In Use by {who}'**
   String computerInUse(String who);
 
   /// No description provided for @computerLastSeen.
@@ -8277,6 +8265,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Last seen {when}'**
   String computerLastSeen(String when);
+
+  /// No description provided for @computerAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About This Computer'**
+  String get computerAbout;
+
+  /// No description provided for @computerNotKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Not known yet'**
+  String get computerNotKnown;
+
+  /// No description provided for @deviceComputerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer Name'**
+  String get deviceComputerName;
+
+  /// No description provided for @deviceArchitecture.
+  ///
+  /// In en, this message translates to:
+  /// **'Architecture'**
+  String get deviceArchitecture;
+
+  /// No description provided for @deviceConnectsFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Connects From'**
+  String get deviceConnectsFrom;
+
+  /// No description provided for @deviceLastSeen.
+  ///
+  /// In en, this message translates to:
+  /// **'Last Seen'**
+  String get deviceLastSeen;
+
+  /// No description provided for @computerNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get computerNow;
+
+  /// No description provided for @deviceAccessAskBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone at the computer lets each connection in.'**
+  String get deviceAccessAskBody;
+
+  /// No description provided for @deviceAccessNowBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody needs to be there.'**
+  String get deviceAccessNowBody;
+
+  /// No description provided for @computerRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove This Computer'**
+  String get computerRemoveTitle;
+
+  /// No description provided for @computerEndHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'End This Help Session'**
+  String get computerEndHelpTitle;
+
+  /// No description provided for @computerEndHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It goes from the list, and nobody can connect to it again.'**
+  String get computerEndHelpBody;
 
   /// No description provided for @computerHelpSession.
   ///
@@ -8506,18 +8566,6 @@ abstract class AppLocalizations {
   /// **'The link works for 24 hours.'**
   String get addComputerExpires;
 
-  /// No description provided for @deviceStatus.
-  ///
-  /// In en, this message translates to:
-  /// **'Status'**
-  String get deviceStatus;
-
-  /// No description provided for @deviceDetails.
-  ///
-  /// In en, this message translates to:
-  /// **'Details'**
-  String get deviceDetails;
-
   /// No description provided for @deviceName.
   ///
   /// In en, this message translates to:
@@ -8655,12 +8703,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hardware'**
   String get deviceHardware;
-
-  /// No description provided for @deviceNetworks.
-  ///
-  /// In en, this message translates to:
-  /// **'Networks'**
-  String get deviceNetworks;
 
   /// No description provided for @deviceKernel.
   ///
@@ -9004,18 +9046,6 @@ abstract class AppLocalizations {
   /// **'View Only'**
   String get shareViewOnly;
 
-  /// No description provided for @deviceActions.
-  ///
-  /// In en, this message translates to:
-  /// **'Actions'**
-  String get deviceActions;
-
-  /// No description provided for @deviceWake.
-  ///
-  /// In en, this message translates to:
-  /// **'Wake'**
-  String get deviceWake;
-
   /// No description provided for @deviceWakeThroughAutomatic.
   ///
   /// In en, this message translates to:
@@ -9105,12 +9135,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Log'**
   String get deviceLogFileType;
-
-  /// No description provided for @deviceRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove Computer'**
-  String get deviceRemove;
 
   /// No description provided for @deviceRemoveTitle.
   ///

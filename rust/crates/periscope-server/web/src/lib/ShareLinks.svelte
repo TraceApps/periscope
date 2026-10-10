@@ -55,7 +55,7 @@
 </script>
 
 <section class="card" aria-labelledby="share-links">
-  <h2 id="share-links">Share Link</h2>
+  <h2 id="share-links">Share Links</h2>
   <p class="muted small">
     A link to watch {name}, for someone with no account. They see the screen and can't touch it. It stops working when time is up, and a session made through it ends then.
   </p>
@@ -89,7 +89,7 @@
     <ul class="list">
       {#each links as l (l.token)}
         <li>
-          <span><span class="mono">…{l.token.slice(-6)}</span><span class="muted small"> {until(l.expires)}{l.uses_left != null ? `, ${l.uses_left} left` : ''}{l.ask ? '' : ', no asking'} · by {l.by}</span></span>
+          <span class="link"><span class="mono">…{l.token.slice(-6)}</span> <span class="muted small">{until(l.expires)}{l.uses_left != null ? `, ${l.uses_left} left` : ''}{l.ask ? '' : ', no asking'}, made by {l.by}</span></span>
           <button class="button small" type="button" onclick={() => revoke(l.token)}><Icon name="link-off" size={16} />Turn Off</button>
         </li>
       {/each}
@@ -99,8 +99,10 @@
 </section>
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 14px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
-  h2 { margin: 0 0 14px; font-size: 13px; font-weight: 600; color: var(--text-3); }
+  /* A section of the computer's page, as its others are. */
+  .card { display: flex; flex-direction: column; gap: 14px; max-width: 980px; margin-top: 28px; }
+  h2 { margin: 0; font-size: 17px; font-weight: 700; }
+  .link { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; min-width: 0; }
   form { display: flex; flex-direction: column; gap: 14px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }

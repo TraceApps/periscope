@@ -110,8 +110,8 @@
   let filesFrom = $state(history.state?.from ?? '/devices');
   const current = $derived(
     mine.find((m) => m.path === path) ??
-      (shown.find((p) => p.path === (computerFilesId || (filesId && filesFrom === '/files') ? '/files'
-        : deviceId || terminalId || screenId || filesId ? '/devices' : path)) ?? shown[0]),
+      (shown.find((p) => p.path === (((computerFilesId || filesId) && filesFrom === '/files') ? '/files'
+        : deviceId || terminalId || screenId || filesId || computerFilesId ? '/devices' : path)) ?? shown[0]),
   );
 
   // On a phone, the places the four tabs leave out are under You, and lead
@@ -225,7 +225,8 @@
     {/if}
     {#if current.path === '/devices' && deviceId}
       {#key deviceId}
-        <DeviceDetail id={deviceId} {user} onBack={() => go(null, '/devices')} />
+        <DeviceDetail id={deviceId} {user} onBack={() => go(null, '/devices')}
+          onOpenFiles={() => go(null, `/devices/${deviceId}/files`, '/devices')} />
       {/key}
     {:else if current.path === '/devices' && terminalId}
       <Terminal id={terminalId} onBack={() => go(null, '/devices')} />
@@ -236,12 +237,14 @@
         <HostFiles id={filesId} backLabel={filesFrom === '/files' ? 'Files' : 'Computers'} onBack={() => go(null, filesFrom)}
           onTerminal={(h) => go(null, `/hosts/${h.id}/terminal`)} />
       {/key}
-    {:else if current.path === '/files' && computerFilesId}
+    {:else if computerFilesId}
+      <!-- A computer's files: from Files, back there; from its page, back to it. -->
       {#key computerFilesId}
-        <ComputerFiles id={computerFilesId} onBack={() => go(null, '/files')} />
+        <ComputerFiles id={computerFilesId} backLabel={filesFrom === '/files' ? t('navFiles') : t('hostComputerPage')}
+          onBack={() => go(null, filesFrom === '/files' ? '/files' : `/devices/${computerFilesId}`)} />
       {/key}
     {:else if current.path === '/files'}
-      <Files onOpenComputer={(id) => go(null, `/devices/${id}/files`)}
+      <Files onOpenComputer={(id) => go(null, `/devices/${id}/files`, '/files')}
         onOpenHost={(h) => go(null, `/hosts/${h.id}/files`, '/files')} />
     {:else if current.path === '/devices'}
       <Computers {user} {gateway} onOpen={(id) => go(null, `/devices/${id}`)} onOpenFiles={(id) => go(null, `/devices/${id}/files`)}

@@ -176,9 +176,10 @@ void main() {
     return sessions;
   }
 
-  /// Wake, then the question Settings > Confirm Before Waking asks.
+  /// Wake and Connect (the page's way in while it's asleep), then the
+  /// question Settings > Confirm Before Waking asks.
   Future<void> wake(WidgetTester tester, _Fake fake) async {
-    await tester.tap(find.widgetWithText(FilledButton, 'Wake'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Wake and Connect'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(AlertDialog), findsOneWidget);

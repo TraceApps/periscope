@@ -4372,13 +4372,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manageAccount => 'Account';
 
   @override
-  String get manageComputers => 'Computers';
-
-  @override
-  String get manageComputersBody =>
-      'Rename, tag, share, wake, update and remove.';
-
-  @override
   String get managePeople => 'People';
 
   @override
@@ -5009,13 +5002,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String computerInUse(String who) {
-    return 'In use by $who';
+    return 'In Use by $who';
   }
 
   @override
   String computerLastSeen(String when) {
     return 'Last seen $when';
   }
+
+  @override
+  String get computerAbout => 'About This Computer';
+
+  @override
+  String get computerNotKnown => 'Not known yet';
+
+  @override
+  String get deviceComputerName => 'Computer Name';
+
+  @override
+  String get deviceArchitecture => 'Architecture';
+
+  @override
+  String get deviceConnectsFrom => 'Connects From';
+
+  @override
+  String get deviceLastSeen => 'Last Seen';
+
+  @override
+  String get computerNow => 'Now';
+
+  @override
+  String get deviceAccessAskBody =>
+      'Someone at the computer lets each connection in.';
+
+  @override
+  String get deviceAccessNowBody => 'Nobody needs to be there.';
+
+  @override
+  String get computerRemoveTitle => 'Remove This Computer';
+
+  @override
+  String get computerEndHelpTitle => 'End This Help Session';
+
+  @override
+  String get computerEndHelpBody =>
+      'It goes from the list, and nobody can connect to it again.';
 
   @override
   String get computerHelpSession => 'Help Session';
@@ -5150,12 +5181,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addComputerExpires => 'The link works for 24 hours.';
 
   @override
-  String get deviceStatus => 'Status';
-
-  @override
-  String get deviceDetails => 'Details';
-
-  @override
   String get deviceName => 'Name';
 
   @override
@@ -5231,9 +5256,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceHardware => 'Hardware';
-
-  @override
-  String get deviceNetworks => 'Networks';
 
   @override
   String get deviceKernel => 'Kernel';
@@ -5436,12 +5458,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareViewOnly => 'View Only';
 
   @override
-  String get deviceActions => 'Actions';
-
-  @override
-  String get deviceWake => 'Wake';
-
-  @override
   String get deviceWakeThroughAutomatic =>
       'Automatic (a Periscope agent computer on its network, this server, or your Wake Routers)';
 
@@ -5492,9 +5508,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceLogFileType => 'Log';
-
-  @override
-  String get deviceRemove => 'Remove Computer';
 
   @override
   String deviceRemoveTitle(String name) {

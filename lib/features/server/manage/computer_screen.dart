@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../../hosts/model/host_os.dart';
 import '../../../app/app_scope.dart';
+import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/settings_widgets.dart';
@@ -15,6 +16,8 @@ import '../../../l10n/l10n.dart';
 import '../../backup/host_mirror.dart';
 import '../../files/downloads.dart' show formatBytes;
 import '../../hosts/model/host.dart';
+import '../../hosts/ui/os_badge.dart';
+import '../../hosts/ui/status_dot.dart';
 import '../../sessions/session_manager.dart';
 import '../../wake/wake_dialog.dart';
 import '../../wake/wake_job.dart';
@@ -252,6 +255,21 @@ class _ComputerScreenState extends State<ComputerScreen>
     );
   }
 
+  /// This computer as the host list has it (for its system's logo, and to
+  /// open a session to it).
+  Host? _host() => _server.hosts
+      .where((h) => h.id == '${PeriscopeServer.hostPrefix}${widget.id}')
+      .firstOrNull;
+
+  /// Its files, as Files opens a computer's (the session view comes
+  /// forward over this page).
+  Future<void> _openFiles() async {
+    final host = _host();
+    if (host != null) {
+      AppScope.of(context).sessions.open(host, SessionKind.files);
+    }
+  }
+
   /// Opens its desktop, as Connect on the host list does (the session view
   /// comes forward over this page).
   Future<void> _connect() async {
@@ -449,7 +467,7 @@ class _ComputerScreenState extends State<ComputerScreen>
     final l = context.l10n;
     final d = data;
     return Scaffold(
-      appBar: AppBar(title: Text(d?['name'] as String? ?? l.manageComputers)),
+      appBar: AppBar(),
       body: d == null
           ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
           : AdaptivePage(children: _groups(context, l, d)),
@@ -501,10 +519,6 @@ class _ComputerScreenState extends State<ComputerScreen>
       return v is String && v.isNotEmpty ? v : null;
     }
 
-    Widget fact(IconData icon, String title, String? value) => value == null
-        ? const SizedBox.shrink()
-        : SettingsRow(icon: icon, title: title, subtitle: value);
-
     final memory = (machine?['memory'] as num?)?.toInt();
     final memoryFree = (machine?['memory_free'] as num?)?.toInt();
     final battery = (machine?['battery'] as Map?)?.cast<String, Object?>();
@@ -523,42 +537,216 @@ class _ComputerScreenState extends State<ComputerScreen>
     final wakeVia = d['wake_via'] as String?;
     final viaHosts = manage && wakeable ? _wakeViaHosts() : const <Host>[];
 
+    final host = _host();
+    final status = online
+        ? (viewer != null ? l.computerInUse(viewer) : l.computerOnline)
+        : _waking
+        ? l.statusWaking
+        : d['can_wake'] == true
+        ? '${l.statusAsleep}, ${l.computerLastSeen(whenText(context, (d['last_seen'] as num?)?.toInt())).toLowerCase()}'
+        : '${l.computerOffline}, ${l.computerLastSeen(whenText(context, (d['last_seen'] as num?)?.toInt())).toLowerCase()}';
+    final t = Theme.of(context).textTheme;
+    final files =
+        online &&
+        about['files'] == true &&
+        d['access'] == 'unattended' &&
+        !temporary;
+    final canWake = !online && d['can_wake'] == true && manage;
+    String? fact(String key) => aboutText(key);
+
     return <Widget>[
-      SettingsGroup(
-        title: l.deviceStatus,
-        children: <Widget>[
-          SettingsRow(
-            icon: PsIcons.circleFill,
-            iconColor: online ? colors.reachable : colors.textFaint,
-            title: online
-                ? (viewer != null ? l.computerInUse(viewer) : l.computerOnline)
-                : l.computerOffline,
-            subtitle: online
-                ? null
-                : l.computerLastSeen(
-                    whenText(context, (d['last_seen'] as num?)?.toInt()),
+      // Its name and how it's doing, then the ways in, as the web's page.
+      Padding(
+        padding: const EdgeInsets.only(bottom: Tk.s4),
+        child: Row(
+          children: <Widget>[
+            if (host?.os case final os?)
+              OsBadge(os: os, size: 56)
+            else
+              Icon(PsIcons.monitor, size: 40, color: colors.textSecondary),
+            const SizedBox(width: Tk.s4),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(
+                          d['name'] as String,
+                          style: t.headlineSmall,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (manage && !temporary)
+                        IconButton(
+                          tooltip: l.deviceNameTitle,
+                          icon: const Icon(PsIcons.pencilSimple, size: 18),
+                          onPressed: () => unawaited(_rename()),
+                        ),
+                    ],
                   ),
-            trailing: !online && d['can_wake'] == true && manage
-                ? FilledButton.tonal(
-                    onPressed: _busy || _waking
-                        ? null
-                        : () => unawaited(_wake()),
-                    child: Text(_waking ? l.statusWaking : l.deviceWake),
-                  )
-                : null,
+                  const SizedBox(height: 2),
+                  Row(
+                    children: <Widget>[
+                      StatusDot(
+                        status: online
+                            ? Reachability.reachable
+                            : d['can_wake'] == true
+                            ? Reachability.sleeping
+                            : Reachability.unreachable,
+                        size: 9,
+                        announce: false,
+                      ),
+                      const SizedBox(width: Tk.s2),
+                      Flexible(
+                        child: Text(
+                          status,
+                          style: t.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: online
+                                ? colors.reachable
+                                : d['can_wake'] == true
+                                ? colors.sleeping
+                                : colors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(bottom: Tk.s5),
+        child: Wrap(
+          spacing: Tk.s2,
+          runSpacing: Tk.s2,
+          children: <Widget>[
+            if (online)
+              FilledButton.icon(
+                onPressed: () => unawaited(_connect()),
+                icon: const Icon(PsIcons.screencast, size: 18),
+                label: Text(l.commonConnect),
+              )
+            else if (canWake)
+              FilledButton.icon(
+                onPressed: _busy || _waking ? null : () => unawaited(_wake()),
+                icon: const Icon(PsIcons.lightning, size: 18),
+                label: Text(l.hostsWakeAndConnect),
+              )
+            else
+              FilledButton.icon(
+                onPressed: null,
+                icon: const Icon(PsIcons.screencast, size: 18),
+                label: Text(l.commonConnect),
+              ),
+            if (files)
+              OutlinedButton.icon(
+                onPressed: () => unawaited(_openFiles()),
+                icon: const Icon(PsIcons.folderOpen, size: 18),
+                label: Text(l.navFiles),
+              ),
+            if (manage && !temporary)
+              OutlinedButton.icon(
+                onPressed: () => unawaited(_share()),
+                icon: const Icon(PsIcons.shareNetwork, size: 18),
+                label: Text(l.commonShare),
+              ),
+          ],
+        ),
+      ),
+      // What it is: a fact sheet, two columns where there's room.
+      SettingsGroup(
+        title: l.computerAbout,
+        children: <Widget>[
+          _FactSheet(
+            facts: <(String, String, double?)>[
+              (
+                l.deviceSystem,
+                system.isEmpty ? l.computerNotKnown : system,
+                null,
+              ),
+              if (fact('desktop') case final v?) (l.deviceDesktop, v, null),
+              if (fact('kernel') case final v?) (l.deviceKernel, v, null),
+              if (fact('host') case final v?) (l.deviceComputerName, v, null),
+              if (machine?['user'] case final String v)
+                (l.deviceSignedInUser, v, null),
+              if (boot != null && online) (l.deviceUptime, _uptime(boot), null),
+              if (battery != null)
+                (
+                  l.deviceBattery,
+                  battery['charging'] == true
+                      ? l.deviceBatteryCharging('${battery['level']}')
+                      : l.deviceBatteryLevel('${battery['level']}'),
+                  null,
+                ),
+              if (machine?['model'] case final String v)
+                (l.deviceModel, v, null),
+              if (machine?['cpu'] != null)
+                (
+                  l.deviceProcessor,
+                  '${machine!['cpu']}'
+                      '${machine['cores'] == null ? '' : ', ${l.deviceCores((machine['cores'] as num).toInt())}'}',
+                  null,
+                ),
+              if (fact('gpu') case final v?) (l.deviceGraphics, v, null),
+              if (fact('arch') case final v?) (l.deviceArchitecture, v, null),
+              if (memory != null)
+                (
+                  l.deviceMemory,
+                  memoryFree == null
+                      ? formatBytes(memory)
+                      : l.deviceMemoryUsed(
+                          formatBytes(memoryFree),
+                          formatBytes(memory),
+                        ),
+                  memoryFree == null ? null : 1 - memoryFree / memory,
+                ),
+              for (final disk in disks)
+                (
+                  diskName(l, disk as Map),
+                  l.deviceMemoryUsed(
+                    formatBytes((disk['free'] as num?)?.toInt() ?? 0),
+                    formatBytes((disk['size'] as num?)?.toInt() ?? 0),
+                  ),
+                  ((disk['size'] as num?) ?? 0) > 0
+                      ? 1 -
+                            ((disk['free'] as num?) ?? 0) /
+                                (disk['size'] as num)
+                      : null,
+                ),
+              if (d['address'] case final String v)
+                (l.deviceConnectsFrom, v, null),
+              for (final a in addresses)
+                (
+                  '${(a as Map)['network']}',
+                  <String>[
+                    '${a['address']}',
+                    if (a['mac'] != null) 'MAC ${a['mac']}',
+                  ].join('\n'),
+                  null,
+                ),
+              (
+                l.deviceLastSeen,
+                online
+                    ? l.computerNow
+                    : whenText(context, (d['last_seen'] as num?)?.toInt()),
+                null,
+              ),
+              if (fact('encoder') case final v?) (l.devicePicture, v, null),
+            ],
           ),
         ],
       ),
-      SettingsGroup(
-        title: l.deviceDetails,
-        children: <Widget>[
-          SettingsLink(
-            icon: PsIcons.identificationBadge,
-            title: l.deviceName,
-            value: d['name'] as String,
-            onTap: manage ? () => unawaited(_rename()) : () {},
-          ),
-          if (!temporary) ...<Widget>[
+      // How it's reached and kept: one list.
+      if (!temporary)
+        SettingsGroup(
+          title: l.navSettings,
+          children: <Widget>[
             SettingsLink(
               icon: PsIcons.folder,
               title: l.deviceGroup,
@@ -588,6 +776,31 @@ class _ComputerScreenState extends State<ComputerScreen>
                 ],
               ),
             ),
+            SettingsRow(
+              icon: PsIcons.lockOpen,
+              title: l.deviceConnecting,
+              subtitle: d['access'] == 'ask'
+                  ? l.deviceAccessAskBody
+                  : l.deviceAccessNowBody,
+              below: DropdownButton<String>(
+                value: d['access'] as String? ?? 'unattended',
+                underline: const SizedBox.shrink(),
+                icon: const Icon(PsIcons.caretDown, size: 18),
+                items: <DropdownMenuItem<String>>[
+                  DropdownMenuItem<String>(
+                    value: 'unattended',
+                    child: Text(l.deviceAccessNow),
+                  ),
+                  DropdownMenuItem<String>(
+                    value: 'ask',
+                    child: Text(l.deviceAccessAsk),
+                  ),
+                ],
+                onChanged: manage
+                    ? (v) => v == null ? null : unawaited(_patch({'access': v}))
+                    : null,
+              ),
+            ),
             if (manage)
               SettingsRow(
                 icon: PsIcons.bellRinging,
@@ -598,28 +811,6 @@ class _ComputerScreenState extends State<ComputerScreen>
                   onChanged: (v) => unawaited(_patch({'watch': v})),
                 ),
               ),
-            SettingsRow(
-              icon: PsIcons.lockOpen,
-              title: l.deviceConnecting,
-              below: SegmentedButton<String>(
-                // The tick would take the room the longer label needs.
-                showSelectedIcon: false,
-                segments: <ButtonSegment<String>>[
-                  ButtonSegment<String>(
-                    value: 'unattended',
-                    label: Text(l.deviceAccessNow),
-                  ),
-                  ButtonSegment<String>(
-                    value: 'ask',
-                    label: Text(l.deviceAccessAsk),
-                  ),
-                ],
-                selected: <String>{d['access'] as String? ?? 'unattended'},
-                onSelectionChanged: manage
-                    ? (v) => unawaited(_patch({'access': v.first}))
-                    : null,
-              ),
-            ),
             if (manage && about['connection_notices'] is bool)
               SettingsRow(
                 icon: PsIcons.bell,
@@ -635,95 +826,6 @@ class _ComputerScreenState extends State<ComputerScreen>
                       ? (v) => unawaited(_connectionNotices(v))
                       : null,
                 ),
-              ),
-            SettingsLink(
-              icon: PsIcons.notepad,
-              title: l.deviceNotes,
-              subtitle: (d['notes'] as String?)?.isNotEmpty == true
-                  ? d['notes'] as String
-                  : (manage ? l.deviceNotesNone : null),
-              onTap: manage ? () => unawaited(_notes()) : () {},
-            ),
-          ],
-        ],
-      ),
-      if (about.isNotEmpty || machine != null)
-        SettingsGroup(
-          title: l.deviceSystem,
-          children: <Widget>[
-            fact(
-              PsIcons.monitor,
-              l.deviceSystem,
-              system.isEmpty ? null : system,
-            ),
-            fact(PsIcons.cpu, l.deviceKernel, aboutText('kernel')),
-            fact(PsIcons.monitor, l.deviceDesktop, aboutText('desktop')),
-            fact(PsIcons.cpu, l.deviceGraphics, aboutText('gpu')),
-            fact(PsIcons.filmStrip, l.devicePicture, aboutText('encoder')),
-            fact(PsIcons.devices, l.deviceModel, machine?['model'] as String?),
-            fact(
-              PsIcons.gauge,
-              l.deviceProcessor,
-              machine?['cpu'] == null
-                  ? null
-                  : '${machine!['cpu']}'
-                        '${machine['cores'] == null ? '' : ', ${l.deviceCores((machine['cores'] as num).toInt())}'}',
-            ),
-            fact(
-              PsIcons.database,
-              l.deviceMemory,
-              memory == null
-                  ? null
-                  : memoryFree == null
-                  ? formatBytes(memory)
-                  : l.deviceMemoryUsed(
-                      formatBytes(memoryFree),
-                      formatBytes(memory),
-                    ),
-            ),
-            for (final disk in disks)
-              fact(
-                PsIcons.disc,
-                diskName(l, disk as Map),
-                l.deviceMemoryUsed(
-                  formatBytes((disk['free'] as num?)?.toInt() ?? 0),
-                  formatBytes((disk['size'] as num?)?.toInt() ?? 0),
-                ),
-              ),
-            if (battery != null)
-              fact(
-                PsIcons.batteryHigh,
-                l.deviceBattery,
-                battery['charging'] == true
-                    ? l.deviceBatteryCharging('${battery['level']}')
-                    : l.deviceBatteryLevel('${battery['level']}'),
-              ),
-            if (boot != null && online)
-              fact(PsIcons.timer, l.deviceUptime, _uptime(boot)),
-            fact(
-              PsIcons.user,
-              l.deviceSignedInUser,
-              machine?['user'] as String?,
-            ),
-          ],
-        ),
-      if (addresses.isNotEmpty)
-        SettingsGroup(
-          title: l.deviceNetworks,
-          children: <Widget>[
-            for (final a in addresses)
-              SettingsRow(
-                icon: switch ((a as Map)['kind']) {
-                  'wifi' => PsIcons.wifiHigh,
-                  'vpn' => PsIcons.lockKey,
-                  'virtual' => PsIcons.stack,
-                  _ => PsIcons.network,
-                },
-                title: '${a['network']}',
-                subtitle: <String>[
-                  '${a['address']}',
-                  if (a['mac'] != null) '${a['mac']}',
-                ].join(' · '),
               ),
             if (manage && wakeable)
               Padding(
@@ -742,6 +844,55 @@ class _ComputerScreenState extends State<ComputerScreen>
                   onChanged: _busy ? null : (v) => unawaited(_setWakeVia(v)),
                 ),
               ),
+            if (manage) ...<Widget>[
+              SettingsRow(
+                icon: PsIcons.bug,
+                title: l.deviceDiag,
+                subtitle: switch (diagnostics) {
+                  'keep' =>
+                    windows ? l.deviceDiagKept : l.deviceDiagKeptJournal,
+                  'hour' => l.deviceDiagUntil(
+                    whenText(context, (d['diagnostics_until'] as num).toInt()),
+                  ),
+                  _ => l.deviceDiagBody,
+                },
+                below: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: <ButtonSegment<String>>[
+                    ButtonSegment<String>(
+                      value: 'off',
+                      label: Text(l.deviceDiagOff),
+                    ),
+                    ButtonSegment<String>(
+                      value: 'hour',
+                      label: Text(l.deviceDiagOn),
+                    ),
+                    ButtonSegment<String>(
+                      value: 'keep',
+                      label: Text(l.deviceDiagKeep),
+                    ),
+                  ],
+                  selected: <String>{diagnostics},
+                  onSelectionChanged: _busy
+                      ? null
+                      : (v) => unawaited(_diagnostics(v.first)),
+                ),
+              ),
+              SettingsLink(
+                icon: PsIcons.article,
+                title: l.deviceLog,
+                subtitle: online ? l.deviceLogBody : l.deviceLogOffline,
+                onTap: online && !_busy ? () => unawaited(_log()) : () {},
+              ),
+            ],
+            SettingsLink(
+              icon: PsIcons.notepad,
+              title: l.deviceNotes,
+              subtitle: (d['notes'] as String?)?.isNotEmpty == true
+                  ? d['notes'] as String
+                  : (manage ? l.deviceNotesNone : null),
+              onTap: manage ? () => unawaited(_notes()) : () {},
+            ),
           ],
         ),
       if (manage && !temporary)
@@ -884,55 +1035,6 @@ class _ComputerScreenState extends State<ComputerScreen>
             ),
           ],
         ),
-      if (manage && !temporary)
-        SettingsGroup(
-          title: l.deviceActions,
-          children: <Widget>[
-            SettingsRow(
-              icon: PsIcons.bug,
-              title: l.deviceDiag,
-              subtitle: switch (diagnostics) {
-                'keep' => windows ? l.deviceDiagKept : l.deviceDiagKeptJournal,
-                'hour' => l.deviceDiagUntil(
-                  whenText(context, (d['diagnostics_until'] as num).toInt()),
-                ),
-                _ => l.deviceDiagBody,
-              },
-              below: SegmentedButton<String>(
-                showSelectedIcon: false,
-                segments: <ButtonSegment<String>>[
-                  ButtonSegment<String>(
-                    value: 'off',
-                    label: Text(l.deviceDiagOff),
-                  ),
-                  ButtonSegment<String>(
-                    value: 'hour',
-                    label: Text(l.deviceDiagOn),
-                  ),
-                  ButtonSegment<String>(
-                    value: 'keep',
-                    label: Text(l.deviceDiagKeep),
-                  ),
-                ],
-                selected: <String>{diagnostics},
-                onSelectionChanged: _busy
-                    ? null
-                    : (v) => unawaited(_diagnostics(v.first)),
-              ),
-            ),
-            SettingsLink(
-              icon: PsIcons.article,
-              title: l.deviceLog,
-              subtitle: online ? l.deviceLogBody : l.deviceLogOffline,
-              onTap: online && !_busy ? () => unawaited(_log()) : () {},
-            ),
-            SettingsLink(
-              icon: PsIcons.trash,
-              title: l.deviceRemove,
-              onTap: () => unawaited(_remove()),
-            ),
-          ],
-        ),
       if (manage)
         SettingsGroup(
           title: l.deviceHistory,
@@ -951,6 +1053,23 @@ class _ComputerScreenState extends State<ComputerScreen>
                 title: l.deviceShowAll(history.length),
                 onTap: () => setState(() => _allHistory = true),
               ),
+          ],
+        ),
+      // Apart, at the end, alone: nothing everyday sits beside it.
+      if (manage)
+        SettingsGroup(
+          title: temporary ? l.computerEndHelpTitle : l.computerRemoveTitle,
+          children: <Widget>[
+            SettingsRow(
+              icon: temporary ? PsIcons.x : PsIcons.trash,
+              iconColor: colors.danger,
+              title: temporary ? l.computerEndHelpBody : l.deviceRemoveBody,
+              trailing: FilledButton(
+                style: dangerButtonStyle(context),
+                onPressed: () => unawaited(_remove()),
+                child: Text(temporary ? l.hostEndHelpSession : l.manageRemove),
+              ),
+            ),
           ],
         ),
     ];
@@ -1110,7 +1229,6 @@ class _ComputerScreenState extends State<ComputerScreen>
   }
 }
 
-/// Who a computer is shared with, and what each may do with it.
 /// Share computer [id] from anywhere (its card's menu as on its page): who
 /// may reach it, and what each may do. Resolves to whether it was saved.
 Future<bool> showShareComputer(
@@ -1150,6 +1268,7 @@ Future<void> updateComputerAgent(
   done: context.l10n.deviceUpdateSent,
 );
 
+/// Who a computer is shared with, and what each may do with it.
 class _ShareDialog extends StatefulWidget {
   const _ShareDialog(this.server, this.device);
   final PeriscopeServer server;
@@ -1531,4 +1650,84 @@ String diskName(AppLocalizations l, Map<Object?, Object?> disk) {
     return disk['system'] == true ? l.deviceDiskSystemTag(name) : name;
   }
   return path == '/' ? l.deviceDiskSystem : l.deviceDiskHome;
+}
+
+/// Facts about a computer, as the web's page has them: a label and its
+/// value on each line, two columns where there's room, no icon per line. A
+/// line with a share (0 to 1) shows how full it is under its value.
+class _FactSheet extends StatelessWidget {
+  const _FactSheet({required this.facts});
+
+  final List<(String, String, double?)> facts;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    Widget line((String, String, double?) f) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: Tk.s4, vertical: Tk.s3),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.border)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          SizedBox(
+            width: 128,
+            child: Text(
+              f.$1,
+              style: t.bodyMedium?.copyWith(color: c.textSecondary),
+            ),
+          ),
+          const SizedBox(width: Tk.s3),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SelectableText(f.$2, style: t.bodyMedium),
+                if (f.$3 case final share?) ...<Widget>[
+                  const SizedBox(height: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 220),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: LinearProgressIndicator(
+                        value: share.clamp(0, 1).toDouble(),
+                        minHeight: 6,
+                        backgroundColor: c.surfaceHigh,
+                        color: share >= 0.9 ? c.danger : c.accentFill,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < 640) {
+          return Column(children: <Widget>[for (final f in facts) line(f)]);
+        }
+        final half = (facts.length / 2).ceil();
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                children: <Widget>[for (final f in facts.take(half)) line(f)],
+              ),
+            ),
+            Expanded(
+              child: Column(
+                children: <Widget>[for (final f in facts.skip(half)) line(f)],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

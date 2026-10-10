@@ -289,16 +289,26 @@ shares its saved hosts. **Add** offers **Add Computer**, **Add Host** and
 **Import Hosts**; **Help Someone** is beside it. The summary counts
 everything: "11 computers, 5 online, 2 asleep".
 
-A computer's name opens **its page**: the system, desktop, who's signed in, how
-long it's been on and a laptop's battery; its maker and model, processor,
-graphics, memory and disks (and how full they are); its networks, wired or
-Wi-Fi, with their addresses and MAC addresses; its agent's version, what
-it can do and how it runs (**Runs As: Service**, from startup and at the
-sign-in and lock screens, or **This Person**, limited, with **Upgrade to
-Full Access** for admins on Windows; see [the agent](agent.md)); who can reach it and
-whether someone at it is asked first; notes about it; and, for its owner
-and admins, its history (connections, updates, changes). Rename it, move it
-to another group or change how it's reached from there.
+A computer's name opens **its page**, the same in the app and the web
+console, top to bottom:
+
+- **Its name and how it's doing** ("Asleep, last seen 16 min ago"), then the
+  ways in: **Connect** (**Wake and Connect** when it's asleep), **Files** and
+  **Share**.
+- **About This Computer**: the system, desktop, who's signed in, how long
+  it's been on and a laptop's battery; its maker and model, processor,
+  graphics, memory and disks (and how full they are); its networks, wired or
+  Wi-Fi, with their addresses and MAC addresses.
+- **Settings**, one list: its group, tags, **Connecting** (Connect Right Away
+  or Ask Every Time), Offline Alerts, Connection Notices, Wake Through,
+  Detailed Logging, its logs and notes. Then its **Share Links**.
+- **Periscope Agent**: its version, what it can do and how it runs (**Runs As:
+  Service**, from startup and at the sign-in and lock screens, or **This
+  Person**, limited, with **Upgrade to Full Access** for admins on Windows;
+  see [the agent](agent.md)).
+- **Access** (its owner, who it's shared with) and, for its owner and admins,
+  its **History** (connections, updates, changes).
+- **Remove This Computer** at the end, apart (or **End This Help Session**).
 
 ### Agent builds
 
