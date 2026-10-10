@@ -1,6 +1,7 @@
 <!-- The server's settings (admins): its name, and how it's set up, which
      its environment decides and this shows. -->
 <script>
+  import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
   import { server } from '../lib/server.svelte.js';
   import SsoCard from '../lib/SsoCard.svelte';
@@ -39,7 +40,7 @@
     { key: 'notifications', label: 'Notifications' },
     { key: 'features', label: 'Features' },
     { key: 'connection', label: 'Connection' },
-    { key: 'backups', label: 'Backups' },
+    { key: 'backups', label: t('manageBackups') },
     { key: 'diagnostics', label: 'Diagnostics' },
   ];
   const fromHash = () => tabs.find((t) => `#${t.key}` === location.hash)?.key ?? 'general';
@@ -150,11 +151,11 @@
     {#if tab === 'general'}
     <form class="card" onsubmit={save}>
       <h2>Name</h2>
-      <p class="muted">Shown when people sign in, on invites and install pages, and in the Periscope app.</p>
+      <p class="muted">{t('adminServerNameBody')}</p>
       <div class="field">
-        <label for="server-name">Server Name</label>
+        <label for="server-name">{t('adminServerName')}</label>
         <input id="server-name" bind:value={name} placeholder="Home" maxlength="60" autocomplete="off">
-        <span class="hint">Leave it empty to show its address instead.</span>
+        <span class="hint">{t('adminServerNameEmpty')}</span>
       </div>
       <div class="end">
         <button class="button primary" disabled={busy || name.trim() === (info.name ?? '')}>Save Name</button>
@@ -175,14 +176,14 @@
     <section class="card" aria-labelledby="security">
       <h2 id="security">Passwords</h2>
       <fieldset>
-        <legend>Password Policy</legend>
+        <legend>{t('adminPolicy')}</legend>
         <label class="choice" class:on={policy === 'standard'}>
           <input type="radio" bind:group={policy} value="standard" onchange={() => savePolicy('standard')}>
-          <span><strong>Standard</strong><span class="muted">At least 10 characters.</span></span>
+          <span><strong>{t('adminPolicyStandard')}</strong><span class="muted">{t('adminPolicyStandardBody')}</span></span>
         </label>
         <label class="choice" class:on={policy === 'strong'}>
           <input type="radio" bind:group={policy} value="strong" onchange={() => savePolicy('strong')}>
-          <span><strong>Strong</strong><span class="muted">At least 10 characters and hard to guess (the strength meter has to say Strong). New passwords only; the ones people have keep working.</span></span>
+          <span><strong>{t('adminPolicyStrong')}</strong><span class="muted">{t('adminPolicyStrongBody')}</span></span>
         </label>
       </fieldset>
     </section>
@@ -196,11 +197,11 @@
       <h2 id="features">Features</h2>
       <label class="switch">
         <input type="checkbox" class="toggle" bind:checked={pictures} onchange={savePictures}>
-        <span><b>Computer Pictures</b><span class="muted">Keep each computer's last picture, from the browser viewer and the app, and show it on the Computers page. Only people who can connect to a computer see its picture. Turning this off deletes them all.</span></span>
+        <span><b>{t('adminPictures')}</b><span class="muted">{t('adminPicturesBody')}</span></span>
       </label>
       <label class="switch">
         <input type="checkbox" class="toggle" bind:checked={terminal} disabled={info.web_terminal_locked} onchange={saveTerminal}>
-        <span><b>Web Terminal and Remote Desktops</b><span class="muted">Lets people open an SSH terminal, or a VNC or RDP desktop, to their saved hosts from the browser (under Computers). The server makes the connection, so it can reach anything the server can: turn it on only if everyone who signs in may do that.{info.web_terminal_locked ? ' Set by PERISCOPE_WEB_TERMINAL.' : ''}</span></span>
+        <span><b>{t('adminWebTerminal')}</b><span class="muted">{t('adminWebTerminalBody')}{info.web_terminal_locked ? ` ${t('adminWebTerminalLocked')}` : ''}</span></span>
       </label>
     </section>
     {:else if tab === 'backups'}

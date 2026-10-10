@@ -427,7 +427,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsPointWakeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Wake-on-LAN'**
+  /// **'Wake'**
   String get hostsPointWakeTitle;
 
   /// No description provided for @statusAsleep.
@@ -4123,7 +4123,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupCreate.
   ///
   /// In en, this message translates to:
-  /// **'Back Up Periscope'**
+  /// **'Save a Backup File'**
   String get backupCreate;
 
   /// No description provided for @backupCreateBody.
@@ -4135,7 +4135,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupRestore.
   ///
   /// In en, this message translates to:
-  /// **'Restore from a Backup'**
+  /// **'Restore a Backup File'**
   String get backupRestore;
 
   /// No description provided for @backupRestoreBody.
@@ -6139,7 +6139,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsWakeRouters.
   ///
   /// In en, this message translates to:
-  /// **'Routers'**
+  /// **'Wake Routers'**
   String get settingsWakeRouters;
 
   /// No description provided for @wakeRouterAdd.
@@ -9571,13 +9571,13 @@ abstract class AppLocalizations {
   /// No description provided for @deployKeyUsesOf.
   ///
   /// In en, this message translates to:
-  /// **'{uses} of {max} uses'**
+  /// **'{uses} of {max} computers added'**
   String deployKeyUsesOf(int uses, int max);
 
   /// No description provided for @deployKeyUses.
   ///
   /// In en, this message translates to:
-  /// **'{uses} uses'**
+  /// **'{uses, plural, =1{1 computer added} other{{uses} computers added}}'**
   String deployKeyUses(int uses);
 
   /// No description provided for @deployKeyExpires.
@@ -9697,7 +9697,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminServerNameBody.
   ///
   /// In en, this message translates to:
-  /// **'Shown on the sign-in page and at the top of the list.'**
+  /// **'Shown when people sign in, on invites and install pages, and in the Periscope app.'**
   String get adminServerNameBody;
 
   /// No description provided for @adminServerNameLabel.
@@ -9705,6 +9705,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Name'**
   String get adminServerNameLabel;
+
+  /// No description provided for @adminServerNameEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave it empty to show its address instead.'**
+  String get adminServerNameEmpty;
 
   /// No description provided for @adminPolicy.
   ///
@@ -9724,11 +9730,17 @@ abstract class AppLocalizations {
   /// **'Strong'**
   String get adminPolicyStrong;
 
-  /// No description provided for @adminPolicyBody.
+  /// No description provided for @adminPolicyStandardBody.
   ///
   /// In en, this message translates to:
-  /// **'Standard asks for 10 characters. Strong also turns away guessable passwords and ones built from a person\'s name.'**
-  String get adminPolicyBody;
+  /// **'At least 10 characters.'**
+  String get adminPolicyStandardBody;
+
+  /// No description provided for @adminPolicyStrongBody.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 10 characters and hard to guess (the strength meter has to say Strong). New passwords only; the ones people have keep working.'**
+  String get adminPolicyStrongBody;
 
   /// No description provided for @adminAbout.
   ///
@@ -10039,13 +10051,13 @@ abstract class AppLocalizations {
   /// No description provided for @adminPasswordLoginBody.
   ///
   /// In en, this message translates to:
-  /// **'Turn it off to make a provider the only way in. An admin has to have signed in by a provider first.'**
+  /// **'Off: a provider is the only way in. An admin has to have signed in with one first; if the provider is ever down, start the server with PERISCOPE_PASSWORD_LOGIN=on.'**
   String get adminPasswordLoginBody;
 
   /// No description provided for @adminPasswordLoginLocked.
   ///
   /// In en, this message translates to:
-  /// **'Set by the server\'s environment (PERISCOPE_PASSWORD_LOGIN).'**
+  /// **'Set by PERISCOPE_PASSWORD_LOGIN in the server\'s environment.'**
   String get adminPasswordLoginLocked;
 
   /// No description provided for @statsLoss.
@@ -10168,10 +10180,28 @@ abstract class AppLocalizations {
   /// **'Format'**
   String get adminAlertsFormat;
 
+  /// No description provided for @adminAlertsServerNtfy.
+  ///
+  /// In en, this message translates to:
+  /// **'ntfy Server'**
+  String get adminAlertsServerNtfy;
+
+  /// No description provided for @adminAlertsServerGotify.
+  ///
+  /// In en, this message translates to:
+  /// **'Gotify Server'**
+  String get adminAlertsServerGotify;
+
+  /// No description provided for @adminAlertsServerApprise.
+  ///
+  /// In en, this message translates to:
+  /// **'Apprise Server'**
+  String get adminAlertsServerApprise;
+
   /// No description provided for @adminAlertsEmail.
   ///
   /// In en, this message translates to:
-  /// **'Email the admins'**
+  /// **'Email the Admins'**
   String get adminAlertsEmail;
 
   /// No description provided for @adminAlertsEmailNeeds.
@@ -10711,7 +10741,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminWebTerminalBody.
   ///
   /// In en, this message translates to:
-  /// **'Lets people open an SSH terminal, or a VNC or RDP desktop, to their saved hosts from the web console. The server makes the connection, so it can reach anything the server can: turn it on only if everyone who signs in may do that.'**
+  /// **'Lets people open an SSH terminal, or a VNC or RDP desktop, to their saved hosts from the web console (under Computers). The server makes the connection, so it can reach anything the server can: turn it on only if everyone who signs in may do that.'**
   String get adminWebTerminalBody;
 
   /// No description provided for @adminWebTerminalLocked.
@@ -10729,7 +10759,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminPicturesBody.
   ///
   /// In en, this message translates to:
-  /// **'Keep the last picture of each computer, from the browser viewer, and show it on the Computers page. Only people who can connect to a computer see its picture. Turning this off deletes them all.'**
+  /// **'Keep each computer\'s last picture, from the browser viewer and the app, and show it on the Computers page. Only people who can connect to a computer see its picture. Turning this off deletes them all.'**
   String get adminPicturesBody;
 
   /// No description provided for @adminAboutData.
@@ -10999,7 +11029,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncTitle.
   ///
   /// In en, this message translates to:
-  /// **'Sync'**
+  /// **'Synced Connections'**
   String get syncTitle;
 
   /// No description provided for @syncFooter.
@@ -11011,7 +11041,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncBackUp.
   ///
   /// In en, this message translates to:
-  /// **'Back Up to the Server'**
+  /// **'Sync to the Server'**
   String get syncBackUp;
 
   /// No description provided for @syncBackUpBody.
@@ -11023,7 +11053,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncBackUpNow.
   ///
   /// In en, this message translates to:
-  /// **'Back Up Now'**
+  /// **'Sync Now'**
   String get syncBackUpNow;
 
   /// No description provided for @syncPassphrase.
@@ -11035,7 +11065,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncBackedUp.
   ///
   /// In en, this message translates to:
-  /// **'Backed up to the server (version {version}).'**
+  /// **'Synced to the server (version {version}).'**
   String syncBackedUp(int version);
 
   /// No description provided for @syncRestore.
@@ -11065,7 +11095,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncNothingBody.
   ///
   /// In en, this message translates to:
-  /// **'No backup of your connections is kept on this server yet. Use Back Up to the Server first.'**
+  /// **'No copy of your connections is kept on this server yet. Use Sync to the Server first.'**
   String get syncNothingBody;
 
   /// No description provided for @syncConflictTitle.

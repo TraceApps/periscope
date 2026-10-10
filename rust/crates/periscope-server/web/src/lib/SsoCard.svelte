@@ -1,6 +1,7 @@
 <!-- Server > Single Sign-On: the providers people may sign in with, and
      whether passwords are still allowed beside them. -->
 <script>
+  import { t } from './i18n.js';
   import { api } from './api.js';
   import Icon from './Icon.svelte';
   import SsoDialog from './SsoDialog.svelte';
@@ -60,12 +61,12 @@
         {/each}
       </ul>
       <label class="row">
-        <input type="checkbox" class="toggle" checked={!data.password_login} disabled={busy || data.password_login_locked}
-          onchange={(e) => setPasswords(!e.currentTarget.checked)}>
-        <span><b>Turn Off Password Sign-In</b>
-          <span class="hint">{data.password_login_locked
-            ? "Set by PERISCOPE_PASSWORD_LOGIN in the server's environment."
-            : 'Everyone signs in with a provider. Needs an admin who has: if the provider is ever down, start the server with PERISCOPE_PASSWORD_LOGIN=on.'}</span></span>
+        <!-- On: passwords work, as the app's switch (never a switch named
+             for turning something off). -->
+        <input type="checkbox" class="toggle" checked={data.password_login !== false} disabled={busy || data.password_login_locked}
+          onchange={(e) => setPasswords(e.currentTarget.checked)}>
+        <span><b>{t('adminPasswordLogin')}</b>
+          <span class="hint">{data.password_login_locked ? t('adminPasswordLoginLocked') : t('adminPasswordLoginBody')}</span></span>
       </label>
     {:else}
       <p class="muted none">No providers yet.</p>

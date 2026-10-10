@@ -2,6 +2,7 @@
      on a schedule or now, the last few kept, each one downloadable, and any
      of them (or a file brought in) restorable. -->
 <script>
+  import { t } from './i18n.js';
   import { api, sendFile, whenBack } from './api.js';
   import Segmented from './Segmented.svelte';
   import Modal from './Modal.svelte';
@@ -21,7 +22,7 @@
   let deleting = $state(null);
   let phase = $state('');
   let progress = $state(null);
-  let picker;
+  let picker = $state();
 
   async function load() {
     try {
@@ -127,7 +128,7 @@
 </script>
 
 <section class="card" aria-labelledby="backups">
-  <h2 id="backups">Backups</h2>
+  <h2 id="backups">{t('manageBackups')}</h2>
   <p class="muted">
     A copy of everything this server keeps: people, computers, hosts, settings and Activity, and each person's encrypted synced connections.
     A backup holds password hashes and sign-in secrets, so treat the files like the server itself.
@@ -172,7 +173,7 @@
     <div class="list-head">
       <h3>Kept Backups</h3>
       <div class="actions">
-        <button class="button" type="button" disabled={!!phase} onclick={() => picker.click()}>Restore From File</button>
+        <button class="button" type="button" disabled={!!phase} onclick={() => picker.click()}>{t('bkFromFile')}</button>
         <button class="button primary" type="button" disabled={making || !!phase} onclick={now}>{making ? 'Backing Up…' : 'Back Up Now'}</button>
       </div>
     </div>
@@ -219,7 +220,7 @@
 {/if}
 
 {#if chosen}
-  <Modal title="Restore From This File?" onClose={() => (chosen = null)}>
+  <Modal title="Restore from This File?" onClose={() => (chosen = null)}>
     {#snippet children()}
       <p>Everything on the server is replaced with what's in <b>{chosen.name}</b> ({size(chosen.size)}). Anything changed since it was made is lost, and everyone is signed out.</p>
       <p class="muted">The server backs itself up first, checks the file before it does anything, and restarts for a few seconds.</p>

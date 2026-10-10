@@ -40,21 +40,21 @@ Everything**, which removes all of Periscope's data from the device.
 The passphrase that locks your synced connections can be made for you:
 **Generate A Strong One** in the sync passphrase box makes a 25-character key
 (about 125 bits, no look-alike characters) to write down or keep in a password
-manager. **Account > Sync > Sync Passphrase** shows the one this device
+manager. **Account > Synced Connections > Sync Passphrase** shows the one this device
 holds, to copy, save to a file, or type on another device. Nobody, the server's
 admins included, can reset it: without it the synced connections can't be opened
 (the hosts you still have on a device are untouched).
 
 ## Backup and restore
 
-**Settings > Backup and Import > Back Up Periscope** saves your hosts, and
+**Settings > Backup and Import > Save a Backup File** saves your hosts, and
 if you choose, their passwords, SSH keys and settings, to one file. Backups
 are **always encrypted** with a password you pick (a host list is a map of
 your machines). Keep that password safe: nobody can open the backup without
 it, including you.
 
-**On the server.** Signed in to a Periscope Server, **Back Up to the Server**
-keeps the same encrypted backup there (locked with a **sync passphrase** you
+**On the server.** Signed in to a Periscope Server, **Synced Connections >
+Sync to the Server** keeps the same encrypted copy there (locked with a **sync passphrase** you
 choose, which the server and its admins never see), **Restore From the Server**
 brings back the latest or one of the last five versions, and **Delete From the
 Server** removes them. A new phone signs in, then restores.
@@ -65,7 +65,7 @@ app pulls what the server has, merges it with what's on the device and
 pushes the result. It merges host by host: a host added, edited or deleted on
 one device goes to the others, a delete holds unless another device edited that
 host, and a host edited on two devices keeps the server's and asks you: Settings >
-Account > Sync shows "N Changes to Review", with what differs, and
+Account > Synced Connections shows "N Changes to Review", with what differs, and
 you use this device's, use the server's, or keep both (this device's as "(this device)"). By default it carries hosts, their saved
 passwords, SSH keys and snippets (you choose whether passwords and keys go);
 the app's look, wake, session and terminal settings follow you too, the newest

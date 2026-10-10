@@ -2,6 +2,7 @@
      offline a while, and when it's back. A computer is watched from its own
      page. Optional. -->
 <script>
+  import { t } from './i18n.js';
   import { api } from './api.js';
   import Segmented from './Segmented.svelte';
   import PasswordInput from './PasswordInput.svelte';
@@ -101,7 +102,7 @@
   {#if loaded}
     <form onsubmit={save}>
       <div class="field">
-        <label for="alert-hook">{format === 'ntfy' ? 'ntfy Server' : format === 'gotify' ? 'Gotify Server' : format === 'apprise' ? 'Apprise Server' : 'Webhook'}</label>
+        <label for="alert-hook">{format === 'ntfy' ? t('adminAlertsServerNtfy') : format === 'gotify' ? t('adminAlertsServerGotify') : format === 'apprise' ? t('adminAlertsServerApprise') : t('adminAlertsWebhook')}</label>
         {#if webhookSet && !changing}
           <div class="held">
             <input id="alert-hook" value={hint} readonly disabled>
@@ -137,7 +138,7 @@
       {/if}
       <label class="row">
         <input type="checkbox" class="toggle" bind:checked={email} disabled={locked || !emailPossible}>
-        <span><b>Email the Admins</b><span class="hint">{emailPossible ? 'Each admin with an address under Account.' : 'Set up Email above first.'}</span></span>
+        <span><b>{t('adminAlertsEmail')}</b><span class="hint">{emailPossible ? 'Each admin with an address under Account.' : 'Set up Email above first.'}</span></span>
       </label>
       <div class="field narrow">
         <label for="alert-grace">Wait Before Alerting (Minutes)</label>

@@ -5,6 +5,7 @@
      computer on its network, or a server in Docker, is woken through the one
      serving its network. Its sign-in is typed when it's needed (never kept). -->
 <script>
+  import { t } from './i18n.js';
   import { api } from './api.js';
   import Icon from './Icon.svelte';
   import Modal from './Modal.svelte';
@@ -182,8 +183,8 @@
 </script>
 
 <section class="card" aria-labelledby="wake-routers">
-  <h2 id="wake-routers">Wake Routers</h2>
-  <p class="muted">Wake machines from anywhere and find their addresses, through your router over SSH. The same list as the app's Settings > Wake-on-LAN.</p>
+  <h2 id="wake-routers">{t('settingsWakeRouters')}</h2>
+  <p class="muted">{t('settingsWakeRouterBody')} The same list as the app's Settings > {t('hostsPointWakeTitle')}.</p>
   <label class="setting">
     <span class="what"><span class="label">Confirm Before Waking</span>
       <span class="hint">Asks before waking a machine, so it never wakes by accident.</span></span>

@@ -222,7 +222,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hostsEmptyTitle => 'Nothing Here Yet';
 
   @override
-  String get hostsPointWakeTitle => 'Wake-on-LAN';
+  String get hostsPointWakeTitle => 'Wake';
 
   @override
   String get statusAsleep => 'Asleep';
@@ -2391,14 +2391,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Back up, restore, and bring hosts in from other apps';
 
   @override
-  String get backupCreate => 'Back Up Periscope';
+  String get backupCreate => 'Save a Backup File';
 
   @override
   String get backupCreateBody =>
       'Save your hosts, and optionally their passwords, SSH keys and settings, to one encrypted file.';
 
   @override
-  String get backupRestore => 'Restore from a Backup';
+  String get backupRestore => 'Restore a Backup File';
 
   @override
   String get backupRestoreBody =>
@@ -3680,7 +3680,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Make Periscope usable in your language.';
 
   @override
-  String get settingsWakeRouters => 'Routers';
+  String get settingsWakeRouters => 'Wake Routers';
 
   @override
   String get wakeRouterAdd => 'Add Router';
@@ -5801,12 +5801,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deployKeyUsesOf(int uses, int max) {
-    return '$uses of $max uses';
+    return '$uses of $max computers added';
   }
 
   @override
   String deployKeyUses(int uses) {
-    return '$uses uses';
+    String _temp0 = intl.Intl.pluralLogic(
+      uses,
+      locale: localeName,
+      other: '$uses computers added',
+      one: '1 computer added',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5876,10 +5882,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminServerNameBody =>
-      'Shown on the sign-in page and at the top of the list.';
+      'Shown when people sign in, on invites and install pages, and in the Periscope app.';
 
   @override
   String get adminServerNameLabel => 'Name';
+
+  @override
+  String get adminServerNameEmpty =>
+      'Leave it empty to show its address instead.';
 
   @override
   String get adminPolicy => 'Password Policy';
@@ -5891,8 +5901,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminPolicyStrong => 'Strong';
 
   @override
-  String get adminPolicyBody =>
-      'Standard asks for 10 characters. Strong also turns away guessable passwords and ones built from a person\'s name.';
+  String get adminPolicyStandardBody => 'At least 10 characters.';
+
+  @override
+  String get adminPolicyStrongBody =>
+      'At least 10 characters and hard to guess (the strength meter has to say Strong). New passwords only; the ones people have keep working.';
 
   @override
   String get adminAbout => 'This Server';
@@ -6063,11 +6076,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminPasswordLoginBody =>
-      'Turn it off to make a provider the only way in. An admin has to have signed in by a provider first.';
+      'Off: a provider is the only way in. An admin has to have signed in with one first; if the provider is ever down, start the server with PERISCOPE_PASSWORD_LOGIN=on.';
 
   @override
   String get adminPasswordLoginLocked =>
-      'Set by the server\'s environment (PERISCOPE_PASSWORD_LOGIN).';
+      'Set by PERISCOPE_PASSWORD_LOGIN in the server\'s environment.';
 
   @override
   String get statsLoss => 'Loss';
@@ -6144,7 +6157,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminAlertsFormat => 'Format';
 
   @override
-  String get adminAlertsEmail => 'Email the admins';
+  String get adminAlertsServerNtfy => 'ntfy Server';
+
+  @override
+  String get adminAlertsServerGotify => 'Gotify Server';
+
+  @override
+  String get adminAlertsServerApprise => 'Apprise Server';
+
+  @override
+  String get adminAlertsEmail => 'Email the Admins';
 
   @override
   String get adminAlertsEmailNeeds => 'Set up Email first.';
@@ -6476,7 +6498,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminWebTerminalBody =>
-      'Lets people open an SSH terminal, or a VNC or RDP desktop, to their saved hosts from the web console. The server makes the connection, so it can reach anything the server can: turn it on only if everyone who signs in may do that.';
+      'Lets people open an SSH terminal, or a VNC or RDP desktop, to their saved hosts from the web console (under Computers). The server makes the connection, so it can reach anything the server can: turn it on only if everyone who signs in may do that.';
 
   @override
   String get adminWebTerminalLocked =>
@@ -6487,7 +6509,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminPicturesBody =>
-      'Keep the last picture of each computer, from the browser viewer, and show it on the Computers page. Only people who can connect to a computer see its picture. Turning this off deletes them all.';
+      'Keep each computer\'s last picture, from the browser viewer and the app, and show it on the Computers page. Only people who can connect to a computer see its picture. Turning this off deletes them all.';
 
   @override
   String get adminAboutData => 'Data';
@@ -6660,28 +6682,28 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get syncTitle => 'Sync';
+  String get syncTitle => 'Synced Connections';
 
   @override
   String get syncFooter =>
       'Your connections are encrypted here with a sync passphrase before they leave this device. The server and its admins can\'t read them. A forgotten passphrase can\'t be recovered.';
 
   @override
-  String get syncBackUp => 'Back Up to the Server';
+  String get syncBackUp => 'Sync to the Server';
 
   @override
   String get syncBackUpBody =>
       'Keep an encrypted copy of your connections on the server.';
 
   @override
-  String get syncBackUpNow => 'Back Up Now';
+  String get syncBackUpNow => 'Sync Now';
 
   @override
   String get syncPassphrase => 'Sync Passphrase';
 
   @override
   String syncBackedUp(int version) {
-    return 'Backed up to the server (version $version).';
+    return 'Synced to the server (version $version).';
   }
 
   @override
@@ -6699,7 +6721,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncNothingBody =>
-      'No backup of your connections is kept on this server yet. Use Back Up to the Server first.';
+      'No copy of your connections is kept on this server yet. Use Sync to the Server first.';
 
   @override
   String get syncConflictTitle => 'Another Device Backed Up Since';

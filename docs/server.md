@@ -237,8 +237,8 @@ It only ever promotes: the provider changing its mind can't lock the last
 admin out.
 
 Two-step verification here is for passwords; with a provider, it's the
-provider's to ask for. Once an admin has signed in by a provider, **Turn
-off password sign-in** makes the provider the only way in; it stays off only
+provider's to ask for. Once an admin has signed in by a provider, turning
+**Password Sign-In** off makes the provider the only way in; it stays off only
 while an admin can still sign in by an enabled provider, so turning that
 provider off brings passwords back. If the provider is ever the thing that's
 broken, start the server with `PERISCOPE_PASSWORD_LOGIN=on` to bring
@@ -390,7 +390,7 @@ computer keeps their own, and it goes when the computer is removed. Automatic (n
 picked) is the usual order below. Bulk Wake skips a computer with one, as its sign-in is
 typed for one computer at a time.
 
-**Wake Routers** (Account > Wake Routers; the app's Settings > Wake-on-LAN > Routers, and the
+**Wake Routers** (Account > Wake Routers; the app's Settings > Wake > Wake Routers, and the
 same list, kept with your account so the two follow each other): your routers, or any
 SSH hosts on the networks your machines are on, each with the networks it serves, the
 first the default. When neither an agent computer on a machine's network nor the
@@ -591,7 +591,7 @@ phone and notes changed on the web both stay. Only when the **same field** was
 changed in both places is there a winner: the **newer edit** (each side knows when
 it last edited the host). When the times can't tell them apart, the web console's
 wins, since it's the one copy every device shares. The loser is never lost:
-**Account > Sync > What Sync Changed** in the app lists what came in,
+**Account > Synced Connections > What Sync Changed** in the app lists what came in,
 what went out, and each clash with both values, which won and why, and a button to
 **take the other value back**. A host deleted on one side is deleted on the other
 unless it was edited there since, in which case it stays. Saving a host in the
@@ -809,7 +809,7 @@ would let you.
 
 ## Backups and updates
 
-**Server > Backups** in the web console, and **Server > Server Backups** in the app (admins, the same schedule, list, download, restore and restore from a file), keeps copies of everything the server holds:
+**Server > Server Backups** in the web console and the app (admins, the same schedule, list, download, restore and restore from a file), keeps copies of everything the server holds:
 people, computers, hosts, settings, Activity, and each person's encrypted
 synced connections. A backup is one gzipped SQLite file named for when it was
 made (UTC), like `periscope-20261002-030000.db.gz`, and it's taken from the
@@ -823,7 +823,7 @@ running server, so nothing stops while it's made.
 - **Back Up Now, Download and Delete** for each kept backup. The files are
   readable only by the server's user.
 - **Restore** puts the server back to how it was at a backup, from the list or
-  from a file you bring (**Restore From File**: a backup you downloaded, or a
+  from a file you bring (**Restore from File**: a backup you downloaded, or a
   bare `periscope.db`). It checks the file first (a Periscope database,
   undamaged, not from a newer server), backs the server up as it is now (so a
   wrong choice can be undone by restoring that one), then restarts. Everyone

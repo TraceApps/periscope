@@ -927,7 +927,7 @@ void main() {
     expect(find.text('Linux x86_64'), findsWidgets);
     expect(find.text('No build on this server'), findsOneWidget);
     expect(find.text('Office rollout'), findsOneWidget);
-    expect(find.textContaining('3 of 10 uses'), findsOneWidget);
+    expect(find.textContaining('3 of 10 computers added'), findsOneWidget);
     await tester.tap(find.text('Update All (1)'));
     await settle(tester);
     expect(fake.changes.last, ('POST', '/api/deploy/update', '{}'));

@@ -124,12 +124,22 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     }
   }
 
-  Future<void> _alertWebhook() async {
+  /// What the alerts' address is called for [format]: its server, or a
+  /// webhook (the web console's words).
+  static String _hookLabel(AppLocalizations l, Object? format) =>
+      switch (format) {
+        'ntfy' => l.adminAlertsServerNtfy,
+        'gotify' => l.adminAlertsServerGotify,
+        'apprise' => l.adminAlertsServerApprise,
+        _ => l.adminAlertsWebhook,
+      };
+
+  Future<void> _alertWebhook(Object? format) async {
     final l = context.l10n;
     final hook = await askText(
       context,
-      title: l.adminAlertsWebhook,
-      label: l.adminAlertsWebhook,
+      title: _hookLabel(l, format),
+      label: _hookLabel(l, format),
       allowEmpty: true,
       keyboard: TextInputType.url,
     );
@@ -249,7 +259,10 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
           SettingsRow(
             icon: PsIcons.shield,
             title: l.adminPolicy,
-            subtitle: l.adminPolicyBody,
+            // What the chosen one asks for, as the web console says it.
+            subtitle: policy == 'strong'
+                ? l.adminPolicyStrongBody
+                : l.adminPolicyStandardBody,
             below: SegmentedButton<String>(
               segments: <ButtonSegment<String>>[
                 ButtonSegment<String>(
@@ -308,13 +321,13 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
         children: <Widget>[
           SettingsLink(
             icon: PsIcons.bellRinging,
-            title: l.adminAlertsWebhook,
+            title: _hookLabel(l, a.alerts['format']),
             value: a.alerts['webhook_set'] == true
                 ? '${a.alerts['webhook_hint']}'
                 : l.adminAlertsWebhookNone,
             onTap: a.alerts['locked'] == true
                 ? () {}
-                : () => unawaited(_alertWebhook()),
+                : () => unawaited(_alertWebhook(a.alerts['format'])),
           ),
           SettingsRow(
             icon: PsIcons.slidersHorizontal,
