@@ -7644,7 +7644,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sessionRecordingBadge(String time) {
-    return '● REC $time';
+    return 'Recording $time';
   }
 
   @override

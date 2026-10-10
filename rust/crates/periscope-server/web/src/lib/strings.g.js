@@ -126,6 +126,7 @@ export const STRINGS = {
   "sessionReconnectNow": "Reconnect Now",
   "sessionReconnectingIn": "Connection lost. Reconnecting in {seconds} s ({attempt} of {max})",
   "sessionReconnectingNow": "Connection lost. Reconnecting ({attempt} of {max})",
+  "sessionRecordingBadge": "Recording {time}",
   "sessionSlowHint": "Taking longer than usual. The computer might be asleep or offline, or a network between you is blocking direct connections.",
   "sessionStageConnecting": "Connecting",
   "sessionStageSigningIn": "Signing in",

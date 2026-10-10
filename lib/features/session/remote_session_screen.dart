@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -3074,6 +3075,18 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   Future<void> _onAction(_SessionAction action) async {
     switch (action) {
+      case _SessionAction.touchMode:
+        _toggleTouchMode();
+      case _SessionAction.keyboard:
+        _toggleSoftKeyboard();
+      case _SessionAction.monitors:
+        await _chooseMonitor();
+      case _SessionAction.fit:
+        _toggleZoom();
+      case _SessionAction.chat:
+        _chatButton();
+      case _SessionAction.microphone:
+        _toggleMicrophone();
       case _SessionAction.pictureInPicture:
         await _enterPictureInPicture();
       case _SessionAction.viewOnly:
@@ -3897,335 +3910,411 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   List<Widget> _toolbarActions(BuildContext context, TouchMode touchMode) {
     final l = context.l10n;
-    // A phone's pill has room for five or so; Picture-in-Picture moves to
-    // More there (leaving the app does it anyway).
+    // A phone's pill has room for the name and four: the quality, one
+    // button for the moment (View Only, unread chat, or the microphone),
+    // Special Keys and More, which takes the rest. The web console's and
+    // the browser viewer's do the same.
     final narrow = MediaQuery.sizeOf(context).width < 520;
     final quality = _quality;
-    return <Widget>[
-      // How the connection is doing; a tap shows the numbers.
-      if (quality != null)
-        IconButton(
-          tooltip: _qualityLabel(l, quality),
-          icon: Icon(switch (quality.level) {
-            'poor' => PsIcons.cellSignalLow,
-            'fair' => PsIcons.cellSignalMedium,
-            _ => PsIcons.cellSignalHigh,
-          }, color: _qualityColor(PsColors.of(context), quality.level)),
-          onPressed: () {
-            final settings = AppScope.of(context).settings;
-            unawaited(settings.setShowStats(!settings.showStats));
-          },
-        ),
-      // Whoever's at the computer, a message away.
-      if (_isAgent && _agentChat)
-        IconButton(
-          tooltip: l.sessionChat,
-          isSelected: _chatShown,
-          icon: Badge(
-            isLabelVisible: _chatUnread > 0,
-            label: Text('$_chatUnread'),
-            child: const Icon(PsIcons.chatCircle),
-          ),
-          onPressed: () {
-            if (_chatBeside) {
-              setState(() => _chatBeside = false);
-            } else {
-              _openChat();
-            }
-          },
-        ),
-      // Always in sight while only watching, and one tap from control.
-      if (_viewOnly)
-        IconButton(
-          tooltip: l.sessionViewOnlyBadge,
-          isSelected: true,
-          icon: const Icon(PsIcons.eye),
-          onPressed: () => _setViewOnly(false),
-        ),
-      if (_isTouchPlatform)
-        IconButton(
-          tooltip: touchMode == TouchMode.trackpad
-              ? l.sessionTouchTrackpad
-              : l.sessionTouchDirect,
-          icon: Icon(
-            touchMode == TouchMode.trackpad
-                ? PsIcons.mouse
-                : PsIcons.handTap,
-          ),
-          onPressed: _toggleTouchMode,
-        ),
-      if (_monitors.length > 1 || (_agentVirtualDisplay && !_viewOnly))
-        PopupMenuButton<int>(
-          tooltip: l.sessionMonitors,
-          icon: Icon(
-            _monitorShown == null
-                ? PsIcons.squaresFour
-                : _monitorShown == _virtualScreen
-                ? PsIcons.frameCorners
-                : PsIcons.monitor,
-          ),
-          onSelected: (i) => i == _virtualItem
-              ? _pickVirtual()
-              : _showMonitor(i < 0 ? null : i),
-          itemBuilder: (_) => <PopupMenuEntry<int>>[
-            CheckedPopupMenuItem<int>(
-              value: -1,
-              checked: _monitorShown == null,
-              child: Text(l.sessionAllMonitors),
+    // How the connection is doing; a tap shows the numbers.
+    final qualityBtn = quality == null
+        ? null
+        : IconButton(
+            tooltip: _qualityLabel(l, quality),
+            icon: Icon(switch (quality.level) {
+              'poor' => PsIcons.cellSignalLow,
+              'fair' => PsIcons.cellSignalMedium,
+              _ => PsIcons.cellSignalHigh,
+            }, color: _qualityColor(PsColors.of(context), quality.level)),
+            onPressed: () {
+              final settings = AppScope.of(context).settings;
+              unawaited(settings.setShowStats(!settings.showStats));
+            },
+          );
+    // Whoever's at the computer, a message away.
+    final chatBtn = _isAgent && _agentChat
+        ? IconButton(
+            tooltip: l.sessionChat,
+            isSelected: _chatShown,
+            icon: Badge(
+              isLabelVisible: _chatUnread > 0,
+              label: Text('$_chatUnread'),
+              child: const Icon(PsIcons.chatCircle),
             ),
-            for (var i = 0; i < _monitors.length; i++)
-              CheckedPopupMenuItem<int>(
-                value: i,
-                checked: _monitorShown == i,
-                child: Text(
-                  l.sessionMonitor(
-                    i + 1,
-                    '${_monitors[i].width.round()} × ${_monitors[i].height.round()}',
-                  ),
+            onPressed: _chatButton,
+          )
+        : null;
+    // Always in sight while only watching, and one tap from control.
+    final viewOnlyBtn = _viewOnly
+        ? IconButton(
+            tooltip: l.sessionViewOnlyBadge,
+            isSelected: true,
+            icon: const Icon(PsIcons.eye),
+            onPressed: () => _setViewOnly(false),
+          )
+        : null;
+    final touchBtn = _isTouchPlatform
+        ? IconButton(
+            tooltip: touchMode == TouchMode.trackpad
+                ? l.sessionTouchTrackpad
+                : l.sessionTouchDirect,
+            icon: Icon(
+              touchMode == TouchMode.trackpad ? PsIcons.mouse : PsIcons.handTap,
+            ),
+            onPressed: _toggleTouchMode,
+          )
+        : null;
+    final monitorsBtn =
+        _monitors.length > 1 || (_agentVirtualDisplay && !_viewOnly)
+        ? PopupMenuButton<int>(
+            tooltip: l.sessionMonitors,
+            icon: Icon(
+              _monitorShown == null
+                  ? PsIcons.squaresFour
+                  : _monitorShown == _virtualScreen
+                  ? PsIcons.frameCorners
+                  : PsIcons.monitor,
+            ),
+            onSelected: _pickMonitor,
+            itemBuilder: (_) => _monitorItems(l),
+          )
+        : null;
+    final fitBtn = IconButton(
+      tooltip: _viewport.isFitted ? l.sessionActualSize : l.sessionFitToWindow,
+      icon: Icon(_viewport.isFitted ? PsIcons.arrowsIn : PsIcons.frameCorners),
+      onPressed: _hasFrame ? _toggleZoom : null,
+    );
+    // The key bar has its own keyboard button, by the keys.
+    final keyboardBtn = _isTouchPlatform && !_keysVisible
+        ? IconButton(
+            tooltip: _softKeyboardUp
+                ? l.keyBarHideKeyboard
+                : l.keyBarShowKeyboard,
+            icon: Icon(
+              _softKeyboardUp ? PsIcons.keyboardFill : PsIcons.keyboard,
+            ),
+            onPressed: _toggleSoftKeyboard,
+          )
+        : null;
+    final keysBtn = IconButton(
+      tooltip: _keysVisible ? l.sessionHideKeys : l.sessionShowKeys,
+      isSelected: _keysVisible,
+      icon: const Icon(PsIcons.command),
+      onPressed: () => setState(() => _keysVisible = !_keysVisible),
+    );
+    // Sent all session long (the host's Send Microphone); on and off
+    // here, as the web desktop page's.
+    final micBtn = !_isVnc && _micSent
+        ? IconButton(
+            tooltip: microphoneTooltip(l, muted: _micMuted, open: _micOpen),
+            isSelected: _micOpen && !_micMuted,
+            icon: Icon(
+              _micMuted || !_micOpen
+                  ? PsIcons.microphoneSlash
+                  : PsIcons.microphone,
+            ),
+            onPressed: _toggleMicrophone,
+          )
+        : null;
+    final Widget? contextual = narrow
+        ? viewOnlyBtn ??
+              (_chatUnread > 0 || _chatShown ? chatBtn : null) ??
+              micBtn
+        : null;
+    final more = PopupMenuButton<_SessionAction>(
+      tooltip: l.commonMore,
+      enabled: _hasFrame,
+      onOpened: () => _toolbarHovered = true,
+      onCanceled: () => _toolbarHovered = false,
+      onSelected: (a) {
+        _toolbarHovered = false;
+        unawaited(_onAction(a));
+      },
+      itemBuilder: (_) {
+        PopupMenuItem<_SessionAction> item(
+          _SessionAction a,
+          IconData icon,
+          String label,
+        ) => PopupMenuItem<_SessionAction>(
+          value: a,
+          child: Row(
+            children: <Widget>[
+              Icon(icon, size: 18),
+              const SizedBox(width: Tk.s3),
+              Text(label),
+            ],
+          ),
+        );
+        final settings = AppScope.of(context).settings;
+        // In groups: keys, files, what you see, the machine, and leaving.
+        final groups = <List<PopupMenuEntry<_SessionAction>>>[
+          // On a phone, what the bar leaves out (it has room for the
+          // quality, one button for the moment, Special Keys and More).
+          if (narrow)
+            <PopupMenuEntry<_SessionAction>>[
+              if (touchBtn != null)
+                item(
+                  _SessionAction.touchMode,
+                  touchMode == TouchMode.trackpad
+                      ? PsIcons.handTap
+                      : PsIcons.mouse,
+                  touchMode == TouchMode.trackpad
+                      ? l.sessionTouchDirect
+                      : l.sessionTouchTrackpad,
                 ),
+              if (keyboardBtn != null)
+                item(
+                  _SessionAction.keyboard,
+                  PsIcons.keyboard,
+                  _softKeyboardUp ? l.keyBarHideKeyboard : l.keyBarShowKeyboard,
+                ),
+              if (monitorsBtn != null)
+                item(
+                  _SessionAction.monitors,
+                  PsIcons.squaresFour,
+                  l.sessionMonitors,
+                ),
+              item(
+                _SessionAction.fit,
+                _viewport.isFitted ? PsIcons.arrowsIn : PsIcons.frameCorners,
+                _viewport.isFitted ? l.sessionActualSize : l.sessionFitToWindow,
               ),
-            if (_agentVirtualDisplay && !_viewOnly)
-              CheckedPopupMenuItem<int>(
-                value: _virtualItem,
-                checked:
-                    _virtualScreen != null && _monitorShown == _virtualScreen,
-                child: Text(l.sessionVirtualDisplay),
+              if (chatBtn != null && contextual != chatBtn)
+                item(_SessionAction.chat, PsIcons.chatCircle, l.sessionChat),
+              if (micBtn != null && contextual != micBtn)
+                item(
+                  _SessionAction.microphone,
+                  _micMuted || !_micOpen
+                      ? PsIcons.microphoneSlash
+                      : PsIcons.microphone,
+                  microphoneTooltip(l, muted: _micMuted, open: _micOpen),
+                ),
+            ],
+          <PopupMenuEntry<_SessionAction>>[
+            item(
+              _SessionAction.viewOnly,
+              _viewOnly ? PsIcons.mouse : PsIcons.eye,
+              _viewOnly ? l.sessionTakeControl : l.sessionViewOnly,
+            ),
+            if (_mouseCapturable)
+              item(
+                _SessionAction.captureMouse,
+                PsIcons.crosshair,
+                _mouseCaptured ? l.sessionReleaseMouse : l.sessionCaptureMouse,
+              ),
+            // Keys that would go nowhere while only watching.
+            if (!_viewOnly) ...<PopupMenuEntry<_SessionAction>>[
+              item(
+                _SessionAction.ctrlAltDel,
+                PsIcons.keyboard,
+                l.sessionCtrlAltDel,
+              ),
+              item(
+                _SessionAction.typeClipboard,
+                PsIcons.clipboardText,
+                l.sessionTypeClipboard,
+              ),
+            ],
+            // While only watching too: it's a copy here, not input there.
+            if (_remoteClipboard?.isNotEmpty ?? false)
+              item(
+                _SessionAction.copyRemoteClipboard,
+                PsIcons.copy,
+                l.sessionCopyRemoteClipboard,
               ),
           ],
-        ),
-      IconButton(
-        tooltip: _viewport.isFitted
-            ? l.sessionActualSize
-            : l.sessionFitToWindow,
-        icon: Icon(
-          _viewport.isFitted
-              ? PsIcons.arrowsIn
-              : PsIcons.frameCorners,
-        ),
-        onPressed: _hasFrame ? _toggleZoom : null,
-      ),
-      // The key bar has its own keyboard button, by the keys.
-      if (_isTouchPlatform && !_keysVisible)
-        IconButton(
-          tooltip: _softKeyboardUp
-              ? l.keyBarHideKeyboard
-              : l.keyBarShowKeyboard,
-          icon: Icon(
-            _softKeyboardUp
-                ? PsIcons.keyboardFill
-                : PsIcons.keyboard,
-          ),
-          onPressed: _toggleSoftKeyboard,
-        ),
+          <PopupMenuEntry<_SessionAction>>[
+            if ((_isAgent ? _agentFiles : !_isVnc && _filesSupported) &&
+                !_viewOnly)
+              item(
+                _SessionAction.sendFiles,
+                PsIcons.fileArrowUp,
+                l.fileClipSendFiles,
+              ),
+            item(
+              _SessionAction.browseFiles,
+              PsIcons.folderOpen,
+              l.hostCardBrowseFiles,
+            ),
+            if (!_isVnc && (_host.shareFolder ?? settings.shareFolder))
+              item(
+                _SessionAction.sharedFiles,
+                PsIcons.folderUser,
+                l.sessionSharedFiles,
+              ),
+          ],
+          <PopupMenuEntry<_SessionAction>>[
+            if (_pipSupported && narrow)
+              item(
+                _SessionAction.pictureInPicture,
+                PsIcons.pictureInpicture,
+                l.sessionPictureInPicture,
+              ),
+            if (_isAgent && _agentGameMode && !_viewOnly)
+              // An icon like every other item, and a check while it's on.
+              PopupMenuItem<_SessionAction>(
+                value: _SessionAction.gameMode,
+                child: Row(
+                  children: <Widget>[
+                    const Icon(PsIcons.gameController, size: 18),
+                    const SizedBox(width: Tk.s3),
+                    Expanded(child: Text(l.sessionGameMode)),
+                    if (_gameMode) ...<Widget>[
+                      const SizedBox(width: Tk.s3),
+                      const Icon(PsIcons.check, size: 18),
+                    ],
+                  ],
+                ),
+              ),
+            if (_soundSwitchable)
+              item(
+                _SessionAction.sound,
+                _soundOn ? PsIcons.speakerSlash : PsIcons.speakerHigh,
+                _soundOn ? l.sessionMute : l.sessionUnmute,
+              ),
+            item(
+              _SessionAction.screenshot,
+              PsIcons.camera,
+              l.sessionSaveScreenshot,
+            ),
+            item(
+              _SessionAction.record,
+              _recording ? PsIcons.stop : PsIcons.videoCamera,
+              _recording ? l.sessionStopRecording : l.sessionRecordSession,
+            ),
+            item(
+              _SessionAction.stats,
+              settings.showStats
+                  ? PsIcons.chartLineUpFill
+                  : PsIcons.chartLineUp,
+              settings.showStats ? l.statsHide : l.statsShow,
+            ),
+            item(_SessionAction.info, PsIcons.article, l.sessionInfoTitle),
+          ],
+          // A Periscope computer's picture: how it's paced and coded, as
+          // the browser viewer's. Only a phone decodes H.265.
+          if (_isAgent)
+            <PopupMenuEntry<_SessionAction>>[
+              item(
+                _SessionAction.framePacing,
+                PsIcons.gauge,
+                l.sessionFramePacing(
+                  FramePacing.parse(settings.framePacing).label(l),
+                ),
+              ),
+              if (Platform.isAndroid)
+                item(
+                  _SessionAction.video,
+                  PsIcons.filmStrip,
+                  l.sessionVideo(VideoPref.parse(settings.videoCodec).label(l)),
+                ),
+            ],
+          if (!_host.id.startsWith('quick:'))
+            <PopupMenuEntry<_SessionAction>>[
+              item(_SessionAction.power, PsIcons.power, l.powerMenu),
+            ],
+          <PopupMenuEntry<_SessionAction>>[
+            item(
+              _SessionAction.disconnect,
+              PsIcons.signOut,
+              l.commonDisconnect,
+            ),
+          ],
+        ];
+        return <PopupMenuEntry<_SessionAction>>[
+          for (final (i, g)
+              in groups.indexed) ...<PopupMenuEntry<_SessionAction>>[
+            if (i > 0) const PopupMenuDivider(),
+            ...g,
+          ],
+        ];
+      },
+    );
+    if (narrow) return <Widget>[?qualityBtn, ?contextual, keysBtn, more];
+    return <Widget>[
+      ?qualityBtn,
+      ?chatBtn,
+      ?viewOnlyBtn,
+      ?touchBtn,
+      ?monitorsBtn,
+      fitBtn,
+      ?keyboardBtn,
       if (!_isTouchPlatform) const FullScreenButton(),
-      if (_pipSupported && !narrow)
+      if (_pipSupported)
         IconButton(
           tooltip: l.sessionPictureInPicture,
           icon: const Icon(PsIcons.pictureInpicture),
           onPressed: _hasFrame ? _enterPictureInPicture : null,
         ),
-      IconButton(
-        tooltip: _keysVisible ? l.sessionHideKeys : l.sessionShowKeys,
-        isSelected: _keysVisible,
-        icon: const Icon(PsIcons.command),
-        onPressed: () => setState(() => _keysVisible = !_keysVisible),
-      ),
-      // Sent all session long (the host's Send Microphone); on and off
-      // here, as the web desktop page's.
-      if (!_isVnc && _micSent)
-        IconButton(
-          tooltip: microphoneTooltip(l, muted: _micMuted, open: _micOpen),
-          isSelected: _micOpen && !_micMuted,
-          icon: Icon(
-            _micMuted || !_micOpen
-                ? PsIcons.microphoneSlash
-                : PsIcons.microphone,
-          ),
-          onPressed: _toggleMicrophone,
-        ),
-      PopupMenuButton<_SessionAction>(
-        tooltip: l.commonMore,
-        enabled: _hasFrame,
-        onOpened: () => _toolbarHovered = true,
-        onCanceled: () => _toolbarHovered = false,
-        onSelected: (a) {
-          _toolbarHovered = false;
-          unawaited(_onAction(a));
-        },
-        itemBuilder: (_) {
-          PopupMenuItem<_SessionAction> item(
-            _SessionAction a,
-            IconData icon,
-            String label,
-          ) => PopupMenuItem<_SessionAction>(
-            value: a,
-            child: Row(
-              children: <Widget>[
-                Icon(icon, size: 18),
-                const SizedBox(width: Tk.s3),
-                Text(label),
-              ],
-            ),
-          );
-          final settings = AppScope.of(context).settings;
-          // In groups: keys, files, what you see, the machine, and leaving.
-          final groups = <List<PopupMenuEntry<_SessionAction>>>[
-            <PopupMenuEntry<_SessionAction>>[
-              item(
-                _SessionAction.viewOnly,
-                _viewOnly ? PsIcons.mouse : PsIcons.eye,
-                _viewOnly ? l.sessionTakeControl : l.sessionViewOnly,
-              ),
-              if (_mouseCapturable)
-                item(
-                  _SessionAction.captureMouse,
-                  PsIcons.crosshair,
-                  _mouseCaptured
-                      ? l.sessionReleaseMouse
-                      : l.sessionCaptureMouse,
-                ),
-              // Keys that would go nowhere while only watching.
-              if (!_viewOnly) ...<PopupMenuEntry<_SessionAction>>[
-                item(
-                  _SessionAction.ctrlAltDel,
-                  PsIcons.keyboard,
-                  l.sessionCtrlAltDel,
-                ),
-                item(
-                  _SessionAction.typeClipboard,
-                  PsIcons.clipboardText,
-                  l.sessionTypeClipboard,
-                ),
-              ],
-              // While only watching too: it's a copy here, not input there.
-              if (_remoteClipboard?.isNotEmpty ?? false)
-                item(
-                  _SessionAction.copyRemoteClipboard,
-                  PsIcons.copy,
-                  l.sessionCopyRemoteClipboard,
-                ),
-            ],
-            <PopupMenuEntry<_SessionAction>>[
-              if ((_isAgent ? _agentFiles : !_isVnc && _filesSupported) &&
-                  !_viewOnly)
-                item(
-                  _SessionAction.sendFiles,
-                  PsIcons.fileArrowUp,
-                  l.fileClipSendFiles,
-                ),
-              item(
-                _SessionAction.browseFiles,
-                PsIcons.folderOpen,
-                l.hostCardBrowseFiles,
-              ),
-              if (!_isVnc && (_host.shareFolder ?? settings.shareFolder))
-                item(
-                  _SessionAction.sharedFiles,
-                  PsIcons.folderUser,
-                  l.sessionSharedFiles,
-                ),
-            ],
-            <PopupMenuEntry<_SessionAction>>[
-              if (_pipSupported && narrow)
-                item(
-                  _SessionAction.pictureInPicture,
-                  PsIcons.pictureInpicture,
-                  l.sessionPictureInPicture,
-                ),
-              if (_isAgent && _agentGameMode && !_viewOnly)
-                // An icon like every other item, and a check while it's on.
-                PopupMenuItem<_SessionAction>(
-                  value: _SessionAction.gameMode,
-                  child: Row(
-                    children: <Widget>[
-                      const Icon(PsIcons.gameController, size: 18),
-                      const SizedBox(width: Tk.s3),
-                      Expanded(child: Text(l.sessionGameMode)),
-                      if (_gameMode) ...<Widget>[
-                        const SizedBox(width: Tk.s3),
-                        const Icon(PsIcons.check, size: 18),
-                      ],
-                    ],
-                  ),
-                ),
-              if (_soundSwitchable)
-                item(
-                  _SessionAction.sound,
-                  _soundOn
-                      ? PsIcons.speakerSlash
-                      : PsIcons.speakerHigh,
-                  _soundOn ? l.sessionMute : l.sessionUnmute,
-                ),
-              item(
-                _SessionAction.screenshot,
-                PsIcons.camera,
-                l.sessionSaveScreenshot,
-              ),
-              item(
-                _SessionAction.record,
-                _recording ? PsIcons.stop : PsIcons.videoCamera,
-                _recording ? l.sessionStopRecording : l.sessionRecordSession,
-              ),
-              item(
-                _SessionAction.stats,
-                settings.showStats
-                    ? PsIcons.chartLineUpFill
-                    : PsIcons.chartLineUp,
-                settings.showStats ? l.statsHide : l.statsShow,
-              ),
-              item(
-                _SessionAction.info,
-                PsIcons.article,
-                l.sessionInfoTitle,
-              ),
-            ],
-            // A Periscope computer's picture: how it's paced and coded, as
-            // the browser viewer's. Only a phone decodes H.265.
-            if (_isAgent)
-              <PopupMenuEntry<_SessionAction>>[
-                item(
-                  _SessionAction.framePacing,
-                  PsIcons.gauge,
-                  l.sessionFramePacing(
-                    FramePacing.parse(settings.framePacing).label(l),
-                  ),
-                ),
-                if (Platform.isAndroid)
-                  item(
-                    _SessionAction.video,
-                    PsIcons.filmStrip,
-                    l.sessionVideo(
-                      VideoPref.parse(settings.videoCodec).label(l),
-                    ),
-                  ),
-              ],
-            if (!_host.id.startsWith('quick:'))
-              <PopupMenuEntry<_SessionAction>>[
-                item(
-                  _SessionAction.power,
-                  PsIcons.power,
-                  l.powerMenu,
-                ),
-              ],
-            <PopupMenuEntry<_SessionAction>>[
-              item(
-                _SessionAction.disconnect,
-                PsIcons.signOut,
-                l.commonDisconnect,
-              ),
-            ],
-          ];
-          return <PopupMenuEntry<_SessionAction>>[
-            for (final (i, g)
-                in groups.indexed) ...<PopupMenuEntry<_SessionAction>>[
-              if (i > 0) const PopupMenuDivider(),
-              ...g,
-            ],
-          ];
-        },
-      ),
+      keysBtn,
+      ?micBtn,
+      more,
     ];
   }
+
+  /// Chat: shown, or out of the way when it's beside the picture.
+  void _chatButton() {
+    if (_chatBeside) {
+      setState(() => _chatBeside = false);
+    } else {
+      _openChat();
+    }
+  }
+
+  /// Monitors from More, on a phone: the same choices in a sheet.
+  Future<void> _chooseMonitor() async {
+    final l = context.l10n;
+    final items = _monitorItems(l).whereType<CheckedPopupMenuItem<int>>();
+    final i = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final item in items)
+              ListTile(
+                title: item.child,
+                trailing: item.checked ? const Icon(PsIcons.check) : null,
+                onTap: () => Navigator.of(ctx).pop(item.value),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (i != null && mounted) _pickMonitor(i);
+  }
+
+  void _pickMonitor(int i) =>
+      i == _virtualItem ? _pickVirtual() : _showMonitor(i < 0 ? null : i);
+
+  /// All of them, each one, and a Virtual Display where the agent has one.
+  List<PopupMenuEntry<int>> _monitorItems(
+    AppLocalizations l,
+  ) => <PopupMenuEntry<int>>[
+    CheckedPopupMenuItem<int>(
+      value: -1,
+      checked: _monitorShown == null,
+      child: Text(l.sessionAllMonitors),
+    ),
+    for (var i = 0; i < _monitors.length; i++)
+      CheckedPopupMenuItem<int>(
+        value: i,
+        checked: _monitorShown == i,
+        child: Text(
+          l.sessionMonitor(
+            i + 1,
+            '${_monitors[i].width.round()} × ${_monitors[i].height.round()}',
+          ),
+        ),
+      ),
+    if (_agentVirtualDisplay && !_viewOnly)
+      CheckedPopupMenuItem<int>(
+        value: _virtualItem,
+        checked: _virtualScreen != null && _monitorShown == _virtualScreen,
+        child: Text(l.sessionVirtualDisplay),
+      ),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -4859,6 +4948,12 @@ class _ArrowPainter extends CustomPainter {
 }
 
 enum _SessionAction {
+  touchMode,
+  keyboard,
+  monitors,
+  fit,
+  chat,
+  microphone,
   pictureInPicture,
   viewOnly,
   captureMouse,

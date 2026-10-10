@@ -29,7 +29,10 @@ of those extras.
 ## The toolbar
 
 A small tab at the top of the screen opens the toolbar, the same as the
-app's, with the same icons:
+app's, with the same icons. It closes 3 seconds after the pointer leaves.
+The tab shows the connection's bars once the computer reports them. On a
+phone the bar keeps the name, the connection, one button for the moment
+(View Only, unread chat), Special Keys and **More**, which has the rest:
 
 - **The signal icon:** the connection's quality, **green**, **gold** or
   **red**; tap it to show **Performance**: resolution, frame rate, bitrate,

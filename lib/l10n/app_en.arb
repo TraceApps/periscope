@@ -3133,7 +3133,7 @@
   "@sessionRecordingSaved": {"placeholders": {"where": {"type": "String"}}},
   "sessionRecordingNotSaved": "Couldn't save the recording: {error}",
   "@sessionRecordingNotSaved": {"placeholders": {"error": {"type": "String"}}},
-  "sessionRecordingBadge": "● REC {time}",
+  "sessionRecordingBadge": "Recording {time}",
   "@sessionRecordingBadge": {"placeholders": {"time": {"type": "String"}}},
   "sessionFramePacing": "Frame Pacing: {mode}",
   "@sessionFramePacing": {"placeholders": {"mode": {"type": "String"}}},

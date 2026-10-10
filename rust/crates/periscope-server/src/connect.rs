@@ -294,7 +294,7 @@ pub async fn page(State(app): State<Arc<App>>, user: Result<User, ApiError>, Pat
     let Ok((name, _, _)) = reachable(&app, &user, id) else {
         return Redirect::to("/devices").into_response();
     };
-    viewer_page(&app, &format!("/api/devices/{id}/connect"), &name, picture_for(&app, id), Some(id))
+    viewer_page(&app, &format!("/api/devices/{id}/connect"), &name, picture_for(&app, id), Some(id), serde_json::Value::Null)
 }
 
 /// Where the computer's picture goes, when the server keeps them.
@@ -304,8 +304,10 @@ fn picture_for(app: &App, id: i64) -> String {
 
 /// The viewer page, told where to send its offer, the computer's name,
 /// where its picture goes ("" for nowhere) and, signed in, the computer's id,
-/// so the web console's Sessions can list the tab under Yours.
-pub(crate) fn viewer_page(app: &App, offer: &str, name: &str, picture: String, device: Option<i64>) -> Response {
+/// so the web console's Sessions can list the tab under Yours. [guest]: for a
+/// share link, who shared it and until when ({ by, expires }), or why it no
+/// longer works ({ gone }); null otherwise.
+pub(crate) fn viewer_page(app: &App, offer: &str, name: &str, picture: String, device: Option<i64>, guest: serde_json::Value) -> Response {
     // Safe inside a <script>: JSON, with "</" kept from closing it.
     // The browser asks the same public address services, to go direct.
     let ice: Vec<String> = if app.relay_only { Vec::new() } else { app.stun.iter().map(|s| format!("stun:{s}")).collect() };
@@ -314,6 +316,7 @@ pub(crate) fn viewer_page(app: &App, offer: &str, name: &str, picture: String, d
         "name": name,
         "picture": picture,
         "device": device,
+        "guest": guest,
         "iceServers": if ice.is_empty() { json!([]) } else { json!([{ "urls": ice }]) },
     })
         .to_string()

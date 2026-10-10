@@ -12576,7 +12576,7 @@ abstract class AppLocalizations {
   /// No description provided for @sessionRecordingBadge.
   ///
   /// In en, this message translates to:
-  /// **'● REC {time}'**
+  /// **'Recording {time}'**
   String sessionRecordingBadge(String time);
 
   /// No description provided for @sessionFramePacing.

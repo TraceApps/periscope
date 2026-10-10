@@ -271,6 +271,11 @@
   }
 
   const send = (m) => socket?.readyState === 1 && socket.send(JSON.stringify(m));
+  function toggleTouch() { touchMode = touchMode === 'trackpad' ? 'direct' : 'trackpad'; say(touchMode === 'trackpad' ? 'Trackpad: drag to move, tap to click, two fingers to right-click or scroll.' : 'Direct: touch where you mean.'); }
+  // A phone's bar: the name and four (one button for the moment, View Only
+  // or the microphone, then Special Keys and More, which takes the rest),
+  // as the app's and the browser viewer's.
+  const micShown = $derived(host?.protocol === 'rdp' && !!creds?.options?.microphone);
   const endpoint = $derived(host ? `${host.protocol.toUpperCase()} · ${host.username ? `${host.username}@` : ''}${host.address}${host.port !== (host.protocol === 'rdp' ? 3389 : 5900) ? `:${host.port}` : ''}` : '');
 
   // Again, with what was typed (kept in this tab only, as for a dropped
@@ -330,7 +335,7 @@
             password = '';
             barOpen = true;
             // The toolbar folds into its tab a few seconds after connecting.
-            barTimer = setTimeout(() => { if (!menuOpen) barOpen = false; }, 4000);
+            barTimer = setTimeout(() => { if (!menuOpen) barOpen = false; }, 3000);
             frames = 0; received = 0;
             statsHistory = [];
             if (!hostList) loadHostList();
@@ -1211,28 +1216,32 @@
     {#if barOpen}
       <div class="bar" role="toolbar" aria-label="Remote desktop">
         <!-- As the app's: the computer's name, then View Only, Touch Mode, Fit,
-             the keyboard, Full Screen, Picture-in-Picture, Special Keys, More. -->
+             the keyboard, Full Screen, Picture-in-Picture, Special Keys, More;
+             on a phone, the name, View Only or the microphone, Special Keys
+             and More. -->
         <span class="host"><i class:live={size.width > 0} aria-hidden="true"></i><span>{host?.label ?? ''}</span></span>
         <span class="divider" aria-hidden="true"></span>
         {#if viewOnly}
           <button class="icon" type="button" title="View Only (Select to Take Control)" aria-label="View Only (Select to Take Control)" aria-pressed="true"
             onclick={() => { viewOnly = false; say('Your mouse, keyboard and clipboard reach the computer again.'); }}><Icon name="eye-view" size={22} /></button>
         {/if}
-        {#if coarse}
+        {#if coarse && wide}
           <button class="icon" type="button" title={touchMode === 'trackpad' ? 'Touch Mode: Trackpad' : 'Touch Mode: Direct'}
-            aria-label={touchMode === 'trackpad' ? 'Touch Mode: Trackpad' : 'Touch Mode: Direct'} onclick={() => { touchMode = touchMode === 'trackpad' ? 'direct' : 'trackpad'; say(touchMode === 'trackpad' ? 'Trackpad: drag to move, tap to click, two fingers to right-click or scroll.' : 'Direct: touch where you mean.'); }}>
+            aria-label={touchMode === 'trackpad' ? 'Touch Mode: Trackpad' : 'Touch Mode: Direct'} onclick={toggleTouch}>
             <Icon name={touchMode === 'trackpad' ? 'mouse' : 'touch'} size={22} />
           </button>
         {/if}
+        {#if wide}
         <button class="icon" type="button" title={shown.fitted ? 'Actual Size' : 'Fit to Window'} aria-label={shown.fitted ? 'Actual Size' : 'Fit to Window'}
           onclick={toggleZoom}><Icon name={shown.fitted ? 'zoom-in-map' : 'fit-screen'} size={22} /></button>
-        {#if touchy && !keysOpen}
+        {/if}
+        {#if touchy && !keysOpen && wide}
           <!-- The key row has its own, by the keys. -->
           <button class="icon" type="button" title={kbUp ? 'Hide Keyboard' : 'Show Keyboard'} aria-label={kbUp ? 'Hide Keyboard' : 'Show Keyboard'}
             onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
             onclick={toggleKeyboard}><Icon name={kbUp ? 'keyboard-hide' : 'keyboard'} size={22} /></button>
         {/if}
-        {#if canFull}
+        {#if canFull && wide}
           <button class="icon" type="button" title={isFull ? 'Exit Full Screen' : 'Full Screen'} aria-label={isFull ? 'Exit Full Screen' : 'Full Screen'} onclick={fullscreen}>
             <Icon name={isFull ? 'fullscreen-exit' : 'fullscreen'} size={22} /></button>
         {/if}
@@ -1242,7 +1251,7 @@
         <button class="icon" type="button" title={keysOpen ? 'Hide Special Keys' : 'Show Special Keys'} aria-label={keysOpen ? 'Hide Special Keys' : 'Show Special Keys'} aria-pressed={keysOpen}
           onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
           onclick={() => { keysOpen = !keysOpen; refocus(); }}><Icon name="command" size={22} /></button>
-        {#if host?.protocol === 'rdp' && creds?.options?.microphone}
+        {#if micShown && (wide || !viewOnly)}
           <!-- The browser's own (the app sends it all session long): on and off here. -->
           <button class="icon" type="button" title={micError || `Send Microphone (${micMuted ? 'Muted' : micOn ? 'On' : 'Waiting for the Computer to Ask'})`} aria-label="Send Microphone" aria-pressed={micOn && !micMuted}
             onclick={() => { micMuted = !micMuted; }}><Icon name={micMuted || !micOn ? 'mic-off' : 'mic'} size={22} /></button>
@@ -1251,6 +1260,28 @@
       </div>
       {#if menuOpen}
         <div class="menu" role="menu">
+          {#if !wide}
+            <!-- On a phone, what the bar leaves out. -->
+            {#if coarse}
+              <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; toggleTouch(); }}>
+                <Icon name={touchMode === 'trackpad' ? 'touch' : 'mouse'} size={20} />{touchMode === 'trackpad' ? 'Touch Mode: Direct' : 'Touch Mode: Trackpad'}</button>
+            {/if}
+            {#if touchy && !keysOpen}
+              <button class="item" role="menuitem" type="button" onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
+                onclick={() => { menuOpen = false; toggleKeyboard(); }}><Icon name="keyboard" size={20} />{kbUp ? 'Hide Keyboard' : 'Show Keyboard'}</button>
+            {/if}
+            <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; toggleZoom(); }}>
+              <Icon name={shown.fitted ? 'zoom-in-map' : 'fit-screen'} size={20} />{shown.fitted ? 'Actual Size' : 'Fit to Window'}</button>
+            {#if canFull}
+              <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; fullscreen(); }}>
+                <Icon name={isFull ? 'fullscreen-exit' : 'fullscreen'} size={20} />{isFull ? 'Exit Full Screen' : 'Full Screen'}</button>
+            {/if}
+            {#if micShown && viewOnly}
+              <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; micMuted = !micMuted; }}>
+                <Icon name={micMuted || !micOn ? 'mic-off' : 'mic'} size={20} />{micMuted ? 'Unmute Microphone' : 'Mute Microphone'}</button>
+            {/if}
+            <hr>
+          {/if}
           <!-- In the app's groups: keys, files, what you see, the machine,
                and leaving. -->
           <button class="item" role="menuitem" type="button" onclick={() => { viewOnly = !viewOnly; if (viewOnly) releaseMouse(); menuOpen = false; say(viewOnly ? 'View only: your mouse, keyboard and clipboard are not sent.' : 'Your mouse, keyboard and clipboard reach the computer again.'); }}>
@@ -1300,11 +1331,11 @@
         </div>
       {/if}
     {/if}
-    {#if recording}<div class="rec" role="status">● REC {recElapsed}</div>{/if}
+    {#if recording}<div class="rec" role="status"><i aria-hidden="true"></i>{t('sessionRecordingBadge', { time: recElapsed })}</div>{/if}
     {#if statsOn && size.width}
       {@const now = statsHistory.at(-1)}
       <!-- Performance, as the app's overlay: frames a second with a half
-           minute's trace, bandwidth, the round trip, and the picture's size. -->
+           minute's trace, bandwidth, and the picture's size. -->
       <div class="perf" role="group" aria-label="Performance">
         <div class="perf-row">
           <div class="cell"><span class="k">FPS</span><span class="v">{now ? now.fps : '–'}</span></div>
@@ -1314,8 +1345,8 @@
         </div>
         <div class="perf-row">
           <div class="cell"><span class="k">Bandwidth</span><span class="v">{now ? kbpsText(now.kbps) : '–'}</span></div>
-          <!-- Through the server, the connection reports no round trip. -->
-          <div class="cell"><span class="k">Round Trip</span><span class="v"><i class="dot" aria-hidden="true"></i>–</span></div>
+          <!-- Through the server, the connection reports no round trip, so
+               none is shown rather than a dash for good. -->
         </div>
         <span class="k">{size.width}×{size.height}</span>
       </div>
@@ -1423,10 +1454,15 @@
   /* The picture as it was while it reconnects: still, grayed, softened. */
   canvas.stale { filter: grayscale(1) brightness(0.5) blur(4px); transition: filter 0.3s; }
   canvas.view-only { cursor: not-allowed !important; }
-  .rec { position: absolute; top: 18px; left: 14px; z-index: 2; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); color: var(--danger); font: 600 13px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-  .tab { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 64px; height: 12px; padding: 0; border: 0;
-    border-radius: 0 0 var(--r-md) var(--r-md); background: color-mix(in srgb, var(--accent-fill) 55%, transparent); cursor: pointer; z-index: 2; }
-  .tab:hover, .tab:focus-visible { background: var(--accent-fill); }
+  .rec { position: absolute; top: 18px; left: 14px; z-index: 2; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); color: var(--danger); font: 600 13px var(--font); font-variant-numeric: tabular-nums; }
+  .rec { display: inline-flex; align-items: center; gap: 6px; }
+  .rec i { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+  /* The toolbar's tab: slim to see, a thumb's height to hit. */
+  .tab { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 88px; height: 44px; padding: 0; border: 0;
+    background: transparent; cursor: pointer; z-index: 2; }
+  .tab::before { content: ''; position: absolute; top: 0; left: 12px; right: 12px; height: 8px; border-radius: 0 0 var(--r-md) var(--r-md);
+    background: color-mix(in srgb, var(--accent-fill) 55%, transparent); }
+  .tab:hover::before, .tab:focus-visible::before { background: var(--accent-fill); }
   .bar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px;
     border-radius: var(--r-md); background: color-mix(in srgb, var(--raised) 96%, transparent); border: 1px solid var(--border-strong); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); z-index: 2; max-width: calc(100vw - 16px); box-sizing: border-box; }
   .icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-md);
@@ -1468,7 +1504,6 @@
   .perf .cell { display: flex; flex-direction: column; gap: 1px; }
   .perf .k { font: 600 12px var(--font); color: var(--text-2); }
   .perf .v { display: inline-flex; align-items: center; gap: 4px; font: 600 12px var(--font); font-variant-numeric: tabular-nums; color: var(--text); }
-  .perf .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); }
   .notice { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 8px 14px; border-radius: var(--r-md);
     background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid var(--border-strong); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); pointer-events: none; z-index: 2; font-size: 14px; text-align: center; }
   .keybar { display: flex; gap: 6px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); overflow-x: auto; background: color-mix(in srgb, var(--raised) 94%, transparent);

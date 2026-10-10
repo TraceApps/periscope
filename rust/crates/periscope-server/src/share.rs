@@ -161,16 +161,32 @@ fn usable(app: &App, token: &str) -> Option<(i64, String, bool)> {
         .flatten()
 }
 
-/// The viewer page for a link: no sign-in, watch only.
+/// The viewer page for a link: no sign-in, watch only, saying who shared it
+/// and until when.
 pub async fn page(State(app): State<Arc<App>>, ip: ClientIp, Path(token): Path<String>) -> Response {
     if app.limits.check(&ip, crate::guard::Guess::Code).is_err() {
         return Redirect::to("/").into_response();
     }
     let Some((_, name, _)) = usable(&app, &token) else {
         app.limits.failed(&ip, crate::guard::Guess::Code);
-        return (StatusCode::GONE, "This link has run out or been turned off. Ask whoever sent it for a new one.").into_response();
+        // The viewer's own page, saying so, rather than bare text: the first
+        // thing a guest ever sees.
+        let mut gone = crate::connect::viewer_page(&app, "", "Periscope", String::new(), None,
+            json!({ "gone": "This link has run out or been turned off. Ask whoever sent it for a new one." }));
+        *gone.status_mut() = StatusCode::GONE;
+        return gone;
     };
-    crate::connect::viewer_page(&app, &format!("/api/share/{token}/connect"), &name, String::new(), None)
+    let (by, expires) = app
+        .db
+        .lock()
+        .unwrap()
+        .query_row(
+            "SELECT u.name, l.expires FROM share_links l JOIN users u ON u.id = l.created_by WHERE l.token = ?1",
+            params![token],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)),
+        )
+        .unwrap_or_default();
+    crate::connect::viewer_page(&app, &format!("/api/share/{token}/connect"), &name, String::new(), None, json!({ "by": by, "expires": expires }))
 }
 
 /// A guest's offer, through a link.

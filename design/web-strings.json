@@ -165,5 +165,6 @@
   "certTrustNew",
   "certPreviousFingerprint",
   "certNewFingerprint",
-  "certFingerprint"
+  "certFingerprint",
+  "sessionRecordingBadge"
 ]

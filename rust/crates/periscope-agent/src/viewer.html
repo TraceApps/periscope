@@ -156,7 +156,10 @@
   #softkb { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0;
     resize: none; font-size: 16px; }
   #rec { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 30; padding: 4px 12px; border-radius: 999px;
-    background: var(--danger); color: var(--on-danger); font: 600 13px var(--font); pointer-events: none; }
+    background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); color: var(--danger); font: 600 13px var(--font); font-variant-numeric: tabular-nums; pointer-events: none; }
+  #rec { display: inline-flex; align-items: center; gap: 6px; }
+  #rec i { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+  #rec[hidden] { display: none; }
   #stats { position: fixed; left: 8px; bottom: 8px; padding: 6px 10px; border-radius: var(--r-sm);
     background: color-mix(in srgb, var(--raised) 72%, transparent); font-variant-numeric: tabular-nums;
     white-space: pre; pointer-events: none; }
@@ -182,16 +185,32 @@
     background: var(--raised); color: var(--text); font: 600 13px var(--font); touch-action: manipulation; }
   #keybar button.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); }
   #keybar .sep { flex: none; width: 1px; background: var(--border-strong); margin: 4px 2px; }
-  #tab { position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: 64px; height: 12px; padding: 0;
-    border: 0; border-radius: 0 0 var(--r-md) var(--r-md); background: color-mix(in srgb, var(--accent-fill) 55%, transparent); cursor: pointer; }
-  #tab:hover, #tab:focus-visible { background: var(--accent-fill); }
-  /* Once the agent says how the connection is doing, the tab shows it. */
-  #tab.good { background: color-mix(in srgb, var(--online) 70%, transparent); }
-  #tab.fair { background: color-mix(in srgb, var(--accent-fill) 85%, transparent); }
-  #tab.poor { background: color-mix(in srgb, var(--danger) 90%, transparent); }
-  #tab.good:hover, #tab.good:focus-visible { background: var(--online); }
-  #tab.fair:hover, #tab.fair:focus-visible { background: var(--accent-fill); }
-  #tab.poor:hover, #tab.poor:focus-visible { background: var(--danger); }
+  /* The toolbar's tab: slim to see, a thumb's height to hit, and, once the
+     agent says how the connection is doing, its bars inside: a shape, not
+     only a color. */
+  #tab { position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: 88px; height: 44px; padding: 0;
+    border: 0; background: transparent; cursor: pointer; display: flex; justify-content: center; align-items: flex-start; }
+  #tab::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 18px; border-radius: 0 0 var(--r-md) var(--r-md);
+    background: color-mix(in srgb, var(--raised) 85%, transparent); border: 1px solid var(--border-strong); border-top: 0; }
+  #tab:hover::before, #tab:focus-visible::before { background: var(--raised); }
+  #tab svg { position: relative; width: 14px; height: 14px; margin-top: 2px; color: var(--text-3); }
+  #tab.good svg { color: var(--online); }
+  #tab.fair svg { color: var(--accent); }
+  #tab.poor svg { color: var(--danger); }
+  /* A phone's bar: the name and four (the connection, one button for the
+     moment, Special Keys, More), as the app's and the web console's; the
+     rest are in More. */
+  @media (max-width: 519.98px) {
+    #bar #touchBtn, #bar #monitorsBtn, #bar #fitBtn, #bar #keyboardBtn, #bar #full, #bar #pipBtn { display: none; }
+    #bar #chatBtn:not([data-unread]), #bar.watching #chatBtn { display: none; }
+  }
+  /* A share link's guest only watches: no input controls, and the pill says
+     whose computer it is and for how long, with Leave. */
+  body.guest #touchBtn, body.guest #keyboardBtn, body.guest #keysBtn, body.guest #viewOnlyBtn, body.guest #keybar { display: none !important; }
+  body.guest #bar .host { display: inline-grid; grid-template-columns: auto auto; column-gap: 8px; row-gap: 0; }
+  body.guest #bar .host i { grid-row: 1 / 3; }
+  #guestLeft { grid-column: 2; font-size: 12px; line-height: 1.2; color: var(--text-2); white-space: nowrap; }
+  #guestLeft[hidden] { display: none; }
   #signalBtn.good { color: var(--online); }
   #signalBtn.fair { color: var(--accent); }
   #signalBtn.poor { color: var(--danger); }
@@ -218,7 +237,7 @@
   #bar .host span { min-width: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
   #bar .divider { flex: none; width: 1px; height: 22px; margin-right: 2px; background: var(--border-strong); }
   #bar .icon { flex: none; }
-  @media (max-width: 519px) { #bar .host span { max-width: 120px; } }
+  @media (max-width: 519px) { #bar .host span { max-width: 120px; } #bar .host { flex: none; } }
   #keybar button.kb { display: inline-flex; align-items: center; justify-content: center; }
   #keybar button.kb svg { width: 20px; height: 20px; fill: currentColor; }
   /* The special keys take the bottom of the window, as the app's key bar
@@ -358,7 +377,7 @@
   #chatBtn { position: relative; }
   #chatBtn[data-unread]::after { content: attr(data-unread); position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px;
     padding: 0 4px; border-radius: var(--r-sm); background: var(--accent-fill); color: var(--on-accent); font-size: 12px; font-weight: 700; line-height: 16px; }
-  #tab.unread::after { content: ""; position: absolute; top: 2px; right: -12px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-fill); }
+  #tab.unread::after { content: ""; position: absolute; top: 5px; right: 18px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-fill); }
   #files { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100%); display: flex; flex-direction: column;
     background: var(--raised); border-left: 1px solid var(--border-strong); box-shadow: -14px 0 40px rgba(0, 0, 0, 0.45); z-index: 2; }
   #files[hidden], #drop[hidden], #fileAsk[hidden], #rowMenu[hidden] { display: none; }
@@ -501,7 +520,7 @@
      Monitors, Fit to Window / Actual Size, the keyboard, Full Screen,
      Picture-in-Picture, Special Keys, More. -->
 <div id="bar" role="toolbar" aria-label="Session" hidden>
-  <span class="host"><i id="hostDot" aria-hidden="true"></i><span id="hostName"></span></span>
+  <span class="host"><i id="hostDot" aria-hidden="true"></i><span id="hostName"></span><small id="guestLeft" hidden></small></span>
   <span class="divider" aria-hidden="true"></span>
   <button id="signalBtn" class="icon unknown" type="button" title="Checking the connection…" aria-label="Checking the connection…"></button>
   <button id="chatBtn" class="icon" type="button" title="Chat" aria-label="Chat" hidden></button>
@@ -515,6 +534,7 @@
   <button id="full" class="icon" type="button" title="Full Screen" aria-label="Full Screen"></button>
   <button id="pipBtn" class="icon" type="button" title="Picture-in-Picture" aria-label="Picture-in-Picture" hidden></button>
   <button id="keysBtn" class="icon" type="button" title="Show Special Keys" aria-label="Show Special Keys" aria-pressed="false"></button>
+  <button id="leaveBtn" class="icon" type="button" title="Leave" aria-label="Leave" hidden></button>
   <button id="moreBtn" class="icon" type="button" aria-haspopup="menu" aria-expanded="false" title="More"
     aria-label="More"></button>
 </div>
@@ -603,6 +623,8 @@ const ICONS = {"article_outlined": "<path d=\"M216,40H40A16,16,0,0,0,24,56V200a1
 function svg(name) {
   return `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${ICONS[name] ?? ''}</svg>`;
 }
+// The tab's bars, dim until the agent says how the connection is.
+tab.innerHTML = svg('signal_cellular_alt');
 
 // The toolbar opens from its tab, and closes a moment after the pointer
 // leaves it (or with Escape), so it never sits over the remote screen.
@@ -625,7 +647,8 @@ function closeBar() {
   tab.hidden = false;
   tab.setAttribute('aria-expanded', 'false');
 }
-const later = () => { closing = setTimeout(() => { if (menus().every(m => m.hidden)) closeBar(); }, 1200); };
+// Gone 3 s after the pointer leaves, as the app's and the web console's.
+const later = () => { closing = setTimeout(() => { if (menus().every(m => m.hidden)) closeBar(); }, 3000); };
 tab.addEventListener('click', openBar);
 tab.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') openBar(); });
 bar.addEventListener('pointerleave', later);
@@ -740,6 +763,7 @@ function setQuality(q) {
   const level = LEVELS[q.level] ? q.level : 'good';
   tab.classList.remove('good', 'fair', 'poor');
   tab.classList.add(level);
+  tab.innerHTML = svg(level === 'good' ? 'signal_cellular_alt' : level === 'fair' ? 'signal_cellular_alt_2_bar' : 'signal_cellular_alt_1_bar');
   const btn = document.getElementById('signalBtn');
   btn.hidden = false;
   clearTimeout(signalWait);
@@ -827,7 +851,8 @@ function showMonitorsBtn() {
   monitorsBtn.innerHTML = svg(shownScreen < 0 ? 'view_quilt_outlined'
     : shownScreen === virtualAt ? 'fit_screen_outlined' : 'monitor_outlined');
 }
-monitorsBtn.addEventListener('click', () => monitorsBtn.classList.contains('pending') || openMenu(document.getElementById('monitorsMenu'), monitorsBtn, [
+// Under its button, or More's on a phone, where it's in More.
+monitorsBtn.addEventListener('click', () => monitorsBtn.classList.contains('pending') || openMenu(document.getElementById('monitorsMenu'), monitorsBtn.offsetParent ? monitorsBtn : document.getElementById('moreBtn'), [
   { label: 'All Monitors', icon: 'view_quilt_outlined', checked: shownScreen === -1, act: () => pickScreen(-1) },
   ...monitorList.map(([, , w, h], i) => ({
     label: `Monitor ${i + 1}  ·  ${w} × ${h}`, icon: 'monitor_outlined', checked: shownScreen === i, act: () => pickScreen(i),
@@ -2136,11 +2161,45 @@ const pipBtn = document.getElementById('pipBtn');
 const pipOnBar = () => !!document.pictureInPictureEnabled && innerWidth >= 520;
 viewOnlyBtn.innerHTML = svg('visibility_outlined');
 pipBtn.innerHTML = svg('picture_in_picture_alt_outlined');
+// A share link's guest: who shared it and until when; null for anyone else.
+const GUEST = CONFIG.guest && !CONFIG.guest.gone ? CONFIG.guest : null;
+function guestLeft() {
+  const m = Math.max(0, Math.round((GUEST.expires - Date.now() / 1000) / 60));
+  return m >= 120 ? `${Math.round(m / 60)} h left` : m >= 1 ? `${m} min left` : 'Ending';
+}
+if (GUEST) {
+  document.body.classList.add('guest');
+  const leave = document.getElementById('leaveBtn');
+  leave.innerHTML = svg('logout');
+  leave.hidden = false;
+  leave.addEventListener('click', () => disconnect());
+  setInterval(() => { if (!bar.hidden) refreshBar(); }, 30000);
+}
 function refreshBar() {
   document.getElementById('hostName').textContent = COMPUTER;
+  // Under the name, for a guest: whose it is, and for how long.
+  const left = document.getElementById('guestLeft');
+  left.hidden = !GUEST;
+  if (GUEST) left.textContent = [GUEST.by && `Shared by ${GUEST.by}`, GUEST.expires && guestLeft()].filter(Boolean).join(' · ');
   document.getElementById('hostDot').classList.toggle('live', video.readyState >= 2);
   viewOnlyBtn.hidden = !viewOnly;
+  bar.classList.toggle('watching', viewOnly);
   pipBtn.hidden = !pipOnBar();
+}
+// On a phone, what the bar leaves out, first in More.
+function phoneRows() {
+  if (innerWidth >= 520) return [];
+  const shown = b => b && !b.hidden && !b.classList.contains('pending');
+  const chat = document.getElementById('chatBtn');
+  const rows = [
+    ...(shown(touchBtn) ? [{ label: touchBtn.title, icon: 'touch_app_outlined', act: () => touchBtn.click() }] : []),
+    ...(shown(keyboardBtn) ? [{ label: keyboardBtn.title, icon: 'keyboard_outlined', act: () => keyboardBtn.click() }] : []),
+    ...(shown(monitorsBtn) ? [{ label: 'Monitors', icon: 'monitor_outlined', act: () => setTimeout(() => monitorsBtn.click()) }] : []),
+    { label: document.getElementById('fitBtn').title, icon: 'fit_screen_outlined', act: () => document.getElementById('fitBtn').click() },
+    ...(shown(full) ? [{ label: full.title, icon: 'fullscreen', act: () => full.click() }] : []),
+    ...(shown(chat) && (viewOnly || !chat.dataset.unread) ? [{ label: 'Chat', icon: 'chat_bubble_outline', act: () => chat.click() }] : []),
+  ];
+  return [...rows, '-'];
 }
 viewOnlyBtn.addEventListener('click', () => {
   if (limits.has('control')) { notice('You can look at this computer, not control it.'); return; }
@@ -2179,6 +2238,7 @@ function wireMore(send, pcNow, files) {
     }, 'image/png');
   };
   moreBtn.addEventListener('click', () => openMenu(document.getElementById('moreMenu'), moreBtn, [
+    ...phoneRows(),
     ...(limits.has('control') ? [] : [viewOnly
       ? { label: 'Take Control', icon: 'mouse_outlined', act: () => { viewOnly = false; refreshBar(); } }
       : { label: 'View Only', icon: 'visibility_outlined', act: () => { viewOnly = true; refreshBar(); } }]),
@@ -2208,7 +2268,7 @@ function wireMore(send, pcNow, files) {
       ? { label: 'Unmute', icon: 'volume_up_outlined', act: () => { unmute(); send('a 1'); } }
       : { label: 'Mute', icon: 'volume_off_outlined', act: () => { sound.muted = true; send('a 0'); } },
     { label: 'Save Screenshot', icon: 'photo_camera_outlined', act: screenshot },
-    { label: recorder ? `Stop Recording (${recordedFor()})` : 'Record Session', icon: recorder ? 'stop_outlined' : 'videocam_outlined',
+    { label: recorder ? 'Stop Recording' : 'Record Session', icon: recorder ? 'stop_outlined' : 'videocam_outlined',
       act: () => (recorder ? stopRecording() : startRecording()) },
     { label: stats.hidden ? 'Show Performance' : 'Hide Performance', icon: stats.hidden ? 'insights_outlined' : 'insights_rounded',
       act: () => showStats(stats.hidden) },
@@ -3688,8 +3748,11 @@ function startRecording() {
   send('R 1');
   const pill = document.getElementById('rec');
   pill.hidden = false;
-  recordTick = setInterval(() => { pill.textContent = `● REC ${recordedFor()}`; }, 500);
-  pill.textContent = '● REC 0:00';
+  // A recording dot, then the words, as the app's and the web console's.
+  pill.innerHTML = '<i aria-hidden="true"></i><span></span>';
+  const said = pill.querySelector('span');
+  recordTick = setInterval(() => { said.textContent = `Recording ${recordedFor()}`; }, 500);
+  said.textContent = 'Recording 0:00';
   notice('Recording. The computer shows a notice that you are. Stop it from the More menu; the file is saved here.');
 }
 function stopRecording() {
@@ -3974,7 +4037,15 @@ async function connect() {
 
 // Turned away (the computer went offline, the server said no): said with a
 // way to try again, and back, rather than words on a page with no way out.
-connect().catch(e => { say(''); showEnded(e.message, "Couldn't Connect", 'Try Again'); });
+// A share link that no longer works: said on the page, with nothing to try.
+if (CONFIG.guest?.gone) {
+  say('');
+  showEnded(CONFIG.guest.gone, "Couldn't Connect", 'Try Again');
+  stateParts('endedTitle').textContent = 'This Link No Longer Works';
+  stateParts('again').hidden = true;
+  stateParts('stateBroken').hidden = true;
+  stateParts('stateMark').hidden = false;
+} else connect().catch(e => { say(''); showEnded(e.message, "Couldn't Connect", 'Try Again'); });
 </script>
 </body>
 </html>

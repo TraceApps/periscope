@@ -84,6 +84,6 @@ void main() {
         ),
       ),
     );
-    expect(find.text('● REC 1:05'), findsOneWidget);
+    expect(find.text('Recording 1:05'), findsOneWidget);
   });
 }

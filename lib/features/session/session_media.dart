@@ -115,16 +115,32 @@ class RecordingBadge extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
           border: Border.all(color: c.danger.withValues(alpha: 0.45)),
         ),
-        child: Text(
-          AppLocalizations.of(context)
-              .sessionRecordingBadge(recordedFor(elapsed)),
-          style: TextStyle(
-            fontFamily: uiFont,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: c.danger,
-            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-          ),
+        // A recording dot, then the words: not a capitals label. The web
+        // console and the browser viewer show the same.
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: c.danger,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              AppLocalizations.of(context)
+                  .sessionRecordingBadge(recordedFor(elapsed)),
+              style: TextStyle(
+                fontFamily: uiFont,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: c.danger,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
         ),
       ),
     );
