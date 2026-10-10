@@ -4,6 +4,7 @@
      computers for anyone else. Ending someone's session lets the viewer go
      (they can connect again; this isn't a ban). -->
 <script>
+  import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
   import Modal from '../lib/Modal.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
@@ -101,14 +102,14 @@
 </script>
 
 <div class="head">
-  <h1>Sessions</h1>
+  <h1>{t('navSessions')}</h1>
   <p class="muted">What's open now: yours, then {admin ? "everyone else's" : 'who is on your computers'}.</p>
 </div>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 <section aria-labelledby="yours">
-  <h2 id="yours">Yours</h2>
+  <h2 id="yours">{t('sessionsYours')}</h2>
   {#if yours.length}
     <ul class="list">
       {#each yours as y (y.tab)}
@@ -119,7 +120,7 @@
             <span class="sub">In another tab</span>
           </div>
           <span class="time">{length(y.since)}</span>
-          <button class="button small" type="button" onclick={() => leave(y)}>Disconnect</button>
+          <button class="button small" type="button" onclick={() => leave(y)}>{t('commonDisconnect')}</button>
         </li>
       {/each}
     </ul>
@@ -129,7 +130,7 @@
 </section>
 
 <section aria-labelledby="others">
-  <h2 id="others">{admin ? 'Everyone' : 'On Your Computers'}</h2>
+  <h2 id="others">{admin ? t('sessionsEveryone') : t('sessionsOnYourComputers')}</h2>
   {#if loadError}
     <LoadError error={loadError} onRetry={load} />
   {:else if !sessions}
@@ -144,23 +145,23 @@
             <span class="sub">on <b>{s.device}</b>{admin ? ` · ${s.owner}` : ''}</span>
           </div>
           <span class="time">{length(s.since)}</span>
-          <button class="button small" type="button" onclick={() => (ending = s)}>End Session</button>
+          <button class="button small" type="button" onclick={() => (ending = s)}>{t('sessionsEnd')}</button>
         </li>
       {/each}
     </ul>
   {:else}
-    <p class="none">Nobody else is connected right now.</p>
+    <p class="none">{t('sessionsNobodyElse')}</p>
   {/if}
 </section>
 
 {#if ending}
-  <Modal title="End This Session?" onClose={() => (ending = null)}>
+  <Modal title={t('sessionsEndTitle')} onClose={() => (ending = null)}>
     {#snippet children()}
       <p class="muted"><b>{ending.viewer}</b> is let go from <b>{ending.device}</b>. They can connect again; this doesn't block them. To stop someone for good, share the computer with fewer people or remove their account.</p>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button text" type="button" onclick={close}>Cancel</button>
-      <button class="button danger" type="button" disabled={busy} onclick={() => end(close)}>End Session</button>
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button danger" type="button" disabled={busy} onclick={() => end(close)}>{t('sessionsEnd')}</button>
     {/snippet}
   </Modal>
 {/if}

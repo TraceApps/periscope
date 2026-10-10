@@ -6,6 +6,7 @@
      as it was left. On a phone, four tabs: Computers, Sessions, Files and
      You (the rest). -->
 <script>
+  import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
   import Logo from '../lib/Logo.svelte';
   import Icon from '../lib/Icon.svelte';
@@ -44,13 +45,13 @@
 
   // The places, in the app's order and with its icons.
   const pages = [
-    { path: '/devices', label: 'Computers', icon: 'devices' },
-    { path: '/sessions', label: 'Sessions', icon: 'sessions' },
-    { path: '/files', label: 'Files', icon: 'folder' },
-    { path: '/activity', label: 'Activity', icon: 'activity', admin: true },
-    { path: '/people', label: 'People', icon: 'people', admin: true },
-    { path: '/deploy', label: 'Deploy', icon: 'deploy', admin: true },
-    { path: '/server', label: 'Server', icon: 'server', admin: true },
+    { path: '/devices', label: t('navHosts'), icon: 'devices' },
+    { path: '/sessions', label: t('navSessions'), icon: 'sessions' },
+    { path: '/files', label: t('navFiles'), icon: 'folder' },
+    { path: '/activity', label: t('manageActivity'), icon: 'activity', admin: true },
+    { path: '/people', label: t('managePeople'), icon: 'people', admin: true },
+    { path: '/deploy', label: t('manageDeploy'), icon: 'deploy', admin: true },
+    { path: '/server', label: t('navServer'), icon: 'server', admin: true },
   ];
   // Hosts (a terminal from the browser) when the server has it on, and always
   // for an admin, who can turn it on.
@@ -89,9 +90,9 @@
   });
   // Under your name: Account and Settings (this browser), and on a phone the
   // You tab that lists them with the admin places.
-  const account = { path: '/account', label: 'Account' };
-  const settings = { path: '/settings', label: 'Settings' };
-  const you = { path: '/you', label: 'You' };
+  const account = { path: '/account', label: t('manageAccount') };
+  const settings = { path: '/settings', label: t('navSettings') };
+  const you = { path: '/you', label: t('navYou') };
   const mine = [account, settings, you];
   let menuOpen = $state(false);
   // The place you're on, in Phosphor's Fill style, as the app shows it.
@@ -173,15 +174,15 @@
     <div class="brand">
       <Logo />
       <div class="brand-text"><span>Periscope</span>{#if server.name}<span class="server">{server.name}</span>{/if}</div>
-      <button class="toggle" type="button" aria-expanded={wide} aria-label={wide ? 'Collapse Sidebar' : 'Expand Sidebar'}
-        title="{wide ? 'Collapse Sidebar' : 'Expand Sidebar'} (Ctrl+B)" onclick={toggle}>
+      <button class="toggle" type="button" aria-expanded={wide} aria-label={wide ? t('navCollapse') : t('navExpand')}
+        title="{wide ? t('navCollapse') : t('navExpand')} (Ctrl+B)" onclick={toggle}>
         <Icon name={wide ? 'menu-open' : 'menu'} />
       </button>
     </div>
     <div class="items">
       {#each shown as p, i (p.path)}
         {#if p.admin && !shown[i - 1]?.admin}
-          <div class="admin-head" role="presentation"><span class="label">Admin</span></div>
+          <div class="admin-head" role="presentation"><span class="label">{t('navAdmin')}</span></div>
         {/if}
         <a href={p.path} class:current={p === current} aria-current={p === current ? 'page' : undefined}
           title={wide ? undefined : p.label} onclick={(e) => go(e, p.path)}>
@@ -192,7 +193,7 @@
            admin places, as a page. -->
       <a class="you-tab" href="/you" class:current={underYou || current === you} aria-current={current === you ? 'page' : undefined}
         onclick={(e) => go(e, '/you')}>
-        <span class="avatar small" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</span><span class="label brief">You</span>
+        <span class="avatar small" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</span><span class="label brief">{t('navYou')}</span>
       </a>
     </div>
     <div class="me" class:current={mine.includes(current)}>
@@ -201,18 +202,18 @@
         <div class="avatar" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</div>
         <div class="who">
           <span class="name">{user.name}</span>
-          <span class="role">{user.role === 'admin' ? 'Admin' : 'Member'}</span>
+          <span class="role">{user.role === 'admin' ? t('peopleRoleAdmin') : t('peopleRoleMember')}</span>
         </div>
       </button>
       {#if menuOpen}
         <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
         <div class="scrim" onclick={() => (menuOpen = false)}></div>
         <div class="menu" role="menu" aria-label="You">
-          <a role="menuitem" href="/account" onclick={(e) => go(e, '/account')}><Icon name="user" size={18} />Account</a>
-          <a role="menuitem" href="/settings" onclick={(e) => go(e, '/settings')}><Icon name="settings" size={18} />Settings</a>
-          <button role="menuitem" type="button" onclick={() => { menuOpen = false; showingKeys = true; }}><Icon name="keyboard" size={18} />Keyboard Shortcuts</button>
+          <a role="menuitem" href="/account" onclick={(e) => go(e, '/account')}><Icon name="user" size={18} />{t('manageAccount')}</a>
+          <a role="menuitem" href="/settings" onclick={(e) => go(e, '/settings')}><Icon name="settings" size={18} />{t('navSettings')}</a>
+          <button role="menuitem" type="button" onclick={() => { menuOpen = false; showingKeys = true; }}><Icon name="keyboard" size={18} />{t('shortcutsTitle')}</button>
           <hr>
-          <button role="menuitem" type="button" onclick={signOut}><Icon name="logout" size={18} />Sign Out</button>
+          <button role="menuitem" type="button" onclick={signOut}><Icon name="logout" size={18} />{t('serverSignOut')}</button>
         </div>
       {/if}
     </div>
@@ -220,7 +221,7 @@
 
   <main>
     {#if underYou}
-      <a class="to-you" href="/you" onclick={(e) => go(e, '/you')}><Icon name="back" size={18} />You</a>
+      <a class="to-you" href="/you" onclick={(e) => go(e, '/you')}><Icon name="back" size={18} />{t('navYou')}</a>
     {/if}
     {#if current.path === '/devices' && deviceId}
       {#key deviceId}

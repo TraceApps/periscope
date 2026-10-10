@@ -1355,6 +1355,9 @@ class _HostsScreenState extends State<HostsScreen> {
                                 onRefresh: _refresh,
                                 onAdd: _add,
                                 onWake: _openWake,
+                                inUse: everything
+                                    .where((h) => _statusWord(h) == 'in-use')
+                                    .length,
                                 onHelp: server?.signedIn ?? false
                                     ? () => unawaited(
                                         showHelpSomeone(context, server!),
@@ -1781,6 +1784,7 @@ class _Header extends StatelessWidget {
     required this.onRefresh,
     required this.onAdd,
     required this.onWake,
+    this.inUse = 0,
     this.onHelp,
   });
 
@@ -1796,6 +1800,9 @@ class _Header extends StatelessWidget {
 
   /// Help Someone, signed in to a server.
   final VoidCallback? onHelp;
+
+  /// How many of them someone is connected to.
+  final int inUse;
 
   @override
   Widget build(BuildContext context) {
@@ -1817,6 +1824,7 @@ class _Header extends StatelessWidget {
             else
               context.l10n.hostsOnlineCount(online),
             if (!probing && asleep > 0) context.l10n.hostsAsleepCount(asleep),
+            if (!probing && inUse > 0) context.l10n.hostsInUseCount(inUse),
           ].join(', ');
 
     // The page's own name, as every page has: Periscope's is in the

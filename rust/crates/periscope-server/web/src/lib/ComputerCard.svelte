@@ -5,6 +5,7 @@
      is the app's phone row; Compact is one line. The card itself connects
      (wakes first, asleep); everything else is in its menu. -->
 <script>
+  import { t } from './i18n.js';
   import Icon from './Icon.svelte';
   import OsBadge from './OsBadge.svelte';
   import StatusDot from './StatusDot.svelte';
@@ -25,12 +26,12 @@
   const off = $derived(item.status === 'offline');
   const dot = $derived(item.waking ? 'asleep' : item.viewer ? 'in-use' : item.status);
   const word = $derived(
-    item.waking ? 'Waking…'
-      : item.viewer ? `In Use by ${item.viewer}`
-      : { online: 'Online', asleep: 'Asleep', offline: 'Offline', unknown: 'Checking' }[item.status] ?? 'Checking',
+    item.waking ? t('statusWaking')
+      : item.viewer ? `${t('statusInUse')} by ${item.viewer}`
+      : { online: t('statusOnline'), asleep: t('statusAsleep'), offline: t('statusOffline'), unknown: t('statusChecking') }[item.status] ?? t('statusChecking'),
   );
   // What the card does when it's tapped, in words, for the hint and readers.
-  const action = $derived(asleep && onWake ? 'Wake and Connect' : 'Connect');
+  const action = $derived(asleep && onWake ? 'Wake and Connect' : t('commonConnect'));
   const can = $derived(item.status !== 'offline' || !!onPage);
   const meta = $derived(item.address || item.system);
 </script>
@@ -106,7 +107,7 @@
     </div>
     <div class="acts">
       {#if asleep && onWake && !item.waking}
-        <button class="icon" type="button" title="Wake" aria-label="Wake {item.name}" onclick={onWake}><Icon name="bolt" size={18} /></button>
+        <button class="icon" type="button" title={t('commonWake')} aria-label="{t('commonWake')} {item.name}" onclick={onWake}><Icon name="bolt" size={18} /></button>
       {/if}
       <MenuButton label="More for {item.name}" items={menu} />
     </div>
@@ -121,9 +122,9 @@
     <span class="meta" role="cell">{item.lastSeen ?? ''}</span>
     <span class="acts" role="cell">
       {#if asleep && onWake && !item.waking}
-        <button class="icon" type="button" title="Wake" aria-label="Wake {item.name}" onclick={onWake}><Icon name="bolt" size={18} /></button>
+        <button class="icon" type="button" title={t('commonWake')} aria-label="{t('commonWake')} {item.name}" onclick={onWake}><Icon name="bolt" size={18} /></button>
       {:else if can && !off}
-        <button class="button small" type="button" onclick={onConnect}>Connect</button>
+        <button class="button small" type="button" onclick={onConnect}>{t('commonConnect')}</button>
       {/if}
       <MenuButton label="More for {item.name}" items={menu} />
     </span>

@@ -154,6 +154,12 @@ abstract class AppLocalizations {
   /// **'{count} asleep'**
   String hostsAsleepCount(int count);
 
+  /// No description provided for @hostsInUseCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} in use'**
+  String hostsInUseCount(Object count);
+
   /// No description provided for @hostsEmptyBody.
   ///
   /// In en, this message translates to:
@@ -5059,7 +5065,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsEmptyImport.
   ///
   /// In en, this message translates to:
-  /// **'Import'**
+  /// **'Import Hosts'**
   String get hostsEmptyImport;
 
   /// No description provided for @vncWrongPassword.

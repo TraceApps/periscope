@@ -5,8 +5,9 @@
      word is said to a screen reader unless [announce] is off because the
      word is written beside it. -->
 <script>
+  import { t } from './i18n.js';
   let { status = 'unknown', size = 9, announce = true, pulse = false } = $props();
-  const words = { online: 'Online', 'in-use': 'In Use', asleep: 'Asleep', offline: 'Offline', unknown: 'Checking' };
+  const words = { online: t('statusOnline'), 'in-use': t('statusInUse'), asleep: t('statusAsleep'), offline: t('statusOffline'), unknown: t('statusChecking') };
   const colors = { online: 'var(--online)', 'in-use': 'var(--online)', asleep: 'var(--asleep)', offline: 'var(--offline)', unknown: 'var(--text-3)' };
   const color = $derived(colors[status] ?? colors.unknown);
 </script>

@@ -7,6 +7,7 @@
      Computers refresh every few seconds while the page is in sight; saved
      hosts every minute. -->
 <script>
+  import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
   import { ago } from '../lib/time.js';
   import Icon from '../lib/Icon.svelte';
@@ -98,8 +99,8 @@
   // ---- Choices, this browser's ----
   const remembered = (k, fallback) => { try { return localStorage.getItem(k) ?? fallback; } catch { return fallback; } };
   const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
-  const SORTS = [['recent', 'Recently Used'], ['name', 'Name'], ['status', 'Online First'], ['added', 'Order Added']];
-  const VIEWS = [['auto', 'Automatic', 'view-auto'], ['grid', 'Grid', 'view-grid'], ['list', 'List', 'view-list'], ['compact', 'Compact', 'view-compact']];
+  const SORTS = [['recent', t('hostsSortRecent')], ['name', t('hostsSortName')], ['status', t('hostsSortStatus')], ['added', t('hostsSortAdded')]];
+  const VIEWS = [['auto', t('commonAutomatic'), 'view-auto'], ['grid', t('settingsGrid'), 'view-grid'], ['list', t('settingsList'), 'view-list'], ['compact', t('settingsListDense'), 'view-compact']];
   const KINDS = [['all', 'All Kinds'], ['agent', 'Agent'], ['rdp', 'RDP'], ['vnc', 'VNC'], ['ssh', 'SSH']];
   let sort = $state(SORTS.some(([k]) => k === remembered('periscope-host-sort', '')) ? remembered('periscope-host-sort', '') : 'recent');
   let viewChoice = $state(VIEWS.some(([k]) => k === remembered('periscope-view', '')) ? remembered('periscope-view', '') : 'auto');
@@ -132,8 +133,8 @@
   // ---- One shape for every card ----
   function deviceItem(d) {
     const owner = d.temporary ? `Help session for ${d.owner}`
-      : !d.mine && !d.manage ? `Shared with you by ${d.owner}`
-      : !d.mine ? `Belongs to ${d.owner}`
+      : !d.mine && !d.manage ? t('hostSharedBy', { owner: d.owner })
+      : !d.mine ? t('hostBelongsTo', { owner: d.owner })
       : d.shared_with ? `Shared with ${people(d.shared_with)}` : null;
     return {
       key: `d:${d.id}`, kind: 'agent', name: d.name, favorite: false, status: deviceStatus(d) === 'in-use' ? 'online' : deviceStatus(d),
@@ -143,7 +144,7 @@
     };
   }
   function hostItem(h) {
-    const owner = !h.mine ? `Shared with you by ${h.owner}`
+    const owner = !h.mine ? t('hostSharedBy', { owner: h.owner })
       : h.shared ? 'Shared with everyone' : h.shared_with?.length ? `Shared with ${people(h.shared_with.length)}` : null;
     const port = h.port !== defaults[h.protocol] ? `:${h.port}` : '';
     return {
@@ -191,10 +192,10 @@
       else loose.push(it);
     }
     const out = [];
-    if (help.length) out.push({ key: 'help', title: 'Help Sessions', items: sorted(help) });
+    if (help.length) out.push({ key: 'help', title: t('hostsHelpSessions'), items: sorted(help) });
     for (const name of [...byGroup.keys()].sort((a, b) => a.localeCompare(b))) out.push({ key: `g:${name}`, title: name, group: name, items: sorted(byGroup.get(name)) });
-    if (loose.length) out.push({ key: 'loose', title: 'Other', items: sorted(loose) });
-    if (shared.length) out.push({ key: 'shared', title: 'Shared With You', items: sorted(shared) });
+    if (loose.length) out.push({ key: 'loose', title: t('hostsUngrouped'), items: sorted(loose) });
+    if (shared.length) out.push({ key: 'shared', title: t('hostsSharedWithYou'), items: sorted(shared) });
     // One section of everything: no heading.
     if (out.length === 1 && out[0].key !== 'help' && out[0].key !== 'shared') out[0].title = '';
     return out;
@@ -228,7 +229,8 @@
     if (!all.length) return 'Nothing here yet.';
     const n = (s) => all.filter((x) => s.includes(x)).length;
     const online = n(['online', 'in-use']), asleep = n(['asleep']), inUse = n(['in-use']);
-    return [`${all.length} computer${all.length === 1 ? '' : 's'}`, `${online} online`, asleep ? `${asleep} asleep` : null, inUse ? `${inUse} in use` : null]
+    return [t('hostsCount', { count: all.length }), t('hostsOnlineCount', { count: online }),
+      asleep ? t('hostsAsleepCount', { count: asleep }) : null, inUse ? t('hostsInUseCount', { count: inUse }) : null]
       .filter(Boolean).join(', ');
   });
   const nothing = $derived(devices && hosts && !devices.length && !hosts.length);
@@ -504,26 +506,26 @@
     const d = it.device;
     if (d) {
       const items = [];
-      if (d.online) items.push({ label: 'Connect', icon: 'devices', run: () => openSession(`/connect/${d.id}`) });
-      if (d.online && d.about?.files) items.push({ label: 'Files', icon: 'folder-open', run: () => onOpenFiles(d.id) });
-      if (!d.online && d.can_wake && d.manage) items.push({ label: 'Wake', icon: 'bolt', run: () => wakeDevice(d) });
+      if (d.online) items.push({ label: t('commonConnect'), icon: 'devices', run: () => openSession(`/connect/${d.id}`) });
+      if (d.online && d.about?.files) items.push({ label: t('navFiles'), icon: 'folder-open', run: () => onOpenFiles(d.id) });
+      if (!d.online && d.can_wake && d.manage) items.push({ label: t('commonWake'), icon: 'bolt', run: () => wakeDevice(d) });
       if (items.length) items.push('-');
-      items.push({ label: 'Computer Page', icon: 'info', run: () => onOpen(d.id) });
-      if (d.manage && !d.temporary) items.push({ label: 'Share', icon: 'share', run: () => (sharing = d) });
-      if (admin && d.agent === 'behind' && d.online && !updating[d.id]) items.push({ label: 'Update Agent', icon: 'deploy', run: () => update(d) });
-      if (d.manage) items.push('-', { label: d.temporary ? 'End Help Session' : 'Remove', icon: d.temporary ? 'close' : 'trash', danger: true, run: () => (removing = d) });
+      items.push({ label: t('hostComputerPage'), icon: 'info', run: () => onOpen(d.id) });
+      if (d.manage && !d.temporary) items.push({ label: t('commonShare'), icon: 'share', run: () => (sharing = d) });
+      if (admin && d.agent === 'behind' && d.online && !updating[d.id]) items.push({ label: t('bulkUpdate'), icon: 'deploy', run: () => update(d) });
+      if (d.manage) items.push('-', { label: d.temporary ? 'End Help Session' : t('bulkRemove'), icon: d.temporary ? 'close' : 'trash', danger: true, run: () => (removing = d) });
       return items;
     }
     const h = it.host;
-    const items = [{ label: 'Connect', icon: h.protocol === 'ssh' ? 'terminal' : 'desktop', run: () => openHost(h) }];
-    if (h.protocol === 'ssh') items.push({ label: 'Files', icon: 'folder-open', run: () => openHost(h, 'files') });
-    if (h.mine && h.options?.mac && reach[h.id] !== true) items.push({ label: 'Wake', icon: 'bolt', run: () => wakeHost(h) });
+    const items = [{ label: t('commonConnect'), icon: h.protocol === 'ssh' ? 'terminal' : 'desktop', run: () => openHost(h) }];
+    if (h.protocol === 'ssh') items.push({ label: t('navFiles'), icon: 'folder-open', run: () => openHost(h, 'files') });
+    if (h.mine && h.options?.mac && reach[h.id] !== true) items.push({ label: t('commonWake'), icon: 'bolt', run: () => wakeHost(h) });
     if (!h.mine) return items;
     items.push('-',
-      { label: h.options?.favorite ? 'Remove from Favorites' : 'Add to Favorites', icon: h.options?.favorite ? 'star' : 'star-outline', run: () => toggleFavorite(h) },
-      { label: 'Edit', icon: 'edit', run: () => (editing = h) },
-      { label: 'Duplicate', icon: 'copy', run: () => duplicate(h) },
-      '-', { label: 'Delete', icon: 'trash', danger: true, run: () => (deleting = h) });
+      { label: h.options?.favorite ? t('hostUnfavorite') : t('hostFavorite'), icon: h.options?.favorite ? 'star' : 'star-outline', run: () => toggleFavorite(h) },
+      { label: t('commonEdit'), icon: 'edit', run: () => (editing = h) },
+      { label: t('commonDuplicate'), icon: 'copy', run: () => duplicate(h) },
+      '-', { label: t('commonDelete'), icon: 'trash', danger: true, run: () => (deleting = h) });
     return items;
   }
 
@@ -581,9 +583,9 @@
     <p class="muted">{summary}</p>
   </div>
   <div class="head-actions">
-    <button class="button" type="button" onclick={() => (helping = true)}><Icon name="people" size={18} />Help Someone</button>
+    <button class="button" type="button" onclick={() => (helping = true)}><Icon name="people" size={18} />{t('serverHelpSomeone')}</button>
     {#if !nothing}
-      <button class="button primary" type="button" onclick={() => (choosing = true)}><Icon name="plus" size={18} />Add</button>
+      <button class="button primary" type="button" onclick={() => (choosing = true)}><Icon name="plus" size={18} />{t('hostsAddChoose')}</button>
     {/if}
   </div>
 </div>
@@ -608,22 +610,22 @@
       <input type="search" placeholder="Search" bind:this={searchBox} bind:value={query} aria-keyshortcuts="/"
         title="Words match name, address, system, person, group and tags. Narrow with tag:, group:, os:, owner:, status: (online, asleep, offline, in-use, shared, mine) or agent: (old, current). Put - before one to turn it around. Press / to search.">
     </label>
-    <Segmented label="Status" value={show} onchange={(v) => (show = v)} small
-      options={[{ value: 'all', label: 'All' }, { value: 'online', label: 'Online' }, { value: 'in-use', label: 'In Use' }, { value: 'asleep', label: 'Asleep' }, { value: 'offline', label: 'Offline' }]} />
+    <Segmented label={t('hostsStatus')} value={show} onchange={(v) => (show = v)} small
+      options={[{ value: 'all', label: t('statusAll') }, { value: 'online', label: t('statusOnline') }, { value: 'in-use', label: t('statusInUse') }, { value: 'asleep', label: t('statusAsleep') }, { value: 'offline', label: t('statusOffline') }]} />
     <div class="menus">
-      <MenuButton label="Kind" icon="devices" text={narrow ? '' : kind === 'all' ? 'Kind' : KINDS.find(([k]) => k === kind)[1]} on={kind !== 'all'} align="start"
+      <MenuButton label={t('hostsType')} icon="devices" text={narrow ? '' : kind === 'all' ? t('hostsType') : KINDS.find(([k]) => k === kind)[1]} on={kind !== 'all'} align="start"
         items={KINDS.map(([k, label]) => ({ label, checked: kind === k, run: () => (kind = k) }))} />
       {#if allTags.length > 8}
-        <MenuButton label="Tags" icon="tag" text={narrow ? '' : tagsOn ? `Tags (${tagsOn})` : 'Tags'} on={tagsOn > 0} align="start"
+        <MenuButton label={t('hostsTags')} icon="tag" text={narrow ? '' : tagsOn ? `${t('hostsTags')} (${tagsOn})` : t('hostsTags')} on={tagsOn > 0} align="start"
           items={allTags.map((t) => ({ label: t, checked: tagOn(t), run: () => flipTag(t) }))} />
       {/if}
-      <MenuButton label="Sort" icon="sort" text={narrow ? '' : SORTS.find(([k]) => k === sort)[1]} align="start"
+      <MenuButton label={t('hostsSort')} icon="sort" text={narrow ? '' : SORTS.find(([k]) => k === sort)[1]} align="start"
         items={SORTS.map(([k, label]) => ({ label, checked: sort === k, run: () => { sort = k; remember('periscope-host-sort', k); } }))} />
-      <MenuButton label="View" icon={VIEWS.find(([k]) => k === viewChoice)[2]} text={narrow ? '' : VIEWS.find(([k]) => k === viewChoice)[1]} align="start"
+      <MenuButton label={t('hostsView')} icon={VIEWS.find(([k]) => k === viewChoice)[2]} text={narrow ? '' : VIEWS.find(([k]) => k === viewChoice)[1]} align="start"
         items={VIEWS.map(([k, label, icon]) => ({ label, icon, checked: viewChoice === k, run: () => { viewChoice = k; remember('periscope-view', k); } }))} />
       {#if gateway}
         <MenuButton label="More" icon="more" align="start" items={[
-          { label: 'Import Hosts', icon: 'upload-file', run: () => (importing = true) },
+          { label: t('hostsEmptyImport'), icon: 'upload-file', run: () => (importing = true) },
           { label: 'Export Hosts', icon: 'download', run: exportAll },
         ]} />
       {/if}
@@ -684,15 +686,15 @@
 
 {#if chosen.length}
   <div class="bar" role="toolbar" aria-label="Actions for the {chosen.length} selected">
-    <span class="sel"><b>{chosen.length}</b> selected</span>
-    {#if chosen.length < tickable.length}<button class="button small" type="button" onclick={pickAll}>Select All</button>{/if}
-    <button class="button small" type="button" onclick={() => (bulk = 'wake')}><Icon name="bolt" size={16} />Wake</button>
-    <button class="button small" type="button" onclick={() => (bulk = 'move')}><Icon name="folder" size={16} />Move</button>
-    <button class="button small" type="button" onclick={() => (bulk = 'tag_add')}><Icon name="tag" size={16} />Add Tag</button>
-    <button class="button small" type="button" onclick={() => (bulk = 'tag_remove')}>Remove Tag</button>
-    {#if admin}<button class="button small" type="button" onclick={() => (bulk = 'update')}><Icon name="deploy" size={16} />Update Agent</button>{/if}
-    <button class="button small danger-text" type="button" onclick={() => (bulk = 'remove')}><Icon name="trash" size={16} />Remove</button>
-    <button class="icon clear" type="button" aria-label="Clear the selection" title="Clear" onclick={() => (picked = {})}><Icon name="close" size={18} /></button>
+    <span class="sel">{t('computersSelected', { count: chosen.length })}</span>
+    {#if chosen.length < tickable.length}<button class="button small" type="button" onclick={pickAll}>{t('hostsSelectAll')}</button>{/if}
+    <button class="button small" type="button" onclick={() => (bulk = 'wake')}><Icon name="bolt" size={16} />{t('bulkWake')}</button>
+    <button class="button small" type="button" onclick={() => (bulk = 'move')}><Icon name="folder" size={16} />{t('bulkMove')}</button>
+    <button class="button small" type="button" onclick={() => (bulk = 'tag_add')}><Icon name="tag" size={16} />{t('bulkTag')}</button>
+    <button class="button small" type="button" onclick={() => (bulk = 'tag_remove')}>{t('bulkUntag')}</button>
+    {#if admin}<button class="button small" type="button" onclick={() => (bulk = 'update')}><Icon name="deploy" size={16} />{t('bulkUpdate')}</button>{/if}
+    <button class="button small danger-text" type="button" onclick={() => (bulk = 'remove')}><Icon name="trash" size={16} />{t('bulkRemove')}</button>
+    <button class="icon clear" type="button" aria-label={t('computersClearSelection')} title={t('computersClearSelection')} onclick={() => (picked = {})}><Icon name="close" size={18} /></button>
   </div>
 {/if}
 
@@ -700,23 +702,23 @@
   <div class="choices">
     <button type="button" class="choice" onclick={() => choose('computer')}>
       <span class="ic"><Icon name="cast-connected" size={22} /></span>
-      <span class="ct"><b>Add Computer</b><span>Install Periscope on it: the best picture, from anywhere.</span></span>
+      <span class="ct"><b>{t('computersAdd')}</b><span>{t('hostsAddComputerBody')}</span></span>
     </button>
     <button type="button" class="choice" disabled={!gateway} onclick={() => choose('host')}>
       <span class="ic"><Icon name="desktop" size={22} /></span>
-      <span class="ct"><b>Add Host</b><span>{gateway ? 'An RDP, VNC or SSH machine, with nothing to install.' : admin ? 'Turn on the web terminal in Server > Features to add RDP, VNC and SSH machines.' : 'An admin can turn on RDP, VNC and SSH machines here.'}</span></span>
+      <span class="ct"><b>{t('hostsAdd')}</b><span>{gateway ? t('hostsAddHostBody') : admin ? 'Turn on the web terminal in Server > Features to add RDP, VNC and SSH machines.' : 'An admin can turn on RDP, VNC and SSH machines here.'}</span></span>
     </button>
     {#if gateway}
       <button type="button" class="choice" onclick={() => choose('import')}>
         <span class="ic"><Icon name="upload-file" size={22} /></span>
-        <span class="ct"><b>Import Hosts</b><span>From a file the app, or another app, exported.</span></span>
+        <span class="ct"><b>{t('hostsEmptyImport')}</b><span>From a file the app, or another app, exported.</span></span>
       </button>
     {/if}
   </div>
 {/snippet}
 
 {#if choosing}
-  <Modal title="Add" onClose={() => (choosing = false)}>
+  <Modal title={t('hostsAddChoose')} onClose={() => (choosing = false)}>
     {#snippet children()}{@render choices()}{/snippet}
   </Modal>
 {/if}

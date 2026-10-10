@@ -63,6 +63,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String hostsInUseCount(Object count) {
+    return '$count in use';
+  }
+
+  @override
   String get hostsEmptyBody =>
       'Add a machine by hand, or let Periscope look for them on this network and your tailnet.';
 
@@ -2974,7 +2979,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hostsSortAdded => 'Order Added';
 
   @override
-  String get hostsEmptyImport => 'Import';
+  String get hostsEmptyImport => 'Import Hosts';
 
   @override
   String get vncWrongPassword =>
