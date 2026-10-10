@@ -219,6 +219,16 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('off and wakeable, a server computer is asleep, not offline', (
+    tester,
+  ) async {
+    final fake = _Fake();
+    await open(tester, fake);
+    final server = AppScope.of(tester.element(find.byType(ComputerScreen))).server!;
+    final laptop = server.hosts.firstWhere((h) => h.label == 'Laptop');
+    expect(server.statusOf(laptop), Reachability.sleeping);
+  });
+
   testWidgets('Wake Through lists the SSH hosts here and saves the choice', (
     tester,
   ) async {

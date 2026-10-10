@@ -24,3 +24,11 @@ test('In Use is only for computers with the agent; All shows everything', () => 
   assert.equal(showsHost('in-use', 'online'), false);
   for (const s of ['online', 'offline', 'asleep', 'unknown']) assert.equal(showsHost('all', s), true);
 });
+
+test('status:asleep finds computers the server can wake, and only those', async () => {
+  const { parse, matches } = await import('../src/lib/filter.js');
+  const q = parse('status:asleep');
+  assert.equal(matches({ name: 'a', online: false, can_wake: true, tags: [] }, q), true);
+  assert.equal(matches({ name: 'b', online: false, can_wake: false, tags: [] }, q), false);
+  assert.equal(matches({ name: 'c', online: true, can_wake: true, tags: [] }, q), false);
+});

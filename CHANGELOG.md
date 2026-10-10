@@ -19,6 +19,7 @@
 
 ### Fixed
 
+- **A server's computer that's off but can be woken shows as Asleep,** in the app and the web console, with Wake beside it, where it showed Offline (the web console's Asleep was never reached). Search finds them with `status:asleep`.
 - **The web console wakes a computer wired to another network:** a computer on Wi-Fi beside the server but wired elsewhere was taken to be on the server's network, so the server broadcast where it couldn't hear and stopped there, without trying a Wake Router. It now wakes through the Wake Through of the same machine saved as a host, as the app does; goes by the network of its wired address, whatever order it reported them in; and when nothing reaches that network, tries a Wake Router, then that network's broadcast address and the computer's own address.
 - **A computer shows online again as soon as it wakes:** its agent didn't notice that its connection to the server had died while it slept, so the server showed it offline for up to 10 minutes. The agent now reconnects when it wakes, and whenever nothing has come from the server for over a minute.
 - **Online and Offline on the web console's Computers page cover saved hosts too:** picking Online still listed saved hosts that didn't answer. A host still being checked shows until its answer comes.

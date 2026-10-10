@@ -209,6 +209,10 @@ class HostCard extends StatefulWidget {
 }
 
 class _HostCardState extends State<HostCard> {
+  /// Asleep and wakeable: by its MAC here, or (a server's computer, asleep
+  /// only when it can be) by the server.
+  bool get _wakes => widget.host.canWake || widget.host.fromServer;
+
   bool _hovered = false;
 
   Host get host => widget.host;
@@ -542,7 +546,7 @@ class _HostCardState extends State<HostCard> {
               // waking a sleeping machine, or that it's connected.
               SizedBox(
                 width: 40,
-                child: widget.status == Reachability.sleeping && host.canWake
+                child: widget.status == Reachability.sleeping && _wakes
                     ? IconButton(
                         tooltip: context.l10n.commonWake,
                         visualDensity: VisualDensity.compact,
@@ -664,7 +668,7 @@ class _HostCardState extends State<HostCard> {
               ],
             ),
           ),
-          if (widget.status == Reachability.sleeping && host.canWake)
+          if (widget.status == Reachability.sleeping && _wakes)
             IconButton(
               tooltip: context.l10n.commonWake,
               onPressed: () => _act(HostAction.wake),

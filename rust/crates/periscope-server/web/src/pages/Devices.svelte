@@ -115,7 +115,8 @@
   const waking = (d) => !d.online && woke[d.id] && Date.now() - woke[d.id] < 90_000;
   // Reachability as the app's StatusDot shows it: in use counts as online;
   // asleep is its own state wherever the server says so.
-  const reach = (d) => (d.online ? 'online' : d.asleep || d.status === 'asleep' ? 'asleep' : 'offline');
+  // Off, a computer the server can wake is asleep, as the app shows it.
+  const reach = (d) => (d.online ? 'online' : d.can_wake ? 'asleep' : 'offline');
   // Computers selected, for doing one thing to all of them (the bar below).
   let picked = $state({});
   let bulk = $state(null);
@@ -297,10 +298,8 @@
             <StatusDot status="asleep" pulse announce={false} /><span class="asleep">Waking…</span>
           {:else if reach(d) === 'asleep'}
             <StatusDot status="asleep" announce={false} /><span class="asleep">Asleep</span>
-            {#if d.can_wake}<span class="sub can">Can Wake</span>{/if}
           {:else}
             <StatusDot status="offline" announce={false} /><span class="sub">Offline</span>
-            {#if d.can_wake}<span class="sub can">Can Wake</span>{/if}
           {/if}
         </div>
         <span class="sub" role="cell">{ago(d.last_seen, d.online)}</span>
@@ -406,7 +405,6 @@
   .status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 500; }
   .online { color: var(--online); }
   .asleep { color: var(--asleep); }
-  .can { font-size: 12px; padding: 1px 7px; border-radius: var(--r-sm); background: var(--high); color: var(--text-2); }
   .actions { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
   .icon { display: inline-flex; align-items: center; justify-content: center; padding: 8px; border: 0; border-radius: var(--r-sm); background: transparent;
     color: var(--text-3); cursor: pointer; }

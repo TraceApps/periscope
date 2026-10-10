@@ -1001,10 +1001,13 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     ];
   }
 
-  /// Whether a server computer is on, as the server knows it.
+  /// Whether a server computer is on, as the server knows it: off, it's
+  /// asleep when the server can wake it.
   Reachability statusOf(Host host) => switch (deviceFor(host)) {
     null => Reachability.unknown,
-    final d => d.online ? Reachability.reachable : Reachability.unreachable,
+    final d when d.online => Reachability.reachable,
+    final d when d.canWake => Reachability.sleeping,
+    _ => Reachability.unreachable,
   };
 
   /// Keeps the list fresh while something shows it (and the app is in

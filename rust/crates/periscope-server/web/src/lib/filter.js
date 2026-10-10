@@ -5,8 +5,8 @@
 //   group:"Home Lab"    in that group
 //   os:windows          running that system
 //   owner:jay           its owner
-//   status:offline      online, offline, in-use, shared, mine, help (a saved
-//                       host: online, offline, asleep, shared, mine)
+//   status:offline      online, offline, asleep, in-use, shared, mine, help (a
+//                       saved host: online, offline, asleep, shared, mine)
 //   agent:old           old, current, or part of its version number
 //
 // A leading - turns a term around: -tag:office is the ones not tagged it.
@@ -55,6 +55,7 @@ function fits(d, { key, values }, system) {
       return any((v) => {
         if (v === 'online') return d.online;
         if (v === 'offline') return !d.online;
+        if (v === 'asleep') return !d.online && !!d.can_wake;
         if (v === 'in-use' || v === 'inuse' || v === 'busy') return d.online && !!d.viewer;
         if (v === 'shared') return !d.mine;
         if (v === 'mine') return d.mine;
