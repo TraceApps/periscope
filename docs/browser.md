@@ -34,14 +34,15 @@ The tab shows the connection's bars once the computer reports them. On a
 phone the bar keeps the name, the connection, one button for the moment
 (View Only, unread chat), Special Keys and **More**, which has the rest:
 
-- **The signal icon:** the connection's quality, **green**, **gold** or
-  **red**; tap it to show **Performance**: resolution, frame rate, bitrate,
-  decoding time, buffering, frames dropped, round trip, packet loss and
-  whether the connection is direct or relayed. Each number is colored
-  green, gold or red by whether it's fine, and a line at the bottom says
-  in words what's slow, if anything is ("The network is dropping packets",
-  "Going through the relay: a direct path would be faster"). The tab
-  itself takes the same color.
+- **The signal icon:** the connection's quality, as bars, **green**, **gold**
+  or **red**; tap it to show **Performance**, the same card as the app's:
+  frames a second with its last half minute, bandwidth, round trip, packet
+  loss, whether the connection is direct or relayed, and frames dropped,
+  decoding time and buffering. Each has a dot, green, gold or red, by
+  whether it's fine, and a line says in words what's slow, if anything is
+  ("The network is dropping packets", "Going through the relay: a direct
+  path would be faster"), then the codec and picture size. The tab shows the
+  same bars.
 - **Touch Mode** (on touch screens): **Trackpad**, where your finger moves
   the pointer as on a laptop's trackpad, or **Direct**, where you touch what
   you want to click.

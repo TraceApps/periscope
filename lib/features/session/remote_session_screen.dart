@@ -4639,7 +4639,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               onChord: _sendChord,
               onToggleKeyboard: _toggleSoftKeyboard,
               keyboardVisible: _softKeyboardUp,
-              metaLabel: _isVnc ? 'Super' : 'Win',
+              // As the computer calls it, once it's known what it runs.
+              metaLabel: switch (_host.os?.id) {
+                'windows' => 'Win',
+                'macos' => 'Cmd',
+                null => _isVnc ? 'Super' : 'Win',
+                _ => 'Super',
+              },
             ),
         ],
       ),

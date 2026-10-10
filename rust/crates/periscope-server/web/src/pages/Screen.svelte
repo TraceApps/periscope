@@ -989,9 +989,15 @@
   }
   // In the app's order and groups (key_bar.dart); the modifiers go between
   // the first two.
+  // The system key as the computer calls it: Win, Cmd or Super (Win for an
+  // RDP host that hasn't said, as most are Windows), as the app's.
+  const metaLabel = $derived.by(() => {
+    const os = host?.options?.os?.id;
+    return os === 'windows' ? 'Win' : os === 'macos' ? 'Cmd' : os ? 'Super' : host?.protocol === 'vnc' ? 'Super' : 'Win';
+  });
   const KEYS = [
     [['Esc', 'Escape', 'Escape'], ['Tab', 'Tab', 'Tab']],
-    [['←', 'ArrowLeft', 'ArrowLeft'], ['↑', 'ArrowUp', 'ArrowUp'], ['↓', 'ArrowDown', 'ArrowDown'], ['→', 'ArrowRight', 'ArrowRight']],
+    [['@key-left', 'ArrowLeft', 'ArrowLeft', 'Left'], ['@key-up', 'ArrowUp', 'ArrowUp', 'Up'], ['@key-down', 'ArrowDown', 'ArrowDown', 'Down'], ['@key-right', 'ArrowRight', 'ArrowRight', 'Right']],
     [['Home', 'Home', 'Home'], ['End', 'End', 'End'], ['PgUp', 'PageUp', 'PageUp'], ['PgDn', 'PageDown', 'PageDown'], ['Ins', 'Insert', 'Insert'], ['Del', 'Delete', 'Delete']],
     Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, `F${i + 1}`, `F${i + 1}`]),
     [['PrtSc', 'PrintScreen', 'PrintScreen']],
@@ -1364,12 +1370,12 @@
         {/if}
         {#each KEYS[0] as [label, k, c] (c)}<button type="button" onclick={() => press(k, c)}>{label}</button>{/each}
         <span class="sep"></span>
-        {#each [['Ctrl', 'ctrl'], ['Alt', 'alt'], ['Shift', 'shift'], ['Win', 'meta']] as [label, m] (m)}
+        {#each [['Ctrl', 'ctrl'], ['Alt', 'alt'], ['Shift', 'shift'], [metaLabel, 'meta']] as [label, m] (m)}
           <button type="button" class:on={mods[m]} aria-pressed={mods[m]} onclick={() => { mods = { ...mods, [m]: !mods[m] }; refocus(); }}>{label}</button>
         {/each}
         {#each KEYS.slice(1) as group, g (g)}
           <span class="sep"></span>
-          {#each group as [label, k, c] (c)}<button type="button" onclick={() => press(k, c)}>{label}</button>{/each}
+          {#each group as [label, k, c, name] (c)}<button type="button" onclick={() => press(k, c)} aria-label={name} title={name}>{#if label.startsWith('@')}<Icon name={label.slice(1)} size={20} />{:else}{label}{/if}</button>{/each}
         {/each}
         <button type="button" onclick={ctrlAltDel}>Ctrl+Alt+Del</button>
       </div>

@@ -35,7 +35,7 @@ class KeyBar extends StatelessWidget {
   final VoidCallback onToggleKeyboard;
   final bool keyboardVisible;
 
-  /// "Win" for Windows-style hosts, "Super" otherwise.
+  /// "Win", "Cmd" or "Super", as the computer calls its system key.
   final String metaLabel;
 
   @override
@@ -228,10 +228,12 @@ class _Cap extends StatelessWidget {
                     ? Icon(icon, size: 20, color: fg)
                     : Text(
                         label!,
-                        style: monoStyle(
-                          context,
-                          size: 13,
-                          weight: FontWeight.w600,
+                        // The interface's face: monospace is for text that's
+                        // compared, not keys.
+                        style: TextStyle(
+                          fontFamily: uiFont,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
                           color: fg,
                         ),
                       ),
