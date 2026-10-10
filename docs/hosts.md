@@ -14,7 +14,10 @@ Files and **You**.
 
 ## Add a host
 
-Tap **+** on the Hosts screen and fill in:
+**Add** on the Computers screen offers Add Computer (once you're signed in to
+a server), Add Host, Import Hosts and Find on This Network. With nothing
+listed yet, the screen shows those choices itself, with Quick Connect under
+them. **Add Host** asks for:
 
 - **Protocol**: SSH (a terminal, plus files and tunnels), SFTP (files only,
   for accounts with no shell, or a machine you use as a file server), RDP or
@@ -54,14 +57,16 @@ the default in System Settings). On Windows, pick it for them under
 
 ## Find Hosts
 
-**Find Hosts** (the radar button on the Hosts screen, or its **...** menu on
-a phone) looks for SSH, RDP and VNC servers:
+**Find Hosts** (**Add > Find on This Network** on the Computers screen)
+looks for SSH, RDP and VNC servers:
 
 - **This Network** scans the network you're on.
-- **Tailnet** lists your Tailscale devices, from the Tailscale client on a
+- **Tailscale** lists your Tailscale devices, from the Tailscale client on a
   computer, or through a Tailscale API access token on a phone.
 
-Tap **Add** next to one to start a host from it.
+Tap **Add** next to one to start a host from it. One you've saved already
+says so ("Saved as Office Desktop"), with its system's mark where Periscope
+knows what it runs, and offers **Connect** instead.
 
 ## Import from other apps
 

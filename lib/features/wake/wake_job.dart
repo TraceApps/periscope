@@ -230,6 +230,7 @@ class ServerWakeJob extends WakeJob {
     return WakeResult(
       targets: <String>[wakeWhere(r)],
       arpCaveat: r['unicast'] == true,
+      through: wakeThrough(r),
     );
   }
 
@@ -339,6 +340,15 @@ String wakeWhere(Map<String, Object?> r) {
   }
   final through = (r['through'] as List?)?.whereType<String>() ?? const [];
   return through.join('  ');
+}
+
+/// The router or computers a server's wake went out through, by name (the
+/// web console's WakeFlow reads the same fields).
+List<String> wakeThrough(Map<String, Object?> r) {
+  final via = r['via'] as String?;
+  if (via != null && via.isNotEmpty) return <String>[via];
+  return (r['through'] as List?)?.whereType<String>().toList() ??
+      const <String>[];
 }
 
 /// The lines of a server answer's `log`, if it has any.

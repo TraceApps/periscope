@@ -10,10 +10,15 @@ class WakeResult {
     required this.targets,
     required this.arpCaveat,
     this.error,
+    this.through = const <String>[],
   });
 
   /// Human-readable list of where packets were sent, e.g. `198.51.100.255:9`.
   final List<String> targets;
+
+  /// The router or computers it went out through, by name, for the wake
+  /// dialog's "Sent through ..." line; empty when sent from this device.
+  final List<String> through;
 
   /// True when the only route to this host is unicast across a subnet
   /// boundary, which depends on the last-hop router still holding an ARP entry.

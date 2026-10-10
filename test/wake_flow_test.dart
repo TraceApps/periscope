@@ -124,6 +124,50 @@ void main() {
       await tester.pump();
     }
 
+    testWidgets('a server wake says what it went through, in words', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        scope(
+          _Probe(1000),
+          _Wake(),
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showWake(
+                context,
+                () => ServerWakeJob(
+                  id: 7,
+                  label: 'Laptop',
+                  api: (method, path, {body}) async => method == 'POST'
+                      ? <String, Object?>{
+                          'ok': true,
+                          'relayed': true,
+                          'through': <String>['Garage Pi', 'Studio PC'],
+                        }
+                      : <String, Object?>{'online': false},
+                  hosts: () => const <Host>[],
+                  sendThrough: (_) async =>
+                      const WakeResult(targets: <String>[], arpCaveat: false),
+                ),
+              ),
+              child: const Text('Go'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Go'));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(
+        find.text('Sent through Garage Pi and Studio PC.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+    });
+
     testWidgets('sending, then waiting, then awake with Connect and Close', (
       tester,
     ) async {
@@ -162,7 +206,10 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('198.51.100.255:9'), findsOneWidget);
+      // Sent from this device: the addresses are for Details, not a line
+      // under the wait.
+      expect(find.text('198.51.100.255:9'), findsNothing);
+      expect(find.textContaining('Sent through'), findsNothing);
 
       await tester.pump(const Duration(seconds: 2));
       await tester.pump(const Duration(seconds: 2));
@@ -379,13 +426,14 @@ void main() {
         (m, p, b) => <String, Object?>{
           'ok': true,
           'relayed': true,
-          'through': <String>['Desk'],
+          'through': <String>['Desk', 'Garage Pi'],
         },
       );
       final r = await j.send();
       expect(r.sent, isTrue);
       expect(r.arpCaveat, isFalse);
-      expect(r.targets, <String>['Desk']);
+      expect(r.targets, <String>['Desk  Garage Pi']);
+      expect(r.through, <String>['Desk', 'Garage Pi']);
     });
 
     test(
@@ -496,6 +544,7 @@ void main() {
       final r = await j.send();
       expect(r.sent, isTrue);
       expect(r.targets, <String>['Router']);
+      expect(r.through, <String>['Router']);
       expect(routed, isEmpty);
       expect(calls.single.$1, 'POST');
     });

@@ -31,6 +31,18 @@ import 'package:periscope/features/wake/wake_service.dart';
 Future<void> loadFonts() async {
   // Never the real network: every visual test calls this first.
   NetworkScanner.offline = true;
+  // What Find Hosts shows instead: one saved, one not.
+  NetworkScanner.offlineFinds = () => <FoundHost>[
+    FoundHost('192.0.2.10')
+      ..services.add(const FoundService(Protocol.rdp, 33892)),
+    FoundHost('192.0.2.11')
+      ..name = 'nas'
+      ..mac = 'aa:bb:cc:dd:ee:11'
+      ..services.addAll(const <FoundService>[
+        FoundService(Protocol.ssh, 22),
+        FoundService(Protocol.vnc, 5900),
+      ]),
+  ];
   Future<void> family(String name, List<String> files) async {
     final loader = FontLoader(name);
     for (final f in files) {

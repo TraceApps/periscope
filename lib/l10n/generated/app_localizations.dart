@@ -163,7 +163,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsEmptyBody.
   ///
   /// In en, this message translates to:
-  /// **'Add a machine by hand, or let Periscope look for them on this network and your tailnet.'**
+  /// **'Add the computers you connect to, and see at a glance which are on.'**
   String get hostsEmptyBody;
 
   /// A host address reached through an SSH host.
@@ -421,44 +421,14 @@ abstract class AppLocalizations {
   /// No description provided for @hostsEmptyTitle.
   ///
   /// In en, this message translates to:
-  /// **'Everything you connect to, in one place'**
+  /// **'Nothing Here Yet'**
   String get hostsEmptyTitle;
-
-  /// No description provided for @hostsPointDesktopsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Remote Desktops'**
-  String get hostsPointDesktopsTitle;
-
-  /// No description provided for @hostsPointDesktopsBody.
-  ///
-  /// In en, this message translates to:
-  /// **'RDP and VNC, with sound, clipboard and a cursor that keeps up.'**
-  String get hostsPointDesktopsBody;
-
-  /// No description provided for @hostsPointTerminalsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Terminals and Files'**
-  String get hostsPointTerminalsTitle;
-
-  /// No description provided for @hostsPointTerminalsBody.
-  ///
-  /// In en, this message translates to:
-  /// **'SSH with keys, port forwards and a file browser.'**
-  String get hostsPointTerminalsBody;
 
   /// No description provided for @hostsPointWakeTitle.
   ///
   /// In en, this message translates to:
   /// **'Wake-on-LAN'**
   String get hostsPointWakeTitle;
-
-  /// No description provided for @hostsPointWakeBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Connecting to a sleeping machine wakes it first.'**
-  String get hostsPointWakeBody;
 
   /// No description provided for @statusAsleep.
   ///
@@ -2890,6 +2860,18 @@ abstract class AppLocalizations {
   /// **'Sending the wake.'**
   String get wakeSending;
 
+  /// Under a wake that's waiting: the computers or router it went out through, as a list (listAnd).
+  ///
+  /// In en, this message translates to:
+  /// **'Sent through {names}.'**
+  String wakeSentThrough(String names);
+
+  /// The end of a list: rest is the names before the last, comma separated (Garage Pi, Studio PC), last the final one.
+  ///
+  /// In en, this message translates to:
+  /// **'{rest} and {last}'**
+  String listAnd(String rest, String last);
+
   /// No description provided for @wakeWaiting.
   ///
   /// In en, this message translates to:
@@ -3177,6 +3159,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scan Again'**
   String get discoveryScanAgain;
+
+  /// Under a machine found on the network that's already saved: the name it's saved under.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved as {name}'**
+  String discoverySavedAs(String name);
 
   /// No description provided for @discoveryNothing.
   ///

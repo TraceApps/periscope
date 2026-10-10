@@ -15,6 +15,7 @@
 <script>
   import { onDestroy } from 'svelte';
   import { api } from './api.js';
+  import { t, andList } from './i18n.js';
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
   import SshSignIn from './SshSignIn.svelte';
@@ -92,8 +93,8 @@
   }
 
   function openLogin(hostKey = null) {
-    const t = via ? typed[via.client] : null;
-    login = { username: t?.username || via?.username || '', method: t?.key ? 'key' : 'password', password: t?.password ?? '', key: t?.key ?? '', passphrase: t?.passphrase ?? '', ask: hostKey, error: '', busy: false };
+    const saved = via ? typed[via.client] : null;
+    login = { username: saved?.username || via?.username || '', method: saved?.key ? 'key' : 'password', password: saved?.password ?? '', key: saved?.key ?? '', passphrase: saved?.passphrase ?? '', ask: hostKey, error: '', busy: false };
     step = 'login';
   }
 
@@ -241,10 +242,13 @@
   }
 
   // What an answer says about the wake: straight to its address (the
-  // server's `unicast`), through a router, or through computers on its network.
+  // server's `unicast`), through a router, or through computers on its
+  // network, by name (the app's wakeThrough; the router's interfaces stay in
+  // Details).
   function heardFrom(r) {
     caveat = caveat || r?.unicast === true;
-    where = r?.via ? `${r.via}${r.on?.length ? ` (${r.on.join(', ')})` : ''}` : (r?.through ?? []).join('  ');
+    const names = r?.via ? [r.via] : (r?.through ?? []);
+    where = names.length ? t('wakeSentThrough', { names: andList(names) }) : '';
   }
 
   // Closing a plain Wake: while it still waits, the page watches on.

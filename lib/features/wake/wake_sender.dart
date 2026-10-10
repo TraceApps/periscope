@@ -236,7 +236,11 @@ Future<WakeResult> wakeThroughShell(
         error: errors.isEmpty ? tr.wakeRelayFailed(relay.label) : errors,
       );
     }
-    return WakeResult(targets: <String>[relay.label], arpCaveat: false);
+    return WakeResult(
+      targets: <String>[relay.label],
+      arpCaveat: false,
+      through: <String>[relay.label],
+    );
   } catch (e) {
     log.add('through ${relay.label} failed: $e');
     return WakeResult(targets: const <String>[], arpCaveat: false, error: '$e');

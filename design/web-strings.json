@@ -122,5 +122,9 @@
   "sessionsEnd",
   "sessionsEndTitle",
   "commonDisconnect",
-  "commonCancel"
+  "commonCancel",
+  "wakeSentThrough",
+  "listAnd",
+  "hostsEmptyTitle",
+  "hostsEmptyBody"
 ]

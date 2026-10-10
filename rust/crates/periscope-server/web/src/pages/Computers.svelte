@@ -18,6 +18,7 @@
   import HostEditor from '../lib/HostEditor.svelte';
   import HostImport from '../lib/HostImport.svelte';
   import Empty from '../lib/Empty.svelte';
+  import Logo from '../lib/Logo.svelte';
   import Spinner from '../lib/Spinner.svelte';
   import LoadError from '../lib/LoadError.svelte';
   import ShareDialog from '../lib/ShareDialog.svelte';
@@ -235,7 +236,8 @@
   const summary = $derived.by(() => {
     if (!devices || !hosts) return '';
     const all = [...devices.map(deviceStatus), ...hosts.map(hostStatus)];
-    if (!all.length) return 'Nothing here yet.';
+    // Nothing yet: the page says so under its own heading.
+    if (!all.length) return '';
     const n = (s) => all.filter((x) => s.includes(x)).length;
     const online = n(['online', 'in-use']), asleep = n(['asleep']), inUse = n(['in-use']);
     return [t('hostsCount', { count: all.length }), t('hostsOnlineCount', { count: online }),
@@ -608,8 +610,9 @@
 {:else if nothing}
   <!-- Nothing yet: the choices themselves, not a button that opens them. -->
   <div class="first">
-    <h2>Nothing here yet</h2>
-    <p class="muted">Add a computer to see it here, whether it's on, and a Connect that works from anywhere.</p>
+    <Logo size={64} />
+    <h2>{t('hostsEmptyTitle')}</h2>
+    <p class="muted">{t('hostsEmptyBody')}</p>
     {@render choices()}
   </div>
 {:else}
@@ -857,8 +860,9 @@
   button.badge { cursor: pointer; }
 
   /* Nothing yet, and Add: the same choices. */
-  .first { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 640px; padding: 28px 0; }
-  .first h2 { margin: 0; font-size: 22px; }
+  .first { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 560px; margin: 0 auto; padding: 40px 0 28px; text-align: center; }
+  .first h2 { margin: 6px 0 0; font-size: 22px; }
+  .first > p { margin: 0 0 12px; }
   .choices { display: flex; flex-direction: column; gap: 10px; width: 100%; }
   .choice { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }

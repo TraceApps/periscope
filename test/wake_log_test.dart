@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/core/diagnostics.dart';
 import 'package:periscope/features/hosts/model/host.dart';
+import 'package:periscope/l10n/l10n.dart';
 import 'package:periscope/features/server/periscope_server.dart';
 import 'package:periscope/features/wake/router_networks.dart';
 import 'package:periscope/features/wake/wake_and_wait.dart';
@@ -278,6 +279,35 @@ void main() {
     expect(
       describeWakeAnswer(<String, Object?>{'ok': true, 'direct': true}),
       'from the server',
+    );
+  });
+
+  test('the names a wake went through, as a sentence the web says too', () {
+    expect(
+      wakeThrough(<String, Object?>{
+        'via': 'Router',
+        'on': <String>['br0'],
+      }),
+      <String>['Router'],
+    );
+    expect(
+      wakeThrough(<String, Object?>{
+        'through': <String>['Garage Pi', 'Studio PC', 'Media Server'],
+      }),
+      <String>['Garage Pi', 'Studio PC', 'Media Server'],
+    );
+    expect(wakeThrough(<String, Object?>{'direct': true}), isEmpty);
+    expect(andList(const <String>[]), '');
+    expect(andList(const <String>['Garage Pi']), 'Garage Pi');
+    expect(
+      andList(const <String>['Garage Pi', 'Studio PC']),
+      'Garage Pi and Studio PC',
+    );
+    expect(
+      tr.wakeSentThrough(
+        andList(const <String>['Garage Pi', 'Studio PC', 'Media Server']),
+      ),
+      'Sent through Garage Pi, Studio PC and Media Server.',
     );
   });
 }

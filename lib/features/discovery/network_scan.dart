@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -88,10 +89,15 @@ bool isPrivateIPv4(String address) {
 class NetworkScanner {
   /// Tests: never knock on the real network (screenshots of Find Hosts
   /// scanned the developer's LAN, and some remote desktop servers keep a
-  /// session open for every knock). Sweeping the local network and mDNS do
-  /// nothing while it's on; a sweep of given addresses still runs.
+  /// session open for every knock). Sweeping the local network, mDNS and
+  /// name lookups do nothing while it's on; a sweep of given addresses still
+  /// runs.
   @visibleForTesting
   static bool offline = false;
+
+  /// Tests: what sweeping the local network finds while [offline] is on.
+  @visibleForTesting
+  static List<FoundHost> Function() offlineFinds = () => const <FoundHost>[];
 
   NetworkScanner({
     this.ports = defaultPorts,
@@ -162,7 +168,17 @@ class NetworkScanner {
 
   /// Sweeps every local /24.
   Future<void> sweepLocal({VoidCallback? onChange}) async {
-    if (offline) return;
+    if (offline) {
+      final finds = offlineFinds();
+      for (final f in finds) {
+        _host(f.address)
+          ..name ??= f.name
+          ..mac ??= f.mac
+          ..services.addAll(f.services);
+      }
+      if (finds.isNotEmpty) onChange?.call();
+      return;
+    }
     final prefixes = await localPrefixes();
     await sweep(<String>[
       for (final p in prefixes)
@@ -254,6 +270,7 @@ class NetworkScanner {
 
   /// Fills in names for hosts that only have an address, from reverse DNS.
   Future<void> resolveNames({VoidCallback? onChange}) async {
+    if (offline) return;
     await Future.wait(<Future<void>>[
       for (final h in _found.values.where(
         (h) => h.name == null && h.services.isNotEmpty,

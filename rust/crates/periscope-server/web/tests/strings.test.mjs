@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { STRINGS } from '../src/lib/strings.g.js';
-import { t, format } from '../src/lib/i18n.js';
+import { t, format, andList } from '../src/lib/i18n.js';
 
 const src = path.join(import.meta.dirname, '..', 'src');
 const files = fs.readdirSync(src, { recursive: true }).filter((f) => /\.(svelte|js)$/.test(f)).map((f) => path.join(src, f));
@@ -31,4 +31,11 @@ test('plurals and placeholders, as the app says them', () => {
   assert.equal(format('{n, plural, =0{none} =1{one} other{# of them}}', { n: 0 }), 'none');
   assert.equal(format('{n, plural, =0{none} =1{one} other{# of them}}', { n: 4 }), '4 of them');
   assert.equal(t('noSuchKey'), 'noSuchKey');
+});
+
+test('a list in a sentence, as the app joins it', () => {
+  assert.equal(andList([]), '');
+  assert.equal(andList(['Garage Pi']), 'Garage Pi');
+  assert.equal(andList(['Garage Pi', 'Studio PC']), 'Garage Pi and Studio PC');
+  assert.equal(t('wakeSentThrough', { names: andList(['Garage Pi', 'Studio PC', 'Media Server']) }), 'Sent through Garage Pi, Studio PC and Media Server.');
 });

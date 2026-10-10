@@ -530,8 +530,7 @@ class _HostsScreenState extends State<HostsScreen> {
       );
     }
     final saved = _savedSections(hosts, collapsed, help.length);
-    var start =
-        help.length + saved.fold<int>(0, (n, s) => n + s.hosts.length);
+    var start = help.length + saved.fold<int>(0, (n, s) => n + s.hosts.length);
     // An admin sees others' computers too: each person's under their name.
     final owners = <String>{
       for (final h in others) _device(h)?.owner ?? '',
@@ -840,27 +839,49 @@ class _HostsScreenState extends State<HostsScreen> {
 
   /// Add: a computer (installing Periscope), a host (RDP, VNC or SSH),
   /// hosts from elsewhere, or what's on this network, as the web console's.
+  /// What Add offers, in its sheet and laid out in the empty list alike (the
+  /// web console's choices).
+  List<_AddChoice> _addChoices() {
+    final l = context.l10n;
+    final signedIn = AppScope.of(context).server?.signedIn ?? false;
+    return <_AddChoice>[
+      if (signedIn)
+        (
+          icon: PsIcons.screencast,
+          title: l.computersAdd,
+          body: l.hostsAddComputerBody,
+          go: () => unawaited(_addComputer()),
+        ),
+      (
+        icon: PsIcons.monitor,
+        title: l.hostsAdd,
+        body: l.hostsAddHostBody,
+        go: () => unawaited(_addHost()),
+      ),
+      (
+        icon: PsIcons.trayArrowDown,
+        title: l.hostsEmptyImport,
+        body: l.hostsImportBody,
+        go: () => unawaited(_import()),
+      ),
+      (
+        icon: PsIcons.broadcast,
+        title: l.hostsFindOnNetwork,
+        body: l.hostsFindOnNetworkBody,
+        go: _findHosts,
+      ),
+    ];
+  }
+
   Future<void> _add() async {
     final l = context.l10n;
-    final server = AppScope.of(context).server;
-    final signedIn = server?.signedIn ?? false;
+    final choices = _addChoices();
     final pick = await showModalBottomSheet<VoidCallback>(
       context: context,
       showDragHandle: true,
       useSafeArea: true,
       constraints: const BoxConstraints(maxWidth: 560),
       builder: (ctx) {
-        Widget choice(
-          IconData icon,
-          String title,
-          String body,
-          VoidCallback go,
-        ) => ListTile(
-          leading: Icon(icon),
-          title: Text(title),
-          subtitle: Text(body),
-          onTap: () => Navigator.of(ctx).pop(go),
-        );
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -875,31 +896,13 @@ class _HostsScreenState extends State<HostsScreen> {
                   ),
                 ),
               ),
-              if (signedIn)
-                choice(
-                  PsIcons.screencast,
-                  l.computersAdd,
-                  l.hostsAddComputerBody,
-                  () => unawaited(_addComputer()),
+              for (final c in choices)
+                ListTile(
+                  leading: Icon(c.icon),
+                  title: Text(c.title),
+                  subtitle: Text(c.body),
+                  onTap: () => Navigator.of(ctx).pop(c.go),
                 ),
-              choice(
-                PsIcons.monitor,
-                l.hostsAdd,
-                l.hostsAddHostBody,
-                () => unawaited(_addHost()),
-              ),
-              choice(
-                PsIcons.trayArrowDown,
-                l.hostsEmptyImport,
-                l.hostsImportBody,
-                () => unawaited(_import()),
-              ),
-              choice(
-                PsIcons.broadcast,
-                l.hostsFindOnNetwork,
-                l.hostsFindOnNetworkBody,
-                _findHosts,
-              ),
               const SizedBox(height: Tk.s3),
             ],
           ),
@@ -1388,6 +1391,8 @@ class _HostsScreenState extends State<HostsScreen> {
                   ),
                 );
 
+                final nothing =
+                    all.isEmpty && serverAll.isEmpty && sharedAll.isEmpty;
                 return RefreshIndicator(
                   onRefresh: _refresh,
                   child: Center(
@@ -1409,7 +1414,8 @@ class _HostsScreenState extends State<HostsScreen> {
                                 probing: _probing,
                                 wide: wide,
                                 onRefresh: _refresh,
-                                onAdd: _add,
+                                // The empty list offers the choices itself.
+                                onAdd: nothing ? null : _add,
                                 onWake: _openWake,
                                 inUse: everything
                                     .where((h) => _statusWord(h) == 'in-use')
@@ -1422,16 +1428,12 @@ class _HostsScreenState extends State<HostsScreen> {
                               ),
                             ),
                           ),
-                          if (all.isEmpty &&
-                              serverAll.isEmpty &&
-                              sharedAll.isEmpty)
+                          if (nothing)
                             SliverFillRemaining(
                               hasScrollBody: false,
                               child: _EmptyState(
-                                onAdd: _add,
-                                onFind: _findHosts,
+                                choices: _addChoices(),
                                 onQuick: () => showQuickConnect(context),
-                                onImport: _import,
                               ),
                             )
                           else ...<Widget>[
@@ -1864,7 +1866,9 @@ class _Header extends StatelessWidget {
   final bool probing;
   final bool wide;
   final VoidCallback onRefresh;
-  final VoidCallback onAdd;
+
+  /// Add, or null while the empty list shows the choices.
+  final VoidCallback? onAdd;
   final VoidCallback onWake;
 
   /// Help Someone, signed in to a server.
@@ -1957,23 +1961,25 @@ class _Header extends StatelessWidget {
               icon: const Icon(PsIcons.headset),
             ),
         ],
-        const SizedBox(width: Tk.s2),
-        if (wide)
-          FilledButton.icon(
-            onPressed: onAdd,
-            icon: const Icon(PsIcons.plus, size: 18),
-            label: Text(context.l10n.hostsAddChoose),
-          )
-        else
-          IconButton.filled(
-            tooltip: context.l10n.hostsAddChoose,
-            onPressed: onAdd,
-            style: IconButton.styleFrom(
-              backgroundColor: c.accentFill,
-              foregroundColor: c.onAccent,
+        if (onAdd case final add?) ...<Widget>[
+          const SizedBox(width: Tk.s2),
+          if (wide)
+            FilledButton.icon(
+              onPressed: add,
+              icon: const Icon(PsIcons.plus, size: 18),
+              label: Text(context.l10n.hostsAddChoose),
+            )
+          else
+            IconButton.filled(
+              tooltip: context.l10n.hostsAddChoose,
+              onPressed: add,
+              style: IconButton.styleFrom(
+                backgroundColor: c.accentFill,
+                foregroundColor: c.onAccent,
+              ),
+              icon: const Icon(PsIcons.plus),
             ),
-            icon: const Icon(PsIcons.plus),
-          ),
+        ],
       ],
     );
   }
@@ -2018,122 +2024,107 @@ class _NoMatches extends StatelessWidget {
   }
 }
 
+/// One of Add's choices.
+typedef _AddChoice = ({
+  IconData icon,
+  String title,
+  String body,
+  VoidCallback go,
+});
+
+/// Nothing listed yet: the mark, and Add's choices themselves rather than a
+/// button that opens them, as the web console's empty list has it. Quick
+/// Connect under them, for a machine to reach once without saving it.
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({
-    required this.onAdd,
-    required this.onFind,
-    required this.onQuick,
-    required this.onImport,
-  });
+  const _EmptyState({required this.choices, required this.onQuick});
 
-  final VoidCallback onAdd;
-  final VoidCallback onFind;
+  final List<_AddChoice> choices;
   final VoidCallback onQuick;
-
-  /// From another app's files, or a Periscope backup.
-  final VoidCallback onImport;
 
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
+    final l = context.l10n;
 
-    Widget point(IconData icon, String title, String body) => Padding(
-      padding: const EdgeInsets.only(bottom: Tk.s4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: c.accentMuted,
-              borderRadius: BorderRadius.circular(Tk.radius),
+    Widget choice(_AddChoice a) => Padding(
+      padding: const EdgeInsets.only(bottom: Tk.s3),
+      child: Material(
+        color: c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Tk.radius),
+          side: BorderSide(color: c.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: a.go,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Tk.s4,
+              vertical: Tk.s3 + 2,
             ),
-            child: Icon(icon, size: 19, color: c.accent),
-          ),
-          const SizedBox(width: Tk.s3),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: <Widget>[
-                Text(title, style: t.titleSmall),
-                const SizedBox(height: 2),
-                Text(
-                  body,
-                  style: t.bodySmall?.copyWith(color: c.textSecondary),
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: c.accentMuted,
+                    borderRadius: BorderRadius.circular(Tk.radius),
+                  ),
+                  child: Icon(a.icon, size: 22, color: c.accent),
+                ),
+                const SizedBox(width: Tk.s3 + 2),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(a.title, style: t.titleSmall),
+                      const SizedBox(height: 2),
+                      Text(
+                        a.body,
+                        style: t.bodySmall?.copyWith(color: c.textSecondary),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
+        constraints: const BoxConstraints(maxWidth: 560),
         child: Padding(
           padding: const EdgeInsets.all(Tk.s5),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const PeriscopeMark(size: 88),
-              const SizedBox(height: Tk.s5),
+              const Center(child: PeriscopeMark(size: 64)),
+              const SizedBox(height: Tk.s4),
               Text(
-                context.l10n.hostsEmptyTitle,
+                l.hostsEmptyTitle,
                 style: t.headlineSmall,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: Tk.s2),
               Text(
-                context.l10n.hostsEmptyBody,
+                l.hostsEmptyBody,
                 textAlign: TextAlign.center,
-                style: t.bodyMedium,
+                style: t.bodyMedium?.copyWith(color: c.textSecondary),
               ),
-              const SizedBox(height: Tk.s6),
-              point(
-                PsIcons.monitor,
-                context.l10n.hostsPointDesktopsTitle,
-                context.l10n.hostsPointDesktopsBody,
-              ),
-              point(
-                PsIcons.terminalWindow,
-                context.l10n.hostsPointTerminalsTitle,
-                context.l10n.hostsPointTerminalsBody,
-              ),
-              point(
-                PsIcons.lightning,
-                context.l10n.hostsPointWakeTitle,
-                context.l10n.hostsPointWakeBody,
-              ),
-              const SizedBox(height: Tk.s3),
-              Wrap(
-                spacing: Tk.s3,
-                runSpacing: Tk.s3,
-                alignment: WrapAlignment.center,
-                children: <Widget>[
-                  FilledButton.icon(
-                    onPressed: onFind,
-                    icon: const Icon(PsIcons.broadcast, size: 18),
-                    label: Text(context.l10n.hostsFind),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: onAdd,
-                    icon: const Icon(PsIcons.plus, size: 18),
-                    label: Text(context.l10n.hostsAdd),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: onQuick,
-                    icon: const Icon(PsIcons.navigationArrow, size: 18),
-                    label: Text(context.l10n.quickTitle),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: onImport,
-                    icon: const Icon(PsIcons.trayArrowDown, size: 18),
-                    label: Text(context.l10n.hostsEmptyImport),
-                  ),
-                ],
+              const SizedBox(height: Tk.s5),
+              for (final a in choices) choice(a),
+              Center(
+                child: TextButton.icon(
+                  onPressed: onQuick,
+                  icon: const Icon(PsIcons.navigationArrow, size: 18),
+                  label: Text(l.quickTitle),
+                ),
               ),
             ],
           ),

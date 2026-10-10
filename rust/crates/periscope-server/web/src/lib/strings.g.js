@@ -60,7 +60,9 @@ export const STRINGS = {
   "hostsAddHostBody": "An RDP, VNC or SSH machine, with nothing to install.",
   "hostsAsleepCount": "{count} asleep",
   "hostsCount": "{count, plural, =1{1 computer} other{{count} computers}}",
+  "hostsEmptyBody": "Add the computers you connect to, and see at a glance which are on.",
   "hostsEmptyImport": "Import Hosts",
+  "hostsEmptyTitle": "Nothing Here Yet",
   "hostsHelpSessions": "Help Sessions",
   "hostsInUseCount": "{count} in use",
   "hostsOnlineCount": "{count} online",
@@ -77,6 +79,7 @@ export const STRINGS = {
   "hostsType": "Kind",
   "hostsUngrouped": "Other",
   "hostsView": "View",
+  "listAnd": "{rest} and {last}",
   "manageAccount": "Account",
   "manageActivity": "Activity",
   "manageDeploy": "Deploy",
@@ -126,4 +129,5 @@ export const STRINGS = {
   "statusOffline": "Offline",
   "statusOnline": "Online",
   "statusWaking": "Waking…",
+  "wakeSentThrough": "Sent through {names}.",
 };

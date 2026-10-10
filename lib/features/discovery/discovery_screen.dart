@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -11,6 +12,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_field.dart';
 import '../hosts/model/host.dart';
 import '../hosts/ui/host_editor.dart';
+import '../hosts/ui/os_badge.dart';
 import '../shortcuts/launcher_shortcuts.dart';
 import 'network_scan.dart';
 import 'tailscale.dart';
@@ -218,8 +220,10 @@ class _NetworkTabState extends State<_NetworkTab>
           child: Row(
             children: <Widget>[
               Expanded(
+                // The count once there's something, with the bar above
+                // saying it's still looking.
                 child: Text(
-                  _scanning
+                  found.isEmpty
                       ? context.l10n.discoveryScanning
                       : context.l10n.discoveryFound(found.length),
                   style: t.bodyMedium?.copyWith(color: c.textSecondary),
@@ -279,24 +283,58 @@ class _FoundTile extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final services = host.services.toList()
       ..sort((a, b) => a.protocol.index.compareTo(b.protocol.index));
+    // Saved here already, under any protocol: by its name, and what it runs
+    // where that's known.
+    final saved = AppScope.of(context).hosts.hosts
+        .where((h) => h.address == host.address)
+        .toList();
+    final savedAs = saved.map((h) => h.label).firstOrNull;
+    final os = saved.map((h) => h.os).nonNulls.firstOrNull;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(Tk.s3),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            // An address with no name is the title itself, not said twice.
-            Text(host.name ?? host.address, style: t.titleSmall),
-            if (host.name != null || host.mac != null) ...<Widget>[
-              const SizedBox(height: 2),
-              Text(
-                <String>[
-                  if (host.name != null) host.address,
-                  ?host.mac,
-                ].join('  ·  '),
-                style: monoStyle(context, size: 12.5, color: c.textFaint),
-              ),
-            ],
+            Row(
+              children: <Widget>[
+                if (os != null) ...<Widget>[
+                  OsBadge(os: os, size: 32),
+                  const SizedBox(width: Tk.s3),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      // An address with no name is the title itself, not
+                      // said twice.
+                      Text(host.name ?? host.address, style: t.titleSmall),
+                      if (host.name != null || host.mac != null) ...<Widget>[
+                        const SizedBox(height: 2),
+                        Text(
+                          <String>[
+                            if (host.name != null) host.address,
+                            ?host.mac,
+                          ].join('  ·  '),
+                          style: monoStyle(
+                            context,
+                            size: 12.5,
+                            color: c.textFaint,
+                          ),
+                        ),
+                      ],
+                      if (savedAs != null) ...<Widget>[
+                        const SizedBox(height: 2),
+                        Text(
+                          context.l10n.discoverySavedAs(savedAs),
+                          style: t.bodySmall?.copyWith(color: c.textSecondary),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: Tk.s2),
             Wrap(
               spacing: Tk.s2,
@@ -535,24 +573,33 @@ class _TailscaleTabState extends State<_TailscaleTab>
                             color: d.online ? c.reachable : c.textFaint,
                           ),
                           title: Text(d.name),
-                          subtitle: Text(
-                            <String>[
-                              d.address,
-                              if (d.os.isNotEmpty) d.os,
-                            ].join('  ·  '),
-                            style: monoStyle(
-                              context,
-                              size: 12.5,
-                              color: c.textFaint,
+                          subtitle: Text.rich(
+                            TextSpan(
+                              children: <InlineSpan>[
+                                TextSpan(
+                                  text: <String>[
+                                    d.address,
+                                    if (d.os.isNotEmpty) d.os,
+                                  ].join('  ·  '),
+                                  style: monoStyle(
+                                    context,
+                                    size: 12.5,
+                                    color: c.textFaint,
+                                  ),
+                                ),
+                                // Saved under another name here: which.
+                                if (saved != null && saved.label != d.name)
+                                  TextSpan(
+                                    text:
+                                        '\n${context.l10n.discoverySavedAs(saved.label)}',
+                                  ),
+                              ],
                             ),
                           ),
                           trailing: saved != null
                               ? _connectChip(context, saved)
                               : ActionChip(
-                                  avatar: const Icon(
-                                    PsIcons.plus,
-                                    size: 16,
-                                  ),
+                                  avatar: const Icon(PsIcons.plus, size: 16),
                                   label: Text(
                                     context.l10n.discoveryAdd(protocol.label),
                                   ),

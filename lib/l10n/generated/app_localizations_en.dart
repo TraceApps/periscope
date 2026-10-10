@@ -69,7 +69,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hostsEmptyBody =>
-      'Add a machine by hand, or let Periscope look for them on this network and your tailnet.';
+      'Add the computers you connect to, and see at a glance which are on.';
 
   @override
   String hostCardVia(String endpoint, String jump) {
@@ -219,28 +219,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hostsClearFilters => 'Clear Filters';
 
   @override
-  String get hostsEmptyTitle => 'Everything you connect to, in one place';
-
-  @override
-  String get hostsPointDesktopsTitle => 'Remote Desktops';
-
-  @override
-  String get hostsPointDesktopsBody =>
-      'RDP and VNC, with sound, clipboard and a cursor that keeps up.';
-
-  @override
-  String get hostsPointTerminalsTitle => 'Terminals and Files';
-
-  @override
-  String get hostsPointTerminalsBody =>
-      'SSH with keys, port forwards and a file browser.';
+  String get hostsEmptyTitle => 'Nothing Here Yet';
 
   @override
   String get hostsPointWakeTitle => 'Wake-on-LAN';
-
-  @override
-  String get hostsPointWakeBody =>
-      'Connecting to a sleeping machine wakes it first.';
 
   @override
   String get statusAsleep => 'Asleep';
@@ -1624,6 +1606,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wakeSending => 'Sending the wake.';
 
   @override
+  String wakeSentThrough(String names) {
+    return 'Sent through $names.';
+  }
+
+  @override
+  String listAnd(String rest, String last) {
+    return '$rest and $last';
+  }
+
+  @override
   String wakeWaiting(String protocol, String port, int count, String elapsed) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -1804,6 +1796,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get discoveryScanAgain => 'Scan Again';
+
+  @override
+  String discoverySavedAs(String name) {
+    return 'Saved as $name';
+  }
 
   @override
   String get discoveryNothing =>

@@ -13,6 +13,13 @@ export function t(key, args = {}) {
   return format(text, args);
 }
 
+/** [names] as a sentence's list: "Garage Pi, Studio PC and Media Server"
+ *  (the app's andList). */
+export function andList(names) {
+  if (names.length < 2) return names[0] ?? '';
+  return t('listAnd', { rest: names.slice(0, -1).join(', '), last: names.at(-1) });
+}
+
 /** [text] with its {placeholders} and {n, plural, ...} filled in. */
 export function format(text, args) {
   let out = '';

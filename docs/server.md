@@ -407,6 +407,9 @@ SSH hosts, or a new one (filled in with a guess at its address, port 22 and `adm
 **Detect Networks** signs in and reads them; **Edit Networks** sets them by hand
 (empty reads them again); **Make Default** puts one first.
 
+While it waits, the waking dialog says what a wake went out through ("Sent through
+Garage Pi and Studio PC.", or the router's name), in the web console and the app alike.
+
 **When a wake doesn't arrive**, the waking dialog's **Details** (web and app alike)
 shows what that wake did: the MAC address and the address it went to, the route and
 why it was chosen (a matched network, the default router, an agent computer on its

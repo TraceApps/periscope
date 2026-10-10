@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -222,9 +223,10 @@ class _WakeDialogState extends State<WakeDialog>
     final done = p is WakeUp;
     final stopped = p is WakeTimedOut || p is WakeFailed;
     final beaconColor = done ? c.reachable : (stopped ? c.danger : c.sleeping);
-    final where = p is WakeWaiting
-        ? p.last.targets.where((t) => t.isNotEmpty).join('  ')
-        : '';
+    final through = p is WakeWaiting
+        ? p.last.through.where((t) => t.isNotEmpty).toList()
+        : const <String>[];
+    final where = through.isEmpty ? '' : l.wakeSentThrough(andList(through));
 
     return PopScope(
       canPop: false,
@@ -288,7 +290,7 @@ class _WakeDialogState extends State<WakeDialog>
                 const SizedBox(height: Tk.s3),
                 Text(
                   where,
-                  style: monoStyle(context, size: 12, color: c.textFaint),
+                  style: t.bodySmall?.copyWith(color: c.textFaint),
                   textAlign: TextAlign.center,
                 ),
               ],
