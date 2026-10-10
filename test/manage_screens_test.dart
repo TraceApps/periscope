@@ -102,8 +102,10 @@ class _Fake {
   late final MockClient client = MockClient((r) async {
     requests.add(r);
     final json = <String, String>{'content-type': 'application/json'};
+    // As an older server answers a page it doesn't have: its own plain
+    // "Not found", not an answer about one thing.
     if (missing.contains(r.url.path)) {
-      return http.Response('{"error":"Not found."}', 404, headers: json);
+      return http.Response('Not found', 404);
     }
     http.Response ok(Object? body) =>
         http.Response(jsonEncode(body), 200, headers: json);
@@ -1197,6 +1199,13 @@ void main() {
       '/api/settings',
       '{"web_terminal":true}',
     ));
+  });
+
+  testWidgets('one thing gone (a computer removed) says so, not that the '
+      'server is old', (tester) async {
+    await open(tester, const ComputerScreen(99));
+    expect(find.textContaining('newer Periscope Server'), findsNothing);
+    expect(find.textContaining('Not found'), findsOneWidget);
   });
 
   testWidgets('a page an older server lacks says so, with what to do', (

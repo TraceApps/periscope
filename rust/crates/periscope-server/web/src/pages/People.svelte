@@ -107,25 +107,27 @@
   <!-- Each person: their initial, name and username, role, computers and
        when they were last about; their page, with what can be done for
        them, a click away (as the app's list). -->
-  <div class="table" role="table" aria-label="People">
-    <div class="row header" role="row">
-      <span role="columnheader">Person</span><span role="columnheader">{t('peopleRole')}</span>
-      <span role="columnheader">{t('peopleComputersLabel')}</span><span role="columnheader">{t('peopleLastActiveLabel')}</span>
-      <span role="columnheader"><span class="visually-hidden">Open</span></span>
+  <!-- A list of links (each opens the person's page); the headings are for
+       the eye, and each row says what they label. -->
+  <div class="table">
+    <div class="row header" aria-hidden="true">
+      <span>Person</span><span>{t('peopleRole')}</span>
+      <span>{t('peopleComputersLabel')}</span><span>{t('peopleLastActiveLabel')}</span>
+      <span></span>
     </div>
     {#each people as p (p.id)}
-      <a class="row" role="row" href="/people/{p.id}" onclick={(e) => { e.preventDefault(); onOpen(p.id); }}>
-        <div class="person" role="cell">
+      <a class="row" href="/people/{p.id}" onclick={(e) => { e.preventDefault(); onOpen(p.id); }}>
+        <div class="person">
           <span class="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
           <div class="stack">
             <span class="name">{p.name}{#if p.you}<span class="tag-pill accent">{t('peopleYou')}</span>{/if}{#if p.two_step}<span class="tag-pill" title={t('peopleTwoStepLabel')}><Icon name="key" size={12} />{t('peopleTwoStep')}</span>{/if}</span>
             <span class="sub">{p.username}</span>
           </div>
         </div>
-        <span role="cell"><span class="pill" class:admin={p.role === 'admin'}>{p.role === 'admin' ? t('peopleRoleAdmin') : t('peopleRoleMember')}</span></span>
-        <span class="sub" role="cell">{p.computers}</span>
-        <span class="sub" role="cell">{p.last_active ? ago(p.last_active) : 'Never'}</span>
-        <span class="go" role="cell" aria-hidden="true"><Icon name="chevron-right" size={18} /></span>
+        <span><span class="pill" class:admin={p.role === 'admin'}>{p.role === 'admin' ? t('peopleRoleAdmin') : t('peopleRoleMember')}</span></span>
+        <span class="sub"><span class="visually-hidden">{t('peopleComputersLabel')}: </span>{p.computers}</span>
+        <span class="sub"><span class="visually-hidden">{t('peopleLastActiveLabel')}: </span>{p.last_active ? ago(p.last_active) : t('manageNever')}</span>
+        <span class="go" aria-hidden="true"><Icon name="chevron-right" size={18} /></span>
       </a>
     {/each}
   </div>

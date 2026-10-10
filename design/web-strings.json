@@ -237,7 +237,6 @@
   "manageRemove",
   "manageTurnOff",
   "manageDone",
-  "computerNotKnown",
   "serverSectionGeneral",
   "serverSectionSignIn",
   "serverSectionNotifications",
@@ -246,5 +245,9 @@
   "serverSectionDiagnostics",
   "adminFolders",
   "adminAboutData",
-  "adminAboutBuilds"
+  "adminAboutBuilds",
+  "adminSsoLinkByEmail",
+  "adminSsoAutoRegister",
+  "personGone",
+  "manageNever"
 ]

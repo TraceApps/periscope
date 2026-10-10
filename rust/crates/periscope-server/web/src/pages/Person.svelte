@@ -36,6 +36,9 @@
         api('GET', `/activity?person=${id}`),
       ]);
       p = people.people.find((x) => x.id === id) ?? null;
+      // Only when the server says it's theirs: an older one answers with
+      // everyone's.
+      if (events.person !== id) events.events = [];
       admins = people.people.filter((x) => x.role === 'admin').length;
       computers = devices.devices.filter((d) => d.owner_id === id && !d.temporary);
       // The same thing in a row is one line with a count, as in Activity.
@@ -46,7 +49,7 @@
         else folded.push({ e, text, count: 1 });
       }
       activity = folded.slice(0, 8);
-      loadError = p ? '' : t('computerNotKnown');
+      loadError = p ? '' : t('personGone');
     } catch (e) {
       loadError = e.message;
     }
@@ -109,7 +112,7 @@
     <dt>{t('peopleRole')}</dt><dd>{p.role === 'admin' ? t('peopleRoleAdmin') : t('peopleRoleMember')}</dd>
     <dt>{t('peopleComputersLabel')}</dt><dd>{p.computers}</dd>
     <dt>{t('peopleTwoStepLabel')}</dt><dd>{p.two_step ? t('peopleOn') : t('peopleOff')}</dd>
-    <dt>{t('peopleLastActiveLabel')}</dt><dd>{p.last_active ? ago(p.last_active, false) : 'Never'}</dd>
+    <dt>{t('peopleLastActiveLabel')}</dt><dd>{p.last_active ? ago(p.last_active, false) : t('manageNever')}</dd>
     {#if p.created}<dt>{t('peopleJoined')}</dt><dd>{ago(p.created, false)}</dd>{/if}
   </dl>
 
@@ -178,7 +181,7 @@
   <Modal title={t('peopleResetTitle')} onClose={() => (resetLink = null)}>
     {#snippet children()}
       <p class="muted">{t('peopleResetBody', { name: p.name })}{resetLink.emailed ? ` ${t('peopleResetEmailed')}` : ''}</p>
-      <Copy label="Reset Link" value={resetLink.url} />
+      <Copy label={t('peopleResetTitle')} value={resetLink.url} />
       <p class="muted small">Works once, {until(resetLink.expires)}.</p>
     {/snippet}
     {#snippet footer(close)}<button class="button primary" type="button" onclick={close}>{t('manageDone')}</button>{/snippet}

@@ -2,6 +2,7 @@
      server asks the provider for its details when it's saved, so a wrong
      address says so here. onClose(true) once it's saved or removed. -->
 <script>
+  import { t } from './i18n.js';
   import { api } from './api.js';
   import Copy from './Copy.svelte';
   import Modal from './Modal.svelte';
@@ -111,12 +112,12 @@
 
     <label class="row">
       <input type="checkbox" class="toggle" bind:checked={linkByEmail}>
-      <span><b>Link People by Email</b>
+      <span><b>{t('adminSsoLinkByEmail')}</b>
         <span class="hint">When the provider says an address is verified and it's one person's here (Account), they're signed in as them.</span></span>
     </label>
     <label class="row">
       <input type="checkbox" class="toggle" bind:checked={autoRegister}>
-      <span><b>Add New People</b>
+      <span><b>{t('adminSsoAutoRegister')}</b>
         <span class="hint">Anyone the provider lets in gets a member account, with no password. Leave it off to add people yourself.</span></span>
     </label>
 
@@ -166,7 +167,8 @@
 <style>
   .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 600; }
   .hint { display: block; font-size: 13px; font-weight: 400; color: var(--text-3); }
-  .row { display: flex; gap: 14px; align-items: flex-start; cursor: pointer; font-size: 14px; }
+  /* The switch on the right, as everywhere (the app's too). */
+  .row { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 14px; align-items: flex-start; cursor: pointer; font-size: 14px; }
   .row .toggle { margin-top: 2px; }
   details { border-top: 1px solid var(--border); padding-top: 12px; }
   summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--text-2); }

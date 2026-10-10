@@ -2,6 +2,14 @@ import 'package:intl/intl.dart';
 
 import '../l10n/l10n.dart';
 
+/// How many calendar days from [from] to [to], in local time: counted on
+/// dates, so a day of 23 or 25 hours (daylight saving) is still one day.
+int calendarDays(DateTime from, DateTime to) => DateTime.utc(
+  to.year,
+  to.month,
+  to.day,
+).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
 /// "Just now", "5 min ago", "Yesterday": how long ago [when] was, in the few
 /// words a list row has room for, in [l]'s language.
 String timeAgo(DateTime when, AppLocalizations l, {DateTime? now}) {
@@ -10,11 +18,7 @@ String timeAgo(DateTime when, AppLocalizations l, {DateTime? now}) {
   if (d.isNegative || d.inSeconds < 45) return l.timeJustNow;
   if (d.inMinutes < 60) return l.timeMinutesAgo(d.inMinutes);
   if (d.inHours < 24) return l.timeHoursAgo(d.inHours);
-  final days = DateTime(
-    at.year,
-    at.month,
-    at.day,
-  ).difference(DateTime(when.year, when.month, when.day)).inDays;
+  final days = calendarDays(when, at);
   if (days == 1) return l.timeYesterday;
   if (days < 7) return l.timeDaysAgo(days);
   final format = when.year == at.year

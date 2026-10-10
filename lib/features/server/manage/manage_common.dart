@@ -292,11 +292,7 @@ String untilText(BuildContext context, int unix) {
   final at = DateTime.fromMillisecondsSinceEpoch(unix * 1000);
   final now = DateTime.now();
   final time = DateFormat.jm(locale).format(at);
-  final days = DateTime(
-    at.year,
-    at.month,
-    at.day,
-  ).difference(DateTime(now.year, now.month, now.day)).inDays;
+  final days = calendarDays(now, at);
   if (days <= 0) return l.timeUntil(time);
   if (days == 1) return l.timeUntilTomorrow(time);
   return l.timeUntilDay(
@@ -377,7 +373,7 @@ mixin ServerLoader<T extends StatefulWidget, V> on State<T> {
       if (!mounted) return;
       // A page this server doesn't have yet (an older server): said so,
       // with what to do, rather than "Not found".
-      final older = e.status == 404
+      final older = e.missing
           ? context.l10n.manageNeedsNewerServer(
               AppScope.of(context).server?.title ?? '',
             )

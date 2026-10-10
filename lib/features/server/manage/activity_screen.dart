@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../../app/app_scope.dart';
 import '../../../app/place_back.dart';
+import '../../../core/format.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/settings_widgets.dart';
@@ -352,11 +353,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
     final now = DateTime.now();
     String dayOf(int unix) {
       final at = DateTime.fromMillisecondsSinceEpoch(unix * 1000);
-      final days = DateTime(
-        now.year,
-        now.month,
-        now.day,
-      ).difference(DateTime(at.year, at.month, at.day)).inDays;
+      final days = calendarDays(at, now);
       if (days == 0) return l.timeToday;
       if (days == 1) return l.timeYesterday;
       return DateFormat.MMMMEEEEd(locale).format(at);

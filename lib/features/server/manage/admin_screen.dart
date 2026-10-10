@@ -211,31 +211,56 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
   Widget build(BuildContext context) {
     final l = context.l10n;
     final a = data;
-    final section = _section;
-    // A section open: Back goes to the list of sections, not out.
-    return PopScope(
-      canPop: section == null,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _section = null);
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          leading: section == null
-              ? placeBackButton(context)
-              : BackButton(onPressed: () => setState(() => _section = null)),
-          title: Text(
-            section == null ? l.manageServerSettings : _title(l, section),
-          ),
-        ),
-        body: a == null
-            ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
-            : AdaptivePage(children: _groups(l, a)),
+    return Scaffold(
+      appBar: AppBar(
+        leading: placeBackButton(context),
+        title: Text(l.manageServerSettings),
       ),
+      body: a == null
+          ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
+          : AdaptivePage(children: _groups(l, a)),
     );
   }
 
-  /// The section open (the web console's tab), or null for the list.
-  String? _section;
+  /// Ticks whenever this page's state changes, so an open section (a route
+  /// of its own, which Back closes) draws what changed.
+  final ValueNotifier<int> _changed = ValueNotifier<int>(0);
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _changed.value++;
+  }
+
+  @override
+  void dispose() {
+    _changed.dispose();
+    super.dispose();
+  }
+
+  /// A section (the web console's tab) as a page of its own: Back, on any
+  /// platform, comes back to the list of sections.
+  void _open(String section) {
+    final l = context.l10n;
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: Text(_title(l, section))),
+            body: ValueListenableBuilder<int>(
+              valueListenable: _changed,
+              builder: (_, _, _) => data == null
+                  ? LoadState(
+                      error: loadError,
+                      onRetry: () => unawaited(reload()),
+                    )
+                  : AdaptivePage(children: _groups(l, data!, section)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   static String _title(AppLocalizations l, String section) => switch (section) {
     'general' => l.serverSectionGeneral,
@@ -246,7 +271,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     _ => l.serverSectionDiagnostics,
   };
 
-  List<Widget> _groups(AppLocalizations l, _Admin a) {
+  List<Widget> _groups(AppLocalizations l, _Admin a, [String? section]) {
     final s = a.settings;
     final relay = (s['relay'] as Map?)?.cast<String, Object?>();
     final email = a.email;
@@ -256,7 +281,6 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     ];
     final policy = s['password_policy'] as String? ?? 'standard';
     final loginLocked = a.sso['password_login_locked'] == true;
-    final section = _section;
     if (section == null) {
       // Its sections, as the web console's tabs, each a page further in.
       Widget link(String key, IconData icon, String title, String summary) =>
@@ -272,7 +296,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
                       ),
                     ),
                   )
-                : setState(() => _section = key),
+                : _open(key),
           );
       return <Widget>[
         SettingsGroup(

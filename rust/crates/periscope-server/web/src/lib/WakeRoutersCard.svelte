@@ -1,4 +1,4 @@
-<!-- Account > Wake Routers, as the app's Settings > Wake-on-LAN > Routers
+<!-- Account > Wake Routers, as the app's Settings > Wake > Wake Routers
      (settings_screen.dart _WakeRouter, wake_router.dart) and the same list:
      your saved SSH hosts that wake machines, each for the networks it serves,
      the first also for machines on none of them. A machine with no agent

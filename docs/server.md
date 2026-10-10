@@ -651,8 +651,8 @@ Everyone can keep their saved connections (hosts, and if they choose their
 passwords and SSH keys, settings and snippets) on the server, as a backup that
 a new phone or computer restores from, or that stays in step between their
 devices (**Keep In Sync Automatically**, which merges host by host). It is optional: the app keeps working from its own
-files, and nothing is sent until the person uses **Account > Back Up to the
-Server** in the app.
+files, and nothing is sent until the person uses **Account > Synced
+Connections > Sync to the Server** in the app.
 
 What the server holds is the app's encrypted backup, locked with a **sync
 passphrase** only that person knows. The server can't read it, and neither

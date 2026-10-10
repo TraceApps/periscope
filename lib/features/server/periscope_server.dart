@@ -238,12 +238,13 @@ class ServerException implements Exception {
     this.message, {
     this.twoStep = false,
     this.data,
-    this.status,
+    this.missing = false,
   });
   final String message;
 
-  /// The HTTP status the server answered with, where it answered.
-  final int? status;
+  /// The server has no such page at all (its own "Not found", not an
+  /// answer about one thing): a server from before the page was added.
+  final bool missing;
 
   /// The rest of the server's answer, where it said more than why (a
   /// wake's `log`, its lines for the waking dialog's Details).
@@ -838,7 +839,11 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
     }
     if (r.statusCode < 200 || r.statusCode > 299) {
-      throw ServerException(_why(r), data: _body(r), status: r.statusCode);
+      throw ServerException(
+        _why(r),
+        data: _body(r),
+        missing: r.statusCode == 404 && r.body.trim() == 'Not found',
+      );
     }
     if (r.body.isEmpty) return null;
     try {

@@ -5793,7 +5793,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personNoActivity => 'Nothing yet.';
 
   @override
-  String get personActions => 'Sign-In';
+  String get personGone => 'This person isn\'t on the server any more.';
 
   @override
   String get peopleOnlyAdmin =>

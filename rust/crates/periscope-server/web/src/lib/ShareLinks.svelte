@@ -106,7 +106,8 @@
   form { display: flex; flex-direction: column; gap: 14px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
-  .switch { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+  /* The switch on the right, as everywhere (the app's too). */
+  .switch { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 12px; align-items: flex-start; cursor: pointer; }
   .switch .toggle { margin-top: 3px; flex: none; }
   .switch > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
   .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); }

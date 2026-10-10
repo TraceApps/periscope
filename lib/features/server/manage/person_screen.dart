@@ -48,25 +48,27 @@ class _PersonScreenState extends State<PersonScreen>
 
   @override
   Future<_Person> fetch() async {
-    final people = _maps(
-      (await _server.api('GET', '/people') as Map)['people'],
-    );
+    // Read before any wait: the page may be gone by the end of one.
+    final server = _server;
+    final l = context.l10n;
+    final people = _maps((await server.api('GET', '/people') as Map)['people']);
     final person = people.firstWhere(
       (p) => p['id'] == widget.id,
-      orElse: () => throw ServerException(context.l10n.computerNotKnown),
+      orElse: () => throw ServerException(l.personGone),
     );
     final devices = _maps(
-      (await _server.api('GET', '/devices') as Map)['devices'],
+      (await server.api('GET', '/devices') as Map)['devices'],
     ).where((d) => d['owner_id'] == widget.id && d['temporary'] != true);
-    final activity = _maps(
-      (await _server.api(
-        'GET',
-        '/activity',
-        query: <String, String>{'person': '${widget.id}'},
-      ) as Map)['events'],
-    );
-    if (!mounted) throw ServerException('');
-    final l = context.l10n;
+    final answer = await server.api(
+      'GET',
+      '/activity',
+      query: <String, String>{'person': '${widget.id}'},
+    ) as Map;
+    // Only when the server says it's theirs: an older one answers with
+    // everyone's.
+    final activity = answer['person'] == widget.id
+        ? _maps(answer['events'])
+        : const <Map<String, Object?>>[];
     final folded = <({Map<String, Object?> e, int count})>[];
     for (final e in activity) {
       if (folded.isNotEmpty &&
@@ -103,6 +105,9 @@ class _PersonScreenState extends State<PersonScreen>
     }
     if (!mounted) return;
     final name = _name;
+    // Held now: the note's Undo can come after this page has closed.
+    final server = _server;
+    final messenger = ScaffoldMessenger.of(context);
     if (await attempt(
       context,
       () => _server.api(
@@ -114,19 +119,30 @@ class _PersonScreenState extends State<PersonScreen>
     )) {
       // Stepping down applies at once, with a way back.
       if (admin && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(
             content: Text(l.peopleMadeMember(name)),
             action: SnackBarAction(
               label: l.activityUndo,
               onPressed: () => unawaited(
-                _server
+                server
                     .api(
                       'PATCH',
                       '/people/${widget.id}',
                       body: const <String, String>{'role': 'admin'},
                     )
-                    .then((_) => reload()),
+                    .then((_) {
+                      if (mounted) unawaited(reload());
+                    })
+                    .catchError((Object e) {
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            e is ServerException ? e.message : '$e',
+                          ),
+                        ),
+                      );
+                    }),
               ),
             ),
           ),

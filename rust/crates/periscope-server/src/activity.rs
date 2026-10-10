@@ -222,7 +222,8 @@ pub struct Filter {
     kinds: Option<String>,
     /// Only entries naming this: a person, a computer, an address.
     q: Option<String>,
-    /// Only what this person did (their page's Recent Activity).
+    /// Only what this person did (their page's Recent Activity), since they
+    /// joined: an id freed by someone removed can be given to someone new.
     person: Option<i64>,
 }
 
@@ -250,7 +251,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Query(f): Query<Filte
          WHERE (?1 IS NULL OR id < ?1)
            AND (?2 = '[]' OR kind IN (SELECT value FROM json_each(?2)))
            AND (?3 IS NULL OR actor_name LIKE ?3 OR device_name LIKE ?3 OR ip LIKE ?3 OR detail LIKE ?3)
-           AND (?5 IS NULL OR actor_id = ?5)
+           AND (?5 IS NULL OR (actor_id = ?5 AND at >= (SELECT created FROM users WHERE id = ?5)))
          ORDER BY id DESC LIMIT ?4",
     )?;
     let events = stmt
@@ -288,7 +289,9 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Query(f): Query<Filte
     }
     let more = events.len() as i64 > PAGE;
     let events: Vec<Value> = events.into_iter().take(PAGE as usize).collect();
-    Ok(Json(json!({ "events": events, "more": more })))
+    // Says whose it is, when asked for one person's: a page can tell this
+    // from an older server, which would answer with everyone's.
+    Ok(Json(json!({ "events": events, "more": more, "person": f.person })))
 }
 
 /// Puts a change back as it was: a computer's name, group, access, tags or

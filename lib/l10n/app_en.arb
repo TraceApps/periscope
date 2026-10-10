@@ -2502,7 +2502,7 @@
   "personNoComputers": "No computers of their own.",
   "personActivity": "Recent Activity",
   "personNoActivity": "Nothing yet.",
-  "personActions": "Sign-In",
+  "personGone": "This person isn't on the server any more.",
   "peopleOnlyAdmin": "The only admin. Make someone else an admin first.",
   "peopleMadeMember": "{name} is a member now.",
   "@peopleMadeMember": {"placeholders": {"name": {"type": "String"}}},

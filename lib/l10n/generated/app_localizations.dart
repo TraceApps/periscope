@@ -9568,11 +9568,11 @@ abstract class AppLocalizations {
   /// **'Nothing yet.'**
   String get personNoActivity;
 
-  /// No description provided for @personActions.
+  /// No description provided for @personGone.
   ///
   /// In en, this message translates to:
-  /// **'Sign-In'**
-  String get personActions;
+  /// **'This person isn\'t on the server any more.'**
+  String get personGone;
 
   /// No description provided for @peopleOnlyAdmin.
   ///

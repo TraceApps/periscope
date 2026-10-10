@@ -48,10 +48,29 @@
     untrack(load);
   });
 
-  // A choice (the schedule) applies at once; typed values (the time, how
-  // many to keep) with Save, which shows once one changes.
+  // A choice (the schedule) applies at once, with the time and number kept
+  // as saved (not half-typed ones), and goes back if the server refuses it;
+  // typed values (the time, how many to keep) with Save, which shows once
+  // one changes.
+  async function saveSchedule(v) {
+    if (busy) return;
+    const was = schedule;
+    schedule = v;
+    busy = true;
+    error = '';
+    try {
+      await api('PUT', '/backups/schedule', { schedule: v, time: info.time, retention: info.retention });
+      toast('Saved.');
+      await load();
+    } catch (err) {
+      schedule = was;
+      error = err.message;
+    }
+    busy = false;
+  }
+
   async function save(e) {
-    e?.preventDefault();
+    e.preventDefault();
     busy = true;
     error = '';
     try {
@@ -149,7 +168,7 @@
     <form onsubmit={save}>
       <div class="field">
         <span class="label">Schedule</span>
-        <Segmented small label="Schedule" value={schedule} disabled={info.locked} onchange={(v) => { schedule = v; save(); }}
+        <Segmented small label="Schedule" value={schedule} disabled={info.locked} onchange={saveSchedule}
           options={[{ value: 'off', label: 'Off' }, { value: 'daily', label: 'Daily' }, { value: 'weekly', label: 'Weekly' }, { value: 'monthly', label: 'Monthly' }]} />
         {#if schedule !== 'off'}
           <span class="hint">A backup {cadence[schedule]} at {time} UTC{local ? ` (${local} here)` : ''}.{info.next ? ` Next: ${when(info.next)}.` : ''}</span>
