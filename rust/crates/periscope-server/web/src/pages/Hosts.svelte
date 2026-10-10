@@ -491,7 +491,7 @@
 {#if loadError}<LoadError error={loadError} onRetry={load} />{/if}
 {#if !enabled}
   <Empty compact icon="terminal" title="The Web Terminal Is Off">
-    {user.role === 'admin' ? 'Turn it on in Settings > Features.' : 'An admin can turn it on.'}
+    {user.role === 'admin' ? 'Turn it on in Server > Features.' : 'An admin can turn it on.'}
   </Empty>
 {:else if !hosts}
   {#if !loadError}<Spinner />{/if}
@@ -620,7 +620,7 @@
             <span class="label">{editing.protocol === 'ssh' ? 'Trusted Key' : 'Trusted Certificate'}</span>
             {#if editing.fingerprint}<code>{fingerprintText(editing.fingerprint)}</code>{/if}
             {#if forgetting}
-              <span class="field-hint">Forget it? The next connection will ask you to check and trust it again. If the app trusts it too, forget it there as well (Settings > Trusted Servers), or the app's next sync brings it back.</span>
+              <span class="field-hint">Forget it? The next connection will ask you to check and trust it again. If the app trusts it too, forget it there as well (Settings > Security > Trusted Servers), or the app's next sync brings it back.</span>
               <span class="row-end">
                 <button class="button text small" type="button" onclick={() => (forgetting = false)}>Cancel</button>
                 <button class="button danger small" type="button" disabled={busy} onclick={forgetKey}>Forget</button>

@@ -1,4 +1,4 @@
-<!-- Settings > Alerts: where a message goes when a watched computer has been
+<!-- Server > Alerts: where a message goes when a watched computer has been
      offline a while, and when it's back. A computer is watched from its own
      page. Optional. -->
 <script>

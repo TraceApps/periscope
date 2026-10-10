@@ -1,4 +1,4 @@
-<!-- Account > Appearance: how this page looks in this browser, as the
+<!-- Settings > Appearance: how this page looks in this browser, as the
      app's Appearance settings. Each change shows at once. -->
 <script>
   import CustomColorDialog from './CustomColorDialog.svelte';

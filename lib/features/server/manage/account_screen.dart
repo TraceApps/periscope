@@ -12,11 +12,13 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/password_field.dart';
 import '../../../core/widgets/settings_widgets.dart';
+import '../../backup/backup_settings.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
 import '../provider_logo.dart';
 import '../sso_flow.dart';
 import '../server_settings.dart';
+import 'computers_screen.dart';
 import 'manage_common.dart';
 
 class _Account {
@@ -37,6 +39,16 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen>
     with ServerLoader<AccountScreen, _Account> {
   PeriscopeServer get _server => AppScope.of(context).server!;
+
+  @override
+  void initState() {
+    super.initState();
+    // Once, signed in already when this opens: whether to show this
+    // device's hosts in the web console too (asked once, ever).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(offerWebHosts(context));
+    });
+  }
 
   @override
   Future<_Account> fetch() async {
@@ -237,6 +249,25 @@ class _AccountScreenState extends State<AccountScreen>
               listenable: server,
               builder: (context, _) => AdaptivePage(
                 children: <Widget>[
+                  // A member's computers, to manage together (an admin has
+                  // them under Server). Until Computers holds them all.
+                  if (server.role != 'admin')
+                    SettingsGroup(
+                      children: <Widget>[
+                        SettingsLink(
+                          icon: PsIcons.monitor,
+                          title: l.manageComputers,
+                          subtitle: l.manageComputersBody,
+                          onTap: () => unawaited(
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const ComputersScreen(),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ...serverAccountGroups(context, server),
                   if (a == null)
                     LoadState(

@@ -11,6 +11,7 @@ so the three can't drift apart.
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -68,9 +69,10 @@ def contrast_failures(t):
     return failures
 
 
-def custom_accent(hex_color, dark):
+def custom_accent(hex_color, dark, floor):
     """A person's own accent, worked out as PsColors.withAccent (Dart),
-    accentColors (the web console) and the viewer do it: (text, fill, on)."""
+    accentColors (the web console) and the viewer do it: (text, fill, on).
+    [floor] is the theme's hardest surface for accent text (surfaceHigh)."""
     import colorsys
     r, g, b = (int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5))
     h, l, s = colorsys.rgb_to_hls(r, g, b)
@@ -80,21 +82,46 @@ def custom_accent(hex_color, dark):
         return '#%02x%02x%02x' % tuple(round(x * 255) for x in (rr, gg, bb))
 
     fill_l = l if dark else max(0.42, min(0.56, l))
-    fill = at(fill_l)
-    text = (at(l) if l >= 0.6 else at(0.65)) if dark else at(max(0.2, min(0.3, l * 0.45)))
     dark_text = at(0.08, 0.6)
-    on = dark_text if ratio(dark_text, fill) >= ratio('#ffffff', fill) else '#ffffff'
-    return text, fill, on
+
+    def label(light):
+        return dark_text if ratio(dark_text, at(light)) >= ratio('#ffffff', at(light)) else '#ffffff'
+
+    # A mid tone reads poorly with either label: moved away from the one
+    # that suits it until it reads.
+    for _ in range(20):
+        if ratio(label(fill_l), at(fill_l)) >= 4.5:
+            break
+        fill_l += 0.02 if label(fill_l) == dark_text else -0.02
+    fill = at(fill_l)
+    muted = at(0.16, s * 0.45) if dark else at(0.91, s * 0.6)
+    # A first guess, then lighter (dark) or deeper (light) until it reads
+    # on the hardest surface and on its own tint.
+    ink_l = (l if l >= 0.6 else 0.65) if dark else max(0.2, min(0.3, l * 0.45))
+    for _ in range(40):
+        if min(ratio(at(ink_l), floor), ratio(at(ink_l), muted)) >= 4.5:
+            break
+        ink_l += 0.02 if dark else -0.02
+    return at(ink_l), fill, label(fill_l)
+
+
+# Custom accents the check tries as well as the presets: every 30 degrees of
+# hue, vivid and soft, from deep to pale, and the greys.
+SWEEP = [('#%02x%02x%02x' % tuple(round(x * 255) for x in __import__('colorsys').hls_to_rgb(h / 360, l, s)))
+         for h in range(0, 360, 30) for s in (1.0, 0.5) for l in (0.2, 0.4, 0.5, 0.6, 0.75, 0.9)] + \
+        ['#000000', '#808080', '#ffffff']
 
 
 def preset_failures(t):
     failures = []
-    for name, value in t['accentPresets']:
+    accents = [(name, value) for name, value in t['accentPresets']] + [(v, v) for v in SWEEP]
+    for name, value in accents:
         for theme in ('dark', 'light'):
-            text, fill, on = custom_accent(value, theme == 'dark')
             colors = t['color'][theme]
+            text, fill, on = custom_accent(value, theme == 'dark', colors['surfaceHigh'])
             for fg, bg, least, label in ((text, colors['surface'], 4.5, 'text on surface'),
                                          (text, colors['canvas'], 4.5, 'text on canvas'),
+                                         (text, colors['surfaceHigh'], 4.5, 'text on surfaceHigh'),
                                          (on, fill, 4.5, 'label on fill')):
                 got = ratio(fg, bg)
                 if got < least:
@@ -222,19 +249,34 @@ def viewer_text(t, current):
     return current[:a] + FONTS_BEGIN + '\n' + faces + '\n' + FONTS_END + current[b:]
 
 
+APPEARANCE = ROOT / 'rust' / 'crates' / 'periscope-server' / 'web' / 'src' / 'lib' / 'accent.js'
+FLOOR_LINE = re.compile(r'const FLOOR = \{[^}]*\}; // tool/tokens\.py')
+
+
+def floor_text(t, current, path):
+    # The web console's and the viewer's accent steps read the hardest
+    # surface for accent text from one line each, kept to the tokens here.
+    line = 'const FLOOR = %s; // tool/tokens.py' % json.dumps(
+        {theme: t['color'][theme]['surfaceHigh'] for theme in ('dark', 'light')})
+    if not FLOOR_LINE.search(current):
+        raise SystemExit(f'{path} has no FLOOR line (const FLOOR = {{...}}; // tool/tokens.py)')
+    return FLOOR_LINE.sub(lambda _: line, current)
+
+
 def main():
     t = json.loads(SOURCE.read_text(encoding='utf-8'))
     check = '--check' in sys.argv
     problems = contrast_failures(t) + preset_failures(t)
     outputs = {DART: dart_file(t), CSS: css_file(t)}
     viewer = VIEWER.read_text(encoding='utf-8')
-    outputs[VIEWER] = viewer_text(t, viewer)
+    outputs[VIEWER] = floor_text(t, viewer_text(t, viewer), VIEWER)
+    outputs[APPEARANCE] = floor_text(t, APPEARANCE.read_text(encoding='utf-8'), APPEARANCE)
     for path, text in outputs.items():
         if check:
             if not path.exists() or path.read_text(encoding='utf-8') != text:
                 problems.append(f'{path.relative_to(ROOT)} is out of date: run python3 tool/tokens.py')
         else:
-            path.write_text(text, encoding='utf-8')
+            path.write_text(text, encoding='utf-8', newline='\n')
     if problems:
         print('\n'.join(problems), file=sys.stderr)
         sys.exit(1)

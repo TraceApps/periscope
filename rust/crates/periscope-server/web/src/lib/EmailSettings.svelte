@@ -1,4 +1,4 @@
-<!-- Settings > Email: the SMTP server the server sends from. Optional:
+<!-- Server > Email: the SMTP server the server sends from. Optional:
      without it, password resets and invites are links an admin hands over. -->
 <script>
   import { api } from './api.js';

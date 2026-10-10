@@ -21,3 +21,17 @@ Widget? placeBackButton(BuildContext context) {
   final back = PlaceBack.of(context);
   return back == null ? null : BackButton(onPressed: back);
 }
+
+/// Account, from anywhere under the shell: Settings' search finds what moved
+/// there (sign-in, sync, the server's addresses) and goes to it.
+class AccountLink extends InheritedWidget {
+  const AccountLink({required this.onOpen, required super.child, super.key});
+
+  final VoidCallback onOpen;
+
+  static VoidCallback? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AccountLink>()?.onOpen;
+
+  @override
+  bool updateShouldNotify(AccountLink oldWidget) => false;
+}

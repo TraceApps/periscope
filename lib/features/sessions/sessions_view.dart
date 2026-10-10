@@ -1,5 +1,4 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
-import '../server/connected_now.dart';
 
 import 'package:flutter/material.dart';
 
@@ -12,9 +11,11 @@ import '../session/remote_session_screen.dart';
 import '../terminal/ssh_screen.dart';
 import 'session_chrome.dart';
 import 'session_manager.dart';
+import 'sessions_overview.dart';
 import '../../l10n/l10n.dart';
 
-/// Every open session, one tab each, all kept alive.
+/// Sessions: the list of them (yours, then everyone's on the server) and
+/// every open session, one tab each, all kept alive.
 class SessionsView extends StatelessWidget {
   const SessionsView({
     required this.onShowHosts,
@@ -44,7 +45,9 @@ class SessionsView extends StatelessWidget {
       ]),
       builder: (context, _) {
         final sessions = manager.sessions;
-        if (sessions.isEmpty) return _Empty(onShowHosts: onShowHosts);
+        if (sessions.isEmpty) {
+          return SessionsOverview(active: active, onShowHosts: onShowHosts);
+        }
         return SessionChrome(
           active: active,
           child: _body(context, manager, sessions),
@@ -60,9 +63,14 @@ class SessionsView extends StatelessWidget {
   ) {
     {
       final selected = manager.selectedId;
-      final index = sessions
-          .indexWhere((s) => s.id == selected)
-          .clamp(0, sessions.length - 1);
+      final overview = manager.overview;
+      // The list first, then the sessions.
+      final index = overview
+          ? 0
+          : sessions
+                    .indexWhere((s) => s.id == selected)
+                    .clamp(0, sessions.length - 1) +
+                1;
       return Column(
         children: <Widget>[
           // Full screen is the desktop and nothing else; the session's own
@@ -70,7 +78,7 @@ class SessionsView extends StatelessWidget {
           if (!FullScreen.instance.value && !PictureInPicture.instance.value)
             _TabStrip(
               sessions: sessions,
-              selectedId: selected,
+              selectedId: overview ? null : selected,
               manager: manager,
               onHome: compact ? onShowHosts : null,
             ),
@@ -83,6 +91,11 @@ class SessionsView extends StatelessWidget {
               child: IndexedStack(
                 index: index,
                 children: <Widget>[
+                  SessionsOverview(
+                    active: active && overview,
+                    onShowHosts: onShowHosts,
+                    title: false,
+                  ),
                   for (final s in sessions)
                     KeyedSubtree(
                       key: ValueKey<String>(s.id),
@@ -91,7 +104,7 @@ class SessionsView extends StatelessWidget {
                         // On screen only while this view is too: behind the
                         // host list, a session mustn't take keys or offer
                         // picture-in-picture (which would shrink the host list).
-                        selected: active && s.id == selected,
+                        selected: active && !overview && s.id == selected,
                         onClose: () => requestCloseSession(context, s),
                       ),
                     ),
@@ -190,6 +203,13 @@ class _TabStrip extends StatelessWidget {
                   icon: const Icon(PsIcons.monitor, size: 20),
                   onPressed: onHome,
                 ),
+              // The list of them, first, as a browser's first tab.
+              _Tab(
+                icon: PsIcons.stack,
+                label: context.l10n.navSessions,
+                selected: selectedId == null,
+                onTap: manager.showOverview,
+              ),
               for (final s in sessions)
                 _Tab(
                   icon: _icon(s.kind),
@@ -212,14 +232,16 @@ class _Tab extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
-    required this.onClose,
+    this.onClose,
   });
 
   final IconData icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
-  final VoidCallback onClose;
+
+  /// Its x, and a middle click; the list of sessions has neither.
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -229,7 +251,7 @@ class _Tab extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
       // Middle click closes, as in every browser.
       child: GestureDetector(
-        onTertiaryTapUp: (_) => onClose(),
+        onTertiaryTapUp: onClose == null ? null : (_) => onClose!(),
         child: Material(
           color: selected ? c.surfaceRaised : Colors.transparent,
           shape: RoundedRectangleBorder(
@@ -242,7 +264,10 @@ class _Tab extends StatelessWidget {
             borderRadius: BorderRadius.circular(Tk.radiusSm),
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.only(left: Tk.s2),
+              padding: EdgeInsets.only(
+                left: Tk.s2,
+                right: onClose == null ? Tk.s3 : 0,
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
@@ -257,54 +282,18 @@ class _Tab extends StatelessWidget {
                           ?.copyWith(color: fg),
                     ),
                   ),
-                  IconButton(
-                    tooltip: context.l10n.commonClose,
-                    visualDensity: VisualDensity.compact,
-                    iconSize: 14,
-                    icon: Icon(PsIcons.x, color: fg),
-                    onPressed: onClose,
-                  ),
+                  if (onClose case final close?)
+                    IconButton(
+                      tooltip: context.l10n.commonClose,
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 14,
+                      icon: Icon(PsIcons.x, color: fg),
+                      onPressed: close,
+                    ),
                 ],
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty({required this.onShowHosts});
-
-  final VoidCallback onShowHosts;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = PsColors.of(context);
-    final t = Theme.of(context).textTheme;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(Tk.s6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(PsIcons.stack, size: 40, color: c.textFaint),
-            const SizedBox(height: Tk.s3),
-            Text(context.l10n.sessionsEmptyTitle, style: t.titleMedium),
-            const SizedBox(height: Tk.s2),
-            Text(
-              context.l10n.sessionsEmptyBody,
-              textAlign: TextAlign.center,
-              style: t.bodyMedium?.copyWith(color: c.textSecondary),
-            ),
-            const SizedBox(height: Tk.s4),
-            FilledButton.tonal(
-              onPressed: onShowHosts,
-              child: Text(context.l10n.sessionsGoToHosts),
-            ),
-            const ConnectedNow(),
-          ],
         ),
       ),
     );

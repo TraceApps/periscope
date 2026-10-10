@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 part 'tokens.g.dart';
@@ -203,32 +205,59 @@ class PsColors extends ThemeExtension<PsColors> {
   /// for text, so both stay legible.
   PsColors withAccent(Color picked, {required bool dark}) {
     final hsl = HSLColor.fromColor(picked);
-    HSLColor at(double l, [double? s]) =>
-        HSLColor.fromAHSL(1, hsl.hue, (s ?? hsl.saturation).clamp(0, 1), l.clamp(0, 1));
-    final fill = dark ? hsl : at(hsl.lightness.clamp(0.42, 0.56));
-    // Text in the accent stays light enough to read on dark, dark enough
-    // on light.
-    final ink = dark
-        ? (hsl.lightness >= 0.6 ? hsl : at(0.65))
-        : at((hsl.lightness * 0.45).clamp(0.2, 0.3));
-    final fillColor = fill.toColor();
-    // On the fill: near-black or white, whichever reads better.
-    final darkText = at(0.08, 0.6).toColor();
+    Color at(double l, [double? s]) => HSLColor.fromAHSL(
+      1,
+      hsl.hue,
+      (s ?? hsl.saturation).clamp(0, 1),
+      l.clamp(0, 1),
+    ).toColor();
     double contrast(Color a, Color b) {
       final la = a.computeLuminance(), lb = b.computeLuminance();
-      return (la > lb ? la + 0.05 : lb + 0.05) / (la > lb ? lb + 0.05 : la + 0.05);
+      return (la > lb ? la + 0.05 : lb + 0.05) /
+          (la > lb ? lb + 0.05 : la + 0.05);
     }
+
+    // On the fill: near-black or white, whichever reads better; a mid tone
+    // that reads poorly with either moves away from the one that suits it.
+    final darkText = at(0.08, 0.6);
+    Color label(double l) =>
+        contrast(darkText, at(l)) >= contrast(Colors.white, at(l))
+        ? darkText
+        : Colors.white;
+    var fillL = dark ? hsl.lightness : hsl.lightness.clamp(0.42, 0.56);
+    for (var i = 0; i < 20 && contrast(label(fillL), at(fillL)) < 4.5; i++) {
+      fillL += label(fillL) == darkText ? 0.02 : -0.02;
+    }
+    final muted = dark
+        ? at(0.16, hsl.saturation * 0.45)
+        : at(0.91, hsl.saturation * 0.6);
+    // Text in the accent: a first guess, then lighter (dark) or deeper
+    // (light) until it reads on the hardest surface and on its own tint.
+    var inkL = dark
+        ? (hsl.lightness >= 0.6 ? hsl.lightness : 0.65)
+        : (hsl.lightness * 0.45).clamp(0.2, 0.3);
+    for (
+      var i = 0;
+      i < 40 &&
+          math.min(contrast(at(inkL), surfaceHigh), contrast(at(inkL), muted)) <
+              4.5;
+      i++
+    ) {
+      inkL += dark ? 0.02 : -0.02;
+    }
+    final fill = at(fillL);
     return copyWith(
-      accent: ink.toColor(),
-      accentFill: fillColor,
-      accentHover: at(fill.lightness + (dark ? 0.08 : -0.05)).toColor(),
-      accentMuted: dark
-          ? at(0.16, hsl.saturation * 0.45).toColor()
-          : at(0.91, hsl.saturation * 0.6).toColor(),
-      accentAlt: HSLColor.fromAHSL(1, (hsl.hue + 342) % 360, fill.saturation, fill.lightness).toColor(),
-      onAccent: contrast(darkText, fillColor) >= contrast(Colors.white, fillColor)
-          ? darkText
-          : Colors.white,
+      accent: at(inkL),
+      accentFill: fill,
+      accentHover: at(fillL + (dark ? 0.08 : -0.05)),
+      accentMuted: muted,
+      accentAlt: HSLColor.fromAHSL(
+        1,
+        (hsl.hue + 342) % 360,
+        HSLColor.fromColor(fill).saturation,
+        fillL.clamp(0, 1),
+      ).toColor(),
+      onAccent: label(fillL),
     );
   }
 

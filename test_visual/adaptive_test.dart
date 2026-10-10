@@ -100,6 +100,11 @@ void main() {
           ? find.byTooltip('Files').first
           : find.text('Files').first,
     ],
+    'sessions': <Finder Function()>[
+      () => find.byTooltip('Sessions').evaluate().isNotEmpty
+          ? find.byTooltip('Sessions').first
+          : find.text('Sessions').first,
+    ],
   };
   for (final device in <Device>[
     Device.phone,

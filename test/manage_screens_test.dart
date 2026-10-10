@@ -20,14 +20,13 @@ import 'package:periscope/features/hosts/ui/host_actions.dart';
 import 'package:periscope/features/hosts/ui/host_card.dart';
 import 'package:periscope/features/keys/key_store.dart';
 import 'package:periscope/features/previews/preview_store.dart';
-import 'package:periscope/features/server/connected_now.dart';
 import 'package:periscope/features/server/manage/account_screen.dart';
 import 'package:periscope/features/server/manage/admin_screen.dart';
 import 'package:periscope/features/server/manage/computers_screen.dart';
 import 'package:periscope/features/server/manage/people_screen.dart';
 import 'package:periscope/features/server/manage/deploy_screen.dart';
 import 'package:periscope/features/server/manage/activity_screen.dart';
-import 'package:periscope/features/server/manage/sessions_screen.dart';
+import 'package:periscope/features/sessions/sessions_overview.dart';
 import 'package:periscope/features/server/manage/share_folder.dart';
 import 'package:periscope/features/server/periscope_server.dart';
 import 'package:periscope/features/sessions/session_manager.dart';
@@ -753,11 +752,12 @@ void main() {
     expect(fake.changes, isEmpty);
   });
 
-  testWidgets('the Sessions tab says who else is connected', (tester) async {
-    await open(tester, const Scaffold(body: ConnectedNow()));
-    expect(find.text('Connected on Home Lab'), findsOneWidget);
+  testWidgets('Sessions: yours, then everyone on the server', (tester) async {
+    await open(tester, SessionsOverview(active: true, onShowHosts: () {}));
+    expect(find.text('Yours'), findsOneWidget);
+    expect(find.text('Nothing Open'), findsOneWidget);
+    expect(find.text('Everyone'), findsOneWidget);
     expect(find.text('Pixel'), findsOneWidget);
-    expect(find.text('See Everyone'), findsOneWidget);
   });
 
   testWidgets('Files lists the server\'s computers that are on', (
@@ -1088,9 +1088,9 @@ class _Launcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget go(String label, Widget screen) => TextButton(
-      onPressed: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => screen),
-      ),
+      onPressed: () =>
+          Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (_) => screen)),
       child: Text(label),
     );
     return Scaffold(
@@ -1101,10 +1101,9 @@ class _Launcher extends StatelessWidget {
           go('People', const PeopleScreen()),
           go('Deploy', const DeployScreen()),
           go('Activity', const ActivityScreen()),
-          go('Sessions', const SessionsScreen()),
+          go('Sessions', SessionsOverview(active: true, onShowHosts: () {})),
         ],
       ),
     );
   }
 }
-

@@ -271,14 +271,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonClose => 'Close';
 
   @override
-  String get sessionsEmptyTitle => 'No open sessions';
+  String get sessionsGoToHosts => 'Go to Computers';
 
   @override
-  String get sessionsEmptyBody =>
-      'Sessions you open stay here, running, while you start others.';
+  String get sessionsYours => 'Yours';
 
   @override
-  String get sessionsGoToHosts => 'Go to Hosts';
+  String get sessionsEveryone => 'Everyone';
+
+  @override
+  String get sessionsOnYourComputers => 'On Your Computers';
+
+  @override
+  String get sessionsNothingOpen => 'Nothing Open';
+
+  @override
+  String get sessionsNothingOpenBody =>
+      'A computer you connect to from here shows here while it\'s open.';
+
+  @override
+  String get sessionsNobodyElse => 'Nobody else is connected right now.';
 
   @override
   String get sessionsDisconnectBody =>
@@ -3417,7 +3429,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeywordsAppearance =>
-      'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view sidebar navigation bottom bar menu drawer recent animation motion';
+      'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view sidebar navigation recent animation motion';
 
   @override
   String get settingsKeywordsConnections =>
@@ -6032,12 +6044,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get manageSessions => 'Sessions';
-
-  @override
-  String get sessionsNone => 'Nobody is connected to a computer right now.';
-
-  @override
   String sessionsOn(String device) {
     return 'on $device';
   }
@@ -6661,14 +6667,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncWrongPassphrase =>
-      'The sync passphrase doesn\'t open what\'s on the server. Enter it again in Settings > Account > Sync.';
+      'The sync passphrase doesn\'t open what\'s on the server. Enter it again in Account > Sync.';
 
   @override
   String get syncDamaged => 'What the server keeps couldn\'t be read.';
 
   @override
   String get syncNeedsPassphrase =>
-      'Enter the sync passphrase again in Settings > Account > Sync.';
+      'Enter the sync passphrase again in Account > Sync.';
 
   @override
   String get syncOff => 'This server doesn\'t keep synced connections.';
@@ -7028,14 +7034,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String connectedNowTitle(String server) {
-    return 'Connected on $server';
-  }
-
-  @override
-  String get connectedNowAll => 'See Everyone';
-
-  @override
   String filesHomeServer(String server) {
     return 'On $server';
   }
@@ -7068,7 +7066,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncWebOfferBody =>
-      'Open your SSH, VNC and RDP hosts from the browser too. The server sees where each host is and its user name, never passwords or keys, and it makes the connection itself, so it has to be able to reach them. Keep any host off with Keep Off the Web Console in its settings. You can change this in Settings > Account > Sync.';
+      'Open your SSH, VNC and RDP hosts from the browser too. The server sees where each host is and its user name, never passwords or keys, and it makes the connection itself, so it has to be able to reach them. Keep any host off with Keep Off the Web Console in its settings. You can change this in Account > Sync.';
 
   @override
   String get syncWebOfferNo => 'Not Now';

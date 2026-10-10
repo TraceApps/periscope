@@ -1,6 +1,6 @@
 /* Periscope's own look, the app's: the same colors, type and shapes as
    the Flutter app (lib/core/theme/tokens.dart), dark or light, with the
-   accent and the rest chosen in Account > Appearance (lib/appearance). */
+   accent and the rest chosen in Settings > Appearance (lib/appearance). */
 
 @font-face { font-family: 'Atkinson Hyperlegible Next'; font-weight: 400; font-display: swap; src: url('/fonts/AtkinsonHyperlegibleNext-Regular.woff2') format('woff2'); }
 @font-face { font-family: 'Atkinson Hyperlegible Next'; font-weight: 600; font-display: swap; src: url('/fonts/AtkinsonHyperlegibleNext-SemiBold.woff2') format('woff2'); }

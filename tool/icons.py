@@ -154,14 +154,16 @@ def main():
         viewer, viewer_missing = viewer_entries()
         problems += viewer_missing
         outputs[VIEWER] = viewer_text(viewer, VIEWER.read_text(encoding='utf-8'))
-    elif not check:
+    else:
+        # Without the SVGs, the web console's and the viewer's icons can't be
+        # made, or checked: said either way, so a stale one never passes.
         problems.append(f'{SVG} is missing: run npm ci in {WEB}')
     for path, text in outputs.items():
         if check:
             if not path.exists() or path.read_text(encoding='utf-8') != text:
                 problems.append(f'{path.relative_to(ROOT)} is out of date: run python3 tool/icons.py')
         else:
-            path.write_text(text, encoding='utf-8')
+            path.write_text(text, encoding='utf-8', newline='\n')
     if problems:
         print('\n'.join(problems), file=sys.stderr)
         sys.exit(1)

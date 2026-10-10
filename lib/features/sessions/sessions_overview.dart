@@ -1,0 +1,251 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../app/app_scope.dart';
+import '../../core/theme/tokens.dart';
+import '../../core/widgets/adaptive.dart';
+import '../../core/widgets/settings_widgets.dart';
+import '../../l10n/l10n.dart';
+import '../server/manage/manage_common.dart';
+import '../server/periscope_server.dart';
+import 'session_manager.dart';
+
+/// Sessions, as the web console's page has them: Yours (what's open on this
+/// device, to switch to or end), then, signed in to a server, Everyone for
+/// an admin or who is on your own computers for anyone else, with End
+/// Session.
+class SessionsOverview extends StatefulWidget {
+  const SessionsOverview({
+    required this.active,
+    required this.onShowHosts,
+    this.title = true,
+    super.key,
+  });
+
+  /// On screen: only then does it ask the server, or count up.
+  final bool active;
+
+  /// Goes to Computers, from Yours when nothing is open.
+  final VoidCallback onShowHosts;
+
+  /// Its own header: not under the session tabs, which name it.
+  final bool title;
+
+  @override
+  State<SessionsOverview> createState() => _SessionsOverviewState();
+}
+
+class _SessionsOverviewState extends State<SessionsOverview> {
+  List<Map<String, Object?>>? _server;
+  String? _error;
+  Timer? _every;
+  int _ticks = 0;
+
+  PeriscopeServer? get _signedIn {
+    final server = AppScope.of(context).server;
+    return (server?.signedIn ?? false) ? server : null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _follow();
+  }
+
+  @override
+  void didUpdateWidget(SessionsOverview old) {
+    super.didUpdateWidget(old);
+    if (old.active != widget.active) _follow();
+  }
+
+  @override
+  void dispose() {
+    _every?.cancel();
+    super.dispose();
+  }
+
+  /// While on screen: the server's list every 5 s, and the times each
+  /// second; nothing behind another place.
+  void _follow() {
+    if (!widget.active) {
+      _every?.cancel();
+      _every = null;
+      return;
+    }
+    if (_every != null) return;
+    unawaited(_load());
+    _every = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (++_ticks % 5 == 0) unawaited(_load());
+      if (mounted) setState(() {});
+    });
+  }
+
+  Future<void> _load() async {
+    final server = _signedIn;
+    if (server == null) return;
+    try {
+      final body = await server.api('GET', '/sessions') as Map;
+      if (!mounted) return;
+      setState(() {
+        _server = <Map<String, Object?>>[
+          for (final s in body['sessions'] as List)
+            (s as Map).cast<String, Object?>(),
+        ];
+        _error = null;
+      });
+    } on ServerException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  Future<void> _end(Map<String, Object?> s) async {
+    final l = context.l10n;
+    final server = _signedIn;
+    if (server == null) return;
+    if (!await confirmAction(
+      context,
+      title: l.sessionsEndTitle,
+      body: l.sessionsEndBody('${s['viewer']}', '${s['device']}'),
+      action: l.sessionsEnd,
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    if (await attempt(
+      context,
+      () => server.api('POST', '/devices/${s['device_id']}/disconnect'),
+      done: l.sessionsEnded,
+    )) {
+      // The computer says it's free a moment later; the list follows.
+      await _load();
+    }
+  }
+
+  static String _length(Duration d) {
+    final s = d.inSeconds;
+    if (s < 60) return '$s s';
+    if (s < 3600) return '${s ~/ 60} min';
+    final m = s % 3600 ~/ 60;
+    return m == 0 ? '${s ~/ 3600} h' : '${s ~/ 3600} h $m min';
+  }
+
+  static IconData _icon(SessionKind kind) => switch (kind) {
+    SessionKind.desktop => PsIcons.monitor,
+    SessionKind.terminal => PsIcons.terminalWindow,
+    SessionKind.files => PsIcons.folder,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final scope = AppScope.of(context);
+    final manager = scope.sessions;
+    final server = _signedIn;
+    final admin = server?.role == 'admin';
+    final now = DateTime.now();
+    final mine = manager.sessions;
+    // Computers on the server open here are under Yours, not twice.
+    final here = <int>{
+      for (final s in mine)
+        if (server?.deviceFor(s.host) case final d?) d.id,
+    };
+    final others = (_server ?? const <Map<String, Object?>>[])
+        .where((s) => !here.contains((s['device_id'] as num?)?.toInt()))
+        .toList();
+
+    String kind(SessionKind k) => switch (k) {
+      SessionKind.desktop => l.settingsRemoteDesktop,
+      SessionKind.terminal => l.settingsTerminal,
+      SessionKind.files => l.navFiles,
+    };
+
+    final page = AdaptivePage(
+      children: <Widget>[
+        SettingsGroup(
+          title: l.sessionsYours,
+          children: <Widget>[
+            if (mine.isEmpty)
+              SettingsRow(
+                icon: PsIcons.stack,
+                title: l.sessionsNothingOpen,
+                subtitle: l.sessionsNothingOpenBody,
+                trailing: TextButton(
+                  onPressed: widget.onShowHosts,
+                  child: Text(l.sessionsGoToHosts),
+                ),
+              ),
+            for (final s in mine)
+              SettingsRow(
+                icon: _icon(s.kind),
+                title: s.host.label,
+                subtitle: <String>[
+                  kind(s.kind),
+                  if (manager.openedAt(s.id) case final at?)
+                    _length(now.difference(at)),
+                ].join(' · '),
+                onTap: () => manager.select(s.id),
+                trailing: IconButton(
+                  tooltip: l.commonDisconnect,
+                  icon: const Icon(PsIcons.x, size: 18),
+                  onPressed: () => unawaited(requestCloseSession(context, s)),
+                ),
+              ),
+          ],
+        ),
+        if (server != null)
+          SettingsGroup(
+            title: admin ? l.sessionsEveryone : l.sessionsOnYourComputers,
+            children: <Widget>[
+              if (_server == null && _error != null)
+                SettingsRow(
+                  icon: PsIcons.warningCircle,
+                  iconColor: c.danger,
+                  title: _error!,
+                  trailing: TextButton(
+                    onPressed: () => unawaited(_load()),
+                    child: Text(l.commonTryAgain),
+                  ),
+                )
+              else if (_server == null)
+                const Padding(
+                  padding: EdgeInsets.all(Tk.s4),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (others.isEmpty)
+                SettingsRow(icon: PsIcons.stack, title: l.sessionsNobodyElse)
+              else
+                for (final s in others)
+                  SettingsRow(
+                    icon: PsIcons.monitor,
+                    title: '${s['viewer']}',
+                    subtitle: <String>[
+                      l.sessionsOn('${s['device']}'),
+                      if (admin) '${s['owner']}',
+                      _length(
+                        now.difference(
+                          DateTime.fromMillisecondsSinceEpoch(
+                            ((s['since'] as num?) ?? 0).toInt() * 1000,
+                          ),
+                        ),
+                      ),
+                    ].join(' · '),
+                    trailing: TextButton(
+                      onPressed: () => unawaited(_end(s)),
+                      child: Text(l.sessionsEnd),
+                    ),
+                  ),
+            ],
+          ),
+      ],
+    );
+    if (!widget.title) return Material(color: c.canvas, child: page);
+    return Scaffold(
+      appBar: AppBar(title: Text(l.navSessions)),
+      body: page,
+    );
+  }
+}

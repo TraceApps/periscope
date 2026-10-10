@@ -520,23 +520,47 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get commonClose;
 
-  /// No description provided for @sessionsEmptyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No open sessions'**
-  String get sessionsEmptyTitle;
-
-  /// No description provided for @sessionsEmptyBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Sessions you open stay here, running, while you start others.'**
-  String get sessionsEmptyBody;
-
   /// No description provided for @sessionsGoToHosts.
   ///
   /// In en, this message translates to:
-  /// **'Go to Hosts'**
+  /// **'Go to Computers'**
   String get sessionsGoToHosts;
+
+  /// No description provided for @sessionsYours.
+  ///
+  /// In en, this message translates to:
+  /// **'Yours'**
+  String get sessionsYours;
+
+  /// No description provided for @sessionsEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone'**
+  String get sessionsEveryone;
+
+  /// No description provided for @sessionsOnYourComputers.
+  ///
+  /// In en, this message translates to:
+  /// **'On Your Computers'**
+  String get sessionsOnYourComputers;
+
+  /// No description provided for @sessionsNothingOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing Open'**
+  String get sessionsNothingOpen;
+
+  /// No description provided for @sessionsNothingOpenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A computer you connect to from here shows here while it\'s open.'**
+  String get sessionsNothingOpenBody;
+
+  /// No description provided for @sessionsNobodyElse.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody else is connected right now.'**
+  String get sessionsNobodyElse;
 
   /// No description provided for @sessionsDisconnectBody.
   ///
@@ -5731,7 +5755,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeywordsAppearance.
   ///
   /// In en, this message translates to:
-  /// **'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view sidebar navigation bottom bar menu drawer recent animation motion'**
+  /// **'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view sidebar navigation recent animation motion'**
   String get settingsKeywordsAppearance;
 
   /// No description provided for @settingsKeywordsConnections.
@@ -9988,18 +10012,6 @@ abstract class AppLocalizations {
   /// **'{who} ended the session of {viewer} on {pc}'**
   String evSessionEnded(String who, String viewer, String pc);
 
-  /// No description provided for @manageSessions.
-  ///
-  /// In en, this message translates to:
-  /// **'Sessions'**
-  String get manageSessions;
-
-  /// No description provided for @sessionsNone.
-  ///
-  /// In en, this message translates to:
-  /// **'Nobody is connected to a computer right now.'**
-  String get sessionsNone;
-
   /// No description provided for @sessionsOn.
   ///
   /// In en, this message translates to:
@@ -11011,7 +11023,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncWrongPassphrase.
   ///
   /// In en, this message translates to:
-  /// **'The sync passphrase doesn\'t open what\'s on the server. Enter it again in Settings > Account > Sync.'**
+  /// **'The sync passphrase doesn\'t open what\'s on the server. Enter it again in Account > Sync.'**
   String get syncWrongPassphrase;
 
   /// No description provided for @syncDamaged.
@@ -11023,7 +11035,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncNeedsPassphrase.
   ///
   /// In en, this message translates to:
-  /// **'Enter the sync passphrase again in Settings > Account > Sync.'**
+  /// **'Enter the sync passphrase again in Account > Sync.'**
   String get syncNeedsPassphrase;
 
   /// No description provided for @syncOff.
@@ -11584,18 +11596,6 @@ abstract class AppLocalizations {
   /// **'{name} is offline. Wake it?'**
   String serverOfflineWake(String name);
 
-  /// No description provided for @connectedNowTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Connected on {server}'**
-  String connectedNowTitle(String server);
-
-  /// No description provided for @connectedNowAll.
-  ///
-  /// In en, this message translates to:
-  /// **'See Everyone'**
-  String get connectedNowAll;
-
   /// No description provided for @filesHomeServer.
   ///
   /// In en, this message translates to:
@@ -11647,7 +11647,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncWebOfferBody.
   ///
   /// In en, this message translates to:
-  /// **'Open your SSH, VNC and RDP hosts from the browser too. The server sees where each host is and its user name, never passwords or keys, and it makes the connection itself, so it has to be able to reach them. Keep any host off with Keep Off the Web Console in its settings. You can change this in Settings > Account > Sync.'**
+  /// **'Open your SSH, VNC and RDP hosts from the browser too. The server sees where each host is and its user name, never passwords or keys, and it makes the connection itself, so it has to be able to reach them. Keep any host off with Keep Off the Web Console in its settings. You can change this in Account > Sync.'**
   String get syncWebOfferBody;
 
   /// No description provided for @syncWebOfferNo.

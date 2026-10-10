@@ -44,7 +44,9 @@ class OpenSession {
 /// switching to the host list to start a second one does not end the first.
 class SessionManager extends ChangeNotifier {
   final List<OpenSession> _sessions = <OpenSession>[];
+  final Map<String, DateTime> _opened = <String, DateTime>{};
   String? _selectedId;
+  bool _overview = false;
   int _counter = 0;
 
   /// Bumped whenever a session is opened, so the shell knows to bring the
@@ -56,6 +58,20 @@ class SessionManager extends ChangeNotifier {
 
   OpenSession? get selected =>
       _sessions.where((s) => s.id == _selectedId).firstOrNull;
+
+  /// Whether Sessions shows the list of them (yours, then everyone's on the
+  /// server) rather than one: until a tab is picked or another opens.
+  bool get overview => _overview || _sessions.isEmpty;
+
+  /// When session [id] was opened.
+  DateTime? openedAt(String id) => _opened[id];
+
+  /// The list of sessions, in front of the open one.
+  void showOverview() {
+    if (_overview) return;
+    _overview = true;
+    notifyListeners();
+  }
 
   /// Opens [host] as [kind], or brings forward the tab already showing it:
   /// two terminals to one host are rarely wanted, and a second desktop view of
@@ -85,7 +101,11 @@ class SessionManager extends ChangeNotifier {
         filesFirst: filesFirst,
       );
       _sessions[_sessions.indexOf(existing)] = fresh;
+      _opened
+        ..remove(existing.id)
+        ..[fresh.id] = DateTime.now();
       _selectedId = fresh.id;
+      _overview = false;
       openedGeneration++;
       notifyListeners();
       return fresh;
@@ -102,6 +122,7 @@ class SessionManager extends ChangeNotifier {
         );
     if (existing == null) {
       _sessions.add(session);
+      _opened[session.id] = DateTime.now();
     } else if (path != null) {
       session = OpenSession(
         id: existing.id,
@@ -114,14 +135,17 @@ class SessionManager extends ChangeNotifier {
       _sessions[_sessions.indexOf(existing)] = session;
     }
     _selectedId = session.id;
+    _overview = false;
     openedGeneration++;
     notifyListeners();
     return session;
   }
 
   void select(String id) {
-    if (_selectedId == id || !_sessions.any((s) => s.id == id)) return;
+    if (!_sessions.any((s) => s.id == id)) return;
+    if (_selectedId == id && !_overview) return;
     _selectedId = id;
+    _overview = false;
     notifyListeners();
   }
 
@@ -129,7 +153,9 @@ class SessionManager extends ChangeNotifier {
   void closeAll() {
     if (_sessions.isEmpty) return;
     _sessions.clear();
+    _opened.clear();
     _selectedId = null;
+    _overview = false;
     notifyListeners();
   }
 
@@ -139,6 +165,7 @@ class SessionManager extends ChangeNotifier {
     final i = _sessions.indexWhere((s) => s.id == id);
     if (i < 0) return;
     _sessions.removeAt(i);
+    _opened.remove(id);
     if (_selectedId == id) {
       _selectedId = _sessions.isEmpty
           ? null

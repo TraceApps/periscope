@@ -1,6 +1,6 @@
-<!-- Settings, Diagnostics (admins): the latest lines the server wrote to its
+<!-- Server > Diagnostics (admins): the latest lines the server wrote to its
      log (kept in memory, the last 2,000), newest at the bottom, as the app's
-     Manage Server > Server Settings > Server Log shows them. A filter box,
+     Server > Server Log shows them. A filter box,
      Wake Only (the `wake:` lines every wake writes), Copy, Download and
      Refresh. -->
 <script>

@@ -327,13 +327,21 @@ class _AppShellState extends State<AppShell> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
       });
-    } else if (sessions.sessions.isEmpty && _place == Place.sessions) {
+    } else if (sessions.sessions.isEmpty &&
+        _place == Place.sessions &&
+        !_onSessionsList) {
+      // The last one closed from inside it: back where it was opened.
       _go(Place.computers);
     } else {
       // The badge on Sessions.
       setState(() {});
     }
+    _onSessionsList = sessions.overview;
   }
+
+  /// Whether Sessions was showing its list as it last changed: one ended
+  /// from there leaves you there.
+  bool _onSessionsList = true;
 
   /// A place's page, built once it's been visited. One the phone's tabs
   /// leave out gets a way back to You there.
@@ -401,31 +409,37 @@ class _AppShellState extends State<AppShell> {
       _place = Place.computers;
     }
     final count = _sessions?.sessions.length ?? 0;
-    final body = PopScope(
-      key: _bodyKey,
-      // Back from anywhere goes to the computers, not out of the app.
-      canPop: _place == Place.computers,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        // A page open in the Settings pane closes first.
-        if (_place == Place.settings && popSettingsPane()) return;
-        // From a place under You on a phone, back to You.
-        if (!_tabs.contains(_place) && _narrow(context)) {
-          _go(Place.you);
-          return;
-        }
-        _go(Place.computers);
-      },
-      child: Stack(
-        children: <Widget>[
-          FadeIndexedStack(
-            index: _place.index,
-            children: <Widget>[for (final p in Place.values) _page(context, p)],
-          ),
-          // Never over a remote desktop; it waits for another place.
-          if (_place != Place.sessions)
-            const Positioned.fill(child: UpdateBanner()),
-        ],
+    // Settings' search can go to Account, wherever it's shown.
+    final body = AccountLink(
+      onOpen: () => _go(Place.account),
+      child: PopScope(
+        key: _bodyKey,
+        // Back from anywhere goes to the computers, not out of the app.
+        canPop: _place == Place.computers,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          // A page open in the Settings pane closes first.
+          if (_place == Place.settings && popSettingsPane()) return;
+          // From a place under You on a phone, back to You.
+          if (!_tabs.contains(_place) && _narrow(context)) {
+            _go(Place.you);
+            return;
+          }
+          _go(Place.computers);
+        },
+        child: Stack(
+          children: <Widget>[
+            FadeIndexedStack(
+              index: _place.index,
+              children: <Widget>[
+                for (final p in Place.values) _page(context, p),
+              ],
+            ),
+            // Never over a remote desktop; it waits for another place.
+            if (_place != Place.sessions)
+              const Positioned.fill(child: UpdateBanner()),
+          ],
+        ),
       ),
     );
 

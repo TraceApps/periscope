@@ -1,4 +1,4 @@
-<!-- Settings > Backups (admins): a copy of everything the server keeps, made
+<!-- Server > Backups (admins): a copy of everything the server keeps, made
      on a schedule or now, the last few kept, each one downloadable, and any
      of them (or a file brought in) restorable. -->
 <script>

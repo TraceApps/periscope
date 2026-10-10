@@ -64,7 +64,7 @@ The step-by-step guide, with the tunnel, the router and every setting, is
 Everything here is optional except the first two, and works from a `.env`
 beside the compose file, as long as the compose file passes it on (see
 above; `rust/crates/periscope-server/.env.example` has them all). Anything set in the environment wins over the web page's
-Settings, which then shows it locked; take the variable away and the
+Server settings, which then show it locked; take the variable away and the
 setting is yours to change again.
 
 | Variable | What it does |
@@ -80,14 +80,14 @@ setting is yours to change again.
 | `PERISCOPE_OIDC_AUTO_REGISTER` | Off by default: add anyone the provider lets in, as a member. Never makes the first account: finish setup first. |
 | `PERISCOPE_OIDC_ADMIN_CLAIM`, `_ADMIN_VALUE` | Make people admins when the claim has the value. Promotes only. |
 | `PERISCOPE_ALERT_WEBHOOK` | Where [alerts](#alerts) go (a webhook address). `_ALERT_FORMAT` is `ntfy`, `gotify`, `apprise`, `discord`, `slack` or `generic` (JSON); `_ALERT_TOPIC` is ntfy's topic or Apprise's tag, `_ALERT_TOKEN` (or `_TOKEN_FILE`) Gotify's application token or ntfy's access token; `_ALERT_EMAIL` on also emails the admins; `_ALERT_GRACE_MINUTES` (default 5). |
-| `PERISCOPE_BACKUP_SCHEDULE`, `_BACKUP_TIME`, `_BACKUP_RETENTION` | [Server backups](#backups-and-updates): `off`, `daily`, `weekly` or `monthly`; the time of day as `HH:MM` in UTC (default 03:00); how many to keep, 1 to 99 (default 7). Any of them set locks Settings > Backups. |
+| `PERISCOPE_BACKUP_SCHEDULE`, `_BACKUP_TIME`, `_BACKUP_RETENTION` | [Server backups](#backups-and-updates): `off`, `daily`, `weekly` or `monthly`; the time of day as `HH:MM` in UTC (default 03:00); how many to keep, 1 to 99 (default 7). Any of them set locks Server > Backups. |
 | `PERISCOPE_BACKUP_PATH` | The folder backups are kept in (default `backups` inside the data folder). Point it at another disk or share. |
 | `PERISCOPE_SYNC_MAX_MB` | The most one [synced backup](#syncing-connections) of a person's connections may weigh (default 8; 0 turns syncing off). |
-| `PERISCOPE_WEB_TERMINAL` | `on` or `off`: [the web terminal](#hosts-and-the-web-terminal) (default off; set, it locks the Settings switch). |
+| `PERISCOPE_WEB_TERMINAL` | `on` or `off`: [the web terminal](#hosts-and-the-web-terminal) (default off; set, it locks the Server switch). |
 | `PERISCOPE_PASSWORD_LOGIN` | `off` stops passwords signing in, but only once an admin has signed in by the provider, so it can't lock everyone out. `on` brings them back, if the provider is down. |
 
 A provider set this way is written to the database on each start, shown
-read-only in Settings (Set by the environment), and keeps the people linked
+read-only in Server (Set by the environment), and keeps the people linked
 to it. Without the variables it's an ordinary provider you can change.
 
 ## Setting it up
@@ -128,7 +128,7 @@ when they were last active.
   forgotten theirs; using it signs them out everywhere else.
 - **Remove** signs someone out for good; their computers move to you.
 
-**Password policy** (Settings): **Standard** needs at least 10 characters;
+**Password policy** (Server): **Standard** needs at least 10 characters;
 **Strong** also turns down passwords that are easy to guess (common words,
 patterns, the person's own name). A meter shows how strong a password is as
 it's typed.
@@ -169,7 +169,7 @@ with their recovery codes): the shield button beside them in **People**.
 
 ### Email
 
-Email is optional. With an SMTP server set up (Settings > **Email**: server,
+Email is optional. With an SMTP server set up (Server > **Email**: server,
 port, TLS, username, password and a From address), people can reset a
 forgotten password themselves (**Forgot password?** on the sign-in page
 sends a link to the address on their account), an admin's reset link also
@@ -189,13 +189,13 @@ only by a provider has no password to reset and gets nothing.
 
 To set it from the environment instead (see [the table above](#settings-from-the-environment)),
 use `PERISCOPE_SMTP_HOST`, `_PORT`, `_SECURE` (on for port 465), `_USER`,
-`_PASS` (or `_PASS_FILE`, for a Docker secret) and `_FROM`. Settings then
+`_PASS` (or `_PASS_FILE`, for a Docker secret) and `_FROM`. Server then
 shows them locked. A local relay such as Mailpit works with no TLS and no
 login, for trying it out.
 
 ### Single sign-on
 
-Settings > **Single Sign-On** lets people sign in with an account they
+Server > **Single Sign-On** lets people sign in with an account they
 already have: Authentik, Authelia, Keycloak, Pocket ID, Google, or any
 provider that speaks OpenID Connect. Register Periscope with the provider
 first (the dialog shows the redirect address to give it, which is your
@@ -353,7 +353,7 @@ computer keeps their own, and it goes when the computer is removed. Automatic (n
 picked) is the usual order below. Bulk Wake skips a computer with one, as its sign-in is
 typed for one computer at a time.
 
-**Wake Routers** (Account > Wake Routers; the app's Settings > Wake > Routers, and the
+**Wake Routers** (Account > Wake Routers; the app's Settings > Wake-on-LAN > Routers, and the
 same list, kept with your account so the two follow each other): your routers, or any
 SSH hosts on the networks your machines are on, each with the networks it serves, the
 first the default. When neither an agent computer on a machine's network nor the
@@ -403,7 +403,7 @@ noted in Activity, since logs name people and addresses. From its row:
 
 ## Alerts
 
-Settings > **Alerts** sends a message when a computer you watch has been
+Server > **Alerts** sends a message when a computer you watch has been
 offline for a while, and another when it's back: to **ntfy, Gotify or
 Apprise** (the server's address, plus a topic or token as each asks), Discord,
 Slack, or any service that takes a JSON POST and/or **by email to
@@ -417,9 +417,12 @@ its last few characters, and sent nowhere. Each alert is noted in Activity.
 
 ## Sessions
 
-**Sessions** (in the sidebar, and in the app's Sessions, under **Connected Now**) shows who is
-connected to which computer right now and for how long: every session for an
-admin, those on their own computers for anyone else. **End Session** lets the
+**Sessions**, in the web console and the app alike, shows what's open now.
+**Yours** first: in the app, the sessions open on that device, to switch to
+or disconnect; in the web console, the computers open in that browser's
+other tabs, with **Disconnect**. Then, for an admin, **Everyone** connected to
+a computer on the server, and for anyone else, who is **On Your Computers**,
+each with how long they've been on. **End Session** lets the
 viewer go (the page, or the app, says it was ended from the server and
 doesn't connect again by itself). It isn't a ban: they can connect again.
 To stop someone for good, share the computer with fewer people or remove
@@ -466,7 +469,7 @@ password asked for if `sudo` wants it (the one you signed in with is tried first
 Routers only restart, NAS boxes restart or shut down, and network gear with no shell
 has none. It's in Activity too.
 
-Off by default. An admin turns it on under Settings > Features > **Web Terminal and Remote Desktops**
+Off by default. An admin turns it on under Server > Features > **Web Terminal and Remote Desktops**
 (or `PERISCOPE_WEB_TERMINAL=on`); **Saved Hosts** then appears under Computers for everyone. Each
 person saves machines there (name, address, port, username) and opens an **SSH
 terminal** to one in the browser. The server makes the SSH connection, so it
@@ -593,8 +596,8 @@ Everyone can keep their saved connections (hosts, and if they choose their
 passwords and SSH keys, settings and snippets) on the server, as a backup that
 a new phone or computer restores from, or that stays in step between their
 devices (**Keep In Sync Automatically**, which merges host by host). It is optional: the app keeps working from its own
-files, and nothing is sent until the person uses **Settings > Backup and
-Restore > Back Up to the Server**.
+files, and nothing is sent until the person uses **Account > Back Up to the
+Server** in the app.
 
 What the server holds is the app's encrypted backup, locked with a **sync
 passphrase** only that person knows. The server can't read it, and neither
@@ -743,7 +746,7 @@ phone, **You** lists the ones its four tabs leave out:
   Clipboard rights, wake it, turn on detailed logging, save its log, see its
   history and remove it; long-press to select several and Wake, Move, Tag,
   Untag, Update Agent or Remove them together; for now under **Server** for
-  admins).
+  admins and under **Account** for everyone else).
 - **Admins also:** **People** (invite, with an email if the server can send
   one, make admin or member, reset a password, turn off someone's two-step,
   remove), **Deploy** (agent builds, which computers are behind, update them,

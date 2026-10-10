@@ -170,7 +170,7 @@ pub async fn page(State(app): State<Arc<App>>, ip: ClientIp, Path(token): Path<S
         app.limits.failed(&ip, crate::guard::Guess::Code);
         return (StatusCode::GONE, "This link has run out or been turned off. Ask whoever sent it for a new one.").into_response();
     };
-    crate::connect::viewer_page(&app, &format!("/api/share/{token}/connect"), &name, String::new())
+    crate::connect::viewer_page(&app, &format!("/api/share/{token}/connect"), &name, String::new(), None)
 }
 
 /// A guest's offer, through a link.

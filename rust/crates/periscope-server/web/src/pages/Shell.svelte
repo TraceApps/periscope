@@ -103,8 +103,10 @@
   const filesId = $derived(Number(/^\/hosts\/(\d+)\/files$/.exec(path)?.[1]) || null);
   // A computer's files, opened from Files.
   const computerFilesId = $derived(Number(/^\/devices\/(\d+)\/files$/.exec(path)?.[1]) || null);
-  // Where a saved host's files were opened from: Files, or Computers.
-  let filesFrom = $state('/devices');
+  // Where a saved host's files were opened from: Files, or Computers. Kept
+  // with the page in the browser's history, so reload, back and forward
+  // still know.
+  let filesFrom = $state(history.state?.from ?? '/devices');
   const current = $derived(
     mine.find((m) => m.path === path) ??
       (shown.find((p) => p.path === (computerFilesId || (filesId && filesFrom === '/files') ? '/files'
@@ -115,18 +117,42 @@
   // back to it.
   const underYou = $derived(current === account || current === settings || shown.indexOf(current) > 2);
 
-  function go(e, to) {
+  function go(e, to, from) {
     e?.preventDefault();
     menuOpen = false;
     scrollTo(0, 0);
-    history.pushState(null, '', to);
+    if (from) filesFrom = from;
+    history.pushState(from ? { from } : null, '', to);
     path = to;
   }
 
   $effect(() => {
-    const back = () => (path = location.pathname);
+    const back = () => {
+      path = location.pathname;
+      filesFrom = history.state?.from ?? '/devices';
+    };
     addEventListener('popstate', back);
     return () => removeEventListener('popstate', back);
+  });
+
+  // The address names the page shown: one this person can't open (an admin
+  // place, for a member) becomes the one they get, and You, wider than a
+  // phone, is your name's menu, so Account.
+  const known = $derived(!!(mine.some((m) => m.path === path) || shown.some((p) => p.path === path)
+    || deviceId || terminalId || screenId || filesId || computerFilesId));
+  let phone = $state(matchMedia('(max-width: 760px)').matches);
+  $effect(() => {
+    const q = matchMedia('(max-width: 760px)');
+    const change = () => (phone = q.matches);
+    q.addEventListener('change', change);
+    return () => q.removeEventListener('change', change);
+  });
+  $effect(() => {
+    const to = path === '/you' && !phone ? '/account' : known ? null : current.path;
+    if (to && to !== path) {
+      history.replaceState(null, '', to);
+      path = to;
+    }
   });
 
   $effect(() => {
@@ -164,7 +190,7 @@
       {/each}
       <!-- On a phone, the fourth tab: Account, Settings and, for admins, the
            admin places, as a page. -->
-      <a class="you-tab" href="/you" class:current={mine.includes(current)} aria-current={current === you ? 'page' : undefined}
+      <a class="you-tab" href="/you" class:current={underYou || current === you} aria-current={current === you ? 'page' : undefined}
         onclick={(e) => go(e, '/you')}>
         <span class="avatar small" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</span><span class="label brief">You</span>
       </a>
@@ -215,10 +241,10 @@
       {/key}
     {:else if current.path === '/files'}
       <Files onOpenComputer={(id) => go(null, `/devices/${id}/files`)}
-        onOpenHost={(h) => { filesFrom = '/files'; go(null, `/hosts/${h.id}/files`); }} />
+        onOpenHost={(h) => go(null, `/hosts/${h.id}/files`, '/files')} />
     {:else if current.path === '/devices'}
       <Devices {user} {gateway} onOpen={(id) => go(null, `/devices/${id}`)}
-        onOpenHost={(h, view) => { filesFrom = '/devices'; go(null, `/hosts/${h.id}/${view ?? (h.protocol === 'ssh' ? 'terminal' : 'screen')}`); }} />
+        onOpenHost={(h, view) => go(null, `/hosts/${h.id}/${view ?? (h.protocol === 'ssh' ? 'terminal' : 'screen')}`, '/devices')} />
     {:else if current.path === '/sessions'}
       <Sessions {user} />
     {:else if current.path === '/people'}

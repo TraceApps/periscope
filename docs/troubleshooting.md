@@ -98,7 +98,7 @@ folder must already belong to that user.
 **Connections from outside take long, or fail.** Without the relay, a
 connection across the internet works only where the two routers let the
 ends reach each other directly. Forward the UDP port (28740 by default) to
-the server and set `PERISCOPE_RELAY_ADDRESS`, then **Settings >
+the server and set `PERISCOPE_RELAY_ADDRESS`, then **Server >
 Connections** should show the relay as on. A Cloudflare Tunnel carries the
 web page but not UDP, which is why the relay needs the port forward.
 

@@ -54,12 +54,16 @@ enum _Section {
   thisComputer,
   security,
   backup,
-  about;
+  about,
+
+  /// Not a section here: what moved to Account (signing in, sync, the
+  /// server's addresses), which search still finds and goes to.
+  account;
 
   /// The sections this device has: This Computer only where the agent runs.
   static List<_Section> get shown => <_Section>[
     for (final s in values)
-      if (s != thisComputer || RemoteAccess.supported) s,
+      if (s != account && (s != thisComputer || RemoteAccess.supported)) s,
   ];
 
   /// Starts a new group in the list.
@@ -77,6 +81,7 @@ enum _Section {
     security => PsIcons.shield,
     backup => PsIcons.arrowCounterClockwise,
     about => PsIcons.info,
+    account => PsIcons.user,
   };
 
   String title(AppLocalizations l) => switch (this) {
@@ -90,6 +95,7 @@ enum _Section {
     security => l.settingsSecurity,
     backup => l.settingsBackup,
     about => l.settingsAbout,
+    account => l.manageAccount,
   };
 
   /// Other words people use for what's in the section, for search.
@@ -104,6 +110,7 @@ enum _Section {
     security => l.settingsKeywordsSecurity,
     backup => l.settingsKeywordsBackup,
     about => l.settingsKeywordsAbout,
+    account => '',
   };
 
   String summary(AppLocalizations l) => switch (this) {
@@ -117,6 +124,7 @@ enum _Section {
     security => l.settingsSecuritySummary,
     backup => l.settingsBackupSummary,
     about => l.settingsAboutSummary,
+    account => '',
   };
 }
 
@@ -280,18 +288,44 @@ typedef LockShown = ({bool can, bool on, bool biometrics});
 List<String> settingsSearchTitles(
   AppLocalizations l,
   TargetPlatform platform,
-  LockShown lock,
-) => _searchIndex(l, platform, lock).map((e) => e.title).toList();
+  LockShown lock, {
+  bool? signedIn,
+}) => _searchIndex(
+  l,
+  platform,
+  lock,
+  signedIn: signedIn,
+).map((e) => e.title).toList();
 
 /// Every setting, for search. New settings are added here as well as to
 /// their section, so search never misses one.
 List<_Entry> _searchIndex(
   AppLocalizations l,
   TargetPlatform platform,
-  LockShown lock,
-) {
+  LockShown lock, {
+  bool? signedIn,
+}) {
   final android = platform == TargetPlatform.android;
   return <_Entry>[
+    // In Account, where there's a way there: signing in, or what you have
+    // there once you are.
+    if (signedIn == false) _Entry(_Section.account, l.navSignIn),
+    if (signedIn == true) ...<_Entry>[
+      _Entry(_Section.account, l.serverAddressesTitle, l.serverAddressHelp),
+      _Entry(_Section.account, l.syncAuto, l.syncAutoBody),
+      _Entry(_Section.account, l.syncAppSettings, l.syncAppSettingsBody),
+      _Entry(_Section.account, l.syncWeb, l.syncWebBody),
+      _Entry(_Section.account, l.syncKeyLink, l.syncKeyLinkBody),
+      _Entry(_Section.account, l.mhLink, l.mhLinkBody),
+      _Entry(_Section.account, l.syncBackUp, l.syncBackUpBody),
+      _Entry(_Section.account, l.syncRestore, l.syncRestoreBody),
+      _Entry(_Section.account, l.serverHelpSomeone, l.serverHelpSomeoneBody),
+      _Entry(
+        _Section.account,
+        l.serverOpenInBrowser,
+        l.serverOpenInBrowserBody,
+      ),
+    ],
     _Entry(_Section.appearance, l.settingsTheme),
     _Entry(_Section.appearance, l.settingsPureBlack, l.settingsPureBlackBody),
     _Entry(_Section.appearance, l.settingsAccent, l.settingsAccentFooter),
@@ -517,12 +551,20 @@ class _SectionListState extends State<_SectionList> {
     final selected = widget.selected;
     final embedded = widget.embedded;
     final lock = AppScope.of(context).lock;
+    final server = AppScope.of(context).server;
     final results = _search(
-      _searchIndex(l, Theme.of(context).platform, (
-        can: lock != null,
-        on: lock != null && AppScope.of(context).settings.appLock,
-        biometrics: lock?.biometricsAvailable ?? false,
-      )),
+      _searchIndex(
+        l,
+        Theme.of(context).platform,
+        (
+          can: lock != null,
+          on: lock != null && AppScope.of(context).settings.appLock,
+          biometrics: lock?.biometricsAvailable ?? false,
+        ),
+        signedIn: server == null || AccountLink.of(context) == null
+            ? null
+            : server.signedIn,
+      ),
       _query.text,
     );
     final sections = _searchSections(_query.text, l);
@@ -649,7 +691,9 @@ class _SectionListState extends State<_SectionList> {
         : Scaffold(body: SafeArea(bottom: false, child: list));
   }
 
-  void _open(_Entry e) => widget.onOpen(e.section, e.show ?? e.title);
+  void _open(_Entry e) => e.section == _Section.account
+      ? AccountLink.of(context)?.call()
+      : widget.onOpen(e.section, e.show ?? e.title);
 }
 
 /// A search result: a setting and the section it's in, or a whole section.
@@ -759,7 +803,7 @@ class _SectionBody extends StatelessWidget {
                       ],
                       _Section.security => _security(context),
                       _Section.about => _about(context),
-                      _Section.backup => const <Widget>[],
+                      _Section.backup || _Section.account => const <Widget>[],
                     },
                   ),
                 },

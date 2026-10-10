@@ -9,6 +9,7 @@
 // hue, so it stays legible; a muted shade of it behind selected things;
 // dark or white text on it, whichever reads.
 
+import { accentColors } from './accent.js';
 import { api } from './api.js';
 
 const KEY = 'periscope-appearance';
@@ -82,63 +83,6 @@ export function apply() {
 darkQuery?.addEventListener('change', () => {
   if (appearance.theme === 'system') apply();
 });
-
-/** The accent's colors for [theme], as the app works them out
- *  (PsColors.withAccent): the color itself on dark; on light, a fill of the
- *  same hue and a deeper tone of it for text, so both stay legible. */
-export function accentColors(hex, theme) {
-  const { h, s, l } = toHsl(hex);
-  const dark = theme === 'dark';
-  const at = (light, sat = s) => fromHsl({ h, s: clamp(sat, 0, 1), l: clamp(light, 0, 1) });
-  const fillL = dark ? l : clamp(l, 0.42, 0.56);
-  const fill = at(fillL);
-  // Text in the accent stays light enough to read on dark, dark enough on light.
-  const ink = dark ? (l >= 0.6 ? fill : at(0.65)) : at(clamp(l * 0.45, 0.2, 0.3));
-  // On the fill: near-black or white, whichever reads better.
-  const darkText = at(0.08, 0.6);
-  const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  return {
-    '--accent': ink,
-    '--accent-fill': fill,
-    '--accent-hover': at(fillL + (dark ? 0.08 : -0.05)),
-    '--accent-muted': dark ? at(0.16, s * 0.45) : at(0.91, s * 0.6),
-    '--on-accent': contrast(darkText, fill) >= contrast('#ffffff', fill) ? darkText : '#ffffff',
-    '--alt': fromHsl({ h: (h + 342) % 360, s, l: fillL }),
-  };
-}
-
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-
-function toHsl(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255);
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  if (max === min) return { h: 0, s: 0, l };
-  const d = max - min;
-  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  const h = max === r ? ((g - b) / d + (g < b ? 6 : 0)) * 60 : max === g ? ((b - r) / d + 2) * 60 : ((r - g) / d + 4) * 60;
-  return { h, s, l };
-}
-
-function fromHsl({ h, s, l }) {
-  const c = (1 - Math.abs(2 * l - 1)) * s;
-  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-  const m = l - c / 2;
-  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
-  return `#${[r, g, b].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('')}`;
-}
-
-/** Relative luminance, as WCAG (and Flutter's computeLuminance) has it. */
-function luminance(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
-    const c = v / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
 
 /** [hex] as hue (0 to 360), saturation and value (0 to 1), as the app's
  *  custom color dialog works in. */

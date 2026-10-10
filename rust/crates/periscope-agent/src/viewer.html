@@ -403,15 +403,24 @@
       const ch = v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
       return 0.2126 * ch((k >> 16) & 255) + 0.7152 * ch((k >> 8) & 255) + 0.0722 * ch(k & 255);
     };
-    const fillL = dark ? l : clamp(l, 0.42, 0.56), fill = hsl(fillL);
-    const set = (k, v) => root.style.setProperty(k, v);
-    set('--accent', dark ? (l >= 0.6 ? fill : hsl(0.65)) : hsl(clamp(l * 0.45, 0.2, 0.3)));
-    set('--accent-fill', fill);
-    set('--accent-hover', hsl(fillL + (dark ? 0.08 : -0.05)));
-    set('--accent-muted', dark ? hsl(0.16, s * 0.45) : hsl(0.91, s * 0.6));
-    const darkText = hsl(0.08, 0.6);
+    // The web console's accentColors, the same steps: labels that read on
+    // the fill, accent text that reads on the hardest surface and its tint.
+    const FLOOR = {"dark": "#2B2F36", "light": "#E9EBEE"}; // tool/tokens.py
     const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-    set('--on-accent', ratio(darkText, fill) >= ratio('#ffffff', fill) ? darkText : '#ffffff');
+    const darkText = hsl(0.08, 0.6);
+    const label = L => (ratio(darkText, hsl(L)) >= ratio('#ffffff', hsl(L)) ? darkText : '#ffffff');
+    let fillL = dark ? l : clamp(l, 0.42, 0.56);
+    for (let i = 0; i < 20 && ratio(label(fillL), hsl(fillL)) < 4.5; i++) fillL += label(fillL) === darkText ? 0.02 : -0.02;
+    const muted = dark ? hsl(0.16, s * 0.45) : hsl(0.91, s * 0.6);
+    const floor = FLOOR[dark ? 'dark' : 'light'];
+    let inkL = dark ? (l >= 0.6 ? l : 0.65) : clamp(l * 0.45, 0.2, 0.3);
+    for (let i = 0; i < 40 && Math.min(ratio(hsl(inkL), floor), ratio(hsl(inkL), muted)) < 4.5; i++) inkL += dark ? 0.02 : -0.02;
+    const set = (k, v) => root.style.setProperty(k, v);
+    set('--accent', hsl(inkL));
+    set('--accent-fill', hsl(fillL));
+    set('--accent-hover', hsl(fillL + (dark ? 0.08 : -0.05)));
+    set('--accent-muted', muted);
+    set('--on-accent', label(fillL));
   };
   apply();
   if (!chosen) light.addEventListener('change', apply);
@@ -2024,7 +2033,7 @@ function signIn(dc, code, name) {
 
   return line => {
     const [, state, list] = line.split(' ');
-    if (state === 'ok') { box.hidden = true; return; }
+    if (state === 'ok') { box.hidden = true; tabs.live(); return; }
     box.hidden = false;
     if (state === 'ask') { methods = (list || '').split(',').filter(Boolean); choices(); }
     else if (state === 'wait') {
@@ -2146,17 +2155,10 @@ function wireMore(send, pcNow, files) {
       setCodec(order[(order.indexOf(codecPref) + 1) % order.length]);
     } },
     '-',
-    { label: 'Disconnect', icon: 'logout', act: () => {
-      leaving = true;
-      // On purpose: the computer needn't keep anything for this tab.
-      send('L 1');
-      setTimeout(() => pcNow()?.close(), 100);
-      say('');
-      showEnded(`You disconnected from ${COMPUTER}.`);
-    } },
+    { label: 'Disconnect', icon: 'logout', act: () => disconnect() },
   ]));
   // The tab closed: gone on purpose, too.
-  addEventListener('pagehide', e => { if (!e.persisted) send('L 1'); });
+  addEventListener('pagehide', e => { if (!e.persisted) { send('L 1'); tabs.gone(); } });
   // Reconnect is asked for, so it goes ahead even after a Disconnect, or
   // another device or the server taking the session (they wait for it).
   document.getElementById('again').addEventListener('click', () => { leaving = false; reconnect({ asked: true }); });
@@ -3375,7 +3377,36 @@ async function takeOver(next) {
   say('');
 }
 
+// Leaving on purpose (Disconnect, or Sessions in the web console): the
+// computer needn't keep anything for this tab.
+function disconnect() {
+  leaving = true;
+  send('L 1');
+  setTimeout(() => conn?.pc.close(), 100);
+  say('');
+  showEnded(`You disconnected from ${COMPUTER}.`);
+}
+
+// Signed in on a Periscope Server, this tab is one of yours: the web
+// console's Sessions lists it under Yours while it's in, and can end it.
+// Same origin only; a share link's page has no computer id and says nothing.
+const tabs = (() => {
+  const channel = CONFIG.device && 'BroadcastChannel' in window ? new BroadcastChannel('periscope-sessions') : null;
+  const id = Math.random().toString(36).slice(2);
+  let since = 0;
+  const announce = () => since && channel.postMessage({ type: 'open', tab: id, device: CONFIG.device, name: COMPUTER, since });
+  channel?.addEventListener('message', ({ data }) => {
+    if (data?.type === 'who') announce();
+    else if (data?.type === 'end' && data.tab === id && since) disconnect();
+  });
+  return {
+    live() { if (channel && !since) { since = Math.floor(Date.now() / 1000); announce(); } },
+    gone() { if (channel && since) { since = 0; channel.postMessage({ type: 'closed', tab: id }); } },
+  };
+})();
+
 function showEnded(why, title = 'Disconnected', button = 'Reconnect') {
+  tabs.gone();
   document.getElementById('endedTitle').textContent = title;
   document.getElementById('endedText').textContent = why;
   document.getElementById('again').textContent = button;

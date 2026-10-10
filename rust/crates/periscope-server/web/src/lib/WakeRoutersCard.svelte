@@ -1,4 +1,4 @@
-<!-- Account > Wake Routers, as the app's Settings > Wake > Routers
+<!-- Account > Wake Routers, as the app's Settings > Wake-on-LAN > Routers
      (settings_screen.dart _WakeRouter, wake_router.dart) and the same list:
      your saved SSH hosts that wake machines, each for the networks it serves,
      the first also for machines on none of them. A machine with no agent
@@ -181,7 +181,7 @@
 
 <section class="card" aria-labelledby="wake-routers">
   <h2 id="wake-routers">Wake Routers</h2>
-  <p class="muted">Wake machines from anywhere and find their addresses, through your router over SSH. The same list as the app's Settings > Wake.</p>
+  <p class="muted">Wake machines from anywhere and find their addresses, through your router over SSH. The same list as the app's Settings > Wake-on-LAN.</p>
   <label class="setting">
     <span class="what"><span class="label">Confirm Before Waking</span>
       <span class="hint">Asks before waking a machine, so it never wakes by accident.</span></span>
@@ -219,7 +219,7 @@
       <p class="hint">Each machine wakes through the router on its network, VLANs included, unless its own Wake Through says otherwise. Machines on none of the listed networks use the first router.</p>
     {/if}
     {#if missing}
-      <p class="notice">{missing === 1 ? 'A router from the app is' : `${missing} routers from the app are`} not among your saved hosts here, so {missing === 1 ? "it can't" : "they can't"} be used yet. In the app, turn on Settings > Account > Sync > Show My Hosts in the Web Console, and check the router isn't set to Keep Off the Web Console.</p>
+      <p class="notice">{missing === 1 ? 'A router from the app is' : `${missing} routers from the app are`} not among your saved hosts here, so {missing === 1 ? "it can't" : "they can't"} be used yet. In the app, turn on Account > Sync > Show My Hosts in the Web Console, and check the router isn't set to Keep Off the Web Console.</p>
     {/if}
     <div class="row"><button class="button small" type="button" disabled={busy} onclick={startAdd}><Icon name="plus" size={16} />Add Router</button></div>
   {/if}

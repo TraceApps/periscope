@@ -1,16 +1,19 @@
-<!-- Who is connected to which computer right now, and for how long: every
-     session for an admin, those on your own computers for anyone else. Ending
-     one lets the viewer go (they can connect again; this isn't a ban). -->
+<!-- What's open now, as the app's Sessions has it: Yours (the computers open
+     in this browser's other tabs, which say so over a channel, and can be
+     ended from here), then Everyone for an admin, or who is on your own
+     computers for anyone else. Ending someone's session lets the viewer go
+     (they can connect again; this isn't a ban). -->
 <script>
   import { api } from '../lib/api.js';
   import Modal from '../lib/Modal.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
-  import Empty from '../lib/Empty.svelte';
+  import Icon from '../lib/Icon.svelte';
   import Spinner from '../lib/Spinner.svelte';
   import LoadError from '../lib/LoadError.svelte';
   import { toast } from '../lib/toast.svelte.js';
 
   let { user } = $props();
+  const admin = $derived(user.role === 'admin');
 
   let sessions = $state(null);
   let error = $state('');
@@ -19,6 +22,8 @@
   let busy = $state(false);
   // Ticks so the durations count up without asking again.
   let now = $state(Date.now() / 1000);
+  // This browser's viewer tabs, by tab: { tab, device, name, since }.
+  let mine = $state({});
 
   async function load() {
     try {
@@ -42,6 +47,27 @@
     return () => { clearInterval(every); document.removeEventListener('visibilitychange', back); };
   });
 
+  // The viewer tabs say when they're in and when they're gone, and answer
+  // when asked.
+  let channel = null;
+  $effect(() => {
+    if (!('BroadcastChannel' in window)) return;
+    channel = new BroadcastChannel('periscope-sessions');
+    channel.onmessage = ({ data }) => {
+      if (data?.type === 'open') mine = { ...mine, [data.tab]: data };
+      else if (data?.type === 'closed') {
+        const { [data.tab]: _, ...rest } = mine;
+        mine = rest;
+      }
+    };
+    channel.postMessage({ type: 'who' });
+    return () => { channel.close(); channel = null; };
+  });
+
+  const yours = $derived(Object.values(mine).sort((a, b) => a.since - b.since));
+  // The server's list, less what's already under Yours.
+  const others = $derived((sessions ?? []).filter((s) => !yours.some((y) => y.device === s.device_id)));
+
   const length = (since) => {
     const s = Math.max(0, Math.floor(now - since));
     if (s < 60) return `${s} s`;
@@ -50,6 +76,12 @@
     const m = Math.floor((s % 3600) / 60);
     return m ? `${h} h ${m} min` : `${h} h`;
   };
+
+  // One of yours: its tab disconnects, and says it's gone.
+  function leave(y) {
+    channel?.postMessage({ type: 'end', tab: y.tab });
+    toast(`Disconnected from ${y.name}.`);
+  }
 
   async function end(close) {
     busy = true;
@@ -70,36 +102,56 @@
 
 <div class="head">
   <h1>Sessions</h1>
-  <p class="muted">{user.role === 'admin' ? 'Everyone connected right now.' : 'Who is connected to your computers right now.'}</p>
+  <p class="muted">What's open now: yours, then {admin ? "everyone else's" : 'who is on your computers'}.</p>
 </div>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
-{#if loadError}<LoadError error={loadError} onRetry={load} />{/if}
 
-{#if !sessions && !loadError}
-  <Spinner />
-{:else if sessions && !sessions.length}
-  <Empty icon="sessions" title="Nobody Is Connected Right Now">
-    When someone opens one of {user.role === 'admin' ? 'the' : 'your'} computers, they show up here with how long
-    they've been on, and you can end the session.
-  </Empty>
-{/if}
+<section aria-labelledby="yours">
+  <h2 id="yours">Yours</h2>
+  {#if yours.length}
+    <ul class="list">
+      {#each yours as y (y.tab)}
+        <li>
+          <span class="tile"><Icon name="devices" size={20} /></span>
+          <div class="what">
+            <span class="name">{y.name}</span>
+            <span class="sub">In another tab</span>
+          </div>
+          <span class="time">{length(y.since)}</span>
+          <button class="button small" type="button" onclick={() => leave(y)}>Disconnect</button>
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <p class="none">Nothing open. A computer you connect to from this browser shows here while it's open.</p>
+  {/if}
+</section>
 
-{#if sessions?.length}
-  <ul class="list">
-    {#each sessions as s (s.device_id)}
-      <li>
-        <OsBadge id={s.os} size={40} />
-        <div class="what">
-          <span class="viewer">{s.viewer}</span>
-          <span class="sub">on <b>{s.device}</b>{user.role === 'admin' ? ` · ${s.owner}` : ''}</span>
-        </div>
-        <span class="time">{length(s.since)}</span>
-        <button class="button small" type="button" onclick={() => (ending = s)}>End Session</button>
-      </li>
-    {/each}
-  </ul>
-{/if}
+<section aria-labelledby="others">
+  <h2 id="others">{admin ? 'Everyone' : 'On Your Computers'}</h2>
+  {#if loadError}
+    <LoadError error={loadError} onRetry={load} />
+  {:else if !sessions}
+    <Spinner />
+  {:else if others.length}
+    <ul class="list">
+      {#each others as s (s.device_id)}
+        <li>
+          <OsBadge id={s.os} size={40} />
+          <div class="what">
+            <span class="name">{s.viewer}</span>
+            <span class="sub">on <b>{s.device}</b>{admin ? ` · ${s.owner}` : ''}</span>
+          </div>
+          <span class="time">{length(s.since)}</span>
+          <button class="button small" type="button" onclick={() => (ending = s)}>End Session</button>
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <p class="none">Nobody else is connected right now.</p>
+  {/if}
+</section>
 
 {#if ending}
   <Modal title="End This Session?" onClose={() => (ending = null)}>
@@ -115,12 +167,16 @@
 
 <style>
   .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
+  section { display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; max-width: 760px; }
+  h2 { font-size: 15px; font-weight: 700; margin: 0 2px; }
   .list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
   li { display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--border); }
   li:last-child { border-bottom: 0; }
+  .tile { width: 40px; height: 40px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; color: var(--text-2); flex: none; }
   .what { display: flex; flex-direction: column; min-width: 0; flex-grow: 1; gap: 2px; }
-  .viewer { font-weight: 600; overflow-wrap: anywhere; }
-  .sub { font-size: 13px; color: var(--text-3); overflow-wrap: anywhere; }
+  .name { font-weight: 600; overflow-wrap: anywhere; }
+  .sub { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
   .time { font-variant-numeric: tabular-nums; color: var(--text-2); font-size: 14px; white-space: nowrap; }
+  .none { margin: 0; padding: 16px 18px; border: 1px dashed var(--border); border-radius: var(--r-md); color: var(--text-2); font-size: 14px; }
   @media (max-width: 520px) { li { flex-wrap: wrap; } .time { margin-left: auto; } }
 </style>

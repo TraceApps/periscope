@@ -47,7 +47,7 @@ admins included, can reset it: without it the synced connections can't be opened
 
 ## Backup and restore
 
-**Settings > Backup and Restore > Back Up Periscope** saves your hosts, and
+**Settings > Backup and Import > Back Up Periscope** saves your hosts, and
 if you choose, their passwords, SSH keys and settings, to one file. Backups
 are **always encrypted** with a password you pick (a host list is a map of
 your machines). Keep that password safe: nobody can open the backup without

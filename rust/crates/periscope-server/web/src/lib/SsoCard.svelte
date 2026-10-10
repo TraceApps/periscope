@@ -1,4 +1,4 @@
-<!-- Settings > Single Sign-On: the providers people may sign in with, and
+<!-- Server > Single Sign-On: the providers people may sign in with, and
      whether passwords are still allowed beside them. -->
 <script>
   import { api } from './api.js';

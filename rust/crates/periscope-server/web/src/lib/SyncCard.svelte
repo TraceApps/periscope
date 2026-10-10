@@ -41,7 +41,7 @@
   <section class="card" aria-labelledby="synced">
     <h2 id="synced">Synced Connections</h2>
     <p class="muted">
-      The Periscope apps can keep your saved connections here, encrypted with a sync passphrase only you know, to restore on a new device or keep your devices in step. This server can't read them. Turn it on in the app under Settings > Account.
+      The Periscope apps can keep your saved connections here, encrypted with a sync passphrase only you know, to restore on a new device or keep your devices in step. This server can't read them. Turn it on in the app, under Account.
     </p>
     {#if info?.latest}
       <dl>
