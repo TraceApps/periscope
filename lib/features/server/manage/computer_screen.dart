@@ -26,6 +26,7 @@ import '../periscope_server.dart';
 import 'events.dart';
 import 'agent_logs.dart';
 import 'manage_common.dart';
+import 'share_folder.dart';
 
 /// One computer: what it is, who can reach it and how, and what its owner
 /// or an admin can do (rename, tag, share, wake, update, log, remove).
@@ -1279,8 +1280,6 @@ class _ShareDialog extends StatefulWidget {
 }
 
 class _ShareDialogState extends State<_ShareDialog> {
-  static const int control = 1, files = 2, clipboard = 4;
-
   List<Map<String, Object?>>? _people;
   final Map<int, int> _rights = <int, int>{};
   String? _error;
@@ -1344,51 +1343,6 @@ class _ShareDialogState extends State<_ShareDialog> {
     }
   }
 
-  Widget _person(AppLocalizations l, Map<String, Object?> p) {
-    final id = (p['id'] as num).toInt();
-    final on = _rights.containsKey(id);
-    final bits = _rights[id] ?? 7;
-    FilterChip chip(String label, int bit) => FilterChip(
-      label: Text(label),
-      selected: bits & bit != 0,
-      onSelected: !on || _busy
-          ? null
-          : (v) => setState(() => _rights[id] = v ? bits | bit : bits & ~bit),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          value: on,
-          onChanged: _busy
-              ? null
-              : (v) => setState(() {
-                  if (v == true) {
-                    _rights[id] = 7;
-                  } else {
-                    _rights.remove(id);
-                  }
-                }),
-          title: Text(p['name'] as String),
-          subtitle: Text('${p['username']}'),
-        ),
-        if (on)
-          Padding(
-            padding: const EdgeInsets.only(bottom: Tk.s2),
-            child: Wrap(
-              spacing: Tk.s2,
-              children: <Widget>[
-                chip(l.rightControl, control),
-                chip(l.rightFiles, files),
-                chip(l.rightClipboard, clipboard),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -1414,10 +1368,22 @@ class _ShareDialogState extends State<_ShareDialog> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(l.shareBody),
+                    Text(
+                      widget.device['access'] == 'ask'
+                          ? '${l.shareBody} ${l.shareBodyAsk}'
+                          : l.shareBody,
+                    ),
                     const SizedBox(height: Tk.s3),
-                    if (people.isEmpty) Text(l.shareNobody),
-                    for (final p in people) _person(l, p),
+                    SharePeopleList(
+                      people: people,
+                      chosen: _rights,
+                      onPick: (id, on) => setState(
+                        () => on ? _rights[id] = 7 : _rights.remove(id),
+                      ),
+                      onRights: (id, bits) =>
+                          setState(() => _rights[id] = bits),
+                      enabled: !_busy,
+                    ),
                     if (_error != null)
                       Text(
                         _error!,

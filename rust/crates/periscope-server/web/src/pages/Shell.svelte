@@ -337,9 +337,6 @@
   .menu hr { border: 0; border-top: 1px solid var(--border); margin: 6px 4px; }
   .you-tab { display: none !important; }
   .avatar.small { width: 24px; height: 24px; font-size: 12px; }
-  .out { width: 36px; height: 36px; border-radius: var(--r-sm); border: 0; background: transparent; color: var(--text-2); cursor: pointer;
-    display: flex; align-items: center; justify-content: center; }
-  .out:hover { background: var(--high); color: var(--text); }
   main { flex-grow: 1; min-width: 0; padding: 36px 44px; }
   .to-you { display: none; align-items: center; gap: 6px; color: var(--text-2); text-decoration: none; font-weight: 500;
     margin-bottom: 16px; }

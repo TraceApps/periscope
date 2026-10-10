@@ -9043,8 +9043,32 @@ abstract class AppLocalizations {
   /// No description provided for @shareBody.
   ///
   /// In en, this message translates to:
-  /// **'Choose who can reach it, and what each person may do.'**
+  /// **'They see it in their computers and can connect to it. They can\'t share it on or remove it. Choose what each may do: it\'s held to at the computer, whatever their page or app says.'**
   String get shareBody;
+
+  /// No description provided for @shareBodyAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone at it says yes to each connection.'**
+  String get shareBodyAsk;
+
+  /// No description provided for @shareFullAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Full access'**
+  String get shareFullAccess;
+
+  /// No description provided for @shareRightsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'{rights} only'**
+  String shareRightsOnly(String rights);
+
+  /// No description provided for @shareSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search people'**
+  String get shareSearch;
 
   /// No description provided for @shareNobody.
   ///

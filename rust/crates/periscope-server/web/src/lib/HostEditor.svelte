@@ -22,13 +22,9 @@
   const defaults = { ssh: 22, vnc: 5900, rdp: 3389 };
   // A copy to edit, taken as it opens: what it was opened with stays put.
   let editing = $state(untrack(() => ({ ...host, options: { ...(host.options ?? {}) }, tagText: (host.options?.tags ?? []).join(', '), shared_with: [...(host.shared_with ?? [])] })));
-  let people = $state([]);
   let error = $state('');
   let busy = $state(false);
   let forgetting = $state(false);
-  $effect(() => {
-    api('GET', '/people/directory').then((r) => (people = r.people)).catch(() => (people = []));
-  });
 
   function protocolChanged() {
     // The port follows the protocol while it's still one of the usual ones.
@@ -101,7 +97,6 @@
       const fresh = (await api('GET', '/hosts')).hosts ?? [];
       const saved = fresh.find((h) => h.id === hostId);
       editing.modified = saved?.modified;
-      if (editing.mine) await api('PUT', `/hosts/${hostId}/shares`, { everyone: editing.shared, users: editing.shared_with });
       // A new router: last in the list, its networks read once back on Account.
       const client = router && editing.protocol === 'ssh' ? saved?.client : null;
       if (client) {
@@ -142,7 +137,7 @@
   {#snippet children(close)}
     <form class="form" onsubmit={(e) => { e.preventDefault(); save(); }}>
       <!-- As the app's editor, in its order: Protocol, Connection, Display,
-           Network, Group and Tags, Notes; then who it's shared with. -->
+           Network, Group and Tags, Notes. Sharing is from its menu, as the app's. -->
       <h3>{t('editorSectionProtocol')}</h3>
       <div class="tiles" role="radiogroup" aria-label={t('editorSectionProtocol')}>
         {#each [['ssh', 'SSH', 'terminal', t('editorProtocolSshBody')], ['rdp', 'RDP', 'desktop', t('editorProtocolRdpBody')], ['vnc', 'VNC', 'screen-share', t('editorProtocolVncBody')]] as [value, label, icon, body] (value)}
@@ -220,18 +215,6 @@
         <div class="field"><label for="h-notes">Notes (Optional)</label>
           <textarea id="h-notes" rows="3" maxlength="1000" value={editing.options.notes ?? ''} oninput={(e) => (editing.options = { ...editing.options, notes: e.currentTarget.value })} placeholder="Living room PC, BIOS is F2"></textarea>
           <span class="field-hint">Never a place for passwords.</span></div>
-        <h3>Sharing</h3>
-        <fieldset class="share">
-          <legend class="visually-hidden">Share With</legend>
-          <label class="check"><input type="checkbox" bind:checked={editing.shared}> Everyone on this server</label>
-          {#if !editing.shared}
-            {#each people.filter((p) => p.id !== user.id) as p (p.id)}
-              <label class="check"><input type="checkbox" checked={editing.shared_with.includes(p.id)}
-                onchange={(e) => (editing.shared_with = e.currentTarget.checked ? [...editing.shared_with, p.id] : editing.shared_with.filter((x) => x !== p.id))}> {p.name}</label>
-            {/each}
-          {/if}
-          <span class="muted small">People you share a host with can open it; each types their own password.</span>
-        </fieldset>
       {/if}
       {#if editing.id && editing.modified}<span class="field-hint">Last edited {edited(editing.modified)}, here or in the app. If it changes elsewhere while this is open, saving is refused so nothing is overwritten.</span>{/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -251,8 +234,6 @@
   .row-end { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
   .form { display: flex; flex-direction: column; gap: 14px; }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
-  .share { border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; max-height: 190px; overflow: auto; }
-  .share legend { font-size: 13px; font-weight: 600; padding: 0 6px; }
   .check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 400; }
   .two { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; }
   .two > .field, .two input { min-width: 0; }

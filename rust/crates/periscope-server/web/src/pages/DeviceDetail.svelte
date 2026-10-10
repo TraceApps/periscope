@@ -678,7 +678,7 @@
 {/if}
 
 {#if sharing && d}
-  <ShareDialog device={d} {user} onClose={(saved) => { sharing = false; if (saved) load(); }} />
+  <ShareDialog device={d} onClose={(saved) => { sharing = false; if (saved) load(); }} />
 {/if}
 
 {#if readingLog && d}

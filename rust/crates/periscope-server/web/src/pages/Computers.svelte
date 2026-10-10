@@ -21,6 +21,7 @@
   import Spinner from '../lib/Spinner.svelte';
   import LoadError from '../lib/LoadError.svelte';
   import ShareDialog from '../lib/ShareDialog.svelte';
+  import ShareSheet from '../lib/ShareSheet.svelte';
   import RemoveDialog from '../lib/RemoveDialog.svelte';
   import BulkDialog from '../lib/BulkDialog.svelte';
   import WakeFlow from '../lib/WakeFlow.svelte';
@@ -463,7 +464,6 @@
   // ---- Groups: rename (computers and hosts alike), ungroup, share ----
   let renamingGroup = $state(null);
   let sharingFolder = $state(null);
-  let directory = $state([]);
   let groupError = $state('');
   const hostsIn = (g) => (hosts ?? []).filter((h) => h.mine && h.group === g);
   // Only your own: an admin's rename never moves someone else's computers.
@@ -496,26 +496,11 @@
     busy = false;
   }
   const folderOf = (name) => folders.find((f) => f.name === name) ?? { name, shared: false, shared_with: [] };
-  async function shareFolder(name) {
-    groupError = '';
+  function shareFolder(name) {
     sharingFolder = { ...folderOf(name), shared_with: [...folderOf(name).shared_with] };
-    try {
-      directory = (await api('GET', '/people/directory')).people;
-    } catch {
-      directory = [];
-    }
   }
-  async function saveFolderShares(close) {
-    busy = true;
-    try {
-      await api('PUT', '/hosts-folders/share', { name: sharingFolder.name, everyone: sharingFolder.shared, users: sharingFolder.shared_with });
-      close();
-      await loadHosts();
-    } catch (e) {
-      groupError = e.message;
-    }
-    busy = false;
-  }
+  // One saved host, from its menu, as the app's Share.
+  let sharingHost = $state(null);
   function groupMenu(sec) {
     const items = [{ label: 'Rename Group', icon: 'edit', run: () => { groupError = ''; renamingGroup = { from: sec.group, to: sec.group }; } }];
     if (hostsIn(sec.group).length) {
@@ -549,6 +534,7 @@
       { label: h.options?.favorite ? t('hostUnfavorite') : t('hostFavorite'), icon: h.options?.favorite ? 'star' : 'star-outline', run: () => toggleFavorite(h) },
       { label: t('commonEdit'), icon: 'edit', run: () => (editing = h) },
       { label: t('commonDuplicate'), icon: 'copy', run: () => duplicate(h) },
+      { label: t('commonShare'), icon: 'share', run: () => (sharingHost = h) },
       '-', { label: t('commonDelete'), icon: 'trash', danger: true, run: () => (deleting = h) });
     return items;
   }
@@ -761,7 +747,7 @@
 {/if}
 
 {#if sharing}
-  <ShareDialog device={sharing} {user} onClose={(saved) => { sharing = null; if (saved) loadDevices(); }} />
+  <ShareDialog device={sharing} onClose={(saved) => { sharing = null; if (saved) loadDevices(); }} />
 {/if}
 
 {#if removing}
@@ -816,26 +802,17 @@
 {/if}
 
 {#if sharingFolder}
-  <Modal title={`Share ${sharingFolder.name}`} onClose={() => (sharingFolder = null)}>
-    {#snippet children(close)}
-      <p class="muted">Everyone you share this group's hosts with can open each of them, including ones you add later, with their own password. Computers are shared one at a time, from their menu.</p>
-      <fieldset class="share">
-        <legend>Share With</legend>
-        <label class="check"><input type="checkbox" bind:checked={sharingFolder.shared}> Everyone on this server</label>
-        {#if !sharingFolder.shared}
-          {#each directory.filter((p) => p.id !== user.id) as p (p.id)}
-            <label class="check"><input type="checkbox" checked={sharingFolder.shared_with.includes(p.id)}
-              onchange={(e) => (sharingFolder.shared_with = e.currentTarget.checked ? [...sharingFolder.shared_with, p.id] : sharingFolder.shared_with.filter((x) => x !== p.id))}> {p.name}</label>
-          {/each}
-        {/if}
-      </fieldset>
-      {#if groupError}<p class="error" role="alert">{groupError}</p>{/if}
-      <div class="end">
-        <button class="button text" type="button" onclick={close}>Cancel</button>
-        <button class="button primary" disabled={busy} onclick={() => saveFolderShares(close)}>Save</button>
-      </div>
-    {/snippet}
-  </Modal>
+  <ShareSheet title={t('shareFolderTitle', { name: sharingFolder.name })} body={t('shareFolderBody')} everyoneToo owner={user.id}
+    current={async () => ({ everyone: sharingFolder.shared, people: sharingFolder.shared_with })}
+    onSave={({ everyone, people }) => api('PUT', '/hosts-folders/share', { name: sharingFolder.name, everyone, users: people })}
+    onClose={(saved) => { sharingFolder = null; if (saved) loadHosts(); }} />
+{/if}
+
+{#if sharingHost}
+  <ShareSheet title={t('shareFolderTitle', { name: sharingHost.label })} body={t('shareHostBody')} everyoneToo owner={user.id}
+    current={async () => ({ everyone: !!sharingHost.shared, people: sharingHost.shared_with ?? [] })}
+    onSave={({ everyone, people }) => api('PUT', `/hosts/${sharingHost.id}/shares`, { everyone, users: people })}
+    onClose={(saved) => { sharingHost = null; if (saved) loadHosts(); }} />
 {/if}
 
 <style>
@@ -906,8 +883,5 @@
   .form { display: flex; flex-direction: column; gap: 14px; }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
   .field-hint { font-size: 12.5px; font-weight: 400; color: var(--text-3); }
-  .share { border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; max-height: 190px; overflow: auto; }
-  .share legend { font-size: 13px; font-weight: 600; padding: 0 6px; }
-  .check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 400; }
   .end { display: flex; justify-content: flex-end; gap: 8px; }
 </style>

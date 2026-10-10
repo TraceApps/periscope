@@ -5457,7 +5457,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareBody =>
-      'Choose who can reach it, and what each person may do.';
+      'They see it in their computers and can connect to it. They can\'t share it on or remove it. Choose what each may do: it\'s held to at the computer, whatever their page or app says.';
+
+  @override
+  String get shareBodyAsk => 'Someone at it says yes to each connection.';
+
+  @override
+  String get shareFullAccess => 'Full access';
+
+  @override
+  String shareRightsOnly(String rights) {
+    return '$rights only';
+  }
+
+  @override
+  String get shareSearch => 'Search people';
 
   @override
   String get shareNobody =>

@@ -1,3 +1,5 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -41,8 +43,8 @@ Future<void> showShareFolder(
   ),
 );
 
-/// Who one of this person's hosts is shared with, as Edit > Share With does
-/// in the web console: everyone, or chosen people, each opening it with their
+/// Who one of this person's hosts is shared with, as the web console's
+/// Share does: everyone, or chosen people, each opening it with their
 /// own password. [host] must be on the server (mirrored from here); it is
 /// found there by this app's id for it. Resolves to whether it is now shared
 /// with anyone, or null when nothing was saved.
@@ -170,30 +172,15 @@ class _ShareDialogState extends State<_ShareDialog> {
                   children: <Widget>[
                     Text(widget.body),
                     const SizedBox(height: Tk.s3),
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: _everyone,
-                      onChanged: _busy
-                          ? null
-                          : (v) => setState(() => _everyone = v == true),
-                      title: Text(l.shareFolderEveryone),
+                    SharePeopleList(
+                      people: people,
+                      chosen: <int, int>{for (final id in _with) id: 7},
+                      everyone: _everyone,
+                      onEveryone: (v) => setState(() => _everyone = v),
+                      onPick: (id, on) =>
+                          setState(() => on ? _with.add(id) : _with.remove(id)),
+                      enabled: !_busy,
                     ),
-                    if (!_everyone) ...<Widget>[
-                      if (people.isEmpty) Text(l.shareNobody),
-                      for (final p in people)
-                        CheckboxListTile(
-                          contentPadding: EdgeInsets.zero,
-                          value: _with.contains((p['id'] as num).toInt()),
-                          onChanged: _busy
-                              ? null
-                              : (v) => setState(() {
-                                  final id = (p['id'] as num).toInt();
-                                  v == true ? _with.add(id) : _with.remove(id);
-                                }),
-                          title: Text('${p['name']}'),
-                          subtitle: Text('${p['username']}'),
-                        ),
-                    ],
                     if (_error != null)
                       Text(_error!, style: TextStyle(color: error)),
                   ],
@@ -209,6 +196,183 @@ class _ShareDialogState extends State<_ShareDialog> {
           onPressed: people == null || _busy ? null : () => unawaited(_save()),
           child: Text(l.manageSave),
         ),
+      ],
+    );
+  }
+}
+
+/// The people in a Share sheet, the same for a computer, a host or a group
+/// (and as the web console's): Everyone on This Server first where that
+/// applies, a search once there are many, each person with their initial,
+/// name and username, and for a computer what each may do (Control, Files,
+/// Clipboard), summed up in words.
+class SharePeopleList extends StatefulWidget {
+  const SharePeopleList({
+    required this.people,
+    required this.chosen,
+    required this.onPick,
+    this.everyone,
+    this.onEveryone,
+    this.onRights,
+    this.enabled = true,
+    super.key,
+  });
+
+  final List<Map<String, Object?>> people;
+
+  /// Who has it, by id, with what each may do (bits: 1 control, 2 files, 4
+  /// clipboard; 7 for all).
+  final Map<int, int> chosen;
+  final void Function(int id, bool on) onPick;
+
+  /// Everyone on this server: offered when not null.
+  final bool? everyone;
+  final ValueChanged<bool>? onEveryone;
+
+  /// What each may do: offered when set (a computer's).
+  final void Function(int id, int bits)? onRights;
+  final bool enabled;
+
+  @override
+  State<SharePeopleList> createState() => _SharePeopleListState();
+}
+
+class _SharePeopleListState extends State<SharePeopleList> {
+  final TextEditingController _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  String _summary(AppLocalizations l, int bits) {
+    if (bits == 7) return l.shareFullAccess;
+    if (bits == 0) return l.shareViewOnly;
+    return l.shareRightsOnly(
+      <String>[
+        if (bits & 1 != 0) l.rightControl,
+        if (bits & 2 != 0) l.rightFiles,
+        if (bits & 4 != 0) l.rightClipboard,
+      ].join(', '),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final q = _search.text.trim().toLowerCase();
+    final shown = widget.people
+        .where(
+          (p) =>
+              q.isEmpty ||
+              '${p['name']} ${p['username']}'.toLowerCase().contains(q),
+        )
+        .toList();
+    Widget avatar(Widget child) => CircleAvatar(
+      radius: 16,
+      backgroundColor: c.surfaceHigh,
+      child: DefaultTextStyle.merge(
+        style: t.labelLarge?.copyWith(color: c.accent),
+        child: IconTheme.merge(
+          data: IconThemeData(color: c.accent, size: 16),
+          child: child,
+        ),
+      ),
+    );
+    final rights = widget.onRights;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (widget.everyone case final everyone?) ...<Widget>[
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: everyone,
+            onChanged: widget.enabled
+                ? (v) => widget.onEveryone?.call(v == true)
+                : null,
+            secondary: avatar(const Icon(PsIcons.users)),
+            title: Text(l.shareFolderEveryone),
+          ),
+          const Divider(height: 1),
+        ],
+        if (widget.everyone != true) ...<Widget>[
+          if (widget.people.length > 6)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: Tk.s2),
+              child: TextField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: l.shareSearch,
+                  prefixIcon: const Icon(PsIcons.magnifyingGlass, size: 18),
+                ),
+              ),
+            ),
+          if (widget.people.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: Tk.s3),
+              child: Text(l.shareNobody),
+            ),
+          for (final p in shown) ...<Widget>[
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: widget.chosen.containsKey((p['id'] as num).toInt()),
+              onChanged: widget.enabled
+                  ? (v) => widget.onPick((p['id'] as num).toInt(), v == true)
+                  : null,
+              secondary:
+                  rights != null &&
+                      widget.chosen.containsKey((p['id'] as num).toInt())
+                  // What they may do, in words: not a status color.
+                  ? Text(
+                      _summary(l, widget.chosen[(p['id'] as num).toInt()]!),
+                      style: t.labelMedium?.copyWith(color: c.textSecondary),
+                    )
+                  : avatar(
+                      Text(
+                        '${p['name']}'.isEmpty
+                            ? '?'
+                            : '${p['name']}'.characters.first.toUpperCase(),
+                      ),
+                    ),
+              title: Text('${p['name']}'),
+              subtitle: Text('${p['username']}'),
+            ),
+            if (rights != null &&
+                widget.chosen.containsKey((p['id'] as num).toInt()))
+              Padding(
+                padding: const EdgeInsets.only(left: 48, bottom: Tk.s2),
+                child: Wrap(
+                  spacing: Tk.s2,
+                  children: <Widget>[
+                    for (final (label, bit) in <(String, int)>[
+                      (l.rightControl, 1),
+                      (l.rightFiles, 2),
+                      (l.rightClipboard, 4),
+                    ])
+                      FilterChip(
+                        label: Text(label),
+                        selected:
+                            widget.chosen[(p['id'] as num).toInt()]! & bit != 0,
+                        onSelected: widget.enabled
+                            ? (v) {
+                                final id = (p['id'] as num).toInt();
+                                final bits = widget.chosen[id]!;
+                                rights(id, v ? bits | bit : bits & ~bit);
+                              }
+                            : null,
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ],
       ],
     );
   }

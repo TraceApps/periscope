@@ -598,11 +598,13 @@ tab is in view.
 **Groups:** a host can be kept in a group, and a whole
 group shared with everyone or chosen people: everything in it opens for them, now
 or added later, each with their own password. Groups sync with the app's
-when the app's hosts are mirrored, and the app can share one too (a
-group's menu > **Share Group**).
+when the app's hosts are mirrored, and both share them the same way (a
+group's **…** > **Share Hosts in Group**).
 
 **Sharing hosts:** the person who saved a host can share it with everyone on
-the server or with chosen people. Those people see it in their Hosts, marked
+the server or with chosen people, from its menu's **Share** (in the app and
+the web console alike: one Share sheet, with a search once there are many
+people). Those people see it in their Computers, marked
 shared, and open it with their own password; only the owner can change or remove
 it, and a changed key or certificate is confirmed by each person.
 
