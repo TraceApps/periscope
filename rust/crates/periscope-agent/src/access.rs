@@ -119,6 +119,8 @@ impl Access {
     }
 
     pub fn set_password(&mut self, password: Option<&str>) -> Result<()> {
+        // Who came in with the old one goes through the door again.
+        crate::joining::forget_direct();
         self.password = match password.filter(|p| !p.is_empty()) {
             Some(p) => {
                 let salt = SaltString::generate(&mut argon2::password_hash::rand_core::OsRng);

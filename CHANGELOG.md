@@ -11,6 +11,14 @@
 - **The web console wakes a computer wired to another network:** a computer on Wi-Fi beside the server but wired elsewhere was taken to be on the server's network, so the server broadcast where it couldn't hear and stopped there, without trying a Wake Router. It now wakes through the Wake Through of the same machine saved as a host, as the app does; goes by the network of its wired address, whatever order it reported them in; and when nothing reaches that network, tries a Wake Router, then that network's broadcast address and the computer's own address.
 - **A computer shows online again as soon as it wakes:** its agent didn't notice that its connection to the server had died while it slept, so the server showed it offline for up to 10 minutes. The agent now reconnects when it wakes, and whenever nothing has come from the server for over a minute.
 
+### Security
+
+- **A device can't pass itself off as another:** a computer knew a device by the certificate its offer named, read loosely, while the encryption checked whichever certificate the connection's own reader took. An offer could name a paired device's certificate in a way only the first read, and connect with its own: anyone on the network who knew a paired device's fingerprint could get in unattended. Offers and answers are now read strictly (every certificate line well-formed and the same) and held to the certificate the encryption will check, on the computer and in the app alike.
+- **An ask-first share link always asks:** a browser that had just watched through one link (or another way) was let straight back in through an ask-first link, with that link's rights, without anyone at the computer allowing it. Coming straight back after a dropped connection is now only for the same device, the same way, with what it was let do before (a viewer let in to watch only stays so), and only if it was allowed at the computer when that way asks. Leaving, End Session, another device taking over, a new password or a removed paired device all mean the door again.
+- **Allow for 10 Minutes is for that device:** it was kept by the name the viewer goes by, so others with the same name (anyone holding the same share link) were let in too. It's now kept for that device, come that way.
+- **Ask Every Time asks for passwords and one-time codes too:** they let a device in without anyone at the computer, though Ask Every Time is meant to ask for every connection.
+- **End Session holds when nobody is watching at that moment:** sent between a dropped connection and its reconnect, it waited and ended the next viewer instead, and the reconnect got straight back in.
+
 ## [1.0.0-dev10] - 2026-10-04
 
 ### Added

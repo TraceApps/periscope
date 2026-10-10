@@ -227,19 +227,25 @@ The app offers whichever of these the computer allows:
   Code…**), good for one connection within 10 minutes. Handy when you're
   helping someone over the phone.
 - **Ask Every Time:** someone at the computer allows every connection, even
-  from paired devices.
+  from paired devices, with the password or with a one-time code.
 
 Connections through a [Periscope Server](server.md) are vouched for by the
 server: a computer added with **Connect Right Away** lets its owner and the
 people it's shared with straight in; one added with **Ask Every Time**
 shows a notification with a code to check. On Linux the notification has
-four buttons: **Allow** (this connection), **Allow 10 Min** (that person's
+four buttons: **Allow** (this connection), **Allow 10 Min** (that device's
 connections for ten minutes, without asking again), **View Only** (they watch,
 with no pointer, keyboard, files or clipboard) and **Deny**. The Windows box
 is Allow or Deny.
 
 Every connection also shows a **matching code** on both ends when someone
 at the computer is asked, so they can see it's really you.
+
+A device whose connection drops (moving from Wi-Fi to mobile data, say) is
+let straight back in for a couple of minutes, without being asked or
+signing in again, but only the same device, the same way it came in, with
+what it was let do before. Disconnecting, an admin's End Session, another
+device taking over, a new password or unpairing the device ends that.
 
 ## The tray icon and settings
 

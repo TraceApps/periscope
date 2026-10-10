@@ -247,12 +247,17 @@ impl Door {
         stun: &[String],
     ) -> Result<String> {
         crate::logs::session_starts();
-        let fingerprint = sdp_fingerprint(offer).context("the offer has no fingerprint")?;
+        let fingerprint = sdp_fingerprint(offer).context("the offer doesn't name one certificate")?;
         let offer_sdp = offer;
         // What the viewer says it can be reached at: the first thing to look at
         // when a connection never forms.
         logln!("viewer offered {}", offered_addresses(offer_sdp));
         let offer = SdpOffer::from_sdp_string(offer).context("not an SDP offer")?;
+        // Known by the certificate the encryption will hold it to, never
+        // only by what its offer's text seems to say.
+        if periscope_stream::identity::offer_held_to(&offer).as_deref() != Some(fingerprint.as_str()) {
+            anyhow::bail!("the offer names one certificate and connects with another");
+        }
         // The viewer's reports, for fitting the picture to the network.
         let mut peer = Peer::reporting(&self.ip, Some(&self.identity), Some(Duration::from_millis(250)))?;
         if let Some((addr, token)) = relay {
@@ -295,6 +300,9 @@ impl Viewer {
             peer,
             rights: crate::joining::rights::ALL,
             fingerprint: String::new(),
+            grant: String::new(),
+            asked: false,
+            left: false,
             mid: None,
             channel: None,
             told: None,
@@ -350,6 +358,13 @@ pub(crate) struct Viewer {
     /// Its certificate's fingerprint: who it is, for letting it back in
     /// (joining::seen_now).
     pub(crate) fingerprint: String,
+    /// The way it came in (joining::grant_of), and whether someone at the
+    /// computer allowed it: it's only let back in the same way.
+    pub(crate) grant: String,
+    pub(crate) asked: bool,
+    /// Said it's leaving (or was ended): no longer noted as watching, so
+    /// the moment before it's gone doesn't let it back in.
+    pub(crate) left: bool,
     pub(crate) mid: Option<Mid>,
     /// The input channel, which also carries the screen's size back.
     pub(crate) channel: Option<str0m::channel::ChannelId>,
@@ -1330,9 +1345,10 @@ fn stream(
             std::sync::atomic::Ordering::Relaxed,
         );
         if let Some(v) = viewer.as_ref()
+            && !v.left
             && noted.elapsed() > Duration::from_secs(1)
         {
-            crate::joining::seen_now(&v.fingerprint);
+            crate::joining::seen_now(&v.fingerprint, &v.grant, v.rights, v.asked);
             noted = Instant::now();
         }
         if let Ok(arrival) = viewers.try_recv() {
@@ -1407,6 +1423,11 @@ fn stream(
             let j = Some(admitted);
             if let Some(old) = viewer.as_mut() {
                 logln!("the viewer before gives way");
+                // Another device took its place: it goes through its door
+                // again rather than straight back in to take it back.
+                if j.as_ref().is_some_and(|j| j.viewer.fingerprint != old.fingerprint) {
+                    crate::joining::forget(&old.fingerprint);
+                }
                 if j.as_ref().is_some_and(|j| j.viewer.fingerprint != old.fingerprint)
                     && let Some(id) = old.channel
                     && let Some(mut ch) = old.peer.rtc.channel(id)
@@ -1420,7 +1441,7 @@ fn stream(
             viewer = j.map(|j| j.viewer);
             if let Some(v) = viewer.as_mut() {
                 *BELL.lock().unwrap() = v.peer.waker().map_err(|e| logln!("no waker for the viewer: {e:#}")).ok();
-                crate::joining::seen_now(&v.fingerprint);
+                crate::joining::seen_now(&v.fingerprint, &v.grant, v.rights, v.asked);
                 // Its conversation: the one before, if it's the same
                 // viewer back; a new one otherwise.
                 talk.chat.lock().unwrap().begin(&v.fingerprint, who.as_deref().unwrap_or("Viewer"));
@@ -1448,6 +1469,13 @@ fn stream(
             }
         }
         let Some(v) = viewer.as_mut() else {
+            // Told to end a session while nobody's watching (between a drop
+            // and its reconnect): nobody comes straight back, and the next
+            // viewer isn't ended for it.
+            if crate::server::DISCONNECT.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                logln!("the server ended this session");
+                crate::joining::forget_all();
+            }
             *BELL.lock().unwrap() = None;
             boosted = None;
             // Nobody to hear it, or paste it.
@@ -1570,6 +1598,7 @@ fn stream(
         // the Sessions page): the viewer is let go like one who left.
         if crate::server::DISCONNECT.swap(false, std::sync::atomic::Ordering::SeqCst) {
             logln!("the server ended this session");
+            crate::joining::forget_all();
             // Told, so it doesn't connect again by itself and undo it.
             if let Some(old) = viewer.as_mut()
                 && let Some(id) = old.channel
@@ -1749,8 +1778,11 @@ fn stream(
                             }
                             v.game = on;
                         } else if let InputEvent::Leaving = ev {
-                            // Gone on purpose: its virtual display isn't kept
-                            // for it to come back to.
+                            // Gone on purpose: not let back in without its
+                            // door, and its virtual display isn't kept for it
+                            // to come back to.
+                            crate::joining::forget(&v.fingerprint);
+                            v.left = true;
                             if let Some(old) = cap.virtual_display.lock().unwrap().take() {
                                 logln!("the viewer disconnected");
                                 std::thread::spawn(move || drop(old));

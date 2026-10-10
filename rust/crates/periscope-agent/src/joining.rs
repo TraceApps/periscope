@@ -27,22 +27,71 @@ use crate::serve::Viewer;
 /// Known by its certificate, which nobody else can present.
 const BACK_WITHIN: Duration = Duration::from_secs(120);
 
-/// Devices let in lately, by fingerprint: when they were last watching.
-fn recent() -> &'static std::sync::Mutex<std::collections::HashMap<String, Instant>> {
-    static RECENT: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, Instant>>> =
+/// A device let in lately: when it was last watching, the way it came in
+/// ([grant_of]), what it was let do, and whether someone at the computer
+/// allowed it.
+#[derive(Clone)]
+struct Back {
+    at: Instant,
+    grant: String,
+    rights: u8,
+    asked: bool,
+}
+
+/// Devices let in lately, by fingerprint.
+fn recent() -> &'static std::sync::Mutex<std::collections::HashMap<String, Back>> {
+    static RECENT: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, Back>>> =
         std::sync::OnceLock::new();
     RECENT.get_or_init(Default::default)
 }
 
-/// [fingerprint] is watching now (the stream says so while it is).
-pub fn seen_now(fingerprint: &str) {
-    let mut map = recent().lock().unwrap();
-    map.retain(|_, at| at.elapsed() < BACK_WITHIN);
-    map.insert(fingerprint.to_owned(), Instant::now());
+/// The way a viewer came in: through the server (who, by which share or
+/// link, with what rights, asked or not), or straight to this computer.
+/// Coming back is only for the same way: the same browser opening another
+/// link (one that asks first, or gives more) goes through that link's door.
+pub fn grant_of(vouched: Option<&Vouched>) -> String {
+    match vouched {
+        Some(v) => format!("server\u{1f}{}\u{1f}{}\u{1f}{}", v.by, v.rights, v.ask),
+        None => "direct".to_owned(),
+    }
 }
 
-fn back_again(fingerprint: &str) -> bool {
-    recent().lock().unwrap().get(fingerprint).is_some_and(|at| at.elapsed() < BACK_WITHIN)
+/// [fingerprint] is watching now (the stream says so while it is), come in
+/// by [grant] with [rights], allowed at the computer or not ([asked]).
+pub fn seen_now(fingerprint: &str, grant: &str, rights: u8, asked: bool) {
+    let mut map = recent().lock().unwrap();
+    map.retain(|_, b| b.at.elapsed() < BACK_WITHIN);
+    map.insert(fingerprint.to_owned(), Back { at: Instant::now(), grant: grant.to_owned(), rights, asked });
+}
+
+/// [fingerprint] left on purpose (Disconnect, the tab closed) or was ended
+/// (the server's End Session): not let back in without its door.
+pub fn forget(fingerprint: &str) {
+    recent().lock().unwrap().remove(fingerprint);
+}
+
+/// The server ended the session (End Session): nobody comes straight back.
+pub fn forget_all() {
+    recent().lock().unwrap().clear();
+    accepted().lock().unwrap().clear();
+}
+
+/// A way straight in changed (the password, a paired device removed): the
+/// devices that came in that way go through the door again.
+pub fn forget_direct() {
+    recent().lock().unwrap().retain(|_, b| b.grant != "direct");
+}
+
+/// Let straight back in: the same device, back within moments by the same
+/// way, and allowed at the computer last time if it would be asked now.
+/// What it was let do, then (a viewer let in to watch only stays so).
+fn back_again(fingerprint: &str, grant: &str, would_ask: bool) -> Option<Back> {
+    recent()
+        .lock()
+        .unwrap()
+        .get(fingerprint)
+        .filter(|b| b.at.elapsed() < BACK_WITHIN && b.grant == grant && (b.asked || !would_ask))
+        .cloned()
 }
 
 /// What someone at the computer said to a connection.
@@ -69,10 +118,16 @@ fn accepted() -> &'static std::sync::Mutex<std::collections::HashMap<String, Ins
     ACCEPTED.get_or_init(Default::default)
 }
 
-fn accepted_now(who: &str) -> bool {
+/// Who "10 minutes" was said to: this device, come this way. Never only the
+/// name it goes by, which others can share or choose.
+fn accepted_key(fingerprint: &str, grant: &str) -> String {
+    format!("{fingerprint}\u{1e}{grant}")
+}
+
+fn accepted_now(key: &str) -> bool {
     let mut map = accepted().lock().unwrap();
     map.retain(|_, until| Instant::now() < *until);
-    map.contains_key(who)
+    map.contains_key(key)
 }
 
 /// Wrong passwords or codes a viewer may try before it's turned away.
@@ -177,6 +232,7 @@ impl Joining {
                 let mut v = Viewer::new(peer);
                 v.fingerprint = fingerprint.clone();
                 v.rights = vouched.as_ref().map_or(rights::ALL, |x| x.rights);
+                v.grant = grant_of(vouched.as_ref());
                 v
             },
             fingerprint,
@@ -316,6 +372,7 @@ impl Joining {
             match rx.try_recv() {
                 Ok(answer @ (Answer::Yes | Answer::ViewOnly | Answer::TenMinutes)) => {
                     let (_, Asked::Once(name) | Asked::Server(name)) = self.asked.take().unwrap();
+                    self.viewer.asked = true;
                     match answer {
                         Answer::ViewOnly => {
                             logln!("viewer let in to watch only: {name}");
@@ -323,7 +380,10 @@ impl Joining {
                         }
                         Answer::TenMinutes => {
                             logln!("viewer let in, and for ten minutes: {name}");
-                            accepted().lock().unwrap().insert(self.who(), Instant::now() + ACCEPTED_FOR);
+                            accepted()
+                                .lock()
+                                .unwrap()
+                                .insert(accepted_key(&self.fingerprint, &self.viewer.grant), Instant::now() + ACCEPTED_FOR);
                         }
                         _ => logln!("viewer let in this once: {name}"),
                     }
@@ -364,20 +424,24 @@ impl Joining {
                 if let Some(n) = label.split_once("?o=").and_then(|(_, n)| n.parse::<i32>().ok()) {
                     self.viewer.show = Some(u16::try_from(n).ok());
                 }
+                let mut access = Access::load();
                 // Back within moments of its session dropping (another
-                // network, say): in again, as it was.
-                if back_again(&self.fingerprint) {
+                // network, say), the same way it came: in again, as it was.
+                let would_ask = access.ask_every_time || self.vouched.as_ref().is_some_and(|v| v.ask);
+                if let Some(back) = back_again(&self.fingerprint, &self.viewer.grant, would_ask) {
                     logln!("viewer back: {}", self.who());
+                    self.viewer.rights &= back.rights;
+                    self.viewer.asked = back.asked;
                     self.say(&Hello::Ok);
                     return Some(Step::In);
                 }
                 // Told "10 minutes" a moment ago: in again without asking.
-                if self.vouched.is_some() && accepted_now(&self.who()) {
+                if self.vouched.is_some() && accepted_now(&accepted_key(&self.fingerprint, &self.viewer.grant)) {
                     logln!("viewer let in: {} (accepted for ten minutes)", self.who());
+                    self.viewer.asked = true;
                     self.say(&Hello::Ok);
                     return Some(Step::In);
                 }
-                let mut access = Access::load();
                 if let Some(v) = &self.vouched {
                     if v.ask || access.ask_every_time {
                         let by = v.by.clone();
@@ -521,7 +585,14 @@ impl Joining {
                     access.pair(&self.fingerprint, &name);
                     let _ = access.save();
                     logln!("viewer paired with the password: {name}");
-                } else {
+                }
+                // Ask Every Time: someone at the computer allows every
+                // connection, the password's too.
+                if access.ask_every_time {
+                    logln!("the password is right: asking at the computer");
+                    return self.ask_at_computer(Asked::Once(name), approvals);
+                }
+                if !remember {
                     logln!("viewer let in with the password");
                 }
                 self.say(&Hello::Ok);
@@ -533,6 +604,11 @@ impl Joining {
                     return self.wrong();
                 }
                 let _ = access.save();
+                if access.ask_every_time {
+                    logln!("the one-time code is right: asking at the computer");
+                    let name = self.name.clone().unwrap_or_else(|| "Someone".to_owned());
+                    return self.ask_at_computer(Asked::Once(name), approvals);
+                }
                 logln!("viewer let in with the one-time code");
                 self.say(&Hello::Ok);
                 Some(Step::In)
@@ -581,6 +657,80 @@ impl Joining {
         self.asked = Some((approvals.ask(title, body, Some(code)), asked));
         self.say(&Hello::Wait);
         None
+    }
+}
+
+#[cfg(test)]
+mod back_tests {
+    use super::*;
+
+    fn link(by: &str, ask: bool, rights: u8) -> String {
+        grant_of(Some(&Vouched { by: by.to_owned(), ask, rights }))
+    }
+
+    #[test]
+    fn back_the_same_way_is_let_in() {
+        let open = link("Guest (link 0d96)", false, rights::ALL);
+        seen_now("fp-same", &open, rights::ALL, false);
+        assert!(back_again("fp-same", &open, false).is_some());
+        assert!(back_again("fp-same", "direct", false).is_none());
+    }
+
+    #[test]
+    fn another_link_that_asks_first_is_asked() {
+        // The bypass: watching through an open link, then opening a link
+        // that asks first, in the same browser.
+        seen_now("fp-other", &link("Guest (link 0d96)", false, 0), 0, false);
+        let ask_first = link("Guest (link a12e)", true, rights::ALL);
+        assert!(back_again("fp-other", &ask_first, true).is_none());
+    }
+
+    #[test]
+    fn more_rights_or_asking_now_means_the_door_again() {
+        seen_now("fp-rights", &link("Priya", false, 0), 0, false);
+        assert!(back_again("fp-rights", &link("Priya", false, rights::ALL), false).is_none());
+        // Ask Every Time turned on since: not allowed at the computer last
+        // time, so it's asked now.
+        let same = link("Priya", false, 0);
+        assert!(back_again("fp-rights", &same, true).is_none());
+        assert!(back_again("fp-rights", &same, false).is_some());
+    }
+
+    #[test]
+    fn allowed_at_the_computer_comes_back_as_it_was() {
+        let ask_first = link("Guest (link a12e)", true, rights::ALL);
+        // Let in to watch only.
+        seen_now("fp-asked", &ask_first, 0, true);
+        let back = back_again("fp-asked", &ask_first, true).expect("back without asking again");
+        assert_eq!(back.rights, 0);
+    }
+
+    #[test]
+    fn ten_minutes_is_for_the_device_and_way_it_was_said_to() {
+        let link = link("Guest (link a12e)", true, rights::ALL);
+        accepted().lock().unwrap().insert(accepted_key("fp-ten", &link), Instant::now() + ACCEPTED_FOR);
+        assert!(accepted_now(&accepted_key("fp-ten", &link)));
+        // Another browser holding the same link, going by the same name.
+        assert!(!accepted_now(&accepted_key("fp-ten-other", &link)));
+        assert!(!accepted_now(&accepted_key("fp-ten", &grant_of(None))));
+    }
+
+    #[test]
+    fn changing_a_way_in_forgets_who_came_that_way() {
+        seen_now("fp-direct", "direct", rights::ALL, false);
+        let open = link("Alex", false, rights::ALL);
+        seen_now("fp-server", &open, rights::ALL, false);
+        forget_direct();
+        assert!(back_again("fp-direct", "direct", false).is_none());
+        assert!(back_again("fp-server", &open, false).is_some());
+    }
+
+    #[test]
+    fn leaving_on_purpose_is_forgotten() {
+        let open = link("Alex", false, rights::ALL);
+        seen_now("fp-left", &open, rights::ALL, false);
+        forget("fp-left");
+        assert!(back_again("fp-left", &open, false).is_none());
     }
 }
 

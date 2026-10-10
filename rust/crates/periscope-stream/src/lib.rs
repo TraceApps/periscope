@@ -424,7 +424,7 @@ fn session(
         post_offer(agent, &without_candidates(&offer))?
     };
     let mine = identity::sdp_fingerprint(&offer).context("this device's offer has no fingerprint")?;
-    let theirs = identity::sdp_fingerprint(&answer).context("the agent's answer has no fingerprint")?;
+    let theirs = identity::sdp_fingerprint(&answer).context("the agent's answer doesn't name one certificate")?;
     // Another computer answering where a known one was: nothing more
     // happens until the person says whether to go on.
     if let Some(pin) = config.certificate_pin.as_deref()
@@ -459,6 +459,10 @@ fn session(
     // Pairing by a typed code, under way (see crate::pairing).
     let mut exchange: Option<pairing::Exchange> = None;
     let answer = SdpAnswer::from_sdp_string(&answer).context("the agent's answer wasn't SDP")?;
+    // The computer the encryption will hold to is the one checked above.
+    if identity::answer_held_to(&answer).as_deref() != Some(theirs.as_str()) {
+        bail!("the agent's answer names one certificate and connects with another");
+    }
     peer.rtc.sdp_api().accept_answer(pending, answer)?;
 
     // Decoding runs on a thread of its own, so this loop keeps the socket

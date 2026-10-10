@@ -317,6 +317,7 @@ impl Settings {
             (tiny_http::Method::Post, "/api/unpair") => {
                 let before = access.devices.len();
                 access.devices.retain(|d| d.fingerprint != body.trim());
+                crate::joining::forget_direct();
                 before != access.devices.len()
             }
             _ => return Some(text(404, "Not found")),

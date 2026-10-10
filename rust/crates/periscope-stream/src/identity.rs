@@ -67,14 +67,62 @@ pub fn fingerprint_of(der: &[u8]) -> String {
     hex.join(":")
 }
 
-/// The SHA-256 fingerprint an offer or answer names.
+/// The SHA-256 fingerprint an offer or answer names, read strictly: every
+/// `a=fingerprint` line in it must be a well-formed SHA-256 one and all must
+/// name the same certificate, or there's none. Leniency here would let an
+/// offer name one certificate to this check (another device's, say, with a
+/// stray space the connection's own reader skips) and prove another to the
+/// encryption.
 pub fn sdp_fingerprint(sdp: &str) -> Option<String> {
-    sdp.lines().find_map(|l| {
-        let rest = l.trim().strip_prefix("a=fingerprint:")?;
+    let mut found: Option<String> = None;
+    for line in sdp.split('\n') {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        let Some(rest) = line.strip_prefix("a=fingerprint:") else {
+            // Anything else that mentions one (with spaces before it, say)
+            // isn't a line a reader should take or skip quietly.
+            if line.contains("fingerprint:") {
+                return None;
+            }
+            continue;
+        };
         let (hash, value) = rest.split_once(' ')?;
-        hash.eq_ignore_ascii_case("sha-256")
-            .then(|| value.trim().to_ascii_uppercase())
+        if !hash.eq_ignore_ascii_case("sha-256") || !well_formed(value) {
+            return None;
+        }
+        let value = value.to_ascii_uppercase();
+        match &found {
+            Some(seen) if *seen != value => return None,
+            _ => found = Some(value),
+        }
+    }
+    found
+}
+
+/// 32 hex pairs joined by colons, nothing more.
+fn well_formed(value: &str) -> bool {
+    let pairs: Vec<&str> = value.split(':').collect();
+    pairs.len() == 32 && pairs.iter().all(|p| p.len() == 2 && p.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// The fingerprint the connection's encryption will hold the other end to,
+/// as the connection's own reader takes it from the parsed offer or answer
+/// (the session's, else the first media section's): the one that matters,
+/// whatever the text seemed to say. None for anything but SHA-256.
+fn held_to(fp: Option<str0m::crypto::Fingerprint>) -> Option<String> {
+    let fp = fp?;
+    fp.hash_func.eq_ignore_ascii_case("sha-256").then(|| {
+        fp.bytes.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":")
     })
+}
+
+/// [held_to] for an offer.
+pub fn offer_held_to(offer: &str0m::change::SdpOffer) -> Option<String> {
+    held_to(offer.session.fingerprint().or_else(|| offer.media_lines.iter().find_map(|m| m.fingerprint())))
+}
+
+/// [held_to] for an answer.
+pub fn answer_held_to(answer: &str0m::change::SdpAnswer) -> Option<String> {
+    held_to(answer.session.fingerprint().or_else(|| answer.media_lines.iter().find_map(|m| m.fingerprint())))
 }
 
 /// This connection, as both ends know it: the ICE ufrags of the offer and
@@ -112,11 +160,70 @@ mod tests {
         assert!(Identity::from_text("something else").is_none());
     }
 
+    const A: &str = "ab:cd:01:23:45:67:89:ab:cd:ef:01:23:45:67:89:ab:cd:ef:01:23:45:67:89:ab:cd:ef:01:23:45:67:89:ab";
+    const B: &str = "11:22:33:44:55:66:77:88:99:00:aa:bb:cc:dd:ee:ff:11:22:33:44:55:66:77:88:99:00:aa:bb:cc:dd:ee:ff";
+
     #[test]
     fn the_fingerprint_is_read_from_sdp() {
-        let sdp = "v=0\r\na=fingerprint:sha-256 ab:cd:01\r\na=setup:actpass\r\n";
-        assert_eq!(sdp_fingerprint(sdp).as_deref(), Some("AB:CD:01"));
+        let sdp = format!("v=0\r\na=fingerprint:sha-256 {A}\r\na=setup:actpass\r\nm=application 9\r\na=fingerprint:sha-256 {A}\r\n");
+        assert_eq!(sdp_fingerprint(&sdp), Some(A.to_ascii_uppercase()));
         assert_eq!(sdp_fingerprint("v=0\r\n"), None);
+    }
+
+    #[test]
+    fn an_offer_naming_two_certificates_names_none() {
+        // The spoof: another device's fingerprint with a trailing space (the
+        // connection's reader skips it), and the sender's own after it.
+        let spoof = format!("v=0\r\nt=0 0\r\na=fingerprint:sha-256 {A} \r\nm=application 9\r\na=fingerprint:sha-256 {B}\r\n");
+        assert_eq!(sdp_fingerprint(&spoof), None);
+        let two = format!("v=0\r\na=fingerprint:sha-256 {A}\r\na=fingerprint:sha-256 {B}\r\n");
+        assert_eq!(sdp_fingerprint(&two), None);
+        let indented = format!("v=0\r\n a=fingerprint:sha-256 {A}\r\na=fingerprint:sha-256 {B}\r\n");
+        assert_eq!(sdp_fingerprint(&indented), None);
+        let other_hash = format!("v=0\r\na=fingerprint:sha-1 ab:cd\r\na=fingerprint:sha-256 {B}\r\n");
+        assert_eq!(sdp_fingerprint(&other_hash), None);
+        assert_eq!(sdp_fingerprint("v=0\r\na=fingerprint:sha-256 ab:cd:01\r\n"), None);
+    }
+
+    #[test]
+    fn a_real_offer_names_the_certificate_the_encryption_checks() {
+        use std::net::Ipv4Addr;
+        use std::time::Instant;
+        str0m::crypto::from_feature_flags().install_process_default();
+        let now = Instant::now();
+        let mut viewer = str0m::Rtc::new(now);
+        viewer.add_local_candidate(str0m::Candidate::host((Ipv4Addr::new(10, 0, 0, 2), 5000).into(), "udp").unwrap());
+        let mut api = viewer.sdp_api();
+        api.add_channel("input".into());
+        let (offer, _) = api.apply().unwrap();
+        let text = offer.to_sdp_string();
+        let named = sdp_fingerprint(&text).expect("a real offer reads");
+        let parsed = str0m::change::SdpOffer::from_sdp_string(&text).unwrap();
+        assert_eq!(offer_held_to(&parsed), Some(named));
+    }
+
+    #[test]
+    fn the_spoofed_offer_is_held_to_another_certificate_than_it_seems() {
+        // What the connection's reader makes of the spoof: the sender's own
+        // certificate, not the one the stray-space line names.
+        use std::net::Ipv4Addr;
+        use std::time::Instant;
+        str0m::crypto::from_feature_flags().install_process_default();
+        let mut viewer = str0m::Rtc::new(Instant::now());
+        viewer.add_local_candidate(str0m::Candidate::host((Ipv4Addr::new(10, 0, 0, 2), 5000).into(), "udp").unwrap());
+        let mut api = viewer.sdp_api();
+        api.add_channel("input".into());
+        let (offer, _) = api.apply().unwrap();
+        let mut spoof = String::new();
+        for line in offer.to_sdp_string().split_inclusive("\r\n") {
+            spoof.push_str(line);
+            if line.starts_with("t=") {
+                spoof.push_str(&format!("a=fingerprint:sha-256 {} \r\n", A.to_ascii_uppercase()));
+            }
+        }
+        let parsed = str0m::change::SdpOffer::from_sdp_string(&spoof).unwrap();
+        assert_ne!(offer_held_to(&parsed).as_deref(), Some(A.to_ascii_uppercase().as_str()));
+        assert_eq!(sdp_fingerprint(&spoof), None);
     }
 
     #[test]
