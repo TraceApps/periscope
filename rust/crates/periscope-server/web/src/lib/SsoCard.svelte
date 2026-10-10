@@ -96,8 +96,9 @@
   .sub { font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; }
   .icon { display: inline-flex; padding: 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; }
   .icon:hover { background: var(--high); color: var(--text); }
-  .row { display: flex; gap: 14px; align-items: flex-start; cursor: pointer; font-size: 14px; }
-  .row .toggle { margin-top: 2px; }
+  /* The switch on the right, as everywhere (the app's too). */
+  .row { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 14px; align-items: flex-start; cursor: pointer; font-size: 14px; }
+  .row .toggle { margin-top: 2px; flex: none; }
   .hint { display: block; font-size: 13px; color: var(--text-3); }
   .end { display: flex; justify-content: flex-end; }
   .none { margin: 0; }

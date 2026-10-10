@@ -7509,6 +7509,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manageBackups => 'Server Backups';
 
   @override
+  String get serverSectionGeneral => 'General';
+
+  @override
+  String get serverSectionGeneralBody =>
+      'Its name, version, people and computers';
+
+  @override
+  String get serverSectionSignIn => 'Sign-In';
+
+  @override
+  String get serverSectionSignInBody =>
+      'Password policy, single sign-on and password sign-in';
+
+  @override
+  String get serverSectionNotifications => 'Notifications';
+
+  @override
+  String get serverSectionNotificationsBody =>
+      'Email, and alerts when a computer goes offline';
+
+  @override
+  String get serverSectionFeatures => 'Features';
+
+  @override
+  String get serverSectionFeaturesBody =>
+      'Computer pictures, the web terminal and remote desktops';
+
+  @override
+  String get serverSectionConnection => 'Connection';
+
+  @override
+  String get serverSectionConnectionBody => 'Its address and relay';
+
+  @override
+  String get serverSectionDiagnostics => 'Diagnostics';
+
+  @override
+  String get serverSectionDiagnosticsBody =>
+      'The server log, and where it keeps its files';
+
+  @override
+  String get adminFolders => 'Where It Keeps Its Files';
+
+  @override
   String get manageBackupsBody =>
       'A copy of everything the server keeps, on a schedule or now';
 

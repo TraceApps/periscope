@@ -707,8 +707,7 @@ in words too ("Last active 51 min ago", "works until Friday at 7:34 PM").
 
 ## Server Log
 
-**Server > Diagnostics > Server Log** in the web console, and **Server > Server
-Log** in the app (admins): the latest lines the server
+**Server > Diagnostics > Server Log** in the web console and the app (admins): the latest lines the server
 wrote to its output (2,000 at most, and 256 KB at most, so it can be read whole),
 newest at the bottom, with a filter, **Wake Only**, **Copy**,
 **Download** (Save or Share in the app) and **Refresh**. It's kept in memory only,
@@ -807,12 +806,13 @@ phone, **You** lists the ones its four tabs leave out:
   Untag, Update Agent or Remove them together; for now under **Server** for
   admins and under **Account** for everyone else).
 - **Admins also:** **People** (invite, with an email if the server can send
-  one, make admin or member, reset a password, turn off someone's two-step,
-  remove), **Deploy** (agent builds, which computers are behind, update them,
-  deploy keys), **Activity** (the same entries and wording as the web page,
-  searchable and filtered) and **Server** (name, password policy,
-  email with a test, single sign-on providers, password sign-in on or off,
-  and the [Server Log](#server-log)).
+  one, and each person's page: make admin or member, reset a password, turn
+  off someone's two-step, remove), **Deploy** (agent builds, which computers
+  are behind, update them, deploy keys), **Activity** (the same entries and
+  wording as the web page, by day, searchable and filtered) and **Server**,
+  in the web console's sections: General, Sign-In, Notifications, Features,
+  Connection, Server Backups and Diagnostics (with the
+  [Server Log](#server-log) and where the server keeps its files).
 
 The app asks the server as you, so it can never do more than the web page
 would let you.

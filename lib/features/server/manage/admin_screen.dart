@@ -211,16 +211,40 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
   Widget build(BuildContext context) {
     final l = context.l10n;
     final a = data;
-    return Scaffold(
-      appBar: AppBar(
-        leading: placeBackButton(context),
-        title: Text(l.manageServerSettings),
+    final section = _section;
+    // A section open: Back goes to the list of sections, not out.
+    return PopScope(
+      canPop: section == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _section = null);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: section == null
+              ? placeBackButton(context)
+              : BackButton(onPressed: () => setState(() => _section = null)),
+          title: Text(
+            section == null ? l.manageServerSettings : _title(l, section),
+          ),
+        ),
+        body: a == null
+            ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
+            : AdaptivePage(children: _groups(l, a)),
       ),
-      body: a == null
-          ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
-          : AdaptivePage(children: _groups(l, a)),
     );
   }
+
+  /// The section open (the web console's tab), or null for the list.
+  String? _section;
+
+  static String _title(AppLocalizations l, String section) => switch (section) {
+    'general' => l.serverSectionGeneral,
+    'sign-in' => l.serverSectionSignIn,
+    'notifications' => l.serverSectionNotifications,
+    'features' => l.serverSectionFeatures,
+    'connection' => l.serverSectionConnection,
+    _ => l.serverSectionDiagnostics,
+  };
 
   List<Widget> _groups(AppLocalizations l, _Admin a) {
     final s = a.settings;
@@ -232,297 +256,377 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     ];
     final policy = s['password_policy'] as String? ?? 'standard';
     final loginLocked = a.sso['password_login_locked'] == true;
-    return <Widget>[
-      // Its backups, a page further in.
-      SettingsGroup(
-        children: <Widget>[
+    final section = _section;
+    if (section == null) {
+      // Its sections, as the web console's tabs, each a page further in.
+      Widget link(String key, IconData icon, String title, String summary) =>
           SettingsLink(
-            icon: PsIcons.cloudArrowUp,
-            title: l.manageBackups,
-            subtitle: l.manageBackupsBody,
-            onTap: () => unawaited(
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const BackupsScreen()),
+            icon: icon,
+            title: title,
+            subtitle: summary,
+            onTap: () => key == 'backups'
+                ? unawaited(
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const BackupsScreen(),
+                      ),
+                    ),
+                  )
+                : setState(() => _section = key),
+          );
+      return <Widget>[
+        SettingsGroup(
+          children: <Widget>[
+            link(
+              'general',
+              PsIcons.hardDrives,
+              l.serverSectionGeneral,
+              l.serverSectionGeneralBody,
+            ),
+            link(
+              'sign-in',
+              PsIcons.signIn,
+              l.serverSectionSignIn,
+              l.serverSectionSignInBody,
+            ),
+            link(
+              'notifications',
+              PsIcons.bellRinging,
+              l.serverSectionNotifications,
+              l.serverSectionNotificationsBody,
+            ),
+            link(
+              'features',
+              PsIcons.slidersHorizontal,
+              l.serverSectionFeatures,
+              l.serverSectionFeaturesBody,
+            ),
+            link(
+              'connection',
+              PsIcons.arrowsLeftRight,
+              l.serverSectionConnection,
+              l.serverSectionConnectionBody,
+            ),
+            link(
+              'backups',
+              PsIcons.cloudArrowUp,
+              l.manageBackups,
+              l.manageBackupsBody,
+            ),
+            link(
+              'diagnostics',
+              PsIcons.receipt,
+              l.serverSectionDiagnostics,
+              l.serverSectionDiagnosticsBody,
+            ),
+          ],
+        ),
+      ];
+    }
+    return switch (section) {
+      'general' => <Widget>[
+        SettingsGroup(
+          children: <Widget>[
+            SettingsLink(
+              icon: PsIcons.hardDrives,
+              title: l.adminServerName,
+              value: (s['name'] as String?) ?? 'Periscope',
+              onTap: () => unawaited(_rename()),
+            ),
+          ],
+        ),
+        SettingsGroup(
+          title: l.adminAbout,
+          children: <Widget>[
+            SettingsRow(
+              icon: PsIcons.hash,
+              title: l.adminAboutVersion,
+              subtitle: '${s['version']}',
+            ),
+            SettingsRow(
+              icon: PsIcons.users,
+              title: l.adminAboutPeople,
+              subtitle: '${s['people']}',
+            ),
+            SettingsRow(
+              icon: PsIcons.monitor,
+              title: l.adminAboutComputers,
+              subtitle: '${s['devices']}',
+            ),
+          ],
+        ),
+      ],
+      'sign-in' => <Widget>[
+        SettingsGroup(
+          children: <Widget>[
+            SettingsRow(
+              icon: PsIcons.shield,
+              title: l.adminPolicy,
+              // What the chosen one asks for, as the web console says it.
+              subtitle: policy == 'strong'
+                  ? l.adminPolicyStrongBody
+                  : l.adminPolicyStandardBody,
+              below: SegmentedButton<String>(
+                segments: <ButtonSegment<String>>[
+                  ButtonSegment<String>(
+                    value: 'standard',
+                    label: Text(l.adminPolicyStandard),
+                  ),
+                  ButtonSegment<String>(
+                    value: 'strong',
+                    label: Text(l.adminPolicyStrong),
+                  ),
+                ],
+                selected: <String>{policy},
+                onSelectionChanged: (v) =>
+                    unawaited(_put({'password_policy': v.first})),
               ),
             ),
-          ),
-        ],
-      ),
-      SettingsGroup(
-        children: <Widget>[
-          SettingsLink(
-            icon: PsIcons.hardDrives,
-            title: l.adminServerName,
-            value: (s['name'] as String?) ?? 'Periscope',
-            onTap: () => unawaited(_rename()),
-          ),
-          SettingsRow(
-            icon: PsIcons.shield,
-            title: l.adminPolicy,
-            // What the chosen one asks for, as the web console says it.
-            subtitle: policy == 'strong'
-                ? l.adminPolicyStrongBody
-                : l.adminPolicyStandardBody,
-            below: SegmentedButton<String>(
-              segments: <ButtonSegment<String>>[
-                ButtonSegment<String>(
-                  value: 'standard',
-                  label: Text(l.adminPolicyStandard),
-                ),
-                ButtonSegment<String>(
-                  value: 'strong',
-                  label: Text(l.adminPolicyStrong),
-                ),
-              ],
-              selected: <String>{policy},
-              onSelectionChanged: (v) =>
-                  unawaited(_put({'password_policy': v.first})),
-            ),
-          ),
-          SettingsSwitch(
-            icon: PsIcons.terminalWindow,
-            title: l.adminWebTerminal,
-            subtitle: s['web_terminal_locked'] == true
-                ? '${l.adminWebTerminalBody} ${l.adminWebTerminalLocked}'
-                : l.adminWebTerminalBody,
-            value: s['web_terminal'] == true,
-            onChanged: s['web_terminal_locked'] == true
-                ? null
-                : (v) => unawaited(_put({'web_terminal': v})),
-          ),
-          SettingsSwitch(
-            icon: PsIcons.image,
-            title: l.adminPictures,
-            subtitle: l.adminPicturesBody,
-            value: s['computer_pictures'] != false,
-            onChanged: (v) => unawaited(_put({'computer_pictures': v})),
-          ),
-        ],
-      ),
-      SettingsGroup(
-        title: l.adminEmail,
-        footer: email['locked'] == true ? l.adminEmailLocked : l.adminEmailBody,
-        children: <Widget>[
-          SettingsLink(
-            icon: PsIcons.envelopeSimple,
-            title: l.adminEmail,
-            subtitle: email['enabled'] == true
-                ? l.adminEmailOn('${email['from']}')
-                : l.adminEmailOff,
-            onTap: () => unawaited(_editEmail()),
-          ),
-        ],
-      ),
-      SettingsGroup(
-        title: l.adminAlerts,
-        footer: a.alerts['locked'] == true
-            ? l.adminAlertsLocked
-            : l.adminAlertsBody,
-        children: <Widget>[
-          SettingsLink(
-            icon: PsIcons.bellRinging,
-            title: _hookLabel(l, a.alerts['format']),
-            value: a.alerts['webhook_set'] == true
-                ? '${a.alerts['webhook_hint']}'
-                : l.adminAlertsWebhookNone,
-            onTap: a.alerts['locked'] == true
-                ? () {}
-                : () => unawaited(_alertWebhook(a.alerts['format'])),
-          ),
-          SettingsRow(
-            icon: PsIcons.slidersHorizontal,
-            title: l.adminAlertsFormat,
-            below: Wrap(
-              spacing: Tk.s2,
-              children: <Widget>[
-                for (final (value, label) in const <(String, String)>[
-                  ('ntfy', 'ntfy'),
-                  ('gotify', 'Gotify'),
-                  ('apprise', 'Apprise'),
-                  ('discord', 'Discord'),
-                  ('slack', 'Slack'),
-                  ('generic', 'JSON'),
-                ])
-                  ChoiceChip(
-                    label: Text(label),
-                    selected: (a.alerts['format'] ?? 'generic') == value,
-                    onSelected: a.alerts['locked'] == true
-                        ? null
-                        : (_) => unawaited(_saveAlerts({'format': value})),
-                  ),
-              ],
-            ),
-          ),
-          if (const <String>['ntfy', 'apprise'].contains(a.alerts['format']))
+          ],
+        ),
+        SettingsGroup(
+          title: l.adminSso,
+          footer: l.adminSsoBody(a.sso['redirect_url'] as String? ?? ''),
+          children: <Widget>[
+            if (providers.isEmpty)
+              SettingsRow(icon: PsIcons.signIn, title: l.adminSsoNone),
+            for (final p in providers)
+              SettingsRow(
+                icon: PsIcons.signIn,
+                leading: providerLogo(p['logo']),
+                title: '${p['name']}',
+                subtitle: p['locked'] == true
+                    ? '${p['issuer']} · ${l.adminSsoLocked}'
+                    : '${p['issuer']}',
+                onTap: p['locked'] == true
+                    ? null
+                    : () => unawaited(_editProvider(p)),
+                trailing: p['locked'] == true
+                    ? null
+                    : IconButton(
+                        tooltip: l.manageRemove,
+                        icon: const Icon(PsIcons.trash, size: 20),
+                        onPressed: () => unawaited(_removeProvider(p)),
+                      ),
+              ),
             SettingsLink(
-              icon: PsIcons.hash,
-              title: a.alerts['format'] == 'ntfy'
-                  ? l.adminAlertsTopic
-                  : l.adminAlertsTag,
-              value: '${a.alerts['topic'] ?? ''}',
-              onTap: a.alerts['locked'] == true
-                  ? () {}
-                  : () => unawaited(_alertTopic(a.alerts['format'] == 'ntfy')),
+              icon: PsIcons.plus,
+              title: l.adminSsoAdd,
+              onTap: () => unawaited(_editProvider()),
             ),
-          if (const <String>['ntfy', 'gotify'].contains(a.alerts['format']))
+            if (providers.isNotEmpty)
+              SettingsRow(
+                icon: PsIcons.password,
+                title: l.adminPasswordLogin,
+                subtitle: loginLocked
+                    ? l.adminPasswordLoginLocked
+                    : l.adminPasswordLoginBody,
+                trailing: Switch(
+                  value: a.sso['password_login'] != false,
+                  onChanged: loginLocked
+                      ? null
+                      : (v) => unawaited(_passwordLogin(v)),
+                ),
+              ),
+          ],
+        ),
+      ],
+      'notifications' => <Widget>[
+        SettingsGroup(
+          title: l.adminEmail,
+          footer: email['locked'] == true
+              ? l.adminEmailLocked
+              : l.adminEmailBody,
+          children: <Widget>[
             SettingsLink(
-              icon: PsIcons.key,
-              title: a.alerts['format'] == 'gotify'
-                  ? l.adminAlertsAppToken
-                  : l.adminAlertsAccessToken,
-              value: a.alerts['token_set'] == true
-                  ? '\u2022\u2022\u2022\u2022\u2022\u2022'
+              icon: PsIcons.envelopeSimple,
+              title: l.adminEmail,
+              subtitle: email['enabled'] == true
+                  ? l.adminEmailOn('${email['from']}')
+                  : l.adminEmailOff,
+              onTap: () => unawaited(_editEmail()),
+            ),
+          ],
+        ),
+        SettingsGroup(
+          title: l.adminAlerts,
+          footer: a.alerts['locked'] == true
+              ? l.adminAlertsLocked
+              : l.adminAlertsBody,
+          children: <Widget>[
+            SettingsLink(
+              icon: PsIcons.bellRinging,
+              title: _hookLabel(l, a.alerts['format']),
+              value: a.alerts['webhook_set'] == true
+                  ? '${a.alerts['webhook_hint']}'
                   : l.adminAlertsWebhookNone,
               onTap: a.alerts['locked'] == true
                   ? () {}
-                  : () => unawaited(_alertToken()),
+                  : () => unawaited(_alertWebhook(a.alerts['format'])),
             ),
-          SettingsRow(
-            icon: PsIcons.envelopeSimple,
-            title: l.adminAlertsEmail,
-            subtitle: a.alerts['email_possible'] == true
-                ? null
-                : l.adminAlertsEmailNeeds,
-            trailing: Switch(
-              value: a.alerts['email'] == true,
-              onChanged:
-                  a.alerts['locked'] == true ||
-                      a.alerts['email_possible'] != true
-                  ? null
-                  : (v) => unawaited(_saveAlerts({'email': v})),
-            ),
-          ),
-          SettingsLink(
-            icon: PsIcons.timer,
-            title: l.adminAlertsGrace,
-            value: '${a.alerts['grace_minutes']}',
-            onTap: a.alerts['locked'] == true
-                ? () {}
-                : () => unawaited(_alertGrace()),
-          ),
-          SettingsLink(
-            icon: PsIcons.paperPlaneRight,
-            title: l.adminAlertsTest,
-            onTap: () => unawaited(_alertTest()),
-          ),
-        ],
-      ),
-      SettingsGroup(
-        title: l.adminSso,
-        footer: l.adminSsoBody(a.sso['redirect_url'] as String? ?? ''),
-        children: <Widget>[
-          if (providers.isEmpty)
-            SettingsRow(icon: PsIcons.signIn, title: l.adminSsoNone),
-          for (final p in providers)
             SettingsRow(
-              icon: PsIcons.signIn,
-              leading: providerLogo(p['logo']),
-              title: '${p['name']}',
-              subtitle: p['locked'] == true
-                  ? '${p['issuer']} · ${l.adminSsoLocked}'
-                  : '${p['issuer']}',
-              onTap: p['locked'] == true
+              icon: PsIcons.slidersHorizontal,
+              title: l.adminAlertsFormat,
+              below: Wrap(
+                spacing: Tk.s2,
+                children: <Widget>[
+                  for (final (value, label) in const <(String, String)>[
+                    ('ntfy', 'ntfy'),
+                    ('gotify', 'Gotify'),
+                    ('apprise', 'Apprise'),
+                    ('discord', 'Discord'),
+                    ('slack', 'Slack'),
+                    ('generic', 'JSON'),
+                  ])
+                    ChoiceChip(
+                      label: Text(label),
+                      selected: (a.alerts['format'] ?? 'generic') == value,
+                      onSelected: a.alerts['locked'] == true
+                          ? null
+                          : (_) => unawaited(_saveAlerts({'format': value})),
+                    ),
+                ],
+              ),
+            ),
+            if (const <String>['ntfy', 'apprise'].contains(a.alerts['format']))
+              SettingsLink(
+                icon: PsIcons.hash,
+                title: a.alerts['format'] == 'ntfy'
+                    ? l.adminAlertsTopic
+                    : l.adminAlertsTag,
+                value: '${a.alerts['topic'] ?? ''}',
+                onTap: a.alerts['locked'] == true
+                    ? () {}
+                    : () =>
+                          unawaited(_alertTopic(a.alerts['format'] == 'ntfy')),
+              ),
+            if (const <String>['ntfy', 'gotify'].contains(a.alerts['format']))
+              SettingsLink(
+                icon: PsIcons.key,
+                title: a.alerts['format'] == 'gotify'
+                    ? l.adminAlertsAppToken
+                    : l.adminAlertsAccessToken,
+                value: a.alerts['token_set'] == true
+                    ? '\u2022\u2022\u2022\u2022\u2022\u2022'
+                    : l.adminAlertsWebhookNone,
+                onTap: a.alerts['locked'] == true
+                    ? () {}
+                    : () => unawaited(_alertToken()),
+              ),
+            SettingsRow(
+              icon: PsIcons.envelopeSimple,
+              title: l.adminAlertsEmail,
+              subtitle: a.alerts['email_possible'] == true
                   ? null
-                  : () => unawaited(_editProvider(p)),
-              trailing: p['locked'] == true
+                  : l.adminAlertsEmailNeeds,
+              trailing: Switch(
+                value: a.alerts['email'] == true,
+                onChanged:
+                    a.alerts['locked'] == true ||
+                        a.alerts['email_possible'] != true
+                    ? null
+                    : (v) => unawaited(_saveAlerts({'email': v})),
+              ),
+            ),
+            SettingsLink(
+              icon: PsIcons.timer,
+              title: l.adminAlertsGrace,
+              value: '${a.alerts['grace_minutes']}',
+              onTap: a.alerts['locked'] == true
+                  ? () {}
+                  : () => unawaited(_alertGrace()),
+            ),
+            SettingsLink(
+              icon: PsIcons.paperPlaneRight,
+              title: l.adminAlertsTest,
+              onTap: () => unawaited(_alertTest()),
+            ),
+          ],
+        ),
+      ],
+      'features' => <Widget>[
+        SettingsGroup(
+          children: <Widget>[
+            SettingsSwitch(
+              icon: PsIcons.terminalWindow,
+              title: l.adminWebTerminal,
+              subtitle: s['web_terminal_locked'] == true
+                  ? '${l.adminWebTerminalBody} ${l.adminWebTerminalLocked}'
+                  : l.adminWebTerminalBody,
+              value: s['web_terminal'] == true,
+              onChanged: s['web_terminal_locked'] == true
                   ? null
-                  : IconButton(
-                      tooltip: l.manageRemove,
-                      icon: const Icon(PsIcons.trash, size: 20),
-                      onPressed: () => unawaited(_removeProvider(p)),
+                  : (v) => unawaited(_put({'web_terminal': v})),
+            ),
+            SettingsSwitch(
+              icon: PsIcons.image,
+              title: l.adminPictures,
+              subtitle: l.adminPicturesBody,
+              value: s['computer_pictures'] != false,
+              onChanged: (v) => unawaited(_put({'computer_pictures': v})),
+            ),
+          ],
+        ),
+      ],
+      'connection' => <Widget>[
+        SettingsGroup(
+          children: <Widget>[
+            SettingsRow(
+              icon: PsIcons.link,
+              title: l.adminAboutAddress,
+              subtitle: '${s['address']}',
+            ),
+            SettingsRow(
+              icon: PsIcons.arrowsLeftRight,
+              title: l.adminAboutRelay,
+              subtitle: relay == null
+                  ? l.adminAboutRelayOff
+                  : relay['address'] == null
+                  ? l.adminAboutRelayOnly((relay['port'] as num).toInt())
+                  : l.adminAboutRelayAt(
+                      '${relay['address']}',
+                      (relay['port'] as num).toInt(),
                     ),
             ),
-          SettingsLink(
-            icon: PsIcons.plus,
-            title: l.adminSsoAdd,
-            onTap: () => unawaited(_editProvider()),
-          ),
-          if (providers.isNotEmpty)
-            SettingsRow(
-              icon: PsIcons.password,
-              title: l.adminPasswordLogin,
-              subtitle: loginLocked
-                  ? l.adminPasswordLoginLocked
-                  : l.adminPasswordLoginBody,
-              trailing: Switch(
-                value: a.sso['password_login'] != false,
-                onChanged: loginLocked
-                    ? null
-                    : (v) => unawaited(_passwordLogin(v)),
-              ),
-            ),
-        ],
-      ),
-      SettingsGroup(
-        title: l.adminAbout,
-        children: <Widget>[
-          SettingsRow(
-            icon: PsIcons.hash,
-            title: l.adminAboutVersion,
-            subtitle: '${s['version']}',
-          ),
-          SettingsRow(
-            icon: PsIcons.link,
-            title: l.adminAboutAddress,
-            subtitle: '${s['address']}',
-          ),
-          SettingsRow(
-            icon: PsIcons.arrowsLeftRight,
-            title: l.adminAboutRelay,
-            subtitle: relay == null
-                ? l.adminAboutRelayOff
-                : relay['address'] == null
-                ? l.adminAboutRelayOnly((relay['port'] as num).toInt())
-                : l.adminAboutRelayAt(
-                    '${relay['address']}',
-                    (relay['port'] as num).toInt(),
+          ],
+        ),
+      ],
+      _ => <Widget>[
+        // Diagnostics: the log, and where the server keeps its files (for
+        // the person at its shell).
+        SettingsGroup(
+          children: <Widget>[
+            SettingsLink(
+              icon: PsIcons.receipt,
+              title: l.adminServerLog,
+              subtitle: l.adminServerLogBody,
+              onTap: () => unawaited(
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ServerLogScreen(),
                   ),
-          ),
-          SettingsRow(
-            icon: PsIcons.users,
-            title: l.adminAboutPeople,
-            subtitle: '${s['people']}',
-          ),
-          SettingsRow(
-            icon: PsIcons.monitor,
-            title: l.adminAboutComputers,
-            subtitle: '${s['devices']}',
-          ),
-          if (s['data'] case final Map data)
-            SettingsRow(
-              icon: PsIcons.database,
-              title: l.adminAboutData,
-              subtitle: l.adminAboutDataValue(
-                '${data['folder']}',
-                _size((data['size'] as num?)?.toInt() ?? 0),
-              ),
-            ),
-          if (s['agents_folder'] is String)
-            SettingsRow(
-              icon: PsIcons.folder,
-              title: l.adminAboutBuilds,
-              subtitle: '${s['agents_folder']}',
-            ),
-        ],
-      ),
-      SettingsGroup(
-        title: l.adminDiagnostics,
-        children: <Widget>[
-          SettingsLink(
-            icon: PsIcons.receipt,
-            title: l.adminServerLog,
-            subtitle: l.adminServerLogBody,
-            onTap: () => unawaited(
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const ServerLogScreen(),
                 ),
               ),
             ),
-          ),
-        ],
-      ),
-    ];
+            if (s['data'] case final Map data)
+              SettingsRow(
+                icon: PsIcons.database,
+                title: l.adminAboutData,
+                subtitle: l.adminAboutDataValue(
+                  '${data['folder']}',
+                  _size((data['size'] as num?)?.toInt() ?? 0),
+                ),
+              ),
+            if (s['agents_folder'] is String)
+              SettingsRow(
+                icon: PsIcons.folder,
+                title: l.adminAboutBuilds,
+                subtitle: '${s['agents_folder']}',
+              ),
+          ],
+        ),
+      ],
+    };
   }
 }
 

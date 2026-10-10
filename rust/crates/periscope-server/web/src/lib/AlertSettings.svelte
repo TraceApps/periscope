@@ -165,8 +165,9 @@
   .field.narrow { max-width: 260px; }
   .held { display: flex; gap: 8px; }
   .held input { flex: 1; min-width: 0; }
-  .row { display: flex; gap: 14px; align-items: flex-start; cursor: pointer; font-size: 14px; }
-  .row .toggle { margin-top: 2px; }
+  /* The switch on the right, as everywhere (the app's too). */
+  .row { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 14px; align-items: flex-start; cursor: pointer; font-size: 14px; }
+  .row .toggle { margin-top: 2px; flex: none; }
   .hint { display: block; font-size: 13px; font-weight: 400; color: var(--text-3); }
   .lock { margin: 0; padding: 10px 14px; border-radius: var(--r-md); background: var(--raised); color: var(--text-2); font-size: 14px; }
   .end { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; }

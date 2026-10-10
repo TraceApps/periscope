@@ -35,13 +35,13 @@
   // The page is a few short tabs rather than one long stack; the choice is
   // in the address, so a link or a reload comes back to it.
   const tabs = [
-    { key: 'general', label: 'General' },
-    { key: 'sign-in', label: 'Sign-In' },
-    { key: 'notifications', label: 'Notifications' },
-    { key: 'features', label: 'Features' },
-    { key: 'connection', label: 'Connection' },
+    { key: 'general', label: t('serverSectionGeneral') },
+    { key: 'sign-in', label: t('serverSectionSignIn') },
+    { key: 'notifications', label: t('serverSectionNotifications') },
+    { key: 'features', label: t('serverSectionFeatures') },
+    { key: 'connection', label: t('serverSectionConnection') },
     { key: 'backups', label: t('manageBackups') },
-    { key: 'diagnostics', label: 'Diagnostics' },
+    { key: 'diagnostics', label: t('serverSectionDiagnostics') },
   ];
   const fromHash = () => tabs.find((t) => `#${t.key}` === location.hash)?.key ?? 'general';
   let tab = $state(fromHash());
@@ -168,8 +168,6 @@
         <dt>Version</dt><dd>{info.version}</dd>
         <dt>People</dt><dd>{info.people}</dd>
         <dt>Computers</dt><dd>{info.devices}</dd>
-        <dt>Data</dt><dd><span class="mono">{info.data.folder}</span><span class="hint">{mb(info.data.size)}</span></dd>
-        <dt>Agent Builds</dt><dd><span class="mono">{info.agents_folder}</span></dd>
       </dl>
     </section>
     {:else if tab === 'sign-in'}
@@ -207,6 +205,14 @@
     {:else if tab === 'backups'}
     <BackupSettings />
     {:else if tab === 'diagnostics'}
+    <!-- Where the server keeps its files, for the person at its shell. -->
+    <section class="card" aria-labelledby="files-where">
+      <h2 id="files-where">{t('adminFolders')}</h2>
+      <dl>
+        <dt>{t('adminAboutData')}</dt><dd><span class="mono">{info.data.folder}</span><span class="hint">{mb(info.data.size)}</span></dd>
+        <dt>{t('adminAboutBuilds')}</dt><dd><span class="mono">{info.agents_folder}</span></dd>
+      </dl>
+    </section>
     <ServerLog />
     {:else if tab === 'connection'}
     <section class="card" aria-labelledby="connections">
@@ -264,7 +270,8 @@
   .warn { font-size: 13px; color: var(--accent); }
   fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
   legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
-  .switch { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+  /* The switch on the right, as everywhere (the app's too). */
+  .switch { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 12px; align-items: flex-start; cursor: pointer; }
   .switch + .switch { margin-top: 18px; }
   .switch .toggle { margin-top: 3px; flex: none; }
   .switch > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }

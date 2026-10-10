@@ -1141,10 +1141,33 @@ void main() {
     tester,
   ) async {
     final fake = await open(tester, const ServerAdminScreen());
+    // Its sections, as the web console's tabs, each a page further in.
+    for (final name in <String>[
+      'General',
+      'Sign-In',
+      'Notifications',
+      'Features',
+      'Connection',
+      'Server Backups',
+      'Diagnostics',
+    ]) {
+      expect(find.text(name), findsOneWidget);
+    }
+    Future<void> section(String name) async {
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> back() async {
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+    }
+
+    await section('General');
     expect(find.text('Periscope'), findsOneWidget);
+    await back();
+    await section('Sign-In');
     expect(find.text('Dex'), findsOneWidget);
-    expect(find.textContaining('noreply@example.com'), findsOneWidget);
-    expect(find.text('…ab12cd'), findsOneWidget);
     await tester.tap(find.text('Strong'));
     await settle(tester);
     expect(fake.changes.last, (
@@ -1152,10 +1175,14 @@ void main() {
       '/api/settings',
       '{"password_policy":"strong"}',
     ));
+    await back();
+    await section('Notifications');
+    expect(find.textContaining('noreply@example.com'), findsOneWidget);
+    expect(find.text('…ab12cd'), findsOneWidget);
+    await back();
     // The web terminal is switched on here as on the web console.
-    final terminal = find.text('Web Terminal and Remote Desktops');
-    await tester.scrollUntilVisible(terminal, 200);
-    await tester.tap(terminal);
+    await section('Features');
+    await tester.tap(find.text('Web Terminal and Remote Desktops'));
     await settle(tester);
     expect(fake.changes.last, (
       'PUT',

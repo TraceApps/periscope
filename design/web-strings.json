@@ -237,5 +237,14 @@
   "manageRemove",
   "manageTurnOff",
   "manageDone",
-  "computerNotKnown"
+  "computerNotKnown",
+  "serverSectionGeneral",
+  "serverSectionSignIn",
+  "serverSectionNotifications",
+  "serverSectionFeatures",
+  "serverSectionConnection",
+  "serverSectionDiagnostics",
+  "adminFolders",
+  "adminAboutData",
+  "adminAboutBuilds"
 ]

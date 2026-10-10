@@ -12363,6 +12363,84 @@ abstract class AppLocalizations {
   /// **'Server Backups'**
   String get manageBackups;
 
+  /// No description provided for @serverSectionGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get serverSectionGeneral;
+
+  /// No description provided for @serverSectionGeneralBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its name, version, people and computers'**
+  String get serverSectionGeneralBody;
+
+  /// No description provided for @serverSectionSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-In'**
+  String get serverSectionSignIn;
+
+  /// No description provided for @serverSectionSignInBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Password policy, single sign-on and password sign-in'**
+  String get serverSectionSignInBody;
+
+  /// No description provided for @serverSectionNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get serverSectionNotifications;
+
+  /// No description provided for @serverSectionNotificationsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Email, and alerts when a computer goes offline'**
+  String get serverSectionNotificationsBody;
+
+  /// No description provided for @serverSectionFeatures.
+  ///
+  /// In en, this message translates to:
+  /// **'Features'**
+  String get serverSectionFeatures;
+
+  /// No description provided for @serverSectionFeaturesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer pictures, the web terminal and remote desktops'**
+  String get serverSectionFeaturesBody;
+
+  /// No description provided for @serverSectionConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get serverSectionConnection;
+
+  /// No description provided for @serverSectionConnectionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its address and relay'**
+  String get serverSectionConnectionBody;
+
+  /// No description provided for @serverSectionDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics'**
+  String get serverSectionDiagnostics;
+
+  /// No description provided for @serverSectionDiagnosticsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The server log, and where it keeps its files'**
+  String get serverSectionDiagnosticsBody;
+
+  /// No description provided for @adminFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Where It Keeps Its Files'**
+  String get adminFolders;
+
   /// No description provided for @manageBackupsBody.
   ///
   /// In en, this message translates to:
