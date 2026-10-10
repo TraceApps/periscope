@@ -278,7 +278,10 @@ String whenText(BuildContext context, int? unix) {
 /// now", "51 min ago", "Yesterday", as the web console's ago().
 String agoText(BuildContext context, int? unix) {
   if (unix == null || unix == 0) return context.l10n.manageNever;
-  return timeAgo(DateTime.fromMillisecondsSinceEpoch(unix * 1000), context.l10n);
+  return timeAgo(
+    DateTime.fromMillisecondsSinceEpoch(unix * 1000),
+    context.l10n,
+  );
 }
 
 /// Until when something works: "until 7:44 PM", "until tomorrow at 7:44 PM",
@@ -305,9 +308,9 @@ String untilText(BuildContext context, int unix) {
 }
 
 /// The time of day of a moment the server reported, "8:22 PM".
-String clockText(BuildContext context, int unix) => DateFormat.jm(
-  Localizations.localeOf(context).toString(),
-).format(DateTime.fromMillisecondsSinceEpoch(unix * 1000));
+String clockText(BuildContext context, int unix) =>
+    DateFormat.jm(Localizations.localeOf(context).toString())
+        .format(DateTime.fromMillisecondsSinceEpoch(unix * 1000));
 
 /// A list's state while it loads: a spinner, or the reason it didn't with a
 /// way to try again.
@@ -371,7 +374,15 @@ mixin ServerLoader<T extends StatefulWidget, V> on State<T> {
         });
       }
     } on ServerException catch (e) {
-      if (mounted) setState(() => loadError = e.message);
+      if (!mounted) return;
+      // A page this server doesn't have yet (an older server): said so,
+      // with what to do, rather than "Not found".
+      final older = e.status == 404
+          ? context.l10n.manageNeedsNewerServer(
+              AppScope.of(context).server?.title ?? '',
+            )
+          : null;
+      setState(() => loadError = older ?? e.message);
     }
   }
 

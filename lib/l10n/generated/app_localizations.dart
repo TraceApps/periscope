@@ -562,6 +562,12 @@ abstract class AppLocalizations {
   /// **'Appearance'**
   String get settingsAppearance;
 
+  /// No description provided for @settingsAppearanceFollows.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme, accent and motion follow your account (the web console\'s too); text size and spacing are for this device.'**
+  String get settingsAppearanceFollows;
+
   /// No description provided for @settingsConnections.
   ///
   /// In en, this message translates to:
@@ -652,11 +658,17 @@ abstract class AppLocalizations {
   /// **'Version {version}'**
   String settingsVersion(String version);
 
-  /// No description provided for @settingsEngineUnavailable.
+  /// No description provided for @settingsEngineFailed.
   ///
   /// In en, this message translates to:
-  /// **'Unavailable: {error}'**
-  String settingsEngineUnavailable(String error);
+  /// **'Periscope\'s connection engine didn\'t load, so remote desktops and terminals can\'t open. Copy the details into a report.'**
+  String get settingsEngineFailed;
+
+  /// No description provided for @settingsEngineCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Details'**
+  String get settingsEngineCopy;
 
   /// No description provided for @trustedForgetTitle.
   ///
@@ -7491,6 +7503,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Never'**
   String get manageNever;
+
+  /// No description provided for @manageNeedsNewerServer.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} doesn\'t have this yet: it needs a newer Periscope Server. Update the server, then Try Again.'**
+  String manageNeedsNewerServer(String server);
 
   /// No description provided for @manageAdminsOnly.
   ///

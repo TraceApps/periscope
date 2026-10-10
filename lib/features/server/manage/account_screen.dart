@@ -349,7 +349,9 @@ class _AccountScreenState extends State<AccountScreen>
                 leading: providerLogo(link['logo']),
                 title: link['name'] as String,
                 subtitle: link['email'] as String?,
-                trailing: TextButton(
+                // Taking one away: a plain button (it asks first), not a
+                // link in the accent.
+                trailing: OutlinedButton(
                   onPressed: () => unawaited(_removeSignIn(link)),
                   child: Text(l.manageRemove),
                 ),

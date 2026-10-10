@@ -195,14 +195,15 @@ class _DeployScreenState extends State<DeployScreen>
         else
           l.deployKeyNoEnd,
       ].join(' · '),
-      trailing: revoked
+      // What can be done with it, in words rather than two bare icons.
+      below: revoked
           ? null
-          : Row(
-              mainAxisSize: MainAxisSize.min,
+          : Wrap(
+              spacing: Tk.s2,
               children: <Widget>[
-                IconButton(
-                  tooltip: l.deployKeyShowCommand,
-                  icon: const Icon(PsIcons.terminalWindow, size: 20),
+                TextButton.icon(
+                  icon: const Icon(PsIcons.terminalWindow, size: 18),
+                  label: Text(l.deployKeyShowCommand),
                   onPressed: () => unawaited(
                     showDialog<void>(
                       context: context,
@@ -224,9 +225,9 @@ class _DeployScreenState extends State<DeployScreen>
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: l.deployKeyRevoke,
-                  icon: const Icon(PsIcons.prohibit, size: 20),
+                TextButton.icon(
+                  icon: const Icon(PsIcons.prohibit, size: 18),
+                  label: Text(l.deployKeyRevoke),
                   onPressed: () => unawaited(_revoke(k)),
                 ),
               ],

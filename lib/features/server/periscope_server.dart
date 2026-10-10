@@ -234,8 +234,16 @@ class SignInOptions {
 
 /// Something the server said no to, in words for a person.
 class ServerException implements Exception {
-  const ServerException(this.message, {this.twoStep = false, this.data});
+  const ServerException(
+    this.message, {
+    this.twoStep = false,
+    this.data,
+    this.status,
+  });
   final String message;
+
+  /// The HTTP status the server answered with, where it answered.
+  final int? status;
 
   /// The rest of the server's answer, where it said more than why (a
   /// wake's `log`, its lines for the waking dialog's Details).
@@ -830,7 +838,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
     }
     if (r.statusCode < 200 || r.statusCode > 299) {
-      throw ServerException(_why(r), data: _body(r));
+      throw ServerException(_why(r), data: _body(r), status: r.statusCode);
     }
     if (r.body.isEmpty) return null;
     try {

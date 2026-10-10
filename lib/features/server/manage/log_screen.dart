@@ -294,11 +294,8 @@ class _LogScreenState extends State<LogScreen> {
                     spacing: Tk.s2,
                     runSpacing: Tk.s2,
                     children: <Widget>[
-                      OutlinedButton.icon(
-                        onPressed: shown.isEmpty ? null : _copy,
-                        icon: const Icon(PsIcons.copy, size: 18),
-                        label: Text(l.serverLogCopy),
-                      ),
+                      // Copy is what asking for help needs: the main one,
+                      // as on the web console.
                       if (mobile)
                         OutlinedButton.icon(
                           onPressed: shown.isEmpty
@@ -307,12 +304,17 @@ class _LogScreenState extends State<LogScreen> {
                           icon: const Icon(PsIcons.shareNetwork, size: 18),
                           label: Text(l.serverLogShare),
                         ),
-                      FilledButton.icon(
+                      OutlinedButton.icon(
                         onPressed: shown.isEmpty
                             ? null
                             : () => unawaited(_save()),
                         icon: const Icon(PsIcons.downloadSimple, size: 18),
                         label: Text(l.serverLogSave),
+                      ),
+                      FilledButton.icon(
+                        onPressed: shown.isEmpty ? null : _copy,
+                        icon: const Icon(PsIcons.copy, size: 18),
+                        label: Text(l.serverLogCopy),
                       ),
                     ],
                   ),

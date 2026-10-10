@@ -293,6 +293,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppearance => 'Appearance';
 
   @override
+  String get settingsAppearanceFollows =>
+      'Theme, accent and motion follow your account (the web console\'s too); text size and spacing are for this device.';
+
+  @override
   String get settingsConnections => 'Connections';
 
   @override
@@ -344,9 +348,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String settingsEngineUnavailable(String error) {
-    return 'Unavailable: $error';
-  }
+  String get settingsEngineFailed =>
+      'Periscope\'s connection engine didn\'t load, so remote desktops and terminals can\'t open. Copy the details into a report.';
+
+  @override
+  String get settingsEngineCopy => 'Copy Details';
 
   @override
   String trustedForgetTitle(String endpoint) {
@@ -4466,6 +4472,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get manageNever => 'Never';
+
+  @override
+  String manageNeedsNewerServer(String server) {
+    return '$server doesn\'t have this yet: it needs a newer Periscope Server. Update the server, then Try Again.';
+  }
 
   @override
   String get manageAdminsOnly => 'Only admins can see this.';

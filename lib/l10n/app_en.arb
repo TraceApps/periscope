@@ -164,6 +164,7 @@
   "sessionsStay": "Stay",
   "commonDisconnect": "Disconnect",
   "settingsAppearance": "Appearance",
+  "settingsAppearanceFollows": "Theme, accent and motion follow your account (the web console's too); text size and spacing are for this device.",
   "settingsConnections": "Connections",
   "settingsRemoteDesktop": "Remote Desktop",
   "settingsTouchInput": "Touch and Input",
@@ -186,14 +187,8 @@
       }
     }
   },
-  "settingsEngineUnavailable": "Unavailable: {error}",
-  "@settingsEngineUnavailable": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "settingsEngineFailed": "Periscope's connection engine didn't load, so remote desktops and terminals can't open. Copy the details into a report.",
+  "settingsEngineCopy": "Copy Details",
   "trustedForgetTitle": "Forget {endpoint}?",
   "@trustedForgetTitle": {
     "placeholders": {
@@ -2030,6 +2025,8 @@
   "@manageLoadFailed": {"placeholders": {"error": {"type": "String"}}},
   "manageTryAgain": "Try Again",
   "manageNever": "Never",
+  "manageNeedsNewerServer": "{server} doesn't have this yet: it needs a newer Periscope Server. Update the server, then Try Again.",
+  "@manageNeedsNewerServer": {"placeholders": {"server": {"type": "String"}}},
   "manageAdminsOnly": "Only admins can see this.",
   "accountName": "Name",
   "accountNameTitle": "Your Name",

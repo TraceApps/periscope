@@ -91,9 +91,10 @@
     <span class="hint">{shown.length === 1 ? '1 line' : `${shown.length} lines`}</span>
   {/if}
   <div class="end">
+    <!-- Copy is what asking for help needs: the main one. -->
     <button class="button text" type="button" disabled={busy} onclick={load}><Icon name="refresh" size={18} />Refresh</button>
-    <button class="button" type="button" disabled={!shown.length} onclick={copy}><Icon name="copy" size={18} />Copy</button>
-    <button class="button primary" type="button" disabled={!shown.length} onclick={download}><Icon name="download" size={18} />Download</button>
+    <button class="button" type="button" disabled={!shown.length} onclick={download}><Icon name="download" size={18} />Download</button>
+    <button class="button primary" type="button" disabled={!shown.length} onclick={copy}><Icon name="copy" size={18} />Copy</button>
   </div>
 </section>
 

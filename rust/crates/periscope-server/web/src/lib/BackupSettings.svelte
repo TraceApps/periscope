@@ -2,6 +2,7 @@
      on a schedule or now, the last few kept, each one downloadable, and any
      of them (or a file brought in) restorable. -->
 <script>
+  import { untrack } from 'svelte';
   import { t } from './i18n.js';
   import { api, sendFile, whenBack } from './api.js';
   import Segmented from './Segmented.svelte';
@@ -41,12 +42,16 @@
     }
   }
   let loadError = $state('');
+  // Once, when it opens: load() reads what it then sets, so tracked it would
+  // run again and again, and put back what's being typed.
   $effect(() => {
-    load();
+    untrack(load);
   });
 
+  // A choice (the schedule) applies at once; typed values (the time, how
+  // many to keep) with Save, which shows once one changes.
   async function save(e) {
-    e.preventDefault();
+    e?.preventDefault();
     busy = true;
     error = '';
     try {
@@ -144,7 +149,7 @@
     <form onsubmit={save}>
       <div class="field">
         <span class="label">Schedule</span>
-        <Segmented small label="Schedule" value={schedule} disabled={info.locked} onchange={(v) => (schedule = v)}
+        <Segmented small label="Schedule" value={schedule} disabled={info.locked} onchange={(v) => { schedule = v; save(); }}
           options={[{ value: 'off', label: 'Off' }, { value: 'daily', label: 'Daily' }, { value: 'weekly', label: 'Weekly' }, { value: 'monthly', label: 'Monthly' }]} />
         {#if schedule !== 'off'}
           <span class="hint">A backup {cadence[schedule]} at {time} UTC{local ? ` (${local} here)` : ''}.{info.next ? ` Next: ${when(info.next)}.` : ''}</span>
@@ -163,7 +168,7 @@
         </div>
       {/if}
       <div class="end">
-        {#if !info.locked}<button class="button primary" disabled={busy || (schedule === info.schedule && time === info.time && retention === info.retention)}>Save</button>{/if}
+        {#if !info.locked && schedule !== 'off' && (time !== info.time || Number(retention) !== info.retention)}<button class="button primary" disabled={busy}>Save</button>{/if}
       </div>
     </form>
 

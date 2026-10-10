@@ -20,6 +20,7 @@ import 'package:periscope/features/hosts/ui/host_actions.dart';
 import 'package:periscope/features/hosts/ui/host_card.dart';
 import 'package:periscope/features/keys/key_store.dart';
 import 'package:periscope/features/previews/preview_store.dart';
+import 'package:periscope/features/server/manage/backups_screen.dart';
 import 'package:periscope/features/server/manage/account_screen.dart';
 import 'package:periscope/features/server/manage/admin_screen.dart';
 import 'package:periscope/features/server/manage/computer_screen.dart';
@@ -39,8 +40,11 @@ import 'package:periscope/l10n/l10n.dart';
 /// A server as the real one answers (shapes from its API), recording what
 /// was changed.
 class _Fake {
-  _Fake({this.role = 'admin'});
+  _Fake({this.role = 'admin', this.missing = const <String>{}});
   final String role;
+
+  /// Paths an older server doesn't have: answered 404.
+  final Set<String> missing;
 
   /// The server no longer knows this device's session.
   bool unauthorized = false;
@@ -98,6 +102,9 @@ class _Fake {
   late final MockClient client = MockClient((r) async {
     requests.add(r);
     final json = <String, String>{'content-type': 'application/json'};
+    if (missing.contains(r.url.path)) {
+      return http.Response('{"error":"Not found."}', 404, headers: json);
+    }
     http.Response ok(Object? body) =>
         http.Response(jsonEncode(body), 200, headers: json);
     if (r.method != 'GET') {
@@ -536,11 +543,12 @@ void main() {
     WidgetTester tester,
     Widget screen, {
     String role = 'admin',
+    Set<String> missing = const <String>{},
   }) async {
     tester.view.physicalSize = const Size(900, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final fake = _Fake(role: role);
+    final fake = _Fake(role: role, missing: missing);
     final server = await tester.runAsync(() async {
       final settings = SettingsStore(directoryOverride: dir);
       await settings.load();
@@ -1189,6 +1197,21 @@ void main() {
       '/api/settings',
       '{"web_terminal":true}',
     ));
+  });
+
+  testWidgets('a page an older server lacks says so, with what to do', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      const BackupsScreen(),
+      missing: const <String>{'/api/backups'},
+    );
+    expect(
+      find.textContaining('needs a newer Periscope Server'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Not found'), findsNothing);
   });
 
   testWidgets('sessions: who is connected, and ending one', (tester) async {

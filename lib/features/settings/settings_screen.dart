@@ -3,6 +3,7 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import '../files/downloads.dart';
 import 'remote_access_settings.dart';
 
+import 'dart:async';
 import 'dart:ui' show DisplayFeature;
 
 import 'package:file_selector/file_selector.dart';
@@ -34,6 +35,7 @@ import '../session/layout_names.dart';
 import '../terminal/snippets_sheet.dart';
 import '../terminal/terminal_themes.dart';
 import '../../app/keyboard_shortcuts.dart';
+import '../server/manage/manage_common.dart' show copyText;
 import '../../l10n/l10n.dart';
 import 'support_screen.dart';
 import '../updates/updates_screen.dart';
@@ -816,6 +818,18 @@ class _SectionBody extends StatelessWidget {
   }
 
   List<Widget> _appearance(BuildContext context, SettingsStore s) => <Widget>[
+    // Signed in to a server, the look goes with the account: said once, at
+    // the top, as the web console's Settings says it.
+    if (AppScope.of(context).server?.signedIn ?? false)
+      Padding(
+        padding: const EdgeInsets.only(bottom: Tk.s3),
+        child: Text(
+          context.l10n.settingsAppearanceFollows,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: PsColors.of(context).textSecondary,
+          ),
+        ),
+      ),
     SettingsGroup(
       title: context.l10n.settingsTheme,
       children: <Widget>[
@@ -2052,15 +2066,21 @@ class _EngineStatusState extends State<EngineStatus> {
             SettingsRow(
               icon: PsIcons.cpu,
               title: context.l10n.settingsRustCore,
+              // In words, with the engine's own message a copy away.
               subtitle: snap.hasError
-                  ? context.l10n.settingsEngineUnavailable('${snap.error}')
+                  ? context.l10n.settingsEngineFailed
                   : support != null
                   ? context.l10n.settingsEngineOk
                   : context.l10n.statusChecking,
               trailing: support != null
                   ? Icon(PsIcons.checkCircleFill, size: 20, color: c.reachable)
                   : snap.hasError
-                  ? Icon(PsIcons.warningCircle, size: 20, color: c.danger)
+                  ? TextButton.icon(
+                      onPressed: () =>
+                          unawaited(copyText(context, '${snap.error}')),
+                      icon: Icon(PsIcons.copy, size: 18, color: c.danger),
+                      label: Text(context.l10n.settingsEngineCopy),
+                    )
                   : const SizedBox(
                       width: 18,
                       height: 18,
