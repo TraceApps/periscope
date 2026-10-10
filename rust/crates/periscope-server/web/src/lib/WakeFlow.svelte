@@ -118,6 +118,8 @@
     const l = login;
     l.busy = true;
     l.error = '';
+    // Answered: a new question, if one comes, is asked afresh.
+    l.ask = null;
     const creds = { username: l.username, password: l.method === 'password' ? l.password : '', key: l.method === 'key' ? l.key : '', passphrase: l.method === 'key' ? l.passphrase : '' };
     try {
       const r = await sendWake(wakePath, via, { creds, trust });

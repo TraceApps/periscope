@@ -37,7 +37,8 @@
 
 <form class="card" class:plain onsubmit={(e) => { e.preventDefault(); onSubmit(); }}>
   {#if ask}
-    <HostKeyAsk {ask} {endpoint} {trustLabel} {busy} {onTrust} {onDistrust} />
+    <!-- A new question (another key) is a new dialog. -->
+    {#key ask.fingerprint}<HostKeyAsk {ask} {endpoint} {trustLabel} {busy} {onTrust} {onDistrust} />{/key}
   {/if}
   <div class="field"><label for="{idPrefix}-user">Username</label><input id="{idPrefix}-user" bind:value={username} autocapitalize="off" autocomplete="username" required></div>
   <div class="seg" role="group" aria-label="Sign in with">

@@ -1167,7 +1167,7 @@
 {#if host && (stage === 'ended' || stage === 'failed')}
   <SessionState kind={stage} name={host.label} detail={error || (stage === 'ended' ? 'The session ended.' : '')}
     onBack={() => { close(); onBack(); }} backLabel={t('sessionBackToComputers')} onRetry={again}
-    onWake={host.mine && host.options?.mac ? () => { close(); stage = 'form'; waking = true; } : null}
+    onWake={stage === 'failed' && host.mine && host.options?.mac ? () => { close(); stage = 'form'; waking = true; } : null}
     onEdit={() => { close(); stage = 'form'; }} editLabel={t('sessionChangeSignIn')} />
 {/if}
 

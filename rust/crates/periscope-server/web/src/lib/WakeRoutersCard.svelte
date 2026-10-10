@@ -174,6 +174,8 @@
 
   function submitSignIn(trust = null) {
     const s = signIn;
+    // Answered: a new question, if one comes, is asked afresh.
+    s.ask = null;
     const creds = { username: s.username, password: s.method === 'password' ? s.password : '', key: s.method === 'key' ? s.key : '', passphrase: s.method === 'key' ? s.passphrase : '' };
     detect(s.host, creds, trust);
   }

@@ -2207,8 +2207,9 @@ function phoneRows() {
   const shown = b => b && !b.hidden && !b.classList.contains('pending');
   const chat = document.getElementById('chatBtn');
   const rows = [
-    ...(shown(touchBtn) ? [{ label: touchBtn.title, icon: 'touch_app_outlined', act: () => touchBtn.click() }] : []),
-    ...(shown(keyboardBtn) ? [{ label: keyboardBtn.title, icon: 'keyboard_outlined', act: () => keyboardBtn.click() }] : []),
+    // A guest only watches: nothing to touch or type.
+    ...(shown(touchBtn) && !GUEST ? [{ label: touchBtn.title, icon: 'touch_app_outlined', act: () => touchBtn.click() }] : []),
+    ...(shown(keyboardBtn) && !GUEST ? [{ label: keyboardBtn.title, icon: 'keyboard_outlined', act: () => keyboardBtn.click() }] : []),
     ...(shown(monitorsBtn) ? [{ label: 'Monitors', icon: 'monitor_outlined', act: () => setTimeout(() => monitorsBtn.click()) }] : []),
     { label: document.getElementById('fitBtn').title, icon: 'fit_screen_outlined', act: () => document.getElementById('fitBtn').click() },
     ...(shown(full) ? [{ label: full.title, icon: 'fullscreen', act: () => full.click() }] : []),
@@ -3316,9 +3317,20 @@ async function open(ready) {
       // The sign-in or lock screen (or an admin prompt) up where this
       // agent can't show it (it runs for one person), or gone: said over
       // the frozen picture, as the app says it.
-      else if (line === 'k 1') say(SIGN_IN_OUT_OF_REACH());
+      else if (line === 'k 1') {
+        say(SIGN_IN_OUT_OF_REACH());
+        // No picture coming while it's up: the connecting page says why.
+        if (!stateEl.hidden && !stateEl.classList.contains('done')) {
+          clearTimeout(stateSlow);
+          stateParts('stateHint').textContent = SIGN_IN_OUT_OF_REACH();
+          stateParts('stateHint').hidden = false;
+        }
+      }
       // Gone: cleared, unless something else has been said since.
-      else if (line === 'k 0' && status.textContent === SIGN_IN_OUT_OF_REACH()) say('');
+      else if (line === 'k 0' && status.textContent === SIGN_IN_OUT_OF_REACH()) {
+        say('');
+        if (stateParts('stateHint').textContent === SIGN_IN_OUT_OF_REACH()) stateParts('stateHint').hidden = true;
+      }
       // Its virtual display, made or gone.
       else if (line === 'v' || line.startsWith('v ')) virtualSaid(line);
       // A chat message from whoever's at the computer, or one of ours there.
@@ -3498,14 +3510,24 @@ document.getElementById('retryNow').addEventListener('click', () => retryCut?.()
 document.getElementById('retryCancel').addEventListener('click', () => {
   retryStopped = true;
   leaving = true;
+  retryRound++;
+  reconnecting = false;
   retryCut?.();
   try { if (pendingPc && pendingPc !== conn?.pc) pendingPc.close(); } catch {}
   try { conn?.pc.close(); } catch {}
   showEnded('The connection dropped, and you stopped reconnecting.');
 });
+// Each round of trying, so one given up on (Cancel) stops where it is, even
+// mid-try, and a Reconnect after it starts afresh.
+let retryRound = 0;
+// Whether a picture was ever shown here: Disconnected after, Couldn't
+// Connect before.
+let everLive = false;
 async function reconnect({ quiet = false, asked = false } = {}) {
   if (leaving || reconnecting) return;
   reconnecting = true;
+  const round = ++retryRound;
+  const gone = () => leaving || round !== retryRound;
   // From the state page (Try Again, Reconnect): the connecting page while it
   // tries; otherwise the picture as it was, with a word.
   if (!stateEl.hidden) showConnecting('Connecting');
@@ -3516,7 +3538,7 @@ async function reconnect({ quiet = false, asked = false } = {}) {
   for (let attempt = 0; Date.now() < until || asked; attempt++) {
     asked = false;
     if (wait) await retryWait(wait, !quiet && stateEl.hidden);
-    if (leaving) { retryStopped = false; reconnecting = false; return; }
+    if (gone()) { if (round === retryRound) { retryStopped = false; reconnecting = false; } return; }
     // Tried quietly beside a connection thought to work, which has since
     // gone silent: said now.
     if (quiet && silent()) { quiet = false; showRetry(0); }
@@ -3530,7 +3552,7 @@ async function reconnect({ quiet = false, asked = false } = {}) {
         new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), 10000)),
       ]);
       // Given up on while it was trying: not taken.
-      if (leaving) { try { next.pc.close(); } catch {} reconnecting = false; return; }
+      if (gone()) { try { next.pc.close(); } catch {} if (round === retryRound) reconnecting = false; return; }
       await takeOver(next);
       reconnecting = false;
       return;
@@ -3538,16 +3560,25 @@ async function reconnect({ quiet = false, asked = false } = {}) {
       // A try that didn't get in stops trying, so it can't get in later
       // behind the next one (or keep the computer waiting on it).
       if (pendingPc && pendingPc !== conn?.pc) { try { pendingPc.close(); } catch {} pendingPc = null; }
-      if (e.final) { say(''); hideRetry(); showEnded(e.message); reconnecting = false; return; }
+      if (gone()) return;
+      if (e.final) {
+        say(''); hideRetry();
+        showEnded(e.message, everLive ? 'Disconnected' : "Couldn't Connect", everLive ? 'Reconnect' : 'Try Again');
+        reconnecting = false;
+        return;
+      }
       // Not yet (a new network takes a moment): again soon, quietly while
       // the old connection still works.
       wait = Math.min(quiet ? 2000 : 8000, attempt === 0 ? 500 : wait * 2 || 1000);
     }
   }
+  if (gone()) return;
   const blocked = await localNetworkBlocked(lastAnswer);
   say('');
   hideRetry();
-  showEnded(blocked ? LOCAL_NETWORK_BLOCKED() : "The connection dropped and didn't come back.", blocked ? "Couldn't Connect" : 'Disconnected', blocked ? 'Try Again' : 'Reconnect');
+  const never = blocked || !everLive;
+  showEnded(blocked ? LOCAL_NETWORK_BLOCKED() : everLive ? "The connection dropped and didn't come back." : `${COMPUTER} didn't answer. It may be asleep or offline, or a network between you is blocking the connection.`,
+    never ? "Couldn't Connect" : 'Disconnected', never ? 'Try Again' : 'Reconnect');
   reconnecting = false;
 }
 
@@ -3567,6 +3598,7 @@ async function takeOver(next) {
   conn = next;
   attach(next);
   old?.pc.close();
+  everLive = true;
   say('');
   hideRetry();
   hideState();
@@ -4057,7 +4089,7 @@ async function connect() {
   });
   stateParts('stateText').textContent = 'Waiting for the first picture';
   attach(conn);
-  video.addEventListener('playing', () => { say(''); hideState(); }, { once: true });
+  video.addEventListener('playing', () => { everLive = true; say(''); hideState(); }, { once: true });
 }
 
 // Turned away (the computer went offline, the server said no): said with a

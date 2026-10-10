@@ -470,7 +470,7 @@
 {:else if (stage === 'ended' || stage === 'failed') && host}
   <SessionState inline kind={stage} name={host.label} detail={error || (stage === 'ended' ? 'The session ended.' : '')}
     onRetry={stage === 'failed' ? () => connect(null) : again}
-    onWake={host.mine && host.options?.mac ? () => { stage = 'form'; waking = true; } : null}
+    onWake={stage === 'failed' && host.mine && host.options?.mac ? () => { stage = 'form'; waking = true; } : null}
     onEdit={() => { close(); stage = 'form'; }} editLabel={t('sessionChangeSignIn')} />
 {:else if error}
   <p class="error" role="alert">{error}</p>

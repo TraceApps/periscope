@@ -55,7 +55,7 @@
   }
 
   const labelOf = (hostId) => hosts.find((h) => h.id === hostId)?.label ?? 'Terminal';
-  const dot = (stage) => (stage === 'terminal' ? 'on' : stage === 'connecting' ? 'wait' : stage === 'ended' ? 'off' : '');
+  const dot = (stage) => (stage === 'terminal' ? 'on' : stage === 'connecting' ? 'wait' : stage === 'ended' || stage === 'failed' ? 'off' : '');
   const here = $derived(tabs.find((t) => t.key === active));
 </script>
 

@@ -3083,6 +3083,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         await _chooseMonitor();
       case _SessionAction.fit:
         _toggleZoom();
+      case _SessionAction.fullScreen:
+        unawaited(FullScreen.instance.toggle());
       case _SessionAction.chat:
         _chatButton();
       case _SessionAction.microphone:
@@ -4074,6 +4076,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   PsIcons.squaresFour,
                   l.sessionMonitors,
                 ),
+              // A narrow window on a computer: its Full Screen is here.
+              if (!_isTouchPlatform && FullScreen.supported)
+                item(
+                  _SessionAction.fullScreen,
+                  FullScreen.instance.value
+                      ? PsIcons.cornersIn
+                      : PsIcons.cornersOut,
+                  FullScreen.instance.value
+                      ? l.fullScreenExit
+                      : l.fullScreenEnter,
+                ),
               item(
                 _SessionAction.fit,
                 _viewport.isFitted ? PsIcons.arrowsIn : PsIcons.frameCorners,
@@ -4955,6 +4968,7 @@ class _ArrowPainter extends CustomPainter {
 
 enum _SessionAction {
   touchMode,
+  fullScreen,
   keyboard,
   monitors,
   fit,
