@@ -251,7 +251,7 @@ server's database (as the computers' secrets are) and never sent back out.
 
 ## Adding computers
 
-**Devices > Add Device** makes an install link:
+**Computers > Add > Add Computer** makes an install link:
 
 - **This Computer** or **Another Computer**: a one-line command to run on
   it. The link works once, for 24 hours.
@@ -262,8 +262,32 @@ server's database (as the computers' secrets are) and never sent back out.
   there. **Ask Every Time** is for someone else's: whoever's at it lets each
   connection in, after checking a code.
 
-Each computer shows as online or offline, who's using it, and its system.
-Its name opens **its page**: the system, desktop, who's signed in, how
+### The Computers list
+
+**Computers** is everything you can reach, in one list, as in the app:
+computers with the agent and, with [the web terminal](#hosts-and-the-web-terminal)
+on, saved hosts, side by side in your groups (a computer's group and a saved
+host's of the same name are one), help sessions first and what others
+shared with you last. Each shows its last picture (dimmed while it's
+asleep, its system's mark while it's off), its status (**Online**, **In Use**
+by someone, **Asleep** when it can be woken, **Offline** when it can't), its
+kind (Agent, RDP, VNC or SSH), its address or system, and its tags. Click it
+to connect; asleep, it's woken first. Its menu has the rest: **Files**,
+**Wake**, **Computer Page**, **Share**, **Update Agent** and **Remove** for a
+computer; **Add to Favorites**, **Edit**, **Duplicate** and **Delete** for a
+saved host.
+
+Narrow the list with the search box, **Status** (All, Online, In Use,
+Asleep, Offline), **Kind** and **Tags**; order it with **Sort** (Recently
+Used, Name, Online First, Order Added) and pick a **View**: **Grid** (the
+pictures), **List** (rows, as on a phone) or **Compact** (one line each;
+**Automatic** is Grid where there's room and List on a phone). A group's
+**…** renames it, for its computers and saved hosts alike, and ungroups or
+shares its saved hosts. **Add** offers **Add Computer**, **Add Host** and
+**Import Hosts**; **Help Someone** is beside it. The summary counts
+everything: "11 computers, 5 online, 2 asleep".
+
+A computer's name opens **its page**: the system, desktop, who's signed in, how
 long it's been on and a laptop's battery; its maker and model, processor,
 graphics, memory and disks (and how full they are); its networks, wired or
 Wi-Fi, with their addresses and MAC addresses; its agent's version, what
@@ -288,7 +312,8 @@ added or updated from this server.
 ### Finding and acting on many computers
 
 Give a computer **tags** on its page (office, laptop, kiosk) and they show
-as chips above the Devices list: tap one to narrow the list to it. The
+as chips above the Computers list (a **Tags** menu once there are more than
+eight): tap one to narrow the list to it. The
 search box takes more than words:
 
 | Type | Finds |
@@ -297,15 +322,15 @@ search box takes more than words:
 | `group:"Home Lab"` | in that group |
 | `os:windows` | running that system |
 | `owner:jay` | that person's |
-| `status:offline` | `online`, `offline`, `in-use`, `shared`, `mine` or `help` |
+| `status:offline` | `online`, `asleep`, `offline` (off and nothing can wake it), `in-use`, `shared`, `mine` or `help` |
 | `agent:old` | an agent behind the server's build (`current`, or part of a version) |
 
 Put `-` before a term to turn it around (`-tag:office`). Terms combine, so
 `tag:office os:windows status:offline` is the offline Windows computers in
 the office.
 
-Select the computers you manage (the box at the top selects every one shown)
-and a bar comes up with what you can do to all of them at once: **Wake**,
+Tick the computers you manage (the box in a card's corner; **Select All** in
+the bar takes every one shown) and a bar comes up with what you can do to all of them at once: **Wake**,
 **Move** to a group, **Add Tag**, **Remove Tag**, **Update Agent**
 (admins) and **Remove**. Each computer is tried on its own, and the answer
 lists every one with what happened ("Wake sent over its network", "It's
@@ -430,7 +455,7 @@ their account. Ending a session is recorded in Activity.
 
 ## Help Someone
 
-**Devices > Help Someone** gives you a nine-digit code for a one-off support
+**Computers > Help Someone** gives you a nine-digit code for a one-off support
 session, good for an hour. Read it out: the person opens your server's
 **/help** page, types it, and follows what it shows (one command to run on
 Linux). Or send them the link instead. You see when they've opened the
@@ -470,8 +495,8 @@ Routers only restart, NAS boxes restart or shut down, and network gear with no s
 has none. It's in Activity too.
 
 Off by default. An admin turns it on under Server > Features > **Web Terminal and Remote Desktops**
-(or `PERISCOPE_WEB_TERMINAL=on`); **Saved Hosts** then appears under Computers for everyone. Each
-person saves machines there (name, address, port, username) and opens an **SSH
+(or `PERISCOPE_WEB_TERMINAL=on`); everyone can then add saved hosts (**Add > Add Host**) and
+they appear in Computers beside the computers. Each person saves machines there (name, address, port, username) and opens an **SSH
 terminal** to one in the browser. The server makes the SSH connection, so it
 reaches whatever the server can: turn it on only if everyone who signs in may
 do that. The password or private key is typed each time and goes to the server

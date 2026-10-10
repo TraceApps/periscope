@@ -10,7 +10,7 @@
   import Logo from '../lib/Logo.svelte';
   import Icon from '../lib/Icon.svelte';
   import { ICONS } from '../lib/icons.g.js';
-  import Devices from './Devices.svelte';
+  import Computers from './Computers.svelte';
   import DeviceDetail from './DeviceDetail.svelte';
   import People from './People.svelte';
   import Account from './Account.svelte';
@@ -243,7 +243,7 @@
       <Files onOpenComputer={(id) => go(null, `/devices/${id}/files`)}
         onOpenHost={(h) => go(null, `/hosts/${h.id}/files`, '/files')} />
     {:else if current.path === '/devices'}
-      <Devices {user} {gateway} onOpen={(id) => go(null, `/devices/${id}`)}
+      <Computers {user} {gateway} onOpen={(id) => go(null, `/devices/${id}`)} onOpenFiles={(id) => go(null, `/devices/${id}/files`)}
         onOpenHost={(h, view) => go(null, `/hosts/${h.id}/${view ?? (h.protocol === 'ssh' ? 'terminal' : 'screen')}`, '/devices')} />
     {:else if current.path === '/sessions'}
       <Sessions {user} />

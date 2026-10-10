@@ -92,5 +92,9 @@
   "devices-fill": "!monitor",
   "sessions-fill": "!stack",
   "folder-fill": "!folder",
-  "settings-fill": "!gear"
+  "settings-fill": "!gear",
+  "view-auto": "layout",
+  "view-compact": "list",
+  "view-grid": "grid-four",
+  "view-list": "rows"
 }

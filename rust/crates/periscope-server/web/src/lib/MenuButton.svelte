@@ -1,10 +1,12 @@
 <!-- A button that opens a short menu of actions, as the app's popup menus
      ("…" on a host or a group heading). Closes on a choice, Escape, or a
-     click anywhere else. items: [{ label, icon?, run, danger? }]. -->
+     click anywhere else. items: [{ label, icon?, run, danger?, checked? }],
+     '-' between groups; an item with checked (true or false) is a choice,
+     ticked when it's the one on. -->
 <script>
   import Icon from './Icon.svelte';
 
-  let { label, icon = 'more', text = '', items, small = true } = $props();
+  let { label, icon = 'more', text = '', items, small = true, on = false, align = 'end' } = $props();
   let open = $state(false);
   let wrap;
 
@@ -16,7 +18,7 @@
     };
     document.addEventListener('pointerdown', away);
     document.addEventListener('keydown', key);
-    queueMicrotask(() => wrap?.querySelector('[role="menuitem"]')?.focus());
+    queueMicrotask(() => wrap?.querySelector('[role^="menuitem"]')?.focus());
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', key); };
   });
 
@@ -24,24 +26,32 @@
   function arrows(e) {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
-    const all = [...wrap.querySelectorAll('[role="menuitem"]')];
+    const all = [...wrap.querySelectorAll('[role^="menuitem"]')];
     const at = all.indexOf(document.activeElement);
     all[(at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length]?.focus();
   }
 </script>
 
 <span class="wrap" bind:this={wrap}>
-  <button class={text ? 'button' : 'icon'} class:small={small && !!text} type="button" aria-haspopup="menu" aria-expanded={open}
+  <button class={text ? 'button' : 'icon'} class:small={small && !!text} class:on type="button" aria-haspopup="menu" aria-expanded={open}
     aria-label={text ? undefined : label} title={label} onclick={() => (open = !open)}>
     <Icon name={icon} size={18} />{text}
   </button>
   {#if open}
     <!-- svelte-ignore a11y_interactive_supports_focus -->
-    <div class="menu" role="menu" aria-label={label} onkeydown={arrows}>
-      {#each items as it (it.label)}
-        <button type="button" role="menuitem" class:danger={it.danger} onclick={() => { open = false; it.run(); }}>
-          {#if it.icon}<Icon name={it.icon} size={18} />{/if}{it.label}
-        </button>
+    <div class="menu" class:start={align === 'start'} role="menu" aria-label={label} onkeydown={arrows}>
+      {#each items as it, i (it === '-' ? `-${i}` : it.label)}
+        {#if it === '-'}
+          <hr>
+        {:else if it.checked !== undefined}
+          <button type="button" role="menuitemradio" aria-checked={it.checked} onclick={() => { open = false; it.run(); }}>
+            <span class="tick">{#if it.checked}<Icon name="check" size={16} />{/if}</span>{#if it.icon}<Icon name={it.icon} size={18} />{/if}{it.label}
+          </button>
+        {:else}
+          <button type="button" role="menuitem" class:danger={it.danger} onclick={() => { open = false; it.run(); }}>
+            {#if it.icon}<Icon name={it.icon} size={18} />{/if}{it.label}
+          </button>
+        {/if}
       {/each}
     </div>
   {/if}
@@ -49,6 +59,11 @@
 
 <style>
   .wrap { position: relative; display: inline-flex; }
+  .menu.start { right: auto; left: 0; }
+  .menu hr { border: 0; border-top: 1px solid var(--border); margin: 6px 4px; }
+  .tick { display: inline-flex; width: 16px; color: var(--accent); }
+  /* A filter that's narrowing the list: tinted, as the chips are. */
+  .icon.on, .button.on { background: var(--accent-muted); border-color: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent); }
   .icon { display: inline-flex; align-items: center; justify-content: center; padding: 8px; border: 0; border-radius: var(--r-sm);
     background: transparent; color: var(--text-3); cursor: pointer; }
   .icon:hover, .icon[aria-expanded='true'] { background: var(--high); color: var(--text); }
@@ -61,4 +76,5 @@
   .menu button:hover, .menu button:focus-visible { background: var(--high); outline: 0; }
   .menu button :global(svg) { color: var(--text-3); flex: none; }
   .menu button.danger, .menu button.danger :global(svg) { color: var(--danger); }
+  .menu .tick :global(svg) { color: var(--accent); }
 </style>

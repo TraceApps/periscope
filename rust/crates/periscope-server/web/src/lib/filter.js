@@ -54,7 +54,7 @@ function fits(d, { key, values }, system) {
     case 'status':
       return any((v) => {
         if (v === 'online') return d.online;
-        if (v === 'offline') return !d.online;
+        if (v === 'offline') return !d.online && !d.can_wake;
         if (v === 'asleep') return !d.online && !!d.can_wake;
         if (v === 'in-use' || v === 'inuse' || v === 'busy') return d.online && !!d.viewer;
         if (v === 'shared') return !d.mine;
@@ -105,7 +105,7 @@ function hostFits(h, { key, values }, status) {
     case 'status':
       return any((v) => {
         if (v === 'online') return status === 'online';
-        if (v === 'offline') return status !== 'online';
+        if (v === 'offline') return status === 'offline';
         if (v === 'asleep') return status === 'asleep';
         if (v === 'shared') return !h.mine;
         if (v === 'mine') return h.mine;
@@ -151,14 +151,14 @@ export function toggle(query, token) {
 /** Whether [token] is in [query]. */
 export const has = (query, token) => parts(query.toLowerCase()).includes(token.toLowerCase());
 
-/** Whether a saved host in [status] (online, asleep, offline, unknown) shows
- *  under the page's Show choice: Online is what answers, Offline is what
- *  doesn't (asleep or not), In Use is only ever an agent's. One still being
- *  checked shows under both until its answer comes, rather than vanishing. */
-export function showsHost(show, status) {
-  if (show === 'in-use') return false;
-  if (status === 'unknown') return true;
-  if (show === 'online') return status === 'online';
-  if (show === 'offline') return status === 'offline' || status === 'asleep';
-  return true;
+/** Whether a machine in [status] (online, in-use, asleep, offline, or
+ *  unknown while it's checked) shows under the Computers page's Status
+ *  choice: all, online (in use too), in-use, asleep or offline (off and
+ *  nothing can wake it). One still being checked shows under each until
+ *  its answer comes, rather than vanishing; In Use is only ever an agent's. */
+export function shows(show, status) {
+  if (show === 'all') return true;
+  if (status === 'unknown') return show !== 'in-use';
+  if (show === 'online') return status === 'online' || status === 'in-use';
+  return status === show;
 }

@@ -1,28 +1,31 @@
-// node --test: the Computers page's Show choice applies to saved hosts too.
+// node --test: the Computers page's Status choice, the same for computers
+// and saved hosts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { showsHost } from '../src/lib/filter.js';
+import { shows } from '../src/lib/filter.js';
 
-test('Online shows only saved hosts that answer', () => {
-  assert.equal(showsHost('online', 'online'), true);
-  for (const s of ['offline', 'asleep']) assert.equal(showsHost('online', s), false);
+test('Online shows what answers, in use or not', () => {
+  for (const s of ['online', 'in-use']) assert.equal(shows('online', s), true);
+  for (const s of ['offline', 'asleep']) assert.equal(shows('online', s), false);
 });
 
-test('a saved host still being checked shows until its answer comes', () => {
-  assert.equal(showsHost('online', 'unknown'), true);
-  assert.equal(showsHost('offline', 'unknown'), true);
-  assert.equal(showsHost('in-use', 'unknown'), false);
+test('a machine still being checked shows until its answer comes', () => {
+  for (const show of ['online', 'asleep', 'offline']) assert.equal(shows(show, 'unknown'), true);
+  assert.equal(shows('in-use', 'unknown'), false);
 });
 
-test('Offline shows saved hosts that do not answer, asleep or not', () => {
-  assert.equal(showsHost('offline', 'offline'), true);
-  assert.equal(showsHost('offline', 'asleep'), true);
-  assert.equal(showsHost('offline', 'online'), false);
+test('Asleep and Offline are apart: offline is what nothing can wake', () => {
+  assert.equal(shows('asleep', 'asleep'), true);
+  assert.equal(shows('asleep', 'offline'), false);
+  assert.equal(shows('offline', 'offline'), true);
+  assert.equal(shows('offline', 'asleep'), false);
+  assert.equal(shows('offline', 'online'), false);
 });
 
-test('In Use is only for computers with the agent; All shows everything', () => {
-  assert.equal(showsHost('in-use', 'online'), false);
-  for (const s of ['online', 'offline', 'asleep', 'unknown']) assert.equal(showsHost('all', s), true);
+test('In Use is only what someone is connected to; All shows everything', () => {
+  assert.equal(shows('in-use', 'in-use'), true);
+  assert.equal(shows('in-use', 'online'), false);
+  for (const s of ['online', 'in-use', 'offline', 'asleep', 'unknown']) assert.equal(shows('all', s), true);
 });
 
 test('status:asleep finds computers the server can wake, and only those', async () => {

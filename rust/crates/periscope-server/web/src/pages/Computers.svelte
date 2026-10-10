@@ -1,0 +1,887 @@
+<!-- Computers: everything this person can reach, in one list, as the app's
+     Computers page has it. Computers with the agent and saved hosts (RDP,
+     VNC, SSH, which the server connects to) sit side by side in your groups,
+     help sessions first and what others shared with you last, each drawn by
+     one card (ComputerCard). One filter bar narrows them all: search (with
+     tag:, status: and the rest), Status, Kind and Tags, with Sort and View.
+     Computers refresh every few seconds while the page is in sight; saved
+     hosts every minute. -->
+<script>
+  import { api } from '../lib/api.js';
+  import { ago } from '../lib/time.js';
+  import Icon from '../lib/Icon.svelte';
+  import Modal from '../lib/Modal.svelte';
+  import MenuButton from '../lib/MenuButton.svelte';
+  import Segmented from '../lib/Segmented.svelte';
+  import ComputerCard from '../lib/ComputerCard.svelte';
+  import HostEditor from '../lib/HostEditor.svelte';
+  import HostImport from '../lib/HostImport.svelte';
+  import Empty from '../lib/Empty.svelte';
+  import Spinner from '../lib/Spinner.svelte';
+  import LoadError from '../lib/LoadError.svelte';
+  import ShareDialog from '../lib/ShareDialog.svelte';
+  import RemoveDialog from '../lib/RemoveDialog.svelte';
+  import BulkDialog from '../lib/BulkDialog.svelte';
+  import WakeFlow from '../lib/WakeFlow.svelte';
+  import AddDevice from './AddDevice.svelte';
+  import HelpSomeone from './HelpSomeone.svelte';
+  import { toast } from '../lib/toast.svelte.js';
+  import { updateStatus } from '../lib/updates.js';
+  import { deviceUp, isUp } from '../lib/wake.js';
+  import { handoff, goTo, routerAddressNear, ROUTER_NOTE } from '../lib/wake-routers.js';
+  import { exportHosts } from '../lib/host-import.js';
+  import { has, matches, matchesHost, parse, shows, tagToken, toggle } from '../lib/filter.js';
+  import { notForShortcuts } from '../lib/shortcuts.js';
+  import { openSession } from '../lib/pwa.js';
+  import { systemName } from '../lib/os.js';
+
+  // onOpen(id): a computer's page; onOpenHost(host, view): a saved host's
+  // terminal or desktop ('files' for its files); onOpenFiles(id): a
+  // computer's files. gateway: the server opens saved hosts (the web terminal
+  // is on).
+  let { user, onOpen, onOpenHost, onOpenFiles, gateway = false } = $props();
+  const admin = $derived(user.role === 'admin');
+
+  // ---- What's listed ----
+  let devices = $state(null);
+  let hosts = $state(null);
+  let folders = $state([]);
+  let error = $state('');
+  let hostError = $state('');
+  // Whether each saved host answers the server, by id (the status dots).
+  let reach = $state({});
+
+  async function loadDevices() {
+    try {
+      devices = (await api('GET', '/devices')).devices;
+      error = '';
+    } catch (e) {
+      error = e.message;
+    }
+  }
+  async function loadHosts() {
+    if (!gateway) {
+      hosts = [];
+      return;
+    }
+    try {
+      const r = await api('GET', '/hosts');
+      hosts = r.enabled ? r.hosts : [];
+      folders = r.folders ?? [];
+      hostError = '';
+      if (r.enabled) {
+        api('GET', '/hosts-reachable').then((x) => (reach = { ...x })).catch(() => {});
+        fromAccount();
+      }
+    } catch (e) {
+      hostError = e.message;
+    }
+  }
+
+  // Computers every 5 s (each second while an agent updates, so each step
+  // shows); saved hosts every minute and on coming back to the tab. Never in
+  // a hidden tab, nor while something's being edited.
+  const updateRunning = $derived((devices ?? []).some((d) => d.update && d.update.state !== 'failed'));
+  $effect(() => {
+    loadDevices();
+    const every = setInterval(() => { if (!document.hidden) loadDevices(); }, updateRunning ? 1000 : 5000);
+    return () => clearInterval(every);
+  });
+  $effect(() => {
+    loadHosts();
+    const refresh = () => { if (!document.hidden && !editing && !sharingFolder && !renamingGroup && !importing) loadHosts(); };
+    const every = setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearInterval(every); document.removeEventListener('visibilitychange', refresh); };
+  });
+
+  // ---- Choices, this browser's ----
+  const remembered = (k, fallback) => { try { return localStorage.getItem(k) ?? fallback; } catch { return fallback; } };
+  const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
+  const SORTS = [['recent', 'Recently Used'], ['name', 'Name'], ['status', 'Online First'], ['added', 'Order Added']];
+  const VIEWS = [['auto', 'Automatic', 'view-auto'], ['grid', 'Grid', 'view-grid'], ['list', 'List', 'view-list'], ['compact', 'Compact', 'view-compact']];
+  const KINDS = [['all', 'All Kinds'], ['agent', 'Agent'], ['rdp', 'RDP'], ['vnc', 'VNC'], ['ssh', 'SSH']];
+  let sort = $state(SORTS.some(([k]) => k === remembered('periscope-host-sort', '')) ? remembered('periscope-host-sort', '') : 'recent');
+  let viewChoice = $state(VIEWS.some(([k]) => k === remembered('periscope-view', '')) ? remembered('periscope-view', '') : 'auto');
+  let kind = $state('all');
+  let show = $state('all');
+  let query = $state('');
+  let searchBox = $state();
+  // Automatic: the lens grid where there's room, rows on a phone.
+  let narrow = $state(matchMedia('(max-width: 760px)').matches);
+  $effect(() => {
+    const q = matchMedia('(max-width: 760px)');
+    const change = () => (narrow = q.matches);
+    q.addEventListener('change', change);
+    return () => q.removeEventListener('change', change);
+  });
+  const view = $derived(viewChoice === 'auto' ? (narrow ? 'list' : 'grid') : viewChoice);
+
+  // ---- Status ----
+  const defaults = { ssh: 22, vnc: 5900, rdp: 3389 };
+  // Computers just sent a wake, by when: "Waking…" until they answer, or a
+  // minute and a half pass; saved hosts being watched after a wake.
+  let woke = $state({});
+  let watching = $state({});
+  const waking = (d) => !d.online && woke[d.id] && Date.now() - woke[d.id] < 90_000;
+  const deviceStatus = (d) => (d.online ? (d.viewer ? 'in-use' : 'online') : d.can_wake ? 'asleep' : 'offline');
+  const hostStatus = (h) => (reach[h.id] === undefined ? 'unknown' : reach[h.id] ? 'online' : h.options?.mac ? 'asleep' : 'offline');
+  const system = (d) => systemName(d.about) || 'Unknown system';
+  const people = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
+
+  // ---- One shape for every card ----
+  function deviceItem(d) {
+    const owner = d.temporary ? `Help session for ${d.owner}`
+      : !d.mine && !d.manage ? `Shared with you by ${d.owner}`
+      : !d.mine ? `Belongs to ${d.owner}`
+      : d.shared_with ? `Shared with ${people(d.shared_with)}` : null;
+    return {
+      key: `d:${d.id}`, kind: 'agent', name: d.name, favorite: false, status: deviceStatus(d) === 'in-use' ? 'online' : deviceStatus(d),
+      waking: waking(d), viewer: d.online ? d.viewer : null, address: '', system: system(d), os: { id: d.about?.id, kernel: d.about?.kernel },
+      picture: d.picture ? `/api/devices/${d.id}/picture?t=${d.picture}` : null, owner, tags: d.tags ?? [],
+      lastSeen: ago(d.last_seen, d.online), page: `/devices/${d.id}`, device: d, recent: d.online ? Infinity : d.last_seen ?? 0,
+    };
+  }
+  function hostItem(h) {
+    const owner = !h.mine ? `Shared with you by ${h.owner}`
+      : h.shared ? 'Shared with everyone' : h.shared_with?.length ? `Shared with ${people(h.shared_with.length)}` : null;
+    const port = h.port !== defaults[h.protocol] ? `:${h.port}` : '';
+    return {
+      key: `h:${h.id}`, kind: h.protocol, name: h.label, favorite: h.options?.favorite === true, status: hostStatus(h),
+      waking: !!watching[h.id], viewer: null, address: `${h.username ? `${h.username}@` : ''}${h.address}${port}`,
+      system: h.options?.os?.name ?? '', os: h.options?.os ? { id: h.options.os.id, kernel: h.options.os.kernel } : null,
+      picture: null, owner, tags: h.options?.tags ?? [], lastSeen: null, host: h, recent: h.last_used ?? -1,
+    };
+  }
+
+  // ---- Narrowing, then the groups ----
+  const parsed = $derived(parse(query));
+  const searching = $derived(query.trim() !== '' || show !== 'all' || kind !== 'all');
+  const shownDevices = $derived((devices ?? []).filter((d) => (kind === 'all' || kind === 'agent')
+    && shows(show, deviceStatus(d)) && matches(d, parsed, system(d))));
+  const shownHosts = $derived((hosts ?? []).filter((h) => (kind === 'all' || kind === h.protocol)
+    && shows(show, hostStatus(h)) && matchesHost(h, parsed, hostStatus(h))));
+
+  const rank = { online: 0, asleep: 1, unknown: 2, offline: 3 };
+  function sorted(list) {
+    const by = {
+      name: (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+      recent: (a, b) => b.recent - a.recent,
+      status: (a, b) => rank[a.status] - rank[b.status],
+      added: (a, b) => Number(!!a.host) - Number(!!b.host) || (a.device ?? a.host).id - (b.device ?? b.host).id,
+    }[sort];
+    return [...list].sort((a, b) => Number(b.favorite) - Number(a.favorite) || by(a, b) || a.name.localeCompare(b.name));
+  }
+
+  // Help sessions, then your groups (a computer's and a saved host's of the
+  // same name are one), then saved hosts in no group, then what others
+  // shared with you.
+  const sections = $derived.by(() => {
+    const help = [], shared = [], byGroup = new Map(), loose = [];
+    for (const d of shownDevices) {
+      const it = deviceItem(d);
+      if (d.temporary) help.push(it);
+      else if (!d.manage) shared.push(it);
+      else (byGroup.get(d.group) ?? byGroup.set(d.group, []).get(d.group)).push(it);
+    }
+    for (const h of shownHosts) {
+      const it = hostItem(h);
+      if (!h.mine) shared.push(it);
+      else if (h.group) (byGroup.get(h.group) ?? byGroup.set(h.group, []).get(h.group)).push(it);
+      else loose.push(it);
+    }
+    const out = [];
+    if (help.length) out.push({ key: 'help', title: 'Help Sessions', items: sorted(help) });
+    for (const name of [...byGroup.keys()].sort((a, b) => a.localeCompare(b))) out.push({ key: `g:${name}`, title: name, group: name, items: sorted(byGroup.get(name)) });
+    if (loose.length) out.push({ key: 'loose', title: 'Other', items: sorted(loose) });
+    if (shared.length) out.push({ key: 'shared', title: 'Shared With You', items: sorted(shared) });
+    // One section of everything: no heading.
+    if (out.length === 1 && out[0].key !== 'help' && out[0].key !== 'shared') out[0].title = '';
+    return out;
+  });
+  const count = $derived(sections.reduce((n, s) => n + s.items.length, 0));
+
+  // Groups folded away (this browser's); a search shows every match.
+  let collapsed = $state(new Set((() => { try { return JSON.parse(remembered('periscope-computer-groups-collapsed', '[]')); } catch { return []; } })()));
+  function fold(key, shut) {
+    const next = new Set(collapsed);
+    if (shut) next.add(key); else next.delete(key);
+    collapsed = next;
+    remember('periscope-computer-groups-collapsed', JSON.stringify([...next]));
+  }
+  const shut = (sec) => !!sec.title && !searching && collapsed.has(sec.key);
+
+  // The tags anything here carries: chips when there are few, a menu when
+  // there are many.
+  const allTags = $derived([...new Set([...(devices ?? []).flatMap((d) => d.tags ?? []), ...(hosts ?? []).filter((h) => h.mine).flatMap((h) => h.options?.tags ?? [])])]
+    .sort((a, b) => a.localeCompare(b)));
+  const deviceTags = $derived([...new Set((devices ?? []).flatMap((d) => d.tags ?? []))].sort());
+  const deviceGroups = $derived([...new Set((devices ?? []).map((d) => d.group))].sort((a, b) => a.localeCompare(b)));
+  const tagOn = (t) => has(query, tagToken(t));
+  const flipTag = (t) => (query = toggle(query, tagToken(t)));
+  const tagsOn = $derived(allTags.filter(tagOn).length);
+
+  // In words, counting everything, as the app says it.
+  const summary = $derived.by(() => {
+    if (!devices || !hosts) return '';
+    const all = [...devices.map(deviceStatus), ...hosts.map(hostStatus)];
+    if (!all.length) return 'Nothing here yet.';
+    const n = (s) => all.filter((x) => s.includes(x)).length;
+    const online = n(['online', 'in-use']), asleep = n(['asleep']), inUse = n(['in-use']);
+    return [`${all.length} computer${all.length === 1 ? '' : 's'}`, `${online} online`, asleep ? `${asleep} asleep` : null, inUse ? `${inUse} in use` : null]
+      .filter(Boolean).join(', ');
+  });
+  const nothing = $derived(devices && hosts && !devices.length && !hosts.length);
+
+  function clearFilters() {
+    query = '';
+    show = 'all';
+    kind = 'all';
+  }
+
+  // ---- Connecting and waking ----
+  // A wake under way (see WakeFlow): a computer or a saved host, while its
+  // router's sign-in is asked for and the dialog waits for it.
+  let flow = $state(null);
+  function wakeDevice(d) { flow = { device: d }; }
+  function wakeHost(h, mode = 'wake', view) { flow = { host: h, mode, view }; }
+  function flowDone(result) {
+    const f = flow;
+    flow = null;
+    if (f.device) {
+      if (result === 'waiting') watchDevice(f.device);
+      else if (result === 'awake' || result === 'connect') {
+        loadDevices();
+        if (result === 'connect') openSession(`/connect/${f.device.id}`);
+      }
+      return;
+    }
+    const h = f.host;
+    if (result === 'waiting') watchHost(h);
+    else if (result === 'awake') reach = { ...reach, [h.id]: true };
+    else if (result === 'up' || result === 'anyway' || result === 'connect') {
+      if (result !== 'anyway') reach = { ...reach, [h.id]: true };
+      onOpenHost(h, f.view);
+    }
+  }
+  // After a wake whose dialog was closed early: checks every couple of
+  // seconds until it's up (then says so, with Connect) or a minute and a half
+  // goes by (then says it hasn't, with Wake Again).
+  async function watchDevice(d) {
+    const since = Date.now();
+    woke = { ...woke, [d.id]: since };
+    let up = false;
+    while (Date.now() - since < 90_000 && woke[d.id] === since) {
+      await new Promise((ok) => setTimeout(ok, 2000));
+      up = await deviceUp(d.id);
+      if (up) break;
+    }
+    if (woke[d.id] !== since) return;
+    woke = { ...woke, [d.id]: 0 };
+    loadDevices();
+    if (up) toast(`${d.name} is awake`, { action: { label: 'Connect', run: () => openSession(`/connect/${d.id}`) } });
+    else toast(`${d.name} hasn't answered yet. It may still be starting, or the wake didn't reach it.`, { ms: 10000, action: { label: 'Wake Again', run: () => wakeDevice(d) } });
+  }
+  async function watchHost(h) {
+    if (watching[h.id]) return;
+    watching = { ...watching, [h.id]: true };
+    const until = Date.now() + 90_000;
+    let up = false;
+    while (Date.now() < until) {
+      await new Promise((ok) => setTimeout(ok, 2000));
+      up = await isUp(h);
+      reach = { ...reach, [h.id]: up };
+      if (up) break;
+    }
+    const { [h.id]: _, ...rest } = watching;
+    watching = rest;
+    if (up) toast(`${h.label} is awake`, { action: { label: 'Connect', run: () => onOpenHost(h) } });
+    else toast(`${h.label} hasn't answered yet. It may still be starting, or the wake didn't reach it.`, { ms: 10000, action: { label: 'Wake Again', run: () => wakeHost(h) } });
+  }
+
+  // The card's own action: Connect, waking it first when it's asleep; a
+  // computer that's off and can't be woken opens its page.
+  async function connect(it) {
+    const d = it.device;
+    if (d) {
+      if (d.online) openSession(`/connect/${d.id}`);
+      else if (d.can_wake && d.manage) wakeDevice(d);
+      else onOpen(d.id);
+      return;
+    }
+    openHost(it.host);
+  }
+  async function openHost(h, view) {
+    if (h.mine && h.options?.mac && reach[h.id] !== true) {
+      const up = await isUp(h);
+      reach = { ...reach, [h.id]: up };
+      if (!up) return wakeHost(h, 'connect', view);
+    }
+    onOpenHost(h, view);
+  }
+
+  // ---- Agent updates ----
+  let updating = $state({});
+  const updatingAt = {};
+  // "Updating…" until the agent says something, then what it says; if it
+  // never does (it restarted at once, or went back to the old build), the
+  // button is there again.
+  $effect(() => {
+    for (const d of devices ?? []) {
+      if (updating[d.id] && ((!d.update && Date.now() - (updatingAt[d.id] ?? 0) > 12000) || d.agent !== 'behind')) {
+        updating = { ...updating, [d.id]: false };
+      }
+    }
+  });
+  async function update(d) {
+    updating = { ...updating, [d.id]: true };
+    updatingAt[d.id] = Date.now();
+    try {
+      await api('POST', '/deploy/update', { devices: [d.id] });
+    } catch (e) {
+      toast(e.message, { error: true });
+      updating = { ...updating, [d.id]: false };
+    }
+  }
+
+  // ---- Saved hosts: edit, favorite, duplicate, delete ----
+  let editing = $state(null);
+  let routerForm = $state(false);
+  let backTo = $state(null);
+  let deleting = $state(null);
+  let importing = $state(false);
+  let busy = $state(false);
+  const blank = () => ({ id: null, label: '', protocol: 'ssh', address: '', port: 22, username: '', group: '', auth: 'auto', options: {}, mine: true, shared: false, shared_with: [] });
+  // Sent here from Account > Wake Routers: a new router to add, filled in as
+  // the app does (a guess at its address, port 22, admin), or a router's
+  // host to edit. Either way the form goes back there when it's done.
+  function fromAccount() {
+    const add = handoff.add;
+    const editId = handoff.edit;
+    handoff.add = handoff.edit = null;
+    if (add) {
+      backTo = '/account';
+      routerForm = true;
+      editing = { ...blank(), label: 'Router', address: routerAddressNear(add.near), port: 22, username: 'admin', options: { notes: ROUTER_NOTE } };
+    } else if (editId) {
+      const h = hosts?.find((x) => x.id === editId && x.mine);
+      if (h) {
+        backTo = '/account';
+        editing = h;
+      }
+    }
+  }
+  function editorClosed(saved) {
+    editing = null;
+    routerForm = false;
+    if (saved) loadHosts();
+    if (backTo) {
+      const to = backTo;
+      backTo = null;
+      goTo(to);
+    }
+  }
+  async function toggleFavorite(h) {
+    const options = { ...(h.options ?? {}) };
+    if (options.favorite === true) delete options.favorite;
+    else options.favorite = true;
+    try {
+      await api('PUT', `/hosts/${h.id}`, { label: h.label, protocol: h.protocol, address: h.address, port: h.port, username: h.username ?? '', group: h.group ?? '', auth: h.auth || 'auto', options, expected: h.modified });
+    } catch (e) {
+      toast(e.message, { error: true });
+    }
+    await loadHosts();
+  }
+  // A copy, as the app's Duplicate: the same machine and choices under
+  // "{name} Copy", not a favorite, not shared, never opened.
+  async function duplicate(h) {
+    const options = { ...(h.options ?? {}) };
+    delete options.favorite;
+    try {
+      const label = [...`${h.label} Copy`].slice(0, 60).join('');
+      const { id } = await api('POST', '/hosts', { label, protocol: h.protocol, address: h.address, port: h.port, username: h.username ?? '', group: h.group ?? '', auth: h.auth || 'auto', options });
+      await loadHosts();
+      const copy = hosts?.find((x) => x.id === id);
+      toast(`Duplicated as ${label}.`, copy ? { action: { label: 'Edit', run: () => (editing = copy) } } : {});
+    } catch (e) {
+      toast(e.message, { error: true });
+    }
+  }
+  async function deleteHost(h, close) {
+    busy = true;
+    try {
+      await api('DELETE', `/hosts/${h.id}`);
+      toast(`${h.label} deleted.`);
+      await loadHosts();
+    } catch (e) {
+      toast(e.message, { error: true });
+    }
+    close();
+    busy = false;
+  }
+  // Your hosts as a file (no passwords or keys: the server has none).
+  function exportAll() {
+    const mine = (hosts ?? []).filter((h) => h.mine);
+    if (!mine.length) return toast('No hosts of yours to export yet.');
+    const url = URL.createObjectURL(new Blob([exportHosts(mine)], { type: 'application/json' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: `periscope-hosts-${new Date().toISOString().slice(0, 10)}.json` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(`Exported ${mine.length} host${mine.length === 1 ? '' : 's'}.`);
+  }
+
+  // ---- Computers: share, remove, many at once ----
+  let sharing = $state(null);
+  let removing = $state(null);
+  let picked = $state({});
+  let bulk = $state(null);
+  const tickable = $derived(shownDevices.filter((d) => d.manage && !d.temporary));
+  const chosen = $derived((devices ?? []).filter((d) => picked[d.id] && d.manage));
+  const selecting = $derived(chosen.length > 0);
+  function pickAll() {
+    const next = { ...picked };
+    for (const d of tickable) next[d.id] = true;
+    picked = next;
+  }
+
+  // ---- Groups: rename (computers and hosts alike), ungroup, share ----
+  let renamingGroup = $state(null);
+  let sharingFolder = $state(null);
+  let directory = $state([]);
+  let groupError = $state('');
+  const hostsIn = (g) => (hosts ?? []).filter((h) => h.mine && h.group === g);
+  const devicesIn = (g) => (devices ?? []).filter((d) => d.manage && !d.temporary && d.group === g);
+  async function renameGroup(from, to, close) {
+    busy = true;
+    groupError = '';
+    try {
+      if (hostsIn(from).length) await api('PUT', '/hosts-folders/rename', { from, to });
+      if (to && devicesIn(from).length) await api('POST', '/devices/bulk', { action: 'move', devices: devicesIn(from).map((d) => d.id), group: to });
+      if (collapsed.has(`g:${from}`)) { fold(`g:${from}`, false); if (to) fold(`g:${to}`, true); }
+      close?.();
+      toast(to ? `Renamed ${from} to ${to}.` : `The hosts in ${from} are ungrouped.`);
+      await Promise.all([loadHosts(), loadDevices()]);
+    } catch (e) {
+      if (close) groupError = e.message;
+      else toast(e.message, { error: true });
+    }
+    busy = false;
+  }
+  const folderOf = (name) => folders.find((f) => f.name === name) ?? { name, shared: false, shared_with: [] };
+  async function shareFolder(name) {
+    groupError = '';
+    sharingFolder = { ...folderOf(name), shared_with: [...folderOf(name).shared_with] };
+    try {
+      directory = (await api('GET', '/people/directory')).people;
+    } catch {
+      directory = [];
+    }
+  }
+  async function saveFolderShares(close) {
+    busy = true;
+    try {
+      await api('PUT', '/hosts-folders/share', { name: sharingFolder.name, everyone: sharingFolder.shared, users: sharingFolder.shared_with });
+      close();
+      await loadHosts();
+    } catch (e) {
+      groupError = e.message;
+    }
+    busy = false;
+  }
+  function groupMenu(sec) {
+    const items = [{ label: 'Rename Group', icon: 'edit', run: () => { groupError = ''; renamingGroup = { from: sec.group, to: sec.group }; } }];
+    if (hostsIn(sec.group).length) {
+      items.push({ label: 'Ungroup Hosts', icon: 'close', run: () => renameGroup(sec.group, '') });
+      items.push({ label: 'Share Hosts in Group', icon: 'share', run: () => shareFolder(sec.group) });
+    }
+    return items;
+  }
+
+  // ---- Each card's menu: the app's sheet, in the same order ----
+  function menuFor(it) {
+    const d = it.device;
+    if (d) {
+      const items = [];
+      if (d.online) items.push({ label: 'Connect', icon: 'devices', run: () => openSession(`/connect/${d.id}`) });
+      if (d.online && d.about?.files) items.push({ label: 'Files', icon: 'folder-open', run: () => onOpenFiles(d.id) });
+      if (!d.online && d.can_wake && d.manage) items.push({ label: 'Wake', icon: 'bolt', run: () => wakeDevice(d) });
+      if (items.length) items.push('-');
+      items.push({ label: 'Computer Page', icon: 'info', run: () => onOpen(d.id) });
+      if (d.manage && !d.temporary) items.push({ label: 'Share', icon: 'share', run: () => (sharing = d) });
+      if (admin && d.agent === 'behind' && d.online && !updating[d.id]) items.push({ label: 'Update Agent', icon: 'deploy', run: () => update(d) });
+      if (d.manage) items.push('-', { label: d.temporary ? 'End Help Session' : 'Remove', icon: d.temporary ? 'close' : 'trash', danger: true, run: () => (removing = d) });
+      return items;
+    }
+    const h = it.host;
+    const items = [{ label: 'Connect', icon: h.protocol === 'ssh' ? 'terminal' : 'desktop', run: () => openHost(h) }];
+    if (h.protocol === 'ssh') items.push({ label: 'Files', icon: 'folder-open', run: () => openHost(h, 'files') });
+    if (h.mine && h.options?.mac && reach[h.id] !== true) items.push({ label: 'Wake', icon: 'bolt', run: () => wakeHost(h) });
+    if (!h.mine) return items;
+    items.push('-',
+      { label: h.options?.favorite ? 'Remove from Favorites' : 'Add to Favorites', icon: h.options?.favorite ? 'star' : 'star-outline', run: () => toggleFavorite(h) },
+      { label: 'Edit', icon: 'edit', run: () => (editing = h) },
+      { label: 'Duplicate', icon: 'copy', run: () => duplicate(h) },
+      '-', { label: 'Delete', icon: 'trash', danger: true, run: () => (deleting = h) });
+    return items;
+  }
+
+  // ---- Adding ----
+  let choosing = $state(false);
+  let addingComputer = $state(false);
+  let helping = $state(false);
+  function choose(what) {
+    choosing = false;
+    if (what === 'computer') addingComputer = true;
+    else if (what === 'host') editing = blank();
+    else if (what === 'import') importing = true;
+  }
+
+  // / goes to the search (the app's Ctrl+K); N adds a host (its Ctrl+N).
+  $effect(() => {
+    const key = (e) => {
+      if (notForShortcuts(e) || editing) return;
+      if (e.key === '/' && searchBox) {
+        e.preventDefault();
+        searchBox.focus();
+        searchBox.select();
+      } else if ((e.key === 'n' || e.key === 'N') && !e.shiftKey && gateway) {
+        e.preventDefault();
+        editing = blank();
+      }
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  });
+</script>
+
+{#snippet agentBadge(it)}
+  {@const d = it.device}
+  {#if d?.agent === 'behind'}
+    <!-- Its agent is older than the server's: an admin updates it here (it
+         restarts once nobody's using it); anyone sees it. -->
+    {#if updateStatus(d.update)?.failed}
+      <button class="badge" type="button" title="{updateStatus(d.update).detail} Click to try again." onclick={() => update(d)}><Icon name="deploy" size={14} />Update failed: try again</button>
+    {:else if updateStatus(d.update)}
+      <span class="badge">{updateStatus(d.update).text}</span>
+    {:else if updating[d.id]}
+      <span class="badge">Updating{d.viewer ? ' after the session' : ''}…</span>
+    {:else if admin && d.online}
+      <button class="badge" type="button" title="Update Periscope Agent{d.agent_version ? ` (now ${d.agent_version})` : ''}" onclick={() => update(d)}><Icon name="deploy" size={14} />Update Agent</button>
+    {:else}
+      <span class="badge" title={d.online ? 'An admin can update it' : "It can be updated when it's online"}>Update available</span>
+    {/if}
+  {/if}
+{/snippet}
+
+<div class="head">
+  <div class="title">
+    <h1>Computers</h1>
+    <p class="muted">{summary}</p>
+  </div>
+  <div class="head-actions">
+    <button class="button" type="button" onclick={() => (helping = true)}><Icon name="people" size={18} />Help Someone</button>
+    {#if !nothing}
+      <button class="button primary" type="button" onclick={() => (choosing = true)}><Icon name="plus" size={18} />Add</button>
+    {/if}
+  </div>
+</div>
+
+{#if error && devices}<LoadError {error} onRetry={loadDevices} />{/if}
+{#if hostError}<LoadError error={hostError} onRetry={loadHosts} />{/if}
+
+{#if !devices || !hosts}
+  {#if error}<LoadError {error} onRetry={loadDevices} />{:else}<Spinner />{/if}
+{:else if nothing}
+  <!-- Nothing yet: the choices themselves, not a button that opens them. -->
+  <div class="first">
+    <h2>Nothing here yet</h2>
+    <p class="muted">Add a computer to see it here, whether it's on, and a Connect that works from anywhere.</p>
+    {@render choices()}
+  </div>
+{:else}
+  <div class="tools">
+    <label class="search">
+      <span class="visually-hidden">Search or type an address</span>
+      <Icon name="search" size={18} />
+      <input type="search" placeholder="Search" bind:this={searchBox} bind:value={query} aria-keyshortcuts="/"
+        title="Words match name, address, system, person, group and tags. Narrow with tag:, group:, os:, owner:, status: (online, asleep, offline, in-use, shared, mine) or agent: (old, current). Put - before one to turn it around. Press / to search.">
+    </label>
+    <Segmented label="Status" value={show} onchange={(v) => (show = v)} small
+      options={[{ value: 'all', label: 'All' }, { value: 'online', label: 'Online' }, { value: 'in-use', label: 'In Use' }, { value: 'asleep', label: 'Asleep' }, { value: 'offline', label: 'Offline' }]} />
+    <div class="menus">
+      <MenuButton label="Kind" icon="devices" text={narrow ? '' : KINDS.find(([k]) => k === kind)[1]} on={kind !== 'all'} align="start"
+        items={KINDS.map(([k, label]) => ({ label, checked: kind === k, run: () => (kind = k) }))} />
+      {#if allTags.length > 8}
+        <MenuButton label="Tags" icon="tag" text={narrow ? '' : tagsOn ? `Tags (${tagsOn})` : 'Tags'} on={tagsOn > 0} align="start"
+          items={allTags.map((t) => ({ label: t, checked: tagOn(t), run: () => flipTag(t) }))} />
+      {/if}
+      <MenuButton label="Sort" icon="sort" text={narrow ? '' : SORTS.find(([k]) => k === sort)[1]} align="start"
+        items={SORTS.map(([k, label]) => ({ label, checked: sort === k, run: () => { sort = k; remember('periscope-host-sort', k); } }))} />
+      <MenuButton label="View" icon={VIEWS.find(([k]) => k === viewChoice)[2]} text={narrow ? '' : VIEWS.find(([k]) => k === viewChoice)[1]} align="start"
+        items={VIEWS.map(([k, label, icon]) => ({ label, icon, checked: viewChoice === k, run: () => { viewChoice = k; remember('periscope-view', k); } }))} />
+      {#if gateway}
+        <MenuButton label="More" icon="more" align="start" items={[
+          { label: 'Import Hosts', icon: 'upload-file', run: () => (importing = true) },
+          { label: 'Export Hosts', icon: 'download', run: exportAll },
+        ]} />
+      {/if}
+    </div>
+  </div>
+
+  {#if allTags.length && allTags.length <= 8}
+    <div class="chips" role="group" aria-label="Tags">
+      {#each allTags as t (t)}
+        <button type="button" class="chip" class:on={tagOn(t)} aria-pressed={tagOn(t)} onclick={() => flipTag(t)}>{t}</button>
+      {/each}
+    </div>
+  {/if}
+
+  {#if !count}
+    <Empty compact icon="search" title="Nothing Matches">
+      Try other words, or show everything.
+      {#snippet action()}<button class="button" type="button" onclick={clearFilters}>Show All</button>{/snippet}
+    </Empty>
+  {:else}
+    {#each sections as sec (sec.key)}
+      {#if sec.title}
+        <!-- As the app's group heading: folds away on a click, its count,
+             and (for your own) Rename, Ungroup and Share behind the "…". -->
+        <div class="folder">
+          <h2>
+            <button class="fold" type="button" aria-expanded={!shut(sec)} disabled={searching}
+              title={searching ? undefined : shut(sec) ? `Show ${sec.title}` : `Hide ${sec.title}`} onclick={() => fold(sec.key, !shut(sec))}>
+              <span class="chev" class:shut={shut(sec)}><Icon name="chevron-down" size={20} /></span>
+              <span class="name">{sec.title}</span>
+              <span class="count" aria-label="{sec.items.length} {sec.items.length === 1 ? 'computer' : 'computers'}">{sec.items.length}</span>
+            </button>
+          </h2>
+          {#if sec.group && hostsIn(sec.group).length && (folderOf(sec.group).shared || folderOf(sec.group).shared_with.length)}
+            <span class="pill">{folderOf(sec.group).shared ? 'Hosts Shared With Everyone' : `Hosts Shared With ${folderOf(sec.group).shared_with.length}`}</span>
+          {/if}
+          <span class="rule" aria-hidden="true"></span>
+          {#if sec.group}<MenuButton label="{sec.group} Group Actions" icon="more-horiz" items={groupMenu(sec)} />{/if}
+        </div>
+      {/if}
+      {#if !shut(sec)}
+        <div class={view} role={view === 'compact' ? 'table' : view === 'list' ? 'list' : undefined} aria-label={sec.title || 'Computers'}>
+          {#each sec.items as it (it.key)}
+            {@const d = it.device}
+            <ComputerCard item={it} {view} menu={menuFor(it)} {selecting} slot={tickable.length > 0}
+              picked={!!(d && picked[d.id])}
+              onPick={d && d.manage && !d.temporary ? (on) => (picked = { ...picked, [d.id]: on }) : null}
+              onConnect={() => connect(it)}
+              onWake={d ? (d.can_wake && d.manage ? () => wakeDevice(d) : null) : it.host.mine && it.host.options?.mac ? () => wakeHost(it.host) : null}
+              onPage={d ? () => onOpen(d.id) : null}
+              onTag={flipTag} {tagOn} extra={agentBadge} />
+          {/each}
+        </div>
+      {/if}
+    {/each}
+  {/if}
+{/if}
+
+{#if chosen.length}
+  <div class="bar" role="toolbar" aria-label="Actions for the {chosen.length} selected">
+    <span class="sel"><b>{chosen.length}</b> selected</span>
+    {#if chosen.length < tickable.length}<button class="button small" type="button" onclick={pickAll}>Select All</button>{/if}
+    <button class="button small" type="button" onclick={() => (bulk = 'wake')}><Icon name="bolt" size={16} />Wake</button>
+    <button class="button small" type="button" onclick={() => (bulk = 'move')}><Icon name="folder" size={16} />Move</button>
+    <button class="button small" type="button" onclick={() => (bulk = 'tag_add')}><Icon name="tag" size={16} />Add Tag</button>
+    <button class="button small" type="button" onclick={() => (bulk = 'tag_remove')}>Remove Tag</button>
+    {#if admin}<button class="button small" type="button" onclick={() => (bulk = 'update')}><Icon name="deploy" size={16} />Update Agent</button>{/if}
+    <button class="button small danger-text" type="button" onclick={() => (bulk = 'remove')}><Icon name="trash" size={16} />Remove</button>
+    <button class="icon clear" type="button" aria-label="Clear the selection" title="Clear" onclick={() => (picked = {})}><Icon name="close" size={18} /></button>
+  </div>
+{/if}
+
+{#snippet choices()}
+  <div class="choices">
+    <button type="button" class="choice" onclick={() => choose('computer')}>
+      <span class="ic"><Icon name="cast-connected" size={22} /></span>
+      <span class="ct"><b>Add Computer</b><span>Install Periscope on it: the best picture, from anywhere.</span></span>
+    </button>
+    <button type="button" class="choice" disabled={!gateway} onclick={() => choose('host')}>
+      <span class="ic"><Icon name="desktop" size={22} /></span>
+      <span class="ct"><b>Add Host</b><span>{gateway ? 'An RDP, VNC or SSH machine, with nothing to install.' : admin ? 'Turn on the web terminal in Server > Features to add RDP, VNC and SSH machines.' : 'An admin can turn on RDP, VNC and SSH machines here.'}</span></span>
+    </button>
+    {#if gateway}
+      <button type="button" class="choice" onclick={() => choose('import')}>
+        <span class="ic"><Icon name="upload-file" size={22} /></span>
+        <span class="ct"><b>Import Hosts</b><span>From a file the app, or another app, exported.</span></span>
+      </button>
+    {/if}
+  </div>
+{/snippet}
+
+{#if choosing}
+  <Modal title="Add" onClose={() => (choosing = false)}>
+    {#snippet children()}{@render choices()}{/snippet}
+  </Modal>
+{/if}
+
+{#if bulk}
+  <BulkDialog action={bulk} devices={chosen} groups={deviceGroups} tags={bulk === 'tag_remove' ? [...new Set(chosen.flatMap((d) => d.tags ?? []))].sort() : deviceTags}
+    onClose={(done) => { bulk = null; if (done) { picked = {}; loadDevices(); } }} />
+{/if}
+
+{#if flow}
+  {#if flow.device}
+    <WakeFlow host={{ id: flow.device.id, label: flow.device.name }} path={`/devices/${flow.device.id}/wake`} onDone={flowDone} />
+  {:else}
+    <WakeFlow host={flow.host} {hosts} mode={flow.mode} onDone={flowDone} />
+  {/if}
+{/if}
+
+{#if sharing}
+  <ShareDialog device={sharing} {user} onClose={(saved) => { sharing = null; if (saved) loadDevices(); }} />
+{/if}
+
+{#if removing}
+  <RemoveDialog device={removing} onClose={(gone) => { if (gone) devices = devices.filter((x) => x.id !== removing.id); removing = null; }} />
+{/if}
+
+{#if helping}
+  <HelpSomeone onClose={() => { helping = false; loadDevices(); }} />
+{/if}
+
+{#if addingComputer}
+  <AddDevice {user} onClose={() => { addingComputer = false; loadDevices(); }} />
+{/if}
+
+{#if editing}
+  <HostEditor host={editing} hosts={hosts ?? []} {user} router={routerForm} onClose={editorClosed}
+    onOpen={(h) => { editing = null; onOpenHost(h); }} />
+{/if}
+
+{#if importing}
+  <HostImport saved={(hosts ?? []).filter((h) => h.mine)} onClose={(n) => { importing = false; if (n) loadHosts(); }} />
+{/if}
+
+{#if deleting}
+  <Modal title="Delete Host?" onClose={() => (deleting = null)}>
+    {#snippet children()}
+      <p class="muted">Delete {deleting.label}? It is removed from the app too.</p>
+    {/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={close}>Cancel</button>
+      <button class="button danger" type="button" disabled={busy} onclick={() => deleteHost(deleting, close)}>Delete</button>
+    {/snippet}
+  </Modal>
+{/if}
+
+{#if renamingGroup}
+  <Modal title={`Rename ${renamingGroup.from}`} onClose={() => (renamingGroup = null)}>
+    {#snippet children(close)}
+      <form class="form" onsubmit={(e) => { e.preventDefault(); renameGroup(renamingGroup.from, renamingGroup.to.trim(), close); }}>
+        <div class="field"><label for="g-name">Group Name</label>
+          <input id="g-name" bind:value={renamingGroup.to} maxlength="40" required autocomplete="off">
+          <span class="field-hint">Renamed here and in the app, for its computers and saved hosts alike. Who it's shared with stays the same.</span>
+        </div>
+        {#if groupError}<p class="error" role="alert">{groupError}</p>{/if}
+        <div class="end">
+          <button class="button text" type="button" onclick={close}>Cancel</button>
+          <button class="button primary" disabled={busy || !renamingGroup.to.trim()}>Rename</button>
+        </div>
+      </form>
+    {/snippet}
+  </Modal>
+{/if}
+
+{#if sharingFolder}
+  <Modal title={`Share ${sharingFolder.name}`} onClose={() => (sharingFolder = null)}>
+    {#snippet children(close)}
+      <p class="muted">Everyone you share this group's hosts with can open each of them, including ones you add later, with their own password. Computers are shared one at a time, from their menu.</p>
+      <fieldset class="share">
+        <legend>Share With</legend>
+        <label class="check"><input type="checkbox" bind:checked={sharingFolder.shared}> Everyone on this server</label>
+        {#if !sharingFolder.shared}
+          {#each directory.filter((p) => p.id !== user.id) as p (p.id)}
+            <label class="check"><input type="checkbox" checked={sharingFolder.shared_with.includes(p.id)}
+              onchange={(e) => (sharingFolder.shared_with = e.currentTarget.checked ? [...sharingFolder.shared_with, p.id] : sharingFolder.shared_with.filter((x) => x !== p.id))}> {p.name}</label>
+          {/each}
+        {/if}
+      </fieldset>
+      {#if groupError}<p class="error" role="alert">{groupError}</p>{/if}
+      <div class="end">
+        <button class="button text" type="button" onclick={close}>Cancel</button>
+        <button class="button primary" disabled={busy} onclick={() => saveFolderShares(close)}>Save</button>
+      </div>
+    {/snippet}
+  </Modal>
+{/if}
+
+<style>
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; flex-wrap: wrap; }
+  .title { display: flex; flex-direction: column; gap: 6px; }
+  .head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .tools { display: flex; align-items: center; gap: 10px 12px; margin-bottom: 14px; flex-wrap: wrap; }
+  .search { display: flex; align-items: center; gap: 10px; flex: 1 1 260px; max-width: 420px; height: 40px; padding: 0 14px;
+    border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
+  .search:focus-within { border-color: var(--accent); }
+  .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
+  .menus { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .chip { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border);
+    background: var(--raised); color: var(--text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .chip:hover { border-color: var(--border-strong); }
+  .chip.on { background: var(--accent-muted); border-color: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent); font-weight: 600; }
+
+  /* As the app's group heading: chevron, name, count, then a rule to the end. */
+  .folder { display: flex; align-items: center; gap: 8px; margin: 22px 0 10px; min-width: 0; }
+  .folder h2 { margin: 0; font-size: 15px; min-width: 0; max-width: 60%; }
+  .fold { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 8px 4px 2px; border: 0; border-radius: var(--r-md); background: none;
+    color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+  .fold:hover:not(:disabled) { background: var(--raised); }
+  .fold:disabled { cursor: default; }
+  .fold .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chev { display: inline-flex; color: var(--text-2); transition: transform 200ms var(--ease); }
+  .chev.shut { transform: rotate(-90deg); }
+  @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
+  .count { flex: none; padding: 1px 7px; border-radius: 99px; background: var(--high); color: var(--text-2); font-size: 12px; font-weight: 500; }
+  .pill { flex: none; padding: 1px 8px; border-radius: var(--r-sm); background: var(--high); color: var(--text-2); font-size: 12px; font-weight: 600; }
+  .rule { flex: 1; min-width: 12px; height: 1px; background: var(--border); }
+
+  /* The three views. */
+  .grid { display: grid; gap: 22px 18px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); column-gap: 24px; border-top: 1px solid var(--border); }
+  .compact { border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
+  .compact > :global(:last-child) { border-bottom: 0; }
+
+  .badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 12px; font-weight: 600;
+    padding: 1px 7px; border-radius: var(--r-sm); border: 0; background: var(--accent-muted); color: var(--accent); }
+  button.badge { cursor: pointer; }
+
+  /* Nothing yet, and Add: the same choices. */
+  .first { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 640px; padding: 28px 0; }
+  .first h2 { margin: 0; font-size: 22px; }
+  .choices { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+  .choice { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-md);
+    background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .choice:hover:not(:disabled) { border-color: var(--accent); }
+  .choice:disabled { cursor: default; opacity: 0.7; }
+  .ic { flex: none; width: 42px; height: 42px; border-radius: var(--r-md); display: grid; place-items: center; background: var(--accent-muted); color: var(--accent); }
+  .ct { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .ct span { font-size: 13px; color: var(--text-2); }
+
+  /* Over the list's end, so it's in reach however far down you are. */
+  .bar { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    width: fit-content; max-width: 100%; margin: 18px auto 0; padding: 8px 10px 8px 16px; border-radius: var(--r-md);
+    background: var(--raised); border: 1px solid var(--border-strong); box-shadow: 0 8px 30px rgb(0 0 0 / 0.35); }
+  @media (max-width: 760px) { .bar { bottom: calc(84px + env(safe-area-inset-bottom)); } }
+  .sel { margin-right: 6px; font-size: 14px; color: var(--text-2); }
+  .sel b { color: var(--text); }
+  .icon { display: inline-flex; align-items: center; justify-content: center; padding: 8px; border: 0; border-radius: var(--r-sm); background: transparent;
+    color: var(--text-3); cursor: pointer; }
+  .icon:hover { background: var(--high); color: var(--text); }
+  .button.small { height: 36px; padding: 0 14px; font-size: 14px; border-radius: var(--r-sm); }
+
+  .form { display: flex; flex-direction: column; gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+  .field-hint { font-size: 12.5px; font-weight: 400; color: var(--text-3); }
+  .share { border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; max-height: 190px; overflow: auto; }
+  .share legend { font-size: 13px; font-weight: 600; padding: 0 6px; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 400; }
+  .end { display: flex; justify-content: flex-end; gap: 8px; }
+</style>

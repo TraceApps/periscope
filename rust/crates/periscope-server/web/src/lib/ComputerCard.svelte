@@ -1,0 +1,216 @@
+<!-- One machine in the Computers list, as the app's host card: a computer
+     with the agent, a saved host or one shared with you, the same parts in
+     the same places whichever it is. Grid is the lens (the last picture, lit
+     when it's on, dimmed asleep, faded to its system's mark when off); List
+     is the app's phone row; Compact is one line. The card itself connects
+     (wakes first, asleep); everything else is in its menu. -->
+<script>
+  import Icon from './Icon.svelte';
+  import OsBadge from './OsBadge.svelte';
+  import StatusDot from './StatusDot.svelte';
+  import MenuButton from './MenuButton.svelte';
+
+  // item: { key, kind, name, favorite, status, waking, viewer, address,
+  //   system, os, picture, owner, tags, lastSeen, page }
+  // extra(item): what else it shows under its name (an agent's update).
+  // view: grid, list or compact. picked/onPick: selection, where it can be.
+  // onConnect: the card's action; onWake: asleep, Wake beside it.
+  // onTag(t)/tagOn(t): a tag pill narrows the list to it.
+  // slot: keep a checkbox's room though this one has none, so rows line up.
+  let { item, view = 'grid', menu = [], picked = false, selecting = false, slot = false, onPick = null, onConnect, onWake = null, onTag, tagOn, onPage = null, extra = null } = $props();
+
+  const KINDS = { agent: 'Agent', ssh: 'SSH', sftp: 'SFTP', rdp: 'RDP', vnc: 'VNC' };
+  const KIND_ICONS = { agent: 'cast-connected', ssh: 'terminal', sftp: 'folder-copy', rdp: 'desktop', vnc: 'screen-share' };
+  const asleep = $derived(item.status === 'asleep');
+  const off = $derived(item.status === 'offline');
+  const dot = $derived(item.waking ? 'asleep' : item.viewer ? 'in-use' : item.status);
+  const word = $derived(
+    item.waking ? 'Waking…'
+      : item.viewer ? `In Use by ${item.viewer}`
+      : { online: 'Online', asleep: 'Asleep', offline: 'Offline', unknown: 'Checking' }[item.status] ?? 'Checking',
+  );
+  // What the card does when it's tapped, in words, for the hint and readers.
+  const action = $derived(asleep && onWake ? 'Wake and Connect' : 'Connect');
+  const can = $derived(item.status !== 'offline' || !!onPage);
+  const meta = $derived(item.address || item.system);
+</script>
+
+{#snippet mark(size)}
+  {#if item.os?.id}<OsBadge id={item.os.id} kernel={item.os.kernel} {size} />
+  {:else}<span class="glyph"><Icon name={KIND_ICONS[item.kind] ?? 'devices'} size={Math.round(size * 0.6)} /></span>{/if}
+{/snippet}
+
+{#snippet status()}
+  <span class="st" class:on={item.status === 'online'} class:sleep={asleep || item.waking}>
+    <StatusDot status={dot} pulse={item.waking} announce={false} />{word}
+  </span>
+{/snippet}
+
+{#snippet tags()}
+  {#if item.tags?.length}
+    <span class="tags">{#each item.tags as t (t)}<button type="button" class="tag" class:on={tagOn(t)} aria-pressed={tagOn(t)}
+      title="Show Only {t}" onclick={(e) => { e.stopPropagation(); onTag(t); }}>{t}</button>{/each}</span>
+  {/if}
+{/snippet}
+
+{#snippet name()}
+  <span class="nmrow">
+    {#if onPage}
+      <a class="name" href={item.page} onclick={(e) => { e.preventDefault(); onPage(); }}>{item.name}</a>
+    {:else}
+      <span class="name">{item.name}</span>
+    {/if}
+    {#if item.favorite}<span class="star" title="Favorite"><Icon name="star" size={14} /><span class="visually-hidden">Favorite</span></span>{/if}
+  </span>
+{/snippet}
+
+{#snippet pick()}
+  {#if onPick}
+    <input class="pick" type="checkbox" aria-label="Select {item.name}" checked={picked} onchange={(e) => onPick(e.currentTarget.checked)}>
+  {:else if slot && view !== 'grid'}
+    <span class="pick" aria-hidden="true"></span>
+  {/if}
+{/snippet}
+
+{#if view === 'grid'}
+  <article class="card" class:picked class:selecting aria-label={item.name}>
+    <button type="button" class="lens" class:asleep class:off class:blank={!item.picture || off} aria-label="{action} {item.name}" disabled={!can} onclick={onConnect}>
+      {#if item.picture && !off}
+        <img src={item.picture} alt="" loading="lazy" decoding="async">
+      {:else}
+        <span class="mark">{@render mark(48)}</span>
+      {/if}
+      <span class="kind">{KINDS[item.kind] ?? item.kind}</span>
+      {#if item.picture && !off}<span class="corner">{@render mark(22)}</span>{/if}
+      {#if can}<span class="hint"><span>{off ? 'Open Its Page' : action}</span></span>{/if}
+    </button>
+    {@render pick()}
+    <div class="nm">{@render name()}<span class="end"><MenuButton label="More for {item.name}" items={menu} /></span></div>
+    <div class="line">{@render status()}{#if meta}<span class="meta">{meta}</span>{/if}</div>
+    {#if item.owner}<span class="owner">{item.owner}</span>{/if}
+    {@render tags()}
+    {#if extra}{@render extra(item)}{/if}
+  </article>
+{:else if view === 'list'}
+  <div class="row" class:picked role="listitem">
+    {@render pick()}
+    <button type="button" class="thumb" class:asleep class:off class:blank={!item.picture || off} aria-label="{action} {item.name}" disabled={!can} onclick={onConnect}>
+      {#if item.picture && !off}<img src={item.picture} alt="" loading="lazy" decoding="async">{:else}{@render mark(28)}{/if}
+    </button>
+    <div class="text">
+      <div class="nm">{@render name()}<span class="kind-word">{KINDS[item.kind] ?? item.kind}</span></div>
+      <div class="line">{@render status()}{#if meta}<span class="meta">{meta}</span>{/if}</div>
+      {#if item.owner}<span class="owner">{item.owner}</span>{/if}
+      {@render tags()}
+      {#if extra}{@render extra(item)}{/if}
+    </div>
+    <div class="acts">
+      {#if asleep && onWake && !item.waking}
+        <button class="icon" type="button" title="Wake" aria-label="Wake {item.name}" onclick={onWake}><Icon name="bolt" size={18} /></button>
+      {/if}
+      <MenuButton label="More for {item.name}" items={menu} />
+    </div>
+  </div>
+{:else}
+  <div class="compact" class:picked role="row">
+    <span class="c-pick" role="cell">{@render pick()}</span>
+    <span class="c-name" role="cell">{@render mark(22)}<span class="c-stack">{@render name()}{#if item.owner}<span class="owner">{item.owner}</span>{/if}</span></span>
+    <span class="kind-word" role="cell">{KINDS[item.kind] ?? item.kind}</span>
+    <span class="meta" role="cell">{meta}</span>
+    <span role="cell">{@render status()}</span>
+    <span class="meta" role="cell">{item.lastSeen ?? ''}</span>
+    <span class="acts" role="cell">
+      {#if asleep && onWake && !item.waking}
+        <button class="icon" type="button" title="Wake" aria-label="Wake {item.name}" onclick={onWake}><Icon name="bolt" size={18} /></button>
+      {:else if can && !off}
+        <button class="button small" type="button" onclick={onConnect}>Connect</button>
+      {/if}
+      <MenuButton label="More for {item.name}" items={menu} />
+    </span>
+  </div>
+{/if}
+
+<style>
+  /* Grid: the lens. */
+  .card { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .lens { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 10; padding: 0; overflow: hidden;
+    border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surround); color: var(--text-3); cursor: pointer; }
+  .lens img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .lens:disabled { cursor: default; }
+  .lens:not(:disabled):hover, .lens:focus-visible { border-color: var(--accent); outline: 0; }
+  /* Asleep: the last picture dimmed and moon-tinted; off: its system's mark. */
+  .lens.asleep img, .thumb.asleep img { filter: grayscale(0.85) brightness(0.5); }
+  .lens.asleep::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--asleep) 18%, transparent), transparent); }
+  .lens.off .mark, .thumb.off :global(*) { opacity: 0.6; }
+  .mark { display: inline-flex; }
+  /* No picture yet (or off): the system's mark on a quiet surface, never an
+     empty black screen; black is only ever around a real picture. */
+  .lens.blank, .thumb.blank { background: var(--high); }
+  .lens.blank .kind { background: var(--raised); color: var(--text-2); }
+  .kind { position: absolute; top: 8px; right: 8px; padding: 1px 7px; border-radius: var(--r-sm); background: rgb(0 0 0 / 0.55);
+    color: #ECEAE4; font-size: 12px; font-weight: 600; }
+  .corner { position: absolute; right: 8px; bottom: 8px; display: inline-flex; }
+  .hint { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.35); opacity: 0;
+    transition: opacity var(--quick) var(--ease); }
+  .hint span { padding: 6px 12px; border-radius: var(--r-md); background: var(--accent-fill); color: var(--on-accent); font-weight: 700; font-size: 13px; }
+  .lens.asleep .hint span { background: var(--asleep); color: var(--canvas); }
+  .lens:not(:disabled):hover .hint, .lens:focus-visible .hint { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .hint { transition: none; } }
+  /* Ticked from a corner: there on hover or focus, and while choosing. */
+  .card .pick { position: absolute; top: 8px; left: 8px; opacity: 0; }
+  .card:hover .pick, .card:focus-within .pick, .card.selecting .pick, .card.picked .pick { opacity: 1; }
+  @media (hover: none) { .card .pick { opacity: 1; } }
+  .card.picked .lens { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-muted); }
+  .nm { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .nmrow { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .nm .end { margin-left: auto; }
+  .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 15px; color: inherit; text-decoration: none; }
+  a.name:hover { color: var(--accent); }
+  .star { display: inline-flex; color: var(--accent); flex: none; }
+  .line { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
+  .st { display: inline-flex; align-items: center; gap: 7px; color: var(--text-2); font-weight: 600; white-space: nowrap; }
+  .st.on { color: var(--online); }
+  .st.sleep { color: var(--asleep); }
+  .meta { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3);
+    font-variant-numeric: tabular-nums; }
+  .owner { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tag { padding: 1px 7px; border: 0; border-radius: var(--r-sm); background: var(--high); color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; }
+  .tag:hover { color: var(--text); }
+  .tag.on { background: var(--accent-muted); color: var(--accent); }
+  .pick { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent-fill); cursor: pointer; }
+  span.pick { display: inline-block; }
+  .glyph { display: inline-grid; place-items: center; color: var(--text-3); }
+
+  /* List: the app's phone row. */
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 6px; border-bottom: 1px solid var(--border); min-width: 0; }
+  .row.picked { background: var(--accent-muted); }
+  .thumb { position: relative; flex: none; display: grid; place-items: center; width: 92px; aspect-ratio: 16 / 10; padding: 0; overflow: hidden;
+    border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surround); cursor: pointer; }
+  .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .thumb:disabled { cursor: default; }
+  .thumb:not(:disabled):hover, .thumb:focus-visible { border-color: var(--accent); outline: 0; }
+  .text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+  .text .meta { margin-left: 0; }
+  .kind-word { flex: none; font-size: 12px; font-weight: 600; color: var(--text-3); }
+  .nm .kind-word { margin-left: auto; }
+  .acts { display: flex; align-items: center; gap: 2px; flex: none; }
+  .icon { display: inline-flex; align-items: center; justify-content: center; padding: 8px; border: 0; border-radius: var(--r-sm);
+    background: transparent; color: var(--asleep); cursor: pointer; }
+  .icon:hover { background: var(--high); }
+
+  /* Compact: one line, the columns the old table had. */
+  .compact { display: grid; grid-template-columns: 26px minmax(200px, 2.4fr) 64px minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(80px, 0.8fr) 140px;
+    align-items: center; gap: 14px; min-height: 52px; padding: 0 14px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .compact.picked { background: var(--accent-muted); }
+  .compact .meta { margin-left: 0; }
+  .c-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .c-stack { display: flex; flex-direction: column; min-width: 0; }
+  .compact .acts { justify-content: flex-end; }
+  .button.small { height: 34px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
+  @media (max-width: 900px) {
+    .compact { grid-template-columns: 24px minmax(0, 1fr) auto; }
+    .compact > :nth-child(3), .compact > :nth-child(4), .compact > :nth-child(6) { display: none; }
+    .compact > :nth-child(5) { grid-column: 2; }
+  }
+</style>
