@@ -3,6 +3,12 @@
 // lists them). Change a word in the ARB, then run `python3 tool/strings.py`.
 
 export const STRINGS = {
+  "activityEmptyBody": "Sign-ins, connections and changes show up here as they happen.",
+  "activityEmptyTitle": "Nothing Here Yet",
+  "activityIntro": "Sign-ins, connections, computers and people, for the last 90 days.",
+  "activityNoMatchBody": "Try other words, or show everything.",
+  "activityNoMatchTitle": "Nothing Matches",
+  "activityTimes": "{count} times",
   "adminAlertsEmail": "Email the Admins",
   "adminAlertsServerApprise": "Apprise Server",
   "adminAlertsServerGotify": "Gotify Server",
@@ -195,5 +201,7 @@ export const STRINGS = {
   "statusOffline": "Offline",
   "statusOnline": "Online",
   "statusWaking": "Waking…",
+  "timeToday": "Today",
+  "timeYesterday": "Yesterday",
   "wakeSentThrough": "Sent through {names}.",
 };

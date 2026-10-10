@@ -3,6 +3,7 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../../app/app_scope.dart';
 import '../../../app/place_back.dart';
@@ -226,6 +227,12 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
+                    Text(
+                      l.activityIntro,
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: PsColors.of(context).textSecondary),
+                    ),
+                    const SizedBox(height: Tk.s3),
                     TextField(
                       controller: _query,
                       decoration: InputDecoration(
@@ -265,19 +272,27 @@ class _ActivityScreenState extends State<ActivityScreen> {
               ),
               children: <Widget>[
                 if (events.isEmpty)
-                  SettingsGroup(
-                    children: <Widget>[
-                      SettingsRow(
-                        icon: PsIcons.clockCounterClockwise,
-                        title: l.activityNone,
-                      ),
-                    ],
-                  )
-                else
-                  SettingsGroup(
-                    children: <Widget>[
-                      for (final e in events) _row(context, l, e),
-                      if (_more)
+                  _empty(context, l)
+                else ...<Widget>[
+                  // By day, as the web console's: Today, Yesterday, then the
+                  // date; a run of the same thing is one row with a count.
+                  for (final d in _days(context, l, events))
+                    SettingsGroup(
+                      title: d.day,
+                      children: <Widget>[
+                        for (final r in d.rows)
+                          _row(
+                            context,
+                            l,
+                            r.e,
+                            count: r.count,
+                            oldest: r.oldest,
+                          ),
+                      ],
+                    ),
+                  if (_more)
+                    SettingsGroup(
+                      children: <Widget>[
                         SettingsLink(
                           icon: PsIcons.caretDown,
                           title: l.activityMore,
@@ -285,29 +300,129 @@ class _ActivityScreenState extends State<ActivityScreen> {
                               ? () {}
                               : () => unawaited(_load(append: true)),
                         ),
-                    ],
-                  ),
+                      ],
+                    ),
+                ],
               ],
             ),
     );
   }
 
+  /// Nothing yet, or nothing for this search or filter, as the web says.
+  Widget _empty(BuildContext context, AppLocalizations l) {
+    final filtered = _filter != 'all' || _query.text.trim().isNotEmpty;
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Tk.s6),
+      child: Column(
+        children: <Widget>[
+          Icon(
+            filtered ? PsIcons.magnifyingGlass : PsIcons.clockCounterClockwise,
+            size: 40,
+            color: c.textFaint,
+          ),
+          const SizedBox(height: Tk.s3),
+          Text(
+            filtered ? l.activityNoMatchTitle : l.activityEmptyTitle,
+            style: t.titleMedium,
+          ),
+          const SizedBox(height: Tk.s1),
+          Text(
+            filtered ? l.activityNoMatchBody : l.activityEmptyBody,
+            style: t.bodyMedium?.copyWith(color: c.textSecondary),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// [events] by day, a run of the same plain thing folded into one row
+  /// (not one that can be undone or shows what changed), as the web's.
+  List<
+    ({String day, List<({Map<String, Object?> e, int count, int oldest})> rows})
+  >
+  _days(
+    BuildContext context,
+    AppLocalizations l,
+    List<Map<String, Object?>> events,
+  ) {
+    final locale = Localizations.localeOf(context).toString();
+    final now = DateTime.now();
+    String dayOf(int unix) {
+      final at = DateTime.fromMillisecondsSinceEpoch(unix * 1000);
+      final days = DateTime(
+        now.year,
+        now.month,
+        now.day,
+      ).difference(DateTime(at.year, at.month, at.day)).inDays;
+      if (days == 0) return l.timeToday;
+      if (days == 1) return l.timeYesterday;
+      return DateFormat.MMMMEEEEd(locale).format(at);
+    }
+
+    final out =
+        <
+          ({
+            String day,
+            List<({Map<String, Object?> e, int count, int oldest})> rows,
+          })
+        >[];
+    String? lastSig;
+    for (final e in events) {
+      final at = (e['at'] as num?)?.toInt() ?? 0;
+      final day = dayOf(at);
+      if (out.isEmpty || out.last.day != day) {
+        out.add((
+          day: day,
+          rows: <({Map<String, Object?> e, int count, int oldest})>[],
+        ));
+        lastSig = null;
+      }
+      final rows = out.last.rows;
+      final plain =
+          e['undoable'] != true && e['undone'] != true && diffLines(e).isEmpty;
+      final sig = plain
+          ? '${e['kind']}|${e['ip'] ?? ''}|${describeEvent(l, e).text}'
+          : null;
+      if (sig != null && sig == lastSig && rows.isNotEmpty) {
+        final last = rows.removeLast();
+        rows.add((e: last.e, count: last.count + 1, oldest: at));
+      } else {
+        rows.add((e: e, count: 1, oldest: at));
+      }
+      lastSig = sig;
+    }
+    return out;
+  }
+
   Widget _row(
     BuildContext context,
     AppLocalizations l,
-    Map<String, Object?> e,
-  ) {
+    Map<String, Object?> e, {
+    int count = 1,
+    int? oldest,
+  }) {
     final line = describeEvent(l, e);
     final ip = e['ip'] as String?;
     final diff = diffLines(e);
+    final at = (e['at'] as num?)?.toInt() ?? 0;
+    // The time of day (the day is the group's); a run, from first to last.
+    final when =
+        count > 1 &&
+            oldest != null &&
+            clockText(context, oldest) != clockText(context, at)
+        ? l.timeSpan(clockText(context, oldest), clockText(context, at))
+        : clockText(context, at);
     return SettingsRow(
       icon: line.icon,
       iconColor: line.warn ? Theme.of(context).colorScheme.error : null,
-      title: line.text,
+      title: count > 1 ? '${line.text} · ${l.activityTimes(count)}' : line.text,
       subtitle: <String>[
         ...diff,
         <String>[
-          whenText(context, (e['at'] as num?)?.toInt()),
+          when,
           if (ip != null && ip.isNotEmpty) l.activityFrom(ip),
           if (e['undone'] == true) l.activityUndone,
         ].join(' · '),

@@ -120,7 +120,7 @@ class _DeployScreenState extends State<DeployScreen>
                   ? l.deployNoBuild
                   : l.deployBuildInfo(
                       formatBytes((b['size'] as num?)?.toInt() ?? 0),
-                      whenText(context, (b['modified'] as num?)?.toInt()),
+                      agoText(context, (b['modified'] as num?)?.toInt()),
                     ),
             ),
         ],
@@ -180,12 +180,20 @@ class _DeployScreenState extends State<DeployScreen>
     return SettingsRow(
       icon: revoked ? PsIcons.prohibit : PsIcons.key,
       title: '${k['name']}',
+      // As the web console's: its group, how its computers are reached, how
+      // many it has added, and until when it works.
       subtitle: <String>[
         '${k['group']}',
+        k['access'] == 'ask' ? l.deviceAccessAsk : l.deviceAccessNow,
         max == null ? l.deployKeyUses(uses) : l.deployKeyUsesOf(uses, max),
-        if (revoked) l.deployKeyOff,
-        if (!revoked && k['expires'] != null)
-          l.deployKeyExpires(whenText(context, (k['expires'] as num).toInt())),
+        if (revoked)
+          l.deployKeyOff
+        else if (k['expires'] case final num expires)
+          expires > DateTime.now().millisecondsSinceEpoch / 1000
+              ? l.deployKeyExpires(untilText(context, expires.toInt()))
+              : l.deployKeyRanOut
+        else
+          l.deployKeyNoEnd,
       ].join(' · '),
       trailing: revoked
           ? null

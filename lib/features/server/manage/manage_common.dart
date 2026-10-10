@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/format.dart';
 import '../../../app/app_scope.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/password_field.dart';
@@ -272,6 +273,41 @@ String whenText(BuildContext context, int? unix) {
   final locale = Localizations.localeOf(context).toString();
   return '${DateFormat.yMMMd(locale).format(at)} ${DateFormat.jm(locale).format(at)}';
 }
+
+/// How long ago a moment the server reported was (Unix seconds): "Just
+/// now", "51 min ago", "Yesterday", as the web console's ago().
+String agoText(BuildContext context, int? unix) {
+  if (unix == null || unix == 0) return context.l10n.manageNever;
+  return timeAgo(DateTime.fromMillisecondsSinceEpoch(unix * 1000), context.l10n);
+}
+
+/// Until when something works: "until 7:44 PM", "until tomorrow at 7:44 PM",
+/// "until Friday at 7:44 PM", as the web console's until().
+String untilText(BuildContext context, int unix) {
+  final l = context.l10n;
+  final locale = Localizations.localeOf(context).toString();
+  final at = DateTime.fromMillisecondsSinceEpoch(unix * 1000);
+  final now = DateTime.now();
+  final time = DateFormat.jm(locale).format(at);
+  final days = DateTime(
+    at.year,
+    at.month,
+    at.day,
+  ).difference(DateTime(now.year, now.month, now.day)).inDays;
+  if (days <= 0) return l.timeUntil(time);
+  if (days == 1) return l.timeUntilTomorrow(time);
+  return l.timeUntilDay(
+    days < 7
+        ? DateFormat.EEEE(locale).format(at)
+        : DateFormat.MMMd(locale).format(at),
+    time,
+  );
+}
+
+/// The time of day of a moment the server reported, "8:22 PM".
+String clockText(BuildContext context, int unix) => DateFormat.jm(
+  Localizations.localeOf(context).toString(),
+).format(DateTime.fromMillisecondsSinceEpoch(unix * 1000));
 
 /// A list's state while it loads: a spinner, or the reason it didn't with a
 /// way to try again.

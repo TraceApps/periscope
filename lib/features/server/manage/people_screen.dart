@@ -253,6 +253,10 @@ class _PeopleScreenState extends State<PeopleScreen>
     );
   }
 
+  /// "Just now" and "Yesterday" in lower case inside a sentence.
+  static String _midSentence(AppLocalizations l, String ago) =>
+      ago == l.timeJustNow || ago == l.timeYesterday ? ago.toLowerCase() : ago;
+
   Widget _row(AppLocalizations l, Map<String, Object?> p) {
     final bits = <String>[
       '${p['username']}',
@@ -261,7 +265,7 @@ class _PeopleScreenState extends State<PeopleScreen>
       if (p['two_step'] == true) l.peopleTwoStep,
       if (p['last_active'] != null)
         l.peopleLastActive(
-          whenText(context, (p['last_active'] as num).toInt()),
+          _midSentence(l, agoText(context, (p['last_active'] as num).toInt())),
         ),
     ];
     return SettingsRow(
@@ -281,7 +285,7 @@ class _PeopleScreenState extends State<PeopleScreen>
     ),
     subtitle: l.peopleInviteExpires(
       '${i['by']}',
-      whenText(context, (i['expires'] as num?)?.toInt()),
+      untilText(context, (i['expires'] as num?)?.toInt() ?? 0),
     ),
     trailing: Row(
       mainAxisSize: MainAxisSize.min,

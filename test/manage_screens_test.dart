@@ -425,7 +425,18 @@ class _Fake {
               'device_id': null,
               'device': null,
               'detail': {'username': 'root'},
-              'ip': '1.2.3.4',
+              'ip': '203.0.113.4',
+            },
+            // The same again a minute before: folded into one row.
+            {
+              'id': 0,
+              'at': 1789998940,
+              'actor': null,
+              'kind': 'sign_in_failed',
+              'device_id': null,
+              'device': null,
+              'detail': {'username': 'root'},
+              'ip': '203.0.113.4',
             },
           ],
           'more': false,
@@ -977,7 +988,11 @@ void main() {
       find.text('Jay woke Laptop, through a computer on its network'),
       findsOneWidget,
     );
-    expect(find.text('Wrong password for “root”'), findsOneWidget);
+    // Twice in a row, one row with a count, from its first time to its last.
+    expect(find.text('Wrong password for “root” · 2 times'), findsOneWidget);
+    expect(find.textContaining(' to '), findsWidgets);
+    // Under its day, not a date on every row.
+    expect(find.textContaining('2026'), findsNothing);
     expect(
       find.text('Jay turned on detailed logging on Desk, until turned off'),
       findsOneWidget,

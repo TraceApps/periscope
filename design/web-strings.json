@@ -192,5 +192,13 @@
   "adminPasswordLoginBody",
   "settingsWakeRouters",
   "settingsWakeRouterBody",
-  "hostsPointWakeTitle"
+  "hostsPointWakeTitle",
+  "activityIntro",
+  "activityEmptyTitle",
+  "activityEmptyBody",
+  "activityNoMatchTitle",
+  "activityNoMatchBody",
+  "activityTimes",
+  "timeToday",
+  "timeYesterday"
 ]

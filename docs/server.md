@@ -693,7 +693,11 @@ change never overwrites a newer one.
 **Activity** (admins) keeps 90 days of who signed in (and failed to), who
 connected to which computer and for how long, computers added and removed,
 people invited, and settings changed, each with the address it came from.
-Filter it by kind.
+Filter it by kind, or search it. It's grouped by day (Today, Yesterday, then
+the date), and the same thing several times in a row is one line with a count
+("Wrong password for root · 6 times") and the times from first to last, the
+same in the app and the web console. People, invites and deploy keys say when
+in words too ("Last active 51 min ago", "works until Friday at 7:34 PM").
 
 ## Server Log
 

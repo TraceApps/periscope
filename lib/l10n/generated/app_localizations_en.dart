@@ -744,6 +744,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timeYesterday => 'Yesterday';
 
   @override
+  String get timeToday => 'Today';
+
+  @override
+  String timeUntil(String time) {
+    return 'until $time';
+  }
+
+  @override
+  String timeUntilTomorrow(String time) {
+    return 'until tomorrow at $time';
+  }
+
+  @override
+  String timeUntilDay(String day, String time) {
+    return 'until $day at $time';
+  }
+
+  @override
+  String timeSpan(String from, String to) {
+    return '$from to $to';
+  }
+
+  @override
   String timeDaysAgo(int count) {
     return '$count days ago';
   }
@@ -5625,7 +5648,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String peopleInviteExpires(String by, String when) {
-    return 'By $by. Expires $when.';
+    return 'Made by $by, works $when.';
   }
 
   @override
@@ -5817,8 +5840,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deployKeyExpires(String when) {
-    return 'Expires $when';
+    return 'Works $when';
   }
+
+  @override
+  String get deployKeyRanOut => 'Ran out';
+
+  @override
+  String get deployKeyNoEnd => 'No end date';
 
   @override
   String get deployKeyOff => 'Turned off';
@@ -5867,7 +5896,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityPeople => 'People';
 
   @override
-  String get activityNone => 'Nothing here yet.';
+  String get activityIntro =>
+      'Sign-ins, connections, computers and people, for the last 90 days.';
+
+  @override
+  String get activityEmptyTitle => 'Nothing Here Yet';
+
+  @override
+  String get activityEmptyBody =>
+      'Sign-ins, connections and changes show up here as they happen.';
+
+  @override
+  String get activityNoMatchTitle => 'Nothing Matches';
+
+  @override
+  String get activityNoMatchBody => 'Try other words, or show everything.';
+
+  @override
+  String activityTimes(int count) {
+    return '$count times';
+  }
 
   @override
   String get activityMore => 'Load More';

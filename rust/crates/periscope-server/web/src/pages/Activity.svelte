@@ -1,6 +1,7 @@
 <!-- What happened on the server (admins): newest first, a day at a time,
      narrowed to one kind of thing or to a name. -->
 <script>
+  import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
   import { clock, span } from '../lib/time.js';
   import Icon from '../lib/Icon.svelte';
@@ -90,8 +91,8 @@
     const today = new Date();
     const yesterday = new Date(Date.now() - 86400000);
     const same = (a, b) => a.toDateString() === b.toDateString();
-    if (same(date, today)) return 'Today';
-    if (same(date, yesterday)) return 'Yesterday';
+    if (same(date, today)) return t('timeToday');
+    if (same(date, yesterday)) return t('timeYesterday');
     return date.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
   };
   const time = clock;
@@ -120,7 +121,7 @@
 
 <div class="head">
   <h1>Activity</h1>
-  <p class="muted">Sign-ins, connections, computers and people, for the last 90 days.</p>
+  <p class="muted">{t('activityIntro')}</p>
 </div>
 
 <div class="tools">
@@ -138,8 +139,8 @@
 {#if !events && !loadError}
   <Spinner />
 {:else if events && !events.length}
-  <Empty compact icon={query || filter !== 'all' ? 'search' : 'activity'} title={query || filter !== 'all' ? 'Nothing Matches' : 'Nothing Here Yet'}>
-    {query || filter !== 'all' ? 'Try other words, or show everything.' : 'Sign-ins, connections and changes show up here as they happen.'}
+  <Empty compact icon={query || filter !== 'all' ? 'search' : 'activity'} title={query || filter !== 'all' ? t('activityNoMatchTitle') : t('activityEmptyTitle')}>
+    {query || filter !== 'all' ? t('activityNoMatchBody') : t('activityEmptyBody')}
   </Empty>
 {/if}
 
@@ -151,7 +152,7 @@
         {@const say = describe(e)}
         <li class:warn={say.warn}>
           <span class="icon" aria-hidden="true"><Icon name={say.icon} size={18} /></span>
-          <span class="text">{say.text}{#if count > 1}<span class="times">· {count} times</span>{/if}
+          <span class="text">{say.text}{#if count > 1}<span class="times">· {t('activityTimes', { count })}</span>{/if}
             {#each diffLines(e) as line (line)}<span class="diff">{line}</span>{/each}</span>
           <span class="meta">
             {#if e.undoable}<button class="button small" type="button" disabled={undoing === e.id} onclick={() => (confirmUndo = e)}>Undo</button>{/if}

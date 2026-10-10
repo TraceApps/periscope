@@ -1360,6 +1360,36 @@ abstract class AppLocalizations {
   /// **'Yesterday'**
   String get timeYesterday;
 
+  /// No description provided for @timeToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get timeToday;
+
+  /// No description provided for @timeUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'until {time}'**
+  String timeUntil(String time);
+
+  /// No description provided for @timeUntilTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'until tomorrow at {time}'**
+  String timeUntilTomorrow(String time);
+
+  /// No description provided for @timeUntilDay.
+  ///
+  /// In en, this message translates to:
+  /// **'until {day} at {time}'**
+  String timeUntilDay(String day, String time);
+
+  /// No description provided for @timeSpan.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} to {to}'**
+  String timeSpan(String from, String to);
+
   /// Days ago, abbreviated.
   ///
   /// In en, this message translates to:
@@ -9319,7 +9349,7 @@ abstract class AppLocalizations {
   /// No description provided for @peopleInviteExpires.
   ///
   /// In en, this message translates to:
-  /// **'By {by}. Expires {when}.'**
+  /// **'Made by {by}, works {when}.'**
   String peopleInviteExpires(String by, String when);
 
   /// No description provided for @peopleInviteCancel.
@@ -9583,8 +9613,20 @@ abstract class AppLocalizations {
   /// No description provided for @deployKeyExpires.
   ///
   /// In en, this message translates to:
-  /// **'Expires {when}'**
+  /// **'Works {when}'**
   String deployKeyExpires(String when);
+
+  /// No description provided for @deployKeyRanOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Ran out'**
+  String get deployKeyRanOut;
+
+  /// No description provided for @deployKeyNoEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'No end date'**
+  String get deployKeyNoEnd;
 
   /// No description provided for @deployKeyOff.
   ///
@@ -9670,11 +9712,41 @@ abstract class AppLocalizations {
   /// **'People'**
   String get activityPeople;
 
-  /// No description provided for @activityNone.
+  /// No description provided for @activityIntro.
   ///
   /// In en, this message translates to:
-  /// **'Nothing here yet.'**
-  String get activityNone;
+  /// **'Sign-ins, connections, computers and people, for the last 90 days.'**
+  String get activityIntro;
+
+  /// No description provided for @activityEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing Here Yet'**
+  String get activityEmptyTitle;
+
+  /// No description provided for @activityEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-ins, connections and changes show up here as they happen.'**
+  String get activityEmptyBody;
+
+  /// No description provided for @activityNoMatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing Matches'**
+  String get activityNoMatchTitle;
+
+  /// No description provided for @activityNoMatchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Try other words, or show everything.'**
+  String get activityNoMatchBody;
+
+  /// No description provided for @activityTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} times'**
+  String activityTimes(int count);
 
   /// No description provided for @activityMore.
   ///
