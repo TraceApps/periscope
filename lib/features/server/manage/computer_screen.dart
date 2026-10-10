@@ -1111,6 +1111,45 @@ class _ComputerScreenState extends State<ComputerScreen>
 }
 
 /// Who a computer is shared with, and what each may do with it.
+/// Share computer [id] from anywhere (its card's menu as on its page): who
+/// may reach it, and what each may do. Resolves to whether it was saved.
+Future<bool> showShareComputer(
+  BuildContext context,
+  PeriscopeServer server,
+  int id,
+) async {
+  Map<String, Object?>? device;
+  if (!await attempt(context, () async {
+    device = ((await server.api('GET', '/devices/$id')) as Map)
+        .cast<String, Object?>();
+  })) {
+    return false;
+  }
+  if (!context.mounted || device == null) return false;
+  return await showDialog<bool>(
+        context: context,
+        builder: (_) => _ShareDialog(server, device!),
+      ) ==
+      true;
+}
+
+/// Tells computer [id]'s agent to update, when nobody's connected.
+Future<void> updateComputerAgent(
+  BuildContext context,
+  PeriscopeServer server,
+  int id,
+) => attempt(
+  context,
+  () => server.api(
+    'POST',
+    '/deploy/update',
+    body: <String, Object>{
+      'devices': <int>[id],
+    },
+  ),
+  done: context.l10n.deviceUpdateSent,
+);
+
 class _ShareDialog extends StatefulWidget {
   const _ShareDialog(this.server, this.device);
   final PeriscopeServer server;

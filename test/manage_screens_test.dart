@@ -615,6 +615,36 @@ void main() {
     ));
   });
 
+  testWidgets('Computers: Select All and the bar act only on what is shown', (
+    tester,
+  ) async {
+    final fake = await open(tester, const HostsScreen());
+    await tester.runAsync(
+      () =>
+          AppScope.of(tester.element(find.byType(HostsScreen))).server!
+              .refresh(),
+    );
+    await settle(tester);
+    // Both picked, then a filter that hides one.
+    await tester.longPress(find.text('Laptop'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select All'));
+    await tester.pump();
+    expect(find.text('2 selected'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'tag:office');
+    await tester.pump();
+    expect(find.text('1 selected'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Wake'));
+    await settle(tester);
+    expect(fake.changes.last, (
+      'POST',
+      '/api/devices/bulk',
+      '{"ids":[1],"action":"wake"}',
+    ));
+  });
+
   testWidgets('a computer\'s page: what it is, a tag, its history', (
     tester,
   ) async {

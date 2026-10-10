@@ -76,6 +76,8 @@
       }
     } catch (e) {
       hostError = e.message;
+      // The computers still show: only the saved hosts are missing.
+      hosts = hosts ?? [];
     }
   }
 
@@ -178,11 +180,14 @@
   // same name are one), then saved hosts in no group, then what others
   // shared with you.
   const sections = $derived.by(() => {
-    const help = [], shared = [], byGroup = new Map(), loose = [];
+    const help = [], shared = [], byGroup = new Map(), loose = [], others = new Map();
     for (const d of shownDevices) {
       const it = deviceItem(d);
       if (d.temporary) help.push(it);
       else if (!d.manage) shared.push(it);
+      // An admin's view of someone else's: under its owner, not in the
+      // admin's own groups.
+      else if (!d.mine) (others.get(d.owner) ?? others.set(d.owner, []).get(d.owner)).push(it);
       else (byGroup.get(d.group) ?? byGroup.set(d.group, []).get(d.group)).push(it);
     }
     for (const h of shownHosts) {
@@ -195,6 +200,9 @@
     if (help.length) out.push({ key: 'help', title: t('hostsHelpSessions'), items: sorted(help) });
     for (const name of [...byGroup.keys()].sort((a, b) => a.localeCompare(b))) out.push({ key: `g:${name}`, title: name, group: name, items: sorted(byGroup.get(name)) });
     if (loose.length) out.push({ key: 'loose', title: t('hostsUngrouped'), items: sorted(loose) });
+    for (const owner of [...others.keys()].sort((a, b) => a.localeCompare(b))) {
+      out.push({ key: `o:${owner}`, title: t('hostsOwnersComputers', { owner }), items: sorted(others.get(owner)) });
+    }
     if (shared.length) out.push({ key: 'shared', title: t('hostsSharedWithYou'), items: sorted(shared) });
     // One section of everything: no heading.
     if (out.length === 1 && out[0].key !== 'help' && out[0].key !== 'shared') out[0].title = '';
@@ -304,6 +312,8 @@
   // The card's own action: Connect, waking it first when it's asleep; a
   // computer that's off and can't be woken opens its page.
   async function connect(it) {
+    // Already being woken: once is enough.
+    if (it.waking) return;
     const d = it.device;
     if (d) {
       if (d.online) openSession(`/connect/${d.id}`);
@@ -440,7 +450,9 @@
   let picked = $state({});
   let bulk = $state(null);
   const tickable = $derived(shownDevices.filter((d) => d.manage && !d.temporary));
-  const chosen = $derived((devices ?? []).filter((d) => picked[d.id] && d.manage));
+  // Only what's shown: a filter hides the rest, and acting on what can't be
+  // seen would surprise.
+  const chosen = $derived(shownDevices.filter((d) => picked[d.id] && d.manage));
   const selecting = $derived(chosen.length > 0);
   function pickAll() {
     const next = { ...picked };
@@ -454,20 +466,32 @@
   let directory = $state([]);
   let groupError = $state('');
   const hostsIn = (g) => (hosts ?? []).filter((h) => h.mine && h.group === g);
-  const devicesIn = (g) => (devices ?? []).filter((d) => d.manage && !d.temporary && d.group === g);
+  // Only your own: an admin's rename never moves someone else's computers.
+  const devicesIn = (g) => (devices ?? []).filter((d) => d.mine && !d.temporary && d.group === g);
+  // Its saved hosts, then its computers; either may fail on its own, so the
+  // list is fetched again whatever happened (a retry then only does what's
+  // left), and a computer that didn't move is named.
   async function renameGroup(from, to, close) {
     busy = true;
     groupError = '';
     try {
       if (hostsIn(from).length) await api('PUT', '/hosts-folders/rename', { from, to });
-      if (to && devicesIn(from).length) await api('POST', '/devices/bulk', { action: 'move', ids: devicesIn(from).map((d) => d.id), group: to });
+      const ids = to ? devicesIn(from).map((d) => d.id) : [];
+      const r = ids.length ? await api('POST', '/devices/bulk', { action: 'move', ids, group: to }) : null;
+      const stuck = (r?.results ?? []).filter((x) => !x.ok);
       if (collapsed.has(`g:${from}`)) { fold(`g:${from}`, false); if (to) fold(`g:${to}`, true); }
-      close?.();
-      toast(to ? `Renamed ${from} to ${to}.` : `The hosts in ${from} are ungrouped.`);
-      await Promise.all([loadHosts(), loadDevices()]);
+      if (stuck.length) {
+        const why = stuck.map((x) => `${x.name}: ${x.message}`).join(' ');
+        if (close) groupError = why; else toast(why, { error: true });
+      } else {
+        close?.();
+        toast(to ? `Renamed ${from} to ${to}.` : `The hosts in ${from} are ungrouped.`);
+      }
     } catch (e) {
       if (close) groupError = e.message;
       else toast(e.message, { error: true });
+    } finally {
+      await Promise.all([loadHosts(), loadDevices()]);
     }
     busy = false;
   }
@@ -605,7 +629,7 @@
 {:else}
   <div class="tools">
     <label class="search">
-      <span class="visually-hidden">Search or type an address</span>
+      <span class="visually-hidden">Search</span>
       <Icon name="search" size={18} />
       <input type="search" placeholder="Search" bind:this={searchBox} bind:value={query} aria-keyshortcuts="/"
         title="Words match name, address, system, person, group and tags. Narrow with tag:, group:, os:, owner:, status: (online, asleep, offline, in-use, shared, mine) or agent: (old, current). Put - before one to turn it around. Press / to search.">
@@ -617,7 +641,7 @@
         items={KINDS.map(([k, label]) => ({ label, checked: kind === k, run: () => (kind = k) }))} />
       {#if allTags.length > 8}
         <MenuButton label={t('hostsTags')} icon="tag" text={narrow ? '' : tagsOn ? `${t('hostsTags')} (${tagsOn})` : t('hostsTags')} on={tagsOn > 0} align="start"
-          items={allTags.map((t) => ({ label: t, checked: tagOn(t), run: () => flipTag(t) }))} />
+          items={allTags.map((tag) => ({ label: tag, checked: tagOn(tag), multi: true, run: () => flipTag(tag) }))} />
       {/if}
       <MenuButton label={t('hostsSort')} icon="sort" text={narrow ? '' : SORTS.find(([k]) => k === sort)[1]} align="start"
         items={SORTS.map(([k, label]) => ({ label, checked: sort === k, run: () => { sort = k; remember('periscope-host-sort', k); } }))} />
@@ -753,7 +777,7 @@
 {/if}
 
 {#if editing}
-  <HostEditor host={editing} hosts={hosts ?? []} {user} router={routerForm} onClose={editorClosed}
+  <HostEditor host={editing} hosts={hosts ?? []} {user} router={routerForm} onClose={editorClosed} onStale={loadHosts}
     onOpen={(h) => { editing = null; onOpenHost(h); }} />
 {/if}
 

@@ -344,27 +344,15 @@ class _HostsScreenState extends State<HostsScreen> {
     }
 
     if (host.fromServer) {
-      // On or not, as the server knows; nothing to wake from here.
+      // As the web console's card: asleep, woken first (by someone who
+      // manages it); off, or not theirs to wake, its page.
       if (_status[host.id] != Reachability.reachable) {
-        final canWake =
-            AppScope.of(context).server?.deviceFor(host)?.canWake ?? false;
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                canWake
-                    ? context.l10n.serverOfflineWake(host.label)
-                    : context.l10n.serverOffline(host.label),
-              ),
-              action: canWake
-                  ? SnackBarAction(
-                      label: context.l10n.commonWake,
-                      onPressed: () => unawaited(_wakeServer(host)),
-                    )
-                  : null,
-            ),
-          );
+        final d = _device(host);
+        if (d != null && d.canWake && d.manage) {
+          await _wakeServer(host);
+        } else {
+          await _act(host, HostAction.computerPage);
+        }
         return;
       }
     } else if (!await _ensureAwake(host) || !mounted) {
@@ -409,7 +397,6 @@ class _HostsScreenState extends State<HostsScreen> {
   /// and with the search text, as the web console's.
   _Show _show = _Show.all;
   final Set<Protocol> _protocols = <Protocol>{};
-  final Set<String> _tags = <String>{};
 
   /// The server's computers picked to act on together, by id.
   final Set<int> _picked = <int>{};
@@ -418,13 +405,18 @@ class _HostsScreenState extends State<HostsScreen> {
   bool get _filtering =>
       _search.text.trim().isNotEmpty ||
       _show != _Show.all ||
-      _protocols.isNotEmpty ||
-      _tags.isNotEmpty;
+      _protocols.isNotEmpty;
+
+  /// The server's computers by host id, built once a build rather than
+  /// looked up again for every host each time it's filtered.
+  Map<String, ServerDevice> _devices = const <String, ServerDevice>{};
+
+  ServerDevice? _device(Host h) => h.fromServer ? _devices[h.id] : null;
 
   /// [h]'s status in the words the filters and search use: online, in-use,
   /// asleep, offline, or unknown while it's checked.
   String _statusWord(Host h) {
-    final d = AppScope.of(context).server?.deviceFor(h);
+    final d = _device(h);
     if (d != null && d.online && d.viewer != null) return 'in-use';
     return switch (_status[h.id]) {
       Reachability.reachable => 'online',
@@ -448,7 +440,7 @@ class _HostsScreenState extends State<HostsScreen> {
   /// What [h] offers the search, as the web console's filter does.
   SearchTarget _target(Host h) {
     final scope = AppScope.of(context);
-    final d = scope.server?.deviceFor(h);
+    final d = _device(h);
     return SearchTarget(
       name: h.label,
       status: _statusWord(h),
@@ -457,7 +449,11 @@ class _HostsScreenState extends State<HostsScreen> {
       tags: h.tags,
       os: '${h.os?.id ?? ''} ${h.os?.name ?? ''}',
       text: <String>[
-        if (!h.fromServer) ...<String>[h.address, '${h.address}:${h.port}'],
+        if (!h.fromServer) ...<String>[
+          h.address,
+          '${h.address}:${h.port}',
+          ?h.username,
+        ],
         ?h.notes,
         h.protocol.label,
       ],
@@ -480,12 +476,19 @@ class _HostsScreenState extends State<HostsScreen> {
       Reachability.unknown || null => 2,
       Reachability.unreachable => 3,
     };
+    // A server's computer: on now is most recent, then when it was last
+    // seen, as the web console sorts it.
+    DateTime? recent(Host h) => switch (_device(h)) {
+      final d? when d.online => DateTime(9999),
+      final d? => d.lastSeen,
+      null => h.lastConnected,
+    };
     int compare(Host a, Host b) {
       // Favorites first, whatever the order below them.
       if (a.favorite != b.favorite) return a.favorite ? -1 : 1;
       final byKey = switch (sort) {
         HostSort.name => a.label.toLowerCase().compareTo(b.label.toLowerCase()),
-        HostSort.recent => switch ((a.lastConnected, b.lastConnected)) {
+        HostSort.recent => switch ((recent(a), recent(b))) {
           (null, null) => 0,
           (null, _) => 1,
           (_, null) => -1,
@@ -503,7 +506,6 @@ class _HostsScreenState extends State<HostsScreen> {
       if (_protocols.isNotEmpty && !_protocols.contains(h.protocol)) {
         return false;
       }
-      if (_tags.isNotEmpty && !h.tags.any(_tags.contains)) return false;
       return query.isEmpty || query.matches(_target(h));
     }).toList()..sort(compare);
   }
@@ -517,8 +519,9 @@ class _HostsScreenState extends State<HostsScreen> {
     List<Host> hosts,
     Set<String> collapsed,
     List<Host> help,
-    List<Host> shared,
-  ) {
+    List<Host> shared, {
+    List<Host> others = const <Host>[],
+  }) {
     final more = <_Section>[];
     if (help.isNotEmpty) {
       final name = tr.hostsHelpSessions;
@@ -527,7 +530,18 @@ class _HostsScreenState extends State<HostsScreen> {
       );
     }
     final saved = _savedSections(hosts, collapsed, help.length);
-    var start = help.length + saved.fold<int>(0, (n, s) => n + s.hosts.length);
+    var start =
+        help.length + saved.fold<int>(0, (n, s) => n + s.hosts.length);
+    // An admin sees others' computers too: each person's under their name.
+    final owners = <String>{
+      for (final h in others) _device(h)?.owner ?? '',
+    }.toList()..sort();
+    for (final owner in owners) {
+      final list = others.where((h) => _device(h)?.owner == owner).toList();
+      final name = tr.hostsOwnersComputers(owner);
+      more.add(_Section(null, name, list, collapsed.contains(name), start));
+      start += list.length;
+    }
     // Others' hosts last, in their own section, by who shared them.
     if (shared.isNotEmpty) {
       final name = tr.hostsSharedWithYou;
@@ -546,7 +560,8 @@ class _HostsScreenState extends State<HostsScreen> {
     return <_Section>[
       ...more.where((s) => s.help),
       ...saved.where((s) => s.hosts.isNotEmpty),
-      ...more.where((s) => !s.help),
+      ...more.where((s) => !s.help && !s.shared),
+      ...more.where((s) => s.shared),
     ];
   }
 
@@ -556,7 +571,7 @@ class _HostsScreenState extends State<HostsScreen> {
     final local = scope.hosts.allGroups;
     final server = <String>{
       for (final d in scope.server?.devices ?? const <ServerDevice>[])
-        if (d.manage && !d.temporary && d.group.isNotEmpty) d.group,
+        if (d.mine && !d.temporary && d.group.isNotEmpty) d.group,
     }.where((g) => !local.contains(g)).toList()..sort();
     return <String>[...local, ...server];
   }
@@ -581,9 +596,9 @@ class _HostsScreenState extends State<HostsScreen> {
     int first = 0,
   ]) {
     final groups = _allGroups();
-    if (groups.isEmpty ||
-        !AppScope.of(context).settings.showGroups ||
-        _search.text.trim().isNotEmpty) {
+    // Kept while searching, as the web console keeps them: where a match
+    // sits is part of what it is.
+    if (groups.isEmpty || !AppScope.of(context).settings.showGroups) {
       return <_Section>[_Section(null, null, hosts, false, first)];
     }
     final out = <_Section>[];
@@ -619,7 +634,7 @@ class _HostsScreenState extends State<HostsScreen> {
     final server = scope.server;
     final ids = <int>[
       for (final d in server?.devices ?? const <ServerDevice>[])
-        if (d.manage && !d.temporary && d.group == group) d.id,
+        if (d.mine && !d.temporary && d.group == group) d.id,
     ];
     if (ids.isNotEmpty && server != null && mounted) {
       await runBulk(context, server, ids, 'move', group: name);
@@ -771,7 +786,6 @@ class _HostsScreenState extends State<HostsScreen> {
     _search.clear();
     _show = _Show.all;
     _protocols.clear();
-    _tags.clear();
   });
 
   /// Quick Connect to [address]; the search is cleared once it opens a
@@ -915,7 +929,12 @@ class _HostsScreenState extends State<HostsScreen> {
   Widget _selectionBar(BuildContext context, PeriscopeServer server) {
     final l = context.l10n;
     final c = PsColors.of(context);
-    final ids = _picked.toList();
+    // The server's computers the filters show now (not the last frame's).
+    final shown = _filtered(server.hosts);
+    final ids = <int>[
+      for (final h in shown)
+        if (_device(h) case final d? when _picked.contains(d.id)) d.id,
+    ];
     final admin = server.role == 'admin';
     Future<void> after(Future<bool> run) async {
       if (await run && mounted) {
@@ -924,9 +943,11 @@ class _HostsScreenState extends State<HostsScreen> {
       }
     }
 
+    // Only what's shown: a filter hides the rest, and acting on what
+    // can't be seen would surprise.
     final manageable = <int>[
-      for (final d in server.devices)
-        if (d.manage && !d.temporary) d.id,
+      for (final h in shown)
+        if (_device(h) case final d? when d.manage && !d.temporary) d.id,
     ];
     return Material(
       color: c.surfaceRaised,
@@ -1114,6 +1135,14 @@ class _HostsScreenState extends State<HostsScreen> {
         if (!await LauncherShortcuts.pin(host, context.l10n)) {
           messenger.showSnackBar(SnackBar(content: Text(failed)));
         }
+      case HostAction.share when host.fromServer:
+        final server = scope.server;
+        final d = _device(host);
+        if (server != null && d != null) {
+          if (await showShareComputer(context, server, d.id)) {
+            unawaited(server.refresh());
+          }
+        }
       case HostAction.share:
         final server = scope.server;
         if (server == null) return;
@@ -1138,6 +1167,20 @@ class _HostsScreenState extends State<HostsScreen> {
           );
       case HostAction.select:
         _toggle(host);
+      case HostAction.updateAgent:
+        final server = scope.server;
+        final d = _device(host);
+        if (server != null && d != null) {
+          await updateComputerAgent(context, server, d.id);
+        }
+      case HostAction.remove:
+        final server = scope.server;
+        final d = _device(host);
+        if (server != null &&
+            d != null &&
+            await bulkRemove(context, server, <int>[d.id])) {
+          unawaited(server.refresh());
+        }
       case HostAction.delete:
         final go = await showDialog<bool>(
           context: context,
@@ -1199,26 +1242,38 @@ class _HostsScreenState extends State<HostsScreen> {
             // The Periscope Server's computers, on or off as it says.
             final server = scope.server;
             final serverAll = server?.hosts ?? const <Host>[];
+            _devices = <String, ServerDevice>{
+              for (final d in server?.devices ?? const <ServerDevice>[])
+                '${PeriscopeServer.hostPrefix}${d.id}': d,
+            };
             for (final h in serverAll) {
               _status[h.id] = server!.statusOf(h);
             }
             // The server's computers sit with this device's hosts in their
             // groups; help sessions go first and others' last.
-            ServerDevice? device(Host h) => server?.deviceFor(h);
-            final helpAll = serverAll
-                .where((h) => device(h)?.temporary ?? false)
-                .toList();
-            final serverShared = serverAll
-                .where(
-                  (h) =>
-                      !(device(h)?.temporary ?? false) &&
-                      !(device(h)?.manage ?? true),
-                )
-                .toList();
-            final serverMine = serverAll
-                .where((h) => !helpAll.contains(h) && !serverShared.contains(h))
-                .toList();
-            final hosts = _filtered(<Host>[...all, ...serverMine]);
+            ServerDevice? device(Host h) => _device(h);
+            final helpAll = <Host>[];
+            final serverShared = <Host>[];
+            final serverOthers = <Host>[];
+            final serverMine = <Host>[];
+            for (final h in serverAll) {
+              final d = device(h);
+              if (d?.temporary ?? false) {
+                helpAll.add(h);
+              } else if (!(d?.manage ?? true)) {
+                serverShared.add(h);
+              } else if (!(d?.mine ?? true)) {
+                // An admin's view of someone else's: under its owner, not
+                // mixed into the admin's own groups.
+                serverOthers.add(h);
+              } else {
+                serverMine.add(h);
+              }
+            }
+            // Computers before saved hosts where nothing else orders them,
+            // as the web console lists them.
+            final hosts = _filtered(<Host>[...serverMine, ...all]);
+            final others = _filtered(serverOthers);
             final help = _filtered(helpAll);
             final byId = <String, Host>{for (final h in all) h.id: h};
             // Others' hosts, kept together by who shared them.
@@ -1241,6 +1296,7 @@ class _HostsScreenState extends State<HostsScreen> {
               scope.settings.collapsedGroups,
               help,
               shared,
+              others: others,
             );
             final everything = <Host>[...all, ...serverAll, ...sharedAll];
             // The Shared tag on this person's own hosts, as on the web.
@@ -1722,13 +1778,26 @@ class _HostsScreenState extends State<HostsScreen> {
               ),
             ),
           if (tags.isNotEmpty)
+            // Tags go in the search as tag: terms, as the web console's
+            // chips put them, so the box shows what's narrowing the list.
             _TagsButton(
               tags: tags,
-              selected: _tags,
+              selected: <String>{
+                for (final t in tags)
+                  if (hasToken(_search.text, tagToken(t))) t,
+              },
               onToggle: (t) => setState(
-                () => _tags.contains(t) ? _tags.remove(t) : _tags.add(t),
+                () => _search.text = toggleToken(_search.text, tagToken(t)),
               ),
-              onClear: () => setState(_tags.clear),
+              onClear: () => setState(() {
+                var text = _search.text;
+                for (final t in tags) {
+                  if (hasToken(text, tagToken(t))) {
+                    text = toggleToken(text, tagToken(t));
+                  }
+                }
+                _search.text = text;
+              }),
             ),
           // A phone has one button for both, so the filters fit.
           if (MediaQuery.sizeOf(context).width >= 600)

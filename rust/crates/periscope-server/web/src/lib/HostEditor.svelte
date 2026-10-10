@@ -14,7 +14,9 @@
   // host: what to edit (a new one is blank()); hosts: every saved host, for
   // groups and Wake Through; router: a new router, sent from Account.
   // onClose(id): the saved host's id, or null; onOpen(host): Quick Connect.
-  let { host, hosts = [], user, router = false, onClose, onOpen } = $props();
+  // onStale: saving was refused because it changed elsewhere; the list
+  // fetches the newer copy.
+  let { host, hosts = [], user, router = false, onClose, onOpen, onStale = () => {} } = $props();
 
   const defaults = { ssh: 22, vnc: 5900, rdp: 3389 };
   // A copy to edit, taken as it opens: what it was opened with stays put.
@@ -109,6 +111,7 @@
       onClose(hostId);
     } catch (e) {
       error = e.message;
+      if (e.status === 409) onStale();
     }
     busy = false;
   }
@@ -134,7 +137,7 @@
   const fingerprintText = (fp) => (/^[0-9a-f]+$/i.test(fp ?? '') && fp.length % 2 === 0 ? fp.toUpperCase().match(/../g).join(':') : (fp ?? ''));
 </script>
 
-<Modal title={editing.id ? 'Edit Host' : router ? 'Add a Router' : 'Add Host'} onClose={() => onClose(null)}>
+<Modal title={editing.id ? 'Edit Host' : router ? 'Add a Router' : 'Add Host'} onClose={() => onClose(editing.id && !host.id ? editing.id : null)}>
   {#snippet children(close)}
     <form class="form" onsubmit={(e) => { e.preventDefault(); save(); }}>
       <div class="field"><label for="h-label">Name</label><input id="h-label" bind:value={editing.label} maxlength="60" required>{#if !editing.id && !router}<span class="field-hint">Quick Connect opens it without saving, so a name is only needed to save it.</span>{/if}</div>

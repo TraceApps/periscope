@@ -11476,6 +11476,12 @@ abstract class AppLocalizations {
   /// **'Select'**
   String get hostsSelect;
 
+  /// No description provided for @hostEndHelpSession.
+  ///
+  /// In en, this message translates to:
+  /// **'End Help Session'**
+  String get hostEndHelpSession;
+
   /// No description provided for @hostsSelectAll.
   ///
   /// In en, this message translates to:
@@ -11487,6 +11493,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Help Sessions'**
   String get hostsHelpSessions;
+
+  /// No description provided for @hostsOwnersComputers.
+  ///
+  /// In en, this message translates to:
+  /// **'{owner}\'s Computers'**
+  String hostsOwnersComputers(String owner);
 
   /// No description provided for @hostsAddChoose.
   ///

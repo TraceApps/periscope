@@ -36,6 +36,7 @@ export const STRINGS = {
   "hostsHelpSessions": "Help Sessions",
   "hostsInUseCount": "{count} in use",
   "hostsOnlineCount": "{count} online",
+  "hostsOwnersComputers": "{owner}'s Computers",
   "hostsSelectAll": "Select All",
   "hostsSharedWithYou": "Shared With You",
   "hostsSort": "Sort",

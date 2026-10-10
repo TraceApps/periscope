@@ -34,6 +34,7 @@ class ServerDevice {
     this.sharedWith = 0,
     this.agent,
     this.agentVersion,
+    this.lastSeen,
   });
 
   factory ServerDevice.fromJson(Map<String, Object?> j) => ServerDevice(
@@ -56,6 +57,10 @@ class ServerDevice {
     sharedWith: (j['shared_with'] as num?)?.toInt() ?? 0,
     agent: j['agent'] as String?,
     agentVersion: j['agent_version'] as String?,
+    lastSeen: switch (j['last_seen']) {
+      final num t => DateTime.fromMillisecondsSinceEpoch(t.toInt() * 1000),
+      _ => null,
+    },
   );
 
   final int id;
@@ -101,6 +106,9 @@ class ServerDevice {
   /// Its agent against the server's build: current, behind or unknown.
   final String? agent;
   final String? agentVersion;
+
+  /// When the server last heard from it.
+  final DateTime? lastSeen;
 }
 
 /// A help link: for someone to run, to be helped (see

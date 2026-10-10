@@ -91,7 +91,8 @@ already have.
 **Computers** lists everything you can reach, as the web console does: your
 hosts and, signed in to a Periscope Server, its computers, side by side in
 your groups (a host's group and a computer's of the same name are one),
-help sessions first and what others shared with you last. The summary
+help sessions first and what others shared with you last (an admin sees
+everyone else's computers too, under each person's name). The summary
 counts them all: "11 computers, 5 online, 2 asleep".
 
 - **Filters:** search, **Status** (All, Online, In Use, Asleep, Offline),
@@ -103,11 +104,13 @@ counts them all: "11 computers, 5 online, 2 asleep".
 - **Add** offers **Add Computer** (installing Periscope, signed in to a
   server), **Add Host** (RDP, VNC or SSH), **Import Hosts** and **Find on This
   Network**. **Help Someone** sits beside it when you're signed in.
-- **Select** in a server computer's menu picks it; pick more with a tap, and
-  a bar acts on them together: **Wake**, **Move**, **Add Tag**, **Remove
+- **Select** in a server computer's menu picks it; pick more with a tap
+  (**Select All** takes every one shown), and a bar acts on them together: **Wake**, **Move**, **Add Tag**, **Remove
   Tag**, **Update Agent** (admins) and **Remove**, as on the web.
-- A group's **Rename** renames it for its hosts and the server's computers
-  in it alike.
+- A group's **Rename** renames it for your hosts and computers in it alike.
+- Tap a server's computer to connect; asleep, it's woken first (if you
+  manage it); off, its page opens. Its menu has **Share**, **Update Agent**
+  and **Remove** too, as on the web.
 
 - **View**, after Sort, picks how the list looks: **Grid** (cards with
   previews), **List** (rows with a thumbnail), **Compact** (one line per

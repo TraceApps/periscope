@@ -268,11 +268,13 @@ server's database (as the computers' secrets are) and never sent back out.
 computers with the agent and, with [the web terminal](#hosts-and-the-web-terminal)
 on, saved hosts, side by side in your groups (a computer's group and a saved
 host's of the same name are one), help sessions first and what others
-shared with you last. Each shows its last picture (dimmed while it's
+shared with you last (an admin sees everyone else's computers too, each
+person's under their name). Each shows its last picture (dimmed while it's
 asleep, its system's mark while it's off), its status (**Online**, **In Use**
 by someone, **Asleep** when it can be woken, **Offline** when it can't), its
 kind (Agent, RDP, VNC or SSH), its address or system, and its tags. Click it
-to connect; asleep, it's woken first. Its menu has the rest: **Files**,
+to connect; asleep, it's woken first (if you manage it); off, its page
+opens. Its menu has the rest: **Files**,
 **Wake**, **Computer Page**, **Share**, **Update Agent** and **Remove** for a
 computer; **Add to Favorites**, **Edit**, **Duplicate** and **Delete** for a
 saved host.
@@ -282,7 +284,7 @@ Asleep, Offline), **Kind** and **Tags**; order it with **Sort** (Recently
 Used, Name, Online First, Order Added) and pick a **View**: **Grid** (the
 pictures), **List** (rows, as on a phone) or **Compact** (one line each;
 **Automatic** is Grid where there's room and List on a phone). A group's
-**…** renames it, for its computers and saved hosts alike, and ungroups or
+**…** renames it, for your computers and saved hosts in it alike, and ungroups or
 shares its saved hosts. **Add** offers **Add Computer**, **Add Host** and
 **Import Hosts**; **Help Someone** is beside it. The summary counts
 everything: "11 computers, 5 online, 2 asleep".

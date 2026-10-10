@@ -31,8 +31,11 @@
       : { online: t('statusOnline'), asleep: t('statusAsleep'), offline: t('statusOffline'), unknown: t('statusChecking') }[item.status] ?? t('statusChecking'),
   );
   // What the card does when it's tapped, in words, for the hint and readers.
-  const action = $derived(asleep && onWake ? 'Wake and Connect' : t('commonConnect'));
-  const can = $derived(item.status !== 'offline' || !!onPage);
+  // What tapping it does, in words, for the hint and screen readers: off
+  // (or asleep with nobody here to wake it), a computer opens its page.
+  const toPage = $derived(!!onPage && (off || (asleep && !onWake)));
+  const action = $derived(toPage ? 'Open Its Page' : asleep && onWake ? 'Wake and Connect' : t('commonConnect'));
+  const can = $derived(!item.waking);
   const meta = $derived(item.address || item.system);
 </script>
 
@@ -83,7 +86,7 @@
       {/if}
       <span class="kind">{KINDS[item.kind] ?? item.kind}</span>
       {#if item.picture && !off}<span class="corner">{@render mark(22)}</span>{/if}
-      {#if can}<span class="hint"><span>{off ? 'Open Its Page' : action}</span></span>{/if}
+      {#if can}<span class="hint"><span>{action}</span></span>{/if}
     </button>
     {@render pick()}
     <div class="nm">{@render name()}<span class="end"><MenuButton label="More for {item.name}" items={menu} /></span></div>
@@ -123,7 +126,7 @@
     <span class="acts" role="cell">
       {#if asleep && onWake && !item.waking}
         <button class="icon" type="button" title={t('commonWake')} aria-label="{t('commonWake')} {item.name}" onclick={onWake}><Icon name="bolt" size={18} /></button>
-      {:else if can && !off}
+      {:else if can && !toPage}
         <button class="button small" type="button" onclick={onConnect}>{t('commonConnect')}</button>
       {/if}
       <MenuButton label="More for {item.name}" items={menu} />

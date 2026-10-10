@@ -62,7 +62,8 @@ class _HostActions extends StatelessWidget {
     final serverWake =
         host.fromServer &&
         status != Reachability.reachable &&
-        (AppScope.of(context).server?.deviceFor(host)?.canWake ?? false);
+        (AppScope.of(context).server?.deviceFor(host)?.canWake ?? false) &&
+        (AppScope.of(context).server?.deviceFor(host)?.manage ?? false);
 
     // Someone else's host: opened, or saved as a copy, never changed here.
     final owner = host.sharedWithMe ? scope.shared?.ownerOf(host.id) : null;
@@ -241,8 +242,13 @@ class _HostActions extends StatelessWidget {
               ),
             if (host.fromServer)
               row(HostAction.computerPage, PsIcons.monitor, l.hostComputerPage),
-            if (canSelectHost(context, host))
-              row(HostAction.select, PsIcons.checkSquare, l.hostsSelect),
+            for (final (a, icon, label) in serverComputerActions(context, host))
+              row(
+                a,
+                icon,
+                label,
+                color: a == HostAction.remove ? c.danger : null,
+              ),
             if (connected)
               row(HostAction.disconnect, PsIcons.signOut, l.commonDisconnect),
             if (host.sharedWithMe)

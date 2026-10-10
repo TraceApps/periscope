@@ -44,6 +44,12 @@ enum HostAction {
 
   /// A server's computer this person manages, picked to act on with others.
   select,
+
+  /// A server's computer whose agent is behind: told to update.
+  updateAgent,
+
+  /// A server's computer taken off it (or a help session ended).
+  remove,
 }
 
 /// Whether [host] is a server's computer this person can pick to act on
@@ -51,6 +57,30 @@ enum HostAction {
 bool canSelectHost(BuildContext context, Host host) {
   final d = AppScope.of(context).server?.deviceFor(host);
   return d != null && d.manage && !d.temporary;
+}
+
+/// The menu a server's computer has beyond its session, as the web
+/// console's: Share, Update Agent and Select for one this person manages,
+/// and Remove (or End Help Session) last, in red.
+List<(HostAction, IconData, String)> serverComputerActions(
+  BuildContext context,
+  Host host,
+) {
+  final server = AppScope.of(context).server;
+  final d = server?.deviceFor(host);
+  if (d == null || !d.manage) return const <(HostAction, IconData, String)>[];
+  final l = context.l10n;
+  return <(HostAction, IconData, String)>[
+    if (!d.temporary) (HostAction.share, PsIcons.shareNetwork, l.commonShare),
+    if (server!.role == 'admin' && d.agent == 'behind' && d.online)
+      (HostAction.updateAgent, PsIcons.arrowCircleUp, l.bulkUpdate),
+    if (!d.temporary) (HostAction.select, PsIcons.checkSquare, l.hostsSelect),
+    (
+      HostAction.remove,
+      d.temporary ? PsIcons.x : PsIcons.trash,
+      d.temporary ? l.hostEndHelpSession : l.manageRemove,
+    ),
+  ];
 }
 
 /// Whether [host] can be shared from here: one of this person's, on the
@@ -233,8 +263,10 @@ class HostCard extends StatefulWidget {
 
 class _HostCardState extends State<HostCard> {
   /// Asleep and wakeable: by its MAC here, or (a server's computer, asleep
-  /// only when it can be) by the server.
-  bool get _wakes => widget.host.canWake || widget.host.fromServer;
+  /// only when it can be) by the server, for someone who manages it.
+  bool get _wakes =>
+      widget.host.canWake ||
+      (AppScope.of(context).server?.deviceFor(widget.host)?.manage ?? false);
 
   bool _hovered = false;
 
@@ -759,11 +791,19 @@ List<PopupMenuEntry<HostAction>> _menuItems(
         value: a,
         child: Row(
           children: <Widget>[
-            Icon(icon, size: 18, color: a == HostAction.delete ? danger : null),
+            Icon(
+              icon,
+              size: 18,
+              color: a == HostAction.delete || a == HostAction.remove
+                  ? danger
+                  : null,
+            ),
             const SizedBox(width: Tk.s3),
             Text(
               label,
-              style: a == HostAction.delete ? TextStyle(color: danger) : null,
+              style: a == HostAction.delete || a == HostAction.remove
+                  ? TextStyle(color: danger)
+                  : null,
             ),
           ],
         ),
@@ -787,7 +827,8 @@ List<PopupMenuEntry<HostAction>> _menuItems(
       ] else
         item(HostAction.connect, PsIcons.play, context.l10n.commonConnect),
       if (host.fromServer) ...<PopupMenuEntry<HostAction>>[
-        if (status == Reachability.sleeping)
+        if (status == Reachability.sleeping &&
+            (AppScope.of(context).server?.deviceFor(host)?.manage ?? false))
           item(HostAction.wake, PsIcons.lightning, context.l10n.commonWake),
         const PopupMenuDivider(),
         item(
@@ -795,12 +836,12 @@ List<PopupMenuEntry<HostAction>> _menuItems(
           PsIcons.monitor,
           context.l10n.hostComputerPage,
         ),
-        if (canSelectHost(context, host))
-          item(
-            HostAction.select,
-            PsIcons.checkSquare,
-            context.l10n.hostsSelect,
-          ),
+        for (final (a, icon, label) in serverComputerActions(context, host))
+          if (a == HostAction.remove) ...<PopupMenuEntry<HostAction>>[
+            const PopupMenuDivider(),
+            item(a, icon, label),
+          ] else
+            item(a, icon, label),
       ],
       if (host.sharedWithMe) ...<PopupMenuEntry<HostAction>>[
         const PopupMenuDivider(),
@@ -985,6 +1026,9 @@ class _MetaLine extends StatelessWidget {
         _Tag(label: context.l10n.hostShared, accent: true),
       if (activeTunnels > 0)
         _Tag(label: context.l10n.hostCardForwards(activeTunnels), accent: true),
+      // A server computer's agent behind the server's: brass, "your move".
+      if (AppScope.of(context).server?.deviceFor(host)?.agent == 'behind')
+        _Tag(label: context.l10n.agentBehind, accent: true),
       // What it runs, in words; the logo on the preview says it at a glance,
       // and Edit Host > System has the rest.
       if (host.os case final os?)

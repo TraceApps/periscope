@@ -6963,10 +6963,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hostsSelect => 'Select';
 
   @override
+  String get hostEndHelpSession => 'End Help Session';
+
+  @override
   String get hostsSelectAll => 'Select All';
 
   @override
   String get hostsHelpSessions => 'Help Sessions';
+
+  @override
+  String hostsOwnersComputers(String owner) {
+    return '$owner\'s Computers';
+  }
 
   @override
   String get hostsAddChoose => 'Add';

@@ -2,7 +2,8 @@
      ("…" on a host or a group heading). Closes on a choice, Escape, or a
      click anywhere else. items: [{ label, icon?, run, danger?, checked? }],
      '-' between groups; an item with checked (true or false) is a choice,
-     ticked when it's the one on. -->
+     ticked when it's the one on, and with multi too one of several that can
+     be on at once (the menu stays open to pick more). -->
 <script>
   import Icon from './Icon.svelte';
 
@@ -44,7 +45,8 @@
         {#if it === '-'}
           <hr>
         {:else if it.checked !== undefined}
-          <button type="button" role="menuitemradio" aria-checked={it.checked} onclick={() => { open = false; it.run(); }}>
+          <button type="button" role={it.multi ? 'menuitemcheckbox' : 'menuitemradio'} aria-checked={it.checked}
+            onclick={() => { if (!it.multi) open = false; it.run(); }}>
             <span class="tick">{#if it.checked}<Icon name="check" size={16} />{/if}</span>{#if it.icon}<Icon name={it.icon} size={18} />{/if}{it.label}
           </button>
         {:else}
