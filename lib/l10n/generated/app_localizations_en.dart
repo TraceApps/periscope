@@ -5752,6 +5752,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peopleInviteCanceled => 'Invite canceled.';
 
   @override
+  String get peopleJoined => 'Joined';
+
+  @override
+  String get peopleLastActiveLabel => 'Last Active';
+
+  @override
+  String get peopleTwoStepLabel => 'Two-Step Verification';
+
+  @override
+  String get peopleOn => 'On';
+
+  @override
+  String get peopleOff => 'Off';
+
+  @override
+  String get peopleComputersLabel => 'Computers';
+
+  @override
+  String get personComputers => 'Their Computers';
+
+  @override
+  String get personNoComputers => 'No computers of their own.';
+
+  @override
+  String get personActivity => 'Recent Activity';
+
+  @override
+  String get personNoActivity => 'Nothing yet.';
+
+  @override
+  String get personActions => 'Sign-In';
+
+  @override
+  String get peopleOnlyAdmin =>
+      'The only admin. Make someone else an admin first.';
+
+  @override
+  String peopleMadeMember(String name) {
+    return '$name is a member now.';
+  }
+
+  @override
   String get deployBuilds => 'Agent Builds';
 
   @override

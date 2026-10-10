@@ -695,7 +695,7 @@ class _ComputerScreenState extends State<ComputerScreen>
       SettingsGroup(
         title: l.computerAbout,
         children: <Widget>[
-          _FactSheet(
+          FactSheet(
             facts: <(String, String, double?)>[
               (
                 l.deviceSystem,
@@ -1652,8 +1652,8 @@ String diskName(AppLocalizations l, Map<Object?, Object?> disk) {
 /// Facts about a computer, as the web's page has them: a label and its
 /// value on each line, two columns where there's room, no icon per line. A
 /// line with a share (0 to 1) shows how full it is under its value.
-class _FactSheet extends StatelessWidget {
-  const _FactSheet({required this.facts});
+class FactSheet extends StatelessWidget {
+  const FactSheet({required this.facts, super.key});
 
   final List<(String, String, double?)> facts;
 

@@ -13,6 +13,7 @@ import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
 import 'manage_common.dart';
+import 'person_screen.dart';
 
 class _People {
   const _People(this.people, this.invites);
@@ -63,159 +64,15 @@ class _PeopleScreenState extends State<PeopleScreen>
     }
   }
 
+  /// Their page: the facts, their computers and activity, and what an
+  /// admin can do for them.
   Future<void> _person(Map<String, Object?> p) async {
-    final l = context.l10n;
-    final id = p['id'];
-    final name = p['name'] as String;
-    final you = p['you'] == true;
-    final admin = p['role'] == 'admin';
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            ListTile(title: Text(name), subtitle: Text('${p['username']}')),
-            if (!you)
-              ListTile(
-                leading: const Icon(PsIcons.userGear),
-                title: Text(admin ? l.peopleMakeMember : l.peopleMakeAdmin),
-                onTap: () => Navigator.of(ctx).pop('role'),
-              ),
-            ListTile(
-              leading: const Icon(PsIcons.key),
-              title: Text(l.peopleResetLink),
-              onTap: () => Navigator.of(ctx).pop('reset'),
-            ),
-            if (p['two_step'] == true)
-              ListTile(
-                leading: const Icon(PsIcons.shieldCheck),
-                title: Text(l.peopleTwoStepOff),
-                onTap: () => Navigator.of(ctx).pop('twostep'),
-              ),
-            if (!you)
-              ListTile(
-                leading: Icon(
-                  PsIcons.trash,
-                  color: Theme.of(ctx).colorScheme.error,
-                ),
-                title: Text(l.peopleRemove),
-                onTap: () => Navigator.of(ctx).pop('remove'),
-              ),
-          ],
-        ),
+    await Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (_) => PersonScreen((p['id'] as num).toInt()),
       ),
     );
-    if (action == null || !mounted) return;
-    switch (action) {
-      case 'role':
-        // Making someone an admin hands them the whole server: asked first.
-        if (!admin &&
-            !await confirmAction(
-              context,
-              title: l.peopleMakeAdminTitle(name),
-              body: l.peopleMakeAdminBody,
-              action: l.peopleMakeAdmin,
-              danger: false,
-            )) {
-          return;
-        }
-        if (!mounted) return;
-        if (await attempt(
-          context,
-          () => _server.api(
-            'PATCH',
-            '/people/$id',
-            body: <String, String>{'role': admin ? 'member' : 'admin'},
-          ),
-          done: l.peopleRoleChanged,
-        )) {
-          await reload();
-        }
-      case 'reset':
-        Map? made;
-        if (await attempt(context, () async {
-              made = await _server.api('POST', '/people/$id/reset') as Map;
-            }) &&
-            made != null &&
-            mounted) {
-          await showDialog<void>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: Text(l.peopleResetTitle),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(l.peopleResetBody(name)),
-                  const SizedBox(height: Tk.s3),
-                  SelectableText(
-                    made!['url'] as String,
-                    style: monoStyle(ctx, size: 12),
-                  ),
-                  if (made!['emailed'] == true) ...<Widget>[
-                    const SizedBox(height: Tk.s3),
-                    Text(l.peopleResetEmailed),
-                  ],
-                ],
-              ),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: () =>
-                      unawaited(copyText(ctx, made!['url'] as String)),
-                  child: Text(l.manageCopy),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: Text(l.manageDone),
-                ),
-              ],
-            ),
-          );
-        }
-      case 'twostep':
-        if (!await confirmAction(
-          context,
-          title: l.peopleTwoStepOffTitle(name),
-          body: l.peopleTwoStepOffBody,
-          action: l.manageTurnOff,
-        )) {
-          return;
-        }
-        if (!mounted) return;
-        if (await attempt(
-          context,
-          () => _server.api('DELETE', '/people/$id/two-step'),
-          done: l.peopleTwoStepTurnedOff,
-        )) {
-          await reload();
-        }
-      case 'remove':
-        if (!await confirmAction(
-          context,
-          title: l.peopleRemoveTitle(name),
-          body: l.peopleRemoveBody,
-          action: l.manageRemove,
-        )) {
-          return;
-        }
-        if (!mounted) return;
-        Map? gone;
-        if (await attempt(context, () async {
-              gone = await _server.api('DELETE', '/people/$id') as Map;
-            }) &&
-            mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                l.peopleRemoved((gone?['moved'] as num?)?.toInt() ?? 0),
-              ),
-            ),
-          );
-          await reload();
-        }
-    }
+    if (mounted) unawaited(reload());
   }
 
   @override
@@ -257,24 +114,53 @@ class _PeopleScreenState extends State<PeopleScreen>
   static String _midSentence(AppLocalizations l, String ago) =>
       ago == l.timeJustNow || ago == l.timeYesterday ? ago.toLowerCase() : ago;
 
+  /// A person: their initial, name and when they were last about, their
+  /// role as a pill, and their page a tap away (the web's list the same).
   Widget _row(AppLocalizations l, Map<String, Object?> p) {
-    final bits = <String>[
-      '${p['username']}',
-      p['role'] == 'admin' ? l.peopleRoleAdmin : l.peopleRoleMember,
-      l.peopleComputers((p['computers'] as num?)?.toInt() ?? 0),
-      if (p['two_step'] == true) l.peopleTwoStep,
-      if (p['last_active'] != null)
-        l.peopleLastActive(
-          _midSentence(l, agoText(context, (p['last_active'] as num).toInt())),
-        ),
-    ];
-    return SettingsRow(
-      icon: p['role'] == 'admin' ? PsIcons.userGear : PsIcons.user,
-      title: p['you'] == true
-          ? '${p['name']} (${l.peopleYou})'
-          : '${p['name']}',
-      subtitle: bits.join(' · '),
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final name = '${p['name']}';
+    final last = (p['last_active'] as num?)?.toInt();
+    return InkWell(
       onTap: () => unawaited(_person(p)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Tk.s4, vertical: Tk.s3),
+        child: Row(
+          children: <Widget>[
+            CircleAvatar(
+              radius: 19,
+              backgroundColor: c.surfaceHigh,
+              child: Text(
+                name.characters.first.toUpperCase(),
+                style: t.titleSmall?.copyWith(color: c.accent),
+              ),
+            ),
+            const SizedBox(width: Tk.s3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    p['you'] == true ? '$name (${l.peopleYou})' : name,
+                    style: t.titleSmall,
+                  ),
+                  Text(
+                    last == null
+                        ? '${p['username']}'
+                        : l.peopleLastActive(
+                            _midSentence(l, agoText(context, last)),
+                          ),
+                    style: t.bodySmall?.copyWith(color: c.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            RolePill(admin: p['role'] == 'admin'),
+            const SizedBox(width: Tk.s2),
+            Icon(PsIcons.caretRight, size: 18, color: c.textFaint),
+          ],
+        ),
+      ),
     );
   }
 

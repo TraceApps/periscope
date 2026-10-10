@@ -117,7 +117,13 @@ icons.
 ## People
 
 **People** (admins) lists everyone, with their role, their computers and
-when they were last active.
+when they were last active. Each person has a page, the same in the app and
+the web console: their role, two-step verification, when they were last
+active and joined, their own computers, what they did lately, and buttons
+for what can be done for them (**Make Admin** or **Make Member**, **Make Reset
+Link**, **Turn Off Two-Step**), with **Remove** apart at the end. Making
+someone an admin asks first; making an admin a member applies at once, with
+Undo.
 
 - **Invite Person** makes a link, good for 7 days, for someone to choose
   their own username and password. Pick **Admin** or **Member**.

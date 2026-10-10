@@ -9490,6 +9490,84 @@ abstract class AppLocalizations {
   /// **'Invite canceled.'**
   String get peopleInviteCanceled;
 
+  /// No description provided for @peopleJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'Joined'**
+  String get peopleJoined;
+
+  /// No description provided for @peopleLastActiveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Last Active'**
+  String get peopleLastActiveLabel;
+
+  /// No description provided for @peopleTwoStepLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-Step Verification'**
+  String get peopleTwoStepLabel;
+
+  /// No description provided for @peopleOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get peopleOn;
+
+  /// No description provided for @peopleOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get peopleOff;
+
+  /// No description provided for @peopleComputersLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Computers'**
+  String get peopleComputersLabel;
+
+  /// No description provided for @personComputers.
+  ///
+  /// In en, this message translates to:
+  /// **'Their Computers'**
+  String get personComputers;
+
+  /// No description provided for @personNoComputers.
+  ///
+  /// In en, this message translates to:
+  /// **'No computers of their own.'**
+  String get personNoComputers;
+
+  /// No description provided for @personActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent Activity'**
+  String get personActivity;
+
+  /// No description provided for @personNoActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing yet.'**
+  String get personNoActivity;
+
+  /// No description provided for @personActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-In'**
+  String get personActions;
+
+  /// No description provided for @peopleOnlyAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'The only admin. Make someone else an admin first.'**
+  String get peopleOnlyAdmin;
+
+  /// No description provided for @peopleMadeMember.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is a member now.'**
+  String peopleMadeMember(String name);
+
   /// No description provided for @deployBuilds.
   ///
   /// In en, this message translates to:

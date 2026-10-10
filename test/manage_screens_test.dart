@@ -46,6 +46,9 @@ class _Fake {
   bool unauthorized = false;
   final List<(String, String, String)> changes = <(String, String, String)>[];
 
+  /// Every request, to see what was asked for.
+  final List<http.BaseRequest> requests = <http.BaseRequest>[];
+
   /// Desk's detailed logging is kept on (turned on from its page).
   bool diagnosticsKeep = false;
 
@@ -93,6 +96,7 @@ class _Fake {
   };
 
   late final MockClient client = MockClient((r) async {
+    requests.add(r);
     final json = <String, String>{'content-type': 'application/json'};
     http.Response ok(Object? body) =>
         http.Response(jsonEncode(body), 200, headers: json);
@@ -927,6 +931,34 @@ void main() {
     expect(fake.changes.last.$2, '/api/invites');
     expect(find.text('http://srv/invite/n'), findsOneWidget);
     expect(find.text('The link was emailed too.'), findsOneWidget);
+  });
+
+  testWidgets('a person has a page: facts, computers, activity, and Make '
+      'Admin asks first', (tester) async {
+    final fake = await open(tester, const _Launcher());
+    await tester.tap(find.text('People'));
+    await settle(tester);
+    await tester.tap(find.text('Vic'));
+    await settle(tester);
+    expect(find.text('Two-Step Verification'), findsOneWidget);
+    expect(find.text('Their Computers'), findsOneWidget);
+    expect(find.text('No computers of their own.'), findsOneWidget);
+    expect(find.text('Recent Activity'), findsOneWidget);
+    // What they did, asked of the server by who they are.
+    expect(
+      fake.requests.any(
+        (r) =>
+            r.url.path == '/api/activity' &&
+            r.url.queryParameters['person'] == '2',
+      ),
+      isTrue,
+    );
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Make Admin'));
+    await tester.pumpAndSettle();
+    expect(find.text('Make Vic an Admin?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Make Admin'));
+    await settle(tester);
+    expect(fake.changes.last, ('PATCH', '/api/people/2', '{"role":"admin"}'));
   });
 
   testWidgets('deploy: builds, behind computers, keys, update all', (

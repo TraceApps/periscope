@@ -14,6 +14,7 @@
   import Computers from './Computers.svelte';
   import DeviceDetail from './DeviceDetail.svelte';
   import People from './People.svelte';
+  import Person from './Person.svelte';
   import Account from './Account.svelte';
   import Activity from './Activity.svelte';
   import Sessions from './Sessions.svelte';
@@ -99,6 +100,8 @@
   const filled = (name) => (ICONS[`${name}-fill`] ? `${name}-fill` : name);
   // A computer's own page, and a terminal or desktop to a saved host, are under Computers.
   const deviceId = $derived(Number(/^\/devices\/(\d+)$/.exec(path)?.[1]) || null);
+  // A person's page, under People (admins).
+  const personId = $derived(Number(/^\/people\/(\d+)$/.exec(path)?.[1]) || null);
   const terminalId = $derived(Number(/^\/hosts\/(\d+)\/terminal$/.exec(path)?.[1]) || null);
   const screenId = $derived(Number(/^\/hosts\/(\d+)\/screen$/.exec(path)?.[1]) || null);
   const filesId = $derived(Number(/^\/hosts\/(\d+)\/files$/.exec(path)?.[1]) || null);
@@ -111,7 +114,7 @@
   const current = $derived(
     mine.find((m) => m.path === path) ??
       (shown.find((p) => p.path === (((computerFilesId || filesId) && filesFrom === '/files') ? '/files'
-        : deviceId || terminalId || screenId || filesId || computerFilesId ? '/devices' : path)) ?? shown[0]),
+        : deviceId || terminalId || screenId || filesId || computerFilesId ? '/devices' : personId ? '/people' : path)) ?? shown[0]),
   );
 
   // On a phone, the places the four tabs leave out are under You, and lead
@@ -140,7 +143,7 @@
   // place, for a member) becomes the one they get, and You, wider than a
   // phone, is your name's menu, so Account.
   const known = $derived(!!(mine.some((m) => m.path === path) || shown.some((p) => p.path === path)
-    || deviceId || terminalId || screenId || filesId || computerFilesId));
+    || deviceId || terminalId || screenId || filesId || computerFilesId || (personId && shown.some((p) => p.path === '/people'))));
   let phone = $state(matchMedia('(max-width: 760px)').matches);
   $effect(() => {
     const q = matchMedia('(max-width: 760px)');
@@ -221,7 +224,8 @@
   </nav>
 
   <main>
-    {#if underYou}
+    <!-- A person's page has its own way back, to People. -->
+    {#if underYou && !personId}
       <a class="to-you" href="/you" onclick={(e) => go(e, '/you')}><Icon name="back" size={18} />{t('navYou')}</a>
     {/if}
     {#if current.path === '/devices' && deviceId}
@@ -253,8 +257,12 @@
         onOpenHost={(h, view) => go(null, `/hosts/${h.id}/${view ?? (h.protocol === 'ssh' ? 'terminal' : 'screen')}`, '/devices')} />
     {:else if current.path === '/sessions'}
       <Sessions {user} />
+    {:else if current.path === '/people' && personId}
+      {#key personId}
+        <Person id={personId} onBack={() => go(null, '/people')} onOpen={(id) => go(null, `/devices/${id}`)} />
+      {/key}
     {:else if current.path === '/people'}
-      <People />
+      <People onOpen={(id) => go(null, `/people/${id}`)} />
     {:else if current.path === '/activity'}
       <Activity />
     {:else if current.path === '/deploy'}

@@ -1,0 +1,233 @@
+<!-- One person (admins), as the app's page has them: their role, the facts
+     (computers, two-step, last active, joined), their own computers, what
+     they did lately, and what an admin can do for them as labeled buttons,
+     with Remove apart at the end. -->
+<script>
+  import { api } from '../lib/api.js';
+  import { t } from '../lib/i18n.js';
+  import { ago, until } from '../lib/time.js';
+  import { describe } from '../lib/events.js';
+  import Copy from '../lib/Copy.svelte';
+  import Icon from '../lib/Icon.svelte';
+  import Modal from '../lib/Modal.svelte';
+  import Spinner from '../lib/Spinner.svelte';
+  import LoadError from '../lib/LoadError.svelte';
+  import StatusDot from '../lib/StatusDot.svelte';
+  import { toast } from '../lib/toast.svelte.js';
+
+  let { id, onBack, onOpen } = $props();
+
+  let p = $state(null);
+  let admins = $state(0);
+  let computers = $state([]);
+  let activity = $state([]);
+  let loadError = $state('');
+  let busy = $state(false);
+  let promoting = $state(false);
+  let unlocking = $state(false);
+  let removing = $state(false);
+  let resetLink = $state(null);
+
+  async function load() {
+    try {
+      const [people, devices, events] = await Promise.all([
+        api('GET', '/people'),
+        api('GET', '/devices'),
+        api('GET', `/activity?person=${id}`),
+      ]);
+      p = people.people.find((x) => x.id === id) ?? null;
+      admins = people.people.filter((x) => x.role === 'admin').length;
+      computers = devices.devices.filter((d) => d.owner_id === id && !d.temporary);
+      // The same thing in a row is one line with a count, as in Activity.
+      const folded = [];
+      for (const e of events.events) {
+        const text = describe(e).text;
+        if (folded.at(-1)?.text === text) folded.at(-1).count++;
+        else folded.push({ e, text, count: 1 });
+      }
+      activity = folded.slice(0, 8);
+      loadError = p ? '' : t('computerNotKnown');
+    } catch (e) {
+      loadError = e.message;
+    }
+  }
+  $effect(() => { load(); });
+
+  const onlyAdmin = $derived(p?.role === 'admin' && admins <= 1);
+
+  async function act(fn) {
+    busy = true;
+    try {
+      await fn();
+    } catch (e) {
+      toast(e.message, { error: true });
+    }
+    busy = false;
+  }
+
+  // Making someone an admin is asked first; stepping down applies at once,
+  // with Undo.
+  const setRole = (role) => act(async () => {
+    await api('PATCH', `/people/${id}`, { role });
+    await load();
+    if (role === 'member') {
+      toast(t('peopleMadeMember', { name: p.name }), { action: { label: t('activityUndo'), run: () => act(async () => { await api('PATCH', `/people/${id}`, { role: 'admin' }); await load(); }) } });
+    } else toast(t('peopleRoleChanged'));
+  });
+  const makeReset = () => act(async () => { resetLink = await api('POST', `/people/${id}/reset`); });
+  const turnOffTwoStep = (close) => act(async () => {
+    await api('DELETE', `/people/${id}/two-step`);
+    toast(t('peopleTwoStepTurnedOff'));
+    close();
+    await load();
+  });
+  const remove = (close) => act(async () => {
+    const gone = await api('DELETE', `/people/${id}`);
+    toast(t('peopleRemoved', { count: gone?.moved ?? 0 }));
+    close();
+    onBack();
+  });
+</script>
+
+<button class="back" type="button" onclick={onBack}><Icon name="back" size={18} />{t('managePeople')}</button>
+
+{#if loadError}
+  <LoadError error={loadError} onRetry={load} />
+{:else if !p}
+  <Spinner />
+{:else}
+  <header class="hero">
+    <span class="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
+    <div class="who">
+      <h1>{p.name}{#if p.you}<span class="you">({t('peopleYou')})</span>{/if}</h1>
+      <span class="muted">{p.username}</span>
+    </div>
+    <span class="pill" class:admin={p.role === 'admin'}>{p.role === 'admin' ? t('peopleRoleAdmin') : t('peopleRoleMember')}</span>
+  </header>
+
+  <dl class="facts">
+    <dt>{t('peopleRole')}</dt><dd>{p.role === 'admin' ? t('peopleRoleAdmin') : t('peopleRoleMember')}</dd>
+    <dt>{t('peopleComputersLabel')}</dt><dd>{p.computers}</dd>
+    <dt>{t('peopleTwoStepLabel')}</dt><dd>{p.two_step ? t('peopleOn') : t('peopleOff')}</dd>
+    <dt>{t('peopleLastActiveLabel')}</dt><dd>{p.last_active ? ago(p.last_active, false) : 'Never'}</dd>
+    {#if p.created}<dt>{t('peopleJoined')}</dt><dd>{ago(p.created, false)}</dd>{/if}
+  </dl>
+
+  <section aria-labelledby="theirs">
+    <h2 id="theirs">{t('personComputers')}</h2>
+    {#if computers.length}
+      <ul class="list">
+        {#each computers as d (d.id)}
+          <li><button type="button" onclick={() => onOpen(d.id)}>
+            <StatusDot status={d.online ? 'online' : d.can_wake ? 'asleep' : 'offline'} />
+            <span class="grow">{d.name}</span><Icon name="chevron-right" size={18} />
+          </button></li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="none">{t('personNoComputers')}</p>
+    {/if}
+  </section>
+
+  <section aria-labelledby="lately">
+    <h2 id="lately">{t('personActivity')}</h2>
+    {#if activity.length}
+      <ul class="list">
+        {#each activity as { e, text, count } (e.id)}
+          <li><span class="grow">{text}{#if count > 1}<span class="muted"> · {t('activityTimes', { count })}</span>{/if}</span><span class="muted small">{ago(e.at, false)}</span></li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="none">{t('personNoActivity')}</p>
+    {/if}
+  </section>
+
+  <div class="actions">
+    {#if !p.you}
+      <button class="button" type="button" disabled={busy || onlyAdmin} title={onlyAdmin ? t('peopleOnlyAdmin') : undefined}
+        onclick={() => (p.role === 'admin' ? setRole('member') : (promoting = true))}>
+        <Icon name="people" size={18} />{p.role === 'admin' ? t('peopleMakeMember') : t('peopleMakeAdmin')}</button>
+    {/if}
+    <button class="button" type="button" disabled={busy} onclick={makeReset}><Icon name="key" size={18} />{t('peopleResetLink')}</button>
+    {#if p.two_step && !p.you}
+      <button class="button" type="button" disabled={busy} onclick={() => (unlocking = true)}><Icon name="shield-off" size={18} />{t('peopleTwoStepOff')}</button>
+    {/if}
+  </div>
+  {#if onlyAdmin}<p class="muted small">{t('peopleOnlyAdmin')}</p>{/if}
+
+  {#if !p.you}
+    <section class="danger-zone" aria-labelledby="remove">
+      <h2 id="remove">{t('peopleRemove')}</h2>
+      <div class="row"><span class="muted">{t('peopleRemoveBody')}</span>
+        <button class="button danger" type="button" onclick={() => (removing = true)}>{t('manageRemove')}</button></div>
+    </section>
+  {/if}
+{/if}
+
+{#if promoting}
+  <Modal title={t('peopleMakeAdminTitle', { name: p.name })} onClose={() => (promoting = false)}>
+    {#snippet children()}<p class="muted">{t('peopleMakeAdminBody')}</p>{/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button primary" type="button" disabled={busy} onclick={() => { close(); setRole('admin'); }}>{t('peopleMakeAdmin')}</button>
+    {/snippet}
+  </Modal>
+{/if}
+
+{#if resetLink}
+  <Modal title={t('peopleResetTitle')} onClose={() => (resetLink = null)}>
+    {#snippet children()}
+      <p class="muted">{t('peopleResetBody', { name: p.name })}{resetLink.emailed ? ` ${t('peopleResetEmailed')}` : ''}</p>
+      <Copy label="Reset Link" value={resetLink.url} />
+      <p class="muted small">Works once, {until(resetLink.expires)}.</p>
+    {/snippet}
+    {#snippet footer(close)}<button class="button primary" type="button" onclick={close}>{t('manageDone')}</button>{/snippet}
+  </Modal>
+{/if}
+
+{#if unlocking}
+  <Modal title={t('peopleTwoStepOffTitle', { name: p.name })} onClose={() => (unlocking = false)}>
+    {#snippet children()}<p class="muted">{t('peopleTwoStepOffBody')}</p>{/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button danger" type="button" disabled={busy} onclick={() => turnOffTwoStep(close)}>{t('manageTurnOff')}</button>
+    {/snippet}
+  </Modal>
+{/if}
+
+{#if removing}
+  <Modal title={t('peopleRemoveTitle', { name: p.name })} onClose={() => (removing = false)}>
+    {#snippet children()}<p class="muted">{t('peopleRemoveBody')}</p>{/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button danger" type="button" disabled={busy} onclick={() => remove(close)}>{t('manageRemove')}</button>
+    {/snippet}
+  </Modal>
+{/if}
+
+<style>
+  .back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 16px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+  .hero { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; max-width: 720px; }
+  .avatar { width: 56px; height: 56px; border-radius: 50%; background: var(--high); display: grid; place-items: center; font-size: 22px; font-weight: 600; color: var(--accent); flex: none; }
+  .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  h1 { margin: 0; font-size: 24px; overflow-wrap: anywhere; }
+  .you { margin-left: 8px; font-size: 16px; font-weight: 500; color: var(--text-2); }
+  .pill { padding: 3px 10px; border-radius: 999px; background: var(--high); color: var(--text-2); font-size: 13px; font-weight: 600; }
+  .pill.admin { background: var(--accent-muted); color: var(--accent); }
+  .facts { display: grid; grid-template-columns: 160px 1fr; gap: 0; max-width: 720px; margin: 0 0 24px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
+  .facts dt, .facts dd { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .facts dt { color: var(--text-2); }
+  .facts dt:last-of-type, .facts dd:last-of-type { border-bottom: 0; }
+  section { max-width: 720px; margin-bottom: 24px; }
+  h2 { font-size: 15px; margin: 0 2px 10px; }
+  .list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
+  .list li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .list li:last-child { border-bottom: 0; }
+  .list li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+  .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .none { margin: 0; padding: 14px 16px; border: 1px dashed var(--border); border-radius: var(--r-md); color: var(--text-2); font-size: 14px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; max-width: 720px; margin-bottom: 8px; }
+  .small { font-size: 13px; }
+  .danger-zone .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+  @media (max-width: 520px) { .facts { grid-template-columns: 1fr; } .facts dt { padding-bottom: 0; border-bottom: 0; } }
+</style>
