@@ -357,7 +357,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAccentFooter =>
-      'Used for anything live or selected. The brand gradient follows it.';
+      'Used for buttons, links and what\'s selected. Online, asleep and offline keep their own colors.';
 
   @override
   String get settingsLayoutText => 'Layout and Text';
@@ -661,7 +661,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsThemeDark => 'Dark';
 
   @override
-  String get settingsAccentDefault => 'Periscope Teal';
+  String get settingsAccentDefault => 'Brass';
 
   @override
   String get settingsAccentCustom => 'Custom Color';
@@ -3450,28 +3450,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Decode video on this device\'s hardware for less battery and heat, falling back if it misbehaves.';
 
   @override
+  String get settingsAccentCopper => 'Copper';
+
+  @override
   String get settingsAccentAzure => 'Azure';
 
   @override
   String get settingsAccentIndigo => 'Indigo';
 
   @override
-  String get settingsAccentViolet => 'Violet';
-
-  @override
   String get settingsAccentOrchid => 'Orchid';
-
-  @override
-  String get settingsAccentCoral => 'Coral';
-
-  @override
-  String get settingsAccentAmber => 'Amber';
-
-  @override
-  String get settingsAccentYellow => 'Yellow';
-
-  @override
-  String get settingsAccentGreen => 'Green';
 
   @override
   String get settingsAccentGraphite => 'Graphite';

@@ -61,7 +61,7 @@ class _LaunchRevealState extends State<LaunchReveal>
     with SingleTickerProviderStateMixin {
   late final AnimationController _t = AnimationController(
     vsync: this,
-    duration: Tk.slow,
+    duration: Tk.reveal,
   )..value = 1;
 
   /// The card, in this widget's coordinates, while the reveal runs.
@@ -121,7 +121,7 @@ class _Opening extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
     final rect = Rect.lerp(from, Offset.zero & size, t)!;
-    final radius = lerpDouble(Tk.radiusLg, 0, t)!;
+    final radius = lerpDouble(Tk.radius, 0, t)!;
     return Path()
       ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
   }

@@ -115,7 +115,7 @@
 
 <style>
   .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
-  .list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+  .list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
   li { display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--border); }
   li:last-child { border-bottom: 0; }
   .what { display: flex; flex-direction: column; min-width: 0; flex-grow: 1; gap: 2px; }

@@ -748,7 +748,7 @@ class _SshScreenState extends State<SshScreen> {
                         theme: colors,
                         textStyle: TerminalStyle(
                           fontSize: settings.terminalFontSize,
-                          fontFamily: monoFont,
+                          fontFamily: terminalFont,
                           fontFamilyFallback: const <String>['monospace'],
                         ),
                         backgroundOpacity: 1,

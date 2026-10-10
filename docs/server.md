@@ -126,7 +126,7 @@ it's typed.
 
 **Account > Appearance** sets how the web page looks in your browser, as
 the app's Appearance settings do: **System**, **Light** or **Dark**, an
-accent color (Periscope Teal, nine others, or any color, picked by hue,
+accent color (Brass, five others, or any color, picked by hue,
 saturation and brightness as in the app), **Pure Black**
 for the dark theme on OLED screens, **Text Size**, **Tight Spacing**, and
 **Reduce Motion**. Each browser keeps its own.

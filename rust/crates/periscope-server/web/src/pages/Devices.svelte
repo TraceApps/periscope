@@ -381,21 +381,21 @@
   .title { display: flex; flex-direction: column; gap: 6px; }
   .head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
   .agent-tag { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; font: inherit;
-    font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 6px; border: 0; background: color-mix(in srgb, var(--asleep) 14%, transparent);
-    color: var(--asleep); }
+    font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: var(--r-sm); border: 0; background: var(--accent-muted);
+    color: var(--accent); }
   button.agent-tag { cursor: pointer; }
   button.agent-tag:hover { filter: brightness(1.15); }
   .tools { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
   .search { display: flex; align-items: center; gap: 10px; width: 340px; max-width: 100%; height: 44px; padding: 0 14px;
-    border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
+    border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
   .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
-  .table { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+  .table { border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
   .row { display: grid; grid-template-columns: 28px minmax(210px, 2.6fr) minmax(0, 1.8fr) minmax(0, 0.8fr) minmax(0, 1.5fr) minmax(84px, 0.9fr) 190px; align-items: center; gap: 16px;
     min-height: 76px; padding: 0 20px; border-bottom: 1px solid var(--border); font-size: 14px; }
   .row:last-child { border-bottom: 0; }
-  .row.header { min-height: 44px; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); }
+  .row.header { min-height: 44px; font-size: 12px; font-weight: 600; color: var(--text-3); }
   .device { display: flex; align-items: center; gap: 14px; min-width: 0; }
-  .thumb { position: relative; flex: none; display: block; width: 96px; height: 54px; border-radius: 6px; overflow: hidden; background: var(--high); border: 1px solid var(--border); }
+  .thumb { position: relative; flex: none; display: block; width: 96px; height: 54px; border-radius: var(--r-sm); overflow: hidden; background: var(--high); border: 1px solid var(--border); }
   .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
   /* The system's logo over the corner, as the app's host cards have it. */
   .thumb .os { position: absolute; right: 3px; bottom: 3px; display: inline-flex; }
@@ -406,14 +406,14 @@
   .status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 500; }
   .online { color: var(--online); }
   .asleep { color: var(--asleep); }
-  .can { font-size: 11.5px; padding: 1px 7px; border-radius: 6px; background: var(--high); color: var(--text-2); }
+  .can { font-size: 12px; padding: 1px 7px; border-radius: var(--r-sm); background: var(--high); color: var(--text-2); }
   .actions { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
-  .icon { display: inline-flex; align-items: center; justify-content: center; padding: 8px; border: 0; border-radius: var(--radius-sm); background: transparent;
+  .icon { display: inline-flex; align-items: center; justify-content: center; padding: 8px; border: 0; border-radius: var(--r-sm); background: transparent;
     color: var(--text-3); cursor: pointer; }
   .icon:hover { background: var(--high); color: var(--text); }
   .icon.danger:hover { color: var(--danger); }
   .icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .button.small { height: 36px; padding: 0 16px; font-size: 14px; border-radius: 9px; }
+  .button.small { height: 36px; padding: 0 16px; font-size: 14px; border-radius: var(--r-sm); }
   .none { padding: 12px; }
   .none :global(.empty) { margin: 0; border: 0; }
   .pick { display: flex; align-items: center; }
@@ -421,7 +421,7 @@
   .row.picked { background: var(--accent-muted); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 16px; }
   /* Filter chips, as the app's: radius 8, raised, accent when on. */
-  .chip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border-radius: var(--radius-sm);
+  .chip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border-radius: var(--r-sm);
     border: 1px solid var(--border); background: var(--raised); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
   .chip:hover { border-color: var(--border-strong); }
   .chip.on { background: var(--accent-muted); border-color: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent); font-weight: 600; }
@@ -430,7 +430,7 @@
   .row-tags .tag-pill:hover { color: var(--text); }
   /* Over the list's end, so it's in reach however far down you are. */
   .bar { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-    width: fit-content; max-width: 100%; margin: 18px auto 0; padding: 8px 10px 8px 16px; border-radius: var(--radius-lg);
+    width: fit-content; max-width: 100%; margin: 18px auto 0; padding: 8px 10px 8px 16px; border-radius: var(--r-md);
     background: var(--raised); border: 1px solid var(--border-strong); box-shadow: 0 8px 30px rgb(0 0 0 / 0.35); }
   /* On a phone, above the tab bar rather than over it. */
   @media (max-width: 760px) {

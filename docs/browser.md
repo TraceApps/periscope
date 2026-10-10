@@ -24,11 +24,11 @@ of those extras.
 A small tab at the top of the screen opens the toolbar, the same as the
 app's, with the same icons:
 
-- **The signal icon:** the connection's quality, **green**, **amber** or
+- **The signal icon:** the connection's quality, **green**, **gold** or
   **red**; tap it to show **Performance**: resolution, frame rate, bitrate,
   decoding time, buffering, frames dropped, round trip, packet loss and
   whether the connection is direct or relayed. Each number is colored
-  green, amber or red by whether it's fine, and a line at the bottom says
+  green, gold or red by whether it's fine, and a line at the bottom says
   in words what's slow, if anything is ("The network is dropping packets",
   "Going through the relay: a direct path would be faster"). The tab
   itself takes the same color.

@@ -263,7 +263,7 @@ class _ActionTile extends StatelessWidget {
     return Material(
       color: c.surfaceRaised,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Tk.radiusLg),
+        borderRadius: BorderRadius.circular(Tk.radius),
         side: BorderSide(color: c.border),
       ),
       clipBehavior: Clip.antiAlias,
@@ -322,7 +322,7 @@ class _Notice extends StatelessWidget {
       padding: const EdgeInsets.all(Tk.s4),
       decoration: BoxDecoration(
         color: c.surfaceRaised,
-        borderRadius: BorderRadius.circular(Tk.radiusLg),
+        borderRadius: BorderRadius.circular(Tk.radius),
         border: Border.all(color: c.border),
       ),
       child: Column(

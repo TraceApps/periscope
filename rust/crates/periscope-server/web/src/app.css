@@ -2,94 +2,16 @@
    the Flutter app (lib/core/theme/tokens.dart), dark or light, with the
    accent and the rest chosen in Account > Appearance (lib/appearance). */
 
-@font-face { font-family: Inter; font-weight: 400; font-display: swap; src: url('/fonts/Inter-Regular.ttf') format('truetype'); }
-@font-face { font-family: Inter; font-weight: 500; font-display: swap; src: url('/fonts/Inter-Medium.ttf') format('truetype'); }
-@font-face { font-family: Inter; font-weight: 600; font-display: swap; src: url('/fonts/Inter-SemiBold.ttf') format('truetype'); }
-@font-face { font-family: Inter; font-weight: 700; font-display: swap; src: url('/fonts/Inter-Bold.ttf') format('truetype'); }
+@font-face { font-family: 'Atkinson Hyperlegible Next'; font-weight: 400; font-display: swap; src: url('/fonts/AtkinsonHyperlegibleNext-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Hyperlegible Next'; font-weight: 600; font-display: swap; src: url('/fonts/AtkinsonHyperlegibleNext-SemiBold.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Hyperlegible Next'; font-weight: 700; font-display: swap; src: url('/fonts/AtkinsonHyperlegibleNext-Bold.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Hyperlegible Mono'; font-weight: 400; font-display: swap; src: url('/fonts/AtkinsonHyperlegibleMono-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Hyperlegible Mono'; font-weight: 600; font-display: swap; src: url('/fonts/AtkinsonHyperlegibleMono-SemiBold.woff2') format('woff2'); }
+/* The terminal's: narrow, with the box and line glyphs terminals draw with. */
 @font-face { font-family: 'JetBrains Mono'; font-weight: 400; font-display: swap; src: url('/fonts/JetBrainsMono-Regular.ttf') format('truetype'); }
 
-:root {
-  --canvas: #090c11;
-  --surface: #0f141b;
-  --raised: #151b24;
-  --high: #1c2430;
-  --border: #1f2732;
-  --border-strong: #2d3745;
-  --text: #e8edf3;
-  --text-2: #9aa6b6;
-  --text-3: #7c8899;
-  --accent: #45d6c6;
-  --accent-muted: #10302e;
-  --on-accent: #03201d;
-  --alt: #3b9bff;
-  --online: #3ddc84;
-  --asleep: #f5b84b;
-  --offline: #4f5968;
-  --danger: #ff6b6b;
-  --danger-muted: #3a1719;
-  /* Text on a danger fill: the canvas on the light red of the dark theme,
-     as the app's dangerButtonStyle picks it. */
-  --on-danger: #090c11;
-  --accent-hover: #7fe6da;
-  --border-hover: #3a4656;
-  /* Behind what's typed: the app's mono surface, its text fields' fill. */
-  --field: #0b0f15;
-  /* Corner radii and spacing: the app's Tk tokens. */
-  --radius-sm: 8px;
-  --radius: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
-  --s1: 4px;
-  --s2: 8px;
-  --s3: 12px;
-  --s4: 16px;
-  --s5: 24px;
-  --s6: 32px;
-  --s7: 48px;
-  --s8: 64px;
-  --min-tap: 44px;
-  --ease: cubic-bezier(0.2, 0, 0, 1);
-  --font: Inter, system-ui, sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, monospace;
-  color-scheme: dark;
-}
-
-/* Light, as the app's light theme. */
-:root[data-theme='light'] {
-  --canvas: #f5f7fa;
-  --surface: #ffffff;
-  --raised: #ffffff;
-  --high: #eef2f6;
-  --border: #e1e6ed;
-  --border-strong: #c7cfda;
-  --text: #0f151d;
-  --text-2: #526071;
-  --text-3: #66717f;
-  --accent: #0b9484;
-  --accent-muted: #d5f3ef;
-  --on-accent: #ffffff;
-  --alt: #1d6fe0;
-  --online: #16803c;
-  --asleep: #b45309;
-  --offline: #8a95a5;
-  --danger: #d92d2d;
-  --danger-muted: #fde4e4;
-  --on-danger: #ffffff;
-  --accent-hover: #087a6d;
-  --border-hover: #a9b4c2;
-  --field: #f0f3f7;
-  color-scheme: light;
-}
-
-/* Pure black, in the dark: true black behind it all, for OLED screens. */
-:root[data-black] {
-  --canvas: #000000;
-  --surface: #07090c;
-  --raised: #0e1217;
-  --high: #161b22;
-  --border: #191f27;
-  --field: #040507;
-}
+/* The colors, radii, spacing, motion and type: tokens.css, written by
+   tool/tokens.py from design/tokens.json (the app's too). */
 
 /* Compact: tighter spacing, more on screen (the phone layout keeps room
    for its tab bar). */
@@ -130,13 +52,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  height: 44px; padding: 0 18px; border-radius: var(--radius);
+  height: 44px; padding: 0 18px; border-radius: var(--r-md);
   border: 1px solid var(--border-strong); background: var(--raised);
   color: var(--text); font-weight: 600; font-size: 15px; text-decoration: none; cursor: pointer;
 }
 .button:hover { border-color: var(--border-hover); color: var(--text); }
-.button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.button.primary:hover { background: var(--accent-hover); color: var(--on-accent); }
+.button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+.button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
 /* Something that can't be taken back (Delete, Remove, Turn Off): filled
    red, as the app's dangerButtonStyle. */
 .button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
@@ -163,7 +85,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Text fields as the app's: filled, a hairline border, and 1.5px of accent
    on the one being typed in. */
 .field :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea) {
-  height: 44px; padding: 0 14px; border-radius: var(--radius);
+  height: 44px; padding: 0 14px; border-radius: var(--r-md);
   border: 1px solid var(--border); background: var(--field); color: var(--text);
   font-size: 15px; font-weight: 400;
 }
@@ -186,21 +108,22 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 
 /* A switch, for the settings that are on or off. */
-input.toggle { appearance: none; position: relative; width: 44px; height: 26px; flex: none; margin: 0; border-radius: 13px;
+input.toggle { appearance: none; position: relative; width: 44px; height: 26px; flex: none; margin: 0; border-radius: var(--r-md);
   background: var(--border-strong); cursor: pointer; transition: background 0.15s; }
 input.toggle::before { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
   background: #fff; transition: transform 0.15s; }
-input.toggle:checked { background: var(--accent); }
-input.toggle:checked::before { transform: translateX(18px); }
+input.toggle:checked { background: var(--accent-fill); }
+input.toggle:checked::before { transform: translateX(18px); background: var(--on-accent); }
 input.toggle:disabled { opacity: 0.4; cursor: default; }
 input.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Tags on a computer or host: small and square-ish, as the app's. Filter
    chips (pick one to narrow a list) are a little larger. */
-.tag-pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 500;
+.tag-pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: var(--r-sm); font-size: 12px; font-weight: 500;
   line-height: 1.5; background: var(--high); color: var(--text-2); white-space: nowrap; }
 .tag-pill.accent { background: var(--accent-muted); color: var(--accent); }
-.tag-pill.warn { background: color-mix(in srgb, var(--asleep) 14%, transparent); color: var(--asleep); }
+/* Needs you (an update, a warning): brass, the accent's "your move". */
+.tag-pill.warn { background: var(--accent-muted); color: var(--accent); }
 
 /* A spinner, as the app's CircularProgressIndicator: an accent arc. Still,
    for less motion. */

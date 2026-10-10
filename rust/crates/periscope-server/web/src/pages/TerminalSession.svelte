@@ -392,7 +392,7 @@
   }
 
   function startTerminal() {
-    term = new Terminal({ cursorBlink: true, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize, scrollback: 5000, allowProposedApi: true, theme: THEMES[themeKey].theme });
+    term = new Terminal({ cursorBlink: true, fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize, scrollback: 5000, allowProposedApi: true, theme: THEMES[themeKey].theme });
     fit = new FitAddon();
     search = new SearchAddon();
     term.loadAddon(fit);
@@ -547,11 +547,11 @@
   .files { min-width: 0; }
   .power { display: flex; gap: 8px; flex-wrap: wrap; }
   .tool.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); }
-  .wrap { display: flex; flex-direction: column; gap: 8px; border-radius: 12px; }
+  .wrap { display: flex; flex-direction: column; gap: 8px; border-radius: var(--r-md); }
   .wrap:fullscreen { padding: 8px; background: var(--term-bg); height: 100%; }
   .wrap.hidden { display: none; }
   .tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .tool { height: 34px; min-width: 34px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; border: 1px solid var(--border-strong);
+  .tool { height: 34px; min-width: 34px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r-sm); border: 1px solid var(--border-strong);
     background: var(--raised); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
   .tool:hover { border-color: var(--border-hover); }
   .theme { padding-right: 4px; }
@@ -560,7 +560,7 @@
   .wide { display: inline-flex; gap: 6px; }
   .more { position: relative; display: none; }
   @media (max-width: 599px) { .wide { display: none; } .more { display: inline-flex; } }
-  .menu { position: absolute; top: 40px; right: 0; z-index: 5; min-width: 220px; padding: 6px 0; border-radius: 12px; border: 1px solid var(--border-strong);
+  .menu { position: absolute; top: 40px; right: 0; z-index: 5; min-width: 220px; padding: 6px 0; border-radius: var(--r-md); border: 1px solid var(--border-strong);
     background: var(--raised); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35); }
   .item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 16px; border: 0; background: transparent; color: var(--text);
     font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
@@ -568,15 +568,15 @@
   .menu hr { margin: 6px 0; border: 0; border-top: 1px solid var(--border-strong); }
   .note { font-size: 13px; color: var(--text-2); margin-left: 6px; }
   .find { display: flex; gap: 6px; }
-  .find input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
-  .screen { height: min(70vh, 640px); padding: 10px; border-radius: 12px; background: var(--term-bg); overflow: hidden; }
+  .find input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
+  .screen { height: min(70vh, 640px); padding: 10px; border-radius: var(--r-md); background: var(--term-bg); overflow: hidden; }
   .wrap:fullscreen .screen { flex: 1; height: auto; min-height: 0; }
   /* On a phone the page's bottom bar and the key row have to fit under it. */
   @media (max-width: 720px) { .screen { height: calc(100dvh - 480px); min-height: 200px; } }
   .keys { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
-  .key { flex: none; min-width: 44px; height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--raised); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+  .key { flex: none; min-width: 44px; height: 40px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--raised); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
   .key.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); }
-  .key.locked { background: var(--accent); color: var(--on-accent); }
+  .key.locked { background: var(--accent-fill); color: var(--on-accent); }
   .small { font-size: 13px; }
-  .reconnecting { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--raised); color: var(--text-2); font-size: 14px; }
+  .reconnecting { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--r-md); border: 1px solid var(--border-strong); background: var(--raised); color: var(--text-2); font-size: 14px; }
 </style>

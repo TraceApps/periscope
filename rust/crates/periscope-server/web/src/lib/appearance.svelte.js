@@ -13,18 +13,16 @@ import { api } from './api.js';
 
 const KEY = 'periscope-appearance';
 
-/** The accents offered, the first Periscope's own, as the app's. */
+/** The accents offered, the first Periscope's own, as the app's
+ *  (design/tokens.json accentPresets): each well away from the status
+ *  colors, so a dot never looks like a button. */
 export const ACCENTS = [
-  ['#45d6c6', 'Periscope Teal'],
-  ['#3b9bff', 'Azure'],
-  ['#6c8cff', 'Indigo'],
-  ['#9b7bff', 'Violet'],
-  ['#e879f9', 'Orchid'],
-  ['#ff6b8b', 'Coral'],
-  ['#ff9f43', 'Amber'],
-  ['#f5d547', 'Yellow'],
-  ['#7bd66a', 'Green'],
-  ['#b6c2d1', 'Graphite'],
+  ['#e2b451', 'Brass'],
+  ['#e08a4f', 'Copper'],
+  ['#d98be8', 'Orchid'],
+  ['#5aa9f0', 'Azure'],
+  ['#8c9bff', 'Indigo'],
+  ['#b6bcc6', 'Graphite'],
 ];
 
 const DEFAULTS = { theme: 'system', accent: null, black: false, scale: 1, compact: false, calm: false, confirmWake: false };
@@ -74,7 +72,7 @@ export function apply() {
   // The browser's (and an installed app's) bar, the page's own color.
   const canvas = getComputedStyle(root).getPropertyValue('--canvas').trim();
   if (canvas) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', canvas);
-  for (const name of ['--accent', '--accent-hover', '--accent-muted', '--on-accent', '--alt']) root.style.removeProperty(name);
+  for (const name of ['--accent', '--accent-fill', '--accent-hover', '--accent-muted', '--on-accent', '--alt']) root.style.removeProperty(name);
   if (appearance.accent) {
     for (const [name, value] of Object.entries(accentColors(appearance.accent, theme))) root.style.setProperty(name, value);
   }
@@ -85,21 +83,23 @@ darkQuery?.addEventListener('change', () => {
   if (appearance.theme === 'system') apply();
 });
 
-/** The accent's colors for [theme], as the app works them out. */
+/** The accent's colors for [theme], as the app works them out
+ *  (PsColors.withAccent): the color itself on dark; on light, a fill of the
+ *  same hue and a deeper tone of it for text, so both stay legible. */
 export function accentColors(hex, theme) {
   const { h, s, l } = toHsl(hex);
   const dark = theme === 'dark';
-  // A light page needs a deeper tone of the same hue to stay legible.
-  const tone = dark ? { h, s, l } : { h, s, l: clamp(l * 0.72, 0.22, 0.42) };
-  const accent = fromHsl(tone);
-  const muted = dark ? fromHsl({ h, s: clamp(s * 0.55, 0, 1), l: 0.13 }) : fromHsl({ h, s: clamp(s * 0.6, 0, 1), l: 0.9 });
-  const onAccent = luminance(accent) > 0.35 ? fromHsl({ h, s: 0.6, l: 0.08 }) : '#ffffff';
+  const at = (light, sat = s) => fromHsl({ h, s: clamp(sat, 0, 1), l: clamp(light, 0, 1) });
+  const fillL = dark ? l : clamp(l, 0.42, 0.56);
+  const fill = at(fillL);
+  const ink = dark ? fill : at(clamp(l * 0.45, 0.2, 0.3));
   return {
-    '--accent': accent,
-    '--accent-hover': fromHsl({ h: tone.h, s: tone.s, l: clamp(tone.l + (dark ? 0.1 : -0.06), 0, 1) }),
-    '--accent-muted': muted,
-    '--on-accent': onAccent,
-    '--alt': fromHsl({ h: (tone.h + 42) % 360, s: tone.s, l: tone.l }),
+    '--accent': ink,
+    '--accent-fill': fill,
+    '--accent-hover': at(fillL + (dark ? 0.08 : -0.05)),
+    '--accent-muted': dark ? at(0.16, s * 0.45) : at(0.91, s * 0.6),
+    '--on-accent': luminance(fill) > 0.35 ? at(0.08, 0.6) : '#ffffff',
+    '--alt': fromHsl({ h: (h + 342) % 360, s, l: fillL }),
   };
 }
 

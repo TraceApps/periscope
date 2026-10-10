@@ -1362,10 +1362,10 @@
   .head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
   h1 { margin: 0; font-size: 22px; }
   .link { background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; padding: 0; }
-  .card { display: flex; flex-direction: column; gap: 14px; max-width: 520px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+  .card { display: flex; flex-direction: column; gap: 14px; max-width: 520px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
   .field .hint { font-size: 12.5px; font-weight: 400; color: var(--text-3); }
-  .warn { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--asleep, #c80); border-radius: var(--radius); }
+  .warn { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--asleep, #c80); border-radius: var(--r-md); }
   .warn code { font-size: 12.5px; overflow-wrap: anywhere; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
   .check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
@@ -1391,14 +1391,14 @@
   canvas.view-only { cursor: not-allowed !important; }
   .connecting { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
   .rec { position: absolute; top: 18px; left: 14px; z-index: 2; padding: 4px 10px; border-radius: 999px; background: rgba(21, 27, 36, 0.94); border: 1px solid #5a2b2b; color: #ff6b6b; font: 600 13px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-  .reconnecting { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 12px;
+  .reconnecting { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: var(--r-md);
     background: rgba(21, 27, 36, 0.96); border: 1px solid #2d3745; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); font-size: 14px; }
   .tab { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 64px; height: 12px; padding: 0; border: 0;
-    border-radius: 0 0 10px 10px; background: rgba(69, 214, 198, 0.55); cursor: pointer; z-index: 2; }
+    border-radius: 0 0 var(--r-md) var(--r-md); background: rgba(69, 214, 198, 0.55); cursor: pointer; z-index: 2; }
   .tab:hover, .tab:focus-visible { background: #45d6c6; }
   .bar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px;
-    border-radius: 14px; background: rgba(21, 27, 36, 0.96); border: 1px solid #2d3745; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); z-index: 2; max-width: calc(100vw - 16px); box-sizing: border-box; }
-  .icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px;
+    border-radius: var(--r-md); background: rgba(21, 27, 36, 0.96); border: 1px solid #2d3745; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); z-index: 2; max-width: calc(100vw - 16px); box-sizing: border-box; }
+  .icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-md);
     background: transparent; color: #e8edf3; cursor: pointer; }
   .icon:hover, .icon[aria-expanded='true'] { background: #1c2430; }
   /* On (the special keys shown, only watching), as the app's selected buttons. */
@@ -1413,7 +1413,7 @@
   .bar .divider { flex: none; width: 1px; height: 22px; margin-right: 2px; background: #2d3745; }
   @media (max-width: 519px) { .bar .host span { max-width: 120px; } }
   .icon:focus-visible, .item:focus-visible, .tab:focus-visible, .keybar button:focus-visible { outline: 2px solid #45d6c6; outline-offset: 2px; }
-  .menu { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); min-width: 260px; max-width: calc(100vw - 16px); padding: 6px 0; border-radius: 12px;
+  .menu { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); min-width: 260px; max-width: calc(100vw - 16px); padding: 6px 0; border-radius: var(--r-md);
     background: #151b24; border: 1px solid #2d3745; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); z-index: 3; max-height: calc(100dvh - 90px); max-height: min(calc(100dvh - 90px), calc(100% - 76px)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
     padding-bottom: calc(6px + env(safe-area-inset-bottom));
     scrollbar-width: thin; scrollbar-color: #2d3745 transparent;
@@ -1431,27 +1431,27 @@
   .menu hr { margin: 6px 0; border: 0; border-top: 1px solid #1f2732; }
   /* Performance: frosted, so it reads over a white window as well as a
      dark one, below the toolbar at the left, as the app's. */
-  .perf { position: absolute; left: 12px; top: 74px; z-index: 2; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; border-radius: 10px;
+  .perf { position: absolute; left: 12px; top: 74px; z-index: 2; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; border-radius: var(--r-md);
     background: rgba(0, 0, 0, 0.7); border: 1px solid rgba(255, 255, 255, 0.12); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); pointer-events: none; }
   .perf-row { display: flex; align-items: flex-end; gap: 12px; }
   .perf .cell { display: flex; flex-direction: column; gap: 1px; }
   .perf .k { font: 500 10.5px system-ui, sans-serif; letter-spacing: 0.2px; color: rgba(255, 255, 255, 0.62); }
   .perf .v { display: inline-flex; align-items: center; gap: 4px; font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: #fff; }
   .perf .dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.54); }
-  .notice { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 8px 14px; border-radius: 10px;
+  .notice { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 8px 14px; border-radius: var(--r-md);
     background: rgba(21, 27, 36, 0.94); border: 1px solid #2d3745; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); pointer-events: none; z-index: 2; font-size: 14px; text-align: center; }
   .keybar { display: flex; gap: 6px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); overflow-x: auto; background: rgba(16, 21, 28, 0.94);
     border-top: 1px solid #1f2732; flex: none; -webkit-overflow-scrolling: touch; }
-  .keybar button { flex: none; min-width: 44px; height: 38px; padding: 0 10px; border: 1px solid #2d3745; border-radius: 8px; background: #151b24; color: #e8edf3;
+  .keybar button { flex: none; min-width: 44px; height: 38px; padding: 0 10px; border: 1px solid #2d3745; border-radius: var(--r-sm); background: #151b24; color: #e8edf3;
     font: 600 13px system-ui, sans-serif; touch-action: manipulation; cursor: pointer; }
   .keybar button.on { background: #1d6f66; border-color: #45d6c6; color: #fff; }
   .keybar .sep { flex: none; width: 1px; background: #2d3745; margin: 4px 2px; }
   .keybar button.kb { display: inline-flex; align-items: center; justify-content: center; }
   .files { position: absolute; top: 74px; right: 12px; width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 100px); overflow: auto; z-index: 2;
-    display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid #2d3745; border-radius: 12px; background: #151b24; color: #e8edf3;
+    display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid #2d3745; border-radius: var(--r-md); background: #151b24; color: #e8edf3;
     box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); }
   .files-head { display: flex; flex-direction: column; gap: 2px; }
-  .files ul { margin: 0; padding: 0; list-style: none; max-height: 200px; overflow: auto; border: 1px solid #2d3745; border-radius: 10px; }
+  .files ul { margin: 0; padding: 0; list-style: none; max-height: 200px; overflow: auto; border: 1px solid #2d3745; border-radius: var(--r-md); }
   .files li { display: flex; gap: 12px; align-items: center; padding: 6px 12px; border-bottom: 1px solid #1f2732; flex-wrap: wrap; }
   .files li:last-child { border-bottom: 0; }
   .files li a { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e8edf3; text-decoration: none; }

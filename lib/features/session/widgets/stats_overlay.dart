@@ -107,11 +107,11 @@ class StatsOverlay extends StatelessWidget {
             : rtt < 30
             ? c.reachable
             : rtt < 90
-            ? c.sleeping
+            ? c.accent
             : c.danger;
         final label = TextStyle(
           fontFamily: uiFont,
-          fontSize: 10.5,
+          fontSize: 12,
           fontWeight: FontWeight.w500,
           letterSpacing: 0.2,
           color: Colors.white.withValues(alpha: 0.62),
@@ -217,7 +217,7 @@ class StatsOverlay extends StatelessWidget {
                             dot: loss > 2
                                 ? c.danger
                                 : loss > 0.5
-                                ? c.sleeping
+                                ? c.accent
                                 : c.reachable,
                           ),
                           const SizedBox(width: Tk.s3),
@@ -228,7 +228,7 @@ class StatsOverlay extends StatelessWidget {
                               'relay' => l.sessionPathRelay,
                               _ => l.sessionPathInternet,
                             },
-                            dot: now.path == 'relay' ? c.sleeping : c.reachable,
+                            dot: now.path == 'relay' ? c.textSecondary : c.reachable,
                           ),
                         ],
                       ),
@@ -243,7 +243,7 @@ class StatsOverlay extends StatelessWidget {
                               dot: dropped >= 10
                                   ? c.danger
                                   : dropped > 0
-                                  ? c.sleeping
+                                  ? c.accent
                                   : c.reachable,
                             ),
                             const SizedBox(width: Tk.s3),
@@ -253,7 +253,7 @@ class StatsOverlay extends StatelessWidget {
                               dot: (now.gaps ?? 0) > 5
                                   ? c.danger
                                   : (now.gaps ?? 0) > 0
-                                  ? c.sleeping
+                                  ? c.accent
                                   : c.reachable,
                             ),
                           ],

@@ -77,11 +77,11 @@ class AccountCard extends StatelessWidget {
           child: Material(
             color: selected ? c.accentMuted : c.surface,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(Tk.radiusLg),
+              borderRadius: BorderRadius.circular(Tk.radius),
               side: BorderSide(color: selected ? c.accent : c.border),
             ),
             child: InkWell(
-              borderRadius: BorderRadius.circular(Tk.radiusLg),
+              borderRadius: BorderRadius.circular(Tk.radius),
               onTap: onTap,
               child: Padding(
                 padding: const EdgeInsets.all(Tk.s3),

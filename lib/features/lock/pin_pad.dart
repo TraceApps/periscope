@@ -143,7 +143,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
                   children: <Widget>[
                     for (var i = 0; i < dots; i++)
                       AnimatedContainer(
-                        duration: Tk.fast,
+                        duration: Tk.quick,
                         margin: const EdgeInsets.symmetric(horizontal: 7),
                         width: 14,
                         height: 14,

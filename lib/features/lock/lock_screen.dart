@@ -196,7 +196,7 @@ class _LockScreenState extends State<LockScreen> {
         Text(l.lockTitle, style: t.headlineSmall, textAlign: TextAlign.center),
         const SizedBox(height: Tk.s2),
         AnimatedSwitcher(
-          duration: Tk.fast,
+          duration: Tk.quick,
           child: Text(
             message,
             key: ValueKey<String>(message),

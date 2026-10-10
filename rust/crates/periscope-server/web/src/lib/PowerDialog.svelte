@@ -271,7 +271,7 @@
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
   p { margin: 0; }
   .via { margin-top: -8px; font-size: 13px; }
-  .notice { display: flex; flex-direction: column; gap: 16px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--high); }
+  .notice { display: flex; flex-direction: column; gap: 16px; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--high); }
   .notice .line { display: flex; gap: 12px; align-items: flex-start; color: var(--text); }
   .notice .line :global(svg) { flex: none; color: var(--text-2); }
   .tiles { display: flex; flex-direction: column; gap: 12px; }
@@ -280,7 +280,7 @@
     .tiles.across { flex-direction: row; }
     .tiles.across .tile { flex: 1 1 0; flex-direction: column; }
   }
-  .tile { display: flex; gap: 12px; align-items: flex-start; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  .tile { display: flex; gap: 12px; align-items: flex-start; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--high); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
   .tile:hover { border-color: var(--border-hover); }
   .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

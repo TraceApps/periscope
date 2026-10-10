@@ -42,7 +42,7 @@ class SettingsGroup extends StatelessWidget {
           Material(
             color: c.surface,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(Tk.radiusLg),
+              borderRadius: BorderRadius.circular(Tk.radius),
               side: BorderSide(color: c.border),
             ),
             clipBehavior: Clip.antiAlias,
@@ -159,7 +159,7 @@ class _RowIcon extends StatelessWidget {
       height: 30,
       decoration: BoxDecoration(
         color: c.surfaceHigh,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(Tk.radiusSm),
       ),
       child: leading ?? Icon(icon, size: 17, color: color ?? c.textSecondary),
     );

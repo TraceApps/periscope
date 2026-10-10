@@ -209,7 +209,7 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 440),
                 child: AnimatedSwitcher(
-                  duration: Tk.medium,
+                  duration: Tk.move,
                   child: ended
                       ? _ended(context, c, t, l)
                       : _connecting(context, c, t, l),
@@ -254,7 +254,7 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: c.surfaceRaised.withValues(alpha: 0.94),
-                  borderRadius: BorderRadius.circular(Tk.radiusXl),
+                  borderRadius: BorderRadius.circular(Tk.radiusLg),
                   border: Border.all(color: c.borderStrong),
                 ),
                 child: Padding(
@@ -539,7 +539,7 @@ class _Step extends StatelessWidget {
     return Column(
       children: <Widget>[
         AnimatedContainer(
-          duration: Tk.medium,
+          duration: Tk.move,
           width: 22,
           height: 22,
           decoration: BoxDecoration(
@@ -581,7 +581,7 @@ class SessionToolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(Tk.radiusXl),
+      borderRadius: BorderRadius.circular(Tk.radiusLg),
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
         child: Container(
@@ -589,7 +589,7 @@ class SessionToolbar extends StatelessWidget {
           padding: const EdgeInsets.only(left: Tk.s4, right: Tk.s1),
           decoration: BoxDecoration(
             color: c.surfaceRaised.withValues(alpha: 0.82),
-            borderRadius: BorderRadius.circular(Tk.radiusXl),
+            borderRadius: BorderRadius.circular(Tk.radiusLg),
             border: Border.all(color: c.borderStrong.withValues(alpha: 0.7)),
           ),
           child: Row(

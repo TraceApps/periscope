@@ -3738,10 +3738,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
   }
 
-  /// The level's color: green, amber or red.
+  /// The level's color: green, brass (needs a look) or red.
   Color _qualityColor(PsColors c, String level) => switch (level) {
     'poor' => c.danger,
-    'fair' => c.sleeping,
+    'fair' => c.accent,
     _ => c.reachable,
   };
 
@@ -3870,7 +3870,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                                   !_vncEncrypted &&
                                   jump == null
                               ? Theme.of(ctx).textTheme.bodyMedium
-                                    ?.copyWith(color: c.sleeping)
+                                    ?.copyWith(color: c.accent)
                               : monoStyle(
                                   ctx,
                                   size: 12.5,
@@ -4253,7 +4253,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final top = MediaQuery.paddingOf(context).top + Tk.s2;
     final motion = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : Tk.medium;
+        : Tk.move;
     if (_inPip) return _pictureInPictureView(context, id, touchMode);
 
     return Scaffold(
@@ -4499,7 +4499,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: 0.72),
-                              borderRadius: BorderRadius.circular(Tk.radiusLg),
+                              borderRadius: BorderRadius.circular(Tk.radius),
                             ),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
@@ -4750,7 +4750,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                           opacity: _minimapShown ? 1 : 0,
                           duration: MediaQuery.disableAnimationsOf(context)
                               ? Duration.zero
-                              : Tk.medium,
+                              : Tk.move,
                           curve: Tk.ease,
                           child: IgnorePointer(
                             ignoring: !_minimapShown,
@@ -4929,7 +4929,7 @@ class _DropOverlay extends StatelessWidget {
       margin: const EdgeInsets.all(Tk.s3),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(Tk.radiusLg),
+        borderRadius: BorderRadius.circular(Tk.radius),
         border: Border.all(color: accent, width: 2),
       ),
       alignment: Alignment.center,

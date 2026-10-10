@@ -14,7 +14,7 @@
 
 <style>
   .load-error { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; padding: 12px 12px 12px 16px;
-    border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--border)); border-radius: var(--radius-lg);
+    border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--border)); border-radius: var(--r-md);
     background: var(--danger-muted); color: var(--danger); }
   .mark { display: inline-flex; flex: none; }
   p { flex: 1 1 220px; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }

@@ -114,7 +114,7 @@ class MarkPainter extends CustomPainter {
     // The head housing, with its lens window.
     final head = RRect.fromRectAndRadius(
       const Rect.fromLTWH(49, 20, 20, 20),
-      const Radius.circular(6),
+      const Radius.circular(Tk.radiusSm),
     );
     canvas.drawRRect(head, Paint()..color = glyph);
     canvas.drawCircle(

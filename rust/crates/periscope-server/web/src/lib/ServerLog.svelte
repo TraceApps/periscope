@@ -98,14 +98,14 @@
 </section>
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--surface); column-span: all; }
   .tools { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .search { display: flex; align-items: center; gap: 10px; flex: 1 1 240px; max-width: 420px; height: 44px; padding: 0 14px;
-    border-radius: var(--radius); background: var(--raised); border: 1px solid var(--border-strong); color: var(--text-3); }
+    border-radius: var(--r-md); background: var(--raised); border: 1px solid var(--border-strong); color: var(--text-3); }
   .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
   .switch { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; font-weight: 600; }
-  .log { margin: 0; height: min(460px, 60vh); overflow: auto; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius);
+  .log { margin: 0; height: min(460px, 60vh); overflow: auto; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--raised); font-family: var(--mono); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
   .log:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .none { color: var(--text-3); }

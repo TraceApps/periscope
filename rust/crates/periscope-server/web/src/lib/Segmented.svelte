@@ -68,15 +68,15 @@
 </div>
 
 <style>
-  .segmented { position: relative; display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px;
+  .segmented { position: relative; display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: var(--r-md);
     background: var(--surface); border: 1px solid var(--border); max-width: 100%; }
   .segmented.fill { display: grid; grid-template-columns: repeat(var(--count), 1fr); width: 100%; }
-  .pill { position: absolute; top: 0; left: 0; border-radius: 8px; background: var(--accent-muted);
+  .pill { position: absolute; top: 0; left: 0; border-radius: var(--r-sm); background: var(--accent-muted);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); pointer-events: none; }
   .ready .pill { transition: transform 0.25s cubic-bezier(0.2, 0, 0, 1), width 0.25s cubic-bezier(0.2, 0, 0, 1),
     height 0.25s cubic-bezier(0.2, 0, 0, 1); }
   button { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
-    min-height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2);
+    min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2);
     font-size: 14px; font-weight: 500; line-height: 1.2; text-align: center; cursor: pointer; transition: color 0.2s; }
   .fill button { min-height: 40px; padding: 0 8px; }
   .small button { min-height: 32px; padding: 0 12px; font-size: 13px; }
@@ -86,7 +86,7 @@
   button:disabled:not(.on) { color: var(--text-3); }
   .segmented[aria-disabled] { opacity: 0.6; }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .note { margin-top: 2px; font-size: 10.5px; line-height: 1.5; font-weight: 600; padding: 1px 6px; border-radius: 6px;
+  .note { margin-top: 2px; font-size: 12px; line-height: 1.5; font-weight: 600; padding: 1px 6px; border-radius: var(--r-sm);
     background: var(--border); color: var(--text-2); }
   @media (prefers-reduced-motion: reduce) {
     .ready .pill { transition: none; }

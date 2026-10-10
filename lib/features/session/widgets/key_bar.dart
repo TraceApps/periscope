@@ -212,11 +212,11 @@ class _Cap extends StatelessWidget {
       child: Material(
         color: bg,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(Tk.radiusSm),
           side: BorderSide(color: border),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(Tk.radiusSm),
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minWidth: Tk.minTap - 4),

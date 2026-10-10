@@ -67,7 +67,7 @@ protocol, which KDE Plasma, Sway and Hyprland have and GNOME doesn't yet.
 
 **The picture is soft or the frame rate drops.** The agent keeps the
 picture moving on a slow network by lowering the frame rate, then the size;
-the signal icon turns amber and a note says so. Tap the icon for the
+the signal icon turns gold and a note says so. Tap the icon for the
 numbers. On the same network, check the computer's graphics card is AMD or
 Intel (VA-API); the agent's log (`journalctl --user -u periscope-agent`)
 says which it's using.

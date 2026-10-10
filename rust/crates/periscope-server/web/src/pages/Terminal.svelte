@@ -107,22 +107,22 @@
   .link { background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; padding: 0; }
   .strip { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 14px; border-bottom: 1px solid var(--border); position: relative; }
   .tabs { display: flex; align-items: stretch; gap: 4px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
-  .tab { display: inline-flex; align-items: center; flex: none; border-radius: 8px 8px 0 0; border: 1px solid transparent; border-bottom: 0; }
+  .tab { display: inline-flex; align-items: center; flex: none; border-radius: var(--r-sm) 8px 0 0; border: 1px solid transparent; border-bottom: 0; }
   .tab.on { background: var(--surface); border-color: var(--border); }
   .tab > button { background: none; border: 0; color: var(--text-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
   .tab > button:first-child { display: inline-flex; align-items: center; gap: 8px; padding: 9px 4px 9px 12px; max-width: 220px; }
   .tab.on > button:first-child { color: var(--text); }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .x { display: inline-flex; padding: 6px; margin-right: 4px; border-radius: 6px; }
+  .x { display: inline-flex; padding: 6px; margin-right: 4px; border-radius: var(--r-sm); }
   .x:hover { background: var(--high); color: var(--text); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex: none; }
   .dot.on { background: var(--online); }
   .dot.wait { background: var(--asleep, #d9a400); }
   .dot.off { background: var(--danger); }
   .add { display: inline-flex; align-items: center; padding-bottom: 4px; }
-  .plus { display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--raised); color: var(--text); cursor: pointer; }
-  .menu { position: absolute; top: 100%; right: 0; z-index: 5; display: flex; flex-direction: column; min-width: 240px; max-height: 320px; overflow: auto; padding: 6px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--raised); box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); }
-  .menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
+  .plus { display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--raised); color: var(--text); cursor: pointer; }
+  .menu { position: absolute; top: 100%; right: 0; z-index: 5; display: flex; flex-direction: column; min-width: 240px; max-height: 320px; overflow: auto; padding: 6px; border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--raised); box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); }
+  .menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
   .menu button:hover { background: var(--high); }
   .small { font-size: 12.5px; }
   .pane.hidden { display: none; }

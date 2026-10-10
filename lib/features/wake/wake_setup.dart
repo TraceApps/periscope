@@ -149,7 +149,7 @@ class _WakeSetupState extends State<_WakeSetup> {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  Icon(Icons.bolt_rounded, color: c.accent),
+                  Icon(Icons.bolt_rounded, color: c.sleeping),
                   const SizedBox(width: Tk.s2),
                   Expanded(
                     child: Text(

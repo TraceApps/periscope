@@ -667,7 +667,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAccentFooter.
   ///
   /// In en, this message translates to:
-  /// **'Used for anything live or selected. The brand gradient follows it.'**
+  /// **'Used for buttons, links and what\'s selected. Online, asleep and offline keep their own colors.'**
   String get settingsAccentFooter;
 
   /// No description provided for @settingsLayoutText.
@@ -1207,7 +1207,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAccentDefault.
   ///
   /// In en, this message translates to:
-  /// **'Periscope Teal'**
+  /// **'Brass'**
   String get settingsAccentDefault;
 
   /// No description provided for @settingsAccentCustom.
@@ -5776,6 +5776,12 @@ abstract class AppLocalizations {
   /// **'Decode video on this device\'s hardware for less battery and heat, falling back if it misbehaves.'**
   String get settingsHardwareDecodeBody;
 
+  /// No description provided for @settingsAccentCopper.
+  ///
+  /// In en, this message translates to:
+  /// **'Copper'**
+  String get settingsAccentCopper;
+
   /// No description provided for @settingsAccentAzure.
   ///
   /// In en, this message translates to:
@@ -5788,41 +5794,11 @@ abstract class AppLocalizations {
   /// **'Indigo'**
   String get settingsAccentIndigo;
 
-  /// No description provided for @settingsAccentViolet.
-  ///
-  /// In en, this message translates to:
-  /// **'Violet'**
-  String get settingsAccentViolet;
-
   /// No description provided for @settingsAccentOrchid.
   ///
   /// In en, this message translates to:
   /// **'Orchid'**
   String get settingsAccentOrchid;
-
-  /// No description provided for @settingsAccentCoral.
-  ///
-  /// In en, this message translates to:
-  /// **'Coral'**
-  String get settingsAccentCoral;
-
-  /// No description provided for @settingsAccentAmber.
-  ///
-  /// In en, this message translates to:
-  /// **'Amber'**
-  String get settingsAccentAmber;
-
-  /// No description provided for @settingsAccentYellow.
-  ///
-  /// In en, this message translates to:
-  /// **'Yellow'**
-  String get settingsAccentYellow;
-
-  /// No description provided for @settingsAccentGreen.
-  ///
-  /// In en, this message translates to:
-  /// **'Green'**
-  String get settingsAccentGreen;
 
   /// No description provided for @settingsAccentGraphite.
   ///

@@ -226,7 +226,7 @@ class _Bubble extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: entry.mine ? c.accentMuted : c.surfaceHigh,
-              borderRadius: BorderRadius.circular(Tk.radiusLg),
+              borderRadius: BorderRadius.circular(Tk.radius),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(

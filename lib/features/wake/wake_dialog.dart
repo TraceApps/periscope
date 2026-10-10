@@ -220,7 +220,7 @@ class _WakeDialogState extends State<WakeDialog>
 
     final done = p is WakeUp;
     final stopped = p is WakeTimedOut || p is WakeFailed;
-    final beaconColor = done ? c.reachable : (stopped ? c.danger : c.accent);
+    final beaconColor = done ? c.reachable : (stopped ? c.danger : c.sleeping);
     final where = p is WakeWaiting
         ? p.last.targets.where((t) => t.isNotEmpty).join('  ')
         : '';

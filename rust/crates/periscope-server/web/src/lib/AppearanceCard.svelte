@@ -94,7 +94,7 @@
 {/if}
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: 14px;
+  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--surface); }
   .setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
   .setting.column { flex-direction: column; align-items: flex-start; gap: 10px; }
@@ -111,12 +111,12 @@
   .slider { display: flex; align-items: center; gap: 12px; }
   .slider input { width: 180px; accent-color: var(--accent); }
   .value { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); }
-  .switch { appearance: none; position: relative; width: 44px; height: 26px; flex: none; margin: 0; border-radius: 13px;
+  .switch { appearance: none; position: relative; width: 44px; height: 26px; flex: none; margin: 0; border-radius: var(--r-md);
     background: var(--border-strong); cursor: pointer; transition: background 0.15s; }
   .switch::before { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
     background: #fff; transition: transform 0.15s; }
-  .switch:checked { background: var(--accent); }
-  .switch:checked::before { transform: translateX(18px); }
+  .switch:checked { background: var(--accent-fill); }
+  .switch:checked::before { transform: translateX(18px); background: var(--on-accent); }
   .switch:disabled { opacity: 0.4; cursor: default; }
   .switch:focus-visible, .swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>

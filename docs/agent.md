@@ -289,7 +289,7 @@ list once you've signed in (**Settings > Periscope Server**).
 In a session:
 
 - **The toolbar** has the connection's quality as a signal icon: **green**
-  when it's good, **amber** when it's slow or the picture is being held back
+  when it's good, **gold** when it's slow or the picture is being held back
   for it, **red** when it's struggling. Tap it for **Performance**: frame
   rate, bitrate, round trip and packet loss. When the network can't carry
   the full picture, the frame rate comes down first, then the size, and a

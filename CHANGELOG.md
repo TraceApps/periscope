@@ -6,6 +6,14 @@
 
 - **The web console installs as an app:** from the browser's menu (Install, or Add to Home Screen), it opens in a window of its own with Periscope's icon, and the title bar follows your theme. On a phone or tablet, a session opens in that window, with Back to Computers when it ends. When the server can't be reached it says so, with Try Again, instead of the browser's error page. It only keeps the page's own files; your computers and sessions always come from the server.
 
+### Changed
+
+- **A new look, the same in the app, the web console and the browser viewer:** quiet graphite around the screens you came to see, and brass for everything you act on (buttons, selection, focus, links). Online, asleep and offline are told apart by light and shape as well as color: a disc, a crescent and a hollow ring, with a ring around the disc while someone's connected and a dotted ring while checking. Waking is moonlight, turning green when the computer's up; something that needs you (an update, a warning) is brass. The light theme now reads as well as the dark: every pairing passes WCAG contrast. One file of design tokens feeds all three, so they can't drift apart.
+- **Type you can read aloud:** Atkinson Hyperlegible, drawn so I, l and 1, or O and 0, can't be mistaken, for help codes, setup codes and addresses read to someone. Nothing is smaller than 12 points, and labels are no longer in capitals. The terminal keeps a narrow coding typeface, now the same in the web console as in the app.
+- **The browser viewer follows your look:** light or dark, pure black and your accent, as the web console has them, instead of its own dark colors.
+- **Accent colors:** Brass (Periscope's own), Copper, Orchid, Azure, Indigo and Graphite, each well away from the status colors, so a dot never looks like a button.
+- **Lists simply appear,** without each card rising in turn.
+
 ### Fixed
 
 - **The web console wakes a computer wired to another network:** a computer on Wi-Fi beside the server but wired elsewhere was taken to be on the server's network, so the server broadcast where it couldn't hear and stopped there, without trying a Wake Router. It now wakes through the Wake Through of the same machine saved as a host, as the app does; goes by the network of its wired address, whatever order it reported them in; and when nothing reaches that network, tries a Wake Router, then that network's broadcast address and the computer's own address.

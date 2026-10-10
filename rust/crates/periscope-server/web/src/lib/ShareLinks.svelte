@@ -99,15 +99,15 @@
 </section>
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 14px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
-  h2 { margin: 0 0 14px; font-size: 13px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-3); }
+  .card { display: flex; flex-direction: column; gap: 14px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+  h2 { margin: 0 0 14px; font-size: 13px; font-weight: 600; color: var(--text-3); }
   form { display: flex; flex-direction: column; gap: 14px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
   .switch { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
   .switch .toggle { margin-top: 3px; flex: none; }
   .switch > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
-  .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius); }
+  .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); }
   .list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
   .list li:last-child { border-bottom: 0; }
   .mono { font-family: var(--mono); font-size: 13px; }

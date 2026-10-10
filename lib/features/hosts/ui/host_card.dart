@@ -112,7 +112,7 @@ class StatusPill extends StatelessWidget {
     return AnimatedContainer(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
-          : Tk.medium,
+          : Tk.move,
       curve: Tk.ease,
       padding: const EdgeInsets.fromLTRB(7, 3, 9, 3),
       decoration: BoxDecoration(
@@ -136,7 +136,7 @@ class StatusPill extends StatelessWidget {
             label,
             style: TextStyle(
               fontFamily: uiFont,
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.2,
               color: onImage ? glassText : color,
@@ -245,12 +245,12 @@ class _HostCardState extends State<HostCard> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: AnimatedContainer(
-        duration: motion ? Tk.medium : Duration.zero,
+        duration: motion ? Tk.move : Duration.zero,
         curve: Tk.ease,
         transform: Matrix4.translationValues(0, lift ? -2 : 0, 0),
         decoration: BoxDecoration(
           color: _hovered ? c.surfaceRaised : c.surface,
-          borderRadius: BorderRadius.circular(Tk.radiusLg),
+          borderRadius: BorderRadius.circular(Tk.radius),
           border: Border.all(color: border),
           boxShadow: lift
               ? <BoxShadow>[
@@ -265,7 +265,7 @@ class _HostCardState extends State<HostCard> {
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: BorderRadius.circular(Tk.radiusLg),
+            borderRadius: BorderRadius.circular(Tk.radius),
             onTap: _connect,
             // Long-press is where people look for more on a touch screen;
             // it opens the actions, never an editor by accident.
@@ -324,7 +324,7 @@ class _HostCardState extends State<HostCard> {
               children: <Widget>[
                 ClipRRect(
                   borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(Tk.radiusLg - 1),
+                    top: Radius.circular(Tk.radius - 1),
                   ),
                   child: HostPreview(
                     host: host,
@@ -335,7 +335,7 @@ class _HostCardState extends State<HostCard> {
                 // Hover says what a click does.
                 AnimatedOpacity(
                   opacity: _hovered ? 1 : 0,
-                  duration: Tk.medium,
+                  duration: Tk.move,
                   curve: Tk.ease,
                   child: ColoredBox(
                     color: Colors.black.withValues(alpha: 0.45),
@@ -346,7 +346,7 @@ class _HostCardState extends State<HostCard> {
                           vertical: Tk.s2,
                         ),
                         decoration: BoxDecoration(
-                          color: c.accent,
+                          color: c.accentFill,
                           borderRadius: BorderRadius.circular(99),
                         ),
                         child: Row(
@@ -972,13 +972,13 @@ class _Tag extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         color: accent ? c.accentMuted : c.surfaceHigh,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(Tk.radiusSm),
       ),
       child: Text(
         label,
         style: TextStyle(
           fontFamily: uiFont,
-          fontSize: 11.5,
+          fontSize: 12,
           fontWeight: FontWeight.w500,
           color: accent ? c.accent : c.textSecondary,
         ),
@@ -1002,7 +1002,7 @@ class _ProtocolBadge extends StatelessWidget {
         color: onImage
             ? Colors.black.withValues(alpha: 0.55)
             : Colors.transparent,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(Tk.radiusSm),
         border: Border.all(
           color: onImage
               ? Colors.white.withValues(alpha: 0.14)
@@ -1011,13 +1011,10 @@ class _ProtocolBadge extends StatelessWidget {
       ),
       child: Text(
         protocol.label,
-        style: monoStyle(
-          context,
-          size: 10.5,
-          weight: FontWeight.w600,
-          color: onImage
-              ? Colors.white.withValues(alpha: 0.85)
-              : c.textSecondary,
+        // A label, not something to copy: the UI's caption, not monospace.
+        style: TypeRoles.caption.style(
+          onImage ? Colors.white.withValues(alpha: 0.88) : c.textSecondary,
+          family: uiFont,
         ),
       ),
     );
@@ -1129,7 +1126,7 @@ class HostPreview extends StatelessWidget {
                 children: <InlineSpan>[
                   TextSpan(
                     text: '$user@$name',
-                    style: TextStyle(color: c.accent),
+                    style: TextStyle(color: c.reachable),
                   ),
                   TextSpan(
                     // An SFTP host is a file server: its prompt says so.
@@ -1146,7 +1143,10 @@ class HostPreview extends StatelessWidget {
               ),
               maxLines: small ? 2 : 1,
               overflow: TextOverflow.fade,
-              style: monoStyle(context, size: small ? 9.5 : 13),
+              style: monoStyle(
+                context,
+                size: small ? 9.5 : 13,
+              ).copyWith(fontFamily: terminalFont),
             ),
           ),
         ),
@@ -1175,8 +1175,8 @@ class HostPreview extends StatelessWidget {
 }
 
 /// A terminal's last screen, in miniature: the newest lines at the bottom,
-/// fading out at the top, prompts in the accent color as a shell draws
-/// them.
+/// fading out at the top, prompts in green as a shell draws them, in the
+/// terminal's own typeface.
 class _TerminalPreview extends StatelessWidget {
   const _TerminalPreview({
     required this.text,
@@ -1200,7 +1200,7 @@ class _TerminalPreview extends StatelessWidget {
       context,
       size: size,
       color: c.textSecondary,
-    ).copyWith(height: 1.3);
+    ).copyWith(height: 1.3, fontFamily: terminalFont);
     final lines = text.split('\n');
 
     InlineSpan line(String l, bool last) {
@@ -1225,7 +1225,7 @@ class _TerminalPreview extends StatelessWidget {
         children: <InlineSpan>[
           TextSpan(
             text: m.group(1),
-            style: TextStyle(color: c.accent),
+            style: TextStyle(color: c.reachable),
           ),
           TextSpan(
             text: m.group(2),

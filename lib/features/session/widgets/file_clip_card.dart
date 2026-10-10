@@ -84,7 +84,7 @@ class FileClipCard extends StatelessWidget {
       child: Material(
         color: c.surface,
         elevation: 6,
-        borderRadius: BorderRadius.circular(Tk.radiusLg),
+        borderRadius: BorderRadius.circular(Tk.radius),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s2, Tk.s3),
           child: Column(

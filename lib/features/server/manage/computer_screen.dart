@@ -771,7 +771,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                 icon: d['runs_as'] == 'service'
                     ? Icons.verified_user_outlined
                     : Icons.person_outline_rounded,
-                iconColor: d['runs_as'] == 'person' ? colors.sleeping : null,
+                iconColor: d['runs_as'] == 'person' ? colors.accent : null,
                 title: l.deviceRunsAs,
                 subtitle: d['runs_as'] == 'service'
                     ? l.deviceRunsAsService
@@ -823,7 +823,7 @@ class _ComputerScreenState extends State<ComputerScreen>
               icon: d['agent'] == 'behind'
                   ? Icons.upgrade_rounded
                   : Icons.check_circle_outline_rounded,
-              iconColor: d['agent'] == 'behind' ? colors.sleeping : null,
+              iconColor: d['agent'] == 'behind' ? colors.accent : null,
               title: l.deviceAgentBuild,
               subtitle: _agentLabel(l, d['agent'] as String?),
               trailing: d['agent'] == 'behind' && admin && online

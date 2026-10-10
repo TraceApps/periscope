@@ -83,22 +83,22 @@
 {/if}
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: 14px;
+  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--surface); }
   .list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; border: 1px solid var(--border);
-    border-radius: var(--radius); }
+    border-radius: var(--r-md); }
   .list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
   .list li:last-child { border-bottom: 0; }
   .stack { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .name { font-weight: 600; display: flex; gap: 8px; align-items: center; }
-  .off { font-size: 11.5px; padding: 1px 7px; border-radius: 6px; background: var(--raised); color: var(--text-3); }
+  .off { font-size: 12px; padding: 1px 7px; border-radius: var(--r-sm); background: var(--raised); color: var(--text-3); }
   .sub { font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; }
-  .icon { display: inline-flex; padding: 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text-3); cursor: pointer; }
+  .icon { display: inline-flex; padding: 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; }
   .icon:hover { background: var(--high); color: var(--text); }
   .row { display: flex; gap: 14px; align-items: flex-start; cursor: pointer; font-size: 14px; }
   .row .toggle { margin-top: 2px; }
   .hint { display: block; font-size: 13px; color: var(--text-3); }
   .end { display: flex; justify-content: flex-end; }
   .none { margin: 0; }
-  .env { flex-shrink: 0; font-size: 11.5px; font-weight: 500; padding: 1px 7px; border-radius: 6px; background: var(--high); color: var(--text-2); }
+  .env { flex-shrink: 0; font-size: 12px; font-weight: 500; padding: 1px 7px; border-radius: var(--r-sm); background: var(--high); color: var(--text-2); }
 </style>

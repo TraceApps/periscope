@@ -390,7 +390,7 @@ class _ComputersScreenState extends State<ComputersScreen>
       title: c.name,
       subtitle: bits.join(' · '),
       trailing: c.agent == 'behind'
-          ? Icon(Icons.upgrade_rounded, size: 20, color: colors.sleeping)
+          ? Icon(Icons.upgrade_rounded, size: 20, color: colors.accent)
           : null,
       onTap: () => _selecting ? _toggle(c) : unawaited(_open(c)),
       onLongPress: c.manage ? () => _toggle(c) : null,

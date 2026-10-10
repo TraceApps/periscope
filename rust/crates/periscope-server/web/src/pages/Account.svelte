@@ -278,16 +278,16 @@
 <style>
   .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start; max-width: 960px; }
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--surface); }
   .card h2 { font-size: 17px; }
   .end { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
   .hint { font-size: 13px; color: var(--text-3); }
   .on { color: var(--online); font-weight: 600; }
-  .qr { align-self: center; width: 200px; height: 200px; padding: 8px; border-radius: 12px; background: #fff; }
+  .qr { align-self: center; width: 200px; height: 200px; padding: 8px; border-radius: var(--r-md); background: #fff; }
   .qr :global(svg) { display: block; width: 100%; height: 100%; }
   .codes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 24px; margin: 0; padding: 16px 16px 16px 40px;
-    border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface);
     font: 15px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.5px; }
   a.button { align-self: center; text-decoration: none; }
 </style>

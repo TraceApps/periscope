@@ -23,6 +23,6 @@
   .page { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 40px 16px; }
   .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; flex-wrap: wrap; justify-content: center; }
   .server { padding-left: 12px; border-left: 1px solid var(--border-strong); font-weight: 500; color: var(--text-2); }
-  .card { width: min(440px, 100%); padding: 32px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 22px; }
+  .card { width: min(440px, 100%); padding: 32px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 22px; }
   .head { display: flex; flex-direction: column; gap: 8px; }
 </style>

@@ -25,11 +25,11 @@
 </Modal>
 
 <style>
-  h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); }
+  h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--text-3); }
   dl { margin: 0; display: flex; flex-direction: column; gap: 6px; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   dt { font-size: 14px; }
   dd { margin: 0; flex: none; }
-  kbd { display: inline-block; padding: 2px 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--high);
-    font-family: var(--mono); font-size: 12px; color: var(--text); }
+  kbd { display: inline-block; padding: 2px 8px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--high);
+    font-size: 12px; font-weight: 600; color: var(--text); }
 </style>

@@ -172,7 +172,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 VerticalDivider(width: 1, color: c.border),
                 Expanded(
                   child: AnimatedSwitcher(
-                    duration: Tk.medium,
+                    duration: Tk.move,
                     child: _Pane(
                       key: ValueKey<String>('$_selected $_shown'),
                       child: _SectionBody(
@@ -1354,14 +1354,14 @@ class _SectionBody extends StatelessWidget {
                       SizedBox(
                         width: w,
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(Tk.radius),
                           onTap: () => s.setTerminalTheme(theme),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
                               TerminalSample(
                                 theme: terminalColors(theme, accent: c.accent),
-                                fontSize: 10.5,
+                                fontSize: 12,
                                 selected: s.terminalTheme == theme,
                               ),
                               const SizedBox(height: 6),
@@ -1692,7 +1692,7 @@ class _ThemeTile extends StatelessWidget {
                   width: 22,
                   height: 8,
                   decoration: BoxDecoration(
-                    color: p.accent,
+                    color: p.accentFill,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),
@@ -1725,7 +1725,7 @@ class _ThemeTile extends StatelessWidget {
         child: Column(
           children: <Widget>[
             AnimatedContainer(
-              duration: Tk.fast,
+              duration: Tk.quick,
               height: 96,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(Tk.radius),
@@ -1779,14 +1779,10 @@ class _AccentPicker extends StatelessWidget {
     // In the order of PsColors.accentPresets.
     final names = <String>[
       l.settingsAccentDefault,
+      l.settingsAccentCopper,
+      l.settingsAccentOrchid,
       l.settingsAccentAzure,
       l.settingsAccentIndigo,
-      l.settingsAccentViolet,
-      l.settingsAccentOrchid,
-      l.settingsAccentCoral,
-      l.settingsAccentAmber,
-      l.settingsAccentYellow,
-      l.settingsAccentGreen,
       l.settingsAccentGraphite,
     ];
     return Wrap(
@@ -1847,7 +1843,7 @@ class _Swatch extends StatelessWidget {
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: AnimatedContainer(
-          duration: Tk.fast,
+          duration: Tk.quick,
           width: 38,
           height: 38,
           padding: const EdgeInsets.all(3),
@@ -1937,7 +1933,7 @@ class _CustomColorDialogState extends State<_CustomColorDialog> {
               Container(
                 height: 12,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(Tk.radiusSm),
                   gradient: LinearGradient(colors: colors),
                 ),
               ),

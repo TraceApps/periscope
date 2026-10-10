@@ -700,9 +700,9 @@
   .status .asleep { color: var(--asleep); }
   .head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
-  .card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); padding: 20px 22px; min-width: 0; }
+  .card { border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); padding: 20px 22px; min-width: 0; }
   .card.wide { grid-column: 1 / -1; }
-  h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-3); margin: 0 0 14px; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--text-3); margin: 0 0 14px; }
   dl { display: grid; grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); gap: 10px 16px; margin: 0; font-size: 14px; }
   dt { color: var(--text-2); max-width: 150px; overflow-wrap: anywhere; }
   dd { margin: 0; min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
@@ -716,18 +716,18 @@
   .field-hint { font-size: 12.5px; font-weight: 400; color: var(--text-3); }
   .small { font-size: 13px; }
   .bar { display: block; width: 100%; max-width: 220px; height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
-  .bar > span { display: block; height: 100%; background: var(--accent); }
+  .bar > span { display: block; height: 100%; background: var(--accent-fill); }
   .shot { position: relative; display: block; max-width: 480px; }
   .shot .os { position: absolute; right: 10px; bottom: 18px; display: inline-flex; }
-  .picture img { display: block; width: 100%; max-width: 480px; height: auto; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 8px; }
+  .picture img { display: block; width: 100%; max-width: 480px; height: auto; border-radius: var(--r-sm); border: 1px solid var(--border); margin-bottom: 8px; }
   .upd { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 6px; }
   /* In a column the 100% basis of the row layout would be a height. */
   .upd > .bar { flex: none; }
   .upd.failed > span:first-child { color: var(--danger); font-weight: 600; }
   .bar.full > span { background: var(--danger); }
-  .behind { color: var(--asleep); font-weight: 600; }
+  .behind { color: var(--accent); font-weight: 600; }
   .can { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; padding: 3px 9px; border-radius: 8px;
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; padding: 3px 9px; border-radius: var(--r-sm);
     background: var(--raised); color: var(--text-3); }
   .chip.on { color: var(--text); }
   .chip.on :global(svg) { color: var(--online); }
@@ -738,13 +738,13 @@
   .tag button { display: inline-flex; align-items: center; justify-content: center; padding: 3px; border: 0; border-radius: 4px;
     background: transparent; color: inherit; cursor: pointer; }
   .tag button:hover { background: var(--border-strong); color: var(--text); }
-  .tag-add input { height: 30px; width: 190px; max-width: 100%; padding: 0 10px; border-radius: var(--radius-sm); border: 1px dashed var(--border-strong);
+  .tag-add input { height: 30px; width: 190px; max-width: 100%; padding: 0 10px; border-radius: var(--r-sm); border: 1px dashed var(--border-strong);
     background: var(--field); color: var(--text); font: inherit; font-size: 13px; }
   .tag-add input:focus { border-style: solid; outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
   .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .inline input { height: 36px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--field);
+  .inline input { height: 36px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--field);
     color: var(--text); font: inherit; min-width: 0; }
-  textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--border);
+  textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--border);
     background: var(--field); color: var(--text); font: inherit; font-size: 14px; resize: vertical; }
   .inline input:focus, textarea:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
   .more { margin-top: 12px; }
@@ -757,9 +757,9 @@
   .history li.warn { color: var(--danger); }
   .history time { font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
   .what { color: var(--text); }
-  .icon { display: inline-flex; align-items: center; justify-content: center; padding: 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-3); cursor: pointer; }
+  .icon { display: inline-flex; align-items: center; justify-content: center; padding: 6px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; }
   .icon:hover { background: var(--high); color: var(--text); }
-  .button.small { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
+  .button.small { height: 32px; padding: 0 12px; font-size: 13px; border-radius: var(--r-sm); }
 
   @media (max-width: 760px) {
     .cards { grid-template-columns: 1fr; }

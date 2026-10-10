@@ -187,20 +187,20 @@
   .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
   .tools { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
   .search { display: flex; align-items: center; gap: 10px; width: 340px; max-width: 100%; height: 44px; padding: 0 14px;
-    border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
+    border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
   .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
   .diff { display: block; font-size: 12.5px; color: var(--text-3); }
   .day { margin-bottom: 24px; }
-  .day h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); margin-bottom: 8px; }
-  ol { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+  .day h2 { font-size: 13px; font-weight: 600; color: var(--text-3); margin-bottom: 8px; }
+  ol { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
   li { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 10px 18px; border-bottom: 1px solid var(--border); font-size: 14px; }
   li:last-child { border-bottom: 0; }
-  .icon { display: inline-flex; padding: 8px; border-radius: 9px; background: var(--raised); color: var(--text-2); flex-shrink: 0; }
+  .icon { display: inline-flex; padding: 8px; border-radius: var(--r-sm); background: var(--raised); color: var(--text-2); flex-shrink: 0; }
   li.warn .icon { background: var(--danger-muted); color: var(--danger); }
   .text { flex-grow: 1; min-width: 0; }
   .meta { display: flex; align-items: center; gap: 14px; flex-shrink: 0; font-size: 13px; color: var(--text-2);
     font-variant-numeric: tabular-nums; }
-  .ip { font-family: var(--mono); font-size: 12.5px; color: var(--text-3); }
+  .ip { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text-3); }
   .times { color: var(--text-3); margin-left: 6px; }
   .more { display: flex; justify-content: center; margin: 8px 0 24px; }
 

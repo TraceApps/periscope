@@ -154,7 +154,7 @@ class _ForwardCardState extends State<_ForwardCard> {
               ),
               decoration: BoxDecoration(
                 color: c.accentMuted,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(Tk.radiusSm),
               ),
               child: Text(
                 f.kind.label,

@@ -304,7 +304,7 @@ class _AgentLogsScreenState extends State<AgentLogsScreen> {
                                     ? Text(
                                         l.agentLogNow,
                                         style: TextStyle(
-                                          color: c.accent,
+                                          color: c.reachable,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       )

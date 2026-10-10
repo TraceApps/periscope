@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:xterm/xterm.dart' as xterm;
 
 import '../../core/settings/settings_store.dart';
+import '../../core/theme/theme.dart';
+import '../../core/theme/tokens.dart';
 
 /// Display name for each terminal theme.
 String terminalThemeName(TerminalTheme t) => switch (t) {
@@ -240,7 +242,7 @@ class TerminalSample extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: theme.background,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Tk.radius),
         border: Border.all(
           color: selected
               ? theme.cursor
@@ -251,7 +253,7 @@ class TerminalSample extends StatelessWidget {
       child: Text.rich(
         TextSpan(
           style: TextStyle(
-            fontFamily: 'JetBrains Mono',
+            fontFamily: terminalFont,
             fontSize: fontSize,
             height: 1.4,
             color: theme.foreground,

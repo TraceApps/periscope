@@ -135,7 +135,7 @@ class _DeployScreenState extends State<DeployScreen>
                 icon: d['state'] == 'behind'
                     ? Icons.upgrade_rounded
                     : Icons.check_circle_outline_rounded,
-                iconColor: d['state'] == 'behind' ? colors.sleeping : null,
+                iconColor: d['state'] == 'behind' ? colors.accent : null,
                 title: '${d['name']}',
                 subtitle: l.deployComputerInfo(
                   '${d['label']}',

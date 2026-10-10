@@ -16,7 +16,7 @@
 
 <style>
   .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--s2); padding: var(--s7) var(--s5);
-    border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); margin-top: var(--s2); }
+    border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); margin-top: var(--s2); }
   .empty.compact { padding: var(--s5) var(--s4); }
   .icon { display: inline-flex; color: var(--text-3); }
   h2 { margin: var(--s1) 0 0; font-size: 17px; font-weight: 600; letter-spacing: -0.1px; }

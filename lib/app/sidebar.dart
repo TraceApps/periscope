@@ -284,7 +284,7 @@ class _NavTileState extends State<_NavTile> {
             margin: const EdgeInsets.only(bottom: 4),
             decoration: BoxDecoration(
               color: bg,
-              borderRadius: BorderRadius.circular(Tk.radiusLg),
+              borderRadius: BorderRadius.circular(Tk.radius),
             ),
             child: widget.expanded
                 ? Row(

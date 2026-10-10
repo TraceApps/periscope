@@ -3,11 +3,17 @@ import 'package:flutter/material.dart';
 
 import 'tokens.dart';
 
-/// The interface typeface. Bundled; see pubspec.yaml.
-const String uiFont = 'Inter';
+/// The interface typeface, drawn so lookalikes (I, l, 1; O, 0) can't be
+/// mistaken: codes and addresses get read aloud. Bundled; see pubspec.yaml.
+const String uiFont = Tk.uiFont;
 
-/// The monospace typeface, for addresses, fingerprints and the terminal.
-const String monoFont = 'JetBrains Mono';
+/// The monospace typeface, for what's copied character by character: codes,
+/// commands, fingerprints, key caps.
+const String monoFont = Tk.monoFont;
+
+/// The terminal's typeface: a narrow coding font, so a phone fits its
+/// columns, with the box and line glyphs terminals draw with.
+const String terminalFont = 'JetBrains Mono';
 
 ThemeData buildTheme(
   Brightness brightness, {
@@ -24,7 +30,7 @@ ThemeData buildTheme(
 
   final scheme =
       ColorScheme.fromSeed(
-        seedColor: ps.accent,
+        seedColor: ps.accentFill,
         brightness: brightness,
       ).copyWith(
         surface: ps.surface,
@@ -57,26 +63,33 @@ ThemeData buildTheme(
         letterSpacing: ls,
       );
 
-  // A tight, informational hierarchy. Display sizes exist for the few empty
-  // and welcome states; everything else is dense, because this is a tool and
-  // vertical space is better spent on hosts than on headings.
+  TextStyle r(TypeRole role, Color c, {FontWeight? w}) =>
+      role.style(c, family: uiFont, weight: w);
+
+  // Seven roles (design/tokens.json), nothing under 12: Display for the few
+  // empty and welcome states, Page for titles, Title for sections and
+  // dialogs, Name for computers and people in lists, Body for everything
+  // read, Meta for second lines and labels, Caption for tags and badges.
   final text = TextTheme(
-    displaySmall: t(30, FontWeight.w700, ps.textPrimary, h: 1.15, ls: -0.8),
-    headlineMedium: t(24, FontWeight.w700, ps.textPrimary, h: 1.2, ls: -0.5),
-    headlineSmall: t(20, FontWeight.w600, ps.textPrimary, h: 1.25, ls: -0.3),
-    titleLarge: t(17, FontWeight.w600, ps.textPrimary, h: 1.3, ls: -0.2),
-    titleMedium: t(15, FontWeight.w600, ps.textPrimary, h: 1.3, ls: -0.1),
-    titleSmall: t(13.5, FontWeight.w600, ps.textPrimary, h: 1.3),
-    bodyLarge: t(15, FontWeight.w400, ps.textPrimary, h: 1.5),
-    bodyMedium: t(13.5, FontWeight.w400, ps.textSecondary, h: 1.5),
-    bodySmall: t(12, FontWeight.w400, ps.textFaint, h: 1.45),
-    labelLarge: t(13.5, FontWeight.w600, ps.textPrimary, ls: 0.1),
-    labelMedium: t(12, FontWeight.w500, ps.textSecondary, ls: 0.1),
-    labelSmall: t(11, FontWeight.w600, ps.textFaint, ls: 0.6),
+    displaySmall: r(TypeRoles.display, ps.textPrimary),
+    headlineMedium: r(TypeRoles.page, ps.textPrimary),
+    headlineSmall: r(TypeRoles.title, ps.textPrimary),
+    titleLarge: r(TypeRoles.title, ps.textPrimary, w: FontWeight.w600),
+    titleMedium: r(TypeRoles.name, ps.textPrimary),
+    titleSmall: r(TypeRoles.body, ps.textPrimary, w: FontWeight.w600),
+    bodyLarge: r(TypeRoles.body, ps.textPrimary),
+    bodyMedium: r(TypeRoles.body, ps.textSecondary),
+    bodySmall: r(TypeRoles.meta, ps.textFaint),
+    labelLarge: r(TypeRoles.body, ps.textPrimary, w: FontWeight.w600),
+    labelMedium: r(TypeRoles.meta, ps.textSecondary, w: FontWeight.w600),
+    labelSmall: r(TypeRoles.caption, ps.textFaint),
   );
 
   final radius = BorderRadius.circular(Tk.radius);
+  // Cards, menus and rows share the controls' radius; dialogs and sheets
+  // are the large step.
   final radiusLg = BorderRadius.circular(Tk.radiusLg);
+  final card = radius;
   OutlineInputBorder field(Color c, [double w = 1]) => OutlineInputBorder(
     borderRadius: radius,
     borderSide: BorderSide(color: c, width: w),
@@ -125,7 +138,7 @@ ThemeData buildTheme(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: radiusLg,
+        borderRadius: card,
         side: BorderSide(color: ps.border),
       ),
     ),
@@ -139,7 +152,7 @@ ThemeData buildTheme(
       ),
       hintStyle: t(14, FontWeight.w400, ps.textFaint),
       labelStyle: t(13.5, FontWeight.w500, ps.textSecondary),
-      // Teal only on the field being typed in; a filled field at rest is
+      // The accent only on the field being typed in; a filled field at rest is
       // not the one in focus.
       floatingLabelStyle: WidgetStateTextStyle.resolveWith(
         (s) => t(
@@ -164,7 +177,7 @@ ThemeData buildTheme(
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: ps.accent,
+        backgroundColor: ps.accentFill,
         foregroundColor: ps.onAccent,
         disabledBackgroundColor: ps.surfaceHigh,
         disabledForegroundColor: ps.textFaint,
@@ -204,12 +217,12 @@ ThemeData buildTheme(
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: ps.accent,
+      backgroundColor: ps.accentFill,
       foregroundColor: ps.onAccent,
       elevation: 0,
       highlightElevation: 0,
       hoverElevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: radiusLg),
+      shape: RoundedRectangleBorder(borderRadius: card),
       extendedTextStyle: t(14, FontWeight.w600, ps.onAccent),
     ),
     chipTheme: ChipThemeData(
@@ -233,16 +246,16 @@ ThemeData buildTheme(
             s.contains(WidgetState.selected) ? ps.onAccent : ps.textSecondary,
       ),
       trackColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? ps.accent : ps.surfaceHigh,
+        (s) => s.contains(WidgetState.selected) ? ps.accentFill : ps.surfaceHigh,
       ),
       trackOutlineColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? ps.accent : ps.borderStrong,
+        (s) => s.contains(WidgetState.selected) ? ps.accentFill : ps.borderStrong,
       ),
     ),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith(
         (s) =>
-            s.contains(WidgetState.selected) ? ps.accent : Colors.transparent,
+            s.contains(WidgetState.selected) ? ps.accentFill : Colors.transparent,
       ),
       checkColor: WidgetStatePropertyAll<Color>(ps.onAccent),
       side: BorderSide(color: ps.borderStrong, width: 1.5),
@@ -273,10 +286,10 @@ ThemeData buildTheme(
       ),
     ),
     sliderTheme: SliderThemeData(
-      activeTrackColor: ps.accent,
+      activeTrackColor: ps.accentFill,
       inactiveTrackColor: ps.surfaceHigh,
-      thumbColor: ps.accent,
-      overlayColor: ps.accent.withValues(alpha: 0.12),
+      thumbColor: ps.accentFill,
+      overlayColor: ps.accentFill.withValues(alpha: 0.12),
       valueIndicatorColor: ps.surfaceHigh,
       valueIndicatorTextStyle: t(12, FontWeight.w600, ps.textPrimary),
     ),
@@ -293,7 +306,7 @@ ThemeData buildTheme(
       elevation: 0,
       insetPadding: const EdgeInsets.all(Tk.s4),
       shape: RoundedRectangleBorder(
-        borderRadius: radiusLg,
+        borderRadius: card,
         side: BorderSide(color: ps.borderStrong),
       ),
     ),
@@ -304,7 +317,7 @@ ThemeData buildTheme(
       titleTextStyle: t(18, FontWeight.w600, ps.textPrimary, ls: -0.2),
       contentTextStyle: t(14, FontWeight.w400, ps.textSecondary, h: 1.5),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Tk.radiusXl),
+        borderRadius: radiusLg,
         side: BorderSide(color: ps.border),
       ),
     ),
@@ -314,7 +327,7 @@ ThemeData buildTheme(
       dragHandleColor: ps.borderStrong,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Tk.radiusXl)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Tk.radiusLg)),
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
@@ -328,7 +341,7 @@ ThemeData buildTheme(
       ),
       menuPadding: const EdgeInsets.symmetric(vertical: Tk.s1),
       shape: RoundedRectangleBorder(
-        borderRadius: radiusLg,
+        borderRadius: card,
         side: BorderSide(color: ps.border),
       ),
     ),
@@ -340,7 +353,7 @@ ThemeData buildTheme(
         ),
         shape: WidgetStatePropertyAll<OutlinedBorder>(
           RoundedRectangleBorder(
-            borderRadius: radiusLg,
+            borderRadius: card,
             side: BorderSide(color: ps.border),
           ),
         ),
@@ -404,7 +417,7 @@ ThemeData buildTheme(
       unselectedLabelStyle: t(13.5, FontWeight.w500, ps.textFaint),
     ),
     badgeTheme: BadgeThemeData(
-      backgroundColor: ps.accent,
+      backgroundColor: ps.accentFill,
       textColor: ps.onAccent,
       textStyle: t(10.5, FontWeight.w700, ps.onAccent),
     ),
@@ -419,7 +432,7 @@ ThemeData buildTheme(
         backgroundColor: WidgetStatePropertyAll<Color>(ps.surfaceRaised),
         shape: WidgetStatePropertyAll<OutlinedBorder>(
           RoundedRectangleBorder(
-            borderRadius: radiusLg,
+            borderRadius: card,
             side: BorderSide(color: ps.border),
           ),
         ),
@@ -427,7 +440,7 @@ ThemeData buildTheme(
     ),
     textSelectionTheme: TextSelectionThemeData(
       cursorColor: ps.accent,
-      selectionColor: ps.accent.withValues(alpha: 0.3),
+      selectionColor: ps.accentFill.withValues(alpha: 0.35),
       selectionHandleColor: ps.accent,
     ),
   );
@@ -441,10 +454,7 @@ ButtonStyle dangerButtonStyle(BuildContext context) {
   final c = PsColors.of(context);
   return FilledButton.styleFrom(
     backgroundColor: c.danger,
-    foregroundColor:
-        ThemeData.estimateBrightnessForColor(c.danger) == Brightness.dark
-        ? Colors.white
-        : c.canvas,
+    foregroundColor: c.onDanger,
   );
 }
 

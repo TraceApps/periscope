@@ -160,7 +160,7 @@
 {/if}
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--surface); }
   form { display: flex; flex-direction: column; gap: 16px; }
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -171,7 +171,7 @@
   .row { display: flex; gap: 14px; align-items: flex-start; cursor: pointer; font-size: 14px; }
   .row .toggle { margin-top: 2px; }
   .hint { display: block; font-size: 13px; font-weight: 400; color: var(--text-3); }
-  .lock { margin: 0; padding: 10px 14px; border-radius: var(--radius); background: var(--raised); color: var(--text-2); font-size: 14px; }
+  .lock { margin: 0; padding: 10px 14px; border-radius: var(--r-md); background: var(--raised); color: var(--text-2); font-size: 14px; }
   .end { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; }
   .button.small { height: 44px; padding: 0 16px; font-size: 14px; }
   @media (max-width: 520px) { .two, .two:has(.wide) { grid-template-columns: minmax(0, 1fr); } }

@@ -244,20 +244,20 @@
 {/if}
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--surface); }
   form { display: flex; flex-direction: column; gap: 16px; }
   .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 600; min-width: 0; }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
   .hint { display: block; font-size: 13px; font-weight: 400; color: var(--text-3); }
-  .lock { margin: 0; padding: 10px 14px; border-radius: var(--radius); background: var(--raised); color: var(--text-2); font-size: 14px; }
-  .phase { margin: 0; padding: 12px 14px; border-radius: var(--radius); background: var(--accent-muted); color: var(--text); font-size: 14px; }
+  .lock { margin: 0; padding: 10px 14px; border-radius: var(--r-md); background: var(--raised); color: var(--text-2); font-size: 14px; }
+  .phase { margin: 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--accent-muted); color: var(--text); font-size: 14px; }
   progress { width: 100%; }
   .end { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; }
   .list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
   .list-head h3 { font-size: 15px; margin: 0; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--r-md); }
   li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; }
   li + li { border-top: 1px solid var(--border); }
   .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; }

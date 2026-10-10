@@ -122,7 +122,7 @@
 
 <style>
   .hidden-file { display: none; }
-  .found { margin: 0; padding: 0; list-style: none; max-height: min(50vh, 420px); overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+  .found { margin: 0; padding: 0; list-style: none; max-height: min(50vh, 420px); overflow: auto; border: 1px solid var(--border); border-radius: var(--r-md); }
   .found li { padding: 10px 12px; border-bottom: 1px solid var(--border); }
   .found li:last-child { border-bottom: 0; }
   .found li.off { opacity: 0.7; }

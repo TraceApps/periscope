@@ -203,16 +203,16 @@
 {/if}
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 12px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); min-width: 0; }
-  h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); }
+  .card { display: flex; flex-direction: column; gap: 12px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); min-width: 0; }
+  h2 { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-3); }
   .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 14px; color: var(--text-3); }
   .link { background: none; border: 0; padding: 2px 4px; color: var(--accent); font: inherit; cursor: pointer; border-radius: 4px; }
   .bar { display: flex; flex-wrap: wrap; gap: 8px; }
   .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .inline.grow { flex: 1; min-width: 0; }
-  .inline input { flex: 1; min-width: 140px; height: 34px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--field); color: var(--text); font-size: 14px; }
+  .inline input { flex: 1; min-width: 140px; height: 34px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--field); color: var(--text); font-size: 14px; }
   .inline input:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
-  .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius); max-height: 460px; overflow: auto; }
+  .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); max-height: 460px; overflow: auto; }
   .list li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--border); min-width: 0; flex-wrap: wrap; }
   .list li:last-child { border-bottom: 0; }
   .name { flex: 1 1 200px; min-width: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; font-size: 14px; text-align: left; }
@@ -223,7 +223,7 @@
   .meta { white-space: nowrap; }
   .acts { display: flex; gap: 6px; }
   .meter { height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
-  .meter span { display: block; height: 100%; background: var(--accent); }
+  .meter span { display: block; height: 100%; background: var(--accent-fill); }
   .small { font-size: 13px; }
   .button.small { height: 30px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
 </style>

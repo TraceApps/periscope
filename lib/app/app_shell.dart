@@ -386,7 +386,7 @@ class _AppShellState extends State<AppShell> {
           _hasDrawer(true);
           final motion = MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
-              : Tk.medium;
+              : Tk.move;
           final settings = AppScope.of(context).settings;
           return Scaffold(
             key: shellScaffoldKey,

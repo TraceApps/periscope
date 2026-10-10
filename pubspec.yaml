@@ -96,7 +96,7 @@ flutter:
   # phone happens to ship. Both are SIL Open Font License; the licence texts
   # travel with them and are registered in main.dart.
   assets:
-    - assets/fonts/Inter-OFL.txt
+    - assets/fonts/AtkinsonHyperlegible-OFL.txt
     - assets/fonts/JetBrainsMono-OFL.txt
     # Operating system logos from Simple Icons (CC0), for host cards.
     - assets/os/
@@ -106,15 +106,18 @@ flutter:
     - assets/licenses/rust.json.gz
 
   fonts:
-    - family: Inter
+    - family: Atkinson Hyperlegible Next
       fonts:
-        - asset: assets/fonts/Inter-Regular.ttf
-        - asset: assets/fonts/Inter-Medium.ttf
-          weight: 500
-        - asset: assets/fonts/Inter-SemiBold.ttf
+        - asset: assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf
+        - asset: assets/fonts/AtkinsonHyperlegibleNext-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/Inter-Bold.ttf
+        - asset: assets/fonts/AtkinsonHyperlegibleNext-Bold.ttf
           weight: 700
+    - family: Atkinson Hyperlegible Mono
+      fonts:
+        - asset: assets/fonts/AtkinsonHyperlegibleMono-Regular.ttf
+        - asset: assets/fonts/AtkinsonHyperlegibleMono-SemiBold.ttf
+          weight: 600
     - family: JetBrains Mono
       fonts:
         - asset: assets/fonts/JetBrainsMono-Regular.ttf

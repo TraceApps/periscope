@@ -25,17 +25,17 @@
 
 <style>
   .toasts { position: fixed; left: 16px; bottom: 16px; z-index: 50; max-width: min(440px, calc(100vw - 32px)); pointer-events: none; }
-  .toast { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; min-height: 48px; border-radius: var(--radius-lg);
+  .toast { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; min-height: 48px; border-radius: var(--r-md);
     background: var(--high); border: 1px solid var(--border-strong); color: var(--text); font-size: 13.5px; font-weight: 500; line-height: 1.4;
     box-shadow: 0 8px 28px rgb(0 0 0 / 0.28); pointer-events: auto; animation: rise 220ms var(--ease); }
   .toast.error { border-color: color-mix(in srgb, var(--danger) 55%, var(--border-strong)); }
   .mark { display: inline-flex; color: var(--danger); }
   .message { flex: 1; min-width: 0; padding: 8px 0; overflow-wrap: anywhere; }
-  .act { flex: none; min-height: 36px; padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--accent);
+  .act { flex: none; min-height: 36px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--accent);
     font: inherit; font-weight: 600; cursor: pointer; }
   .act:hover { background: var(--raised); }
   .close { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border: 0;
-    border-radius: var(--radius-sm); background: transparent; color: var(--text-2); cursor: pointer; }
+    border-radius: var(--r-sm); background: transparent; color: var(--text-2); cursor: pointer; }
   .close:hover { background: var(--raised); color: var(--text); }
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
   @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }

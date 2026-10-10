@@ -34,7 +34,7 @@
 </form>
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 14px; max-width: 520px; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+  .card { display: flex; flex-direction: column; gap: 14px; max-width: 520px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
   .instructions { margin: 0; font-size: 14px; white-space: pre-line; }

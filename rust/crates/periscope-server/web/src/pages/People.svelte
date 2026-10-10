@@ -299,16 +299,16 @@
   .title { display: flex; flex-direction: column; gap: 6px; }
   .error { margin-bottom: 16px; }
   .invites { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; padding: 16px 20px;
-    border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+    border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
   .invites h2 { font-size: 15px; }
   .invite { display: grid; grid-template-columns: 220px minmax(0, 1fr) auto; gap: 16px; align-items: end; }
   .invite > * { min-width: 0; }
   .inline-copy :global(label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .table { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+  .table { border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
   .row { display: grid; grid-template-columns: 2.4fr 1.2fr 1fr 1fr 150px; align-items: center; gap: 16px;
     min-height: 72px; padding: 0 20px; border-bottom: 1px solid var(--border); font-size: 14px; }
   .row:last-child { border-bottom: 0; }
-  .row.header { min-height: 44px; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); }
+  .row.header { min-height: 44px; font-size: 12px; font-weight: 600; color: var(--text-3); }
   .person { display: flex; align-items: center; gap: 14px; min-width: 0; }
   .avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--high); display: flex; align-items: center;
     justify-content: center; font-weight: 600; color: var(--accent); flex-shrink: 0; }
@@ -317,16 +317,16 @@
   .sub { font-size: 13px; color: var(--text-2); }
   .only { display: block; margin-top: 4px; font-size: 12px; color: var(--text-3); }
   select:disabled { opacity: 0.7; cursor: not-allowed; }
-  select { height: 38px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--field); }
+  select { height: 38px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--field); }
   .actions { display: flex; justify-content: flex-end; gap: 4px; }
-  .icon { display: inline-flex; align-items: center; justify-content: center; padding: 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-3); cursor: pointer; }
+  .icon { display: inline-flex; align-items: center; justify-content: center; padding: 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; }
   .icon:hover { background: var(--high); color: var(--text); }
   .icon.danger:hover { color: var(--danger); }
   .icon:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .button.small { height: 38px; padding: 0 14px; font-size: 14px; border-radius: 9px; }
+  .button.small { height: 38px; padding: 0 14px; font-size: 14px; border-radius: var(--r-sm); }
   fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
   legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
-  .choice { position: relative; display: flex; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--border-strong);
+  .choice { position: relative; display: flex; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--border-strong);
     background: var(--surface); cursor: pointer; }
   .choice input { position: absolute; opacity: 0; pointer-events: none; }
   .choice > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }

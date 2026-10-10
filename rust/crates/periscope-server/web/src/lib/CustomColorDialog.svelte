@@ -51,15 +51,15 @@
 
 <style>
   .preview { display: flex; align-items: center; gap: 12px; }
-  .sample { width: 44px; height: 44px; border-radius: var(--radius); border: 1px solid var(--border); }
+  .sample { width: 44px; height: 44px; border-radius: var(--r-md); border: 1px solid var(--border); }
   .hex { font-family: var(--mono); font-size: 15px; font-weight: 600; }
   .track { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
   .track input { appearance: none; width: 100%; height: 28px; margin: 0; background: transparent; cursor: pointer; }
-  .track input::-webkit-slider-runnable-track { height: 12px; border-radius: 6px; background: var(--track); }
-  .track input::-moz-range-track { height: 12px; border-radius: 6px; background: var(--track); }
+  .track input::-webkit-slider-runnable-track { height: 12px; border-radius: var(--r-sm); background: var(--track); }
+  .track input::-moz-range-track { height: 12px; border-radius: var(--r-sm); background: var(--track); }
   .track input::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -4px; border-radius: 50%;
     background: #fff; border: 0; box-shadow: 0 1px 4px rgb(0 0 0 / 0.45); }
   .track input::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 0;
     box-shadow: 0 1px 4px rgb(0 0 0 / 0.45); }
-  .track input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  .track input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
 </style>

@@ -247,11 +247,11 @@
     font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap; }
   .tab:hover { color: var(--text); }
   .tab.on { color: var(--accent); border-bottom-color: var(--accent); }
-  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
+  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-sm); }
   .cards { columns: 440px 2; column-gap: 20px; max-width: 1100px; }
   /* Cards of different heights flow down their column, with no gaps between rows. */
   .cards > :global(*) { break-inside: avoid; margin-bottom: 20px; width: 100%; box-sizing: border-box; }
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--surface); }
   .card h2 { font-size: 17px; }
   .end { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
@@ -260,14 +260,14 @@
   dt { color: var(--text-2); font-weight: 500; }
   dd { display: flex; flex-direction: column; gap: 4px; margin: 0; min-width: 0; }
   .mono { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
-  .warn { font-size: 13px; color: var(--asleep); }
+  .warn { font-size: 13px; color: var(--accent); }
   fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
   legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
   .switch { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
   .switch + .switch { margin-top: 18px; }
   .switch .toggle { margin-top: 3px; flex: none; }
   .switch > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
-  .choice { position: relative; display: flex; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--border-strong);
+  .choice { position: relative; display: flex; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--border-strong);
     background: var(--raised); cursor: pointer; }
   .choice input { position: absolute; opacity: 0; pointer-events: none; }
   .choice > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }

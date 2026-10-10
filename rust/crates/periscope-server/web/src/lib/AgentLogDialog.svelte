@@ -167,14 +167,14 @@
 
 <style>
   .search { display: flex; align-items: center; gap: 10px; max-width: 420px; height: 44px; padding: 0 14px;
-    border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
+    border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
   .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
-  .log { margin: 0; height: min(460px, 55vh); overflow: auto; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius);
+  .log { margin: 0; height: min(460px, 55vh); overflow: auto; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--surface); font-family: var(--mono); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
   .log:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .none { color: var(--text-3); }
   .hint { font-size: 13px; color: var(--text-3); margin-top: -8px; }
-  .logs { list-style: none; margin: 0; padding: 0; max-height: min(460px, 55vh); overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+  .logs { list-style: none; margin: 0; padding: 0; max-height: min(460px, 55vh); overflow: auto; border: 1px solid var(--border); border-radius: var(--r-md); }
   .logs li + li { border-top: 1px solid var(--border); }
   .logs button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 8px 14px; border: 0; background: transparent;
     color: var(--text-2); font: inherit; text-align: left; cursor: pointer; }

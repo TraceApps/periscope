@@ -87,14 +87,14 @@
 
 <style>
   .people { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow-y: auto; }
-  .person.on { background: var(--surface); border-radius: var(--radius); }
+  .person.on { background: var(--surface); border-radius: var(--r-md); }
   .level { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--online); }
-  .level.limited { color: var(--asleep); }
+  .level.limited { color: var(--text-2); }
   .kinds { display: flex; gap: 6px; padding: 0 12px 10px 56px; flex-wrap: wrap; }
-  .kind { min-height: 32px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: transparent; color: var(--text-3);
+  .kind { min-height: 32px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: transparent; color: var(--text-3);
     font: inherit; font-size: 13px; cursor: pointer; text-decoration: line-through; }
   .kind.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); font-weight: 600; text-decoration: none; }
-  .person-pick { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius); cursor: pointer;
+  .person-pick { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r-md); cursor: pointer;
     font-size: 14px; }
   .person-pick:hover { background: var(--surface); }
   .person-pick input { width: 18px; height: 18px; accent-color: var(--accent); }

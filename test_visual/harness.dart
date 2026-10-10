@@ -36,11 +36,14 @@ Future<void> loadFonts() async {
     await loader.load();
   }
 
-  await family('Inter', <String>[
-    'assets/fonts/Inter-Regular.ttf',
-    'assets/fonts/Inter-Medium.ttf',
-    'assets/fonts/Inter-SemiBold.ttf',
-    'assets/fonts/Inter-Bold.ttf',
+  await family('Atkinson Hyperlegible Next', <String>[
+    'assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf',
+    'assets/fonts/AtkinsonHyperlegibleNext-SemiBold.ttf',
+    'assets/fonts/AtkinsonHyperlegibleNext-Bold.ttf',
+  ]);
+  await family('Atkinson Hyperlegible Mono', <String>[
+    'assets/fonts/AtkinsonHyperlegibleMono-Regular.ttf',
+    'assets/fonts/AtkinsonHyperlegibleMono-SemiBold.ttf',
   ]);
   await family('JetBrains Mono', <String>[
     'assets/fonts/JetBrainsMono-Regular.ttf',

@@ -35,7 +35,6 @@ import 'host_editor.dart';
 import '../../power/power_sheet.dart';
 import '../../../core/settings/settings_store.dart';
 import '../../../core/widgets/periscope_mark.dart';
-import '../../../core/widgets/motion.dart';
 import 'host_card.dart';
 import 'status_dot.dart';
 import '../../../l10n/l10n.dart';
@@ -64,16 +63,9 @@ class _HostsScreenState extends State<HostsScreen> {
   StreamSubscription<AppCommand>? _commands;
   bool _probing = false;
 
-  /// Cards make an entrance while the screen first fills, and simply appear
-  /// after that, when scrolled into view or filtered back in.
-  bool _entering = true;
-
   @override
   void initState() {
     super.initState();
-    Future<void>.delayed(const Duration(milliseconds: 900), () {
-      if (mounted) setState(() => _entering = false);
-    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // The server's computers, kept fresh while the list is up.
@@ -1249,11 +1241,7 @@ class _HostsScreenState extends State<HostsScreen> {
                                             gap: grid
                                                 ? Tk.s4
                                                 : (dense ? Tk.s1 : Tk.s3),
-                                            cell: (j) => Entrance(
-                                              index: section.start + j,
-                                              enabled: _entering,
-                                              child: card(section.hosts[j]),
-                                            ),
+                                            cell: (j) => card(section.hosts[j]),
                                           )
                                         : grid
                                         ? SliverGrid(
@@ -1283,13 +1271,8 @@ class _HostsScreenState extends State<HostsScreen> {
                                                 ),
                                             delegate:
                                                 SliverChildBuilderDelegate(
-                                                  (context, j) => Entrance(
-                                                    index: section.start + j,
-                                                    enabled: _entering,
-                                                    child: card(
-                                                      section.hosts[j],
-                                                    ),
-                                                  ),
+                                                  (context, j) =>
+                                                      card(section.hosts[j]),
                                                   childCount:
                                                       section.hosts.length,
                                                 ),
@@ -1304,11 +1287,8 @@ class _HostsScreenState extends State<HostsScreen> {
                                                   height: dense ? Tk.s1 : Tk.s3,
                                                 ),
                                             itemBuilder: (context, r) {
-                                              Widget at(int j) => Entrance(
-                                                index: section.start + j,
-                                                enabled: _entering,
-                                                child: card(section.hosts[j]),
-                                              );
+                                              Widget at(int j) =>
+                                                  card(section.hosts[j]);
                                               if (listColumns == 1) {
                                                 return at(r);
                                               }
@@ -1623,7 +1603,7 @@ class _Header extends StatelessWidget {
             tooltip: context.l10n.hostsAdd,
             onPressed: onAdd,
             style: IconButton.styleFrom(
-              backgroundColor: c.accent,
+              backgroundColor: c.accentFill,
               foregroundColor: c.onAccent,
             ),
             icon: const Icon(Icons.add_rounded),
@@ -1811,7 +1791,7 @@ class _QuickConnectTile extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     return Material(
       color: c.accentMuted,
-      borderRadius: BorderRadius.circular(Tk.radiusLg),
+      borderRadius: BorderRadius.circular(Tk.radius),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -2129,7 +2109,7 @@ class _GroupHeader extends StatelessWidget {
       onWillAcceptWithDetails: (d) => d.data.group != group,
       onAcceptWithDetails: (d) => drop(d.data),
       builder: (context, candidates, _) => AnimatedContainer(
-        duration: motion ? Tk.fast : Duration.zero,
+        duration: motion ? Tk.quick : Duration.zero,
         decoration: BoxDecoration(
           color: candidates.isEmpty ? Colors.transparent : c.accentMuted,
           borderRadius: BorderRadius.circular(Tk.radius),
@@ -2162,7 +2142,7 @@ class _GroupHeader extends StatelessWidget {
               children: <Widget>[
                 AnimatedRotation(
                   turns: collapsed ? -0.25 : 0,
-                  duration: motion ? Tk.medium : Duration.zero,
+                  duration: motion ? Tk.move : Duration.zero,
                   curve: Tk.ease,
                   child: Icon(
                     Icons.expand_more_rounded,

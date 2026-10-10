@@ -255,7 +255,7 @@
 
   onDestroy(() => { run++; });
 
-  const color = $derived(phase === 'up' ? 'var(--online)' : phase === 'timedout' || phase === 'failed' ? 'var(--danger)' : 'var(--accent)');
+  const color = $derived(phase === 'up' ? 'var(--online)' : phase === 'timedout' || phase === 'failed' ? 'var(--danger)' : 'var(--asleep)');
   const active = $derived(phase === 'sending' || phase === 'waiting');
   const title = $derived(
     phase === 'up' ? `${host.label} Is Awake`
@@ -349,7 +349,7 @@
   .wake { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 380px; margin: -12px auto 0; }
   .wake h3 { margin: 16px 0 8px; font-size: 17px; text-wrap: balance; }
   .wake p { margin: 0; font-size: 14px; line-height: 1.5; }
-  .wake .where { margin-top: 12px; font-family: var(--mono); font-size: 11px; color: var(--text-3); overflow-wrap: anywhere; }
+  .wake .where { margin-top: 12px; font-size: 13px; color: var(--text-3); overflow-wrap: anywhere; }
   .beacon { position: relative; width: 120px; height: 120px; color: var(--beacon); }
   .beacon > span { position: absolute; left: 50%; top: 50%; border-radius: 50%; transform: translate(-50%, -50%); }
   .core { width: 60px; height: 60px; background: color-mix(in srgb, var(--beacon) 14%, transparent); }
@@ -372,8 +372,8 @@
   .chev { display: inline-flex; transition: transform 200ms; }
   .chev.open { transform: rotate(180deg); }
   .details { align-self: stretch; margin: 4px 0 0; max-height: 200px; overflow: auto; padding: 10px 12px; text-align: left;
-    border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); color: var(--text-2);
-    font-family: var(--mono); font-size: 11px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+    border: 1px solid var(--border); border-radius: var(--r-md); background: var(--raised); color: var(--text-2);
+    font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
   .details:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .copy { height: 32px; font-size: 13px; }
 </style>

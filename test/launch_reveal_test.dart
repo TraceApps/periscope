@@ -57,7 +57,7 @@ void main() {
     expect(start.top, closeTo(60, 1));
     expect(start.width, closeTo(200, 1));
 
-    await t.pump(Tk.slow ~/ 2);
+    await t.pump(Tk.reveal ~/ 2);
     final middle = clipOf(t)!;
     expect(middle.width, greaterThan(200));
     expect(middle.width, lessThan(800));
@@ -98,7 +98,7 @@ void main() {
     await t.pumpWidget(app(0));
     LaunchOrigin.from(card.currentContext!);
     await t.pumpWidget(app(1));
-    await t.pump(Tk.slow ~/ 2);
+    await t.pump(Tk.reveal ~/ 2);
     await t.pumpAndSettle();
     expect(_Session.starts, 1);
   });

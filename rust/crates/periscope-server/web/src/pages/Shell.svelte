@@ -193,14 +193,13 @@
     overflow: hidden; transition: width 240ms cubic-bezier(0.33, 1, 0.68, 1); }
   @media (prefers-reduced-motion: reduce) { nav { transition: none; } }
   .brief { display: none; }
-  .admin-head { margin: 14px 0 2px; padding: 12px 10px 0; border-top: 1px solid var(--border); font-size: 11px; font-weight: 700;
-    letter-spacing: 0.8px; text-transform: uppercase; color: var(--text-3); white-space: nowrap; }
+  .admin-head { margin: 14px 0 2px; padding: 12px 10px 0; border-top: 1px solid var(--border); font-size: 12px; font-weight: 700; color: var(--text-3); white-space: nowrap; }
   nav.slim .admin-head { padding-left: 0; text-align: center; }
-  nav.slim .admin-head .label { width: auto; font-size: 10px; }
+  nav.slim .admin-head .label { width: auto; font-size: 12px; }
   .brand { display: flex; align-items: center; gap: 10px; padding: 0 0 24px 10px; font-size: 18px; font-weight: 700; letter-spacing: -0.2px;
     white-space: nowrap; }
   .brand-text { display: flex; flex-direction: column; min-width: 0; }
-  .toggle { width: 40px; height: 40px; flex-shrink: 0; margin-left: auto; border-radius: 10px; border: 0; background: transparent; color: var(--text-2);
+  .toggle { width: 40px; height: 40px; flex-shrink: 0; margin-left: auto; border-radius: var(--r-md); border: 0; background: transparent; color: var(--text-2);
     cursor: pointer; display: flex; align-items: center; justify-content: center; }
   .toggle:hover { background: var(--raised); color: var(--text); }
   .label { overflow: hidden; white-space: nowrap; }
@@ -222,13 +221,13 @@
   }
   .server { font-size: 12.5px; font-weight: 500; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .items { display: flex; flex-direction: column; gap: 4px; flex-grow: 1; }
-  .items a { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: var(--radius);
+  .items a { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: var(--r-md);
     color: var(--text-2); text-decoration: none; font-weight: 500; }
   .items a:hover { background: var(--raised); color: var(--text); }
   .items a.current { background: var(--accent-muted); color: var(--accent); font-weight: 600; }
-  .me { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--raised); border: 1px solid var(--border); }
+  .me { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--r-md); background: var(--raised); border: 1px solid var(--border); }
   .mine { display: flex; align-items: center; gap: 12px; min-width: 0; flex-grow: 1; color: inherit; text-decoration: none;
-    border-radius: 9px; }
+    border-radius: var(--r-sm); }
   .mine:hover .name { color: var(--accent); }
   .me.current { border-color: var(--accent); }
   .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--high); display: flex; align-items: center; justify-content: center;
@@ -236,7 +235,7 @@
   .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-grow: 1; }
   .name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .role { font-size: 12px; color: var(--text-2); }
-  .out { width: 36px; height: 36px; border-radius: 9px; border: 0; background: transparent; color: var(--text-2); cursor: pointer;
+  .out { width: 36px; height: 36px; border-radius: var(--r-sm); border: 0; background: transparent; color: var(--text-2); cursor: pointer;
     display: flex; align-items: center; justify-content: center; }
   .out:hover { background: var(--high); color: var(--text); }
   main { flex-grow: 1; min-width: 0; padding: 36px 44px; }
@@ -255,9 +254,9 @@
     .items { position: fixed; left: 0; right: 0; bottom: 0; flex-direction: row; gap: 0; flex-grow: 0; height: auto;
       padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
     .items a { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; height: 56px; padding: 0 2px;
-      font-size: 11.5px; min-width: 0; }
+      font-size: 12px; min-width: 0; }
     .items a.current { background: transparent; }
-    .items a.current :global(svg) { background: var(--accent-muted); border-radius: 12px; padding: 3px 14px; box-sizing: content-box; }
+    .items a.current :global(svg) { background: var(--accent-muted); border-radius: var(--r-md); padding: 3px 14px; box-sizing: content-box; }
     .items:has(a:only-child) { display: none; }
     .me { padding: 0; background: none; border: 0; flex-grow: 0; }
     .who { display: none; }

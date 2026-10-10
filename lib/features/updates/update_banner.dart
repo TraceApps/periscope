@@ -34,7 +34,7 @@ class UpdateBanner extends StatelessWidget {
               c.surfaceRaised,
             ),
             border: Border.all(color: c.accent.withValues(alpha: 0.30)),
-            borderRadius: BorderRadius.circular(Tk.radiusLg),
+            borderRadius: BorderRadius.circular(Tk.radius),
             boxShadow: <BoxShadow>[
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.25),
@@ -101,7 +101,7 @@ class UpdateBanner extends StatelessWidget {
                 constraints: const BoxConstraints(maxWidth: 720),
                 child: TweenAnimationBuilder<double>(
                   tween: Tween<double>(begin: 0, end: 1),
-                  duration: Tk.medium,
+                  duration: Tk.move,
                   builder: (_, t, child) => Opacity(opacity: t, child: child),
                   child: Material(color: Colors.transparent, child: card),
                 ),

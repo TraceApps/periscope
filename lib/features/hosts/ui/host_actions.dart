@@ -333,7 +333,7 @@ class _Big extends StatelessWidget {
     return Material(
       color: accent ? c.accent : c.surfaceRaised,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Tk.radiusLg),
+        borderRadius: BorderRadius.circular(Tk.radius),
         side: accent ? BorderSide.none : BorderSide(color: c.border),
       ),
       clipBehavior: Clip.antiAlias,

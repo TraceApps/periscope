@@ -347,7 +347,7 @@ Stream<LicenseEntry> _rustLicenses() async* {
 /// The bundled fonts' licenses, for the license page.
 Stream<LicenseEntry> _fontLicenses() async* {
   for (final (family, file) in <(String, String)>[
-    ('Inter', 'assets/fonts/Inter-OFL.txt'),
+    ('Atkinson Hyperlegible', 'assets/fonts/AtkinsonHyperlegible-OFL.txt'),
     ('JetBrains Mono', 'assets/fonts/JetBrainsMono-OFL.txt'),
   ]) {
     yield LicenseEntryWithLineBreaks(<String>[

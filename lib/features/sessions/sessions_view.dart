@@ -243,13 +243,13 @@ class _Tab extends StatelessWidget {
         child: Material(
           color: selected ? c.surfaceRaised : Colors.transparent,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(Tk.radiusSm),
             side: BorderSide(
               color: selected ? c.borderStrong : Colors.transparent,
             ),
           ),
           child: InkWell(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(Tk.radiusSm),
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.only(left: Tk.s2),

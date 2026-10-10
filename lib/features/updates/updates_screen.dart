@@ -205,7 +205,7 @@ class UpdateCheck extends StatelessWidget {
       padding: const EdgeInsets.all(Tk.s4),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Tk.radiusLg),
+        borderRadius: BorderRadius.circular(Tk.radius),
         border: Border.all(color: c.accent.withValues(alpha: 0.4)),
       ),
       child: Column(

@@ -1,38 +1,74 @@
 import 'package:flutter/material.dart';
 
-/// Design tokens for Periscope.
+part 'tokens.g.dart';
+
+/// Design tokens for Periscope. The values come from design/tokens.json
+/// (tokens.g.dart, written by tool/tokens.py), the one source for the app,
+/// the web console and the browser viewer.
 ///
-/// The register is a precision instrument rather than a media app: deep,
-/// quiet surfaces, one luminous accent that means "live" (sonar teal, after
-/// the name), and anything addressable (host, IP, port, MAC, fingerprint) in
-/// monospace so it can be read and compared at a glance.
+/// Above the waterline: the remote screens are the brightest thing on any
+/// page, and the chrome around them is quiet graphite. Brass acts (buttons,
+/// selection, focus, links); Sonar green, moonlight and an unlit gray answer
+/// (online, asleep, offline), never on a button. Codes, addresses and names
+/// are set to be read aloud: Atkinson Hyperlegible, monospace only where
+/// text is copied character by character.
 abstract final class Tk {
   // Spacing. A 4pt base, used everywhere; no arbitrary values in widgets.
-  static const double s1 = 4;
-  static const double s2 = 8;
-  static const double s3 = 12;
-  static const double s4 = 16;
-  static const double s5 = 24;
-  static const double s6 = 32;
-  static const double s7 = 48;
-  static const double s8 = 64;
+  static const double s1 = _Gen.s1;
+  static const double s2 = _Gen.s2;
+  static const double s3 = _Gen.s3;
+  static const double s4 = _Gen.s4;
+  static const double s5 = _Gen.s5;
+  static const double s6 = _Gen.s6;
+  static const double s7 = _Gen.s7;
+  static const double s8 = _Gen.s8;
 
-  // Corner radii. Small for controls, larger for the surfaces that hold them.
-  static const double radiusSm = 8;
-  static const double radius = 10;
-  static const double radiusLg = 14;
-  static const double radiusXl = 20;
+  // Corner radii, three steps, nested by inset: small for tags, menu items
+  // and key caps; [radius] for buttons, fields, rows, cards, previews and
+  // menus; large for dialogs and sheets.
+  static const double radiusSm = _Gen.radiusSm;
+  static const double radius = _Gen.radius;
+  static const double radiusLg = _Gen.radiusLg;
 
   /// Touch targets never go below this, which matters on the phone where this
   /// app is used one-handed while away from the desk.
-  static const double minTap = 44;
+  static const double minTap = _Gen.minTap;
 
   // Motion. Short, because this is a tool; eased out, because things should
-  // arrive rather than depart.
-  static const Duration fast = Duration(milliseconds: 120);
-  static const Duration medium = Duration(milliseconds: 220);
-  static const Duration slow = Duration(milliseconds: 360);
-  static const Curve ease = Cubic(0.2, 0, 0, 1);
+  // arrive rather than depart. [reveal] is the one signature motion (a
+  // preview growing into its session), [ping] a computer coming online.
+  static const Duration tap = _Gen.tap;
+  static const Duration quick = _Gen.quick;
+  static const Duration move = _Gen.move;
+  static const Duration reveal = _Gen.reveal;
+  static const Duration ping = _Gen.ping;
+  static const Curve ease = _Gen.ease;
+  static const Curve exit = _Gen.exit;
+
+  // Typefaces (see theme.dart's uiFont and monoFont).
+  static const String uiFont = _Gen.uiFont;
+  static const String monoFont = _Gen.monoFont;
+}
+
+/// One step of the type scale: its size, line height (as a multiple of the
+/// size), weight and tracking.
+@immutable
+class TypeRole {
+  const TypeRole(this.size, this.height, this.weight, this.track);
+  final double size;
+  final double height;
+  final FontWeight weight;
+  final double track;
+
+  TextStyle style(Color color, {String? family, FontWeight? weight}) =>
+      TextStyle(
+        fontFamily: family,
+        fontSize: size,
+        height: height,
+        fontWeight: weight ?? this.weight,
+        letterSpacing: track,
+        color: color,
+      );
 }
 
 /// Semantic colors. Defined per brightness so neither theme is an
@@ -46,10 +82,13 @@ class PsColors extends ThemeExtension<PsColors> {
     required this.surfaceHigh,
     required this.border,
     required this.borderStrong,
+    required this.borderHover,
     required this.textPrimary,
     required this.textSecondary,
     required this.textFaint,
     required this.accent,
+    required this.accentFill,
+    required this.accentHover,
     required this.accentMuted,
     required this.accentAlt,
     required this.onAccent,
@@ -58,7 +97,9 @@ class PsColors extends ThemeExtension<PsColors> {
     required this.unreachable,
     required this.danger,
     required this.dangerMuted,
+    required this.onDanger,
     required this.mono,
+    required this.surround,
   });
 
   /// The window background.
@@ -70,31 +111,42 @@ class PsColors extends ThemeExtension<PsColors> {
   /// Things on cards: menus, dialogs, a selected tab.
   final Color surfaceRaised;
 
-  /// Hover and pressed states on raised things.
+  /// Hover and pressed states on raised things; toasts and tooltips.
   final Color surfaceHigh;
 
   final Color border;
   final Color borderStrong;
+  final Color borderHover;
   final Color textPrimary;
   final Color textSecondary;
   final Color textFaint;
 
-  /// Used for focus, selection and live connections. Never for decoration.
+  /// The accent as text, icons, focus rings and links: legible on every
+  /// surface. Used for what you act on and what's selected, never for a
+  /// status.
   final Color accent;
 
-  /// A tinted background behind accent text or icons.
+  /// The accent as a fill behind [onAccent]: primary buttons, switches,
+  /// checkboxes, sliders.
+  final Color accentFill;
+
+  /// [accentFill] under the pointer.
+  final Color accentHover;
+
+  /// A tinted background behind accent text or icons (a selected nav item).
   final Color accentMuted;
 
-  /// The far end of the brand gradient (teal to azure). Only in the mark and
-  /// the connecting animation.
+  /// The far end of the brand gradient (brass to copper). Only in the mark
+  /// and the connecting motion.
   final Color accentAlt;
 
-  /// Text and icons on an accent fill.
+  /// Text and icons on an [accentFill].
   final Color onAccent;
 
-  /// Host reachability. These three carry the most information in the UI, so
-  /// they are distinguishable by more than hue alone (the list also uses
-  /// distinct glyphs) for anyone who cannot separate green from amber.
+  /// Host status, by light: lit, dimmed, dark. These carry the most
+  /// information in the UI, so they are told apart by more than hue alone
+  /// (a disc, a crescent and a hollow ring) for anyone who can't separate
+  /// the colors. Never on a button.
   final Color reachable;
   final Color sleeping;
   final Color unreachable;
@@ -102,65 +154,28 @@ class PsColors extends ThemeExtension<PsColors> {
   final Color danger;
   final Color dangerMuted;
 
-  /// Background behind monospaced addresses and fingerprints.
+  /// Text on a [danger] fill.
+  final Color onDanger;
+
+  /// Behind what's typed: text fields, codes, monospaced addresses.
   final Color mono;
 
-  /// The brand gradient: sonar teal to azure.
+  /// Around a remote screen: true black, so the picture reads true.
+  final Color surround;
+
+  /// The brand gradient: brass to copper.
   LinearGradient get brand => LinearGradient(
-    colors: <Color>[accent, accentAlt],
+    colors: <Color>[accentFill, accentAlt],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
-  static const dark = PsColors(
-    canvas: Color(0xFF090C11),
-    surface: Color(0xFF0F141B),
-    surfaceRaised: Color(0xFF151B24),
-    surfaceHigh: Color(0xFF1C2430),
-    border: Color(0xFF1F2732),
-    borderStrong: Color(0xFF2D3745),
-    textPrimary: Color(0xFFE8EDF3),
-    textSecondary: Color(0xFF9AA6B6),
-    // At least 4.5:1 on every dark surface, still clearly under secondary.
-    textFaint: Color(0xFF7C8899),
-    accent: Color(0xFF45D6C6),
-    accentMuted: Color(0xFF10302E),
-    accentAlt: Color(0xFF3B9BFF),
-    onAccent: Color(0xFF03201D),
-    reachable: Color(0xFF3DDC84),
-    sleeping: Color(0xFFF5B84B),
-    unreachable: Color(0xFF4F5968),
-    danger: Color(0xFFFF6B6B),
-    dangerMuted: Color(0xFF3A1719),
-    mono: Color(0xFF0B0F15),
-  );
+  static const PsColors dark = _dark;
+  static const PsColors light = _light;
 
-  static const light = PsColors(
-    canvas: Color(0xFFF5F7FA),
-    surface: Color(0xFFFFFFFF),
-    surfaceRaised: Color(0xFFFFFFFF),
-    surfaceHigh: Color(0xFFEEF2F6),
-    border: Color(0xFFE1E6ED),
-    borderStrong: Color(0xFFC7CFDA),
-    textPrimary: Color(0xFF0F151D),
-    textSecondary: Color(0xFF526071),
-    // At least 4.5:1 on white and the light canvas.
-    textFaint: Color(0xFF66717F),
-    accent: Color(0xFF0B9484),
-    accentMuted: Color(0xFFD5F3EF),
-    accentAlt: Color(0xFF1D6FE0),
-    onAccent: Color(0xFFFFFFFF),
-    reachable: Color(0xFF16803C),
-    sleeping: Color(0xFFB45309),
-    unreachable: Color(0xFF8A95A5),
-    danger: Color(0xFFD92D2D),
-    dangerMuted: Color(0xFFFDE4E4),
-    mono: Color(0xFFF0F3F7),
-  );
-
-  /// The palette for [brightness] built around [accent]. [amoled] makes dark
-  /// surfaces true black, which saves power on OLED screens and suits a
-  /// remote desktop viewed in the dark.
+  /// The palette for [brightness] built around [accent] (null: Brass).
+  /// [amoled] makes the canvas true black, which saves power on OLED
+  /// screens; surfaces keep lifted steps so cards and menus still show.
   static PsColors resolve({
     required Brightness brightness,
     Color? accent,
@@ -168,63 +183,51 @@ class PsColors extends ThemeExtension<PsColors> {
   }) {
     final dark = brightness == Brightness.dark;
     var base = dark ? PsColors.dark : PsColors.light;
-    if (accent != null) {
-      final hsl = HSLColor.fromColor(accent);
-      // Light backgrounds need a deeper tone of the same hue to stay legible.
-      final tone = dark
-          ? hsl
-          : hsl.withLightness((hsl.lightness * 0.72).clamp(0.22, 0.42));
-      final a = tone.toColor();
-      final alt = tone.withHue((tone.hue + 42) % 360).toColor();
-      final muted = dark
-          ? HSLColor.fromAHSL(
-              1,
-              hsl.hue,
-              (hsl.saturation * 0.55).clamp(0, 1),
-              0.13,
-            ).toColor()
-          : HSLColor.fromAHSL(
-              1,
-              hsl.hue,
-              (hsl.saturation * 0.6).clamp(0, 1),
-              0.9,
-            ).toColor();
-      // Dark text on a light accent, white on a dark one, by contrast.
-      final onAccent = a.computeLuminance() > 0.35
-          ? HSLColor.fromAHSL(1, hsl.hue, 0.6, 0.08).toColor()
-          : Colors.white;
-      base = base.copyWith(
-        accent: a,
-        accentAlt: alt,
-        accentMuted: muted,
-        onAccent: onAccent,
-      );
-    }
+    if (accent != null) base = base.withAccent(accent, dark: dark);
     if (dark && amoled) {
       base = base.copyWith(
-        canvas: const Color(0xFF000000),
-        surface: const Color(0xFF07090C),
-        surfaceRaised: const Color(0xFF0E1217),
-        surfaceHigh: const Color(0xFF161B22),
-        border: const Color(0xFF191F27),
-        mono: const Color(0xFF040507),
+        canvas: _pureBlack['canvas'],
+        surface: _pureBlack['surface'],
+        surfaceRaised: _pureBlack['surfaceRaised'],
+        surfaceHigh: _pureBlack['surfaceHigh'],
+        border: _pureBlack['border'],
+        mono: _pureBlack['mono'],
       );
     }
     return base;
   }
 
-  /// Accent choices offered in settings. The first is Periscope's own.
-  static const List<Color> accentPresets = <Color>[
-    Color(0xFF45D6C6), // sonar teal
-    Color(0xFF3B9BFF), // azure
-    Color(0xFF6C8CFF), // indigo
-    Color(0xFF9B7BFF), // violet
-    Color(0xFFE879F9), // orchid
-    Color(0xFFFF6B8B), // coral
-    Color(0xFFFF9F43), // amber
-    Color(0xFFF5D547), // sun
-    Color(0xFF7BD66A), // moss
-    Color(0xFFB6C2D1), // graphite
+  /// This palette with a person's own accent, worked out as the web console
+  /// does it (web/src/lib/appearance.svelte.js accentColors): the color
+  /// itself on dark; on light, a fill of the same hue and a deeper tone of it
+  /// for text, so both stay legible.
+  PsColors withAccent(Color picked, {required bool dark}) {
+    final hsl = HSLColor.fromColor(picked);
+    HSLColor at(double l, [double? s]) =>
+        HSLColor.fromAHSL(1, hsl.hue, (s ?? hsl.saturation).clamp(0, 1), l.clamp(0, 1));
+    final fill = dark ? hsl : at(hsl.lightness.clamp(0.42, 0.56));
+    final ink = dark ? hsl : at((hsl.lightness * 0.45).clamp(0.2, 0.3));
+    final fillColor = fill.toColor();
+    return copyWith(
+      accent: ink.toColor(),
+      accentFill: fillColor,
+      accentHover: at(fill.lightness + (dark ? 0.08 : -0.05)).toColor(),
+      accentMuted: dark
+          ? at(0.16, hsl.saturation * 0.45).toColor()
+          : at(0.91, hsl.saturation * 0.6).toColor(),
+      accentAlt: HSLColor.fromAHSL(1, (hsl.hue + 342) % 360, fill.saturation, fill.lightness).toColor(),
+      onAccent: fillColor.computeLuminance() > 0.35
+          ? at(0.08, 0.6).toColor()
+          : Colors.white,
+    );
+  }
+
+  /// Accent choices offered in settings, by name. The first is Periscope's
+  /// own. Each sits well away from the status colors, so a dot never looks
+  /// like a button.
+  static const List<(String, Color)> accentPresetNames = _accentPresets;
+  static final List<Color> accentPresets = <Color>[
+    for (final (_, c) in _accentPresets) c,
   ];
 
   static PsColors of(BuildContext context) =>
@@ -238,10 +241,13 @@ class PsColors extends ThemeExtension<PsColors> {
     Color? surfaceHigh,
     Color? border,
     Color? borderStrong,
+    Color? borderHover,
     Color? textPrimary,
     Color? textSecondary,
     Color? textFaint,
     Color? accent,
+    Color? accentFill,
+    Color? accentHover,
     Color? accentMuted,
     Color? accentAlt,
     Color? onAccent,
@@ -250,7 +256,9 @@ class PsColors extends ThemeExtension<PsColors> {
     Color? unreachable,
     Color? danger,
     Color? dangerMuted,
+    Color? onDanger,
     Color? mono,
+    Color? surround,
   }) {
     return PsColors(
       canvas: canvas ?? this.canvas,
@@ -259,10 +267,13 @@ class PsColors extends ThemeExtension<PsColors> {
       surfaceHigh: surfaceHigh ?? this.surfaceHigh,
       border: border ?? this.border,
       borderStrong: borderStrong ?? this.borderStrong,
+      borderHover: borderHover ?? this.borderHover,
       textPrimary: textPrimary ?? this.textPrimary,
       textSecondary: textSecondary ?? this.textSecondary,
       textFaint: textFaint ?? this.textFaint,
       accent: accent ?? this.accent,
+      accentFill: accentFill ?? this.accentFill,
+      accentHover: accentHover ?? this.accentHover,
       accentMuted: accentMuted ?? this.accentMuted,
       accentAlt: accentAlt ?? this.accentAlt,
       onAccent: onAccent ?? this.onAccent,
@@ -271,7 +282,9 @@ class PsColors extends ThemeExtension<PsColors> {
       unreachable: unreachable ?? this.unreachable,
       danger: danger ?? this.danger,
       dangerMuted: dangerMuted ?? this.dangerMuted,
+      onDanger: onDanger ?? this.onDanger,
       mono: mono ?? this.mono,
+      surround: surround ?? this.surround,
     );
   }
 
@@ -286,10 +299,13 @@ class PsColors extends ThemeExtension<PsColors> {
       surfaceHigh: l(surfaceHigh, other.surfaceHigh),
       border: l(border, other.border),
       borderStrong: l(borderStrong, other.borderStrong),
+      borderHover: l(borderHover, other.borderHover),
       textPrimary: l(textPrimary, other.textPrimary),
       textSecondary: l(textSecondary, other.textSecondary),
       textFaint: l(textFaint, other.textFaint),
       accent: l(accent, other.accent),
+      accentFill: l(accentFill, other.accentFill),
+      accentHover: l(accentHover, other.accentHover),
       accentMuted: l(accentMuted, other.accentMuted),
       accentAlt: l(accentAlt, other.accentAlt),
       onAccent: l(onAccent, other.onAccent),
@@ -298,7 +314,9 @@ class PsColors extends ThemeExtension<PsColors> {
       unreachable: l(unreachable, other.unreachable),
       danger: l(danger, other.danger),
       dangerMuted: l(dangerMuted, other.dangerMuted),
+      onDanger: l(onDanger, other.onDanger),
       mono: l(mono, other.mono),
+      surround: l(surround, other.surround),
     );
   }
 }

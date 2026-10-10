@@ -130,12 +130,12 @@
   .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
   .check .hint { display: block; }
   .names { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
-  .names li { padding: 3px 10px; border-radius: var(--radius-sm); background: var(--raised); font-size: 13px; }
+  .names li { padding: 3px 10px; border-radius: var(--r-sm); background: var(--raised); font-size: 13px; }
   .names .more { background: transparent; color: var(--text-3); }
   .summary { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
-  .summary.bad { color: var(--asleep); }
+  .summary.bad { color: var(--danger); }
   .results { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; max-height: 320px; overflow: auto;
-    border: 1px solid var(--border); border-radius: var(--radius); }
+    border: 1px solid var(--border); border-radius: var(--r-md); }
   .results li { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1.6fr); gap: 10px; align-items: baseline;
     padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 14px; }
   .results li:last-child { border-bottom: 0; }
