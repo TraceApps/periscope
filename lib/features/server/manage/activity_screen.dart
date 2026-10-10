@@ -90,6 +90,8 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'setup',
     'server_renamed',
     'password_policy',
+    'pictures_on',
+    'pictures_off',
     'backup_made',
     'backup_schedule',
     'backup_deleted',

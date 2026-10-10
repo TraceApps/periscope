@@ -347,7 +347,8 @@
 {/if}
 
 {#if gateway}
-  <Hosts {user} onOpen={onOpenHost} bind:query {show} onTags={(t) => (hostTags = t)} />
+  <!-- In Use is only ever a computer with the agent: no saved hosts then. -->
+  {#if show !== 'in-use'}<Hosts {user} onOpen={onOpenHost} bind:query {show} onTags={(t) => (hostTags = t)} />{/if}
 {/if}
 
 {#if bulk}

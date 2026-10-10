@@ -120,9 +120,11 @@ void main() {
         scope: scope,
         device: device,
         then: (tester) async {
-          await tester.enterText(find.byType(TextField).first, 'finger');
+          // A setting every device has (App Lock's only show where it can
+          // lock, which this one can't).
+          await tester.enterText(find.byType(TextField).first, 'black');
           await tester.pump();
-          await tester.tap(find.text('Unlock with Fingerprint or Face').first);
+          await tester.tap(find.text('Pure Black').first);
         },
       );
     });

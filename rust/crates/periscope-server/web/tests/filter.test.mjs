@@ -5,7 +5,13 @@ import { showsHost } from '../src/lib/filter.js';
 
 test('Online shows only saved hosts that answer', () => {
   assert.equal(showsHost('online', 'online'), true);
-  for (const s of ['offline', 'asleep', 'unknown']) assert.equal(showsHost('online', s), false);
+  for (const s of ['offline', 'asleep']) assert.equal(showsHost('online', s), false);
+});
+
+test('a saved host still being checked shows until its answer comes', () => {
+  assert.equal(showsHost('online', 'unknown'), true);
+  assert.equal(showsHost('offline', 'unknown'), true);
+  assert.equal(showsHost('in-use', 'unknown'), false);
 });
 
 test('Offline shows saved hosts that do not answer, asleep or not', () => {

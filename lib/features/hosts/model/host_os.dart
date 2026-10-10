@@ -18,6 +18,16 @@ enum OsSource {
       values.where((v) => v.name == name).firstOrNull ?? OsSource.hint;
 }
 
+/// A system's name with its version, once: "Ubuntu 24.04.3 LTS" (whose
+/// name already says 24.04), "Debian GNU/Linux 12", "Arch Linux". As the web
+/// console's systemName (web/src/lib/os.js).
+String systemName(String? name, String? version) {
+  final n = name?.trim() ?? '';
+  final v = version?.trim() ?? '';
+  if (v.isEmpty || n.contains(v)) return n;
+  return <String>[if (n.isNotEmpty) n, v].join(' ');
+}
+
 /// What a host runs.
 @immutable
 class HostOs {

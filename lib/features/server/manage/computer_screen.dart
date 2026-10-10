@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../hosts/model/host_os.dart';
 import '../../../app/app_scope.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
@@ -508,10 +509,7 @@ class _ComputerScreenState extends State<ComputerScreen>
     final disks = (machine?['disks'] as List? ?? const <Object?>[]);
     final addresses = (machine?['addresses'] as List? ?? const <Object?>[]);
     final boot = (machine?['boot'] as num?)?.toInt();
-    final system = <String>[
-      ?aboutText('name'),
-      ?aboutText('version'),
-    ].join(' ');
+    final system = systemName(aboutText('name'), aboutText('version'));
     final history = (d['history'] as List? ?? const <Object?>[]);
     // Woken by a MAC it reported, so whoever may wake it picks how.
     final wakeable = addresses.any(

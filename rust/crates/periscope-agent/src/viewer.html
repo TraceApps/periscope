@@ -2796,8 +2796,8 @@ function wireFiles() {
 async function sessionInfo(pc) {
   const rows = [['Computer', COMPUTER]];
   // The name with its version once ("Ubuntu 24.04.3 LTS" already says it).
-  const system = about.version && !(about.name || '').includes(about.version)
-    ? [about.name, about.version].filter(Boolean).join(' ') : (about.name || '');
+  const osName = (about.name || '').trim(), osVersion = (about.version || '').trim();
+  const system = osVersion && !osName.includes(osVersion) ? [osName, osVersion].filter(Boolean).join(' ') : osName;
   if (system) rows.push(['System', system]);
   if (about.desktop) rows.push(['Desktop', [about.desktop, about.session].filter(Boolean).join(', ')]);
   if (about.gpu) rows.push(['Graphics', about.gpu]);

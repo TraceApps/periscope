@@ -152,10 +152,12 @@ export const has = (query, token) => parts(query.toLowerCase()).includes(token.t
 
 /** Whether a saved host in [status] (online, asleep, offline, unknown) shows
  *  under the page's Show choice: Online is what answers, Offline is what
- *  doesn't (asleep or not), In Use is only ever an agent's. */
+ *  doesn't (asleep or not), In Use is only ever an agent's. One still being
+ *  checked shows under both until its answer comes, rather than vanishing. */
 export function showsHost(show, status) {
-  if (show === 'online') return status === 'online';
   if (show === 'in-use') return false;
+  if (status === 'unknown') return true;
+  if (show === 'online') return status === 'online';
   if (show === 'offline') return status === 'offline' || status === 'asleep';
   return true;
 }

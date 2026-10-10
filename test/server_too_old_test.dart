@@ -30,6 +30,9 @@ void main() {
         case '/api/devices/9':
           return http.Response('{"error":"That computer isn\'t here any more."}', 404, headers: json);
       }
+      if (r.url.path == '/api/through-a-proxy') {
+        return http.Response('<html><body>404 Not Found</body></html>', 404);
+      }
       // What the server's web interface answers for any other /api path.
       return http.Response('Not found', 404);
     });
@@ -42,6 +45,10 @@ void main() {
     await expectLater(
       server.api('GET', '/backups'),
       throwsA(isA<ServerException>().having((e) => e.message, 'message', tr.serverTooOld)),
+    );
+    await expectLater(
+      server.api('GET', '/through-a-proxy'),
+      throwsA(isA<ServerException>().having((e) => e.message, 'message', tr.serverAnswered(404))),
     );
     await expectLater(
       server.api('GET', '/devices/9'),

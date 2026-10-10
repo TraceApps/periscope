@@ -84,18 +84,20 @@
   const pickRole = (p, select) => {
     if (select.value === 'admin' && p.role !== 'admin') {
       select.value = p.role;
-      promoting = p;
+      promoting = { ...p, select };
     } else {
-      setRole(p, select.value);
+      setRole(p, select.value, select);
     }
   };
 
-  const setRole = (p, role) => act(async () => {
+  const setRole = (p, role, select) => act(async () => {
     try {
       await api('PATCH', `/people/${p.id}`, { role });
     } finally {
-      // Refused (the last admin, say): the menu shows what it still is.
+      // Refused (the last admin, say): the menu shows what it still is
+      // (the same role again doesn't redraw it by itself).
       await load();
+      if (select) select.value = people?.find((x) => x.id === p.id)?.role ?? select.value;
     }
   });
 
@@ -255,7 +257,7 @@
     {/snippet}
     {#snippet footer(close)}
       <button class="button text" type="button" onclick={close}>Cancel</button>
-      <button class="button primary" type="button" disabled={busy} onclick={() => { setRole(promoting, 'admin'); close(); }}>Make Admin</button>
+      <button class="button primary" type="button" disabled={busy} onclick={() => { setRole(promoting, 'admin', promoting.select); close(); }}>Make Admin</button>
     {/snippet}
   </Modal>
 {/if}

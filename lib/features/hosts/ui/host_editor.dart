@@ -1234,7 +1234,7 @@ class _ProtocolCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
-    final radius = BorderRadius.circular(Tk.radiusLg);
+    final radius = BorderRadius.circular(Tk.radius);
     return Semantics(
       selected: selected,
       button: true,
@@ -1245,7 +1245,7 @@ class _ProtocolCard extends StatelessWidget {
           borderRadius: radius,
           onTap: onTap,
           child: AnimatedContainer(
-            duration: Tk.fast,
+            duration: Tk.quick,
             padding: const EdgeInsets.all(Tk.s3),
             decoration: BoxDecoration(
               borderRadius: radius,
@@ -1266,7 +1266,7 @@ class _ProtocolCard extends StatelessWidget {
                     ),
                     const Spacer(),
                     AnimatedOpacity(
-                      duration: Tk.fast,
+                      duration: Tk.quick,
                       opacity: selected ? 1 : 0,
                       child: Icon(
                         Icons.check_circle_rounded,
@@ -1610,7 +1610,6 @@ class _KeyPicker extends StatelessWidget {
   }
 }
 
-/// Picks an SSH host to tunnel through, or none.
 /// The hint under Connect Through, for the choice made: none to pick yet,
 /// Direct, or through an SSH host.
 @visibleForTesting
@@ -1623,6 +1622,7 @@ String throughHelp(
   return through == null ? l.editorDirectHelp : l.editorThroughHelp;
 }
 
+/// Picks an SSH host to tunnel through, or none.
 class _JumpPicker extends StatelessWidget {
   const _JumpPicker({
     required this.value,
