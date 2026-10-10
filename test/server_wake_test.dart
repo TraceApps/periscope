@@ -79,13 +79,13 @@ class _Fake {
             'addresses': [
               {
                 'network': 'eno1',
-                'address': '192.168.1.5',
+                'address': '192.0.2.5',
                 'kind': 'wired',
                 'mac': 'aa:bb:cc:dd:ee:ff',
               },
             ],
           },
-          'address': '10.0.0.2',
+          'address': '192.0.2.2',
           'notes': '',
           'diagnostics_until': null,
           'shared_names': <String>[],
@@ -238,13 +238,13 @@ void main() {
     await tester.runAsync(() async {
       await hosts.add(
         label: 'Router',
-        address: '192.168.1.1',
+        address: '192.0.2.1',
         protocol: Protocol.ssh,
         username: 'admin',
       );
       await hosts.add(
         label: 'Desk',
-        address: '192.168.1.9',
+        address: '192.0.2.9',
         protocol: Protocol.rdp,
       );
     });

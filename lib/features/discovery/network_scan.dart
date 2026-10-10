@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -85,6 +86,13 @@ bool isPrivateIPv4(String address) {
 /// finds everything that does not advertise, which includes every Windows
 /// machine.
 class NetworkScanner {
+  /// Tests: never knock on the real network (screenshots of Find Hosts
+  /// scanned the developer's LAN, and some remote desktop servers keep a
+  /// session open for every knock). Sweeping the local network and mDNS do
+  /// nothing while it's on; a sweep of given addresses still runs.
+  @visibleForTesting
+  static bool offline = false;
+
   NetworkScanner({
     this.ports = defaultPorts,
     this.timeout = const Duration(milliseconds: 500),
@@ -154,6 +162,7 @@ class NetworkScanner {
 
   /// Sweeps every local /24.
   Future<void> sweepLocal({VoidCallback? onChange}) async {
+    if (offline) return;
     final prefixes = await localPrefixes();
     await sweep(<String>[
       for (final p in prefixes)
@@ -169,6 +178,7 @@ class NetworkScanner {
 
   /// Asks the network over mDNS for advertised services and workstations.
   Future<void> browse({VoidCallback? onChange}) async {
+    if (offline) return;
     final client = MDnsClient(
       rawDatagramSocketFactory:
           (

@@ -14,6 +14,7 @@ import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/core/theme/theme.dart';
 import 'package:periscope/l10n/l10n.dart';
 import 'package:periscope/features/hosts/data/host_store.dart';
+import 'package:periscope/features/discovery/network_scan.dart';
 import 'package:periscope/features/hosts/data/reachability_probe.dart';
 import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/keys/key_store.dart';
@@ -28,6 +29,8 @@ import 'package:periscope/features/wake/wake_service.dart';
 /// Output lands in test_visual/shots/ (not committed).
 
 Future<void> loadFonts() async {
+  // Never the real network: every visual test calls this first.
+  NetworkScanner.offline = true;
   Future<void> family(String name, List<String> files) async {
     final loader = FontLoader(name);
     for (final f in files) {
@@ -87,7 +90,7 @@ Future<AppScope Function(Widget)> seededScope({
   if (!empty) {
     await hosts.add(
       label: 'Office Desktop',
-      address: '198.51.100.159',
+      address: '192.0.2.10',
       protocol: Protocol.rdp,
       port: 33892,
       macAddress: '00:00:5e:00:53:14',
@@ -111,13 +114,13 @@ Future<AppScope Function(Widget)> seededScope({
     );
     await hosts.add(
       label: 'Work Laptop',
-      address: '100.101.12.7',
+      address: '198.51.100.7',
       protocol: Protocol.rdp,
       tags: const <String>['tailscale', 'work'],
     );
     await hosts.add(
       label: 'Raspberry Pi',
-      address: 'pi.local',
+      address: '203.0.113.20',
       protocol: Protocol.vnc,
       tags: const <String>['lab'],
     );

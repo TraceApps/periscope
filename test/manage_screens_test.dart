@@ -153,13 +153,13 @@ class _Fake {
             'addresses': [
               {
                 'network': 'eno1',
-                'address': '192.168.1.5',
+                'address': '192.0.2.5',
                 'kind': 'wired',
                 'mac': 'aa:bb:cc:dd:ee:ff',
               },
             ],
           },
-          'address': '10.0.0.2',
+          'address': '192.0.2.2',
           'notes': 'Under the desk',
           'diagnostics_until': diagnosticsKeep ? 32503680000 : null,
           'diagnostics_keep': diagnosticsKeep,
@@ -405,7 +405,7 @@ class _Fake {
               'device_id': 1,
               'device': 'Desk',
               'detail': {'keep': true},
-              'ip': '10.0.0.9',
+              'ip': '198.51.100.9',
             },
             {
               'id': 2,
@@ -415,7 +415,7 @@ class _Fake {
               'device_id': 2,
               'device': 'Laptop',
               'detail': {'relayed': 1, 'direct': false},
-              'ip': '10.0.0.9',
+              'ip': '198.51.100.9',
             },
             {
               'id': 1,
@@ -833,7 +833,7 @@ void main() {
       await scope.hosts.load();
       mine = await scope.hosts.add(
         label: 'Desk',
-        address: '10.0.0.2',
+        address: '192.0.2.2',
         protocol: Protocol.rdp,
       );
       await scope.server!.refresh();
@@ -860,7 +860,7 @@ void main() {
       await scope.hosts.load();
       await scope.hosts.add(
         label: 'Pi',
-        address: '10.0.0.7',
+        address: '192.0.2.7',
         protocol: Protocol.ssh,
       );
     });

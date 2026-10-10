@@ -47,7 +47,7 @@ void main() {
       await hosts.load();
       desk = await hosts.add(
         label: 'Web name',
-        address: '10.0.0.5',
+        address: '192.0.2.5',
         protocol: Protocol.rdp,
       );
       final server = PeriscopeServer(

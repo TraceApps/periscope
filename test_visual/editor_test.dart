@@ -65,7 +65,9 @@ void main() {
         find.byType(MaterialApp),
         matchesGoldenFile('shots/editor_${device.name}_effects.png'),
       );
-      await tester.pump(const Duration(seconds: 5));
+      // Its connection checks time out against a documentation address
+      // (nothing real is ever reached); let them.
+      await tester.pump(const Duration(seconds: 30));
     });
   }
 }

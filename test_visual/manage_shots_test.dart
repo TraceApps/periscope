@@ -136,13 +136,13 @@ class _Fake {
             'addresses': [
               {
                 'network': 'eno1',
-                'address': '192.168.1.5',
+                'address': '192.0.2.5',
                 'kind': 'wired',
                 'mac': 'aa:bb:cc:dd:ee:ff',
               },
             ],
           },
-          'address': '10.0.0.2',
+          'address': '192.0.2.2',
           'notes': 'Under the desk',
           'diagnostics_until': null,
           'shared_names': ['Vic'],
@@ -313,7 +313,7 @@ class _Fake {
               'device_id': 2,
               'device': 'Laptop',
               'detail': {'relayed': 1, 'direct': false},
-              'ip': '10.0.0.9',
+              'ip': '198.51.100.9',
             },
             {
               'id': 1,
@@ -446,7 +446,7 @@ void main() {
       await s.signInWithToken('http://srv', 't0k3n');
       if (addresses) {
         await s.setAddresses(
-          home: 'http://192.168.1.10:8080',
+          home: 'http://192.0.2.10:8080',
           remote: 'periscope.example.com',
         );
       }
