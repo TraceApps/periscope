@@ -4,12 +4,14 @@
      first time. -->
 <script>
   import { api } from '../lib/api.js';
+  import { t } from '../lib/i18n.js';
   import PasswordInput from '../lib/PasswordInput.svelte';
   import { scancode, keysym } from '../lib/keys.js';
   import Icon from '../lib/Icon.svelte';
   import Modal from '../lib/Modal.svelte';
   import DisplayOptions from '../lib/DisplayOptions.svelte';
   import WakeFlow from '../lib/WakeFlow.svelte';
+  import SessionState from '../lib/SessionState.svelte';
   import { DesktopView } from '../lib/desktop-view.js';
   import { TouchInterpreter } from '../lib/touch.js';
   import { capture as captureKeyboard } from '../lib/soft-keyboard.js';
@@ -42,6 +44,8 @@
   let recording = $state(false);
   let recElapsed = $state('0:00');
   let error = $state('');
+  // Connected, and signing in: the connecting line says so.
+  let signingIn = $state(false);
   let ask = $state(null);
   let size = $state({ width: 0, height: 0 });
   let clipboardText = $state('');
@@ -265,8 +269,21 @@
   }
 
   const send = (m) => socket?.readyState === 1 && socket.send(JSON.stringify(m));
+  const endpoint = $derived(host ? `${host.protocol.toUpperCase()} · ${host.username ? `${host.username}@` : ''}${host.address}${host.port !== (host.protocol === 'rdp' ? 3389 : 5900) ? `:${host.port}` : ''}` : '');
+
+  // Again, with what was typed (kept in this tab only, as for a dropped
+  // connection), or the form when nothing was.
+  function again() {
+    close();
+    error = '';
+    if (!creds) { stage = 'form'; return; }
+    ({ username, password, domain, auth, gatewayPassword, useDrive } = creds);
+    options = { ...creds.options };
+    connect(null);
+  }
 
   function connect(trust, retry = false) {
+    signingIn = false;
     error = '';
     ask = null;
     leaving = false;
@@ -293,6 +310,7 @@
     socket.binaryType = 'arraybuffer';
     queue = Promise.resolve();
     socket.onopen = () => {
+      signingIn = true;
       const box = viewerEl?.getBoundingClientRect();
       socket.send(JSON.stringify({
         username: c.username, password: c.password, domain: c.domain, auth: c.auth, options: c.options, gateway_password: c.gatewayPassword,
@@ -328,7 +346,7 @@
         else if (m.type === 'drive') { drive = m.token; loadFiles(); }
         else if (m.type === 'mic') { if (m.rate > 0) micStart(m.rate); else micStop(false); }
         else if (m.type === 'hostkey') { ask = m; stage = 'form'; }
-        else if (m.type === 'error') { micStop(true); error = m.error; reconnecting = false; creds = null; stage = stage === 'screen' ? 'ended' : 'form'; }
+        else if (m.type === 'error') { micStop(true); error = m.error; reconnecting = false; stage = stage === 'screen' ? 'ended' : 'failed'; }
         else if (m.type === 'closed') { micStop(true); stage = 'ended'; }
       } else {
         const data = e.data;
@@ -340,7 +358,7 @@
     socket.onclose = () => {
       if (mine !== socket || leaving) return;
       if (stage === 'screen') reconnect();
-      else if (stage === 'connecting') { stage = 'form'; error ||= 'The connection closed.'; }
+      else if (stage === 'connecting') { stage = 'failed'; error ||= 'The connection closed.'; }
     };
   }
 
@@ -1076,11 +1094,11 @@
   }
 </script>
 
-{#if stage !== 'screen' && stage !== 'connecting'}
+{#if stage === 'form'}
   <header class="head">
     <button class="link" type="button" onclick={() => { close(); onBack(); }}>&larr; Computers</button>
     <h1>{host?.label ?? 'Remote Desktop'}</h1>
-    {#if host}<span class="muted">{host.protocol.toUpperCase()} · {host.username ? `${host.username}@` : ''}{host.address}{host.port !== (host.protocol === 'rdp' ? 3389 : 5900) ? `:${host.port}` : ''}</span>{/if}
+    {#if host}<span class="muted">{endpoint}</span>{/if}
   </header>
 {/if}
 
@@ -1120,9 +1138,13 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <div class="row"><button class="button primary">Connect</button>{#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="bolt" size={16} />Wake and Connect</button>{/if}</div>
   </form>
-{:else if stage === 'ended'}
-  <p>The session ended.{error ? ` ${error}` : ''}</p>
-  <div class="row"><button class="button primary" type="button" onclick={() => { close(); error = ''; stage = 'form'; }}>Reconnect</button>{#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => { close(); stage = 'form'; waking = true; }}><Icon name="bolt" size={16} />Wake and Connect</button>{/if}</div>
+{/if}
+
+{#if host && (stage === 'ended' || stage === 'failed')}
+  <SessionState kind={stage} name={host.label} detail={error || (stage === 'ended' ? 'The session ended.' : '')}
+    onBack={() => { close(); onBack(); }} backLabel={t('sessionBackToComputers')} onRetry={again}
+    onWake={host.mine && host.options?.mac ? () => { close(); stage = 'form'; waking = true; } : null}
+    onEdit={() => { close(); stage = 'form'; }} editLabel={t('sessionChangeSignIn')} />
 {/if}
 
 <div class="viewer" class:on={stage === 'screen' || stage === 'connecting'} bind:this={viewerEl} role="presentation"
@@ -1165,11 +1187,9 @@
     {/if}
   </div>
   {#if stage === 'connecting'}
-    <div class="connecting" role="status">
-      <span class="spinner" aria-hidden="true"></span>
-      <span>Connecting to {host?.label ?? 'the computer'}…</span>
-      <button class="button small text" type="button" onclick={() => { close(); stage = 'form'; }}>Cancel</button>
-    </div>
+    <SessionState kind="connecting" name={host?.label ?? ''} {endpoint}
+      status={signingIn ? t('sessionStageSigningIn') : t('sessionStageConnecting')}
+      onCancel={() => { close(); stage = 'form'; }} />
   {/if}
   {#if stage === 'screen'}
     <button class="tab" type="button" aria-label={barOpen ? 'Hide the toolbar' : 'Show the toolbar'} aria-expanded={barOpen}
@@ -1389,7 +1409,6 @@
   .loupe canvas { display: block; width: 100%; height: 100%; }
   canvas.hidden { display: none; }
   canvas.view-only { cursor: not-allowed !important; }
-  .connecting { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
   .rec { position: absolute; top: 18px; left: 14px; z-index: 2; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); color: var(--danger); font: 600 13px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   .reconnecting { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: var(--r-md);
     background: color-mix(in srgb, var(--raised) 96%, transparent); border: 1px solid var(--border-strong); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); font-size: 14px; }

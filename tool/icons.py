@@ -75,6 +75,7 @@ VIEWER_NAMES = [
     'file_upload_rounded', 'close', 'signal_cellular_alt', 'signal_cellular_alt_2_bar', 'signal_cellular_alt_1_bar',
     'movie_outlined', 'videocam_outlined', 'stop_outlined', 'keyboard_command_key', 'chat_bubble_outline_rounded',
     'insights_rounded', 'check_rounded', 'center_focus_strong_outlined', 'zoom_in_map_outlined', 'speed_outlined',
+    'link_off_rounded', 'bolt_rounded', 'restart_alt_rounded',
 ]
 
 # Where phosphor_flutter's camelCase name isn't the file's name, kebab-cased.

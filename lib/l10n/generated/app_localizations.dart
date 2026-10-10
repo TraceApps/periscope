@@ -1408,24 +1408,6 @@ abstract class AppLocalizations {
   /// **'Disconnected'**
   String get sessionStageEnded;
 
-  /// No description provided for @sessionStepConnect.
-  ///
-  /// In en, this message translates to:
-  /// **'Connect'**
-  String get sessionStepConnect;
-
-  /// No description provided for @sessionStepSignIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign In'**
-  String get sessionStepSignIn;
-
-  /// No description provided for @sessionStepPicture.
-  ///
-  /// In en, this message translates to:
-  /// **'Picture'**
-  String get sessionStepPicture;
-
   /// No description provided for @sessionEditHost.
   ///
   /// In en, this message translates to:
@@ -1443,6 +1425,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reconnect Now'**
   String get sessionReconnectNow;
+
+  /// No description provided for @sessionBackToComputers.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Computers'**
+  String get sessionBackToComputers;
+
+  /// No description provided for @sessionChangeSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Sign-In'**
+  String get sessionChangeSignIn;
 
   /// No description provided for @sessionClosedByServer.
   ///

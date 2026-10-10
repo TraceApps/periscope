@@ -13,7 +13,8 @@
   import Icon from '../lib/Icon.svelte';
   import Modal from '../lib/Modal.svelte';
   import FileBrowser from '../lib/FileBrowser.svelte';
-  import Spinner from '../lib/Spinner.svelte';
+  import SessionState from '../lib/SessionState.svelte';
+  import { t } from '../lib/i18n.js';
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { toast } from '../lib/toast.svelte.js';
   import { THEMES, DEFAULT_THEME } from '../lib/terminal-themes.js';
@@ -46,6 +47,7 @@
   let key = $state('');
   let passphrase = $state('');
   let error = $state('');
+  const endpoint = $derived(host ? `${host.username ? `${host.username}@` : ''}${host.address}${host.port !== 22 ? `:${host.port}` : ''}` : '');
   // What the host asks during sign-in (keyboard-interactive: a verification
   // code, say), and the answers typed.
   let prompts = $state(null);
@@ -193,7 +195,9 @@
           if (reconnecting && m.network) return;
           error = m.error;
           reconnecting = false;
-          stage = stage === 'terminal' ? 'ended' : 'form';
+          // Not reached: the page that says so. Refused: the sign-in, to
+          // change what was typed.
+          stage = stage === 'terminal' ? 'ended' : m.network ? 'failed' : 'form';
         } else if (m.type === 'closed') {
           exited = m.clean !== false;
           if (exited) stage = 'ended';
@@ -206,7 +210,7 @@
       if (mine !== socket) return;
       if (stage === 'terminal' && !exited) reconnect();
       else if (stage === 'terminal') stage = 'ended';
-      else if (stage === 'connecting' || stage === 'prompts') { prompts = null; stage = 'form'; error ||= 'The connection closed.'; }
+      else if (stage === 'connecting' || stage === 'prompts') { prompts = null; stage = 'failed'; error ||= 'The connection closed.'; }
     };
   }
 
@@ -417,8 +421,8 @@
   }
 </script>
 
-{#if host && stage !== 'terminal'}
-  <p class="where muted">{host.username ? `${host.username}@` : ''}{host.address}{host.port !== 22 ? `:${host.port}` : ''}</p>
+{#if host && stage === 'form'}
+  <p class="where muted">{endpoint}</p>
 {/if}
 {#if stage === 'form' && host}
   <SshSignIn bind:username bind:method bind:password bind:key bind:passphrase {ask} {error} idPrefix="t-{id}"
@@ -431,11 +435,13 @@
 {:else if stage === 'prompts' && prompts}
   <!-- The host's own questions (keyboard-interactive), as the app's sign-in dialog. -->
   <SshPrompts {prompts} bind:answers title={`Sign In to ${host?.label ?? 'the Host'}`} idPrefix="t-q-{id}" onAnswer={answer} onCancel={cancelPrompts} />
-{:else if stage === 'connecting'}
-  <Spinner label="Connecting…" />
-{:else if stage === 'ended'}
-  <p class:error={!!error} role={error ? 'alert' : undefined}>{error || 'The session ended.'}</p>
-  <div class="row"><button class="button primary" type="button" onclick={again}>Reconnect</button></div>
+{:else if stage === 'connecting' && host}
+  <SessionState inline kind="connecting" name={host.label} {endpoint} status={t('sessionStageConnecting')} onCancel={cancelPrompts} />
+{:else if (stage === 'ended' || stage === 'failed') && host}
+  <SessionState inline kind={stage} name={host.label} detail={error || (stage === 'ended' ? 'The session ended.' : '')}
+    onRetry={stage === 'failed' ? () => connect(null) : again}
+    onWake={host.mine && host.options?.mac ? () => { stage = 'form'; waking = true; } : null}
+    onEdit={() => { close(); stage = 'form'; }} editLabel={t('sessionChangeSignIn')} />
 {:else if error}
   <p class="error" role="alert">{error}</p>
 {/if}

@@ -771,15 +771,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionStageEnded => 'Disconnected';
 
   @override
-  String get sessionStepConnect => 'Connect';
-
-  @override
-  String get sessionStepSignIn => 'Sign In';
-
-  @override
-  String get sessionStepPicture => 'Picture';
-
-  @override
   String get sessionEditHost => 'Edit Host';
 
   @override
@@ -787,6 +778,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionReconnectNow => 'Reconnect Now';
+
+  @override
+  String get sessionBackToComputers => 'Back to Computers';
+
+  @override
+  String get sessionChangeSignIn => 'Change Sign-In';
 
   @override
   String get sessionClosedByServer => 'The connection was closed.';

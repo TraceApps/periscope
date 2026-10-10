@@ -131,5 +131,18 @@
   "computerEndHelpAskBody",
   "computerStatusSeen",
   "shareNobodyInvite",
-  "hostsGroupShare"
+  "hostsGroupShare",
+  "sessionStageConnecting",
+  "sessionStageSigningIn",
+  "sessionSlowHint",
+  "sessionCouldNotConnectTitle",
+  "sessionEndedTitle",
+  "sessionReconnect",
+  "commonTryAgain",
+  "hostsWakeAndConnect",
+  "sessionDetails",
+  "sessionHideDetails",
+  "commonClose",
+  "sessionBackToComputers",
+  "sessionChangeSignIn"
 ]

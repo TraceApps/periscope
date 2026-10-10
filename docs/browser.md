@@ -14,6 +14,13 @@ to install.
   The computer asks how you'd like in, as it does for the app (pairing, a
   password, a one-time code, or someone allowing it).
 
+While it connects, the page shows the computer's last picture (where the
+server keeps them) and how far it's got, with **Cancel**. If it can't
+connect, or the session ends, it says why, with **Back to Computers**,
+**Try Again** or **Reconnect**, and **Wake and Connect** when the computer is
+asleep and yours to wake. The app and the web console's remote desktop and
+terminal show the same.
+
 It's tested in Chrome and Vivaldi; other Chromium-based browsers (Edge,
 Brave) are the same underneath, and get the most (clipboard pictures,
 saving straight into a folder). Firefox and Safari should work, with fewer

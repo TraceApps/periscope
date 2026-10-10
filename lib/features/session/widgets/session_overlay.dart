@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -148,16 +149,6 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
     SessionStage.reconnecting => l.sessionStageReconnecting,
     SessionStage.live => '',
     SessionStage.ended => l.sessionStageEnded,
-  };
-
-  /// 0 to 3: how many of Connect, Sign In, Picture are done.
-  int get _step => switch (widget.stage) {
-    SessionStage.tunnel ||
-    SessionStage.connecting ||
-    SessionStage.reconnecting => 0,
-    SessionStage.verifying || SessionStage.signingIn => 1,
-    SessionStage.firstPicture => 2,
-    SessionStage.live || SessionStage.ended => 3,
   };
 
   @override
@@ -319,17 +310,18 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
     TextTheme t,
     AppLocalizations l,
   ) {
-    final steps = <String>[
-      l.sessionStepConnect,
-      l.sessionStepSignIn,
-      l.sessionStepPicture,
-    ];
+    final backdrop = widget.backdrop;
     return Column(
       key: const ValueKey<String>('connecting'),
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        if (widget.os case final os?)
-          // The machine's own logo, with the same sonar going out from it.
+        // The computer as it was last seen, sharper than the backdrop, with
+        // what it runs as a badge on its corner; Periscope's mark, sonar
+        // going out from it, when there's no picture yet. The web console
+        // and the browser viewer show the same.
+        if (backdrop != null)
+          _Lens(picture: backdrop, os: widget.os, pulse: _pulse)
+        else if (widget.os case final os?)
           AnimatedBuilder(
             animation: _pulse,
             builder: (context, child) => CustomPaint(
@@ -359,26 +351,31 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
           widget.endpoint,
           style: monoStyle(context, size: 12.5, color: c.textFaint),
         ),
-        const SizedBox(height: Tk.s5),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            for (var i = 0; i < steps.length; i++) ...<Widget>[
-              if (i > 0)
-                // Level with the circles' middles.
-                Container(
-                  width: 28,
-                  height: 2,
-                  margin: const EdgeInsets.fromLTRB(6, 10, 6, 0),
-                  color: i <= _step ? c.accent : c.border,
-                ),
-              _Step(label: steps[i], done: i < _step, current: i == _step),
-            ],
-          ],
-        ),
         const SizedBox(height: Tk.s4),
-        Text(_stageLabel(l), style: t.bodyMedium, textAlign: TextAlign.center),
+        // Where it's got to, in one line, rather than a row of steps.
+        Semantics(
+          liveRegion: true,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              SizedBox.square(
+                dimension: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: c.accentFill,
+                ),
+              ),
+              const SizedBox(width: Tk.s2),
+              Flexible(
+                child: Text(
+                  _stageLabel(l),
+                  style: t.bodyMedium,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
+        ),
         if (_slow && widget.stage != SessionStage.verifying)
           Padding(
             padding: const EdgeInsets.only(top: Tk.s3),
@@ -452,49 +449,66 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
             ),
         ],
         const SizedBox(height: Tk.s5),
-        // What to do next leads; editing the host or leaving sit quietly
-        // below.
-        Wrap(
-          spacing: Tk.s2,
-          runSpacing: Tk.s2,
-          alignment: WrapAlignment.center,
-          children: <Widget>[
-            if (widget.onWakeAndConnect case final wake?) ...<Widget>[
-              FilledButton.icon(
-                onPressed: wake,
-                icon: const Icon(PsIcons.lightning, size: 18),
-                label: Text(l.hostsWakeAndConnect),
-              ),
-              OutlinedButton.icon(
-                onPressed: widget.onReconnect,
-                icon: const Icon(PsIcons.arrowCounterClockwise, size: 18),
-                label: Text(
-                  widget.neverConnected ? l.commonTryAgain : l.sessionReconnect,
-                ),
-              ),
-            ] else
-              FilledButton.icon(
-                onPressed: widget.onReconnect,
-                icon: const Icon(PsIcons.arrowCounterClockwise, size: 18),
-                label: Text(
-                  widget.neverConnected ? l.commonTryAgain : l.sessionReconnect,
-                ),
-              ),
-          ],
+        // Leaving on the left, what to do next on the right, the likeliest
+        // last (Wake and Connect when it's asleep); on a phone, stacked
+        // with that on top. The web console and the browser viewer have
+        // the same order.
+        LayoutBuilder(
+          builder: (context, box) {
+            final again = widget.neverConnected
+                ? l.commonTryAgain
+                : l.sessionReconnect;
+            final wake = widget.onWakeAndConnect;
+            final close = TextButton(
+              onPressed: widget.onClose,
+              child: Text(l.commonClose),
+            );
+            final retry = wake != null
+                ? OutlinedButton.icon(
+                    onPressed: widget.onReconnect,
+                    icon: const Icon(PsIcons.arrowCounterClockwise, size: 18),
+                    label: Text(again),
+                  )
+                : FilledButton.icon(
+                    onPressed: widget.onReconnect,
+                    icon: const Icon(PsIcons.arrowCounterClockwise, size: 18),
+                    label: Text(again),
+                  );
+            final primary = wake == null
+                ? null
+                : FilledButton.icon(
+                    onPressed: wake,
+                    icon: const Icon(PsIcons.lightning, size: 18),
+                    label: Text(l.hostsWakeAndConnect),
+                  );
+            if (box.maxWidth < 400) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  ?primary,
+                  if (primary != null) const SizedBox(height: Tk.s2),
+                  retry,
+                  const SizedBox(height: Tk.s1),
+                  close,
+                ],
+              );
+            }
+            return Wrap(
+              spacing: Tk.s2,
+              runSpacing: Tk.s2,
+              alignment: WrapAlignment.center,
+              children: <Widget>[close, retry, ?primary],
+            );
+          },
         ),
-        const SizedBox(height: Tk.s2),
-        Wrap(
-          alignment: WrapAlignment.center,
-          children: <Widget>[
-            if (widget.onEdit != null)
-              TextButton.icon(
-                onPressed: widget.onEdit,
-                icon: const Icon(PsIcons.pencilSimple, size: 18),
-                label: Text(l.sessionEditHost),
-              ),
-            TextButton(onPressed: widget.onClose, child: Text(l.commonClose)),
-          ],
-        ),
+        if (widget.onEdit != null) ...<Widget>[
+          const SizedBox(height: Tk.s2),
+          TextButton.icon(
+            onPressed: widget.onEdit,
+            icon: const Icon(PsIcons.pencilSimple, size: 18),
+            label: Text(l.sessionEditHost),
+          ),
+        ],
       ],
     );
   }
@@ -522,45 +536,6 @@ class _OffTheCrease extends StatelessWidget {
           child: Center(child: child),
         );
       },
-    );
-  }
-}
-
-class _Step extends StatelessWidget {
-  const _Step({required this.label, required this.done, required this.current});
-
-  final String label;
-  final bool done;
-  final bool current;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = PsColors.of(context);
-    final color = done || current ? c.accent : c.textFaint;
-    return Column(
-      children: <Widget>[
-        AnimatedContainer(
-          duration: Tk.move,
-          width: 22,
-          height: 22,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: done ? c.accentFill : Colors.transparent,
-            border: Border.all(color: color, width: 2),
-          ),
-          child: done
-              ? Icon(PsIcons.check, size: 13, color: c.onAccent)
-              : null,
-        ),
-        const SizedBox(height: 6),
-        Text(
-          label,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: current ? c.textPrimary : c.textFaint,
-            letterSpacing: 0.2,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -624,6 +599,106 @@ class SessionToolbar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The last picture as the hero while connecting: rounded, sharp, a thin
+/// ring of light going round it while it waits, and what the computer runs
+/// as a badge on its corner.
+class _Lens extends StatelessWidget {
+  const _Lens({required this.picture, required this.pulse, this.os});
+
+  final Uint8List picture;
+  final HostOs? os;
+  final Animation<double> pulse;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final width = (MediaQuery.sizeOf(context).width - 2 * Tk.s5).clamp(
+      160.0,
+      280.0,
+    );
+    return SizedBox(
+      width: width,
+      height: width * 10 / 16,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: pulse,
+              builder: (context, child) => CustomPaint(
+                foregroundPainter: _Sweep(pulse.value, c.accent),
+                child: child,
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(Tk.radiusLg),
+                child: Image.memory(
+                  picture,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                ),
+              ),
+            ),
+          ),
+          if (os case final os?)
+            Positioned(
+              right: -10,
+              bottom: -10,
+              child: OsBadge(os: os, size: 36),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A short arc of light running round a rounded rectangle.
+class _Sweep extends CustomPainter {
+  const _Sweep(this.t, this.color);
+
+  final double t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(Tk.radiusLg),
+    );
+    canvas.drawRRect(
+      rect,
+      Paint()
+        ..color = color.withValues(alpha: 0.25)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+    final metric = (Path()..addRRect(rect)).computeMetrics().first;
+    final length = metric.length * 0.18;
+    final start = t * metric.length;
+    final arc = Path()
+      ..addPath(
+        metric.extractPath(start, (start + length).clamp(0, metric.length)),
+        Offset.zero,
+      );
+    if (start + length > metric.length) {
+      arc.addPath(
+        metric.extractPath(0, start + length - metric.length),
+        Offset.zero,
+      );
+    }
+    canvas.drawPath(
+      arc,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Sweep old) => old.t != t || old.color != color;
 }
 
 /// Rings going out from the middle, one after another, fading as they go.
