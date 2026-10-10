@@ -19,6 +19,7 @@ import 'package:periscope/features/hosts/data/reachability_probe.dart';
 import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/keys/key_store.dart';
 import 'package:periscope/features/previews/preview_store.dart';
+import 'package:periscope/features/server/periscope_server.dart';
 import 'package:periscope/features/sessions/session_manager.dart';
 import 'package:periscope/features/tunnels/tunnel_manager.dart';
 import 'package:periscope/features/vault/vault.dart';
@@ -175,6 +176,8 @@ Future<AppScope Function(Widget)> seededScope({
   final vault = Vault();
   final keys = KeyStore(vault: vault, directoryOverride: dir);
   await keys.load();
+  // Signed out, as on a first launch: the app always has one.
+  final server = PeriscopeServer(settings: settings, vault: vault);
   return (Widget child) => AppScope(
     hosts: hosts,
     settings: settings,
@@ -191,6 +194,7 @@ Future<AppScope Function(Widget)> seededScope({
     tunnels: TunnelManager(),
     sessions: SessionManager(),
     previews: previews,
+    server: server,
     child: child,
   );
 }

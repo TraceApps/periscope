@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../server/server_settings.dart' show showServerSignIn;
 import '../../server/help_someone.dart';
 import '../../server/manage/computer_bulk.dart';
 import '../../server/manage/computer_screen.dart';
@@ -841,6 +842,32 @@ class _HostsScreenState extends State<HostsScreen> {
 
   /// Add: a computer (installing Periscope), a host (RDP, VNC or SSH),
   /// hosts from elsewhere, or what's on this network, as the web console's.
+  /// Chose to use the app without a server, for now: the welcome steps aside
+  /// for Add's choices.
+  bool _noServer = false;
+
+  /// The welcome's two ways to start: a Periscope Server (its address, or
+  /// the setup link from its log), or this device on its own.
+  List<_AddChoice> _welcomeChoices() {
+    final l = context.l10n;
+    final server = AppScope.of(context).server;
+    return <_AddChoice>[
+      if (server != null)
+        (
+          icon: PsIcons.hardDrives,
+          title: l.welcomeSignIn,
+          body: l.welcomeSignInBody,
+          go: () => unawaited(showServerSignIn(context, server)),
+        ),
+      (
+        icon: PsIcons.monitor,
+        title: l.welcomeWithout,
+        body: l.welcomeWithoutBody,
+        go: () => setState(() => _noServer = true),
+      ),
+    ];
+  }
+
   /// What Add offers, in its sheet and laid out in the empty list alike (the
   /// web console's choices).
   List<_AddChoice> _addChoices() {
@@ -1435,10 +1462,18 @@ class _HostsScreenState extends State<HostsScreen> {
                           if (nothing)
                             SliverFillRemaining(
                               hasScrollBody: false,
-                              child: _EmptyState(
-                                choices: _addChoices(),
-                                onQuick: () => showQuickConnect(context),
-                              ),
+                              // First launch, with no server: a welcome
+                              // with the two ways to start.
+                              child: !(server?.signedIn ?? false) && !_noServer
+                                  ? _EmptyState(
+                                      welcome: true,
+                                      choices: _welcomeChoices(),
+                                      onQuick: () {},
+                                    )
+                                  : _EmptyState(
+                                      choices: _addChoices(),
+                                      onQuick: () => showQuickConnect(context),
+                                    ),
                             )
                           else ...<Widget>[
                             SliverPadding(
@@ -2040,10 +2075,17 @@ typedef _AddChoice = ({
 /// button that opens them, as the web console's empty list has it. Quick
 /// Connect under them, for a machine to reach once without saving it.
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.choices, required this.onQuick});
+  const _EmptyState({
+    required this.choices,
+    required this.onQuick,
+    this.welcome = false,
+  });
 
   final List<_AddChoice> choices;
   final VoidCallback onQuick;
+
+  /// The first launch's welcome: its words, and no Quick Connect.
+  final bool welcome;
 
   @override
   Widget build(BuildContext context) {
@@ -2111,25 +2153,26 @@ class _EmptyState extends StatelessWidget {
               const Center(child: PeriscopeMark(size: 64)),
               const SizedBox(height: Tk.s4),
               Text(
-                l.hostsEmptyTitle,
+                welcome ? l.welcomeTitle : l.hostsEmptyTitle,
                 style: t.headlineSmall,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: Tk.s2),
               Text(
-                l.hostsEmptyBody,
+                welcome ? l.welcomeBody : l.hostsEmptyBody,
                 textAlign: TextAlign.center,
                 style: t.bodyMedium?.copyWith(color: c.textSecondary),
               ),
               const SizedBox(height: Tk.s5),
               for (final a in choices) choice(a),
-              Center(
-                child: TextButton.icon(
-                  onPressed: onQuick,
-                  icon: const Icon(PsIcons.navigationArrow, size: 18),
-                  label: Text(l.quickTitle),
+              if (!welcome)
+                Center(
+                  child: TextButton.icon(
+                    onPressed: onQuick,
+                    icon: const Icon(PsIcons.navigationArrow, size: 18),
+                    label: Text(l.quickTitle),
+                  ),
                 ),
-              ),
             ],
           ),
         ),

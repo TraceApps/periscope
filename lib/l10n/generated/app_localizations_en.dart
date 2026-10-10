@@ -72,6 +72,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Add the computers you connect to, and see at a glance which are on.';
 
   @override
+  String get welcomeTitle => 'Welcome to Periscope';
+
+  @override
+  String get welcomeBody =>
+      'Reach your computers from anywhere: through your own Periscope Server, or straight from this device.';
+
+  @override
+  String get welcomeSignIn => 'Sign In to Your Server';
+
+  @override
+  String get welcomeSignInBody =>
+      'Its address, or the setup link from its log for a new one.';
+
+  @override
+  String get welcomeWithout => 'Use Without a Server';
+
+  @override
+  String get welcomeWithoutBody =>
+      'Add RDP, VNC and SSH machines on this device, or find them on this network.';
+
+  @override
   String get firstTitle => 'Add This Computer';
 
   @override

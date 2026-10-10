@@ -72,6 +72,12 @@
     }
   },
   "hostsEmptyBody": "Add the computers you connect to, and see at a glance which are on.",
+  "welcomeTitle": "Welcome to Periscope",
+  "welcomeBody": "Reach your computers from anywhere: through your own Periscope Server, or straight from this device.",
+  "welcomeSignIn": "Sign In to Your Server",
+  "welcomeSignInBody": "Its address, or the setup link from its log for a new one.",
+  "welcomeWithout": "Use Without a Server",
+  "welcomeWithoutBody": "Add RDP, VNC and SSH machines on this device, or find them on this network.",
   "firstTitle": "Add This Computer",
   "firstBody": "Install Periscope on the computer this is open on: it joins this server, and you can reach it from anywhere.",
   "firstWaiting": "Waiting for this computer to check in…",

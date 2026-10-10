@@ -767,11 +767,13 @@ address, and whether it's on.
 
 ## Signing in from the app
 
-**Sign In to a Server** in the Periscope app (in the menu under you at the
-foot of the sidebar, or under **You** on a phone), with the
-server's address, your username and password (and your two-step code, if
-it's on). The server's computers then appear in the host list in a
-section of their own, named after the server. If the server has single
+The app's first launch offers **Sign In to Your Server** or **Use Without a
+Server**; later, **Sign In to a Server** is in the menu under you at the
+foot of the sidebar (or under **You** on a phone). Give it the server's
+address, your username and password (and your two-step code, if it's on).
+Pasting the setup link from a new server's log works too: it fills in the
+address and, under **Set Up This New Server**, the code. The server's
+computers then appear in the Computers list, in their groups. If the server has single
 sign-on, its providers are buttons in the same dialog; **Forgot Password?**
 appears when the server can send email.
 

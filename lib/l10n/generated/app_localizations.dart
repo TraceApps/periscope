@@ -166,6 +166,42 @@ abstract class AppLocalizations {
   /// **'Add the computers you connect to, and see at a glance which are on.'**
   String get hostsEmptyBody;
 
+  /// No description provided for @welcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Periscope'**
+  String get welcomeTitle;
+
+  /// No description provided for @welcomeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Reach your computers from anywhere: through your own Periscope Server, or straight from this device.'**
+  String get welcomeBody;
+
+  /// No description provided for @welcomeSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In to Your Server'**
+  String get welcomeSignIn;
+
+  /// No description provided for @welcomeSignInBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its address, or the setup link from its log for a new one.'**
+  String get welcomeSignInBody;
+
+  /// No description provided for @welcomeWithout.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Without a Server'**
+  String get welcomeWithout;
+
+  /// No description provided for @welcomeWithoutBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add RDP, VNC and SSH machines on this device, or find them on this network.'**
+  String get welcomeWithoutBody;
+
   /// No description provided for @firstTitle.
   ///
   /// In en, this message translates to:
