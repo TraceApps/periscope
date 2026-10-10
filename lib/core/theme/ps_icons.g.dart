@@ -53,6 +53,7 @@ abstract final class PsIcons {
   static const IconData check = IconData(0xe182, fontFamily: 'PhosphorRegular');
   static const IconData checkCircle = IconData(0xe184, fontFamily: 'PhosphorRegular');
   static const IconData checkCircleFill = IconData(0xe184, fontFamily: 'PhosphorFill');
+  static const IconData checkSquare = IconData(0xe186, fontFamily: 'PhosphorRegular');
   static const IconData circleFill = IconData(0xe18a, fontFamily: 'PhosphorFill');
   static const IconData circleHalf = IconData(0xe18c, fontFamily: 'PhosphorRegular');
   static const IconData clipboardText = IconData(0xe198, fontFamily: 'PhosphorRegular');
@@ -101,6 +102,7 @@ abstract final class PsIcons {
   static const IconData folderUser = IconData(0xeb46, fontFamily: 'PhosphorRegular');
   static const IconData folders = IconData(0xe260, fontFamily: 'PhosphorRegular');
   static const IconData frameCorners = IconData(0xe626, fontFamily: 'PhosphorRegular');
+  static const IconData funnel = IconData(0xe266, fontFamily: 'PhosphorRegular');
   static const IconData gameController = IconData(0xe26e, fontFamily: 'PhosphorRegular');
   static const IconData gauge = IconData(0xe628, fontFamily: 'PhosphorRegular');
   static const IconData gear = IconData(0xe270, fontFamily: 'PhosphorRegular');

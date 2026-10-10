@@ -18,7 +18,6 @@ import '../periscope_server.dart';
 import '../provider_logo.dart';
 import '../sso_flow.dart';
 import '../server_settings.dart';
-import 'computers_screen.dart';
 import 'manage_common.dart';
 
 class _Account {
@@ -249,25 +248,6 @@ class _AccountScreenState extends State<AccountScreen>
               listenable: server,
               builder: (context, _) => AdaptivePage(
                 children: <Widget>[
-                  // A member's computers, to manage together (an admin has
-                  // them under Server). Until Computers holds them all.
-                  if (server.role != 'admin')
-                    SettingsGroup(
-                      children: <Widget>[
-                        SettingsLink(
-                          icon: PsIcons.monitor,
-                          title: l.manageComputers,
-                          subtitle: l.manageComputersBody,
-                          onTap: () => unawaited(
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const ComputersScreen(),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                   ...serverAccountGroups(context, server),
                   if (a == null)
                     LoadState(

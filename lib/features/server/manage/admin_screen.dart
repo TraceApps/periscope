@@ -15,7 +15,6 @@ import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
 import '../provider_logo.dart';
 import 'backups_screen.dart';
-import 'computers_screen.dart';
 import 'manage_common.dart';
 import 'server_log_screen.dart';
 
@@ -224,22 +223,9 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     final policy = s['password_policy'] as String? ?? 'standard';
     final loginLocked = a.sso['password_login_locked'] == true;
     return <Widget>[
-      // The server's computers (selecting many, adding one) and its backups,
-      // a page further in.
+      // Its backups, a page further in.
       SettingsGroup(
         children: <Widget>[
-          SettingsLink(
-            icon: PsIcons.monitor,
-            title: l.manageComputers,
-            subtitle: l.manageComputersBody,
-            onTap: () => unawaited(
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const ComputersScreen(),
-                ),
-              ),
-            ),
-          ),
           SettingsLink(
             icon: PsIcons.cloudArrowUp,
             title: l.manageBackups,

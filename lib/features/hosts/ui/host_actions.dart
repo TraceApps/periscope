@@ -174,11 +174,7 @@ class _HostActions extends StatelessWidget {
                             ),
                             if (host.favorite) ...<Widget>[
                               const SizedBox(width: Tk.s1),
-                              Icon(
-                                PsIcons.starFill,
-                                size: 18,
-                                color: c.accent,
-                              ),
+                              Icon(PsIcons.starFill, size: 18, color: c.accent),
                             ],
                           ],
                         ),
@@ -244,23 +240,13 @@ class _HostActions extends StatelessWidget {
                 visualDensity: VisualDensity.compact,
               ),
             if (host.fromServer)
-              row(
-                HostAction.computerPage,
-                PsIcons.monitor,
-                l.hostComputerPage,
-              ),
+              row(HostAction.computerPage, PsIcons.monitor, l.hostComputerPage),
+            if (canSelectHost(context, host))
+              row(HostAction.select, PsIcons.checkSquare, l.hostsSelect),
             if (connected)
-              row(
-                HostAction.disconnect,
-                PsIcons.signOut,
-                l.commonDisconnect,
-              ),
+              row(HostAction.disconnect, PsIcons.signOut, l.commonDisconnect),
             if (host.sharedWithMe)
-              row(
-                HostAction.saveCopy,
-                PsIcons.copySimple,
-                l.hostSaveCopy,
-              ),
+              row(HostAction.saveCopy, PsIcons.copySimple, l.hostSaveCopy),
             if (mineOnly) ...<Widget>[
               if (host.protocol == Protocol.ssh)
                 row(
@@ -279,11 +265,7 @@ class _HostActions extends StatelessWidget {
                 l.hostMoveToGroup,
               ),
               row(HostAction.edit, PsIcons.pencilSimple, l.commonEdit),
-              row(
-                HostAction.duplicate,
-                PsIcons.copy,
-                l.commonDuplicate,
-              ),
+              row(HostAction.duplicate, PsIcons.copy, l.commonDuplicate),
               if (canShareHost(context, host))
                 row(HostAction.share, PsIcons.shareNetwork, l.commonShare),
               if (Theme.of(context).platform == TargetPlatform.android)

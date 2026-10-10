@@ -86,9 +86,30 @@ Periscope reads:
 Import shows what it found before adding anything, and skips hosts you
 already have.
 
-## The host list
+## The Computers list
 
-- **View**, beside Sort, picks how the list looks: **Grid** (cards with
+**Computers** lists everything you can reach, as the web console does: your
+hosts and, signed in to a Periscope Server, its computers, side by side in
+your groups (a host's group and a computer's of the same name are one),
+help sessions first and what others shared with you last. The summary
+counts them all: "11 computers, 5 online, 2 asleep".
+
+- **Filters:** search, **Status** (All, Online, In Use, Asleep, Offline),
+  **Kind** (Agent, RDP, VNC, SSH, SFTP) and **Tags**. The search box takes
+  the web console's terms too: `tag:office`, `group:"Home Lab"`,
+  `os:windows`, `owner:jay`, `status:asleep` (or `online`, `offline`,
+  `in-use`, `shared`, `mine`, `help`) and `agent:old`; put `-` before one to
+  turn it around. An address in it offers Quick Connect.
+- **Add** offers **Add Computer** (installing Periscope, signed in to a
+  server), **Add Host** (RDP, VNC or SSH), **Import Hosts** and **Find on This
+  Network**. **Help Someone** sits beside it when you're signed in.
+- **Select** in a server computer's menu picks it; pick more with a tap, and
+  a bar acts on them together: **Wake**, **Move**, **Add Tag**, **Remove
+  Tag**, **Update Agent** (admins) and **Remove**, as on the web.
+- A group's **Rename** renames it for its hosts and the server's computers
+  in it alike.
+
+- **View**, after Sort, picks how the list looks: **Grid** (cards with
   previews), **List** (rows with a thumbnail), **Compact** (one line per
   host, for a long list) or **Automatic** (a grid when there's room).
   It also turns previews and groups on or off; **Show Groups** off gives

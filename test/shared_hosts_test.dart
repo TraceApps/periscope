@@ -319,7 +319,7 @@ void main() {
     tester,
   ) async {
     final (_, hosts, _) = await open(tester);
-    expect(find.text('Shared with You'), findsOneWidget);
+    expect(find.text('Shared With You'), findsOneWidget);
     expect(find.text('Shared by Vic'), findsOneWidget);
     expect(find.text('Shared by Ann'), findsOneWidget);
     // This person's own host, shared with someone: tagged as on the web.

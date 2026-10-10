@@ -458,7 +458,7 @@
     groupError = '';
     try {
       if (hostsIn(from).length) await api('PUT', '/hosts-folders/rename', { from, to });
-      if (to && devicesIn(from).length) await api('POST', '/devices/bulk', { action: 'move', devices: devicesIn(from).map((d) => d.id), group: to });
+      if (to && devicesIn(from).length) await api('POST', '/devices/bulk', { action: 'move', ids: devicesIn(from).map((d) => d.id), group: to });
       if (collapsed.has(`g:${from}`)) { fold(`g:${from}`, false); if (to) fold(`g:${to}`, true); }
       close?.();
       toast(to ? `Renamed ${from} to ${to}.` : `The hosts in ${from} are ungrouped.`);
@@ -611,7 +611,7 @@
     <Segmented label="Status" value={show} onchange={(v) => (show = v)} small
       options={[{ value: 'all', label: 'All' }, { value: 'online', label: 'Online' }, { value: 'in-use', label: 'In Use' }, { value: 'asleep', label: 'Asleep' }, { value: 'offline', label: 'Offline' }]} />
     <div class="menus">
-      <MenuButton label="Kind" icon="devices" text={narrow ? '' : KINDS.find(([k]) => k === kind)[1]} on={kind !== 'all'} align="start"
+      <MenuButton label="Kind" icon="devices" text={narrow ? '' : kind === 'all' ? 'Kind' : KINDS.find(([k]) => k === kind)[1]} on={kind !== 'all'} align="start"
         items={KINDS.map(([k, label]) => ({ label, checked: kind === k, run: () => (kind = k) }))} />
       {#if allTags.length > 8}
         <MenuButton label="Tags" icon="tag" text={narrow ? '' : tagsOn ? `Tags (${tagsOn})` : 'Tags'} on={tagsOn > 0} align="start"

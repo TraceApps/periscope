@@ -44,7 +44,7 @@ function fits(d, { key, values }, system) {
   const any = (test) => values.some(test);
   switch (key) {
     case 'tag':
-      return any((v) => (d.tags ?? []).includes(v));
+      return any((v) => (d.tags ?? []).some((t) => t.toLowerCase() === v));
     case 'group':
       return any((v) => d.group.toLowerCase().includes(v));
     case 'os':

@@ -43,8 +43,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count hosts',
-      one: '1 host',
+      other: '$count computers',
+      one: '1 computer',
     );
     return '$_temp0';
   }
@@ -187,7 +187,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonDelete => 'Delete';
 
   @override
-  String get hostsSearchHint => 'Search, or type an address to connect';
+  String get hostsSearchHint => 'Search or type an address';
 
   @override
   String get commonClear => 'Clear';
@@ -3186,7 +3186,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The host list shows each group as its own section.';
 
   @override
-  String get hostsUngrouped => 'Other Hosts';
+  String get hostsUngrouped => 'Other';
 
   @override
   String hostsGroupCount(int count) {
@@ -3464,7 +3464,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'version update channel dev stable beta github token automatic logs diagnostics bug report licenses open source engine rust input log support donate donation ko-fi fund';
 
   @override
-  String get hostsType => 'Type';
+  String get hostsType => 'Kind';
 
   @override
   String get settingsHardwareDecode => 'Hardware Video Decoding';
@@ -4994,7 +4994,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get computersNoMatch => 'No computers match';
 
   @override
-  String get computersAdd => 'Add a Computer';
+  String get computersAdd => 'Add Computer';
 
   @override
   String get computerOnline => 'Online';
@@ -6942,12 +6942,57 @@ class AppLocalizationsEn extends AppLocalizations {
       'People you share this host with can open it, in the web console and in the app. Each types their own password.';
 
   @override
-  String get hostsSharedWithYou => 'Shared with You';
+  String get hostsSharedWithYou => 'Shared With You';
 
   @override
   String hostSharedBy(String owner) {
     return 'Shared by $owner';
   }
+
+  @override
+  String hostBelongsTo(String owner) {
+    return 'Belongs to $owner';
+  }
+
+  @override
+  String get hostsSelect => 'Select';
+
+  @override
+  String get hostsSelectAll => 'Select All';
+
+  @override
+  String get hostsHelpSessions => 'Help Sessions';
+
+  @override
+  String get hostsAddChoose => 'Add';
+
+  @override
+  String get hostsAddComputerBody =>
+      'Install Periscope on it: the best picture, from anywhere.';
+
+  @override
+  String get hostsAddHostBody =>
+      'An RDP, VNC or SSH machine, with nothing to install.';
+
+  @override
+  String get hostsImportBody =>
+      'From a file the app, or another app, exported, or a Periscope backup.';
+
+  @override
+  String get hostsFindOnNetwork => 'Find on This Network';
+
+  @override
+  String get hostsFindOnNetworkBody =>
+      'Machines answering on this network, to add.';
+
+  @override
+  String get statusAll => 'All';
+
+  @override
+  String get statusInUse => 'In Use';
+
+  @override
+  String get hostsStatus => 'Status';
 
   @override
   String get hostShared => 'Shared';

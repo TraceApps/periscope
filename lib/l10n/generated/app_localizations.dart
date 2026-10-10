@@ -133,7 +133,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsCount.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 host} other{{count} hosts}}'**
+  /// **'{count, plural, =1{1 computer} other{{count} computers}}'**
   String hostsCount(int count);
 
   /// Shown in the host summary while reachability is being checked.
@@ -361,7 +361,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsSearchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search, or type an address to connect'**
+  /// **'Search or type an address'**
   String get hostsSearchHint;
 
   /// No description provided for @commonClear.
@@ -5371,7 +5371,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsUngrouped.
   ///
   /// In en, this message translates to:
-  /// **'Other Hosts'**
+  /// **'Other'**
   String get hostsUngrouped;
 
   /// No description provided for @hostsGroupCount.
@@ -5809,7 +5809,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsType.
   ///
   /// In en, this message translates to:
-  /// **'Type'**
+  /// **'Kind'**
   String get hostsType;
 
   /// No description provided for @settingsHardwareDecode.
@@ -8245,7 +8245,7 @@ abstract class AppLocalizations {
   /// No description provided for @computersAdd.
   ///
   /// In en, this message translates to:
-  /// **'Add a Computer'**
+  /// **'Add Computer'**
   String get computersAdd;
 
   /// No description provided for @computerOnline.
@@ -11449,7 +11449,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsSharedWithYou.
   ///
   /// In en, this message translates to:
-  /// **'Shared with You'**
+  /// **'Shared With You'**
   String get hostsSharedWithYou;
 
   /// No description provided for @hostSharedBy.
@@ -11457,6 +11457,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shared by {owner}'**
   String hostSharedBy(String owner);
+
+  /// No description provided for @hostBelongsTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Belongs to {owner}'**
+  String hostBelongsTo(String owner);
+
+  /// No description provided for @hostsSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get hostsSelect;
+
+  /// No description provided for @hostsSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select All'**
+  String get hostsSelectAll;
+
+  /// No description provided for @hostsHelpSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Help Sessions'**
+  String get hostsHelpSessions;
+
+  /// No description provided for @hostsAddChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get hostsAddChoose;
+
+  /// No description provided for @hostsAddComputerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Periscope on it: the best picture, from anywhere.'**
+  String get hostsAddComputerBody;
+
+  /// No description provided for @hostsAddHostBody.
+  ///
+  /// In en, this message translates to:
+  /// **'An RDP, VNC or SSH machine, with nothing to install.'**
+  String get hostsAddHostBody;
+
+  /// No description provided for @hostsImportBody.
+  ///
+  /// In en, this message translates to:
+  /// **'From a file the app, or another app, exported, or a Periscope backup.'**
+  String get hostsImportBody;
+
+  /// No description provided for @hostsFindOnNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Find on This Network'**
+  String get hostsFindOnNetwork;
+
+  /// No description provided for @hostsFindOnNetworkBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Machines answering on this network, to add.'**
+  String get hostsFindOnNetworkBody;
+
+  /// No description provided for @statusAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get statusAll;
+
+  /// No description provided for @statusInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'In Use'**
+  String get statusInUse;
+
+  /// No description provided for @hostsStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get hostsStatus;
 
   /// No description provided for @hostShared.
   ///

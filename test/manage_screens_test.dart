@@ -22,7 +22,8 @@ import 'package:periscope/features/keys/key_store.dart';
 import 'package:periscope/features/previews/preview_store.dart';
 import 'package:periscope/features/server/manage/account_screen.dart';
 import 'package:periscope/features/server/manage/admin_screen.dart';
-import 'package:periscope/features/server/manage/computers_screen.dart';
+import 'package:periscope/features/server/manage/computer_screen.dart';
+import 'package:periscope/features/hosts/ui/hosts_screen.dart';
 import 'package:periscope/features/server/manage/people_screen.dart';
 import 'package:periscope/features/server/manage/deploy_screen.dart';
 import 'package:periscope/features/server/manage/activity_screen.dart';
@@ -544,9 +545,11 @@ void main() {
       return s;
     });
     final settings = server!.settings;
+    final hosts = HostStore(directoryOverride: dir);
+    await tester.runAsync(hosts.load);
     await tester.pumpWidget(
       AppScope(
-        hosts: HostStore(directoryOverride: dir),
+        hosts: hosts,
         settings: settings,
         vault: Vault(),
         probe: const ReachabilityProbe(),
@@ -568,30 +571,55 @@ void main() {
     return fake;
   }
 
-  testWidgets('Server leads to its computers and backups', (tester) async {
+  testWidgets('Server leads to its backups', (tester) async {
     await open(tester, const ServerAdminScreen());
-    expect(find.text('Computers'), findsWidgets);
     expect(find.text('Server Backups'), findsOneWidget);
   });
 
-  testWidgets('computers: list, search, a computer, a tag, wake in bulk', (
-    tester,
-  ) async {
-    final fake = await open(tester, const _Launcher());
-    await tester.tap(find.text('Computers'));
+  testWidgets('Computers: the server\'s computers in their groups, found by '
+      'tag, picked and woken together', (tester) async {
+    final fake = await open(tester, const HostsScreen());
+    await tester.runAsync(
+      () =>
+          AppScope.of(tester.element(find.byType(HostsScreen))).server!
+              .refresh(),
+    );
     await settle(tester);
     expect(find.text('Desk'), findsOneWidget);
     expect(find.text('Laptop'), findsOneWidget);
-    expect(find.textContaining('#office'), findsOneWidget);
+    // Their group heading, as the web's: no section of the server's own.
+    expect(find.text('Home'), findsWidgets);
+    expect(find.text('2 computers, 1 online, 1 asleep'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'office');
+    await tester.enterText(find.byType(TextField).first, 'tag:office');
     await tester.pump();
     expect(find.text('Laptop'), findsNothing);
-    await tester.enterText(find.byType(TextField), '');
+    await tester.enterText(find.byType(TextField).first, 'status:asleep');
+    await tester.pump();
+    expect(find.text('Desk'), findsNothing);
+    await tester.enterText(find.byType(TextField).first, '');
     await tester.pump();
 
-    // A computer's page.
-    await tester.tap(find.text('Desk'));
+    // Picked from its sheet, then woken from the bar.
+    await tester.longPress(find.text('Laptop'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Wake'));
+    await settle(tester);
+    expect(fake.changes.last, (
+      'POST',
+      '/api/devices/bulk',
+      '{"ids":[2],"action":"wake"}',
+    ));
+  });
+
+  testWidgets('a computer\'s page: what it is, a tag, its history', (
+    tester,
+  ) async {
+    final fake = await open(tester, const _Launcher());
+    await tester.tap(find.text('Desk Page'));
     await settle(tester);
     expect(find.text('Under the desk'), findsOneWidget);
     expect(find.text('Ryzen 9, 16 cores'), findsOneWidget);
@@ -625,30 +653,13 @@ void main() {
       find.textContaining('Pixel connected to Desk, through the server'),
       findsOneWidget,
     );
-
-    await tester.pageBack();
-    await settle(tester);
-
-    // Select both and wake.
-    await tester.longPress(find.text('Laptop'));
-    await tester.pumpAndSettle();
-    expect(find.text('1 selected'), findsOneWidget);
-    await tester.tap(find.byTooltip('Wake'));
-    await settle(tester);
-    expect(fake.changes.last, (
-      'POST',
-      '/api/devices/bulk',
-      '{"ids":[2],"action":"wake"}',
-    ));
   });
 
   testWidgets('sharing a computer sends who and what each may do', (
     tester,
   ) async {
     final fake = await open(tester, const _Launcher());
-    await tester.tap(find.text('Computers'));
-    await settle(tester);
-    await tester.tap(find.text('Desk'));
+    await tester.tap(find.text('Desk Page'));
     await settle(tester);
     await tester.scrollUntilVisible(
       find.text('Shared With'),
@@ -709,7 +720,7 @@ void main() {
   ) async {
     final fake = await open(tester, const _Launcher());
     fake.unauthorized = true;
-    await tester.tap(find.text('Computers'));
+    await tester.tap(find.text('Desk Page'));
     await settle(tester);
     // Not a dead end: the way back in is right there.
     expect(find.text('Sign In Again'), findsOneWidget);
@@ -930,9 +941,7 @@ void main() {
     tester,
   ) async {
     final fake = await open(tester, const _Launcher());
-    await tester.tap(find.text('Computers'));
-    await settle(tester);
-    await tester.tap(find.text('Desk'));
+    await tester.tap(find.text('Desk Page'));
     await settle(tester);
     final keep = find.text('Keep On');
     await tester.scrollUntilVisible(
@@ -983,9 +992,7 @@ void main() {
       ),
     );
     await open(tester, const _Launcher());
-    await tester.tap(find.text('Computers'));
-    await settle(tester);
-    await tester.tap(find.text('Desk'));
+    await tester.tap(find.text('Desk Page'));
     await settle(tester);
     final get = find.text('Get Logs');
     await tester.scrollUntilVisible(
@@ -1097,7 +1104,7 @@ class _Launcher extends StatelessWidget {
       body: Column(
         children: <Widget>[
           go('Account', const AccountScreen()),
-          go('Computers', const ComputersScreen()),
+          go('Desk Page', const ComputerScreen(1)),
           go('People', const PeopleScreen()),
           go('Deploy', const DeployScreen()),
           go('Activity', const ActivityScreen()),

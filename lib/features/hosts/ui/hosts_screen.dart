@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -7,9 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../server/help_someone.dart';
+import '../../server/manage/computer_bulk.dart';
 import '../../server/manage/computer_screen.dart';
 import '../../server/manage/share_folder.dart';
-import '../../server/server_addresses.dart';
 import '../../server/same_computer.dart';
 import '../../server/server_banner.dart';
 import '../../server/periscope_server.dart';
@@ -21,6 +22,7 @@ import '../../../core/widgets/edge_fade.dart';
 import '../../../core/widgets/settings_widgets.dart' show sectionHeadingStyle;
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
+import '../data/host_query.dart';
 import '../model/host.dart';
 import '../../discovery/discovery_screen.dart';
 import '../../sessions/session_manager.dart';
@@ -403,17 +405,68 @@ class _HostsScreenState extends State<HostsScreen> {
     );
   }
 
-  /// Which quick filter is on. Status and protocol filters combine with
-  /// each other and with the search text.
-  bool _onlineOnly = false;
+  /// Which filters are on. Status, kind and tags combine with each other
+  /// and with the search text, as the web console's.
+  _Show _show = _Show.all;
   final Set<Protocol> _protocols = <Protocol>{};
   final Set<String> _tags = <String>{};
 
+  /// The server's computers picked to act on together, by id.
+  final Set<int> _picked = <int>{};
+  bool get _selecting => _picked.isNotEmpty;
+
   bool get _filtering =>
       _search.text.trim().isNotEmpty ||
-      _onlineOnly ||
+      _show != _Show.all ||
       _protocols.isNotEmpty ||
       _tags.isNotEmpty;
+
+  /// [h]'s status in the words the filters and search use: online, in-use,
+  /// asleep, offline, or unknown while it's checked.
+  String _statusWord(Host h) {
+    final d = AppScope.of(context).server?.deviceFor(h);
+    if (d != null && d.online && d.viewer != null) return 'in-use';
+    return switch (_status[h.id]) {
+      Reachability.reachable => 'online',
+      Reachability.sleeping => 'asleep',
+      Reachability.unreachable => 'offline',
+      Reachability.unknown || null => 'unknown',
+    };
+  }
+
+  /// Whether a machine in [status] shows under the Status choice: one still
+  /// being checked shows until its answer comes, rather than vanishing.
+  bool _shows(String status) => switch (_show) {
+    _Show.all => true,
+    _ when status == 'unknown' => _show != _Show.inUse,
+    _Show.online => status == 'online' || status == 'in-use',
+    _Show.inUse => status == 'in-use',
+    _Show.asleep => status == 'asleep',
+    _Show.offline => status == 'offline',
+  };
+
+  /// What [h] offers the search, as the web console's filter does.
+  SearchTarget _target(Host h) {
+    final scope = AppScope.of(context);
+    final d = scope.server?.deviceFor(h);
+    return SearchTarget(
+      name: h.label,
+      status: _statusWord(h),
+      group: d?.group ?? h.group ?? '',
+      owner: d?.owner ?? scope.shared?.ownerOf(h.id) ?? '',
+      tags: h.tags,
+      os: '${h.os?.id ?? ''} ${h.os?.name ?? ''}',
+      text: <String>[
+        if (!h.fromServer) ...<String>[h.address, '${h.address}:${h.port}'],
+        ?h.notes,
+        h.protocol.label,
+      ],
+      mine: d?.mine ?? !h.sharedWithMe,
+      help: d?.temporary ?? false,
+      agent: d?.agent,
+      agentVersion: d?.agentVersion,
+    );
+  }
 
   List<Host> _filtered(List<Host> hosts) {
     final q = _search.text.trim().toLowerCase();
@@ -444,50 +497,37 @@ class _HostsScreenState extends State<HostsScreen> {
       return byKey != 0 ? byKey : added[a.id]!.compareTo(added[b.id]!);
     }
 
+    final query = HostQuery.parse(q);
     return hosts.where((h) {
-      if (_onlineOnly && _status[h.id] != Reachability.reachable) {
-        return false;
-      }
+      if (!_shows(_statusWord(h))) return false;
       if (_protocols.isNotEmpty && !_protocols.contains(h.protocol)) {
         return false;
       }
       if (_tags.isNotEmpty && !h.tags.any(_tags.contains)) return false;
-      if (q.isEmpty) return true;
-      return h.label.toLowerCase().contains(q) ||
-          h.address.toLowerCase().contains(q) ||
-          '${h.address}:${h.port}'.toLowerCase().contains(q) ||
-          h.tags.any((t) => t.toLowerCase().contains(q)) ||
-          (h.notes?.toLowerCase().contains(q) ?? false) ||
-          (h.os?.name.toLowerCase().contains(q) ?? false);
+      return query.isEmpty || query.matches(_target(h));
     }).toList()..sort(compare);
   }
 
   /// The list in sections by group, once any host has one. A search shows
   /// its matches together instead: they are what is being looked for.
+  /// Help sessions first, then your groups (a saved host's and a server
+  /// computer's of the same name are one), then what others shared with
+  /// you, as the web console lists them.
   List<_Section> _sections(
     List<Host> hosts,
     Set<String> collapsed,
-    List<Host> fromServer,
+    List<Host> help,
     List<Host> shared,
   ) {
-    final saved = _savedSections(hosts, collapsed);
-    final server = AppScope.of(context).server;
     final more = <_Section>[];
-    var start = saved.fold(0, (n, s) => n + s.hosts.length);
-    if (fromServer.isNotEmpty && server != null) {
-      final name = server.title;
+    if (help.isNotEmpty) {
+      final name = tr.hostsHelpSessions;
       more.add(
-        _Section(
-          null,
-          name,
-          fromServer,
-          collapsed.contains(name),
-          start,
-          fromServer: true,
-        ),
+        _Section(null, name, help, collapsed.contains(name), 0, help: true),
       );
-      start += fromServer.length;
     }
+    final saved = _savedSections(hosts, collapsed, help.length);
+    var start = help.length + saved.fold<int>(0, (n, s) => n + s.hosts.length);
     // Others' hosts last, in their own section, by who shared them.
     if (shared.isNotEmpty) {
       final name = tr.hostsSharedWithYou;
@@ -503,7 +543,22 @@ class _HostsScreenState extends State<HostsScreen> {
       );
     }
     if (more.isEmpty) return saved;
-    return <_Section>[...saved.where((s) => s.hosts.isNotEmpty), ...more];
+    return <_Section>[
+      ...more.where((s) => s.help),
+      ...saved.where((s) => s.hosts.isNotEmpty),
+      ...more.where((s) => !s.help),
+    ];
+  }
+
+  /// Every group: this device's, then the server computers' that it hasn't.
+  List<String> _allGroups() {
+    final scope = AppScope.of(context);
+    final local = scope.hosts.allGroups;
+    final server = <String>{
+      for (final d in scope.server?.devices ?? const <ServerDevice>[])
+        if (d.manage && !d.temporary && d.group.isNotEmpty) d.group,
+    }.where((g) => !local.contains(g)).toList()..sort();
+    return <String>[...local, ...server];
   }
 
   /// The hosts others shared with this person, while signed in with the web
@@ -520,15 +575,19 @@ class _HostsScreenState extends State<HostsScreen> {
         shared.heldFor(scope.settings.serverKey);
   }
 
-  List<_Section> _savedSections(List<Host> hosts, Set<String> collapsed) {
-    final groups = AppScope.of(context).hosts.allGroups;
+  List<_Section> _savedSections(
+    List<Host> hosts,
+    Set<String> collapsed, [
+    int first = 0,
+  ]) {
+    final groups = _allGroups();
     if (groups.isEmpty ||
         !AppScope.of(context).settings.showGroups ||
         _search.text.trim().isNotEmpty) {
-      return <_Section>[_Section(null, null, hosts, false, 0)];
+      return <_Section>[_Section(null, null, hosts, false, first)];
     }
     final out = <_Section>[];
-    var start = 0;
+    var start = first;
     void add(String? group, String name, List<Host> list) {
       if (list.isEmpty) return;
       out.add(_Section(group, name, list, collapsed.contains(name), start));
@@ -550,9 +609,22 @@ class _HostsScreenState extends State<HostsScreen> {
       action: context.l10n.commonRename,
     );
     if (name == null || name == group || !mounted) return;
-    final settings = AppScope.of(context).settings;
+    final scope = AppScope.of(context);
+    final settings = scope.settings;
     final wasCollapsed = settings.collapsedGroups.contains(group);
-    await AppScope.of(context).hosts.renameGroup(group, name);
+    if (scope.hosts.allGroups.contains(group)) {
+      await scope.hosts.renameGroup(group, name);
+    }
+    // The server's computers in it move with it.
+    final server = scope.server;
+    final ids = <int>[
+      for (final d in server?.devices ?? const <ServerDevice>[])
+        if (d.manage && !d.temporary && d.group == group) d.id,
+    ];
+    if (ids.isNotEmpty && server != null && mounted) {
+      await runBulk(context, server, ids, 'move', group: name);
+      unawaited(server.refresh());
+    }
     if (wasCollapsed) {
       await settings.setGroupCollapsed(group, false);
       await settings.setGroupCollapsed(name, true);
@@ -697,7 +769,7 @@ class _HostsScreenState extends State<HostsScreen> {
 
   void _clearFilters() => setState(() {
     _search.clear();
-    _onlineOnly = false;
+    _show = _Show.all;
     _protocols.clear();
     _tags.clear();
   });
@@ -750,6 +822,182 @@ class _HostsScreenState extends State<HostsScreen> {
 
   Future<void> _addHost() async {
     if (await showHostEditor(context)) unawaited(_refresh());
+  }
+
+  /// Add: a computer (installing Periscope), a host (RDP, VNC or SSH),
+  /// hosts from elsewhere, or what's on this network, as the web console's.
+  Future<void> _add() async {
+    final l = context.l10n;
+    final server = AppScope.of(context).server;
+    final signedIn = server?.signedIn ?? false;
+    final pick = await showModalBottomSheet<VoidCallback>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (ctx) {
+        Widget choice(
+          IconData icon,
+          String title,
+          String body,
+          VoidCallback go,
+        ) => ListTile(
+          leading: Icon(icon),
+          title: Text(title),
+          subtitle: Text(body),
+          onTap: () => Navigator.of(ctx).pop(go),
+        );
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Tk.s5, 0, Tk.s5, Tk.s2),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    l.hostsAddChoose,
+                    style: Theme.of(ctx).textTheme.titleLarge,
+                  ),
+                ),
+              ),
+              if (signedIn)
+                choice(
+                  PsIcons.screencast,
+                  l.computersAdd,
+                  l.hostsAddComputerBody,
+                  () => unawaited(_addComputer()),
+                ),
+              choice(
+                PsIcons.monitor,
+                l.hostsAdd,
+                l.hostsAddHostBody,
+                () => unawaited(_addHost()),
+              ),
+              choice(
+                PsIcons.trayArrowDown,
+                l.hostsEmptyImport,
+                l.hostsImportBody,
+                () => unawaited(_import()),
+              ),
+              choice(
+                PsIcons.broadcast,
+                l.hostsFindOnNetwork,
+                l.hostsFindOnNetworkBody,
+                _findHosts,
+              ),
+              const SizedBox(height: Tk.s3),
+            ],
+          ),
+        );
+      },
+    );
+    pick?.call();
+  }
+
+  Future<void> _addComputer() async {
+    final server = AppScope.of(context).server;
+    if (server == null) return;
+    await showAddComputer(context, server);
+    unawaited(server.refresh());
+  }
+
+  /// Picks or unpicks a server's computer, to act on with others.
+  void _toggle(Host host) {
+    final d = AppScope.of(context).server?.deviceFor(host);
+    if (d == null || !d.manage || d.temporary) return;
+    setState(() {
+      if (!_picked.remove(d.id)) _picked.add(d.id);
+    });
+  }
+
+  /// The bar for the picked computers: the same actions as the web's.
+  Widget _selectionBar(BuildContext context, PeriscopeServer server) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final ids = _picked.toList();
+    final admin = server.role == 'admin';
+    Future<void> after(Future<bool> run) async {
+      if (await run && mounted) {
+        setState(_picked.clear);
+        unawaited(server.refresh());
+      }
+    }
+
+    final manageable = <int>[
+      for (final d in server.devices)
+        if (d.manage && !d.temporary) d.id,
+    ];
+    return Material(
+      color: c.surfaceRaised,
+      elevation: 6,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Tk.radius),
+        side: BorderSide(color: c.borderStrong),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Tk.s2, vertical: 6),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              IconButton(
+                tooltip: l.computersClearSelection,
+                icon: const Icon(PsIcons.x),
+                onPressed: () => setState(_picked.clear),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: Tk.s2),
+                child: Text(
+                  l.computersSelected(ids.length),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              if (ids.length < manageable.length)
+                TextButton(
+                  onPressed: () => setState(() => _picked.addAll(manageable)),
+                  child: Text(l.hostsSelectAll),
+                ),
+              TextButton.icon(
+                onPressed: () => after(runBulk(context, server, ids, 'wake')),
+                icon: const Icon(PsIcons.lightning, size: 18),
+                label: Text(l.bulkWake),
+              ),
+              TextButton.icon(
+                onPressed: () => after(bulkMove(context, server, ids)),
+                icon: const Icon(PsIcons.folderOpen, size: 18),
+                label: Text(l.bulkMove),
+              ),
+              TextButton.icon(
+                onPressed: () =>
+                    after(bulkTag(context, server, ids, add: true)),
+                icon: const Icon(PsIcons.tag, size: 18),
+                label: Text(l.bulkTag),
+              ),
+              TextButton(
+                onPressed: () =>
+                    after(bulkTag(context, server, ids, add: false)),
+                child: Text(l.bulkUntag),
+              ),
+              if (admin)
+                TextButton.icon(
+                  onPressed: () =>
+                      after(runBulk(context, server, ids, 'update')),
+                  icon: const Icon(PsIcons.arrowCircleUp, size: 18),
+                  label: Text(l.bulkUpdate),
+                ),
+              TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: c.danger),
+                onPressed: () => after(bulkRemove(context, server, ids)),
+                icon: const Icon(PsIcons.trash, size: 18),
+                label: Text(l.bulkRemove),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _findHosts() => Navigator.of(context)
@@ -888,6 +1136,8 @@ class _HostsScreenState extends State<HostsScreen> {
           ..showSnackBar(
             SnackBar(content: Text(context.l10n.hostSavedCopy(host.label))),
           );
+      case HostAction.select:
+        _toggle(host);
       case HostAction.delete:
         final go = await showDialog<bool>(
           context: context,
@@ -926,7 +1176,8 @@ class _HostsScreenState extends State<HostsScreen> {
   Widget build(BuildContext context) {
     final scope = AppScope.of(context);
 
-    return Scaffold(
+    final server = scope.server;
+    final body = Scaffold(
       body: SafeArea(
         bottom: false,
         child: ListenableBuilder(
@@ -951,26 +1202,47 @@ class _HostsScreenState extends State<HostsScreen> {
             for (final h in serverAll) {
               _status[h.id] = server!.statusOf(h);
             }
-            final fromServer = _filtered(serverAll);
-            final hosts = _filtered(all);
+            // The server's computers sit with this device's hosts in their
+            // groups; help sessions go first and others' last.
+            ServerDevice? device(Host h) => server?.deviceFor(h);
+            final helpAll = serverAll
+                .where((h) => device(h)?.temporary ?? false)
+                .toList();
+            final serverShared = serverAll
+                .where(
+                  (h) =>
+                      !(device(h)?.temporary ?? false) &&
+                      !(device(h)?.manage ?? true),
+                )
+                .toList();
+            final serverMine = serverAll
+                .where((h) => !helpAll.contains(h) && !serverShared.contains(h))
+                .toList();
+            final hosts = _filtered(<Host>[...all, ...serverMine]);
+            final help = _filtered(helpAll);
             final byId = <String, Host>{for (final h in all) h.id: h};
             // Others' hosts, kept together by who shared them.
             final sharedHere = _sharedHere();
             final owners = <String, String>{
               for (final s in sharedHere) s.host.id: s.owner,
+              for (final h in serverShared) h.id: device(h)?.owner ?? '',
             };
             final sharedAll = <Host>[for (final s in sharedHere) s.host];
             final order = <String, int>{
               for (final (i, h) in sharedAll.indexed) h.id: i,
             };
-            final shared = _filtered(sharedAll)
-              ..sort((a, b) => order[a.id]!.compareTo(order[b.id]!));
+            final shared = <Host>[
+              ..._filtered(serverShared),
+              ..._filtered(sharedAll)
+                ..sort((a, b) => order[a.id]!.compareTo(order[b.id]!)),
+            ];
             final sections = _sections(
               hosts,
               scope.settings.collapsedGroups,
-              fromServer,
+              help,
               shared,
             );
+            final everything = <Host>[...all, ...serverAll, ...sharedAll];
             // The Shared tag on this person's own hosts, as on the web.
             final sharesOut = _sharingOn ? scope.shared : null;
 
@@ -1021,11 +1293,21 @@ class _HostsScreenState extends State<HostsScreen> {
 
                 Widget card(Host host) => _draggableHost(
                   host,
-                  enabled: draggable && !host.fromServer && !host.sharedWithMe,
+                  enabled:
+                      draggable &&
+                      !_selecting &&
+                      !host.fromServer &&
+                      !host.sharedWithMe,
                   child: HostCard(
                     key: ValueKey<String>(host.id),
                     host: host,
                     sharedBy: owners[host.id],
+                    belongsTo: switch (device(host)) {
+                      final d? when !d.mine && d.manage => d.owner,
+                      _ => null,
+                    },
+                    selecting: _selecting,
+                    selected: _picked.contains(device(host)?.id),
                     sharedOut: sharesOut?.isSharedOut(host.id) ?? false,
                     status: _status[host.id] ?? Reachability.unknown,
                     preview: showPreviews && !host.protocol.overSsh
@@ -1043,7 +1325,9 @@ class _HostsScreenState extends State<HostsScreen> {
                     connected: scope.sessions.sessions.any(
                       (s) => s.host.id == host.id,
                     ),
-                    onConnect: () => _connect(host),
+                    onConnect: _selecting
+                        ? () => _toggle(host)
+                        : () => _connect(host),
                     onAction: (a) => _act(host, a),
                   ),
                 );
@@ -1064,14 +1348,18 @@ class _HostsScreenState extends State<HostsScreen> {
                             ),
                             sliver: SliverToBoxAdapter(
                               child: _Header(
-                                hosts: all,
+                                hosts: everything,
                                 status: _status,
                                 probing: _probing,
                                 wide: wide,
                                 onRefresh: _refresh,
-                                onAdd: _addHost,
-                                onFind: _findHosts,
+                                onAdd: _add,
                                 onWake: _openWake,
+                                onHelp: server?.signedIn ?? false
+                                    ? () => unawaited(
+                                        showHelpSomeone(context, server!),
+                                      )
+                                    : null,
                               ),
                             ),
                           ),
@@ -1081,7 +1369,7 @@ class _HostsScreenState extends State<HostsScreen> {
                             SliverFillRemaining(
                               hasScrollBody: false,
                               child: _EmptyState(
-                                onAdd: _addHost,
+                                onAdd: _add,
                                 onFind: _findHosts,
                                 onQuick: () => showQuickConnect(context),
                                 onImport: _import,
@@ -1102,7 +1390,7 @@ class _HostsScreenState extends State<HostsScreen> {
                                   children: <Widget>[
                                     if (server != null)
                                       ServerStatusBanner(server),
-                                    _filterBar(context, all),
+                                    _filterBar(context, everything),
                                   ],
                                 ),
                               ),
@@ -1124,7 +1412,7 @@ class _HostsScreenState extends State<HostsScreen> {
                                 ),
                               ),
                             if (hosts.isEmpty &&
-                                fromServer.isEmpty &&
+                                help.isEmpty &&
                                 shared.isEmpty &&
                                 QuickTarget.parse(_search.text) == null)
                               SliverFillRemaining(
@@ -1146,27 +1434,14 @@ class _HostsScreenState extends State<HostsScreen> {
                                       child: _GroupHeader(
                                         name: name,
                                         group: section.group,
-                                        icon: section.fromServer
-                                            ? PsIcons.hardDrives
+                                        icon: section.help
+                                            ? PsIcons.headset
                                             : section.shared
                                             ? PsIcons.users
                                             : null,
-                                        badge:
-                                            section.fromServer && server != null
-                                            ? ServerAddressPill(server)
-                                            : null,
-                                        onHelp:
-                                            section.fromServer && server != null
-                                            ? () => unawaited(
-                                                showHelpSomeone(
-                                                  context,
-                                                  server,
-                                                ),
-                                              )
-                                            : null,
                                         onDrop:
                                             draggable &&
-                                                !section.fromServer &&
+                                                !section.help &&
                                                 !section.shared
                                             ? (host) => _dropInGroup(
                                                 host,
@@ -1180,15 +1455,19 @@ class _HostsScreenState extends State<HostsScreen> {
                                               name,
                                               !section.collapsed,
                                             ),
-                                        onRename:
-                                            section.group == null ||
-                                                section.fromServer
+                                        onRename: section.group == null
                                             ? null
                                             : () =>
                                                   _renameGroup(section.group!),
+                                        // Ungroup and Share are for this
+                                        // device's hosts in it; a server
+                                        // computer is always in a group, and
+                                        // shared on its own.
                                         onUngroup:
                                             section.group == null ||
-                                                section.fromServer
+                                                !scope.hosts.allGroups.contains(
+                                                  section.group,
+                                                )
                                             ? null
                                             : () => scope.hosts.renameGroup(
                                                 section.group!,
@@ -1196,7 +1475,9 @@ class _HostsScreenState extends State<HostsScreen> {
                                               ),
                                         onShare:
                                             section.group == null ||
-                                                section.fromServer ||
+                                                !scope.hosts.allGroups.contains(
+                                                  section.group,
+                                                ) ||
                                                 server == null ||
                                                 !scope.settings.syncWeb
                                             ? null
@@ -1342,24 +1623,32 @@ class _HostsScreenState extends State<HostsScreen> {
         ),
       ),
     );
+    // Picking computers: their bar over the list's foot, and back lets go of
+    // them before it leaves.
+    return PopScope(
+      canPop: !_selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(_picked.clear);
+      },
+      child: Stack(
+        children: <Widget>[
+          body,
+          if (_selecting && server != null)
+            Positioned(
+              left: Tk.s4,
+              right: Tk.s4,
+              bottom: Tk.s4 + MediaQuery.paddingOf(context).bottom,
+              child: Center(child: _selectionBar(context, server)),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _filterBar(BuildContext context, List<Host> all) {
     final c = PsColors.of(context);
     final tags = <String>{for (final h in all) ...h.tags}.toList()..sort();
     final protocols = <Protocol>{for (final h in all) h.protocol};
-
-    Widget chip(String label, bool on, VoidCallback toggle, {IconData? icon}) =>
-        Padding(
-          padding: const EdgeInsets.only(right: Tk.s2),
-          child: FilterChip(
-            label: Text(label),
-            avatar: icon == null ? null : Icon(icon, size: 15),
-            selected: on,
-            showCheckmark: false,
-            onSelected: (_) => setState(toggle),
-          ),
-        );
 
     final search = TextField(
       key: _searchKey,
@@ -1395,6 +1684,49 @@ class _HostsScreenState extends State<HostsScreen> {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: <Widget>[
+          // Status, as the web console's: a menu on a phone, the choices in
+          // a row where there's room.
+          if (MediaQuery.sizeOf(context).width >= 600)
+            Padding(
+              padding: const EdgeInsets.only(right: Tk.s2),
+              child: SegmentedButton<_Show>(
+                showSelectedIcon: false,
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                segments: <ButtonSegment<_Show>>[
+                  for (final v in _Show.values)
+                    ButtonSegment<_Show>(
+                      value: v,
+                      label: Text(v.label(context)),
+                    ),
+                ],
+                selected: <_Show>{_show},
+                onSelectionChanged: (v) => setState(() => _show = v.first),
+              ),
+            )
+          else
+            _StatusButton(
+              value: _show,
+              onChanged: (v) => setState(() => _show = v),
+            ),
+          if (protocols.length > 1)
+            _TypeButton(
+              protocols: Protocol.values.where(protocols.contains).toList(),
+              selected: _protocols,
+              onToggle: (p) => setState(
+                () => _protocols.contains(p)
+                    ? _protocols.remove(p)
+                    : _protocols.add(p),
+              ),
+            ),
+          if (tags.isNotEmpty)
+            _TagsButton(
+              tags: tags,
+              selected: _tags,
+              onToggle: (t) => setState(
+                () => _tags.contains(t) ? _tags.remove(t) : _tags.add(t),
+              ),
+              onClear: () => setState(_tags.clear),
+            ),
           // A phone has one button for both, so the filters fit.
           if (MediaQuery.sizeOf(context).width >= 600)
             _SortButton(
@@ -1405,51 +1737,6 @@ class _HostsScreenState extends State<HostsScreen> {
             settings: AppScope.of(context).settings,
             withSort: MediaQuery.sizeOf(context).width < 600,
           ),
-          Padding(
-            padding: const EdgeInsets.only(right: Tk.s2),
-            child: FilterChip(
-              label: Text(context.l10n.statusOnline),
-              avatar: const StatusDot(
-                status: Reachability.reachable,
-                size: 8,
-                announce: false,
-              ),
-              selected: _onlineOnly,
-              showCheckmark: false,
-              onSelected: (_) => setState(() => _onlineOnly = !_onlineOnly),
-            ),
-          ),
-          // A phone folds the types into one menu, like Tags, so sort,
-          // Online and the menus fit without scrolling sideways.
-          if (protocols.length > 1 && MediaQuery.sizeOf(context).width < 600)
-            _TypeButton(
-              protocols: Protocol.values.where(protocols.contains).toList(),
-              selected: _protocols,
-              onToggle: (p) => setState(
-                () => _protocols.contains(p)
-                    ? _protocols.remove(p)
-                    : _protocols.add(p),
-              ),
-            )
-          else if (protocols.length > 1)
-            for (final p in Protocol.values.where(protocols.contains))
-              chip(
-                p.label,
-                _protocols.contains(p),
-                () => _protocols.contains(p)
-                    ? _protocols.remove(p)
-                    : _protocols.add(p),
-                icon: protocolIcon(p),
-              ),
-          if (tags.isNotEmpty)
-            _TagsButton(
-              tags: tags,
-              selected: _tags,
-              onToggle: (t) => setState(
-                () => _tags.contains(t) ? _tags.remove(t) : _tags.add(t),
-              ),
-              onClear: () => setState(_tags.clear),
-            ),
           if (_filtering)
             TextButton(
               onPressed: _clearFilters,
@@ -1493,18 +1780,22 @@ class _Header extends StatelessWidget {
     required this.wide,
     required this.onRefresh,
     required this.onAdd,
-    required this.onFind,
     required this.onWake,
+    this.onHelp,
   });
 
+  /// Everything listed: this device's hosts, the server's computers and
+  /// what others shared, counted together, as the web console counts.
   final List<Host> hosts;
   final Map<String, Reachability> status;
   final bool probing;
   final bool wide;
   final VoidCallback onRefresh;
   final VoidCallback onAdd;
-  final VoidCallback onFind;
   final VoidCallback onWake;
+
+  /// Help Someone, signed in to a server.
+  final VoidCallback? onHelp;
 
   @override
   Widget build(BuildContext context) {
@@ -1526,7 +1817,7 @@ class _Header extends StatelessWidget {
             else
               context.l10n.hostsOnlineCount(online),
             if (!probing && asleep > 0) context.l10n.hostsAsleepCount(asleep),
-          ].join(' · ');
+          ].join(', ');
 
     // The page's own name, as every page has: Periscope's is in the
     // sidebar (or a phone's drawer), and the title bar when that's slim.
@@ -1558,15 +1849,8 @@ class _Header extends StatelessWidget {
             onPressed: onWake,
             icon: const Icon(PsIcons.lightning),
           ),
-        // A wide window shows each; a phone has room for Find.
-        if (hosts.isEmpty)
-          const SizedBox.shrink()
-        else if (wide) ...<Widget>[
-          IconButton(
-            tooltip: l.hostsFind,
-            onPressed: onFind,
-            icon: const Icon(PsIcons.broadcast),
-          ),
+        // A wide window rechecks with a button; a phone, with a pull.
+        if (wide && hosts.isNotEmpty)
           IconButton(
             tooltip: l.hostsRecheckAll,
             onPressed: probing ? null : onRefresh,
@@ -1581,24 +1865,31 @@ class _Header extends StatelessWidget {
                   )
                 : const Icon(PsIcons.arrowClockwise),
           ),
-        ] else
-          // A phone rechecks with a pull on the list, and imports from
-          // Settings: finding hosts is the one left, in sight.
-          IconButton(
-            tooltip: l.hostsFind,
-            onPressed: onFind,
-            icon: const Icon(PsIcons.broadcast),
-          ),
+        if (onHelp case final help?) ...<Widget>[
+          const SizedBox(width: Tk.s2),
+          if (wide)
+            OutlinedButton.icon(
+              onPressed: help,
+              icon: const Icon(PsIcons.headset, size: 18),
+              label: Text(l.serverHelpSomeone),
+            )
+          else
+            IconButton(
+              tooltip: l.serverHelpSomeone,
+              onPressed: help,
+              icon: const Icon(PsIcons.headset),
+            ),
+        ],
         const SizedBox(width: Tk.s2),
         if (wide)
           FilledButton.icon(
             onPressed: onAdd,
             icon: const Icon(PsIcons.plus, size: 18),
-            label: Text(context.l10n.hostsAdd),
+            label: Text(context.l10n.hostsAddChoose),
           )
         else
           IconButton.filled(
-            tooltip: context.l10n.hostsAdd,
+            tooltip: context.l10n.hostsAddChoose,
             onPressed: onAdd,
             style: IconButton.styleFrom(
               backgroundColor: c.accentFill,
@@ -1883,7 +2174,7 @@ class _ViewButton extends StatelessWidget {
     final icon = switch (layout) {
       HostLayout.grid => PsIcons.gridFour,
       HostLayout.list => PsIcons.rows,
-      HostLayout.dense => PsIcons.rows,
+      HostLayout.dense => PsIcons.list,
       HostLayout.auto => PsIcons.layout,
     };
     PopupMenuEntry<VoidCallback> choice(HostLayout v, String label) =>
@@ -2031,12 +2322,12 @@ class _Section {
     this.hosts,
     this.collapsed,
     this.start, {
-    this.fromServer = false,
+    this.help = false,
     this.shared = false,
   });
 
-  /// The Periscope Server's computers: listed by it, not saved here.
-  final bool fromServer;
+  /// Help sessions: computers someone brought in to be helped, first.
+  final bool help;
 
   /// Hosts others shared with this person: theirs, not saved here.
   final bool shared;
@@ -2066,21 +2357,13 @@ class _GroupHeader extends StatelessWidget {
     this.onShare,
     this.onDrop,
     this.icon,
-    this.onHelp,
-    this.badge,
   });
 
   final String name;
   final String? group;
 
-  /// Before the name: the Periscope Server's section has its own.
+  /// Before the name: help sessions and what's shared have their own.
   final IconData? icon;
-
-  /// The Periscope Server's section: helping someone from it.
-  final VoidCallback? onHelp;
-
-  /// After the count: which of the server's addresses is in use.
-  final Widget? badge;
 
   /// A host dropped here moves into this group; null where hosts don't
   /// drag (a phone).
@@ -2182,23 +2465,8 @@ class _GroupHeader extends StatelessWidget {
                     style: t.labelSmall?.copyWith(color: c.textSecondary),
                   ),
                 ),
-                if (badge != null) ...<Widget>[
-                  const SizedBox(width: Tk.s2),
-                  badge!,
-                ],
                 const SizedBox(width: Tk.s3),
                 Expanded(child: Divider(color: c.border, height: 1)),
-                if (onHelp != null)
-                  IconButton(
-                    tooltip: l.serverHelpSomeone,
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      PsIcons.headset,
-                      size: 18,
-                      color: c.textSecondary,
-                    ),
-                    onPressed: onHelp,
-                  ),
                 if (onRename != null)
                   PopupMenuButton<VoidCallback>(
                     tooltip: l.commonMore,
@@ -2210,11 +2478,12 @@ class _GroupHeader extends StatelessWidget {
                         PsIcons.pencilSimple,
                         l.hostsGroupRename,
                       ),
-                      _headerItem(
-                        onUngroup!,
-                        PsIcons.minusCircle,
-                        l.hostsGroupUngroup,
-                      ),
+                      if (onUngroup != null)
+                        _headerItem(
+                          onUngroup!,
+                          PsIcons.minusCircle,
+                          l.hostsGroupUngroup,
+                        ),
                       if (onShare != null)
                         _headerItem(
                           onShare!,
@@ -2310,7 +2579,7 @@ Future<String?> _askGroupName(
   return trimmed == null || trimmed.isEmpty ? null : trimmed;
 }
 
-/// The protocol filters as one menu, for a phone.
+/// The kinds (Agent, RDP, VNC, SSH, SFTP) as one menu, as the web's Kind.
 class _TypeButton extends StatelessWidget {
   const _TypeButton({
     required this.protocols,
@@ -2364,6 +2633,78 @@ class _TypeButton extends StatelessWidget {
           showCheckmark: false,
           tooltip: l.hostsType,
           onSelected: (_) => menu.isOpen ? menu.close() : menu.open(),
+        ),
+      ),
+    );
+  }
+}
+
+/// The Status choice, as the web console's: everything, or what answers
+/// (in use or not), what someone's connected to, what's asleep (can be
+/// woken), or what's off and can't be.
+enum _Show {
+  all,
+  online,
+  inUse,
+  asleep,
+  offline;
+
+  String label(BuildContext context) {
+    final l = context.l10n;
+    return switch (this) {
+      _Show.all => l.statusAll,
+      _Show.online => l.statusOnline,
+      _Show.inUse => l.statusInUse,
+      _Show.asleep => l.statusAsleep,
+      _Show.offline => l.statusOffline,
+    };
+  }
+}
+
+/// Status as a menu, for a phone.
+class _StatusButton extends StatelessWidget {
+  const _StatusButton({required this.value, required this.onChanged});
+
+  final _Show value;
+  final ValueChanged<_Show> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: Tk.s2),
+      child: PopupMenuButton<_Show>(
+        tooltip: context.l10n.hostsStatus,
+        initialValue: value,
+        onSelected: onChanged,
+        itemBuilder: (_) => <PopupMenuEntry<_Show>>[
+          for (final v in _Show.values)
+            CheckedPopupMenuItem<_Show>(
+              value: v,
+              checked: v == value,
+              child: Text(v.label(context)),
+            ),
+        ],
+        child: Chip(
+          avatar: value == _Show.all
+              ? const Icon(PsIcons.funnel, size: 16)
+              : StatusDot(
+                  status: switch (value) {
+                    _Show.online || _Show.inUse => Reachability.reachable,
+                    _Show.asleep => Reachability.sleeping,
+                    _Show.offline => Reachability.unreachable,
+                    _Show.all => Reachability.unknown,
+                  },
+                  size: 8,
+                  announce: false,
+                ),
+          label: Text(
+            value == _Show.all
+                ? context.l10n.hostsStatus
+                : value.label(context),
+          ),
+          backgroundColor: value == _Show.all
+              ? null
+              : PsColors.of(context).accentMuted,
         ),
       ),
     );

@@ -28,6 +28,12 @@ class ServerDevice {
     this.lan = const <String>[],
     this.macs = const <String>[],
     this.wakeVia,
+    this.tags = const <String>[],
+    this.mine = true,
+    this.manage = true,
+    this.sharedWith = 0,
+    this.agent,
+    this.agentVersion,
   });
 
   factory ServerDevice.fromJson(Map<String, Object?> j) => ServerDevice(
@@ -44,6 +50,12 @@ class ServerDevice {
     lan: <String>[...?(j['lan'] as List?)?.whereType<String>()],
     macs: <String>[...?(j['macs'] as List?)?.whereType<String>()],
     wakeVia: j['wake_via'] as String?,
+    tags: <String>[...?(j['tags'] as List?)?.whereType<String>()],
+    mine: j['mine'] != false,
+    manage: j['manage'] != false,
+    sharedWith: (j['shared_with'] as num?)?.toInt() ?? 0,
+    agent: j['agent'] as String?,
+    agentVersion: j['agent_version'] as String?,
   );
 
   final int id;
@@ -74,6 +86,21 @@ class ServerDevice {
   /// The SSH host the signed-in person wakes it through (its Wake Through),
   /// by the id this app keeps for the host; null for the automatic choice.
   final String? wakeVia;
+
+  /// Its tags, as set on its page.
+  final List<String> tags;
+
+  /// Whether it's the signed-in person's own, and whether they manage it
+  /// (theirs, or any, for an admin); one they don't manage was shared.
+  final bool mine;
+  final bool manage;
+
+  /// How many people its owner shared it with.
+  final int sharedWith;
+
+  /// Its agent against the server's build: current, behind or unknown.
+  final String? agent;
+  final String? agentVersion;
 }
 
 /// A help link: for someone to run, to be helped (see
@@ -954,8 +981,9 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The server's computer a host stands for, if it is one.
   ServerDevice? deviceFor(Host host) {
+    if (!host.fromServer) return null;
     final id = int.tryParse(host.id.substring(hostPrefix.length));
-    if (!host.fromServer || id == null) return null;
+    if (id == null) return null;
     for (final d in _devices) {
       if (d.id == id) return d;
     }
@@ -990,6 +1018,8 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
                   source: OsSource.agent,
                   checked: DateTime.now(),
                 ),
+          group: d.group.isEmpty ? null : d.group,
+          tags: d.tags,
           notes: switch ((d.temporary, d.viewer)) {
             (true, null) => tr.serverHelpSession,
             (true, final v?) =>

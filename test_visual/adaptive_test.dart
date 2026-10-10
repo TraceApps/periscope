@@ -1,4 +1,3 @@
-import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/app/app_shell.dart';
@@ -65,14 +64,12 @@ void main() {
   // The other pages: pushed over the app, each at every size.
   final pages = <String, List<Finder Function()>>{
     'wake': <Finder Function()>[() => find.byTooltip('Wake-on-LAN')],
-    // A phone keeps it in the header's menu.
+    // In Add's choices, beside adding a computer or a host.
     'find': <Finder Function()>[
-      () => find.byTooltip('Find Hosts').evaluate().isNotEmpty
-          ? find.byTooltip('Find Hosts')
-          : find.byIcon(PsIcons.dotsThreeVertical).first,
-      () => find.text('Find Hosts').evaluate().isNotEmpty
-          ? find.text('Find Hosts').last
-          : find.byType(TabBar),
+      () => find.byTooltip('Add').evaluate().isNotEmpty
+          ? find.byTooltip('Add').first
+          : find.text('Add').first,
+      () => find.text('Find on This Network').last,
     ],
     'keys': <Finder Function()>[
       () => _settings(),

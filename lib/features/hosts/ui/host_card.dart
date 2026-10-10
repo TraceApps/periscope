@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -40,6 +41,16 @@ enum HostAction {
   /// A host shared with this person, added to their own hosts.
   saveCopy,
   delete,
+
+  /// A server's computer this person manages, picked to act on with others.
+  select,
+}
+
+/// Whether [host] is a server's computer this person can pick to act on
+/// with others (Wake, Move, Tag, Update Agent, Remove): one they manage.
+bool canSelectHost(BuildContext context, Host host) {
+  final d = AppScope.of(context).server?.deviceFor(host);
+  return d != null && d.manage && !d.temporary;
 }
 
 /// Whether [host] can be shared from here: one of this person's, on the
@@ -168,8 +179,20 @@ class HostCard extends StatefulWidget {
     this.connected = false,
     this.sharedBy,
     this.sharedOut = false,
+    this.belongsTo,
+    this.selecting = false,
+    this.selected = false,
     super.key,
   });
+
+  /// Picking machines to act on together: a tap (or long-press) picks this
+  /// one ([onConnect] is the pick), and [selected] marks it picked.
+  final bool selecting;
+  final bool selected;
+
+  /// Whose it is, when it's someone else's that this person manages (an
+  /// admin, looking at another's computer).
+  final String? belongsTo;
 
   /// A session to this host is open.
   final bool connected;
@@ -220,7 +243,7 @@ class _HostCardState extends State<HostCard> {
   /// Connecting from this card opens the session out of it; see
   /// [LaunchReveal].
   void _connect() {
-    LaunchOrigin.from(context);
+    if (!widget.selecting) LaunchOrigin.from(context);
     widget.onConnect();
   }
 
@@ -256,7 +279,10 @@ class _HostCardState extends State<HostCard> {
         decoration: BoxDecoration(
           color: _hovered ? c.surfaceRaised : c.surface,
           borderRadius: BorderRadius.circular(Tk.radius),
-          border: Border.all(color: border),
+          border: Border.all(
+            color: widget.selected ? c.accentFill : border,
+            width: widget.selected ? 2 : 1,
+          ),
           boxShadow: lift
               ? <BoxShadow>[
                   BoxShadow(
@@ -274,17 +300,34 @@ class _HostCardState extends State<HostCard> {
             onTap: _connect,
             // Long-press is where people look for more on a touch screen;
             // it opens the actions, never an editor by accident.
-            onLongPress: () async {
-              final a = await showHostActions(
-                context,
-                host: host,
-                status: widget.status,
-                connected: widget.connected,
-              );
-              if (a != null) _act(a);
-            },
+            onLongPress: widget.selecting
+                ? widget.onConnect
+                : () async {
+                    final a = await showHostActions(
+                      context,
+                      host: host,
+                      status: widget.status,
+                      connected: widget.connected,
+                    );
+                    if (a != null) _act(a);
+                  },
             onSecondaryTapUp: (d) => _menuAt(context, d.globalPosition),
-            child: body,
+            child: widget.selected
+                ? Stack(
+                    children: <Widget>[
+                      body,
+                      Positioned(
+                        top: Tk.s2,
+                        left: Tk.s2,
+                        child: Icon(
+                          PsIcons.checkCircleFill,
+                          color: c.accentFill,
+                          size: 22,
+                        ),
+                      ),
+                    ],
+                  )
+                : body,
           ),
         ),
       ),
@@ -463,6 +506,7 @@ class _HostCardState extends State<HostCard> {
                       connected: widget.connected,
                       sharedBy: widget.sharedBy,
                       sharedOut: widget.sharedOut,
+                      belongsTo: widget.belongsTo,
                     ),
                   ],
                 ),
@@ -538,6 +582,7 @@ class _HostCardState extends State<HostCard> {
                     activeTunnels: widget.activeTunnels,
                     sharedBy: widget.sharedBy,
                     sharedOut: widget.sharedOut,
+                    belongsTo: widget.belongsTo,
                   ),
                 ),
               ],
@@ -664,6 +709,7 @@ class _HostCardState extends State<HostCard> {
                   connected: widget.connected,
                   sharedBy: widget.sharedBy,
                   sharedOut: widget.sharedOut,
+                  belongsTo: widget.belongsTo,
                 ),
               ],
             ),
@@ -739,11 +785,23 @@ List<PopupMenuEntry<HostAction>> _menuItems(
           context.l10n.commonDisconnect,
         ),
       ] else
+        item(HostAction.connect, PsIcons.play, context.l10n.commonConnect),
+      if (host.fromServer) ...<PopupMenuEntry<HostAction>>[
+        if (status == Reachability.sleeping)
+          item(HostAction.wake, PsIcons.lightning, context.l10n.commonWake),
+        const PopupMenuDivider(),
         item(
-          HostAction.connect,
-          PsIcons.play,
-          context.l10n.commonConnect,
+          HostAction.computerPage,
+          PsIcons.monitor,
+          context.l10n.hostComputerPage,
         ),
+        if (canSelectHost(context, host))
+          item(
+            HostAction.select,
+            PsIcons.checkSquare,
+            context.l10n.hostsSelect,
+          ),
+      ],
       if (host.sharedWithMe) ...<PopupMenuEntry<HostAction>>[
         const PopupMenuDivider(),
         item(
@@ -780,11 +838,7 @@ List<PopupMenuEntry<HostAction>> _menuItems(
         )
       else if (status != Reachability.reachable)
         item(HostAction.wake, PsIcons.lightning, context.l10n.commonWake),
-      item(
-        HostAction.power,
-        PsIcons.power,
-        context.l10n.powerMenu,
-      ),
+      item(HostAction.power, PsIcons.power, context.l10n.powerMenu),
     ],
     <PopupMenuEntry<HostAction>>[
       // Any host: a desktop host's files come over SSH to the same machine.
@@ -814,11 +868,7 @@ List<PopupMenuEntry<HostAction>> _menuItems(
     ],
     <PopupMenuEntry<HostAction>>[
       item(HostAction.edit, PsIcons.pencilSimple, context.l10n.commonEdit),
-      item(
-        HostAction.duplicate,
-        PsIcons.copy,
-        context.l10n.commonDuplicate,
-      ),
+      item(HostAction.duplicate, PsIcons.copy, context.l10n.commonDuplicate),
       if (canShareHost(context, host))
         item(HostAction.share, PsIcons.shareNetwork, context.l10n.commonShare),
       if (Theme.of(context).platform == TargetPlatform.android)
@@ -829,11 +879,7 @@ List<PopupMenuEntry<HostAction>> _menuItems(
         ),
     ],
     <PopupMenuEntry<HostAction>>[
-      item(
-        HostAction.delete,
-        PsIcons.trash,
-        context.l10n.commonDelete,
-      ),
+      item(HostAction.delete, PsIcons.trash, context.l10n.commonDelete),
     ],
   ];
   return <PopupMenuEntry<HostAction>>[
@@ -911,6 +957,7 @@ class _MetaLine extends StatelessWidget {
     this.connected = false,
     this.sharedBy,
     this.sharedOut = false,
+    this.belongsTo,
   });
 
   final Host host;
@@ -919,6 +966,7 @@ class _MetaLine extends StatelessWidget {
   final bool connected;
   final String? sharedBy;
   final bool sharedOut;
+  final String? belongsTo;
 
   @override
   Widget build(BuildContext context) {
@@ -931,6 +979,8 @@ class _MetaLine extends StatelessWidget {
       // Whose it is, as the web console's tag says.
       if (sharedBy case final owner?)
         _Tag(label: context.l10n.hostSharedBy(owner), accent: true)
+      else if (belongsTo case final owner?)
+        _Tag(label: context.l10n.hostBelongsTo(owner))
       else if (sharedOut)
         _Tag(label: context.l10n.hostShared, accent: true),
       if (activeTunnels > 0)
@@ -968,6 +1018,7 @@ class _Tag extends StatelessWidget {
   const _Tag({required this.label, this.accent = false, this.live = false});
 
   final String label;
+
   /// Yours to know about (shared, forwarding): in the accent.
   final bool accent;
 
