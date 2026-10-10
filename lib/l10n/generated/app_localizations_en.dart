@@ -1003,13 +1003,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get certPreviousFingerprint => 'Previous Fingerprint';
+  String get certPreviousFingerprint => 'Previously';
 
   @override
   String get certFingerprint => 'SHA-256 Fingerprint';
 
   @override
-  String get certNewFingerprint => 'New Fingerprint';
+  String get certNewFingerprint => 'Now';
 
   @override
   String get certSubject => 'Subject';
@@ -1021,7 +1021,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get certExpires => 'Expires';
 
   @override
-  String get certVerifyTitle => 'Verify Certificate';
+  String get certVerifyTitle => 'Trust This Host?';
 
   @override
   String get certChangedTitle => 'Certificate Changed';
@@ -1719,18 +1719,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sshClosed => 'Session Closed';
 
   @override
-  String get sshUnknownKeyTitle => 'Unknown Host Key';
+  String get sshUnknownKeyTitle => 'Trust This Host?';
 
   @override
   String sshUnknownKeyBody(String endpoint) {
-    return 'Periscope has not connected to $endpoint before. Check that this matches the host\'s key before accepting it.';
+    return 'Periscope hasn\'t connected to $endpoint before. Check that this matches the host\'s key before trusting it.';
   }
 
   @override
   String get sshFingerprint => 'Fingerprint';
 
   @override
-  String get sshAccept => 'Accept';
+  String get sshAccept => 'Trust and Connect';
 
   @override
   String get sshChangedKeyTitle => 'Host Key Changed';
@@ -1741,13 +1741,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sshPrevious => 'Previous';
+  String get sshPrevious => 'Previously';
 
   @override
   String get sshNow => 'Now';
 
   @override
-  String get sshAcceptNew => 'Accept New Key';
+  String get sshAcceptNew => 'Trust New Key';
 
   @override
   String sshPasswordFor(String user) {

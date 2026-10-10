@@ -16,9 +16,12 @@ Keys sign you in without a password and can't be guessed. Under
 Then pick the key in the host's settings. Periscope offers it first and falls
 back to the password.
 
-The first time you connect, Periscope shows the server's host key fingerprint
-to check and trust. A changed key is flagged loudly. Trusted keys are under
-**Settings > Security**.
+The first time you connect, Periscope asks **Trust This Host?** with the
+server's host key fingerprint (in groups of four, to compare by eye) and
+**Trust and Connect**. A changed key gets **Host Key Changed**, with the key
+trusted before beside the one now; **Disconnect** is the main button and
+**Trust New Key** is in red. The web console asks the same way. Trusted keys
+are under **Settings > Security**.
 
 ## Verification codes
 

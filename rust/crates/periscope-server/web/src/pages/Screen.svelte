@@ -13,6 +13,7 @@
   import WakeFlow from '../lib/WakeFlow.svelte';
   import SessionState from '../lib/SessionState.svelte';
   import Reconnecting from '../lib/Reconnecting.svelte';
+  import HostKeyAsk from '../lib/HostKeyAsk.svelte';
   import { DesktopView } from '../lib/desktop-view.js';
   import { TouchInterpreter } from '../lib/touch.js';
   import { capture as captureKeyboard } from '../lib/soft-keyboard.js';
@@ -1124,15 +1125,8 @@
 {#if stage === 'form' && host}
   <form class="card" onsubmit={(e) => { e.preventDefault(); connect(null); }}>
     {#if ask}
-      <div class="warn" role="alert">
-        <b>{host.trusted ? "This host's certificate has changed." : 'A new certificate.'}</b>
-        <span>{host.trusted ? 'It could be a reinstall, or someone in the way. Only trust it if you know why.' : 'This is the first time here. Check the fingerprint if you can.'}</span>
-        <code>{ask.fingerprint}</code>
-        <div class="row">
-          <button class="button" type="button" onclick={() => (ask = null)}>Don't Trust</button>
-          <button class="button primary" type="button" onclick={() => connect(ask.fingerprint)}>Trust and Connect</button>
-        </div>
-      </div>
+      <HostKeyAsk certificate ask={{ ...ask, changed: ask.changed ?? host.trusted }} endpoint={`${host.address}:${host.port}`}
+        onTrust={(fp) => connect(fp)} onDistrust={() => (ask = null)} />
     {/if}
     <div class="field"><label for="s-user">User{host.protocol === 'vnc' ? ' (If It Asks)' : ''}</label><input id="s-user" bind:value={username} autocapitalize="off" autocomplete="off"></div>
     <div class="field"><label for="s-pass">Password</label><PasswordInput id="s-pass" bind:value={password} autocomplete="off" /></div>
@@ -1405,8 +1399,6 @@
   .card { display: flex; flex-direction: column; gap: 14px; max-width: 520px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
   .field .hint { font-size: 12.5px; font-weight: 400; color: var(--text-3); }
-  .warn { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--accent); border-radius: var(--r-md); }
-  .warn code { font-size: 12.5px; overflow-wrap: anywhere; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
   .check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
   .small { font-size: 13px; }

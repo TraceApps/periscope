@@ -442,7 +442,7 @@
   <p class="where muted">{endpoint}</p>
 {/if}
 {#if stage === 'form' && host}
-  <SshSignIn bind:username bind:method bind:password bind:key bind:passphrase {ask} {error} idPrefix="t-{id}"
+  <SshSignIn bind:username bind:method bind:password bind:key bind:passphrase {ask} {endpoint} {error} idPrefix="t-{id}"
     note="Nothing you type here is saved. It goes to the server only to sign in, and this page keeps it only to open more sessions to this host until you leave."
     onSubmit={() => connect(null)} onTrust={(fp) => connect(fp)} onDistrust={() => (ask = null)}>
     {#snippet extra()}

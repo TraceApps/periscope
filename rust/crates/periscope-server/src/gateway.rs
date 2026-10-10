@@ -450,7 +450,9 @@ pub(crate) async fn sign_in_relay(app: &App, relay: &Relay, login: WakeLogin) ->
             Ok(Ok(session))
         }
         Err(OpenError::HostKey { fingerprint, changed }) => {
-            Ok(Err(json!({ "ask": "hostkey", "via": relay.label, "router": relay.client, "fingerprint": fingerprint, "changed": changed })))
+            // What it was before, when it changed, so the two can be compared.
+            let previous = if changed { relay.known.clone() } else { None };
+            Ok(Err(json!({ "ask": "hostkey", "via": relay.label, "router": relay.client, "fingerprint": fingerprint, "changed": changed, "previous": previous })))
         }
         Err(OpenError::Failed { message, fingerprint }) => {
             if let Some(fp) = fingerprint {
@@ -1081,7 +1083,9 @@ async fn run(
     let (session, trusted_now) = match open_ssh(&address, port, known.clone(), &creds, &mut SocketAsker(&mut socket)).await {
         Ok(opened) => opened,
         Err(OpenError::HostKey { fingerprint, changed }) => {
-            say(&mut socket, json!({ "type": "hostkey", "fingerprint": fingerprint, "changed": changed })).await;
+            // What it was before, when it changed, so the two can be compared.
+            let previous = if changed { known.clone() } else { None };
+            say(&mut socket, json!({ "type": "hostkey", "fingerprint": fingerprint, "changed": changed, "previous": previous })).await;
             return Ok(());
         }
         Err(OpenError::Failed { message, fingerprint }) => {
@@ -1210,7 +1214,9 @@ async fn run_files(
     let (session, trusted_now) = match open_ssh(&address, port, known.clone(), &creds, &mut SocketAsker(&mut socket)).await {
         Ok(opened) => opened,
         Err(OpenError::HostKey { fingerprint, changed }) => {
-            say(&mut socket, json!({ "type": "hostkey", "fingerprint": fingerprint, "changed": changed })).await;
+            // What it was before, when it changed, so the two can be compared.
+            let previous = if changed { known.clone() } else { None };
+            say(&mut socket, json!({ "type": "hostkey", "fingerprint": fingerprint, "changed": changed, "previous": previous })).await;
             return Ok(());
         }
         Err(OpenError::Failed { message, fingerprint }) => {

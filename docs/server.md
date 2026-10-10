@@ -518,7 +518,8 @@ reaches whatever the server can: turn it on only if everyone who signs in may
 do that. The password or private key is typed each time and goes to the server
 only to sign in; nothing is kept. **Delete** removes a saved host (from the app too) after asking. The host's key is remembered the first time
 it's trusted (with its fingerprint shown), and a changed key is refused until
-the person trusts it again. Opening a terminal is recorded in Activity (the
+the person trusts it again, seeing the key trusted before beside the new one,
+as in the app. Opening a terminal is recorded in Activity (the
 commands typed are not).
 
 A host can also be opened as a **VNC** or **RDP desktop**: the server runs the

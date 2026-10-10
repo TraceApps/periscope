@@ -130,7 +130,7 @@ Future<SSHClient?> _signIn(
           context,
           title: tr.sshUnknownKeyTitle,
           body: tr.sshUnknownKeyBody(endpoint),
-          details: <(String, String)>[(tr.sshFingerprint, fingerprint)],
+          details: <(String, String)>[(tr.sshFingerprint, formatFingerprint(fingerprint))],
           acceptLabel: tr.sshAccept,
         );
         if (!ok) return null;
@@ -141,8 +141,8 @@ Future<SSHClient?> _signIn(
           title: tr.sshChangedKeyTitle,
           body: tr.sshChangedKeyShort(endpoint),
           details: <(String, String)>[
-            (tr.sshPrevious, expected),
-            (tr.sshNow, actual),
+            (tr.sshPrevious, formatFingerprint(expected)),
+            (tr.sshNow, formatFingerprint(actual)),
           ],
           acceptLabel: tr.sshAcceptNew,
           danger: true,

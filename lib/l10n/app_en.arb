@@ -517,13 +517,13 @@
       }
     }
   },
-  "certPreviousFingerprint": "Previous Fingerprint",
+  "certPreviousFingerprint": "Previously",
   "certFingerprint": "SHA-256 Fingerprint",
-  "certNewFingerprint": "New Fingerprint",
+  "certNewFingerprint": "Now",
   "certSubject": "Subject",
   "certIssuer": "Issuer",
   "certExpires": "Expires",
-  "certVerifyTitle": "Verify Certificate",
+  "certVerifyTitle": "Trust This Host?",
   "certChangedTitle": "Certificate Changed",
   "certTrustAndConnect": "Trust and Connect",
   "certTrustNew": "Trust New Certificate",
@@ -958,8 +958,8 @@
   "sshCanceled": "Canceled",
   "sshNoShell": "Couldn't open a shell",
   "sshClosed": "Session Closed",
-  "sshUnknownKeyTitle": "Unknown Host Key",
-  "sshUnknownKeyBody": "Periscope has not connected to {endpoint} before. Check that this matches the host's key before accepting it.",
+  "sshUnknownKeyTitle": "Trust This Host?",
+  "sshUnknownKeyBody": "Periscope hasn't connected to {endpoint} before. Check that this matches the host's key before trusting it.",
   "@sshUnknownKeyBody": {
     "placeholders": {
       "endpoint": {
@@ -968,7 +968,7 @@
     }
   },
   "sshFingerprint": "Fingerprint",
-  "sshAccept": "Accept",
+  "sshAccept": "Trust and Connect",
   "sshChangedKeyTitle": "Host Key Changed",
   "sshChangedKeyBody": "The key for {endpoint} isn't the one previously accepted. This can mean the server was rebuilt, or that the connection is being intercepted. Only continue if you know why it changed.",
   "@sshChangedKeyBody": {
@@ -978,9 +978,9 @@
       }
     }
   },
-  "sshPrevious": "Previous",
+  "sshPrevious": "Previously",
   "sshNow": "Now",
-  "sshAcceptNew": "Accept New Key",
+  "sshAcceptNew": "Trust New Key",
   "sshPasswordFor": "Password for {user}",
   "@sshPasswordFor": {
     "placeholders": {

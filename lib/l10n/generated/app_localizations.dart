@@ -1801,7 +1801,7 @@ abstract class AppLocalizations {
   /// No description provided for @certPreviousFingerprint.
   ///
   /// In en, this message translates to:
-  /// **'Previous Fingerprint'**
+  /// **'Previously'**
   String get certPreviousFingerprint;
 
   /// No description provided for @certFingerprint.
@@ -1813,7 +1813,7 @@ abstract class AppLocalizations {
   /// No description provided for @certNewFingerprint.
   ///
   /// In en, this message translates to:
-  /// **'New Fingerprint'**
+  /// **'Now'**
   String get certNewFingerprint;
 
   /// No description provided for @certSubject.
@@ -1837,7 +1837,7 @@ abstract class AppLocalizations {
   /// No description provided for @certVerifyTitle.
   ///
   /// In en, this message translates to:
-  /// **'Verify Certificate'**
+  /// **'Trust This Host?'**
   String get certVerifyTitle;
 
   /// No description provided for @certChangedTitle.
@@ -3025,13 +3025,13 @@ abstract class AppLocalizations {
   /// No description provided for @sshUnknownKeyTitle.
   ///
   /// In en, this message translates to:
-  /// **'Unknown Host Key'**
+  /// **'Trust This Host?'**
   String get sshUnknownKeyTitle;
 
   /// No description provided for @sshUnknownKeyBody.
   ///
   /// In en, this message translates to:
-  /// **'Periscope has not connected to {endpoint} before. Check that this matches the host\'s key before accepting it.'**
+  /// **'Periscope hasn\'t connected to {endpoint} before. Check that this matches the host\'s key before trusting it.'**
   String sshUnknownKeyBody(String endpoint);
 
   /// No description provided for @sshFingerprint.
@@ -3043,7 +3043,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshAccept.
   ///
   /// In en, this message translates to:
-  /// **'Accept'**
+  /// **'Trust and Connect'**
   String get sshAccept;
 
   /// No description provided for @sshChangedKeyTitle.
@@ -3061,7 +3061,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshPrevious.
   ///
   /// In en, this message translates to:
-  /// **'Previous'**
+  /// **'Previously'**
   String get sshPrevious;
 
   /// No description provided for @sshNow.
@@ -3073,7 +3073,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshAcceptNew.
   ///
   /// In en, this message translates to:
-  /// **'Accept New Key'**
+  /// **'Trust New Key'**
   String get sshAcceptNew;
 
   /// No description provided for @sshPasswordFor.

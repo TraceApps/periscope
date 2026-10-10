@@ -5,10 +5,17 @@ import '../theme/theme.dart';
 import '../theme/tokens.dart';
 import '../../l10n/l10n.dart';
 
-/// Formats a hex digest as colon-separated pairs, two lines for SHA-256, the
-/// way `openssl x509 -fingerprint` and most server tools print it, so it can
-/// be compared by eye against the host.
+/// A fingerprint as it's compared by eye against the host: a hex digest
+/// (a certificate's) as colon-separated pairs, two lines for SHA-256, the way
+/// `openssl x509 -fingerprint` and most server tools print it; an SSH key's
+/// `SHA256:<base64>` in groups of four. The web console's fingerprint() is
+/// the same.
 String formatFingerprint(String hex) {
+  if (hex.startsWith('SHA256:')) {
+    final rest = hex.substring(7);
+    return 'SHA256: ${<String>[for (var i = 0; i < rest.length; i += 4) rest.substring(i, (i + 4).clamp(0, rest.length))].join(' ')}';
+  }
+  if (!RegExp(r'^[0-9a-fA-F:]+$').hasMatch(hex)) return hex;
   final clean = hex.replaceAll(RegExp('[^0-9a-fA-F]'), '').toUpperCase();
   final pairs = <String>[
     for (var i = 0; i + 1 < clean.length; i += 2) clean.substring(i, i + 2),

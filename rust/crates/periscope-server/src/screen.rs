@@ -494,6 +494,8 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
         let host_id = id;
         let owns = saved.owner == user.id;
         let trusted_by_user = start.trust.clone();
+        // The certificate trusted before, if any: one refused now has changed.
+        let previous = saved.trusted.clone();
         let first_error = first_error.clone();
         let sent_ready = Arc::new(AtomicBool::new(false));
         move |u: Update| {
@@ -533,7 +535,7 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                     let fp = seen.lock().unwrap().clone();
                     let rejected = reason.as_deref() == Some(periscope_core::tls::CERTIFICATE_REJECTED);
                     if rejected && let Some(fp) = fp {
-                        text(json!({ "type": "hostkey", "fingerprint": fp, "changed": false }));
+                        text(json!({ "type": "hostkey", "fingerprint": fp, "changed": previous.is_some(), "previous": previous }));
                     } else if let Some(r) = reason {
                         let r = explain(&r, &target);
                         *first_error.lock().unwrap() = Some(r.clone());

@@ -23,6 +23,15 @@ void main() {
     test('accepts the colon form back unchanged', () {
       expect(formatFingerprint('ab:cd'), 'AB:CD');
     });
+
+    test('an SSH key in groups of four, as the web console shows it', () {
+      expect(
+        formatFingerprint('SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8'),
+        'SHA256: nThb g6kX UpJW Gl7E 1IGO CspR omTx dCAR LviK w6E5 SY8',
+      );
+      // Anything else, as it is.
+      expect(formatFingerprint('ssh-ed25519 AAAA'), 'ssh-ed25519 AAAA');
+    });
   });
 
   test('certificates are kept apart from SSH host keys', () async {

@@ -5,15 +5,17 @@
      do with what's typed. -->
 <script>
   import PasswordInput from './PasswordInput.svelte';
+  import HostKeyAsk from './HostKeyAsk.svelte';
   import Icon from './Icon.svelte';
   import { readKeyFile } from './keyfile.js';
   import { toast } from './toast.svelte.js';
 
-  // ask: the host key in question ({ fingerprint, changed }), or null.
+  // ask: the host key in question ({ fingerprint, changed, previous }), or
+  // null; asked about in its own dialog. endpoint: where, for its words.
   // extra: more buttons beside Connect (Wake and Connect, say).
   let {
     username = $bindable(''), method = $bindable('password'), password = $bindable(''), key = $bindable(''), passphrase = $bindable(''),
-    ask = null, error = '', idPrefix = 's', submitLabel = 'Connect', trustLabel = 'Trust and Connect', busy = false,
+    ask = null, endpoint = '', error = '', idPrefix = 's', submitLabel = 'Connect', trustLabel = '', busy = false,
     note = "Nothing you type here is saved. It goes to the server only to sign in.",
     // plain: inside a dialog, which is its card already.
     plain = false,
@@ -35,15 +37,7 @@
 
 <form class="card" class:plain onsubmit={(e) => { e.preventDefault(); onSubmit(); }}>
   {#if ask}
-    <div class="warn" role="alert">
-      <b>{ask.changed ? "This host's key has changed." : 'A new host key.'}</b>
-      <span>{ask.changed ? 'It could be a reinstall, or someone in the way. Only trust it if you know why.' : 'This is the first time here. Check the fingerprint if you can.'}</span>
-      <code>{ask.fingerprint}</code>
-      <div class="row">
-        <button class="button" type="button" onclick={onDistrust}>Don't Trust</button>
-        <button class="button primary" type="button" disabled={busy} onclick={() => onTrust(ask.fingerprint)}>{trustLabel}</button>
-      </div>
-    </div>
+    <HostKeyAsk {ask} {endpoint} {trustLabel} {busy} {onTrust} {onDistrust} />
   {/if}
   <div class="field"><label for="{idPrefix}-user">Username</label><input id="{idPrefix}-user" bind:value={username} autocapitalize="off" autocomplete="username" required></div>
   <div class="seg" role="group" aria-label="Sign in with">
@@ -74,8 +68,6 @@
   .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--r-md); overflow: hidden; align-self: flex-start; }
   .seg button { padding: 8px 14px; border: 0; background: transparent; color: var(--text-2); font: inherit; cursor: pointer; }
   .seg button.on { background: var(--accent-soft, var(--high)); color: var(--accent); font-weight: 600; }
-  .warn { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--accent); border-radius: var(--r-md); }
-  .warn code { font-size: 12.5px; overflow-wrap: anywhere; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
   .row.end { justify-content: flex-end; }
   .small { font-size: 13px; }

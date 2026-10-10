@@ -325,7 +325,7 @@ class _SshScreenState extends State<SshScreen> {
           context,
           title: context.l10n.sshUnknownKeyTitle,
           body: context.l10n.sshUnknownKeyBody(ep),
-          details: <(String, String)>[(context.l10n.sshFingerprint, fp)],
+          details: <(String, String)>[(context.l10n.sshFingerprint, formatFingerprint(fp))],
           acceptLabel: context.l10n.sshAccept,
         );
         if (accept) {
@@ -345,8 +345,8 @@ class _SshScreenState extends State<SshScreen> {
           title: context.l10n.sshChangedKeyTitle,
           body: context.l10n.sshChangedKeyBody(ep),
           details: <(String, String)>[
-            (context.l10n.sshPrevious, was),
-            (context.l10n.sshNow, now),
+            (context.l10n.sshPrevious, formatFingerprint(was)),
+            (context.l10n.sshNow, formatFingerprint(now)),
           ],
           acceptLabel: context.l10n.sshAcceptNew,
           danger: true,
