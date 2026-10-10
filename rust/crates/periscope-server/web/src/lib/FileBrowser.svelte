@@ -6,6 +6,7 @@
   import { ago } from './time.js';
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
+  import MenuButton from './MenuButton.svelte';
   import Spinner from './Spinner.svelte';
   import { toast } from './toast.svelte.js';
 
@@ -177,10 +178,12 @@
               <a class="name" href="/api{base}/download?path={encodeURIComponent(join(path, e.name))}" download={e.name}><Icon name="download" size={16} /><span>{e.name}</span></a>
             {/if}
             <span class="meta muted small">{e.dir ? '' : size(e.size)}{e.modified ? ` ${e.dir ? '' : '· '}${ago(e.modified, false)}` : ''}</span>
-            <span class="acts">
-              <button class="button small" type="button" onclick={() => { renaming = e; newName = e.name; }}><Icon name="edit" size={14} />Rename</button>
-              <button class="button small danger-text" type="button" onclick={() => (confirming = e)}><Icon name="trash" size={14} />Delete</button>
-            </span>
+            <!-- A row's menu, as the app's: Rename, then Delete apart, in red. -->
+            <MenuButton label="Actions for {e.name}" icon="more" items={[
+              { label: 'Rename', icon: 'edit', run: () => { renaming = e; newName = e.name; } },
+              '-',
+              { label: 'Delete', icon: 'trash', danger: true, run: () => (confirming = e) },
+            ]} />
           {/if}
         </li>
       {:else}
@@ -221,7 +224,6 @@
   a.name:hover, .dir:hover { color: var(--accent); }
   .dir { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; cursor: pointer; }
   .meta { white-space: nowrap; }
-  .acts { display: flex; gap: 6px; }
   .meter { height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
   .meter span { display: block; height: 100%; background: var(--accent-fill); }
   .small { font-size: 13px; }

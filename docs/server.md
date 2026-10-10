@@ -488,9 +488,12 @@ The terminal has the app's conveniences: **Find** in the scrollback, **A− and 
 for the text size, the same seven **color schemes** as the app (Periscope, Midnight,
 Solarized Dark and Light, Gruvbox, Nord, Paper), **Copy**, **Paste**, **Clear** and
 **Full Screen**, and on a touch screen a key row with sticky **Ctrl** and **Alt**,
-Esc, Tab, the arrows, Home, End, paging and the characters phone keyboards bury.
-The text size and scheme are remembered per browser, as the app keeps them per
-device.
+Esc, Tab, the arrows, Home, End, paging and the characters phone keyboards bury,
+then Copy and Paste. On a phone the terminal has the whole page: one bar with
+back, the sessions and **+**; text size, color scheme and Clear behind **Aa**;
+and the terminal sized to the room above the keyboard. The text size and scheme
+are remembered per browser, as the app keeps them per device. In a host's files,
+each row's **...** has Rename and Delete.
 
 **Sessions as tabs:** the **+** above the terminal opens another session, to the same
 host or any other saved SSH host, each in its own tab with its own connection and a

@@ -6313,7 +6313,7 @@ abstract class AppLocalizations {
   /// No description provided for @shortcutsRemoteDesktop.
   ///
   /// In en, this message translates to:
-  /// **'Remote desktop'**
+  /// **'Remote Desktop'**
   String get shortcutsRemoteDesktop;
 
   /// No description provided for @shortcutsFullScreen.

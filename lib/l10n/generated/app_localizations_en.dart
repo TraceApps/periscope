@@ -3782,7 +3782,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shortcutsThisList => 'This list';
 
   @override
-  String get shortcutsRemoteDesktop => 'Remote desktop';
+  String get shortcutsRemoteDesktop => 'Remote Desktop';
 
   @override
   String get shortcutsFullScreen => 'Full screen';

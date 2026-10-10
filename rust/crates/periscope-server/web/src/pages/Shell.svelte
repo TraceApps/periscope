@@ -167,7 +167,8 @@
   }
 </script>
 
-<div class="shell">
+<!-- A terminal on a phone is the whole page: no header, no bottom tabs. -->
+<div class="shell" class:immersive={!!terminalId}>
   <nav aria-label="Main" class:slim={!wide}>
     <!-- As the app's: its mark and name with the button that closes it at
          the end; slim, just the button. -->
@@ -367,5 +368,7 @@
     .to-you { display: inline-flex; }
     .me { display: none; }
     main { padding: 24px 16px calc(96px + env(safe-area-inset-bottom)); }
+    .shell.immersive nav { display: none; }
+    .shell.immersive main { padding: 0 0 env(safe-area-inset-bottom); }
   }
 </style>

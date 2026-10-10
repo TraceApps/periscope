@@ -65,6 +65,8 @@
 </header>
 
 <div class="strip">
+<!-- On a phone, the page's one bar: back, the sessions, and +. -->
+<button class="back" type="button" aria-label="Back to Computers" title="Back to Computers" onclick={onBack}><Icon name="back" size={20} /></button>
 <div class="tabs" role="tablist" aria-label="Sessions">
   {#each tabs as t (t.key)}
     <span class="tab" class:on={t.key === active}>
@@ -126,4 +128,13 @@
   .menu button:hover { background: var(--high); }
   .small { font-size: 12.5px; }
   .pane.hidden { display: none; }
+  .back { display: none; }
+  @media (max-width: 760px) {
+    .head { display: none; }
+    .strip { position: sticky; top: 0; z-index: 3; min-height: 48px; align-items: center; margin: 0 0 8px; padding: 0 8px; background: var(--canvas); }
+    .back { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: var(--r-sm);
+      background: transparent; color: var(--text); cursor: pointer; }
+    .add { padding-bottom: 0; }
+    .pane { padding: 0 8px; }
+  }
 </style>

@@ -31,6 +31,8 @@
 - **Recording says so in words:** a red dot and "Recording 0:05", instead of "● REC" in capitals; the viewer's menu says Stop Recording without the time.
 - **The browser viewer's Performance is the app's card:** frames a second with its trace, then the numbers in pairs, each with a dot and its name in words, where it was a line of lowercase figures; it no longer says "Looks good." while the picture waits in the buffer.
 - **Special Keys say Win, Cmd or Super, by what the computer runs,** the same in the app, the web console and the browser viewer (which said Meta), with the arrows as icons; the app's key caps use the interface's typeface.
+- **The web terminal on a phone is the terminal:** no console header or bottom tabs, one bar with back, the sessions and +, text size, colors and Clear behind Aa, Copy and Paste on the key row (arrows as icons), and the terminal sized to the room above the keyboard, where it had about 40% of the screen.
+- **Files in the web console have a row menu** with Rename and Delete, as the app's, instead of both buttons on every row.
 - **One set of icons everywhere:** Phosphor, the same glyph for each thing in the app, the web console and the browser viewer, where the app had Material icons and the web console a set of its own. Inside the app, Periscope's mark is the line mark in your accent, as on the web.
 
 ### Fixed

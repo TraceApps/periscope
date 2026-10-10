@@ -77,6 +77,19 @@
   const canFull = typeof document !== 'undefined' && !!document.fullscreenEnabled;
   let isFull = $state(false);
   let moreOpen = $state(false);
+  // Text and Colors, open (a phone's Aa).
+  let textOpen = $state(false);
+  // The height the phone's keyboard leaves, so the terminal and its keys sit
+  // above it rather than under it.
+  let viewHeight = $state(0);
+  $effect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const changed = () => { viewHeight = Math.round(vv.height); queueMicrotask(() => { fit?.fit(); sendSize?.(); }); };
+    changed();
+    vv.addEventListener('resize', changed);
+    return () => vv.removeEventListener('resize', changed);
+  });
   $effect(() => {
     const changed = () => { isFull = !!document.fullscreenElement; };
     document.addEventListener('fullscreenchange', changed);
@@ -322,7 +335,7 @@
   // Alt (in the markup), then these.
   const firstKeys = [['Esc', () => '\x1b'], ['Tab', () => '\t']];
   const keys = [
-    ['←', () => cursor('D')], ['↑', () => cursor('A')], ['↓', () => cursor('B')], ['→', () => cursor('C')],
+    ['@key-left', () => cursor('D'), 'Left'], ['@key-up', () => cursor('A'), 'Up'], ['@key-down', () => cursor('B'), 'Down'], ['@key-right', () => cursor('C'), 'Right'],
     ['|', () => '|'], ['/', () => '/'], ['~', () => '~'], ['-', () => '-'], ['$', () => '$'], ['*', () => '*'],
     ['Home', () => cursor('H')], ['End', () => cursor('F')], ['PgUp', () => '\x1b[5~'], ['PgDn', () => '\x1b[6~'],
   ];
@@ -463,18 +476,30 @@
   <p class="error" role="alert">{error}</p>
 {/if}
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="wrap" class:hidden={stage !== 'terminal'} class:stale={reconnecting} bind:this={wrap} style="--term-bg: {THEMES[themeKey].theme.background}" onkeydown={findKey}>
+<div class="wrap" class:hidden={stage !== 'terminal'} class:stale={reconnecting} style:--vh={viewHeight ? `${viewHeight}px` : null} bind:this={wrap} style="--term-bg: {THEMES[themeKey].theme.background}" onkeydown={findKey}>
   <div class="tools" role="toolbar" aria-label="Terminal">
     <!-- The browser's own: text size and colors (the app's are a pinch and its
          settings), copy, paste and clear. -->
-    <button type="button" class="tool" title="Smaller Text" aria-label="Smaller Text" onclick={() => setFont(-1)}>A−</button>
-    <button type="button" class="tool" title="Larger Text" aria-label="Larger Text" onclick={() => setFont(1)}>A+</button>
-    <select class="tool theme" aria-label="Color Scheme" value={themeKey} onchange={(e) => setTheme(e.currentTarget.value)}>
-      {#each Object.entries(THEMES) as [k, t] (k)}<option value={k}>{t.name}</option>{/each}
-    </select>
-    <button type="button" class="tool" title="Copy Selection" aria-label="Copy Selection" onclick={copy}><Icon name="copy" size={18} /></button>
-    <button type="button" class="tool" title="Paste" aria-label="Paste" onclick={paste}>Paste</button>
-    <button type="button" class="tool" title="Clear Screen" aria-label="Clear Screen" onclick={() => { term?.clear(); term?.focus(); }}>Clear</button>
+    <!-- Text and colors: in the row on a computer, behind Aa on a phone. -->
+    {#snippet textTools()}
+      <button type="button" class="tool" title="Smaller Text" aria-label="Smaller Text" onclick={() => setFont(-1)}>A−</button>
+      <button type="button" class="tool" title="Larger Text" aria-label="Larger Text" onclick={() => setFont(1)}>A+</button>
+      <select class="tool theme" aria-label="Color Scheme" value={themeKey} onchange={(e) => setTheme(e.currentTarget.value)}>
+        {#each Object.entries(THEMES) as [k, t] (k)}<option value={k}>{t.name}</option>{/each}
+      </select>
+      <button type="button" class="tool" title="Clear Screen" aria-label="Clear Screen" onclick={() => { textOpen = false; term?.clear(); term?.focus(); }}>Clear</button>
+    {/snippet}
+    <span class="text-tools">{@render textTools()}</span>
+    <span class="aa">
+      <button type="button" class="tool" title="Text and Colors" aria-label="Text and Colors" aria-haspopup="dialog" aria-expanded={textOpen}
+        onclick={() => (textOpen = !textOpen)}>Aa</button>
+      {#if textOpen}<div class="pop" role="dialog" aria-label="Text and Colors">{@render textTools()}</div>{/if}
+    </span>
+    <!-- On a touch screen, Copy and Paste are on the key row, by the keys. -->
+    {#if !coarse}
+      <button type="button" class="tool" title="Copy Selection" aria-label="Copy Selection" onclick={copy}><Icon name="copy" size={18} /></button>
+      <button type="button" class="tool" title="Paste" aria-label="Paste" onclick={paste}>Paste</button>
+    {/if}
     {#if note}<span class="note" role="status">{note}</span>{/if}
     <!-- As the app's title bar: Full Screen, Find in Terminal, Browse Files,
          Power; on a phone the last three wait in More. -->
@@ -526,7 +551,10 @@
       {#each firstKeys as [label, make] (label)}<button type="button" class="key" onclick={() => press(make)}>{label}</button>{/each}
       <button type="button" class="key" class:on={ctrl !== 'off'} class:locked={ctrl === 'locked'} aria-pressed={ctrl !== 'off'} onclick={() => { ctrl = latch(ctrl); }}>Ctrl</button>
       <button type="button" class="key" class:on={alt !== 'off'} class:locked={alt === 'locked'} aria-pressed={alt !== 'off'} onclick={() => { alt = latch(alt); }}>Alt</button>
-      {#each keys as [label, make] (label)}<button type="button" class="key" onclick={() => press(make)}>{label}</button>{/each}
+      {#each keys as [label, make, name] (label)}<button type="button" class="key" aria-label={name} onclick={() => press(make)}>{#if label.startsWith('@')}<Icon name={label.slice(1)} size={18} />{:else}{label}{/if}</button>{/each}
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" class="key" aria-label="Copy Selection" onclick={copy}><Icon name="copy" size={18} /></button>
+      <button type="button" class="key" onclick={paste}>Paste</button>
     </div>
   {/if}
 </div>
@@ -594,8 +622,15 @@
   .find input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
   .screen { height: min(70vh, 640px); padding: 10px; border-radius: var(--r-md); background: var(--term-bg); overflow: hidden; }
   .wrap:fullscreen .screen { flex: 1; height: auto; min-height: 0; }
-  /* On a phone the page's bottom bar and the key row have to fit under it. */
-  @media (max-width: 720px) { .screen { height: calc(100dvh - 480px); min-height: 200px; } }
+  /* On a phone, all the room above the keyboard: the page is the terminal's
+     alone (no header, no bottom bar), less its bar, tools and key row. */
+  @media (max-width: 760px) { .screen { height: calc(var(--vh, 100dvh) - 172px); min-height: 160px; } }
+  .text-tools { display: contents; }
+  .aa { position: relative; display: none; }
+  .pop { position: absolute; top: 40px; left: 0; z-index: 5; display: flex; gap: 6px; flex-wrap: wrap; width: max-content; max-width: calc(100vw - 32px);
+    padding: 8px; border-radius: var(--r-md); border: 1px solid var(--border-strong); background: var(--raised); box-shadow: 0 14px 40px rgb(0 0 0 / 0.35); }
+  @media (max-width: 599px) { .text-tools { display: none; } .aa { display: inline-flex; } }
+  .keys .sep { flex: none; width: 1px; margin: 4px 2px; background: var(--border-strong); }
   .keys { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
   .key { flex: none; min-width: 44px; height: 40px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--raised); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
   .key.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); }
