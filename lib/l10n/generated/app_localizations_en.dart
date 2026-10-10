@@ -72,6 +72,34 @@ class AppLocalizationsEn extends AppLocalizations {
       'Add the computers you connect to, and see at a glance which are on.';
 
   @override
+  String get firstTitle => 'Add This Computer';
+
+  @override
+  String get firstBody =>
+      'Install Periscope on the computer this is open on: it joins this server, and you can reach it from anywhere.';
+
+  @override
+  String get firstWaiting => 'Waiting for this computer to check in…';
+
+  @override
+  String firstJoined(String name) {
+    return '$name Is In';
+  }
+
+  @override
+  String get firstJoinedBody =>
+      'Its agent starts on its own from now on, so it\'s there whenever the computer is on.';
+
+  @override
+  String get firstAnother => 'Another Computer';
+
+  @override
+  String get firstMany => 'Many Computers';
+
+  @override
+  String get firstHost => 'A Machine Without the Agent';
+
+  @override
   String hostCardVia(String endpoint, String jump) {
     return '$endpoint  via $jump';
   }

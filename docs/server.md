@@ -268,10 +268,18 @@ server's database (as the computers' secrets are) and never sent back out.
 
 ## Adding computers
 
-**Computers > Add > Add Computer** makes an install link:
+On a new server, the first page is **Add This Computer**: the command for
+the computer the page is open on, ready to copy, and a line that waits for
+it to check in, then says so with **Connect**. It uses the Home group and
+connects right away; both can be changed on the computer's page later.
+**Another Computer** and **Many Computers** are under it.
+
+After that, **Computers > Add > Add Computer** makes an install link:
 
 - **This Computer** or **Another Computer**: a one-line command to run on
-  it. The link works once, for 24 hours.
+  it. The link works once, for 24 hours. Once the computer joins, the
+  dialog says so with **Connect**, and the install link's page, if it's open
+  on that computer, says it's in.
 - **Many Computers** (admins): a **deploy key** that adds any number of
   computers, with a name, a group, how long it lasts and how many uses.
   Turn it off in **Deploy** when you're done.

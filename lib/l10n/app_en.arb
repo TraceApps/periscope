@@ -72,6 +72,15 @@
     }
   },
   "hostsEmptyBody": "Add the computers you connect to, and see at a glance which are on.",
+  "firstTitle": "Add This Computer",
+  "firstBody": "Install Periscope on the computer this is open on: it joins this server, and you can reach it from anywhere.",
+  "firstWaiting": "Waiting for this computer to check in…",
+  "firstJoined": "{name} Is In",
+  "@firstJoined": {"placeholders": {"name": {"type": "String"}}},
+  "firstJoinedBody": "Its agent starts on its own from now on, so it's there whenever the computer is on.",
+  "firstAnother": "Another Computer",
+  "firstMany": "Many Computers",
+  "firstHost": "A Machine Without the Agent",
   "hostCardVia": "{endpoint}  via {jump}",
   "@hostCardVia": {
     "description": "A host address reached through an SSH host.",

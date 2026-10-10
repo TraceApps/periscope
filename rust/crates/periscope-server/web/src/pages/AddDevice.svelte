@@ -1,6 +1,8 @@
 <!-- Adding a computer: pick where it goes and how it's reached, get a
      one-time install link, and watch for the computer to join. -->
 <script>
+  import { untrack } from 'svelte';
+  import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
   import Copy from '../lib/Copy.svelte';
   import InstallCommand from '../lib/InstallCommand.svelte';
@@ -8,7 +10,8 @@
   import Segmented from '../lib/Segmented.svelte';
   import { until } from '../lib/time.js';
 
-  let { user, onClose } = $props();
+  // start: 'this' or 'other'. onConnect(id): its session, once it's in.
+  let { user, onClose, start = 'this', onConnect = null } = $props();
 
   // Many computers are a deploy key's job, on the Deploy page (admins).
   function toDeploy() {
@@ -17,7 +20,9 @@
     dispatchEvent(new PopStateEvent('popstate'));
   }
 
-  let where = $state('this');
+  // Where it opens; after that, the person's choice.
+  let where = $state(untrack(() => start));
+  let joinedId = $state(null);
   let group = $state('Home');
   let access = $state('unattended');
   let link = $state(null);
@@ -49,7 +54,7 @@
     const every = setInterval(async () => {
       try {
         const status = await api('GET', `/join-links/${token}`);
-        if (status.joined) joined = status.joined;
+        if (status.joined) { joined = status.joined; joinedId = status.device; }
       } catch {}
     }, 2000);
     return () => clearInterval(every);
@@ -70,7 +75,10 @@
       <p><strong>{joined}</strong> joined and is in your computers now.</p>
       <p class="muted">Its agent starts on its own from now on, so it's there whenever the computer is on.</p>
     </div>
-    <footer><button class="button primary" type="button" onclick={() => dialog.close()}>Done</button></footer>
+    <footer>
+      <button class="button text" type="button" onclick={() => dialog.close()}>{t('manageDone')}</button>
+      {#if onConnect && joinedId}<button class="button primary" type="button" onclick={() => { dialog.close(); onConnect(joinedId); }}>{t('commonConnect')}</button>{/if}
+    </footer>
   {:else if link}
     <div class="body">
       {#if where === 'this'}

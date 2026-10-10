@@ -166,6 +166,54 @@ abstract class AppLocalizations {
   /// **'Add the computers you connect to, and see at a glance which are on.'**
   String get hostsEmptyBody;
 
+  /// No description provided for @firstTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add This Computer'**
+  String get firstTitle;
+
+  /// No description provided for @firstBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Periscope on the computer this is open on: it joins this server, and you can reach it from anywhere.'**
+  String get firstBody;
+
+  /// No description provided for @firstWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for this computer to check in…'**
+  String get firstWaiting;
+
+  /// No description provided for @firstJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} Is In'**
+  String firstJoined(String name);
+
+  /// No description provided for @firstJoinedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its agent starts on its own from now on, so it\'s there whenever the computer is on.'**
+  String get firstJoinedBody;
+
+  /// No description provided for @firstAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Another Computer'**
+  String get firstAnother;
+
+  /// No description provided for @firstMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Many Computers'**
+  String get firstMany;
+
+  /// No description provided for @firstHost.
+  ///
+  /// In en, this message translates to:
+  /// **'A Machine Without the Agent'**
+  String get firstHost;
+
   /// A host address reached through an SSH host.
   ///
   /// In en, this message translates to:

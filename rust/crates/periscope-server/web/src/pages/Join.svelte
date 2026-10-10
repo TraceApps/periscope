@@ -14,10 +14,23 @@
   let info = $state(null);
   let error = $state('');
 
+  // Joined while this page is open: said here, so whoever's at this
+  // computer knows they're done.
+  let joinedNow = $state(false);
   $effect(() => {
     api('GET', `/join/${encodeURIComponent(token)}`)
       .then((i) => (info = i))
       .catch((e) => (error = e.status === 404 ? 'missing' : e.message));
+  });
+  $effect(() => {
+    if (!info?.usable || info.many || joinedNow) return;
+    const every = setInterval(async () => {
+      try {
+        const now = await api('GET', `/join/${encodeURIComponent(token)}`);
+        if (now.used) joinedNow = true;
+      } catch {}
+    }, 3000);
+    return () => clearInterval(every);
   });
 
   const base = location.origin;
@@ -43,6 +56,10 @@
       <p class="error" role="alert">{error}</p>
     {:else if !info}
       <Spinner />
+    {:else if joinedNow}
+      <span class="lit" aria-hidden="true"><Icon name="check" size={30} /></span>
+      <h1>It's In</h1>
+      <p class="muted">This computer joined {info.inviter}'s Periscope. You can close this page; its agent starts on its own from now on.</p>
     {:else if info.used}
       <h1>Already Used</h1>
       <p class="muted">This link has added a computer already, and each one works once. Ask {info.inviter} for a new one.</p>
@@ -140,4 +157,6 @@
     font: 13px/1.6 var(--mono); white-space: pre-wrap; word-break: break-all; }
   .hint { font-size: 13px; color: var(--text-3); }
   @media (max-width: 520px) { .card { padding: 22px 18px; } }
+  .lit { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 8px;
+    background: color-mix(in srgb, var(--online) 18%, transparent); color: var(--online); }
 </style>

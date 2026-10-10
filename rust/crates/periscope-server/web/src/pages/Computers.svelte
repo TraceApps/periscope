@@ -27,6 +27,7 @@
   import BulkDialog from '../lib/BulkDialog.svelte';
   import WakeFlow from '../lib/WakeFlow.svelte';
   import AddDevice from './AddDevice.svelte';
+  import FirstComputer from '../lib/FirstComputer.svelte';
   import HelpSomeone from './HelpSomeone.svelte';
   import { toast } from '../lib/toast.svelte.js';
   import { updateStatus } from '../lib/updates.js';
@@ -546,6 +547,18 @@
   let choosing = $state(false);
   let addingComputer = $state(false);
   let helping = $state(false);
+  // A new server with no computers yet, for an admin: the first page is
+  // adding this one, until it's in (or set aside).
+  let firstRun = $state(false);
+  let firstChecked = false;
+  $effect(() => {
+    if (firstChecked || !devices || !hosts) return;
+    firstChecked = true;
+    firstRun = admin && devices.length === 0 && hosts.length === 0;
+  });
+  // Which way Add Computer opens: this computer, or another.
+  let addingWhere = $state('this');
+
   function choose(what) {
     choosing = false;
     if (what === 'computer') addingComputer = true;
@@ -608,6 +621,13 @@
 
 {#if !devices || !hosts}
   {#if error}<LoadError {error} onRetry={loadDevices} />{:else}<Spinner />{/if}
+{:else if firstRun}
+  <!-- A new server, for an admin: add the computer this is open on. -->
+  <FirstComputer onConnect={(id) => { firstRun = false; loadDevices(); openSession(`/connect/${id}`); }}
+    onDone={() => { firstRun = false; loadDevices(); }}
+    onAnother={() => { addingWhere = 'other'; addingComputer = true; }}
+    onMany={() => { history.pushState(null, '', '/deploy'); dispatchEvent(new PopStateEvent('popstate')); }}
+    onHost={gateway ? () => (editing = blank()) : null} />
 {:else if nothing}
   <!-- Nothing yet: the choices themselves, not a button that opens them. -->
   <div class="first">
@@ -763,7 +783,8 @@
 {/if}
 
 {#if addingComputer}
-  <AddDevice {user} onClose={() => { addingComputer = false; loadDevices(); }} />
+  <AddDevice {user} start={addingWhere} onConnect={(id) => openSession(`/connect/${id}`)}
+    onClose={() => { addingComputer = false; addingWhere = 'this'; loadDevices(); }} />
 {/if}
 
 {#if editing}

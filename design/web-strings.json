@@ -249,5 +249,13 @@
   "adminSsoLinkByEmail",
   "adminSsoAutoRegister",
   "personGone",
-  "manageNever"
+  "manageNever",
+  "firstTitle",
+  "firstBody",
+  "firstWaiting",
+  "firstJoined",
+  "firstJoinedBody",
+  "firstAnother",
+  "firstMany",
+  "firstHost"
 ]
