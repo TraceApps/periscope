@@ -66,7 +66,7 @@ class KeyBar extends StatelessWidget {
                         ? context.l10n.keyBarHideKeyboard
                         : context.l10n.keyBarShowKeyboard,
                     icon: keyboardVisible
-                        ? PsIcons.keyboard
+                        ? PsIcons.keyboardFill
                         : PsIcons.keyboard,
                     onTap: onToggleKeyboard,
                   ),
@@ -204,8 +204,8 @@ class _Cap extends StatelessWidget {
     final c = PsColors.of(context);
     final locked = latch == LatchState.locked;
     final once = latch == LatchState.once;
-    final fg = locked ? c.canvas : (once ? c.accent : c.textPrimary);
-    final bg = locked ? c.accent : c.surfaceRaised;
+    final fg = locked ? c.onAccent : (once ? c.accent : c.textPrimary);
+    final bg = locked ? c.accentFill : c.surfaceRaised;
     final border = latch == LatchState.off ? c.border : c.accent;
 
     final cap = Padding(

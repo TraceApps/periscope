@@ -1,9 +1,11 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../../../app/app_scope.dart';
+import '../../../app/place_back.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
@@ -12,6 +14,8 @@ import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
 import '../provider_logo.dart';
+import 'backups_screen.dart';
+import 'computers_screen.dart';
 import 'manage_common.dart';
 import 'server_log_screen.dart';
 
@@ -199,7 +203,10 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     final l = context.l10n;
     final a = data;
     return Scaffold(
-      appBar: AppBar(title: Text(l.manageServerSettings)),
+      appBar: AppBar(
+        leading: placeBackButton(context),
+        title: Text(l.manageServerSettings),
+      ),
       body: a == null
           ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
           : AdaptivePage(children: _groups(l, a)),
@@ -217,6 +224,34 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     final policy = s['password_policy'] as String? ?? 'standard';
     final loginLocked = a.sso['password_login_locked'] == true;
     return <Widget>[
+      // The server's computers (selecting many, adding one) and its backups,
+      // a page further in.
+      SettingsGroup(
+        children: <Widget>[
+          SettingsLink(
+            icon: PsIcons.monitor,
+            title: l.manageComputers,
+            subtitle: l.manageComputersBody,
+            onTap: () => unawaited(
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ComputersScreen(),
+                ),
+              ),
+            ),
+          ),
+          SettingsLink(
+            icon: PsIcons.cloudArrowUp,
+            title: l.manageBackups,
+            subtitle: l.manageBackupsBody,
+            onTap: () => unawaited(
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const BackupsScreen()),
+              ),
+            ),
+          ),
+        ],
+      ),
       SettingsGroup(
         children: <Widget>[
           SettingsLink(

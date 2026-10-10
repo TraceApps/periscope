@@ -545,7 +545,7 @@ class _Step extends StatelessWidget {
           height: 22,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: done ? c.accent : Colors.transparent,
+            color: done ? c.accentFill : Colors.transparent,
             border: Border.all(color: color, width: 2),
           ),
           child: done

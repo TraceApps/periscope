@@ -183,6 +183,6 @@
   .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-grow: 1; }
   .what b { color: var(--text); font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .what span { font-size: 13px; color: var(--text-3); }
-  .now { font-size: 12px; font-weight: 600; color: var(--accent); }
+  .now { font-size: 12px; font-weight: 600; color: var(--online); }
   .back { margin-right: auto; }
 </style>

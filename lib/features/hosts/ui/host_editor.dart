@@ -645,6 +645,7 @@ class _HostEditorState extends State<_HostEditor> {
       if (rdp) ...<Widget>[
         const SizedBox(height: Tk.s4),
         DropdownButtonFormField<AuthMode>(
+          icon: const Icon(PsIcons.caretDown, size: 18),
           initialValue: _authMode,
           style: _fieldStyle(context),
           decoration: InputDecoration(
@@ -666,6 +667,7 @@ class _HostEditorState extends State<_HostEditor> {
       if (!ssh) _Section(title: l.editorSectionDisplay),
       if (!ssh && !agent) ...<Widget>[
         DropdownButtonFormField<Resolution?>(
+          icon: const Icon(PsIcons.caretDown, size: 18),
           // Rebuilt when the protocol changes, since RDP has no server size.
           key: ValueKey<bool>(rdp),
           initialValue: rdp && _resolution == Resolution.server
@@ -1320,6 +1322,7 @@ class _Override<T extends Object> extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return DropdownButtonFormField<T?>(
+      icon: const Icon(PsIcons.caretDown, size: 18),
       initialValue: value,
       style: _fieldStyle(context),
       decoration: InputDecoration(
@@ -1521,6 +1524,7 @@ class _TagEditorState extends State<_TagEditor> {
             children: <Widget>[
               for (final t in widget.tags)
                 InputChip(
+                  deleteIcon: const Icon(PsIcons.x, size: 14),
                   label: Text(t),
                   onDeleted: () => _remove(t),
                   deleteButtonTooltipMessage: l.editorRemoveTag(t),
@@ -1574,6 +1578,7 @@ class _KeyPicker extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             DropdownButtonFormField<String?>(
+              icon: const Icon(PsIcons.caretDown, size: 18),
               initialValue: current,
               style: _fieldStyle(context),
               decoration: InputDecoration(
@@ -1643,6 +1648,7 @@ class _JumpPicker extends StatelessWidget {
         .toList();
     final current = ssh.any((h) => h.id == value) ? value : null;
     return DropdownButtonFormField<String?>(
+      icon: const Icon(PsIcons.caretDown, size: 18),
       initialValue: current,
       style: _fieldStyle(context),
       decoration: InputDecoration(

@@ -1,9 +1,11 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../../../app/app_scope.dart';
+import '../../../app/place_back.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
@@ -222,6 +224,7 @@ class _PeopleScreenState extends State<PeopleScreen>
     final p = data;
     return Scaffold(
       appBar: AppBar(
+        leading: placeBackButton(context),
         title: Text(l.managePeople),
         actions: <Widget>[
           IconButton(
@@ -262,9 +265,7 @@ class _PeopleScreenState extends State<PeopleScreen>
         ),
     ];
     return SettingsRow(
-      icon: p['role'] == 'admin'
-          ? PsIcons.userGear
-          : PsIcons.user,
+      icon: p['role'] == 'admin' ? PsIcons.userGear : PsIcons.user,
       title: p['you'] == true
           ? '${p['name']} (${l.peopleYou})'
           : '${p['name']}',

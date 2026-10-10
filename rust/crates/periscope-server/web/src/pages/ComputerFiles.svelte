@@ -1,0 +1,44 @@
+<!-- A computer's files, opened from Files: its agent's file browser on a
+     page of its own (the computer's page has the same one). -->
+<script>
+  import { api } from '../lib/api.js';
+  import Icon from '../lib/Icon.svelte';
+  import Spinner from '../lib/Spinner.svelte';
+  import LoadError from '../lib/LoadError.svelte';
+  import FileBrowser from '../lib/FileBrowser.svelte';
+
+  let { id, onBack, backLabel = 'Files' } = $props();
+  let device = $state(null);
+  let loadError = $state('');
+
+  async function load() {
+    loadError = '';
+    try {
+      device = await api('GET', `/devices/${id}`);
+    } catch (e) {
+      loadError = e.message;
+    }
+  }
+  $effect(() => { load(); });
+</script>
+
+<header class="head">
+  <button class="link" type="button" onclick={onBack}><Icon name="back" size={16} />{backLabel}</button>
+  <h1>{device?.name ?? 'Files'}</h1>
+</header>
+
+{#if loadError}
+  <LoadError error={loadError} onRetry={load} />
+{:else if !device}
+  <Spinner />
+{:else if !device.online}
+  <p class="muted">{device.name} is offline. Its files open once it's back.</p>
+{:else}
+  <FileBrowser id={device.id} name={device.name} openNow />
+{/if}
+
+<style>
+  .head { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
+  .link { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; background: none; border: 0;
+    color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; padding: 0; }
+</style>

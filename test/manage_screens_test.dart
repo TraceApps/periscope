@@ -21,7 +21,13 @@ import 'package:periscope/features/hosts/ui/host_card.dart';
 import 'package:periscope/features/keys/key_store.dart';
 import 'package:periscope/features/previews/preview_store.dart';
 import 'package:periscope/features/server/connected_now.dart';
-import 'package:periscope/features/server/manage/manage_screen.dart';
+import 'package:periscope/features/server/manage/account_screen.dart';
+import 'package:periscope/features/server/manage/admin_screen.dart';
+import 'package:periscope/features/server/manage/computers_screen.dart';
+import 'package:periscope/features/server/manage/people_screen.dart';
+import 'package:periscope/features/server/manage/deploy_screen.dart';
+import 'package:periscope/features/server/manage/activity_screen.dart';
+import 'package:periscope/features/server/manage/sessions_screen.dart';
 import 'package:periscope/features/server/manage/share_folder.dart';
 import 'package:periscope/features/server/periscope_server.dart';
 import 'package:periscope/features/sessions/session_manager.dart';
@@ -563,34 +569,16 @@ void main() {
     return fake;
   }
 
-  testWidgets('the hub shows an admin everything, a member their own', (
-    tester,
-  ) async {
-    await open(tester, const ManageServerScreen());
-    for (final t in <String>[
-      'Account',
-      'Computers',
-      'People',
-      'Deploy',
-      'Activity',
-      'Server Settings',
-    ]) {
-      expect(find.text(t), findsOneWidget, reason: t);
-    }
-  });
-
-  testWidgets('a member does not see the admin pages', (tester) async {
-    await open(tester, const ManageServerScreen(), role: 'member');
-    expect(find.text('Account'), findsOneWidget);
-    expect(find.text('Computers'), findsOneWidget);
-    expect(find.text('People'), findsNothing);
-    expect(find.text('Server Settings'), findsNothing);
+  testWidgets('Server leads to its computers and backups', (tester) async {
+    await open(tester, const ServerAdminScreen());
+    expect(find.text('Computers'), findsWidgets);
+    expect(find.text('Server Backups'), findsOneWidget);
   });
 
   testWidgets('computers: list, search, a computer, a tag, wake in bulk', (
     tester,
   ) async {
-    final fake = await open(tester, const ManageServerScreen());
+    final fake = await open(tester, const _Launcher());
     await tester.tap(find.text('Computers'));
     await settle(tester);
     expect(find.text('Desk'), findsOneWidget);
@@ -658,7 +646,7 @@ void main() {
   testWidgets('sharing a computer sends who and what each may do', (
     tester,
   ) async {
-    final fake = await open(tester, const ManageServerScreen());
+    final fake = await open(tester, const _Launcher());
     await tester.tap(find.text('Computers'));
     await settle(tester);
     await tester.tap(find.text('Desk'));
@@ -720,7 +708,7 @@ void main() {
   testWidgets('a session the server dropped can be signed in again', (
     tester,
   ) async {
-    final fake = await open(tester, const ManageServerScreen());
+    final fake = await open(tester, const _Launcher());
     fake.unauthorized = true;
     await tester.tap(find.text('Computers'));
     await settle(tester);
@@ -852,7 +840,7 @@ void main() {
   });
 
   testWidgets('people: list, invite', (tester) async {
-    final fake = await open(tester, const ManageServerScreen());
+    final fake = await open(tester, const _Launcher());
     await tester.tap(find.text('People'));
     await settle(tester);
     expect(find.text('Jay (You)'), findsOneWidget);
@@ -869,7 +857,7 @@ void main() {
   testWidgets('deploy: builds, behind computers, keys, update all', (
     tester,
   ) async {
-    final fake = await open(tester, const ManageServerScreen());
+    final fake = await open(tester, const _Launcher());
     await tester.tap(find.text('Deploy'));
     await settle(tester);
     expect(find.text('Linux x86_64'), findsWidgets);
@@ -884,8 +872,8 @@ void main() {
   testWidgets('backups: schedule, kept list, back up now and restore', (
     tester,
   ) async {
-    final fake = await open(tester, const ManageServerScreen());
-    await tester.tap(find.text('Backups'));
+    final fake = await open(tester, const ServerAdminScreen());
+    await tester.tap(find.text('Server Backups'));
     await settle(tester);
     expect(find.text('Kept Backups'), findsOneWidget);
     expect(find.textContaining('4.0 KB'), findsOneWidget);
@@ -918,7 +906,7 @@ void main() {
   });
 
   testWidgets('activity words entries as the web console does', (tester) async {
-    await open(tester, const ManageServerScreen());
+    await open(tester, const _Launcher());
     await tester.tap(find.text('Activity'));
     await settle(tester);
     expect(
@@ -941,7 +929,7 @@ void main() {
   testWidgets('detailed logging: for an hour or kept on, from its page', (
     tester,
   ) async {
-    final fake = await open(tester, const ManageServerScreen());
+    final fake = await open(tester, const _Launcher());
     await tester.tap(find.text('Computers'));
     await settle(tester);
     await tester.tap(find.text('Desk'));
@@ -994,7 +982,7 @@ void main() {
         null,
       ),
     );
-    await open(tester, const ManageServerScreen());
+    await open(tester, const _Launcher());
     await tester.tap(find.text('Computers'));
     await settle(tester);
     await tester.tap(find.text('Desk'));
@@ -1045,9 +1033,7 @@ void main() {
   testWidgets('server settings: policy, email and providers shown', (
     tester,
   ) async {
-    final fake = await open(tester, const ManageServerScreen());
-    await tester.tap(find.text('Server Settings'));
-    await settle(tester);
+    final fake = await open(tester, const ServerAdminScreen());
     expect(find.text('Periscope'), findsOneWidget);
     expect(find.text('Dex'), findsOneWidget);
     expect(find.textContaining('noreply@example.com'), findsOneWidget);
@@ -1072,7 +1058,7 @@ void main() {
   });
 
   testWidgets('sessions: who is connected, and ending one', (tester) async {
-    final fake = await open(tester, const ManageServerScreen());
+    final fake = await open(tester, const _Launcher());
     await tester.tap(find.text('Sessions'));
     await settle(tester);
     expect(find.text('Pixel'), findsOneWidget);
@@ -1085,7 +1071,7 @@ void main() {
   });
 
   testWidgets('account shows what is set', (tester) async {
-    await open(tester, const ManageServerScreen());
+    await open(tester, const _Launcher());
     await tester.tap(find.text('Account'));
     await settle(tester);
     expect(find.text('Jay'), findsWidgets);
@@ -1094,3 +1080,31 @@ void main() {
     expect(find.text('Dex'), findsOneWidget);
   });
 }
+
+/// The server's screens, one tap away each, as the app's places are.
+class _Launcher extends StatelessWidget {
+  const _Launcher();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget go(String label, Widget screen) => TextButton(
+      onPressed: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => screen),
+      ),
+      child: Text(label),
+    );
+    return Scaffold(
+      body: Column(
+        children: <Widget>[
+          go('Account', const AccountScreen()),
+          go('Computers', const ComputersScreen()),
+          go('People', const PeopleScreen()),
+          go('Deploy', const DeployScreen()),
+          go('Activity', const ActivityScreen()),
+          go('Sessions', const SessionsScreen()),
+        ],
+      ),
+    );
+  }
+}
+

@@ -1,7 +1,6 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import '../files/downloads.dart';
-import '../server/account_card.dart';
-import '../server/server_settings.dart';
 import 'remote_access_settings.dart';
 
 import 'dart:ui' show DisplayFeature;
@@ -9,8 +8,8 @@ import 'dart:ui' show DisplayFeature;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
-import '../../app/shell_menu.dart';
 import '../../app/app_scope.dart';
+import '../../app/place_back.dart';
 import '../../core/platform/system_key_capture.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/theme.dart';
@@ -52,7 +51,6 @@ enum _Section {
   desktop,
   terminal,
   input,
-  server,
   thisComputer,
   security,
   backup,
@@ -75,7 +73,6 @@ enum _Section {
     desktop => PsIcons.monitor,
     input => PsIcons.handTap,
     terminal => PsIcons.terminalWindow,
-    server => PsIcons.hardDrives,
     thisComputer => PsIcons.monitor,
     security => PsIcons.shield,
     backup => PsIcons.arrowCounterClockwise,
@@ -89,7 +86,6 @@ enum _Section {
     desktop => l.settingsRemoteDesktop,
     input => l.settingsTouchInput,
     terminal => l.settingsTerminal,
-    server => l.settingsServer,
     thisComputer => l.settingsThisComputer,
     security => l.settingsSecurity,
     backup => l.settingsBackup,
@@ -104,7 +100,6 @@ enum _Section {
     desktop => l.settingsKeywordsDesktop,
     input => l.settingsKeywordsInput,
     terminal => l.settingsKeywordsTerminal,
-    server => l.settingsKeywordsServer,
     thisComputer => l.settingsKeywordsThisComputer,
     security => l.settingsKeywordsSecurity,
     backup => l.settingsKeywordsBackup,
@@ -118,7 +113,6 @@ enum _Section {
     desktop => l.settingsRemoteDesktopSummary,
     input => l.settingsTouchInputSummary,
     terminal => l.settingsTerminalSummary,
-    server => l.settingsServerSummary,
     thisComputer => l.settingsThisComputerSummary,
     security => l.settingsSecuritySummary,
     backup => l.settingsBackupSummary,
@@ -299,19 +293,6 @@ List<_Entry> _searchIndex(
   final android = platform == TargetPlatform.android;
   return <_Entry>[
     _Entry(_Section.appearance, l.settingsTheme),
-    _Entry(_Section.server, l.serverSignIn, l.serverNotSignedInBody),
-    _Entry(_Section.server, l.serverOpenInBrowser, l.serverOpenInBrowserBody),
-    _Entry(_Section.server, l.serverAddressesTitle, l.serverAddressHelp),
-    _Entry(_Section.server, l.syncAuto, l.syncAutoBody),
-    _Entry(_Section.server, l.syncAppSettings, l.syncAppSettingsBody),
-    _Entry(_Section.server, l.syncWeb, l.syncWebBody),
-    _Entry(_Section.server, l.syncKeyLink, l.syncKeyLinkBody),
-    _Entry(_Section.server, l.mhLink, l.mhLinkBody),
-    _Entry(_Section.server, l.manageBackups, l.manageBackupsBody),
-    _Entry(_Section.server, l.syncBackUp, l.syncBackUpBody),
-    _Entry(_Section.server, l.syncRestore, l.syncRestoreBody),
-    _Entry(_Section.server, l.manageTitle),
-    _Entry(_Section.server, l.serverHelpSomeone, l.serverHelpSomeoneBody),
     _Entry(_Section.appearance, l.settingsPureBlack, l.settingsPureBlackBody),
     _Entry(_Section.appearance, l.settingsAccent, l.settingsAccentFooter),
     _Entry(_Section.appearance, l.settingsTextSize),
@@ -319,7 +300,6 @@ List<_Entry> _searchIndex(
     _Entry(_Section.appearance, l.settingsHostLayout),
     _Entry(_Section.appearance, l.settingsShowGroups, l.settingsShowGroupsBody),
     _Entry(_Section.appearance, l.settingsSidebar, l.settingsSidebarBody),
-    _Entry(_Section.appearance, l.settingsBottomBar, l.settingsBottomBarBody),
     _Entry(
       _Section.appearance,
       l.settingsSidebarRecent,
@@ -553,10 +533,13 @@ class _SectionListState extends State<_SectionList> {
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.fromLTRB(Tk.s2, 0, Tk.s2, Tk.s4),
-          // The menu (a phone's drawer) at its left, as on every main screen.
           child: Row(
             children: <Widget>[
-              const ShellMenuButton(),
+              // On a phone, opened from You: the way back to it.
+              if (PlaceBack.of(context) case final back? when !embedded) ...[
+                BackButton(onPressed: back),
+                const SizedBox(width: Tk.s1),
+              ],
               Text(
                 l.navSettings,
                 style: embedded ? t.headlineSmall : t.headlineMedium,
@@ -564,14 +547,6 @@ class _SectionListState extends State<_SectionList> {
             ],
           ),
         ),
-        if (!searching)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Tk.s1, 0, Tk.s1, 0),
-            child: AccountCard(
-              selected: selected == _Section.server,
-              onTap: () => widget.onOpen(_Section.server),
-            ),
-          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(Tk.s1, 0, Tk.s1, Tk.s3),
           child: TextField(
@@ -616,9 +591,7 @@ class _SectionListState extends State<_SectionList> {
           for (final sec in sections)
             _Result(section: sec, onTap: () => widget.onOpen(sec)),
         ] else
-          for (final s in _Section.shown.where(
-            (s) => s != _Section.server,
-          )) ...<Widget>[
+          for (final s in _Section.shown) ...<Widget>[
             if (s.startsGroup)
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -781,7 +754,6 @@ class _SectionBody extends StatelessWidget {
                       _Section.desktop => _desktop(context, settings),
                       _Section.input => _input(context, settings),
                       _Section.terminal => _terminal(context, settings),
-                      _Section.server => const <Widget>[ServerSettings()],
                       _Section.thisComputer => const <Widget>[
                         RemoteAccessSettings(),
                       ],
@@ -865,7 +837,7 @@ class _SectionBody extends StatelessWidget {
           onChanged: s.setCompact,
         ),
         SettingsChoice<HostLayout>(
-          icon: PsIcons.squaresFour,
+          icon: PsIcons.layout,
           title: context.l10n.settingsHostLayout,
           value: s.hostLayout,
           options: <HostLayout, String>{
@@ -917,14 +889,7 @@ class _SectionBody extends StatelessWidget {
           onChanged: s.setSidebarExpanded,
         ),
         SettingsSwitch(
-          icon: PsIcons.keyboard,
-          title: context.l10n.settingsBottomBar,
-          subtitle: context.l10n.settingsBottomBarBody,
-          value: s.showBottomBar,
-          onChanged: s.setShowBottomBar,
-        ),
-        SettingsSwitch(
-          icon: PsIcons.clockCounterClockwise,
+          icon: PsIcons.clock,
           title: context.l10n.settingsSidebarRecent,
           subtitle: context.l10n.settingsSidebarRecentBody,
           value: s.sidebarRecent,
@@ -1027,7 +992,7 @@ class _SectionBody extends StatelessWidget {
         : '';
     return <Widget>[
       SettingsChoice<String>(
-        icon: PsIcons.squaresFour,
+        icon: PsIcons.layout,
         title: l.settingsTile,
         subtitle: l.settingsTileBody,
         value: current,
@@ -2049,11 +2014,7 @@ class _EngineStatusState extends State<EngineStatus> {
                   ? context.l10n.settingsEngineOk
                   : context.l10n.statusChecking,
               trailing: support != null
-                  ? Icon(
-                      PsIcons.checkCircleFill,
-                      size: 20,
-                      color: c.reachable,
-                    )
+                  ? Icon(PsIcons.checkCircleFill, size: 20, color: c.reachable)
                   : snap.hasError
                   ? Icon(PsIcons.warningCircle, size: 20, color: c.danger)
                   : const SizedBox(

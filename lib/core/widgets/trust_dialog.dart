@@ -79,7 +79,7 @@ Future<bool> showTrustDialog(
                     ),
                     child: SelectableText(
                       value,
-                      style: monoStyle(ctx, size: 11.5),
+                      style: monoStyle(ctx, size: 12.5),
                     ),
                   ),
                   const SizedBox(height: Tk.s3),

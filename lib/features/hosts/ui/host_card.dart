@@ -550,7 +550,7 @@ class _HostCardState extends State<HostCard> {
                         icon: Icon(
                           PsIcons.lightning,
                           size: 18,
-                          color: c.sleeping,
+                          color: c.textSecondary,
                         ),
                       )
                     : widget.connected
@@ -668,7 +668,7 @@ class _HostCardState extends State<HostCard> {
             IconButton(
               tooltip: context.l10n.commonWake,
               onPressed: () => _act(HostAction.wake),
-              icon: Icon(PsIcons.lightning, color: c.sleeping),
+              icon: Icon(PsIcons.lightning, color: c.textSecondary),
             ),
           _Menu(
             host: host,
@@ -923,7 +923,7 @@ class _MetaLine extends StatelessWidget {
     final last = host.lastConnected;
     final parts = <Widget>[
       if (withProtocol) _ProtocolBadge(protocol: host.protocol),
-      if (connected) _Tag(label: context.l10n.hostCardConnected, accent: true),
+      if (connected) _Tag(label: context.l10n.hostCardConnected, live: true),
       // Whose it is, as the web console's tag says.
       if (sharedBy case final owner?)
         _Tag(label: context.l10n.hostSharedBy(owner), accent: true)
@@ -961,10 +961,15 @@ class _MetaLine extends StatelessWidget {
 }
 
 class _Tag extends StatelessWidget {
-  const _Tag({required this.label, this.accent = false});
+  const _Tag({required this.label, this.accent = false, this.live = false});
 
   final String label;
+  /// Yours to know about (shared, forwarding): in the accent.
   final bool accent;
+
+  /// A session is open to it: in the status green (it answers, it isn't
+  /// something to press).
+  final bool live;
 
   @override
   Widget build(BuildContext context) {
@@ -972,7 +977,11 @@ class _Tag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: accent ? c.accentMuted : c.surfaceHigh,
+        color: live
+            ? c.reachable.withValues(alpha: 0.14)
+            : accent
+            ? c.accentMuted
+            : c.surfaceHigh,
         borderRadius: BorderRadius.circular(Tk.radiusSm),
       ),
       child: Text(
@@ -981,7 +990,11 @@ class _Tag extends StatelessWidget {
           fontFamily: uiFont,
           fontSize: 12,
           fontWeight: FontWeight.w500,
-          color: accent ? c.accent : c.textSecondary,
+          color: live
+              ? c.reachable
+              : accent
+              ? c.accent
+              : c.textSecondary,
         ),
       ),
     );

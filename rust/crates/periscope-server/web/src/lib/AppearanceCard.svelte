@@ -33,7 +33,7 @@
 
 <section class="card">
   <h2>Appearance</h2>
-  <p class="muted">How this page looks, in this browser.</p>
+  <p class="muted">Theme, accent and motion follow your account (the app's too); text size and spacing are for this browser.</p>
 
   <div class="setting">
     <span class="label">Theme</span>

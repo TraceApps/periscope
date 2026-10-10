@@ -23,7 +23,8 @@
   });
 
   const score = $derived(result?.score ?? 0);
-  const colors = ['var(--danger)', '#f97316', 'var(--asleep)', 'var(--online)', 'var(--online)'];
+  // Weak and very weak in danger, fair in brass (needs a look), good and strong in green.
+  const colors = ['var(--danger)', 'var(--danger)', 'var(--accent)', 'var(--online)', 'var(--online)'];
   $effect(() => {
     ok = !strong || !password || (result !== null && score >= STRONG);
   });

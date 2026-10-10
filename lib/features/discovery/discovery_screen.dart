@@ -294,7 +294,7 @@ class _FoundTile extends StatelessWidget {
                   if (host.name != null) host.address,
                   ?host.mac,
                 ].join('  ·  '),
-                style: monoStyle(context, size: 11.5, color: c.textFaint),
+                style: monoStyle(context, size: 12.5, color: c.textFaint),
               ),
             ],
             const SizedBox(height: Tk.s2),
@@ -542,7 +542,7 @@ class _TailscaleTabState extends State<_TailscaleTab>
                             ].join('  ·  '),
                             style: monoStyle(
                               context,
-                              size: 11.5,
+                              size: 12.5,
                               color: c.textFaint,
                             ),
                           ),

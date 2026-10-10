@@ -16,7 +16,6 @@ import '../../server/periscope_server.dart';
 import '../../files/files_host.dart';
 import '../os_detection.dart';
 import '../../../app/app_commands.dart';
-import '../../../app/shell_menu.dart';
 import '../../../app/app_scope.dart';
 import '../../../core/widgets/edge_fade.dart';
 import '../../../core/widgets/settings_widgets.dart' show sectionHeadingStyle;
@@ -1533,8 +1532,6 @@ class _Header extends StatelessWidget {
     // sidebar (or a phone's drawer), and the title bar when that's slim.
     return Row(
       children: <Widget>[
-        // The menu (a phone's drawer), as on every main screen.
-        const ShellMenuButton(),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1884,10 +1881,10 @@ class _ViewButton extends StatelessWidget {
     final l = context.l10n;
     final layout = settings.hostLayout;
     final icon = switch (layout) {
-      HostLayout.grid => PsIcons.squaresFour,
+      HostLayout.grid => PsIcons.gridFour,
       HostLayout.list => PsIcons.rows,
       HostLayout.dense => PsIcons.rows,
-      HostLayout.auto => PsIcons.squaresFour,
+      HostLayout.auto => PsIcons.layout,
     };
     PopupMenuEntry<VoidCallback> choice(HostLayout v, String label) =>
         CheckedPopupMenuItem<VoidCallback>(

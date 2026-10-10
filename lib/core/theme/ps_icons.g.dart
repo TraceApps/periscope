@@ -48,6 +48,7 @@ abstract final class PsIcons {
   static const IconData cellTower = IconData(0xebaa, fontFamily: 'PhosphorRegular');
   static const IconData chartLine = IconData(0xe154, fontFamily: 'PhosphorRegular');
   static const IconData chartLineUp = IconData(0xe156, fontFamily: 'PhosphorRegular');
+  static const IconData chartLineUpFill = IconData(0xe156, fontFamily: 'PhosphorFill');
   static const IconData chatCircle = IconData(0xe168, fontFamily: 'PhosphorRegular');
   static const IconData check = IconData(0xe182, fontFamily: 'PhosphorRegular');
   static const IconData checkCircle = IconData(0xe184, fontFamily: 'PhosphorRegular');
@@ -108,6 +109,7 @@ abstract final class PsIcons {
   static const IconData gitMerge = IconData(0xe280, fontFamily: 'PhosphorRegular');
   static const IconData globe = IconData(0xe288, fontFamily: 'PhosphorRegular');
   static const IconData globeHemisphereWest = IconData(0xe28c, fontFamily: 'PhosphorRegular');
+  static const IconData gridFour = IconData(0xe296, fontFamily: 'PhosphorRegular');
   static const IconData hand = IconData(0xe298, fontFamily: 'PhosphorRegular');
   static const IconData handHeart = IconData(0xe810, fontFamily: 'PhosphorRegular');
   static const IconData handTap = IconData(0xec90, fontFamily: 'PhosphorRegular');
@@ -123,7 +125,9 @@ abstract final class PsIcons {
   static const IconData info = IconData(0xe2ce, fontFamily: 'PhosphorRegular');
   static const IconData key = IconData(0xe2d6, fontFamily: 'PhosphorRegular');
   static const IconData keyboard = IconData(0xe2d8, fontFamily: 'PhosphorRegular');
+  static const IconData keyboardFill = IconData(0xe2d8, fontFamily: 'PhosphorFill');
   static const IconData laptop = IconData(0xe586, fontFamily: 'PhosphorRegular');
+  static const IconData layout = IconData(0xe6d6, fontFamily: 'PhosphorRegular');
   static const IconData lightning = IconData(0xe2de, fontFamily: 'PhosphorRegular');
   static const IconData link = IconData(0xe2e2, fontFamily: 'PhosphorRegular');
   static const IconData linkBreak = IconData(0xe2e4, fontFamily: 'PhosphorRegular');

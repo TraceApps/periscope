@@ -43,8 +43,10 @@ void main() {
         scope: scope,
         device: device,
       );
-      // Settings, from the rail.
+      // Settings, from the menu under you at the sidebar's foot.
       await tester.tap(_settings());
+      await tester.pumpAndSettle();
+      await tester.tap(_menuSettings());
       await tester.pumpAndSettle();
       for (final section in sections) {
         await tester.tap(find.text(section).first);
@@ -74,20 +76,30 @@ void main() {
     ],
     'keys': <Finder Function()>[
       () => _settings(),
+      // Under you, at the sidebar's foot: its menu's Settings.
+      () => _menuSettings(),
       () => find.text('Security').first,
       () => find.text('SSH Keys').last,
     ],
     'trusted': <Finder Function()>[
       () => _settings(),
+      // Under you, at the sidebar's foot: its menu's Settings.
+      () => _menuSettings(),
       () => find.text('Security').first,
       () => find.text('Trusted Servers').last,
     ],
     'diagnostics': <Finder Function()>[
       () => _settings(),
+      // Under you, at the sidebar's foot: its menu's Settings.
+      () => _menuSettings(),
       () => find.text('About').first,
       () => find.text('Diagnostics').last,
     ],
-    'files': <Finder Function()>[() => find.text('Files').first],
+    'files': <Finder Function()>[
+      () => find.byTooltip('Files').evaluate().isNotEmpty
+          ? find.byTooltip('Files').first
+          : find.text('Files').first,
+    ],
   };
   for (final device in <Device>[
     Device.phone,
@@ -133,8 +145,10 @@ void main() {
   }
 }
 
-/// Settings in the navigation: a slim sidebar names it in a tooltip, a
-/// phone's bottom bar in its label.
-Finder _settings() => find.byTooltip('Settings').evaluate().isNotEmpty
-    ? find.byTooltip('Settings').first
-    : find.text('Settings').first;
+/// You, at the sidebar's foot: a slim sidebar names it in a tooltip.
+Finder _settings() => find.byTooltip('You').evaluate().isNotEmpty
+    ? find.byTooltip('You').first
+    : find.text('You').first;
+
+/// Settings in the menu under you.
+Finder _menuSettings() => find.widgetWithText(MenuItemButton, 'Settings');

@@ -1,10 +1,12 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../app/app_scope.dart';
+import '../../../app/place_back.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
@@ -14,6 +16,7 @@ import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
 import '../provider_logo.dart';
 import '../sso_flow.dart';
+import '../server_settings.dart';
 import 'manage_common.dart';
 
 class _Account {
@@ -220,11 +223,32 @@ class _AccountScreenState extends State<AccountScreen>
   Widget build(BuildContext context) {
     final l = context.l10n;
     final a = data;
+    final server = AppScope.of(context).server;
+    // You on this server: its groups first (they need nothing loaded), then
+    // your profile and sign-in, then Sign Out.
     return Scaffold(
-      appBar: AppBar(title: Text(l.manageAccount)),
-      body: a == null
-          ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
-          : AdaptivePage(children: _groups(l, a)),
+      appBar: AppBar(
+        leading: placeBackButton(context),
+        title: Text(l.manageAccount),
+      ),
+      body: server == null
+          ? const SizedBox.shrink()
+          : ListenableBuilder(
+              listenable: server,
+              builder: (context, _) => AdaptivePage(
+                children: <Widget>[
+                  ...serverAccountGroups(context, server),
+                  if (a == null)
+                    LoadState(
+                      error: loadError,
+                      onRetry: () => unawaited(reload()),
+                    )
+                  else
+                    ..._groups(l, a),
+                  serverSignOutGroup(context, server),
+                ],
+              ),
+            ),
     );
   }
 

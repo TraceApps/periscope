@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6,19 +7,17 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/theme/tokens.dart';
-import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/password_field.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import 'help_someone.dart';
-import 'manage/manage_screen.dart';
 import 'periscope_server.dart';
 import 'server_addresses.dart';
 import 'provider_logo.dart';
 import '../backup/backup_settings.dart';
 import 'sso_flow.dart';
 
-/// Settings > Periscope Server: signing in to one, and who's signed in.
+/// Account, signed out: signing in to a Periscope Server.
 class ServerSettings extends StatelessWidget {
   const ServerSettings({super.key});
 
@@ -26,11 +25,7 @@ class ServerSettings extends StatelessWidget {
   Widget build(BuildContext context) {
     final server = AppScope.of(context).server;
     if (server == null) return const SizedBox.shrink();
-    return ListenableBuilder(
-      listenable: server,
-      builder: (context, _) =>
-          server.signedIn ? _SignedIn(server) : _SignedOut(server),
-    );
+    return _SignedOut(server);
   }
 }
 
@@ -59,148 +54,102 @@ class _SignedOut extends StatelessWidget {
   }
 }
 
-class _SignedIn extends StatefulWidget {
-  const _SignedIn(this.server);
-  final PeriscopeServer server;
-
-  @override
-  State<_SignedIn> createState() => _SignedInState();
+/// Asks before signing out of [server], then signs out.
+Future<void> confirmServerSignOut(
+  BuildContext context,
+  PeriscopeServer server,
+) async {
+  final l = context.l10n;
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l.serverSignOutTitle),
+      content: Text(l.serverSignOutBody(server.title)),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(l.commonCancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(l.serverSignOut),
+        ),
+      ],
+    ),
+  );
+  if (go == true) await server.signOut();
 }
 
-class _SignedInState extends State<_SignedIn> {
-  PeriscopeServer get server => widget.server;
-
-  @override
-  void initState() {
-    super.initState();
-    // Asked once, here, of someone already signed in.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(offerWebHosts(context));
-    });
-  }
-
-  Future<void> _signOut(BuildContext context) async {
-    final l = context.l10n;
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l.serverSignOutTitle),
-        content: Text(l.serverSignOutBody(server.title)),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l.serverSignOut),
-          ),
-        ],
-      ),
-    );
-    if (go == true) await server.signOut();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final devices = server.devices;
-    final online = devices.where((d) => d.online).length;
-    final error = server.error;
-    // Its groups side by side on a wide window, as every settings page.
-    return BalancedColumns(
-      minColumnWidth: pageColumnWidth,
-      runSpacing: 0,
+/// Account's groups for the server you're signed in to: who you are there
+/// and its addresses, your synced connections, Help Someone and the web
+/// console. (Sign Out is the page's last group: [serverSignOutGroup].)
+List<Widget> serverAccountGroups(BuildContext context, PeriscopeServer server) {
+  final l = context.l10n;
+  return <Widget>[
+    SettingsGroup(
       children: <Widget>[
-        SettingsGroup(
-          children: <Widget>[
-            if (server.needsSignIn)
-              SettingsRow(
-                icon: PsIcons.clockCountdown,
-                iconColor: Theme.of(context).colorScheme.error,
-                title: l.serverSignedOutTitle,
-                subtitle: l.serverSignedOutBody(server.url ?? ''),
-                trailing: FilledButton(
-                  onPressed: () => unawaited(showServerSignIn(context, server)),
-                  child: Text(l.serverSignInAgain),
-                ),
-              ),
-            SettingsRow(
-              icon: PsIcons.userCircle,
-              title: server.accountName ?? server.username ?? '',
-              subtitle: l.serverAccountOn(server.username ?? '', server.title),
+        if (server.needsSignIn)
+          SettingsRow(
+            icon: PsIcons.clockCountdown,
+            iconColor: Theme.of(context).colorScheme.error,
+            title: l.serverSignedOutTitle,
+            subtitle: l.serverSignedOutBody(server.url ?? ''),
+            trailing: FilledButton(
+              onPressed: () => unawaited(showServerSignIn(context, server)),
+              child: Text(l.serverSignInAgain),
             ),
-            SettingsLink(
-              icon: PsIcons.globe,
-              title: l.serverAddressesTitle,
-              subtitle: server.url,
-              badge: ServerAddressPill(server),
-              onTap: () => unawaited(showServerAddresses(context, server)),
-            ),
-            SettingsRow(
-              icon: error != null && !server.needsSignIn
-                  ? PsIcons.warningCircle
-                  : PsIcons.monitor,
-              iconColor: error != null && !server.needsSignIn
-                  ? Theme.of(context).colorScheme.error
-                  : null,
-              title: !server.loaded
-                  ? l.serverLoading
-                  : l.serverComputers(devices.length, online),
-              subtitle: error != null && !server.needsSignIn
-                  ? error
-                  : l.serverComputersBody,
-              trailing: IconButton(
-                tooltip: l.serverRefresh,
-                icon: const Icon(PsIcons.arrowClockwise, size: 20),
-                onPressed: () => unawaited(server.refresh()),
-              ),
-            ),
-          ],
+          ),
+        SettingsRow(
+          icon: PsIcons.userCircle,
+          title: server.accountName ?? server.username ?? '',
+          subtitle: l.serverAccountOn(server.username ?? '', server.title),
         ),
-        const BackupSettings().serverSyncGroup(context, server),
-        SettingsGroup(
-          title: l.serverGroup,
-          footer: l.serverSignedInFooter,
-          children: <Widget>[
-            SettingsLink(
-              icon: PsIcons.slidersHorizontal,
-              title: l.manageTitle,
-              subtitle: l.manageSummary(server.title),
-              onTap: () => unawaited(ManageServerScreen.open(context)),
-            ),
-            SettingsLink(
-              icon: PsIcons.headset,
-              title: l.serverHelpSomeone,
-              subtitle: l.serverHelpSomeoneBody,
-              onTap: () => unawaited(showHelpSomeone(context, server)),
-            ),
-            SettingsLink(
-              icon: PsIcons.userGear,
-              title: l.serverOpenInBrowser,
-              subtitle: l.serverOpenInBrowserBody,
-              onTap: () => unawaited(
-                launchUrl(
-                  Uri.parse(server.url!),
-                  mode: LaunchMode.externalApplication,
-                ),
-              ),
-            ),
-          ],
+        SettingsLink(
+          icon: PsIcons.globe,
+          title: l.serverAddressesTitle,
+          subtitle: server.url,
+          badge: ServerAddressPill(server),
+          onTap: () => unawaited(showServerAddresses(context, server)),
         ),
-        SettingsGroup(
-          children: <Widget>[
-            SettingsLink(
-              icon: PsIcons.signOut,
-              title: l.serverSignOut,
-              onTap: () => unawaited(_signOut(context)),
+      ],
+    ),
+    const BackupSettings().serverSyncGroup(context, server),
+    SettingsGroup(
+      title: l.serverGroup,
+      children: <Widget>[
+        SettingsLink(
+          icon: PsIcons.headset,
+          title: l.serverHelpSomeone,
+          subtitle: l.serverHelpSomeoneBody,
+          onTap: () => unawaited(showHelpSomeone(context, server)),
+        ),
+        SettingsLink(
+          icon: PsIcons.userGear,
+          title: l.serverOpenInBrowser,
+          subtitle: l.serverOpenInBrowserBody,
+          onTap: () => unawaited(
+            launchUrl(
+              Uri.parse(server.url!),
+              mode: LaunchMode.externalApplication,
             ),
-          ],
+          ),
+        ),
+      ],
+    ),
+  ];
+}
+
+/// Account's last group: signing out of [server].
+Widget serverSignOutGroup(BuildContext context, PeriscopeServer server) =>
+    SettingsGroup(
+      children: <Widget>[
+        SettingsLink(
+          icon: PsIcons.signOut,
+          title: context.l10n.serverSignOut,
+          onTap: () => unawaited(confirmServerSignOut(context, server)),
         ),
       ],
     );
-  }
-}
 
 /// Asks for a server's address, a username and a password, and signs in;
 /// true once signed in.

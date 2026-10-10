@@ -612,7 +612,7 @@ class _SshScreenState extends State<SshScreen> {
                   ? '${_host.username}@${_host.endpoint}'
                   : _state,
               overflow: TextOverflow.ellipsis,
-              style: monoStyle(context, size: 11, color: c.textFaint),
+              style: monoStyle(context, size: 12, color: c.textFaint),
             ),
           ],
         ),

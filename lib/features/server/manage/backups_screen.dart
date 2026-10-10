@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -252,7 +253,7 @@ class _BackupsScreenState extends State<BackupsScreen>
         SettingsGroup(
           children: <Widget>[
             SettingsRow(
-              icon: PsIcons.clockCounterClockwise,
+              icon: PsIcons.arrowCounterClockwise,
               title: _phase!,
               below: const LinearProgressIndicator(),
             ),
@@ -342,6 +343,7 @@ class _BackupsScreenState extends State<BackupsScreen>
                   formatBytes((b['size'] as num?)?.toInt() ?? 0),
                 ),
                 trailing: PopupMenuButton<String>(
+                  icon: const Icon(PsIcons.dotsThreeVertical),
                   enabled: !busy,
                   onSelected: (v) => unawaited(switch (v) {
                     'download' => _download(b),

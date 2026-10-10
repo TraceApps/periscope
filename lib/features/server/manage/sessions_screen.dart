@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -92,10 +93,7 @@ class _SessionsScreenState extends State<SessionsScreen>
                 SettingsGroup(
                   children: <Widget>[
                     if (list.isEmpty)
-                      SettingsRow(
-                        icon: PsIcons.stack,
-                        title: l.sessionsNone,
-                      ),
+                      SettingsRow(icon: PsIcons.stack, title: l.sessionsNone),
                     for (final s in list)
                       SettingsRow(
                         icon: PsIcons.monitor,

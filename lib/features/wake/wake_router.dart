@@ -2,6 +2,7 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/theme/theme.dart';
 import '../../core/settings/settings_store.dart';
 import '../../l10n/l10n.dart';
 import '../hosts/model/host.dart';
@@ -249,7 +250,7 @@ class _NetworksDialogState extends State<_NetworksDialog> {
         minLines: 3,
         maxLines: 8,
         autocorrect: false,
-        style: const TextStyle(fontFamily: 'monospace'),
+        style: const TextStyle(fontFamily: monoFont),
         onChanged: (_) {
           if (_invalid) setState(() => _invalid = false);
         },

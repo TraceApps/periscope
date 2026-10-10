@@ -74,7 +74,7 @@
   .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--r-md); overflow: hidden; align-self: flex-start; }
   .seg button { padding: 8px 14px; border: 0; background: transparent; color: var(--text-2); font: inherit; cursor: pointer; }
   .seg button.on { background: var(--accent-soft, var(--high)); color: var(--accent); font-weight: 600; }
-  .warn { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--asleep, #c80); border-radius: var(--r-md); }
+  .warn { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--accent); border-radius: var(--r-md); }
   .warn code { font-size: 12.5px; overflow-wrap: anywhere; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
   .row.end { justify-content: flex-end; }

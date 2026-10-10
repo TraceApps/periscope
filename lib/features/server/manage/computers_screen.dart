@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -381,7 +382,7 @@ class _ComputersScreenState extends State<ComputersScreen>
       icon: picked
           ? PsIcons.checkCircleFill
           : c.online
-          ? PsIcons.monitor
+          ? PsIcons.monitorFill
           : PsIcons.monitor,
       iconColor: picked
           ? colors.accent

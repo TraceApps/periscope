@@ -92,13 +92,17 @@ export function accentColors(hex, theme) {
   const at = (light, sat = s) => fromHsl({ h, s: clamp(sat, 0, 1), l: clamp(light, 0, 1) });
   const fillL = dark ? l : clamp(l, 0.42, 0.56);
   const fill = at(fillL);
-  const ink = dark ? fill : at(clamp(l * 0.45, 0.2, 0.3));
+  // Text in the accent stays light enough to read on dark, dark enough on light.
+  const ink = dark ? (l >= 0.6 ? fill : at(0.65)) : at(clamp(l * 0.45, 0.2, 0.3));
+  // On the fill: near-black or white, whichever reads better.
+  const darkText = at(0.08, 0.6);
+  const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   return {
     '--accent': ink,
     '--accent-fill': fill,
     '--accent-hover': at(fillL + (dark ? 0.08 : -0.05)),
     '--accent-muted': dark ? at(0.16, s * 0.45) : at(0.91, s * 0.6),
-    '--on-accent': luminance(fill) > 0.35 ? at(0.08, 0.6) : '#ffffff',
+    '--on-accent': contrast(darkText, fill) >= contrast('#ffffff', fill) ? darkText : '#ffffff',
     '--alt': fromHsl({ h: (h + 342) % 360, s, l: fillL }),
   };
 }

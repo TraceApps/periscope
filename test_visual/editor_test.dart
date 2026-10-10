@@ -25,7 +25,7 @@ void main() {
         find.byType(MaterialApp),
         matchesGoldenFile('shots/editor_${device.name}.png'),
       );
-      await tester.drag(find.byType(ListView).last, const Offset(0, -8000));
+      await tester.drag(_form(), const Offset(0, -8000));
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(MaterialApp),
@@ -38,7 +38,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Share Clipboard').last);
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(ListView).last, const Offset(0, -8000));
+      await tester.drag(_form(), const Offset(0, -8000));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Use the App Default'), findsOneWidget);
       await expectLater(
@@ -55,7 +55,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Desktop Effects').last);
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(ListView).last, const Offset(0, -8000));
+      await tester.drag(_form(), const Offset(0, -8000));
       await tester.pumpAndSettle();
       expect(find.text('As Quality has it'), findsNWidgets(4));
       await tester.tap(find.text('Wallpaper'));
@@ -69,3 +69,8 @@ void main() {
     });
   }
 }
+
+/// The editor's own scroller: a list, or two columns on a wide window.
+Finder _form() => find
+    .descendant(of: find.byType(Form), matching: find.byType(Scrollable))
+    .first;

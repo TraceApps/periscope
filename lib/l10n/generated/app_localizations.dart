@@ -181,7 +181,7 @@ abstract class AppLocalizations {
   /// No description provided for @navHosts.
   ///
   /// In en, this message translates to:
-  /// **'Hosts'**
+  /// **'Computers'**
   String get navHosts;
 
   /// No description provided for @navFiles.
@@ -201,6 +201,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Settings'**
   String get navSettings;
+
+  /// No description provided for @navServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get navServer;
+
+  /// No description provided for @navYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get navYou;
+
+  /// No description provided for @navAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin'**
+  String get navAdmin;
+
+  /// No description provided for @navSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In to a Server'**
+  String get navSignIn;
 
   /// No description provided for @hostsWakeAndConnectTitle.
   ///
@@ -6253,7 +6277,7 @@ abstract class AppLocalizations {
   /// No description provided for @shortcutsSections.
   ///
   /// In en, this message translates to:
-  /// **'Hosts, Files, Sessions, Settings'**
+  /// **'Computers, Sessions, Files'**
   String get shortcutsSections;
 
   /// No description provided for @shortcutsSettings.
@@ -6435,24 +6459,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wake Again'**
   String get hostsWakeAgain;
-
-  /// No description provided for @navOpen.
-  ///
-  /// In en, this message translates to:
-  /// **'Open Menu'**
-  String get navOpen;
-
-  /// No description provided for @settingsBottomBar.
-  ///
-  /// In en, this message translates to:
-  /// **'Bottom Bar'**
-  String get settingsBottomBar;
-
-  /// No description provided for @settingsBottomBarBody.
-  ///
-  /// In en, this message translates to:
-  /// **'On a phone, the places along the bottom. The menu has them either way.'**
-  String get settingsBottomBarBody;
 
   /// No description provided for @settingsSidebarRecent.
   ///
@@ -6898,24 +6904,6 @@ abstract class AppLocalizations {
   /// **'Leaving the app during a session shrinks it into a small window that stays on screen, to watch while you do something else.'**
   String get settingsPictureInPictureBody;
 
-  /// No description provided for @settingsServer.
-  ///
-  /// In en, this message translates to:
-  /// **'Account'**
-  String get settingsServer;
-
-  /// No description provided for @settingsServerSummary.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in, sync and your server'**
-  String get settingsServerSummary;
-
-  /// No description provided for @settingsKeywordsServer.
-  ///
-  /// In en, this message translates to:
-  /// **'server account sign in log in login sync backup restore address home remote anywhere relay self-hosted computers devices internet'**
-  String get settingsKeywordsServer;
-
   /// No description provided for @serverAnswered.
   ///
   /// In en, this message translates to:
@@ -7006,41 +6994,11 @@ abstract class AppLocalizations {
   /// **'Its computers leave your list here until you sign in again. Nothing changes on {server}.'**
   String serverSignOutBody(String server);
 
-  /// No description provided for @serverSignedInFooter.
-  ///
-  /// In en, this message translates to:
-  /// **'Manage your account and computers here, or everything on the server in a browser.'**
-  String get serverSignedInFooter;
-
   /// No description provided for @serverAccountOn.
   ///
   /// In en, this message translates to:
   /// **'{username} on {server}'**
   String serverAccountOn(String username, String server);
-
-  /// No description provided for @serverLoading.
-  ///
-  /// In en, this message translates to:
-  /// **'Loading…'**
-  String get serverLoading;
-
-  /// No description provided for @serverComputers.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =0{No computers yet} =1{1 computer, {online} online} other{{count} computers, {online} online}}'**
-  String serverComputers(int count, int online);
-
-  /// No description provided for @serverComputersBody.
-  ///
-  /// In en, this message translates to:
-  /// **'In your host list, under the server\'s name.'**
-  String get serverComputersBody;
-
-  /// No description provided for @serverRefresh.
-  ///
-  /// In en, this message translates to:
-  /// **'Refresh'**
-  String get serverRefresh;
 
   /// No description provided for @serverOpenInBrowser.
   ///
@@ -7342,29 +7300,11 @@ abstract class AppLocalizations {
   /// **'Open this on the computer you need help with, and follow the steps: {url}'**
   String helpShareText(String url);
 
-  /// No description provided for @manageTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Manage Server'**
-  String get manageTitle;
-
-  /// No description provided for @manageSummary.
-  ///
-  /// In en, this message translates to:
-  /// **'Your account, computers and people on {server}'**
-  String manageSummary(String server);
-
   /// No description provided for @manageAccount.
   ///
   /// In en, this message translates to:
   /// **'Account'**
   String get manageAccount;
-
-  /// No description provided for @manageAccountBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Name, email, password, two-step verification and sign-in methods.'**
-  String get manageAccountBody;
 
   /// No description provided for @manageComputers.
   ///
@@ -7384,23 +7324,11 @@ abstract class AppLocalizations {
   /// **'People'**
   String get managePeople;
 
-  /// No description provided for @managePeopleBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Invite, change roles, reset passwords.'**
-  String get managePeopleBody;
-
   /// No description provided for @manageDeploy.
   ///
   /// In en, this message translates to:
   /// **'Deploy'**
   String get manageDeploy;
-
-  /// No description provided for @manageDeployBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Agent builds, updates and deploy keys.'**
-  String get manageDeployBody;
 
   /// No description provided for @manageActivity.
   ///
@@ -7408,29 +7336,11 @@ abstract class AppLocalizations {
   /// **'Activity'**
   String get manageActivity;
 
-  /// No description provided for @manageActivityBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Who connected, signed in or changed what.'**
-  String get manageActivityBody;
-
   /// No description provided for @manageServerSettings.
   ///
   /// In en, this message translates to:
-  /// **'Server Settings'**
+  /// **'Server'**
   String get manageServerSettings;
-
-  /// No description provided for @manageServerSettingsBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Name, password policy, email, single sign-on and the server log.'**
-  String get manageServerSettingsBody;
-
-  /// No description provided for @manageOpenInBrowser.
-  ///
-  /// In en, this message translates to:
-  /// **'Open Web Console'**
-  String get manageOpenInBrowser;
 
   /// No description provided for @manageSaved.
   ///
@@ -10084,12 +9994,6 @@ abstract class AppLocalizations {
   /// **'Sessions'**
   String get manageSessions;
 
-  /// No description provided for @manageSessionsBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Who is connected right now, and ending a session.'**
-  String get manageSessionsBody;
-
   /// No description provided for @sessionsNone.
   ///
   /// In en, this message translates to:
@@ -11656,48 +11560,6 @@ abstract class AppLocalizations {
   /// **'Server'**
   String get serverGroup;
 
-  /// No description provided for @accountCardSignIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign In to a Server'**
-  String get accountCardSignIn;
-
-  /// No description provided for @accountCardSignInBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Your computers, hosts and settings, on every device'**
-  String get accountCardSignInBody;
-
-  /// No description provided for @accountStatusSignedOut.
-  ///
-  /// In en, this message translates to:
-  /// **'Signed out. Tap to sign in again'**
-  String get accountStatusSignedOut;
-
-  /// No description provided for @accountStatusOffline.
-  ///
-  /// In en, this message translates to:
-  /// **'Can\'t reach the server'**
-  String get accountStatusOffline;
-
-  /// No description provided for @accountStatusSyncOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Sync is off'**
-  String get accountStatusSyncOff;
-
-  /// No description provided for @accountStatusSyncOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Sync is on'**
-  String get accountStatusSyncOn;
-
-  /// No description provided for @accountStatusSyncProblem.
-  ///
-  /// In en, this message translates to:
-  /// **'Sync problem'**
-  String get accountStatusSyncProblem;
-
   /// No description provided for @serverBannerSignedOut.
   ///
   /// In en, this message translates to:
@@ -12138,7 +12000,7 @@ abstract class AppLocalizations {
   /// No description provided for @manageBackups.
   ///
   /// In en, this message translates to:
-  /// **'Backups'**
+  /// **'Server Backups'**
   String get manageBackups;
 
   /// No description provided for @manageBackupsBody.

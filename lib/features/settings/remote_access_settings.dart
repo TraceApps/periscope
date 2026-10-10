@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -202,9 +203,7 @@ class _RemoteAccessSettingsState extends State<RemoteAccessSettings> {
             ),
             if (on)
               SettingsRow(
-                icon: _running
-                    ? PsIcons.checkCircle
-                    : PsIcons.pauseCircle,
+                icon: _running ? PsIcons.checkCircle : PsIcons.pauseCircle,
                 title: _running ? l.remoteAccessRunning : l.remoteAccessStopped,
                 subtitle: _running
                     ? l.remoteAccessRunningBody

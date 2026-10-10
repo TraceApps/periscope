@@ -1,11 +1,15 @@
-<!-- Signed in: the sidebar, and the page it has chosen. The sidebar is
-     slim (just the icons) or opened out with their names, from its top
-     button or Ctrl+B, as the app's is, and stays as it was left. On a phone
-     the sidebar becomes a bar along the top. -->
+<!-- Signed in: the sidebar, and the page it has chosen, as the app's: the
+     places (Computers, Sessions, Files; for admins Activity, People, Deploy
+     and Server), and under your name a menu with Account, Settings, the
+     keyboard shortcuts and Sign Out. The sidebar is slim (just the icons) or
+     opened out with their names, from its top button or Ctrl+B, and stays
+     as it was left. On a phone, four tabs: Computers, Sessions, Files and
+     You (the rest). -->
 <script>
   import { api } from '../lib/api.js';
   import Logo from '../lib/Logo.svelte';
   import Icon from '../lib/Icon.svelte';
+  import { ICONS } from '../lib/icons.g.js';
   import Devices from './Devices.svelte';
   import DeviceDetail from './DeviceDetail.svelte';
   import People from './People.svelte';
@@ -13,7 +17,11 @@
   import Activity from './Activity.svelte';
   import Sessions from './Sessions.svelte';
   import Deploy from './Deploy.svelte';
-  import Settings from './Settings.svelte';
+  import ServerSettings from './ServerSettings.svelte';
+  import BrowserSettings from './BrowserSettings.svelte';
+  import Files from './Files.svelte';
+  import ComputerFiles from './ComputerFiles.svelte';
+  import You from './You.svelte';
   import Terminal from './Terminal.svelte';
   import Screen from './Screen.svelte';
   import HostFiles from './HostFiles.svelte';
@@ -34,13 +42,15 @@
     return () => document.removeEventListener('visibilitychange', back);
   });
 
+  // The places, in the app's order and with its icons.
   const pages = [
     { path: '/devices', label: 'Computers', icon: 'devices' },
     { path: '/sessions', label: 'Sessions', icon: 'sessions' },
+    { path: '/files', label: 'Files', icon: 'folder' },
+    { path: '/activity', label: 'Activity', icon: 'activity', admin: true },
     { path: '/people', label: 'People', icon: 'people', admin: true },
     { path: '/deploy', label: 'Deploy', icon: 'deploy', admin: true },
-    { path: '/activity', label: 'Activity', icon: 'activity', admin: true },
-    { path: '/settings', label: 'Settings', icon: 'settings', admin: true },
+    { path: '/server', label: 'Server', icon: 'server', admin: true },
   ];
   // Hosts (a terminal from the browser) when the server has it on, and always
   // for an admin, who can turn it on.
@@ -77,19 +87,37 @@
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   });
-  // Your account is off the menu, under your name.
+  // Under your name: Account and Settings (this browser), and on a phone the
+  // You tab that lists them with the admin places.
   const account = { path: '/account', label: 'Account' };
+  const settings = { path: '/settings', label: 'Settings' };
+  const you = { path: '/you', label: 'You' };
+  const mine = [account, settings, you];
+  let menuOpen = $state(false);
+  // The place you're on, in Phosphor's Fill style, as the app shows it.
+  const filled = (name) => (ICONS[`${name}-fill`] ? `${name}-fill` : name);
   // A computer's own page, and a terminal or desktop to a saved host, are under Computers.
   const deviceId = $derived(Number(/^\/devices\/(\d+)$/.exec(path)?.[1]) || null);
   const terminalId = $derived(Number(/^\/hosts\/(\d+)\/terminal$/.exec(path)?.[1]) || null);
   const screenId = $derived(Number(/^\/hosts\/(\d+)\/screen$/.exec(path)?.[1]) || null);
   const filesId = $derived(Number(/^\/hosts\/(\d+)\/files$/.exec(path)?.[1]) || null);
+  // A computer's files, opened from Files.
+  const computerFilesId = $derived(Number(/^\/devices\/(\d+)\/files$/.exec(path)?.[1]) || null);
+  // Where a saved host's files were opened from: Files, or Computers.
+  let filesFrom = $state('/devices');
   const current = $derived(
-    path === '/account' ? account : (shown.find((p) => p.path === (deviceId || terminalId || screenId || filesId ? '/devices' : path)) ?? shown[0]),
+    mine.find((m) => m.path === path) ??
+      (shown.find((p) => p.path === (computerFilesId || (filesId && filesFrom === '/files') ? '/files'
+        : deviceId || terminalId || screenId || filesId ? '/devices' : path)) ?? shown[0]),
   );
+
+  // On a phone, the places the four tabs leave out are under You, and lead
+  // back to it.
+  const underYou = $derived(current === account || current === settings || shown.indexOf(current) > 2);
 
   function go(e, to) {
     e?.preventDefault();
+    menuOpen = false;
     scrollTo(0, 0);
     history.pushState(null, '', to);
     path = to;
@@ -131,24 +159,43 @@
         {/if}
         <a href={p.path} class:current={p === current} aria-current={p === current ? 'page' : undefined}
           title={wide ? undefined : p.label} onclick={(e) => go(e, p.path)}>
-          <Icon name={p.icon} /><span class="label long">{p.label}</span><span class="label brief">{p.short ?? p.label}</span>
+          <Icon name={p === current ? filled(p.icon) : p.icon} /><span class="label long">{p.label}</span><span class="label brief">{p.short ?? p.label}</span>
         </a>
       {/each}
+      <!-- On a phone, the fourth tab: Account, Settings and, for admins, the
+           admin places, as a page. -->
+      <a class="you-tab" href="/you" class:current={mine.includes(current)} aria-current={current === you ? 'page' : undefined}
+        onclick={(e) => go(e, '/you')}>
+        <span class="avatar small" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</span><span class="label brief">You</span>
+      </a>
     </div>
-    <div class="me" class:current={current === account}>
-      <a class="mine" href="/account" aria-label="Your account, {user.name}" aria-current={current === account ? 'page' : undefined}
-        title={wide ? undefined : `${user.name} · Account`} onclick={(e) => go(e, '/account')}>
+    <div class="me" class:current={mine.includes(current)}>
+      <button class="mine" type="button" aria-haspopup="menu" aria-expanded={menuOpen} aria-label="You, {user.name}: Account, Settings, Sign Out"
+        title={wide ? undefined : user.name} onclick={() => (menuOpen = !menuOpen)}>
         <div class="avatar" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</div>
         <div class="who">
           <span class="name">{user.name}</span>
           <span class="role">{user.role === 'admin' ? 'Admin' : 'Member'}</span>
         </div>
-      </a>
-      <button class="out" type="button" aria-label="Sign Out" title="Sign Out" onclick={signOut}><Icon name="logout" size={18} /></button>
+      </button>
+      {#if menuOpen}
+        <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+        <div class="scrim" onclick={() => (menuOpen = false)}></div>
+        <div class="menu" role="menu" aria-label="You">
+          <a role="menuitem" href="/account" onclick={(e) => go(e, '/account')}><Icon name="user" size={18} />Account</a>
+          <a role="menuitem" href="/settings" onclick={(e) => go(e, '/settings')}><Icon name="settings" size={18} />Settings</a>
+          <button role="menuitem" type="button" onclick={() => { menuOpen = false; showingKeys = true; }}><Icon name="keyboard" size={18} />Keyboard Shortcuts</button>
+          <hr>
+          <button role="menuitem" type="button" onclick={signOut}><Icon name="logout" size={18} />Sign Out</button>
+        </div>
+      {/if}
     </div>
   </nav>
 
   <main>
+    {#if underYou}
+      <a class="to-you" href="/you" onclick={(e) => go(e, '/you')}><Icon name="back" size={18} />You</a>
+    {/if}
     {#if current.path === '/devices' && deviceId}
       {#key deviceId}
         <DeviceDetail id={deviceId} {user} onBack={() => go(null, '/devices')} />
@@ -157,13 +204,21 @@
       <Terminal id={terminalId} onBack={() => go(null, '/devices')} />
     {:else if current.path === '/devices' && screenId}
       <Screen id={screenId} onBack={() => go(null, '/devices')} />
-    {:else if current.path === '/devices' && filesId}
+    {:else if (current.path === '/devices' || current.path === '/files') && filesId}
       {#key filesId}
-        <HostFiles id={filesId} onBack={() => go(null, '/devices')} onTerminal={(h) => go(null, `/hosts/${h.id}/terminal`)} />
+        <HostFiles id={filesId} backLabel={filesFrom === '/files' ? 'Files' : 'Computers'} onBack={() => go(null, filesFrom)}
+          onTerminal={(h) => go(null, `/hosts/${h.id}/terminal`)} />
       {/key}
+    {:else if current.path === '/files' && computerFilesId}
+      {#key computerFilesId}
+        <ComputerFiles id={computerFilesId} onBack={() => go(null, '/files')} />
+      {/key}
+    {:else if current.path === '/files'}
+      <Files onOpenComputer={(id) => go(null, `/devices/${id}/files`)}
+        onOpenHost={(h) => { filesFrom = '/files'; go(null, `/hosts/${h.id}/files`); }} />
     {:else if current.path === '/devices'}
       <Devices {user} {gateway} onOpen={(id) => go(null, `/devices/${id}`)}
-        onOpenHost={(h, view) => go(null, `/hosts/${h.id}/${view ?? (h.protocol === 'ssh' ? 'terminal' : 'screen')}`)} />
+        onOpenHost={(h, view) => { filesFrom = '/devices'; go(null, `/hosts/${h.id}/${view ?? (h.protocol === 'ssh' ? 'terminal' : 'screen')}`); }} />
     {:else if current.path === '/sessions'}
       <Sessions {user} />
     {:else if current.path === '/people'}
@@ -172,10 +227,14 @@
       <Activity />
     {:else if current.path === '/deploy'}
       <Deploy />
-    {:else if current.path === '/settings'}
-      <Settings />
+    {:else if current.path === '/server'}
+      <ServerSettings />
+    {:else if current === settings}
+      <BrowserSettings />
     {:else if current === account}
       <Account {user} {onRenamed} />
+    {:else if current === you}
+      <You {user} admin={shown.filter((p) => p.admin)} onGo={(to) => go(null, to)} onShortcuts={() => (showingKeys = true)} onSignOut={signOut} />
     {:else}
       <Soon title={current.label} />
     {/if}
@@ -235,10 +294,26 @@
   .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-grow: 1; }
   .name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .role { font-size: 12px; color: var(--text-2); }
+  .me { position: relative; }
+  button.mine { border: 0; background: none; padding: 0; text-align: left; font: inherit; cursor: pointer; }
+  .scrim { position: fixed; inset: 0; z-index: 9; }
+  .menu { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 10; min-width: 216px; padding: 6px; display: flex; flex-direction: column;
+    background: var(--raised); border: 1px solid var(--border-strong); border-radius: var(--r-md);
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 12px 32px -8px rgb(0 0 0 / 0.55); }
+  .menu a, .menu button { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border: 0; border-radius: var(--r-sm);
+    background: none; color: var(--text); font: inherit; font-weight: 500; text-decoration: none; text-align: left; cursor: pointer; }
+  .menu a:hover, .menu button:hover { background: var(--high); color: var(--text); }
+  .menu :global(svg) { color: var(--text-2); }
+  .menu hr { border: 0; border-top: 1px solid var(--border); margin: 6px 4px; }
+  .you-tab { display: none !important; }
+  .avatar.small { width: 24px; height: 24px; font-size: 12px; }
   .out { width: 36px; height: 36px; border-radius: var(--r-sm); border: 0; background: transparent; color: var(--text-2); cursor: pointer;
     display: flex; align-items: center; justify-content: center; }
   .out:hover { background: var(--high); color: var(--text); }
   main { flex-grow: 1; min-width: 0; padding: 36px 44px; }
+  .to-you { display: none; align-items: center; gap: 6px; color: var(--text-2); text-decoration: none; font-weight: 500;
+    margin-bottom: 16px; }
+  .to-you:hover { color: var(--accent); }
 
   /* A phone: the brand and you along the top, the pages as tabs along the
      bottom, in thumb's reach (a member, with one page, has none). */
@@ -257,9 +332,12 @@
       font-size: 12px; min-width: 0; }
     .items a.current { background: transparent; }
     .items a.current :global(svg) { background: var(--accent-muted); border-radius: var(--r-md); padding: 3px 14px; box-sizing: content-box; }
-    .items:has(a:only-child) { display: none; }
-    .me { padding: 0; background: none; border: 0; flex-grow: 0; }
-    .who { display: none; }
+    /* Four tabs: the first three places and You; the admin places are on
+       the You page. */
+    .items a:nth-child(n + 4):not(.you-tab), .items .admin-head { display: none; }
+    .you-tab { display: flex !important; }
+    .to-you { display: inline-flex; }
+    .me { display: none; }
     main { padding: 24px 16px calc(96px + env(safe-area-inset-bottom)); }
   }
 </style>

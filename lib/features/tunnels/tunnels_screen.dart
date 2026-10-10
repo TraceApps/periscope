@@ -159,7 +159,7 @@ class _ForwardCardState extends State<_ForwardCard> {
               ),
               child: Text(
                 f.kind.label,
-                style: monoStyle(context, size: 11, color: c.accent),
+                style: monoStyle(context, size: 12, color: c.accent),
               ),
             ),
             const SizedBox(width: Tk.s3),
@@ -203,6 +203,7 @@ class _ForwardCardState extends State<_ForwardCard> {
                   )
                 : Switch(value: running != null, onChanged: _toggle),
             PopupMenuButton<_ForwardAction>(
+              icon: const Icon(PsIcons.dotsThreeVertical),
               tooltip: context.l10n.tunnelsActions,
               onSelected: (a) async {
                 switch (a) {

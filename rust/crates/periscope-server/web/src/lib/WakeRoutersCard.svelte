@@ -188,7 +188,7 @@
     <input type="checkbox" class="switch" checked={appearance.confirmWake} onchange={(e) => { appearance.confirmWake = e.currentTarget.checked; saveLook(); chose('confirm_wake'); }}>
   </label>
   {#if !enabled}
-    <p class="muted">A router is one of your saved SSH hosts, which needs the web terminal on. {user.role === 'admin' ? 'Turn it on in Settings > Features.' : 'An admin can turn it on.'}</p>
+    <p class="muted">A router is one of your saved SSH hosts, which needs the web terminal on. {user.role === 'admin' ? 'Turn it on in Server > Features.' : 'An admin can turn it on.'}</p>
   {:else if !routers}
     {#if error}<p class="error" role="alert">{error}</p>{:else}<Spinner />{/if}
   {:else}

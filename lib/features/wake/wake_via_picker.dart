@@ -40,6 +40,7 @@ class WakeViaPicker extends StatelessWidget {
     final known = hosts.any((h) => h.id == value);
     final gone = !known && value != null && stale != null;
     return DropdownButtonFormField<String?>(
+      icon: const Icon(PsIcons.caretDown, size: 18),
       initialValue: known || gone ? value : null,
       isExpanded: true,
       // Dropdowns default to a heavier style than text fields; this keeps a

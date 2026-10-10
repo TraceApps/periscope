@@ -241,6 +241,7 @@ class _WakeSetupState extends State<_WakeSetup> {
                 ),
               const SizedBox(height: Tk.s3),
               DropdownButtonFormField<String?>(
+                icon: const Icon(PsIcons.caretDown, size: 18),
                 initialValue: via,
                 decoration: InputDecoration(
                   labelText: l.editorWakeThrough,

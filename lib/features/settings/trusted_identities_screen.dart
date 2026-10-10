@@ -82,7 +82,7 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
                   title: e.key,
                   below: SelectableText(
                     hex ? formatFingerprint(e.value) : e.value,
-                    style: monoStyle(context, size: 11, color: c.textFaint),
+                    style: monoStyle(context, size: 12, color: c.textFaint),
                   ),
                   trailing: IconButton(
                     tooltip: context.l10n.trustedForget,

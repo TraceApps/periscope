@@ -8,7 +8,6 @@
   import { server } from '../lib/server.svelte.js';
   import Modal from '../lib/Modal.svelte';
   import Copy from '../lib/Copy.svelte';
-  import AppearanceCard from '../lib/AppearanceCard.svelte';
   import SignInMethods from '../lib/SignInMethods.svelte';
   import SyncCard from '../lib/SyncCard.svelte';
   import WakeRoutersCard from '../lib/WakeRoutersCard.svelte';
@@ -143,12 +142,10 @@
 
 <div class="head">
   <h1>Account</h1>
-  <p class="muted">Signed in as {user.username} ({user.role === 'admin' ? 'admin' : 'member'}).</p>
+  <p class="muted">You on this server: signed in as {user.username} ({user.role === 'admin' ? 'admin' : 'member'}). How Periscope looks is under Settings.</p>
 </div>
 
 <div class="cards">
-  <AppearanceCard />
-
   <form class="card" onsubmit={saveName}>
     <h2>Name</h2>
     <p class="muted">How you show up to others here, and at a computer you connect to.</p>
@@ -277,7 +274,7 @@
 
 <style>
   .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start; max-width: 960px; }
+  .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; max-width: 720px; }
   .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--surface); }
   .card h2 { font-size: 17px; }

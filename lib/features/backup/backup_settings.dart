@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/theme/theme.dart';
 import '../../core/platform/save_file.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_field.dart';
@@ -299,7 +300,7 @@ class BackupSettings extends StatelessWidget {
             listenable: scope.settings,
             builder: (context, _) => scope.settings.syncWeb
                 ? SettingsLink(
-                    icon: PsIcons.clockCounterClockwise,
+                    icon: PsIcons.arrowCounterClockwise,
                     title: l.mhLink,
                     subtitle: l.mhLinkBody,
                     onTap: () => Navigator.of(context).push(
@@ -815,7 +816,7 @@ class _BackupDialogState extends State<_BackupDialog> {
                   SelectableText(
                     _generated!,
                     style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontFamily: 'monospace', letterSpacing: 1),
+                        ?.copyWith(fontFamily: monoFont, letterSpacing: 1),
                   ),
                   const SizedBox(height: Tk.s1),
                   Text(
@@ -904,7 +905,7 @@ class _SyncKeyDialogState extends State<_SyncKeyDialog> {
                     SelectableText(
                       key,
                       style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontFamily: 'monospace', letterSpacing: 1),
+                          ?.copyWith(fontFamily: monoFont, letterSpacing: 1),
                     ),
                   ],
                 ],

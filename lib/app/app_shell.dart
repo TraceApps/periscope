@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7,7 +8,6 @@ import 'package:flutter/services.dart';
 
 import 'app_commands.dart';
 import 'keyboard_shortcuts.dart';
-import 'shell_menu.dart';
 import 'sidebar.dart';
 
 import '../core/platform/picture_in_picture.dart';
@@ -22,17 +22,42 @@ import '../features/sessions/session_manager.dart';
 import '../features/sessions/sessions_view.dart';
 import 'app_scope.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/server/account_place.dart';
+import '../features/server/manage/activity_screen.dart';
+import '../features/server/manage/admin_screen.dart';
+import '../features/server/manage/deploy_screen.dart';
+import '../features/server/manage/people_screen.dart';
+import '../features/server/server_settings.dart';
+import 'you_screen.dart';
 import '../features/updates/update_banner.dart';
 import '../features/updates/update_controller.dart';
 import '../l10n/l10n.dart';
 import '../features/import/incoming_files.dart';
 import '../features/shortcuts/launcher_shortcuts.dart';
+import 'place_back.dart';
 
-/// Top-level navigation.
+/// The app's places, in order: the ones everyone has, the admin ones, and
+/// the ones under you (the avatar's menu, or the phone's You tab).
+enum Place {
+  computers,
+  sessions,
+  files,
+  activity,
+  people,
+  deploy,
+  server,
+  account,
+  settings,
+  you,
+}
+
+/// Top-level navigation, the same as the web console's: Computers, Sessions
+/// and Files; for an admin signed in to a server, Activity, People, Deploy
+/// and Server; and under you, Account, Settings and Sign Out.
 ///
-/// A rail on anything desk-sized and a bottom bar on a phone. The breakpoint is
-/// width rather than platform, so a resized desktop window and a tablet both
-/// behave sensibly.
+/// A sidebar on anything desk-sized and four tabs on a phone (the last, You,
+/// lists the rest). The breakpoint is width rather than platform, so a
+/// resized desktop window and a tablet both behave sensibly.
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -41,7 +66,11 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  int _index = 0;
+  Place _place = Place.computers;
+
+  /// Places opened so far: a place is built the first time it's visited
+  /// (an admin's lists load then, not all at startup), and kept after.
+  final Set<Place> _visited = <Place>{Place.computers};
 
   /// The phone's bottom bar, out of the way while a list is scrolled down
   /// and back as soon as it's scrolled up.
@@ -61,16 +90,24 @@ class _AppShellState extends State<AppShell> {
   /// from scratch there, and every open session would reconnect.
   final GlobalKey _bodyKey = GlobalKey();
 
-  static const int _hostsIndex = 0;
-
   /// Holds focus when nothing inside does, so the app's shortcuts hear keys.
   final FocusNode _focus = FocusNode(debugLabel: 'AppShell');
 
   /// A phone in either orientation, as opposed to a tablet or a window.
   static bool _isPhone(BuildContext context) =>
       MediaQuery.sizeOf(context).shortestSide < 600;
-  static const int _sessionsIndex = 2;
-  static const int _settingsIndex = 3;
+
+  /// The phone's four tabs; the other places are under You.
+  static const _tabs = <Place>[
+    Place.computers,
+    Place.sessions,
+    Place.files,
+    Place.you,
+  ];
+
+  /// Too narrow for the sidebar: the four tabs.
+  static bool _narrow(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 600;
 
   @override
   void initState() {
@@ -119,7 +156,11 @@ class _AppShellState extends State<AppShell> {
       _updates = updates?..addListener(_rebuild);
     }
     final scope = AppScope.of(context);
-    final sources = Listenable.merge(<Listenable>[scope.settings, scope.hosts]);
+    final sources = Listenable.merge(<Listenable>[
+      scope.settings,
+      scope.hosts,
+      ?scope.server,
+    ]);
     _sidebarSources?.removeListener(_rebuild);
     _sidebarSources = sources..addListener(_rebuild);
     final sessions = AppScope.of(context).sessions;
@@ -142,51 +183,91 @@ class _AppShellState extends State<AppShell> {
     super.dispose();
   }
 
-  /// Tells the main screens' ☰ buttons whether there's a drawer to open.
-  void _hasDrawer(bool has) {
-    if (shellHasDrawer.value == has) return;
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => shellHasDrawer.value = has,
-    );
+  void _go(Place place) => setState(() {
+    _place = place;
+    _visited.add(place);
+    _barHidden = false;
+  });
+
+  /// Admin places, for an admin signed in to a server.
+  bool get _admin {
+    final server = AppScope.of(context).server;
+    return server != null && server.signedIn && server.role == 'admin';
   }
 
-  /// The sidebar, beside the app on a wide screen or as the phone's drawer:
-  /// the places, the sessions open now and the favorite hosts. [then] runs
-  /// after a pick (the drawer closes).
+  /// The places along the sidebar: everyone's, then an admin's.
+  List<Place> get _sidebarPlaces => <Place>[
+    Place.computers,
+    Place.sessions,
+    Place.files,
+    if (_admin) ...<Place>[
+      Place.activity,
+      Place.people,
+      Place.deploy,
+      Place.server,
+    ],
+  ];
+
+  String _label(Place p, AppLocalizations l) => switch (p) {
+    Place.computers => l.navHosts,
+    Place.sessions => l.navSessions,
+    Place.files => l.navFiles,
+    Place.activity => l.manageActivity,
+    Place.people => l.managePeople,
+    Place.deploy => l.manageDeploy,
+    Place.server => l.navServer,
+    Place.account => l.manageAccount,
+    Place.settings => l.navSettings,
+    Place.you => l.navYou,
+  };
+
+  static (IconData, IconData) _icons(Place p) => switch (p) {
+    Place.computers => (PsIcons.monitor, PsIcons.monitorFill),
+    Place.sessions => (PsIcons.stack, PsIcons.stackFill),
+    Place.files => (PsIcons.folder, PsIcons.folderFill),
+    Place.activity => (
+      PsIcons.clockCounterClockwise,
+      PsIcons.clockCounterClockwise,
+    ),
+    Place.people => (PsIcons.users, PsIcons.users),
+    Place.deploy => (PsIcons.uploadSimple, PsIcons.uploadSimple),
+    Place.server => (PsIcons.hardDrives, PsIcons.hardDrives),
+    Place.account => (PsIcons.user, PsIcons.user),
+    Place.settings => (PsIcons.gear, PsIcons.gearFill),
+    Place.you => (PsIcons.user, PsIcons.user),
+  };
+
+  /// The sidebar beside the app on a wide screen: the places, the sessions
+  /// open now and the favorite hosts, and you at the bottom.
   Widget _sidebar(
     BuildContext context,
-    Widget Function(_Destination d, {required bool selected}) icon, {
+    Widget Function(Place p, {required bool selected}) icon, {
     required bool expanded,
     required VoidCallback onToggle,
-    VoidCallback? then,
   }) {
     final sessions = AppScope.of(context).sessions;
     final settings = AppScope.of(context).settings;
+    final places = _sidebarPlaces;
+    final selected = places.indexOf(_place);
     return NavSidebar(
       expanded: expanded,
       onToggle: onToggle,
       places: <SidebarPlace>[
-        for (final d in _destinations)
+        for (final p in places)
           SidebarPlace(
-            label: d.label(context.l10n),
-            icon: ({required bool selected}) => icon(d, selected: selected),
+            label: _label(p, context.l10n),
+            icon: ({required bool selected}) => icon(p, selected: selected),
           ),
       ],
-      selected: _index,
-      onSelect: (i) {
-        setState(() {
-          _index = i;
-          _barHidden = false;
-        });
-        then?.call();
-      },
-      sessionsIndex: _sessionsIndex,
+      adminStart: _admin ? places.indexOf(Place.activity) : null,
+      selected: selected,
+      onSelect: (i) => _go(places[i]),
+      sessionsIndex: places.indexOf(Place.sessions),
       sessions: sessions.sessions,
-      selectedSession: _index == _sessionsIndex ? sessions.selectedId : null,
+      selectedSession: _place == Place.sessions ? sessions.selectedId : null,
       onOpenSession: (s) {
         sessions.select(s.id);
-        setState(() => _index = _sessionsIndex);
-        then?.call();
+        _go(Place.sessions);
       },
       favorites: <Host>[
         for (final h in AppScope.of(context).hosts.hosts)
@@ -206,10 +287,16 @@ class _AppShellState extends State<AppShell> {
       // The host list connects it, as a launcher shortcut does: waking it
       // first where it's asleep, and so on.
       onConnect: (h) {
-        setState(() => _index = _hostsIndex);
+        _go(Place.computers);
         HostRequests.instance.add(HostRequestKind.connect, h.id);
-        then?.call();
       },
+      footer: _You(
+        expanded: expanded,
+        selected: _place == Place.account || _place == Place.settings,
+        onAccount: () => _go(Place.account),
+        onSettings: () => _go(Place.settings),
+        onShortcuts: () => unawaited(showKeyboardShortcuts(context)),
+      ),
     );
   }
 
@@ -228,87 +315,115 @@ class _AppShellState extends State<AppShell> {
   }
 
   /// Opening a session brings the session view forward; closing the last one
-  /// goes back to the hosts it came from.
+  /// goes back to the computers it came from.
   void _onSessionsChanged() {
     final sessions = _sessions!;
     if (sessions.openedGeneration != _seenGeneration) {
       _seenGeneration = sessions.openedGeneration;
-      setState(() => _index = _sessionsIndex);
-      // And whatever is over the shell (a Settings page, on a phone) gives
-      // way, so Connect always lands in the session. After the frame: a
-      // dialog that opened it closes itself first.
+      _go(Place.sessions);
+      // And whatever is over the shell (a page pushed over it) gives way,
+      // so Connect always lands in the session. After the frame: a dialog
+      // that opened it closes itself first.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
       });
-    } else if (sessions.sessions.isEmpty && _index == _sessionsIndex) {
-      setState(() => _index = _hostsIndex);
+    } else if (sessions.sessions.isEmpty && _place == Place.sessions) {
+      _go(Place.computers);
     } else {
-      // The badge on the Sessions destination.
+      // The badge on Sessions.
       setState(() {});
     }
   }
 
-  static final _destinations = <_Destination>[
-    _Destination(
-      label: (l) => l.navHosts,
-      icon: PsIcons.monitor,
-      selectedIcon: PsIcons.monitorFill,
-    ),
-    _Destination(
-      label: (l) => l.navFiles,
-      icon: PsIcons.folder,
-      selectedIcon: PsIcons.folderFill,
-    ),
-    _Destination(
-      label: (l) => l.navSessions,
-      icon: PsIcons.stack,
-      selectedIcon: PsIcons.stackFill,
-    ),
-    _Destination(
-      label: (l) => l.navSettings,
-      icon: PsIcons.gear,
-      selectedIcon: PsIcons.gearFill,
-    ),
-  ];
+  /// A place's page, built once it's been visited. One the phone's tabs
+  /// leave out gets a way back to You there.
+  Widget _page(BuildContext context, Place p) {
+    if (!_visited.contains(p)) return const SizedBox.shrink();
+    if (_tabs.contains(p)) return _placePage(context, p);
+    return Builder(
+      builder: (context) => PlaceBack(
+        onBack: _narrow(context) ? () => _go(Place.you) : null,
+        child: _placePage(context, p),
+      ),
+    );
+  }
+
+  Widget _placePage(BuildContext context, Place p) {
+    return switch (p) {
+      Place.computers => const HostsScreen(),
+      Place.files => const FilesHome(),
+      // A session opened from a host card grows out of that card.
+      Place.sessions => LaunchReveal(
+        generation: _seenGeneration,
+        child: LayoutBuilder(
+          builder: (context, box) => SessionsView(
+            active: _place == Place.sessions,
+            compact: box.maxWidth < 720 || _isPhone(context),
+            onShowHosts: () => _go(Place.computers),
+          ),
+        ),
+      ),
+      Place.activity =>
+        _admin ? const ActivityScreen() : const SizedBox.shrink(),
+      Place.people => _admin ? const PeopleScreen() : const SizedBox.shrink(),
+      Place.deploy => _admin ? const DeployScreen() : const SizedBox.shrink(),
+      Place.server =>
+        _admin ? const ServerAdminScreen() : const SizedBox.shrink(),
+      Place.account => const AccountPlace(),
+      Place.settings => const SettingsScreen(),
+      Place.you => YouScreen(
+        admin: <(String, IconData, VoidCallback)>[
+          if (_admin)
+            for (final a in <Place>[
+              Place.activity,
+              Place.people,
+              Place.deploy,
+              Place.server,
+            ])
+              (_label(a, context.l10n), _icons(a).$1, () => _go(a)),
+        ],
+        onAccount: () => _go(Place.account),
+        onSettings: () => _go(Place.settings),
+      ),
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Keep both screens alive so the host list does not re-probe every time
-    // the user glances at settings.
+    // A place no longer there (signed out, no longer an admin): Computers.
+    if (!_admin &&
+        const <Place>[
+          Place.activity,
+          Place.people,
+          Place.deploy,
+          Place.server,
+        ].contains(_place)) {
+      _place = Place.computers;
+    }
     final count = _sessions?.sessions.length ?? 0;
     final body = PopScope(
       key: _bodyKey,
-      // Back from sessions or settings goes to the hosts, not out of the app.
-      canPop: _index == _hostsIndex,
+      // Back from anywhere goes to the computers, not out of the app.
+      canPop: _place == Place.computers,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         // A page open in the Settings pane closes first.
-        if (_index == _settingsIndex && popSettingsPane()) return;
-        setState(() => _index = _hostsIndex);
+        if (_place == Place.settings && popSettingsPane()) return;
+        // From a place under You on a phone, back to You.
+        if (!_tabs.contains(_place) && _narrow(context)) {
+          _go(Place.you);
+          return;
+        }
+        _go(Place.computers);
       },
       child: Stack(
         children: <Widget>[
           FadeIndexedStack(
-            index: _index,
-            children: <Widget>[
-              const HostsScreen(),
-              const FilesHome(),
-              // A session opened from a host card grows out of that card.
-              LaunchReveal(
-                generation: _seenGeneration,
-                child: LayoutBuilder(
-                  builder: (context, box) => SessionsView(
-                    active: _index == _sessionsIndex,
-                    compact: box.maxWidth < 720 || _isPhone(context),
-                    onShowHosts: () => setState(() => _index = _hostsIndex),
-                  ),
-                ),
-              ),
-              const SettingsScreen(),
-            ],
+            index: _place.index,
+            children: <Widget>[for (final p in Place.values) _page(context, p)],
           ),
-          // Never over a remote desktop; it waits for the hosts or settings.
-          if (_index != _sessionsIndex)
+          // Never over a remote desktop; it waits for another place.
+          if (_place != Place.sessions)
             const Positioned.fill(child: UpdateBanner()),
         ],
       ),
@@ -316,14 +431,13 @@ class _AppShellState extends State<AppShell> {
 
     final updateWaiting =
         AppScope.of(context).updates?.updateAvailable ?? false;
-    Widget icon(_Destination d, {required bool selected}) {
-      final glyph = Icon(selected ? d.selectedIcon : d.icon);
-      if (identical(d, _destinations[_settingsIndex]) && updateWaiting) {
+    Widget icon(Place p, {required bool selected}) {
+      final (plain, filled) = _icons(p);
+      final glyph = Icon(selected ? filled : plain);
+      if ((p == Place.settings || p == Place.you) && updateWaiting) {
         return Badge(smallSize: 8, child: glyph);
       }
-      if (!identical(d, _destinations[_sessionsIndex]) || count == 0) {
-        return glyph;
-      }
+      if (p != Place.sessions || count == 0) return glyph;
       return Badge(label: Text('$count'), child: glyph);
     }
 
@@ -340,8 +454,8 @@ class _AppShellState extends State<AppShell> {
   /// The app's keyboard shortcuts. Only outside a session: a remote desktop
   /// or terminal takes every key for the remote, so these never steal one.
   Map<ShortcutActivator, VoidCallback> _shortcuts(BuildContext context) {
-    void go(int index, [AppCommand? then]) {
-      setState(() => _index = index);
+    void go(Place place, [AppCommand? then]) {
+      _go(place);
       if (then != null) {
         WidgetsBinding.instance.addPostFrameCallback(
           (_) => appCommands.add(then),
@@ -352,14 +466,16 @@ class _AppShellState extends State<AppShell> {
     SingleActivator ctrl(LogicalKeyboardKey key, {bool shift = false}) =>
         SingleActivator(key, control: true, shift: shift);
     return <ShortcutActivator, VoidCallback>{
-      ctrl(LogicalKeyboardKey.keyK): () => go(_hostsIndex, AppCommand.search),
-      ctrl(LogicalKeyboardKey.keyF): () => go(_hostsIndex, AppCommand.search),
-      ctrl(LogicalKeyboardKey.keyN): () => go(_hostsIndex, AppCommand.addHost),
-      ctrl(LogicalKeyboardKey.comma): () => go(_settingsIndex),
-      ctrl(LogicalKeyboardKey.digit1): () => go(0),
-      ctrl(LogicalKeyboardKey.digit2): () => go(1),
-      ctrl(LogicalKeyboardKey.digit3): () => go(_sessionsIndex),
-      ctrl(LogicalKeyboardKey.digit4): () => go(_settingsIndex),
+      ctrl(LogicalKeyboardKey.keyK): () =>
+          go(Place.computers, AppCommand.search),
+      ctrl(LogicalKeyboardKey.keyF): () =>
+          go(Place.computers, AppCommand.search),
+      ctrl(LogicalKeyboardKey.keyN): () =>
+          go(Place.computers, AppCommand.addHost),
+      ctrl(LogicalKeyboardKey.comma): () => go(Place.settings),
+      ctrl(LogicalKeyboardKey.digit1): () => go(Place.computers),
+      ctrl(LogicalKeyboardKey.digit2): () => go(Place.sessions),
+      ctrl(LogicalKeyboardKey.digit3): () => go(Place.files),
       ctrl(LogicalKeyboardKey.slash): () => showKeyboardShortcuts(context),
       ctrl(LogicalKeyboardKey.keyB): () {
         final settings = AppScope.of(context).settings;
@@ -371,63 +487,43 @@ class _AppShellState extends State<AppShell> {
   Widget _layout(
     BuildContext context,
     Widget body,
-    Widget Function(_Destination d, {required bool selected}) icon,
+    Widget Function(Place p, {required bool selected}) icon,
     int count,
   ) {
     return LayoutBuilder(
       builder: (context, constraints) {
         // Material's medium width: an unfolded foldable or a tablet held
-        // upright gets the rail, not a phone's bottom bar.
+        // upright gets the sidebar, not a phone's tabs.
         final wide = constraints.maxWidth >= 600;
         if (!wide) {
           // A session on a phone gets the whole screen; its tab strip has the
           // way back.
-          final immersed = _index == _sessionsIndex && count > 0;
-          // The drawer is there in a session too, from ☰ on its tab strip.
-          _hasDrawer(true);
+          final immersed = _place == Place.sessions && count > 0;
           final motion = MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
               : Tk.move;
-          final settings = AppScope.of(context).settings;
+          // Four tabs: Computers, Sessions, Files and You (the rest).
+          const tabs = _tabs;
+          final tab = tabs.contains(_place) ? tabs.indexOf(_place) : 3;
           return Scaffold(
-            key: shellScaffoldKey,
-            // The sidebar, as a drawer: from ☰, or a swipe in from the edge,
-            // though not in a session, where the edge is the remote
-            // desktop's and only ☰ opens it.
-            drawerEnableOpenDragGesture: !immersed,
-            drawer: Drawer(
-              width: sidebarWideWidth,
-              child: Builder(
-                builder: (drawerContext) => _sidebar(
-                  context,
-                  icon,
-                  expanded: true,
-                  onToggle: () => Navigator.of(drawerContext).pop(),
-                  then: () => Navigator.of(drawerContext).pop(),
-                ),
-              ),
-            ),
             body: NotificationListener<UserScrollNotification>(
               onNotification: _onScroll,
               child: body,
             ),
-            bottomNavigationBar: immersed || !settings.showBottomBar
+            bottomNavigationBar: immersed
                 ? null
                 : _HidingBar(
                     hidden: _barHidden,
                     duration: motion,
                     child: NavigationBar(
-                      selectedIndex: _index,
-                      onDestinationSelected: (i) => setState(() {
-                        _index = i;
-                        _barHidden = false;
-                      }),
+                      selectedIndex: tab,
+                      onDestinationSelected: (i) => _go(tabs[i]),
                       destinations: <Widget>[
-                        for (final d in _destinations)
+                        for (final p in tabs)
                           NavigationDestination(
-                            icon: icon(d, selected: false),
-                            selectedIcon: icon(d, selected: true),
-                            label: d.label(context.l10n),
+                            icon: icon(p, selected: false),
+                            selectedIcon: icon(p, selected: true),
+                            label: _label(p, context.l10n),
                           ),
                       ],
                     ),
@@ -439,30 +535,29 @@ class _AppShellState extends State<AppShell> {
         // Picture-in-picture is the session alone, like full screen.
         final fullScreen =
             FullScreen.instance.value || PictureInPicture.instance.value;
-        final inSessions = _index == _sessionsIndex && count > 0;
+        final inSessions = _place == Place.sessions && count > 0;
         if (fullScreen && !inSessions) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             unawaited(FullScreen.instance.set(false));
             unawaited(PictureInPicture.instance.exit());
           });
         }
-        if (fullScreen && inSessions) {
-          _hasDrawer(false);
-          return Scaffold(body: body);
-        }
-        // A phone on its side is wide enough for the rail, but a session
+        if (fullScreen && inSessions) return Scaffold(body: body);
+        // A phone on its side is wide enough for the sidebar, but a session
         // there wants every pixel, as it gets upright.
-        if (inSessions && _isPhone(context)) {
-          _hasDrawer(false);
-          return Scaffold(body: body);
+        if (inSessions && _isPhone(context)) return Scaffold(body: body);
+        // You is the phone's: wider, it's the avatar's menu.
+        if (_place == Place.you) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _place == Place.you) _go(Place.account);
+          });
         }
 
         final settings = AppScope.of(context).settings;
-        _hasDrawer(false);
         return Scaffold(
           body: Row(
             children: <Widget>[
-              // Always there, as in Fathom: slim or opened out.
+              // Always there: slim or opened out.
               _sidebar(
                 context,
                 icon,
@@ -479,16 +574,122 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
-class _Destination {
-  const _Destination({
-    required this.label,
-    required this.icon,
-    required this.selectedIcon,
+/// You, at the bottom of the sidebar: your name and role (or You, not
+/// signed in, as a phone's tab names it), and a menu with Account, Settings, Keyboard Shortcuts and
+/// Sign Out, as the web console's.
+class _You extends StatelessWidget {
+  const _You({
+    required this.expanded,
+    required this.selected,
+    required this.onAccount,
+    required this.onSettings,
+    required this.onShortcuts,
   });
 
-  final String Function(AppLocalizations) label;
-  final IconData icon;
-  final IconData selectedIcon;
+  final bool expanded;
+  final bool selected;
+  final VoidCallback onAccount;
+  final VoidCallback onSettings;
+  final VoidCallback onShortcuts;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final server = AppScope.of(context).server;
+    final signedIn = server?.signedIn ?? false;
+    final name = signedIn
+        ? (server!.accountName ?? server.username ?? '')
+        : l.navYou;
+    final avatar = CircleAvatar(
+      radius: 16,
+      backgroundColor: c.surfaceHigh,
+      child: signedIn
+          ? Text(
+              name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+              style: t.labelLarge?.copyWith(color: c.accent),
+            )
+          : Icon(PsIcons.user, size: 18, color: c.textSecondary),
+    );
+    return MenuAnchor(
+      alignmentOffset: const Offset(0, -Tk.s2),
+      menuChildren: <Widget>[
+        MenuItemButton(
+          leadingIcon: Icon(signedIn ? PsIcons.user : PsIcons.signIn, size: 18),
+          onPressed: onAccount,
+          child: Text(signedIn ? l.manageAccount : l.navSignIn),
+        ),
+        MenuItemButton(
+          leadingIcon: const Icon(PsIcons.gear, size: 18),
+          onPressed: onSettings,
+          child: Text(l.navSettings),
+        ),
+        MenuItemButton(
+          leadingIcon: const Icon(PsIcons.keyboard, size: 18),
+          onPressed: onShortcuts,
+          child: Text(l.shortcutsTitle),
+        ),
+        if (signedIn) ...<Widget>[
+          const Divider(height: Tk.s3),
+          MenuItemButton(
+            leadingIcon: const Icon(PsIcons.signOut, size: 18),
+            onPressed: () => confirmServerSignOut(context, server!),
+            child: Text(l.serverSignOut),
+          ),
+        ],
+      ],
+      builder: (context, menu, _) => Tooltip(
+        message: expanded ? '' : name,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(Tk.radius),
+          onTap: () => menu.isOpen ? menu.close() : menu.open(),
+          child: Container(
+            height: 56,
+            padding: EdgeInsets.symmetric(horizontal: expanded ? Tk.s3 : 0),
+            decoration: BoxDecoration(
+              color: selected ? c.accentMuted : c.surfaceRaised,
+              borderRadius: BorderRadius.circular(Tk.radius),
+              border: Border.all(color: selected ? c.accent : c.border),
+            ),
+            child: expanded
+                ? Row(
+                    children: <Widget>[
+                      avatar,
+                      const SizedBox(width: Tk.s3),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.titleSmall,
+                            ),
+                            Text(
+                              !signedIn
+                                  ? l.serverNotSignedIn
+                                  : server!.role == 'admin'
+                                  ? l.peopleRoleAdmin
+                                  : l.peopleRoleMember,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(PsIcons.caretUpDown, size: 16, color: c.textFaint),
+                    ],
+                  )
+                : Center(child: avatar),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// The phone's bottom bar, sliding down out of sight when [hidden] and

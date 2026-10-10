@@ -232,11 +232,11 @@ class _Cap extends StatelessWidget {
     final c = PsColors.of(context);
     final locked = latch == TermLatch.locked;
     final once = latch == TermLatch.once;
-    final fg = locked ? c.canvas : (once ? c.accent : c.textPrimary);
+    final fg = locked ? c.onAccent : (once ? c.accent : c.textPrimary);
     final cap = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Material(
-        color: locked ? c.accent : c.surfaceRaised,
+        color: locked ? c.accentFill : c.surfaceRaised,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Tk.radiusSm),
           side: BorderSide(

@@ -6,6 +6,12 @@ such as RDP for its desktop and SSH for a terminal; Periscope knows they're
 the same machine when the address matches, and shares what it learns (the
 MAC address for waking it, what it runs) between them.
 
+The sidebar has **Computers** (your hosts, and a server's computers once
+you've signed in to one), **Sessions** and **Files**. Under you, at its foot,
+are **Settings**, **Keyboard Shortcuts** and signing in to a Periscope Server
+(then **Account**). On a phone these are four tabs: Computers, Sessions,
+Files and **You**.
+
 ## Add a host
 
 Tap **+** on the Hosts screen and fill in:

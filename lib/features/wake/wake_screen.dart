@@ -128,7 +128,7 @@ class _WakeScreenState extends State<WakeScreen> {
                   ? h.macAddress!
                   : '${h.macAddress!}  ·  ${l.wakeVia(relay.label)}',
               overflow: TextOverflow.ellipsis,
-              style: monoStyle(context, size: 11.5, color: c.textFaint),
+              style: monoStyle(context, size: 12.5, color: c.textFaint),
             ),
           ),
         ],

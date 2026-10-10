@@ -63,10 +63,7 @@ EventLine describeEvent(
         warn: true,
       );
     case 'session_start':
-      return EventLine(
-        PsIcons.stack,
-        l.evSessionStart(pc, s('viewer')),
-      );
+      return EventLine(PsIcons.stack, l.evSessionStart(pc, s('viewer')));
     case 'session_end':
       return EventLine(
         PsIcons.stack,
@@ -94,10 +91,7 @@ EventLine describeEvent(
             : l.evUndid(who),
       );
     case 'session_ended':
-      return EventLine(
-        PsIcons.stack,
-        l.evSessionEnded(who, s('viewer'), pc),
-      );
+      return EventLine(PsIcons.stack, l.evSessionEnded(who, s('viewer'), pc));
     case 'sign_in':
       final extra = StringBuffer();
       if (has('sso')) extra.write(l.evSignInWith(s('sso')));
@@ -200,10 +194,7 @@ EventLine describeEvent(
         l.evFileUploaded(who, s('path'), pc),
       );
     case 'folder_made':
-      return EventLine(
-        PsIcons.folderPlus,
-        l.evFolderMade(who, s('path'), pc),
-      );
+      return EventLine(PsIcons.folderPlus, l.evFolderMade(who, s('path'), pc));
     case 'file_renamed':
       return EventLine(
         PsIcons.pencilSimple,
@@ -393,11 +384,7 @@ EventLine describeEvent(
             : l.evBackupSchedule(who, s('schedule'), s('time'), s('retention')),
       );
     case 'backup_deleted':
-      return EventLine(
-        PsIcons.gear,
-        l.evBackupDeleted(who),
-        warn: true,
-      );
+      return EventLine(PsIcons.gear, l.evBackupDeleted(who), warn: true);
     case 'backup_restored':
       return EventLine(
         PsIcons.gear,
@@ -428,17 +415,11 @@ EventLine describeEvent(
     case 'setup':
       return EventLine(PsIcons.gear, l.evSetup(who));
     case 'invite_made':
-      return EventLine(
-        PsIcons.users,
-        l.evInviteMade(who, _role(l, d['role'])),
-      );
+      return EventLine(PsIcons.users, l.evInviteMade(who, _role(l, d['role'])));
     case 'invite_canceled':
       return EventLine(PsIcons.users, l.evInviteCanceled(who));
     case 'person_joined':
-      return EventLine(
-        PsIcons.users,
-        l.evJoined(who, _role(l, d['role'])),
-      );
+      return EventLine(PsIcons.users, l.evJoined(who, _role(l, d['role'])));
     case 'person_removed':
       final moved = (d['moved'] as num?)?.toInt() ?? 0;
       return EventLine(

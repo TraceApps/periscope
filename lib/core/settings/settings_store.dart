@@ -193,11 +193,6 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setSidebarExpanded(bool v) =>
       _set('sidebarExpanded', v, sidebarExpanded);
 
-  /// On a phone, the places along the bottom as well as in the menu (☰).
-  bool get showBottomBar => _get('showBottomBar', true);
-  Future<void> setShowBottomBar(bool v) =>
-      _set('showBottomBar', v, showBottomBar);
-
   /// The open sidebar (and a phone's menu) lists the hosts connected to
   /// lately, under the favorites.
   bool get sidebarRecent => _get('sidebarRecent', true);

@@ -103,7 +103,7 @@ class StatsOverlay extends StatelessWidget {
         final now = all.isEmpty ? null : all.last;
         final rtt = now?.rttMs;
         final rttColor = rtt == null
-            ? Colors.white54
+            ? c.textFaint
             : rtt < 30
             ? c.reachable
             : rtt < 90
@@ -114,13 +114,13 @@ class StatsOverlay extends StatelessWidget {
           fontSize: 12,
           fontWeight: FontWeight.w500,
           letterSpacing: 0.2,
-          color: Colors.white.withValues(alpha: 0.62),
+          color: c.textSecondary,
         );
         final value = monoStyle(
           context,
           size: 12,
           weight: FontWeight.w600,
-          color: Colors.white,
+          color: c.textPrimary,
         );
 
         Widget cell(String title, String text, {Color? dot}) => Column(
@@ -160,11 +160,11 @@ class StatsOverlay extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.fromLTRB(Tk.s3, Tk.s2, Tk.s3, Tk.s2),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.7),
+                  // The theme's raised surface, as the browser viewer's, so
+                  // every status color on it reads in light and dark.
+                  color: c.surfaceRaised.withValues(alpha: 0.92),
                   borderRadius: BorderRadius.circular(Tk.radius),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.12),
-                  ),
+                  border: Border.all(color: c.border),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

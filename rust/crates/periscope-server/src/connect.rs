@@ -316,7 +316,9 @@ pub(crate) fn viewer_page(app: &App, offer: &str, name: &str, picture: String) -
     })
         .to_string()
         .replace("</", "<\\/");
-    // The page's own scripts run, by a nonce; nothing else would.
+    // The page's own scripts run, by a nonce; nothing else would. Its
+    // typeface is inside it (data:), so it reads the same served by the
+    // agent on its own.
     let nonce = crate::auth::token(16);
     let page = VIEWER
         .replacen("<head>", &format!("<head>\n<script>window.PERISCOPE = {config};</script>"), 1)
@@ -324,6 +326,7 @@ pub(crate) fn viewer_page(app: &App, offer: &str, name: &str, picture: String) -
     let policy = format!(
         "default-src 'self'; script-src 'nonce-{nonce}'; style-src 'self' 'unsafe-inline'; \
          img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'; \
+         font-src 'self' data:; \
          object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     );
     (

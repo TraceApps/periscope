@@ -43,11 +43,7 @@ class SupportScreen extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Icon(
-                      PsIcons.handHeart,
-                      color: c.accent,
-                      size: 28,
-                    ),
+                    Icon(PsIcons.handHeart, color: c.accent, size: 28),
                     const SizedBox(width: Tk.s3),
                     Expanded(
                       child: Column(
@@ -61,18 +57,12 @@ class SupportScreen extends StatelessWidget {
                             children: <Widget>[
                               OutlinedButton.icon(
                                 onPressed: () => _open(_kofi),
-                                icon: const Icon(
-                                  PsIcons.coffee,
-                                  size: 18,
-                                ),
+                                icon: const Icon(PsIcons.coffee, size: 18),
                                 label: const Text('Ko-fi'),
                               ),
                               OutlinedButton.icon(
                                 onPressed: () => _open(_sponsors),
-                                icon: const Icon(
-                                  PsIcons.heartFill,
-                                  size: 18,
-                                ),
+                                icon: const Icon(PsIcons.heartFill, size: 18),
                                 label: Text(l.settingsSponsor),
                               ),
                             ],

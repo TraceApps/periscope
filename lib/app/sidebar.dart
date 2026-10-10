@@ -10,7 +10,7 @@ import '../core/widgets/settings_widgets.dart';
 
 /// The sidebar's width, slim (icons) and opened out (icons and names).
 const double sidebarSlimWidth = 76;
-const double sidebarWideWidth = 240;
+const double sidebarWideWidth = 248;
 
 /// How the sidebar opens and closes: quick, and easing to a stop.
 const Duration sidebarDuration = Duration(milliseconds: 240);
@@ -48,8 +48,17 @@ class NavSidebar extends StatelessWidget {
     required this.favorites,
     required this.onConnect,
     this.recent = const <Host>[],
+    this.adminStart,
+    this.footer,
     super.key,
   });
+
+  /// Where the admin places start (Activity, People, Deploy, Server), under
+  /// an Admin heading; null for a member or without a server.
+  final int? adminStart;
+
+  /// At the bottom: you, with Account, Settings and Sign Out in its menu.
+  final Widget? footer;
 
   final bool expanded;
   final VoidCallback onToggle;
@@ -140,6 +149,16 @@ class NavSidebar extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(10, 0, 10, Tk.s4),
                   children: <Widget>[
                     for (final (i, p) in places.indexed) ...<Widget>[
+                      if (i == adminStart)
+                        expanded
+                            ? _heading(context, l.navAdmin)
+                            : Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: Tk.s3,
+                                  vertical: Tk.s3,
+                                ),
+                                child: Divider(height: 1, color: c.border),
+                              ),
                       _NavTile(
                         icon: p.icon(selected: i == selected),
                         label: p.label,
@@ -181,7 +200,7 @@ class NavSidebar extends StatelessWidget {
                       for (final h in recent)
                         _NavTile(
                           icon: Icon(
-                            PsIcons.clockCounterClockwise,
+                            PsIcons.clock,
                             size: 18,
                             color: c.textSecondary,
                           ),
@@ -195,6 +214,16 @@ class NavSidebar extends StatelessWidget {
                   ],
                 ),
               ),
+              if (footer != null)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    10,
+                    Tk.s2,
+                    10,
+                    Tk.s3 + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  child: footer,
+                ),
             ],
           ),
         ),
@@ -266,7 +295,7 @@ class _NavTileState extends State<_NavTile> {
         : _hover
         ? c.textPrimary.withValues(alpha: 0.06)
         : Colors.transparent;
-    final height = widget.small ? 38.0 : 48.0;
+    final height = widget.small ? 38.0 : 44.0;
     final tile = MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
@@ -306,7 +335,7 @@ class _NavTileState extends State<_NavTile> {
                               ?.copyWith(
                                 color: fg,
                                 fontWeight: selected
-                                    ? FontWeight.w700
+                                    ? FontWeight.w600
                                     : FontWeight.w500,
                               ),
                         ),

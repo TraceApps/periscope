@@ -40,7 +40,7 @@ Everything**, which removes all of Periscope's data from the device.
 The passphrase that locks your synced connections can be made for you:
 **Generate A Strong One** in the sync passphrase box makes a 25-character key
 (about 125 bits, no look-alike characters) to write down or keep in a password
-manager. **Settings > Account > Sync > Sync Passphrase** shows the one this device
+manager. **Account > Sync > Sync Passphrase** shows the one this device
 holds, to copy, save to a file, or type on another device. Nobody, the server's
 admins included, can reset it: without it the synced connections can't be opened
 (the hosts you still have on a device are untouched).

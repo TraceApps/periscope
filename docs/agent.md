@@ -284,7 +284,8 @@ them.
 
 A computer with the agent is a host like any other: tap it to connect. From
 a Periscope Server, your computers appear in their own section of the host
-list once you've signed in (**Settings > Periscope Server**).
+list once you've signed in (**Sign In to a Server**, in the menu under you or
+on a phone's **You** tab).
 
 In a session:
 

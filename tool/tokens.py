@@ -68,6 +68,40 @@ def contrast_failures(t):
     return failures
 
 
+def custom_accent(hex_color, dark):
+    """A person's own accent, worked out as PsColors.withAccent (Dart),
+    accentColors (the web console) and the viewer do it: (text, fill, on)."""
+    import colorsys
+    r, g, b = (int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+
+    def at(light, sat=s):
+        rr, gg, bb = colorsys.hls_to_rgb(h, max(0, min(1, light)), max(0, min(1, sat)))
+        return '#%02x%02x%02x' % tuple(round(x * 255) for x in (rr, gg, bb))
+
+    fill_l = l if dark else max(0.42, min(0.56, l))
+    fill = at(fill_l)
+    text = (at(l) if l >= 0.6 else at(0.65)) if dark else at(max(0.2, min(0.3, l * 0.45)))
+    dark_text = at(0.08, 0.6)
+    on = dark_text if ratio(dark_text, fill) >= ratio('#ffffff', fill) else '#ffffff'
+    return text, fill, on
+
+
+def preset_failures(t):
+    failures = []
+    for name, value in t['accentPresets']:
+        for theme in ('dark', 'light'):
+            text, fill, on = custom_accent(value, theme == 'dark')
+            colors = t['color'][theme]
+            for fg, bg, least, label in ((text, colors['surface'], 4.5, 'text on surface'),
+                                         (text, colors['canvas'], 4.5, 'text on canvas'),
+                                         (on, fill, 4.5, 'label on fill')):
+                got = ratio(fg, bg)
+                if got < least:
+                    failures.append(f'{name} accent, {theme}: {label} is {got:.2f}:1, under {least}:1')
+    return failures
+
+
 def argb(hex_color):
     return f'Color(0xFF{hex_color[1:].upper()})'
 
@@ -189,18 +223,18 @@ def viewer_text(t, current):
 
 
 def main():
-    t = json.loads(SOURCE.read_text())
+    t = json.loads(SOURCE.read_text(encoding='utf-8'))
     check = '--check' in sys.argv
-    problems = contrast_failures(t)
+    problems = contrast_failures(t) + preset_failures(t)
     outputs = {DART: dart_file(t), CSS: css_file(t)}
-    viewer = VIEWER.read_text()
+    viewer = VIEWER.read_text(encoding='utf-8')
     outputs[VIEWER] = viewer_text(t, viewer)
     for path, text in outputs.items():
         if check:
-            if not path.exists() or path.read_text() != text:
+            if not path.exists() or path.read_text(encoding='utf-8') != text:
                 problems.append(f'{path.relative_to(ROOT)} is out of date: run python3 tool/tokens.py')
         else:
-            path.write_text(text)
+            path.write_text(text, encoding='utf-8')
     if problems:
         print('\n'.join(problems), file=sys.stderr)
         sys.exit(1)

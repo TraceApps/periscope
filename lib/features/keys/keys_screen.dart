@@ -239,12 +239,12 @@ class _KeyCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     sshKey.type,
-                    style: monoStyle(context, size: 11, color: c.textSecondary),
+                    style: monoStyle(context, size: 12, color: c.textSecondary),
                   ),
                   const SizedBox(height: Tk.s1),
                   SelectableText(
                     sshKey.fingerprint,
-                    style: monoStyle(context, size: 11, color: c.textFaint),
+                    style: monoStyle(context, size: 12, color: c.textFaint),
                   ),
                 ],
               ),
@@ -366,7 +366,7 @@ class _KeyCard extends StatelessWidget {
                 title: Text(h.label),
                 subtitle: Text(
                   '${h.username ?? '?'}@${h.endpoint}',
-                  style: monoStyle(ctx, size: 11.5),
+                  style: monoStyle(ctx, size: 12.5),
                 ),
                 onTap: () => Navigator.of(ctx).pop(h),
               ),
@@ -464,7 +464,7 @@ class _ImportDialogState extends State<_ImportDialog> {
                 maxLines: 10,
                 autocorrect: false,
                 enableSuggestions: false,
-                style: monoStyle(context, size: 11),
+                style: monoStyle(context, size: 12),
                 decoration: InputDecoration(
                   labelText: context.l10n.keysPrivateKey,
                   hintText: '-----BEGIN OPENSSH PRIVATE KEY-----',

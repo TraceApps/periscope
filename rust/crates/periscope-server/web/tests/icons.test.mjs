@@ -33,3 +33,10 @@ test('every icon name in the code is drawn', () => {
   const missing = [...asked].filter((n) => !(n in ICONS)).sort();
   assert.deepEqual(missing, []);
 });
+
+test('the generated icons are the list in design/web-icons.json', () => {
+  const names = JSON.parse(fs.readFileSync(new URL('../../../../../design/web-icons.json', import.meta.url), 'utf8'));
+  delete names._doc;
+  assert.deepEqual(Object.keys(ICONS).sort(), Object.keys(names).sort(),
+    'run python3 tool/icons.py');
+});

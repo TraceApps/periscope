@@ -288,7 +288,7 @@ class _WakeDialogState extends State<WakeDialog>
                 const SizedBox(height: Tk.s3),
                 Text(
                   where,
-                  style: monoStyle(context, size: 11, color: c.textFaint),
+                  style: monoStyle(context, size: 12, color: c.textFaint),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -348,7 +348,7 @@ class _WakeDialogState extends State<WakeDialog>
                   ),
                   child: SelectableText(
                     lines.join('\n'),
-                    style: monoStyle(context, size: 11, color: c.textSecondary),
+                    style: monoStyle(context, size: 12, color: c.textSecondary),
                   ),
                 ),
               ),

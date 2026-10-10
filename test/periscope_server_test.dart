@@ -15,7 +15,7 @@ import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/keys/key_store.dart';
 import 'package:periscope/features/previews/preview_store.dart';
 import 'package:periscope/features/server/periscope_server.dart';
-import 'package:periscope/features/server/server_settings.dart';
+import 'package:periscope/features/server/account_place.dart';
 import 'package:periscope/features/sessions/session_manager.dart';
 import 'package:periscope/features/tunnels/tunnel_manager.dart';
 import 'package:periscope/features/vault/vault.dart';
@@ -268,7 +268,7 @@ void main() {
     expect(server.signedIn, isTrue);
   });
 
-  testWidgets('Settings signs in and shows the account', (tester) async {
+  testWidgets('Account signs in and shows the account', (tester) async {
     final (server, _, settings) = await tester.runAsync(make) ?? (throw 'no');
     await tester.pumpWidget(
       AppScope(
@@ -286,9 +286,7 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: buildTheme(Brightness.dark),
-          home: const Scaffold(
-            body: SingleChildScrollView(child: ServerSettings()),
-          ),
+          home: const AccountPlace(),
         ),
       ),
     );
@@ -312,7 +310,6 @@ void main() {
     expect(find.text('Sign In to a Server'), findsNothing);
     expect(find.text('Jay'), findsOneWidget);
     expect(find.text('jay on Home Lab'), findsOneWidget);
-    expect(find.text('2 computers, 1 online'), findsOneWidget);
     expect(find.text('Sign Out'), findsOneWidget);
   });
 }

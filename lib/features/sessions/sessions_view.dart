@@ -13,7 +13,6 @@ import '../terminal/ssh_screen.dart';
 import 'session_chrome.dart';
 import 'session_manager.dart';
 import '../../l10n/l10n.dart';
-import '../../app/shell_menu.dart';
 
 /// Every open session, one tab each, all kept alive.
 class SessionsView extends StatelessWidget {
@@ -182,24 +181,14 @@ class _TabStrip extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: Tk.s2),
             children: <Widget>[
-              // On a phone: ☰ opens the sidebar, with Hosts, the other
-              // places and the open sessions, as on every other screen.
-              // Where there's no drawer (a phone on its side, full screen),
-              // a way back to Hosts instead.
+              // On a phone, the way back to the computers (the tabs are
+              // put away in a session).
               if (onHome != null)
-                ValueListenableBuilder<bool>(
-                  valueListenable: shellHasDrawer,
-                  builder: (context, drawer, _) => drawer
-                      ? const ShellMenuButton(compact: true)
-                      : IconButton(
-                          tooltip: context.l10n.navHosts,
-                          visualDensity: VisualDensity.compact,
-                          icon: const Icon(
-                            PsIcons.monitor,
-                            size: 20,
-                          ),
-                          onPressed: onHome,
-                        ),
+                IconButton(
+                  tooltip: context.l10n.navHosts,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(PsIcons.monitor, size: 20),
+                  onPressed: onHome,
                 ),
               for (final s in sessions)
                 _Tab(

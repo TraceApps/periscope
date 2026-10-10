@@ -1,9 +1,11 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../../../app/app_scope.dart';
+import '../../../app/place_back.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/settings_widgets.dart';
@@ -212,7 +214,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
     final l = context.l10n;
     final events = _events;
     return Scaffold(
-      appBar: AppBar(title: Text(l.manageActivity)),
+      appBar: AppBar(
+        leading: placeBackButton(context),
+        title: Text(l.manageActivity),
+      ),
       body: events == null
           ? LoadState(error: _error, onRetry: () => unawaited(_load()))
           : AdaptivePage(

@@ -738,7 +738,7 @@ class _FilesScreenState extends State<FilesScreen> {
                     Text(
                       _path,
                       overflow: TextOverflow.ellipsis,
-                      style: monoStyle(context, size: 11, color: c.textFaint),
+                      style: monoStyle(context, size: 12, color: c.textFaint),
                     ),
                 ],
               ),
@@ -764,6 +764,7 @@ class _FilesScreenState extends State<FilesScreen> {
                 // folder open here, from now on.
                 if (widget.agentSession != null && ready)
                   PopupMenuButton<void>(
+                    icon: const Icon(PsIcons.dotsThreeVertical),
                     tooltip: context.l10n.commonMore,
                     itemBuilder: (context) {
                       final settings = AppScope.of(context).settings;
@@ -1114,7 +1115,7 @@ class _Pane extends StatelessWidget {
                 ? null
                 : Text(
                     meta,
-                    style: monoStyle(context, size: 11, color: c.textFaint),
+                    style: monoStyle(context, size: 12, color: c.textFaint),
                   ),
             onTap: () => e.isDirectory ? onOpenFolder(e) : onFile(e),
             trailing: PopupMenuButton<_EntryAction>(
@@ -1359,7 +1360,7 @@ class _TransferPanel extends StatelessWidget {
                         x.error != null
                             ? context.l10n.filesFailed
                             : formatBytes(x.done),
-                        style: monoStyle(context, size: 11, color: c.textFaint),
+                        style: monoStyle(context, size: 12, color: c.textFaint),
                       ),
                     ],
                   ),
@@ -1386,7 +1387,7 @@ class _Breadcrumbs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
-    final style = monoStyle(context, size: 11, color: c.textFaint);
+    final style = monoStyle(context, size: 12, color: c.textFaint);
     if (!path.startsWith('/')) {
       return Text(path, overflow: TextOverflow.ellipsis, style: style);
     }

@@ -100,8 +100,19 @@ docker logs periscope
 
 Open the server's address, enter the code, and make your admin account.
 The code works only until an admin exists, so nobody who finds the server
-first can take it. Give the server a name in **Settings**; it's shown on
+first can take it. Give the server a name in **Server**; it's shown on
 the sign-in page, in invites, in the app and on the computers' prompts.
+
+### Getting around
+
+The web console and the app are laid out the same way. The sidebar has
+**Computers**, **Sessions** and **Files**, and for admins **Activity**,
+**People**, **Deploy** and **Server** (the server's own settings). Your name
+at the foot of the sidebar opens **Account** (you on this server),
+**Settings** (how it looks here), **Keyboard Shortcuts** and **Sign Out**.
+On a phone, the first three are tabs along the bottom, and a fourth,
+**You**, lists the rest. **Ctrl+B** opens the sidebar out or slims it to
+icons.
 
 ## People
 
@@ -124,8 +135,9 @@ it's typed.
 
 ### Appearance
 
-**Account > Appearance** sets how the web page looks in your browser, as
-the app's Appearance settings do: **System**, **Light** or **Dark**, an
+**Settings > Appearance** (in the menu under your name, or under **You** on
+a phone) sets how the web page looks in your browser, as the app's
+Appearance settings do: **System**, **Light** or **Dark**, an
 accent color (Brass, five others, or any color, picked by hue,
 saturation and brightness as in the app), **Pure Black**
 for the dark theme on OLED screens, **Text Size**, **Tight Spacing**, and
@@ -405,7 +417,7 @@ its last few characters, and sent nowhere. Each alert is noted in Activity.
 
 ## Sessions
 
-**Sessions** (in the sidebar, and in the app under Manage Server) shows who is
+**Sessions** (in the sidebar, and in the app's Sessions, under **Connected Now**) shows who is
 connected to which computer right now and for how long: every session for an
 admin, those on their own computers for anyone else. **End Session** lets the
 viewer go (the page, or the app, says it was ended from the server and
@@ -501,7 +513,7 @@ terminal or a VNC or RDP desktop to an address without saving it. The server hol
 it for an hour (so you can reconnect or confirm its key), keeps it out of the lists
 and the app's hosts, and then forgets it.
 
-**The app's hosts in the web console:** in the app, **Settings > Account >
+**The app's hosts in the web console:** in the app, **Account >
 Sync > Show My Hosts in the Web Console** keeps your SSH, VNC
 and RDP hosts and the ones saved here the same list, both ways (an add, edit or
 delete on either side reaches the other; edited on both keeps the server's). The
@@ -531,7 +543,7 @@ phone and notes changed on the web both stay. Only when the **same field** was
 changed in both places is there a winner: the **newer edit** (each side knows when
 it last edited the host). When the times can't tell them apart, the web console's
 wins, since it's the one copy every device shares. The loser is never lost:
-**Settings > Account > Sync > What Sync Changed** in the app lists what came in,
+**Account > Sync > What Sync Changed** in the app lists what came in,
 what went out, and each clash with both values, which won and why, and a button to
 **take the other value back**. A host deleted on one side is deleted on the other
 unless it was edited there since, in which case it stays. Saving a host in the
@@ -598,7 +610,7 @@ The Computers page shows each computer's last picture. The browser viewer sends
 a small one (320 pixels wide, about 15 KB) soon after it starts showing, every
 minute, and as it closes, and the server keeps the latest for each computer.
 Only people who can connect to a computer see its picture, and it goes when
-the computer is removed. **Settings > Features > Computer Pictures** turns
+the computer is removed. **Server > Features > Computer Pictures** turns
 this off, which deletes every picture. The Android app sends one too, from
 a session with a computer on the server (when it ends and every few minutes
 while it runs).
@@ -633,8 +645,8 @@ Filter it by kind.
 
 ## Server Log
 
-**Settings > Diagnostics > Server Log** in the web console, and **Manage Server >
-Server Settings > Server Log** in the app (admins): the latest lines the server
+**Server > Diagnostics > Server Log** in the web console, and **Server > Server
+Log** in the app (admins): the latest lines the server
 wrote to its output (2,000 at most, and 256 KB at most, so it can be read whole),
 newest at the bottom, with a filter, **Wake Only**, **Copy**,
 **Download** (Save or Share in the app) and **Refresh**. It's kept in memory only,
@@ -670,12 +682,13 @@ allow (both ends learn their public address from a public service, STUN).
 Where that isn't possible, it goes through the server's relay, still
 encrypted end to end. **Session Info** in a session says which it is.
 
-**Settings > Connections** shows the server's address, the relay's port and
+**Server > Connections** shows the server's address, the relay's port and
 address, and whether it's on.
 
 ## Signing in from the app
 
-**Settings > Account > Sign In** in the Periscope app, with the
+**Sign In to a Server** in the Periscope app (in the menu under you at the
+foot of the sidebar, or under **You** on a phone), with the
 server's address, your username and password (and your two-step code, if
 it's on). The server's computers then appear in the host list in a
 section of their own, named after the server. If the server has single
@@ -697,7 +710,7 @@ layout and the desktop effects) are kept on the host or chosen for one session.
 
 ### Home and remote addresses
 
-**Settings > Account > Server Addresses** holds two addresses for
+**Account > Server Addresses** holds two addresses for
 the same server: **Home** (on your home network, for example
 `http://192.168.1.10:8080`) and **Remote** (from anywhere, for example
 `https://periscope.example.com`). Change either whenever you like. With both
@@ -718,23 +731,24 @@ can wake offers **Wake** there too, and every computer has a **Computer Page**.
 
 (**Open Web Console** next to it opens the same server in your browser.)
 
-Once signed in, **Settings > Account > Manage Server** is the
-server's web console in the app (Android, Linux and Windows), with what your
-role can do on the web:
+Once signed in, the app has the web console's places (Android, Linux and
+Windows), in the same sidebar, with what your role can do on the web. On a
+phone, **You** lists the ones its four tabs leave out:
 
-- **Everyone:** **Account** (name, email, password, two-step verification with
+- **Everyone:** **Account** (in the menu under you; name, email, password, two-step verification with
   its QR code and recovery codes, and the single sign-on accounts you can
   sign in with, added through the browser) and **Computers** (search, add a
   computer with an install link, and open one to rename it, change its group,
   tags, notes and whether it asks first, share it with Control, Files and
   Clipboard rights, wake it, turn on detailed logging, save its log, see its
   history and remove it; long-press to select several and Wake, Move, Tag,
-  Untag, Update Agent or Remove them together).
+  Untag, Update Agent or Remove them together; for now under **Server** for
+  admins).
 - **Admins also:** **People** (invite, with an email if the server can send
   one, make admin or member, reset a password, turn off someone's two-step,
   remove), **Deploy** (agent builds, which computers are behind, update them,
   deploy keys), **Activity** (the same entries and wording as the web page,
-  searchable and filtered) and **Server Settings** (name, password policy,
+  searchable and filtered) and **Server** (name, password policy,
   email with a test, single sign-on providers, password sign-in on or off,
   and the [Server Log](#server-log)).
 
@@ -743,7 +757,7 @@ would let you.
 
 ## Backups and updates
 
-**Settings > Backups** in the web console, and **Manage Server > Backups** in the app (admins, the same schedule, list, download, restore and restore from a file), keeps copies of everything the server holds:
+**Server > Backups** in the web console, and **Server > Server Backups** in the app (admins, the same schedule, list, download, restore and restore from a file), keeps copies of everything the server holds:
 people, computers, hosts, settings, Activity, and each person's encrypted
 synced connections. A backup is one gzipped SQLite file named for when it was
 made (UTC), like `periscope-20261002-030000.db.gz`, and it's taken from the

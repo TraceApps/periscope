@@ -4012,7 +4012,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               : l.keyBarShowKeyboard,
           icon: Icon(
             _softKeyboardUp
-                ? PsIcons.keyboard
+                ? PsIcons.keyboardFill
                 : PsIcons.keyboard,
           ),
           onPressed: _toggleSoftKeyboard,
@@ -4169,7 +4169,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               item(
                 _SessionAction.stats,
                 settings.showStats
-                    ? PsIcons.chartLineUp
+                    ? PsIcons.chartLineUpFill
                     : PsIcons.chartLineUp,
                 settings.showStats ? l.statsHide : l.statsShow,
               ),
@@ -4899,7 +4899,7 @@ class _InputLogView extends StatelessWidget {
         ),
         child: Text(
           lines.isEmpty ? context.l10n.sessionInputLogEmpty : lines.join('\n'),
-          style: monoStyle(context, size: 11, color: Colors.white),
+          style: monoStyle(context, size: 12, color: Colors.white),
         ),
       ),
     );

@@ -17,7 +17,8 @@ import 'package:periscope/features/hosts/data/host_store.dart';
 import 'package:periscope/features/hosts/data/reachability_probe.dart';
 import 'package:periscope/features/keys/key_store.dart';
 import 'package:periscope/features/previews/preview_store.dart';
-import 'package:periscope/features/server/manage/manage_screen.dart';
+import 'package:periscope/features/server/manage/account_screen.dart';
+import 'package:periscope/features/server/manage/admin_screen.dart';
 import 'package:periscope/features/server/manage/people_screen.dart';
 import 'package:periscope/features/server/manage/computer_screen.dart';
 import 'package:periscope/features/settings/settings_screen.dart';
@@ -421,7 +422,10 @@ void main() {
     Future<void> Function(WidgetTester)? then,
     bool addresses = false,
   }) async {
-    tester.view.physicalSize = Size(1080, name == "computer" ? 3400 : (name == "serverset" ? 3600 : 2340));
+    tester.view.physicalSize = Size(
+      1080,
+      name == "computer" ? 3400 : (name == "serverset" ? 3600 : 2340),
+    );
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
     final fake = _Fake();
@@ -481,7 +485,7 @@ void main() {
   for (final b in Brightness.values) {
     testWidgets(
       'hub ${b.name}',
-      (t) => shoot(t, 'hub', const ManageServerScreen(), brightness: b),
+      (t) => shoot(t, 'hub', const ServerAdminScreen(), brightness: b),
     );
     testWidgets(
       'people ${b.name}',
@@ -514,7 +518,7 @@ void main() {
       (t) => shoot(
         t,
         'addresses',
-        const Scaffold(body: ServerSettings()),
+        const AccountScreen(),
         brightness: b,
         addresses: true,
         then: (t) async {

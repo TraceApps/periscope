@@ -133,7 +133,7 @@
 </script>
 
 <div class="head">
-  <h1>Settings</h1>
+  <h1>Server</h1>
   <p class="muted">This server's name, who can sign in and how, and what it can do.</p>
 </div>
 

@@ -88,7 +88,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get navHosts => 'Hosts';
+  String get navHosts => 'Computers';
 
   @override
   String get navFiles => 'Files';
@@ -98,6 +98,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navSettings => 'Settings';
+
+  @override
+  String get navServer => 'Server';
+
+  @override
+  String get navYou => 'You';
+
+  @override
+  String get navAdmin => 'Admin';
+
+  @override
+  String get navSignIn => 'Sign In to a Server';
 
   @override
   String get hostsWakeAndConnectTitle => 'Wake and Connect?';
@@ -3745,7 +3757,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shortcutsAddHost => 'Add a host';
 
   @override
-  String get shortcutsSections => 'Hosts, Files, Sessions, Settings';
+  String get shortcutsSections => 'Computers, Sessions, Files';
 
   @override
   String get shortcutsSettings => 'Settings';
@@ -3849,16 +3861,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hostsWakeAgain => 'Wake Again';
-
-  @override
-  String get navOpen => 'Open Menu';
-
-  @override
-  String get settingsBottomBar => 'Bottom Bar';
-
-  @override
-  String get settingsBottomBarBody =>
-      'On a phone, the places along the bottom. The menu has them either way.';
 
   @override
   String get settingsSidebarRecent => 'Recent Hosts';
@@ -4116,16 +4118,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Leaving the app during a session shrinks it into a small window that stays on screen, to watch while you do something else.';
 
   @override
-  String get settingsServer => 'Account';
-
-  @override
-  String get settingsServerSummary => 'Sign in, sync and your server';
-
-  @override
-  String get settingsKeywordsServer =>
-      'server account sign in log in login sync backup restore address home remote anywhere relay self-hosted computers devices internet';
-
-  @override
   String serverAnswered(int code) {
     return 'The server answered $code.';
   }
@@ -4184,35 +4176,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get serverSignedInFooter =>
-      'Manage your account and computers here, or everything on the server in a browser.';
-
-  @override
   String serverAccountOn(String username, String server) {
     return '$username on $server';
   }
-
-  @override
-  String get serverLoading => 'Loading…';
-
-  @override
-  String serverComputers(int count, int online) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count computers, $online online',
-      one: '1 computer, $online online',
-      zero: 'No computers yet',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get serverComputersBody =>
-      'In your host list, under the server\'s name.';
-
-  @override
-  String get serverRefresh => 'Refresh';
 
   @override
   String get serverOpenInBrowser => 'Open Web Console';
@@ -4386,19 +4352,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get manageTitle => 'Manage Server';
-
-  @override
-  String manageSummary(String server) {
-    return 'Your account, computers and people on $server';
-  }
-
-  @override
   String get manageAccount => 'Account';
-
-  @override
-  String get manageAccountBody =>
-      'Name, email, password, two-step verification and sign-in methods.';
 
   @override
   String get manageComputers => 'Computers';
@@ -4411,29 +4365,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get managePeople => 'People';
 
   @override
-  String get managePeopleBody => 'Invite, change roles, reset passwords.';
-
-  @override
   String get manageDeploy => 'Deploy';
-
-  @override
-  String get manageDeployBody => 'Agent builds, updates and deploy keys.';
 
   @override
   String get manageActivity => 'Activity';
 
   @override
-  String get manageActivityBody => 'Who connected, signed in or changed what.';
-
-  @override
-  String get manageServerSettings => 'Server Settings';
-
-  @override
-  String get manageServerSettingsBody =>
-      'Name, password policy, email, single sign-on and the server log.';
-
-  @override
-  String get manageOpenInBrowser => 'Open Web Console';
+  String get manageServerSettings => 'Server';
 
   @override
   String get manageSaved => 'Saved.';
@@ -6097,10 +6035,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manageSessions => 'Sessions';
 
   @override
-  String get manageSessionsBody =>
-      'Who is connected right now, and ending a session.';
-
-  @override
   String get sessionsNone => 'Nobody is connected to a computer right now.';
 
   @override
@@ -7076,28 +7010,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverGroup => 'Server';
 
   @override
-  String get accountCardSignIn => 'Sign In to a Server';
-
-  @override
-  String get accountCardSignInBody =>
-      'Your computers, hosts and settings, on every device';
-
-  @override
-  String get accountStatusSignedOut => 'Signed out. Tap to sign in again';
-
-  @override
-  String get accountStatusOffline => 'Can\'t reach the server';
-
-  @override
-  String get accountStatusSyncOff => 'Sync is off';
-
-  @override
-  String get accountStatusSyncOn => 'Sync is on';
-
-  @override
-  String get accountStatusSyncProblem => 'Sync problem';
-
-  @override
   String serverBannerSignedOut(String server) {
     return '$server has signed this device out.';
   }
@@ -7370,7 +7282,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mhFieldTags => 'Tags';
 
   @override
-  String get manageBackups => 'Backups';
+  String get manageBackups => 'Server Backups';
 
   @override
   String get manageBackupsBody =>

@@ -1,9 +1,11 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../../../app/app_scope.dart';
+import '../../../app/place_back.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/settings_widgets.dart';
@@ -86,7 +88,10 @@ class _DeployScreenState extends State<DeployScreen>
   Widget build(BuildContext context) {
     final l = context.l10n;
     return Scaffold(
-      appBar: AppBar(title: Text(l.manageDeploy)),
+      appBar: AppBar(
+        leading: placeBackButton(context),
+        title: Text(l.manageDeploy),
+      ),
       body: data == null
           ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
           : AdaptivePage(children: _groups(l)),
@@ -108,9 +113,7 @@ class _DeployScreenState extends State<DeployScreen>
         children: <Widget>[
           for (final b in builds)
             SettingsRow(
-              icon: b['sha256'] == null
-                  ? PsIcons.prohibit
-                  : PsIcons.archive,
+              icon: b['sha256'] == null ? PsIcons.prohibit : PsIcons.archive,
               iconColor: b['sha256'] == null ? colors.textFaint : null,
               title: '${b['label']}',
               subtitle: b['sha256'] == null
@@ -126,10 +129,7 @@ class _DeployScreenState extends State<DeployScreen>
         title: l.deployUpdates,
         children: <Widget>[
           if (devices.isEmpty)
-            SettingsRow(
-              icon: PsIcons.monitor,
-              title: l.computersNone,
-            )
+            SettingsRow(icon: PsIcons.monitor, title: l.computersNone)
           else
             for (final d in devices)
               SettingsRow(

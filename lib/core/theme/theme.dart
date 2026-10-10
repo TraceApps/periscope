@@ -42,7 +42,9 @@ ThemeData buildTheme(
         surfaceContainer: ps.surfaceRaised,
         surfaceContainerHigh: ps.surfaceHigh,
         surfaceContainerHighest: ps.surfaceHigh,
-        primary: ps.accent,
+        // Material fills with primary (and writes onPrimary on it); where
+        // it writes in primary, this theme sets the text tone itself.
+        primary: ps.accentFill,
         onPrimary: ps.onAccent,
         primaryContainer: ps.accentMuted,
         onPrimaryContainer: ps.accent,
@@ -392,8 +394,8 @@ ThemeData buildTheme(
       indicatorShape: RoundedRectangleBorder(borderRadius: radius),
       selectedIconTheme: IconThemeData(color: ps.accent, size: 22),
       unselectedIconTheme: IconThemeData(color: ps.textFaint, size: 22),
-      selectedLabelTextStyle: t(11.5, FontWeight.w600, ps.textPrimary),
-      unselectedLabelTextStyle: t(11.5, FontWeight.w500, ps.textSecondary),
+      selectedLabelTextStyle: t(12, FontWeight.w600, ps.textPrimary),
+      unselectedLabelTextStyle: t(12, FontWeight.w500, ps.textSecondary),
       minWidth: 76,
     ),
     navigationBarTheme: NavigationBarThemeData(
@@ -404,7 +406,7 @@ ThemeData buildTheme(
       elevation: 0,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (s) => t(
-          11.5,
+          12,
           s.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
           s.contains(WidgetState.selected) ? ps.textPrimary : ps.textSecondary,
         ),
@@ -428,7 +430,8 @@ ThemeData buildTheme(
     badgeTheme: BadgeThemeData(
       backgroundColor: ps.accentFill,
       textColor: ps.onAccent,
-      textStyle: t(10.5, FontWeight.w700, ps.onAccent),
+      textStyle: t(12, FontWeight.w700, ps.onAccent),
+      largeSize: 18,
     ),
     scrollbarTheme: ScrollbarThemeData(
       thickness: const WidgetStatePropertyAll<double>(6),

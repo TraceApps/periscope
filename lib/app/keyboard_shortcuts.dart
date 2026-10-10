@@ -15,7 +15,7 @@ Future<void> showKeyboardShortcuts(BuildContext context) {
         ('Ctrl+K', l.shortcutsSearch),
         ('Enter', l.shortcutsConnectFirst),
         ('Ctrl+N', l.shortcutsAddHost),
-        ('Ctrl+1 … 4', l.shortcutsSections),
+        ('Ctrl+1 … 3', l.shortcutsSections),
         ('Ctrl+,', l.shortcutsSettings),
         ('Ctrl+B', l.shortcutsSidebar),
         ('Ctrl+/', l.shortcutsThisList),

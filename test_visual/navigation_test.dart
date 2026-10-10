@@ -37,9 +37,9 @@ void main() {
         final h = hosts.hosts.firstWhere((h) => h.label == label);
         await t.runAsync(() => hosts.update(h.copyWith(favorite: true)));
       }
-      // Always there, slim; the host list headed with its own name.
+      // Always there, slim; the computers headed with their own name.
       expect(t.getSize(find.byType(NavSidebar)).width, sidebarSlimWidth);
-      expect(find.text('Hosts'), findsWidgets);
+      expect(find.text('Computers'), findsWidgets);
       await t.tap(find.byTooltip('Expand Sidebar'));
       await settle(t);
       expect(t.getSize(find.byType(NavSidebar)).width, sidebarWideWidth);
@@ -118,49 +118,49 @@ void main() {
     await done(t);
   });
 
-  testWidgets("a phone's menu opens the sidebar as a drawer", (t) async {
+  testWidgets("a phone's four tabs, You last", (t) async {
     final scope = (await t.runAsync(seededScope))!;
     await shot(
       t,
-      'nav_drawer_base',
+      'nav_you_base',
       const AppShell(),
       scope: scope,
       device: Device.phone,
     );
-    final hosts = app(t).hosts;
-    final msi = hosts.hosts.firstWhere((h) => h.label == 'Office Desktop');
-    await t.runAsync(() => hosts.update(msi.copyWith(favorite: true)));
+    // No drawer: the places a phone's tabs leave out are under You.
+    expect(find.byTooltip('Open Menu'), findsNothing);
+    expect(find.byType(NavSidebar), findsNothing);
+    final bar = find.byType(NavigationBar);
+    for (final label in <String>['Computers', 'Sessions', 'Files', 'You']) {
+      expect(
+        find.descendant(of: bar, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
+    await t.tap(find.descendant(of: bar, matching: find.text('You')));
     await settle(t);
-    await t.tap(find.byTooltip('Open Menu').first);
-    await settle(t);
-    expect(find.byType(NavSidebar), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(NavSidebar),
-        matching: find.text('Periscope'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Sign In to a Server'), findsOneWidget);
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('shots/nav_drawer_phone.png'),
+      matchesGoldenFile('shots/nav_you_phone.png'),
     );
-    // A pick goes there and puts the drawer away.
-    await t.tap(
-      find.descendant(
-        of: find.byType(NavSidebar),
-        matching: find.text('Settings'),
-      ),
-    );
+    // Settings, from You, and back to You.
+    await t.tap(find.text('Settings').first);
     await settle(t);
-    expect(find.byType(NavSidebar), findsNothing);
     expect(find.text('Appearance'), findsWidgets);
-
-    // The bottom bar, off: the menu alone, as in Fathom.
-    expect(find.byType(NavigationBar), findsOneWidget);
-    await t.runAsync(() => app(t).settings.setShowBottomBar(false));
+    await t.tap(find.byType(BackButton).hitTestable());
     await settle(t);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text('Sign In to a Server'), findsOneWidget);
+    // The system's back goes there too.
+    await t.tap(find.text('Settings').hitTestable().first);
+    await settle(t);
+    expect(find.byType(BackButton).hitTestable(), findsOneWidget);
+    // The system's back, as Android's gesture sends it.
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(find.text('Sign In to a Server'), findsOneWidget);
+    expect(find.byType(BackButton).hitTestable(), findsNothing);
     await done(t);
   });
 }

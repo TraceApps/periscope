@@ -97,7 +97,6 @@ class _HostActions extends StatelessWidget {
         _Big(
           icon: PsIcons.lightning,
           label: host.canWake ? l.commonWake : l.hostSetUpWake,
-          tint: c.sleeping,
           onTap: () =>
               pick(host.canWake ? HostAction.wake : HostAction.setUpWake),
         ),
@@ -105,7 +104,6 @@ class _HostActions extends StatelessWidget {
         _Big(
           icon: PsIcons.lightning,
           label: l.commonWake,
-          tint: c.sleeping,
           onTap: () => pick(HostAction.wake),
         ),
       if (host.protocol != Protocol.sftp && mineOnly)
@@ -315,7 +313,6 @@ class _Big extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.accent = false,
-    this.tint,
   });
 
   final IconData icon;
@@ -324,15 +321,14 @@ class _Big extends StatelessWidget {
 
   /// The main action: filled with the accent.
   final bool accent;
-  final Color? tint;
 
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
-    final color = accent ? c.onAccent : (tint ?? c.textPrimary);
+    final color = accent ? c.onAccent : c.textPrimary;
     return Material(
-      color: accent ? c.accent : c.surfaceRaised,
+      color: accent ? c.accentFill : c.surfaceRaised,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Tk.radius),
         side: accent ? BorderSide.none : BorderSide(color: c.border),

@@ -13,7 +13,7 @@
   import SshPrompts from '../lib/SshPrompts.svelte';
   import WakeFlow from '../lib/WakeFlow.svelte';
 
-  let { id, onBack, onTerminal } = $props();
+  let { id, onBack, onTerminal, backLabel = 'Computers' } = $props();
   let host = $state(null);
   // form, connecting, prompts, files or ended.
   let stage = $state('form');
@@ -127,7 +127,7 @@
 </script>
 
 <header class="head">
-  <button class="link" type="button" onclick={onBack}>&larr; Computers</button>
+  <button class="link" type="button" onclick={onBack}>&larr; {backLabel}</button>
   <h1>{host?.label ?? 'Files'}</h1>
   {#if host && stage === 'files'}
     <span class="end">

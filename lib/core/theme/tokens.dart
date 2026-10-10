@@ -206,8 +206,18 @@ class PsColors extends ThemeExtension<PsColors> {
     HSLColor at(double l, [double? s]) =>
         HSLColor.fromAHSL(1, hsl.hue, (s ?? hsl.saturation).clamp(0, 1), l.clamp(0, 1));
     final fill = dark ? hsl : at(hsl.lightness.clamp(0.42, 0.56));
-    final ink = dark ? hsl : at((hsl.lightness * 0.45).clamp(0.2, 0.3));
+    // Text in the accent stays light enough to read on dark, dark enough
+    // on light.
+    final ink = dark
+        ? (hsl.lightness >= 0.6 ? hsl : at(0.65))
+        : at((hsl.lightness * 0.45).clamp(0.2, 0.3));
     final fillColor = fill.toColor();
+    // On the fill: near-black or white, whichever reads better.
+    final darkText = at(0.08, 0.6).toColor();
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance(), lb = b.computeLuminance();
+      return (la > lb ? la + 0.05 : lb + 0.05) / (la > lb ? lb + 0.05 : la + 0.05);
+    }
     return copyWith(
       accent: ink.toColor(),
       accentFill: fillColor,
@@ -216,8 +226,8 @@ class PsColors extends ThemeExtension<PsColors> {
           ? at(0.16, hsl.saturation * 0.45).toColor()
           : at(0.91, hsl.saturation * 0.6).toColor(),
       accentAlt: HSLColor.fromAHSL(1, (hsl.hue + 342) % 360, fill.saturation, fill.lightness).toColor(),
-      onAccent: fillColor.computeLuminance() > 0.35
-          ? at(0.08, 0.6).toColor()
+      onAccent: contrast(darkText, fillColor) >= contrast(Colors.white, fillColor)
+          ? darkText
           : Colors.white,
     );
   }

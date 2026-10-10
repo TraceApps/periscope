@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -574,6 +575,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                 children: <Widget>[
                   for (final t in tags)
                     InputChip(
+                      deleteIcon: const Icon(PsIcons.x, size: 14),
                       label: Text(t),
                       onDeleted: manage ? () => unawaited(_dropTag(t)) : null,
                     ),
@@ -655,22 +657,10 @@ class _ComputerScreenState extends State<ComputerScreen>
               system.isEmpty ? null : system,
             ),
             fact(PsIcons.cpu, l.deviceKernel, aboutText('kernel')),
-            fact(
-              PsIcons.monitor,
-              l.deviceDesktop,
-              aboutText('desktop'),
-            ),
-            fact(
-              PsIcons.cpu,
-              l.deviceGraphics,
-              aboutText('gpu'),
-            ),
+            fact(PsIcons.monitor, l.deviceDesktop, aboutText('desktop')),
+            fact(PsIcons.cpu, l.deviceGraphics, aboutText('gpu')),
             fact(PsIcons.filmStrip, l.devicePicture, aboutText('encoder')),
-            fact(
-              PsIcons.devices,
-              l.deviceModel,
-              machine?['model'] as String?,
-            ),
+            fact(PsIcons.devices, l.deviceModel, machine?['model'] as String?),
             fact(
               PsIcons.gauge,
               l.deviceProcessor,
@@ -867,9 +857,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                   ])
                     Chip(
                       avatar: Icon(
-                        about[key] == true
-                            ? PsIcons.check
-                            : PsIcons.x,
+                        about[key] == true ? PsIcons.check : PsIcons.x,
                         size: 16,
                       ),
                       label: Text(label),
@@ -1457,6 +1445,7 @@ class _LinkDialogState extends State<_LinkDialog> {
             Text(l.shareLinkDialogBody),
             const SizedBox(height: Tk.s4),
             DropdownButtonFormField<int>(
+              icon: const Icon(PsIcons.caretDown, size: 18),
               initialValue: _minutes,
               decoration: InputDecoration(labelText: l.shareLinkWorksFor),
               items: <DropdownMenuItem<int>>[

@@ -13,6 +13,7 @@
 - **The browser viewer follows your look:** light or dark, pure black and your accent, as the web console has them, instead of its own dark colors.
 - **Accent colors:** Brass (Periscope's own), Copper, Orchid, Azure, Indigo and Graphite, each well away from the status colors, so a dot never looks like a button.
 - **Lists simply appear,** without each card rising in turn.
+- **One way around, the same in the app and the web console:** the sidebar has Computers, Sessions and Files, and for admins Activity, People, Deploy and Server. Your name at its foot opens Account, Settings, Keyboard Shortcuts and Sign Out. On a phone, Computers, Sessions and Files are tabs, and a fourth, You, lists the rest, each with a way back to it (the app's Bottom Bar setting is gone: the tabs are how you get around). The web console gains a Files page, as the app has, and its Settings page, which was the server's, is now called Server; how the page looks in your browser moved from Account to Settings. In the app, signing in to a server and your account moved out of Settings, and the server's pages are in the sidebar instead of under Manage Server.
 - **One set of icons everywhere:** Phosphor, the same glyph for each thing in the app, the web console and the browser viewer, where the app had Material icons and the web console a set of its own. Inside the app, Periscope's mark is the line mark in your accent, as on the web.
 
 ### Fixed
