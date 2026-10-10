@@ -2,6 +2,7 @@
      type it at this server's /help), or a link to send them; then their
      computer, once they've run it, ready to connect to. -->
 <script>
+  import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
   import Copy from '../lib/Copy.svelte';
   import Icon from '../lib/Icon.svelte';
@@ -45,44 +46,40 @@
   });
 </script>
 
-<Modal title={ready ? `${ready.name} Is Ready` : 'Help Someone'} {onClose}>
+<Modal title={ready ? t('helpReadyTitle', { name: ready.name }) : t('helpTitle')} {onClose}>
   {#snippet children()}
     {#if ready}
       <div class="done">
         <span class="tick"><Icon name="check" size={28} /></span>
-        <p><strong>{ready.name}</strong> is waiting for you.</p>
-        <p class="muted">When you connect, their computer asks them to allow you. It's in your computers until they close it.</p>
+        <p>{t('helpReadyBody', { name: ready.name })}</p>
       </div>
     {:else if link}
-      <p class="muted">Ask them to open <strong class="page">{page}</strong> and type this code:</p>
+      {@const [before, after] = t('helpCodeAsk', { page: '\u0000' }).split('\u0000')}
+      <p class="muted">{before}<strong class="page">{page}</strong>{after}</p>
       <div class="code" aria-label="Code {link.code}">{link.code.slice(0, 3)}<span></span>{link.code.slice(3, 6)}<span></span>{link.code.slice(6)}</div>
-      <p class="hint">It works once, within the hour. Nothing is installed, and it ends when they close it.</p>
+      <p class="hint">{t('helpCodeHint')}</p>
       <details>
-        <summary>Or Send a Link</summary>
-        <Copy label="Help Link" value={link.url} />
-        <Copy label="Or the Command" value={link.command} />
+        <summary>{t('helpOrLink')}</summary>
+        <Copy label={t('helpLinkLabel')} value={link.url} />
+        <Copy label={t('helpCommandLabel')} value={link.command} />
       </details>
       <div class="waiting" role="status">
-        <span class="pulse"></span>{opened ? "They've opened the page. Waiting for them to run it…" : 'Waiting for them to open the page…'}
+        <span class="pulse"></span>{opened ? t('helpWaitingRun') : t('helpWaitingOpen')}
       </div>
     {:else}
-      <p class="muted">
-        For someone who isn't on this server: a friend, or a relative. You read them a code to type at this server's
-        help page (or send a link), they run what it shows, allow you in when their computer asks, and it's over when
-        they close it.
-      </p>
+      <p class="muted">{t('helpIntro')}</p>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
     {/if}
   {/snippet}
   {#snippet footer(close)}
     {#if ready}
-      <button class="button text" type="button" onclick={close}>Later</button>
-      <a class="button primary" href="/connect/{ready.id}" target={sessionTarget()} rel="noopener" onclick={close}>Connect</a>
+      <button class="button text" type="button" onclick={close}>{t('helpLater')}</button>
+      <a class="button primary" href="/connect/{ready.id}" target={sessionTarget()} rel="noopener" onclick={close}>{t('commonConnect')}</a>
     {:else if link}
-      <button class="button" type="button" onclick={close}>Close</button>
+      <button class="button" type="button" onclick={close}>{t('helpClose')}</button>
     {:else}
-      <button class="button text" type="button" onclick={close}>Cancel</button>
-      <button class="button primary" type="button" disabled={busy} onclick={make}><Icon name="link" size={18} />Get a Code</button>
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button primary" type="button" disabled={busy} onclick={make}><Icon name="link" size={18} />{t('helpGetCode')}</button>
     {/if}
   {/snippet}
 </Modal>

@@ -115,9 +115,23 @@ class ServerDevice {
 /// [PeriscopeServer.makeHelpLink]).
 @immutable
 class HelpLink {
-  const HelpLink({required this.token, required this.url});
+  const HelpLink({
+    required this.token,
+    required this.url,
+    this.code,
+    this.codePage,
+    this.command,
+  });
   final String token;
   final String url;
+
+  /// The nine digits to read out, and the page they're typed at (the
+  /// server's /help); null from a server too old to make one.
+  final String? code;
+  final String? codePage;
+
+  /// What the link's page has them run, for someone who'd rather paste it.
+  final String? command;
 }
 
 /// A single sign-on provider an admin set up on the server.
@@ -962,29 +976,42 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     );
     if (r.statusCode != 200) throw ServerException(_why(r));
     final body = jsonDecode(r.body) as Map;
-    return HelpLink(token: body['token'] as String, url: body['url'] as String);
+    return HelpLink(
+      token: body['token'] as String,
+      url: body['url'] as String,
+      code: body['code'] as String?,
+      codePage: body['code_page'] as String?,
+      command: body['command'] as String?,
+    );
   }
 
   /// The computer a help link brought, once it's up: its host, for
   /// connecting; null while they haven't run it yet.
-  Future<Host?> helped(HelpLink link) async {
+  Future<Host?> helped(HelpLink link) async => (await helpProgress(link)).host;
+
+  /// How far someone being helped has got: whether they've opened the help
+  /// page, and their computer's host once it's up.
+  Future<({bool opened, Host? host})> helpProgress(HelpLink link) async {
     final base = url;
-    if (base == null) return null;
+    if (base == null) return (opened: false, host: null);
     final r = await _send(
       () => _client.get(
         Uri.parse('$base/api/join-links/${link.token}'),
         headers: _auth,
       ),
     );
-    if (r.statusCode != 200) return null;
+    if (r.statusCode != 200) return (opened: false, host: null);
     final body = jsonDecode(r.body) as Map;
-    if (body['online'] != true || body['device'] is! num) return null;
+    final opened = body['opened'] == true;
+    if (body['online'] != true || body['device'] is! num) {
+      return (opened: opened, host: null);
+    }
     await refresh();
     final id = '$hostPrefix${(body['device'] as num).toInt()}';
     for (final h in hosts) {
-      if (h.id == id) return h;
+      if (h.id == id) return (opened: true, host: h);
     }
-    return null;
+    return (opened: opened, host: null);
   }
 
   /// The server's computer a host stands for, if it is one.

@@ -27,6 +27,7 @@ class _Server {
   final List<http.Request> requests = <http.Request>[];
   bool signedOut = false;
   bool helpedUp = false;
+  bool helpOpened = false;
 
   /// The account has two-step verification on: this code, as well.
   String? twoStep;
@@ -117,7 +118,7 @@ class _Server {
       case ('POST', '/api/join-links'):
         expect(jsonDecode(r.body), <String, Object>{'help': true});
         return http.Response(
-          '{"token":"HELP1-TOKEN","url":"http://srv:8090/help/HELP1-TOKEN","command":"x","expires":0}',
+          '{"token":"HELP1-TOKEN","url":"http://srv:8090/help/HELP1-TOKEN","command":"x","expires":0,"code":"487249705","code_page":"http://srv:8090/help"}',
           200,
           headers: json,
         );
@@ -125,7 +126,7 @@ class _Server {
         return http.Response(
           helpedUp
               ? '{"joined":"Desk","device":1,"online":true}'
-              : '{"joined":null,"device":null,"online":false}',
+              : '{"joined":null,"device":null,"online":false,"opened":$helpOpened}',
           200,
           headers: json,
         );
@@ -203,7 +204,12 @@ void main() {
     // Helping someone: a link, then their computer once it's up.
     final link = await server.makeHelpLink();
     expect(link.url, 'http://srv:8090/help/HELP1-TOKEN');
+    // And the code to read out, at the page it's typed on.
+    expect((link.code, link.codePage), ('487249705', 'http://srv:8090/help'));
     expect(await server.helped(link), isNull);
+    expect((await server.helpProgress(link)).opened, isFalse);
+    fake.helpOpened = true;
+    expect((await server.helpProgress(link)).opened, isTrue);
     fake.helpedUp = true;
     expect((await server.helped(link))?.id, 'server:1');
     await expectLater(

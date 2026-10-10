@@ -130,4 +130,6 @@
   .code input:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
   .code .button { height: 56px; }
   @media (max-width: 520px) { .card { padding: 22px 18px; } }
+  /* A phone: the code on its own line, all nine digits in sight, then Continue. */
+  @media (max-width: 480px) { .code { flex-direction: column; } .code input, .code .button { flex: none; width: 100%; } }
 </style>

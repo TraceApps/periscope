@@ -4322,18 +4322,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get helpTitle => 'Help Someone';
 
   @override
+  String get helpGetCode => 'Get a Code';
+
+  @override
+  String helpCodeAsk(String page) {
+    return 'Ask them to open $page and type this code:';
+  }
+
+  @override
+  String get helpCodeHint =>
+      'It works once, within the hour. Nothing is installed, and it ends when they close it.';
+
+  @override
+  String get helpOrLink => 'Or Send a Link';
+
+  @override
+  String get helpLinkLabel => 'Help Link';
+
+  @override
+  String get helpCommandLabel => 'Or the Command';
+
+  @override
+  String get helpWaitingOpen => 'Waiting for them to open the page…';
+
+  @override
+  String get helpWaitingRun =>
+      'They\'ve opened the page. Waiting for them to run it…';
+
+  @override
   String get helpIntro =>
-      'For someone who isn\'t on your server, like a friend or a relative. They run one command from a link you send, allow you in when their computer asks, and it\'s over when they close it. Nothing is installed.';
-
-  @override
-  String get helpMakeLink => 'Make Help Link';
-
-  @override
-  String get helpSendBody =>
-      'Send them this link. It works once, within the hour.';
-
-  @override
-  String get helpWaiting => 'Waiting for them to run it…';
+      'For someone who isn\'t on this server: a friend, or a relative. You read them a code to type at this server\'s help page (or send a link), they run what it shows, allow you in when their computer asks, and it\'s over when they close it.';
 
   @override
   String get helpShare => 'Share';
@@ -4357,7 +4375,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String helpReadyBody(String name) {
-    return '$name is waiting for you. When you connect, their computer asks them to allow you. It\'s in your list until they close it.';
+    return '$name is waiting for you. When you connect, their computer asks them to allow you. It\'s in your computers until they close it.';
   }
 
   @override

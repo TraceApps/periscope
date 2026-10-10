@@ -467,8 +467,9 @@ their account. Ending a session is recorded in Activity.
 
 ## Help Someone
 
-**Computers > Help Someone** gives you a nine-digit code for a one-off support
-session, good for an hour. Read it out: the person opens your server's
+**Help Someone** (beside Add on Computers, in the web console and the app
+alike) gives you a nine-digit code for a one-off support session, good for
+an hour. Read it out: the person opens your server's
 **/help** page, types it, and follows what it shows (one command to run on
 Linux). Or send them the link instead. You see when they've opened the
 page, and when their computer is ready. Nothing is installed, and a code

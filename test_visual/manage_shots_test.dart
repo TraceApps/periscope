@@ -24,6 +24,7 @@ import 'package:periscope/features/server/manage/computer_screen.dart';
 import 'package:periscope/features/settings/settings_screen.dart';
 import 'package:periscope/features/backup/backup_settings.dart';
 import 'package:periscope/features/server/server_settings.dart';
+import 'package:periscope/features/server/help_someone.dart';
 import 'package:periscope/features/server/periscope_server.dart';
 import 'package:periscope/features/sessions/session_manager.dart';
 import 'package:periscope/features/tunnels/tunnel_manager.dart';
@@ -236,6 +237,22 @@ class _Fake {
               'by': 'Jay',
             },
           ],
+        });
+      case ('POST', '/api/join-links'):
+        return ok({
+          'token': 'h',
+          'url': 'https://srv/help/h',
+          'command': 'curl -fsSL https://srv/help/h/run.sh | sh',
+          'code': '487249705',
+          'code_page': 'https://srv/help',
+          'expires': 1,
+        });
+      case ('GET', '/api/join-links/h'):
+        return ok({
+          'joined': null,
+          'device': null,
+          'online': false,
+          'opened': true,
         });
       case ('POST', '/api/invites'):
         return ok({
@@ -524,6 +541,38 @@ void main() {
         then: (t) async {
           await t.tap(find.text('Server Addresses'));
           await t.pumpAndSettle();
+        },
+      ),
+    );
+    testWidgets(
+      'help ${b.name}',
+      (t) => shoot(
+        t,
+        'help',
+        Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () =>
+                    showHelpSomeone(context, AppScope.of(context).server!),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+        brightness: b,
+        then: (t) async {
+          await t.tap(find.text('Open'));
+          await t.pumpAndSettle();
+          await t.tap(find.text('Get a Code'));
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 200)),
+          );
+          await t.pump(const Duration(seconds: 3));
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 200)),
+          );
+          await t.pump(const Duration(milliseconds: 300));
         },
       ),
     );

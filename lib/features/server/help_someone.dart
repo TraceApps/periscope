@@ -7,15 +7,17 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../hosts/model/host.dart';
 import '../sessions/session_manager.dart';
 import 'periscope_server.dart';
 
-/// Helping someone who isn't on the server: a help link to send them
-/// (shared from here, or copied), then their computer, once they've run
-/// it, to connect to. Their computer asks them first.
+/// Helping someone who isn't on the server, as the web console does it: a
+/// code to read out (they type it at the server's help page), or a link to
+/// send them; how far they've got, live; then their computer, once they've
+/// run it, to connect to. Their computer asks them first.
 Future<void> showHelpSomeone(BuildContext context, PeriscopeServer server) =>
     showDialog<void>(context: context, builder: (_) => _HelpSomeone(server));
 
@@ -30,6 +32,7 @@ class _HelpSomeone extends StatefulWidget {
 class _HelpSomeoneState extends State<_HelpSomeone> {
   HelpLink? _link;
   Host? _ready;
+  bool _opened = false;
   String? _error;
   bool _busy = false;
   Timer? _watch;
@@ -53,9 +56,8 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
         _busy = false;
       });
       // Watched while this is open: every couple of seconds is plenty for
-      // someone pasting a command.
+      // someone typing a code.
       _watch = Timer.periodic(const Duration(seconds: 2), (_) => _check());
-      unawaited(_share());
     } on ServerException catch (e) {
       if (mounted) {
         setState(() {
@@ -70,11 +72,15 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
     final link = _link;
     if (link == null || _ready != null) return;
     try {
-      final host = await widget.server.helped(link);
-      if (host != null && mounted) {
-        _watch?.cancel();
-        setState(() => _ready = host);
-      }
+      final p = await widget.server.helpProgress(link);
+      if (!mounted) return;
+      setState(() {
+        _opened = p.opened;
+        if (p.host != null) {
+          _ready = p.host;
+          _watch?.cancel();
+        }
+      });
     } on ServerException {
       // Tried again in a moment.
     }
@@ -91,10 +97,8 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
     );
   }
 
-  Future<void> _copy() async {
-    final link = _link;
-    if (link == null) return;
-    await Clipboard.setData(ClipboardData(text: link.url));
+  Future<void> _copy(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
     if (mounted) {
       ScaffoldMessenger.maybeOf(context)
           ?.showSnackBar(SnackBar(content: Text(context.l10n.helpCopied)));
@@ -112,45 +116,174 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
     final ready = _ready;
     final link = _link;
+    final code = link?.code;
+    // The page as it's read out: no https://.
+    final page = (link?.codePage ?? '').replaceFirst(RegExp(r'^https?://'), '');
+
+    Widget copyRow(String label, String value) => Padding(
+      padding: const EdgeInsets.only(bottom: Tk.s3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(label, style: t.labelMedium?.copyWith(color: c.textSecondary)),
+          const SizedBox(height: 4),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: SelectableText(
+                  value,
+                  style: monoStyle(context, size: 12),
+                ),
+              ),
+              IconButton(
+                tooltip: l.helpCopy,
+                icon: const Icon(PsIcons.copy, size: 18),
+                onPressed: () => unawaited(_copy(value)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
     return AlertDialog(
       title: Text(ready != null ? l.helpReadyTitle(ready.label) : l.helpTitle),
       content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            if (ready != null)
-              Text(l.helpReadyBody(ready.label))
-            else if (link != null) ...<Widget>[
-              Text(l.helpSendBody),
-              const SizedBox(height: Tk.s3),
-              SelectableText(link.url, style: t.bodySmall),
-              const SizedBox(height: Tk.s4),
-              Row(
-                children: <Widget>[
-                  const SizedBox.square(
-                    dimension: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (ready != null) ...<Widget>[
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(Tk.s3),
+                    decoration: BoxDecoration(
+                      color: c.accentMuted,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(PsIcons.check, size: 28, color: c.accent),
                   ),
-                  const SizedBox(width: Tk.s3),
-                  Expanded(child: Text(l.helpWaiting)),
-                ],
-              ),
-            ] else ...<Widget>[
-              Text(l.helpIntro),
-              if (_error != null) ...<Widget>[
-                const SizedBox(height: Tk.s3),
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
+                const SizedBox(height: Tk.s3),
+                Text(l.helpReadyBody(ready.label), textAlign: TextAlign.center),
+              ] else if (link != null) ...<Widget>[
+                if (code != null) ...<Widget>[
+                  Text.rich(_withPage(l.helpCodeAsk(page), page, t)),
+                  const SizedBox(height: Tk.s3),
+                  // In threes, as it's read out.
+                  Semantics(
+                    label: code,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: Tk.s4,
+                        horizontal: Tk.s4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.canvas,
+                        borderRadius: BorderRadius.circular(Tk.radius),
+                        border: Border.all(color: c.border),
+                      ),
+                      alignment: Alignment.center,
+                      child: ExcludeSemantics(
+                        // One line, always: smaller on a narrow phone
+                        // rather than a group on a line of its own.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            <String>[
+                              for (var i = 0; i < code.length; i += 3)
+                                code.substring(
+                                  i,
+                                  (i + 3).clamp(0, code.length),
+                                ),
+                            ].join(' '),
+                            maxLines: 1,
+                            softWrap: false,
+                            style: monoStyle(context, size: 34, color: c.accent)
+                                .copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 4,
+                                ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: Tk.s2),
+                  Text(
+                    l.helpCodeHint,
+                    style: t.bodySmall?.copyWith(color: c.textSecondary),
+                  ),
+                  const SizedBox(height: Tk.s2),
+                ],
+                Theme(
+                  data: Theme.of(context)
+                      .copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: EdgeInsets.zero,
+                    // With no code (an older server), the link is the way.
+                    initiallyExpanded: code == null,
+                    title: Text(l.helpOrLink, style: t.titleSmall),
+                    children: <Widget>[
+                      copyRow(l.helpLinkLabel, link.url),
+                      if (link.command case final command?)
+                        copyRow(l.helpCommandLabel, command),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          onPressed: () => unawaited(_share()),
+                          icon: const Icon(PsIcons.export, size: 18),
+                          label: Text(l.helpShare),
+                        ),
+                      ),
+                      const SizedBox(height: Tk.s3),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Tk.s3,
+                    vertical: Tk.s3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.canvas,
+                    borderRadius: BorderRadius.circular(Tk.radius),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      SizedBox.square(
+                        dimension: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: c.accentFill,
+                        ),
+                      ),
+                      const SizedBox(width: Tk.s3),
+                      Expanded(
+                        child: Text(
+                          _opened ? l.helpWaitingRun : l.helpWaitingOpen,
+                          style: t.bodyMedium?.copyWith(color: c.textSecondary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else ...<Widget>[
+                Text(l.helpIntro),
+                if (_error != null) ...<Widget>[
+                  const SizedBox(height: Tk.s3),
+                  Text(_error!, style: TextStyle(color: c.danger)),
+                ],
               ],
             ],
-          ],
+          ),
         ),
       ),
       actions: <Widget>[
@@ -160,27 +293,38 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
             child: Text(l.helpLater),
           ),
           FilledButton(onPressed: _connect, child: Text(l.commonConnect)),
-        ] else if (link != null) ...<Widget>[
-          TextButton(
+        ] else if (link != null)
+          OutlinedButton(
             onPressed: () => Navigator.of(context).pop(),
             child: Text(l.helpClose),
-          ),
-          TextButton(onPressed: _copy, child: Text(l.helpCopy)),
-          FilledButton.icon(
-            onPressed: _share,
-            icon: const Icon(PsIcons.export, size: 18),
-            label: Text(l.helpShare),
-          ),
-        ] else ...<Widget>[
+          )
+        else ...<Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: Text(l.commonCancel),
           ),
-          FilledButton(
+          FilledButton.icon(
             onPressed: _busy ? null : _make,
-            child: Text(l.helpMakeLink),
+            icon: const Icon(PsIcons.link, size: 18),
+            label: Text(l.helpGetCode),
           ),
         ],
+      ],
+    );
+  }
+
+  /// [text] with [page] in it set in bold, as the web console shows it.
+  static TextSpan _withPage(String text, String page, TextTheme t) {
+    final at = page.isEmpty ? -1 : text.indexOf(page);
+    if (at < 0) return TextSpan(text: text);
+    return TextSpan(
+      children: <TextSpan>[
+        TextSpan(text: text.substring(0, at)),
+        TextSpan(
+          text: page,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        TextSpan(text: text.substring(at + page.length)),
       ],
     );
   }
