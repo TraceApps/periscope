@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -410,7 +411,7 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
             color: c.dangerMuted,
             shape: BoxShape.circle,
           ),
-          child: Icon(Icons.link_off_rounded, size: 30, color: c.danger),
+          child: Icon(PsIcons.linkBreak, size: 30, color: c.danger),
         ),
         const SizedBox(height: Tk.s4),
         Text(
@@ -461,12 +462,12 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
             if (widget.onWakeAndConnect case final wake?) ...<Widget>[
               FilledButton.icon(
                 onPressed: wake,
-                icon: const Icon(Icons.bolt_rounded, size: 18),
+                icon: const Icon(PsIcons.lightning, size: 18),
                 label: Text(l.hostsWakeAndConnect),
               ),
               OutlinedButton.icon(
                 onPressed: widget.onReconnect,
-                icon: const Icon(Icons.replay_rounded, size: 18),
+                icon: const Icon(PsIcons.arrowCounterClockwise, size: 18),
                 label: Text(
                   widget.neverConnected ? l.commonTryAgain : l.sessionReconnect,
                 ),
@@ -474,7 +475,7 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
             ] else
               FilledButton.icon(
                 onPressed: widget.onReconnect,
-                icon: const Icon(Icons.replay_rounded, size: 18),
+                icon: const Icon(PsIcons.arrowCounterClockwise, size: 18),
                 label: Text(
                   widget.neverConnected ? l.commonTryAgain : l.sessionReconnect,
                 ),
@@ -488,7 +489,7 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
             if (widget.onEdit != null)
               TextButton.icon(
                 onPressed: widget.onEdit,
-                icon: const Icon(Icons.edit_outlined, size: 18),
+                icon: const Icon(PsIcons.pencilSimple, size: 18),
                 label: Text(l.sessionEditHost),
               ),
             TextButton(onPressed: widget.onClose, child: Text(l.commonClose)),
@@ -548,7 +549,7 @@ class _Step extends StatelessWidget {
             border: Border.all(color: color, width: 2),
           ),
           child: done
-              ? Icon(Icons.check_rounded, size: 13, color: c.onAccent)
+              ? Icon(PsIcons.check, size: 13, color: c.onAccent)
               : null,
         ),
         const SizedBox(height: 6),

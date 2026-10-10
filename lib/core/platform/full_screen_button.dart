@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -17,7 +18,7 @@ class FullScreenButton extends StatelessWidget {
         tooltip: on
             ? context.l10n.fullScreenExit
             : context.l10n.fullScreenEnter,
-        icon: Icon(on ? Icons.fullscreen_exit : Icons.fullscreen),
+        icon: Icon(on ? PsIcons.cornersIn : PsIcons.cornersOut),
         onPressed: FullScreen.instance.toggle,
       ),
     );

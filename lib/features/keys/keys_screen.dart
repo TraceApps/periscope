@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -166,12 +167,12 @@ class _Actions extends StatelessWidget {
       children: <Widget>[
         FilledButton.icon(
           onPressed: onGenerate,
-          icon: const Icon(Icons.add_rounded, size: 18),
+          icon: const Icon(PsIcons.plus, size: 18),
           label: Text(context.l10n.keysGenerateKey),
         ),
         OutlinedButton.icon(
           onPressed: onImport,
-          icon: const Icon(Icons.file_download_outlined, size: 18),
+          icon: const Icon(PsIcons.fileArrowDown, size: 18),
           label: Text(context.l10n.keysImportKey),
         ),
       ],
@@ -190,7 +191,7 @@ class _Empty extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: Tk.s6),
       child: Column(
         children: <Widget>[
-          Icon(Icons.vpn_key_outlined, size: 40, color: c.textFaint),
+          Icon(PsIcons.key, size: 40, color: c.textFaint),
           const SizedBox(height: Tk.s3),
           Text(context.l10n.keysEmptyTitle, style: t.titleMedium),
           const SizedBox(height: Tk.s2),
@@ -227,7 +228,7 @@ class _KeyCard extends StatelessWidget {
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Icon(Icons.vpn_key_outlined, size: 20, color: c.accent),
+              child: Icon(PsIcons.key, size: 20, color: c.accent),
             ),
             const SizedBox(width: Tk.s3),
             Expanded(
@@ -361,7 +362,7 @@ class _KeyCard extends StatelessWidget {
             ),
             for (final h in hosts)
               ListTile(
-                leading: const Icon(Icons.terminal_rounded),
+                leading: const Icon(PsIcons.terminalWindow),
                 title: Text(h.label),
                 subtitle: Text(
                   '${h.username ?? '?'}@${h.endpoint}',
@@ -474,7 +475,7 @@ class _ImportDialogState extends State<_ImportDialog> {
               const SizedBox(height: Tk.s2),
               TextButton.icon(
                 onPressed: _pick,
-                icon: const Icon(Icons.file_open_outlined, size: 18),
+                icon: const Icon(PsIcons.file, size: 18),
                 label: Text(context.l10n.keysChooseFile),
               ),
             ],

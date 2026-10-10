@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/theme.dart';
@@ -39,7 +40,7 @@ Future<bool> showTrustDialog(
         title: Row(
           children: <Widget>[
             Icon(
-              danger ? Icons.gpp_maybe_outlined : Icons.verified_user_outlined,
+              danger ? PsIcons.shieldWarning : PsIcons.shieldCheck,
               color: danger ? c.danger : c.accent,
               size: 22,
             ),

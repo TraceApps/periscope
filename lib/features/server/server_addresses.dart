@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -133,7 +134,7 @@ class _AddressesDialogState extends State<_AddressesDialog> {
               decoration: InputDecoration(
                 labelText: l.serverAddressHomeLabel,
                 hintText: l.serverAddressHomeHint,
-                prefixIcon: const Icon(Icons.home_rounded),
+                prefixIcon: const Icon(PsIcons.house),
               ),
             ),
             const SizedBox(height: Tk.s3),
@@ -144,7 +145,7 @@ class _AddressesDialogState extends State<_AddressesDialog> {
               decoration: InputDecoration(
                 labelText: l.serverAddressRemoteLabel,
                 hintText: l.serverAddressRemoteHint,
-                prefixIcon: const Icon(Icons.public_rounded),
+                prefixIcon: const Icon(PsIcons.globe),
               ),
             ),
             const SizedBox(height: Tk.s4),

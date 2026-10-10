@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -166,7 +167,7 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
           TextButton(onPressed: _copy, child: Text(l.helpCopy)),
           FilledButton.icon(
             onPressed: _share,
-            icon: const Icon(Icons.ios_share_rounded, size: 18),
+            icon: const Icon(PsIcons.export, size: 18),
             label: Text(l.helpShare),
           ),
         ] else ...<Widget>[

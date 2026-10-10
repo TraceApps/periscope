@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -259,10 +260,10 @@ class _WakeDialogState extends State<WakeDialog>
                         duration: const Duration(milliseconds: 250),
                         child: Icon(
                           done
-                              ? Icons.check_rounded
+                              ? PsIcons.check
                               : stopped
-                              ? Icons.timer_off_outlined
-                              : Icons.bolt_rounded,
+                              ? PsIcons.timer
+                              : PsIcons.lightning,
                           key: ValueKey<bool>(done || stopped),
                           size: 36,
                           color: beaconColor,
@@ -327,7 +328,7 @@ class _WakeDialogState extends State<WakeDialog>
                 icon: AnimatedRotation(
                   turns: _showDetails ? 0.5 : 0,
                   duration: const Duration(milliseconds: 200),
-                  child: const Icon(Icons.expand_more_rounded, size: 18),
+                  child: const Icon(PsIcons.caretDown, size: 18),
                 ),
                 label: Text(_showDetails ? l.wakeHideDetails : l.wakeDetails),
               ),
@@ -362,7 +363,7 @@ class _WakeDialogState extends State<WakeDialog>
                       SnackBar(content: Text(l.wakeDetailsCopied)),
                     );
                   },
-                  icon: const Icon(Icons.content_copy_rounded, size: 16),
+                  icon: const Icon(PsIcons.copy, size: 16),
                   label: Text(l.wakeDetailsCopy),
                 ),
               ),

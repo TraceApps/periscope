@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
@@ -52,23 +53,23 @@ EventLine describeEvent(
     case 'connect':
       final from = d['from'] as String? ?? who;
       return EventLine(
-        Icons.devices_rounded,
+        PsIcons.devices,
         d['relay'] == true ? l.evConnectRelay(from, pc) : l.evConnect(from, pc),
       );
     case 'connect_failed':
       return EventLine(
-        Icons.devices_rounded,
+        PsIcons.devices,
         l.evConnectFailed(d['from'] as String? ?? who, pc, s('reason')),
         warn: true,
       );
     case 'session_start':
       return EventLine(
-        Icons.layers_outlined,
+        PsIcons.stack,
         l.evSessionStart(pc, s('viewer')),
       );
     case 'session_end':
       return EventLine(
-        Icons.layers_outlined,
+        PsIcons.stack,
         l.evSessionEnd(
           pc,
           s('viewer'),
@@ -77,24 +78,24 @@ EventLine describeEvent(
       );
     case 'alert_sent':
       return EventLine(
-        Icons.notifications_active_outlined,
+        PsIcons.bellRinging,
         d['event'] == 'offline' ? l.evAlertOffline(pc) : l.evAlertOnline(pc),
         warn: d['event'] == 'offline',
       );
     case 'alert_settings_changed':
-      return EventLine(Icons.settings_outlined, l.evAlertSettings(who));
+      return EventLine(PsIcons.gear, l.evAlertSettings(who));
     case 'alert_test_sent':
-      return EventLine(Icons.settings_outlined, l.evAlertTest(who));
+      return EventLine(PsIcons.gear, l.evAlertTest(who));
     case 'change_undone':
       return EventLine(
-        Icons.undo_rounded,
+        PsIcons.arrowUUpLeft,
         d['kind'] == 'device_changed'
             ? l.evUndidDevice(who, pc)
             : l.evUndid(who),
       );
     case 'session_ended':
       return EventLine(
-        Icons.layers_outlined,
+        PsIcons.stack,
         l.evSessionEnded(who, s('viewer'), pc),
       );
     case 'sign_in':
@@ -105,13 +106,13 @@ EventLine describeEvent(
       if (d['how'] == 'new') extra.write(l.evSignInNew);
       if (d['how'] == 'email') extra.write(l.evSignInEmail);
       return EventLine(
-        Icons.person_outline_rounded,
+        PsIcons.user,
         l.evSignIn(who, extra.toString()),
         warn: d['recovery_code'] == true,
       );
     case 'sign_in_failed':
       return EventLine(
-        Icons.key_rounded,
+        PsIcons.key,
         has('sso')
             ? l.evSignInFailedSso(s('sso'), s('username'))
             : has('code')
@@ -120,30 +121,30 @@ EventLine describeEvent(
         warn: true,
       );
     case 'two_step_on':
-      return EventLine(Icons.key_rounded, l.evTwoStepOn(who));
+      return EventLine(PsIcons.key, l.evTwoStepOn(who));
     case 'two_step_off':
-      return EventLine(Icons.key_rounded, l.evTwoStepOff(who), warn: true);
+      return EventLine(PsIcons.key, l.evTwoStepOff(who), warn: true);
     case 'two_step_reset':
       return EventLine(
-        Icons.key_rounded,
+        PsIcons.key,
         l.evTwoStepReset(who, s('for')),
         warn: true,
       );
     case 'recovery_codes':
-      return EventLine(Icons.key_rounded, l.evRecoveryCodes(who));
+      return EventLine(PsIcons.key, l.evRecoveryCodes(who));
     case 'sign_out':
-      return EventLine(Icons.logout_rounded, l.evSignOut(who));
+      return EventLine(PsIcons.signOut, l.evSignOut(who));
     case 'password_changed':
-      return EventLine(Icons.key_rounded, l.evPasswordChanged(who));
+      return EventLine(PsIcons.key, l.evPasswordChanged(who));
     case 'password_reset':
-      return EventLine(Icons.key_rounded, l.evPasswordReset(who));
+      return EventLine(PsIcons.key, l.evPasswordReset(who));
     case 'reset_link_made':
-      return EventLine(Icons.key_rounded, l.evResetLinkMade(who, s('person')));
+      return EventLine(PsIcons.key, l.evResetLinkMade(who, s('person')));
     case 'device_left':
-      return EventLine(Icons.devices_rounded, l.evDeviceLeft(pc));
+      return EventLine(PsIcons.devices, l.evDeviceLeft(pc));
     case 'device_added':
       return EventLine(
-        Icons.add_rounded,
+        PsIcons.plus,
         l.evDeviceAdded(
           pc,
           who,
@@ -153,7 +154,7 @@ EventLine describeEvent(
       );
     case 'deploy_key_made':
       return EventLine(
-        Icons.upload_rounded,
+        PsIcons.uploadSimple,
         l.evDeployKeyMade(
           who,
           s('name'),
@@ -162,129 +163,129 @@ EventLine describeEvent(
       );
     case 'deploy_key_revoked':
       return EventLine(
-        Icons.upload_rounded,
+        PsIcons.uploadSimple,
         l.evDeployKeyRevoked(who, s('name')),
       );
     case 'remote_desktop_opened':
       return EventLine(
-        Icons.desktop_windows_rounded,
+        PsIcons.monitor,
         l.evRemoteDesktopOpened(who, s('host')),
       );
     case 'terminal_opened':
       return EventLine(
-        Icons.terminal_rounded,
+        PsIcons.terminalWindow,
         l.evTerminalOpened(who, s('host'), s('as'), s('address')),
       );
     case 'files_opened':
       return EventLine(
-        Icons.folder_outlined,
+        PsIcons.folder,
         l.evFilesOpened(who, s('host'), s('as'), s('address')),
       );
     case 'web_terminal_on':
-      return EventLine(Icons.terminal_rounded, l.evWebTerminalOn(who));
+      return EventLine(PsIcons.terminalWindow, l.evWebTerminalOn(who));
     case 'web_terminal_off':
-      return EventLine(Icons.terminal_rounded, l.evWebTerminalOff(who));
+      return EventLine(PsIcons.terminalWindow, l.evWebTerminalOff(who));
     case 'pictures_on':
-      return EventLine(Icons.settings_outlined, l.evPicturesOn(who));
+      return EventLine(PsIcons.gear, l.evPicturesOn(who));
     case 'pictures_off':
-      return EventLine(Icons.settings_outlined, l.evPicturesOff(who));
+      return EventLine(PsIcons.gear, l.evPicturesOff(who));
     case 'file_downloaded':
       return EventLine(
-        Icons.download_rounded,
+        PsIcons.downloadSimple,
         l.evFileDownloaded(who, s('path'), pc),
       );
     case 'file_uploaded':
       return EventLine(
-        Icons.upload_file_rounded,
+        PsIcons.fileArrowUp,
         l.evFileUploaded(who, s('path'), pc),
       );
     case 'folder_made':
       return EventLine(
-        Icons.create_new_folder_outlined,
+        PsIcons.folderPlus,
         l.evFolderMade(who, s('path'), pc),
       );
     case 'file_renamed':
       return EventLine(
-        Icons.drive_file_rename_outline_rounded,
+        PsIcons.pencilSimple,
         l.evFileRenamed(who, s('from'), s('to'), pc),
       );
     case 'file_deleted':
       return EventLine(
-        Icons.delete_outline_rounded,
+        PsIcons.trash,
         l.evFileDeleted(who, s('path'), pc),
         warn: true,
       );
     case 'share_link_made':
-      return EventLine(Icons.link_rounded, l.evShareLinkMade(who, pc));
+      return EventLine(PsIcons.link, l.evShareLinkMade(who, pc));
     case 'share_link_revoked':
-      return EventLine(Icons.link_off_rounded, l.evShareLinkOff(who, pc));
+      return EventLine(PsIcons.linkBreak, l.evShareLinkOff(who, pc));
     case 'sync_deleted':
-      return EventLine(Icons.cloud_off_outlined, l.evSyncDeleted(who));
+      return EventLine(PsIcons.cloudSlash, l.evSyncDeleted(who));
     case 'agent_updated':
-      return EventLine(Icons.upload_rounded, l.evAgentUpdated(pc, s('build')));
+      return EventLine(PsIcons.uploadSimple, l.evAgentUpdated(pc, s('build')));
     case 'agent_update_failed':
       return EventLine(
-        Icons.upload_rounded,
+        PsIcons.uploadSimple,
         l.evUpdateFailed(pc, s('why')),
         warn: true,
       );
     case 'agent_update':
-      return EventLine(Icons.upload_rounded, l.evAgentUpdate(who, pc));
+      return EventLine(PsIcons.uploadSimple, l.evAgentUpdate(who, pc));
     case 'upgrade_asked':
-      return EventLine(Icons.upload_rounded, l.evUpgradeAsked(who, pc));
+      return EventLine(PsIcons.uploadSimple, l.evUpgradeAsked(who, pc));
     case 'upgrade_done':
-      return EventLine(Icons.upload_rounded, l.evUpgradeDone(pc));
+      return EventLine(PsIcons.uploadSimple, l.evUpgradeDone(pc));
     case 'upgrade_failed':
       return EventLine(
-        Icons.upload_rounded,
+        PsIcons.uploadSimple,
         l.evUpgradeFailed(pc, s('why')),
         warn: true,
       );
     case 'display_support':
       return EventLine(
-        Icons.fit_screen_outlined,
+        PsIcons.frameCorners,
         d['action'] == 'update'
             ? l.evDisplaySupportUpdate(who, pc)
             : l.evDisplaySupport(who, pc),
       );
     case 'display_support_done':
       return EventLine(
-        Icons.fit_screen_outlined,
+        PsIcons.frameCorners,
         has('note')
             ? '${l.evDisplaySupportDone(pc)}. ${s('note')}'
             : l.evDisplaySupportDone(pc),
       );
     case 'display_support_failed':
       return EventLine(
-        Icons.fit_screen_outlined,
+        PsIcons.frameCorners,
         l.evDisplaySupportFailed(pc, s('why')),
         warn: true,
       );
     case 'controller_support':
       return EventLine(
-        Icons.sports_esports_outlined,
+        PsIcons.gameController,
         d['action'] == 'update'
             ? l.evControllerSupportUpdate(who, pc)
             : l.evControllerSupport(who, pc),
       );
     case 'controller_support_done':
       return EventLine(
-        Icons.sports_esports_outlined,
+        PsIcons.gameController,
         has('note')
             ? '${l.evControllerSupportDone(pc)}. ${s('note')}'
             : l.evControllerSupportDone(pc),
       );
     case 'controller_support_failed':
       return EventLine(
-        Icons.sports_esports_outlined,
+        PsIcons.gameController,
         l.evControllerSupportFailed(pc, s('why')),
         warn: true,
       );
     case 'device_rejoined':
-      return EventLine(Icons.add_rounded, l.evRejoined(pc, who));
+      return EventLine(PsIcons.plus, l.evRejoined(pc, who));
     case 'device_removed':
       return EventLine(
-        Icons.delete_outline_rounded,
+        PsIcons.trash,
         l.evRemoved(who, pc, has('uninstall') ? l.evUninstalling : ''),
       );
     case 'device_changed':
@@ -299,64 +300,64 @@ EventLine describeEvent(
               : l.evChgTags((d['tags'] as List).join(', ')),
       ];
       return EventLine(
-        Icons.settings_outlined,
+        PsIcons.gear,
         l.evChanged(who, pc, what.isEmpty ? l.evChgNone : what.join(', ')),
       );
     case 'sso_provider_added':
-      return EventLine(Icons.key_rounded, l.evSsoAdded(who, s('sso')));
+      return EventLine(PsIcons.key, l.evSsoAdded(who, s('sso')));
     case 'sso_provider_changed':
-      return EventLine(Icons.key_rounded, l.evSsoChanged(who, s('sso')));
+      return EventLine(PsIcons.key, l.evSsoChanged(who, s('sso')));
     case 'sso_provider_removed':
-      return EventLine(Icons.key_rounded, l.evSsoRemoved(who, s('sso')));
+      return EventLine(PsIcons.key, l.evSsoRemoved(who, s('sso')));
     case 'sso_linked':
-      return EventLine(Icons.key_rounded, l.evSsoLinked(who, s('sso')));
+      return EventLine(PsIcons.key, l.evSsoLinked(who, s('sso')));
     case 'sso_unlinked':
-      return EventLine(Icons.key_rounded, l.evSsoUnlinked(who));
+      return EventLine(PsIcons.key, l.evSsoUnlinked(who));
     case 'password_login_off':
-      return EventLine(Icons.gpp_bad_outlined, l.evPasswordLoginOff(who));
+      return EventLine(PsIcons.shieldSlash, l.evPasswordLoginOff(who));
     case 'password_login_on':
-      return EventLine(Icons.key_rounded, l.evPasswordLoginOn(who));
+      return EventLine(PsIcons.key, l.evPasswordLoginOn(who));
     case 'email_settings_changed':
-      return EventLine(Icons.settings_outlined, l.evEmailChanged(who));
+      return EventLine(PsIcons.gear, l.evEmailChanged(who));
     case 'email_test_sent':
-      return EventLine(Icons.settings_outlined, l.evEmailTest(who));
+      return EventLine(PsIcons.gear, l.evEmailTest(who));
     case 'reset_link_emailed':
-      return EventLine(Icons.key_rounded, l.evResetEmailed(who));
+      return EventLine(PsIcons.key, l.evResetEmailed(who));
     case 'wake_sent':
-      return EventLine(Icons.bolt_rounded, l.evWake(who, pc, _wakeExtra(l, d)));
+      return EventLine(PsIcons.lightning, l.evWake(who, pc, _wakeExtra(l, d)));
     case 'host_wake_sent':
       return EventLine(
-        Icons.bolt_rounded,
+        PsIcons.lightning,
         l.evWake(who, s('host'), _wakeExtra(l, d)),
       );
     case 'host_power':
-      return EventLine(Icons.power_settings_new_rounded, switch (s('action')) {
+      return EventLine(PsIcons.power, switch (s('action')) {
         'sleep' => l.evPowerSleep(who, s('host')),
         'restart' => l.evPowerRestart(who, s('host')),
         _ => l.evPowerShutDown(who, s('host')),
       }, warn: true);
     case 'connection_notices':
       return EventLine(
-        Icons.notifications_outlined,
+        PsIcons.bell,
         d['on'] == true
             ? l.evConnectionNoticesOn(who, pc)
             : l.evConnectionNoticesOff(who, pc),
       );
     case 'diagnostics_on':
       return EventLine(
-        Icons.show_chart_rounded,
+        PsIcons.chartLine,
         d['keep'] == true ? l.evDiagKeep(who, pc) : l.evDiagOn(who, pc),
       );
     case 'diagnostics_off':
-      return EventLine(Icons.show_chart_rounded, l.evDiagOff(who, pc));
+      return EventLine(PsIcons.chartLine, l.evDiagOff(who, pc));
     case 'logs_fetched':
-      return EventLine(Icons.download_rounded, l.evLogs(who, pc));
+      return EventLine(PsIcons.downloadSimple, l.evLogs(who, pc));
     case 'device_shared':
       final with_ = (d['with'] as List?)?.cast<Object?>() ?? const <Object?>[];
       final limited =
           (d['limited'] as List?)?.cast<Object?>() ?? const <Object?>[];
       return EventLine(
-        Icons.share_outlined,
+        PsIcons.shareNetwork,
         with_.isEmpty
             ? l.evUnshared(who, pc)
             : l.evShared(
@@ -368,12 +369,12 @@ EventLine describeEvent(
       );
     case 'install_link_made':
       return EventLine(
-        Icons.add_rounded,
+        PsIcons.plus,
         l.evInstallLink(who, has('group') ? l.evForGroup(s('group')) : ''),
       );
     case 'password_policy':
       return EventLine(
-        Icons.key_rounded,
+        PsIcons.key,
         l.evPolicy(
           who,
           d['policy'] == 'strong' ? l.evPolicyStrong : l.evPolicyStandard,
@@ -381,38 +382,38 @@ EventLine describeEvent(
       );
     case 'backup_made':
       return EventLine(
-        Icons.settings_outlined,
+        PsIcons.gear,
         d['scheduled'] == true ? l.evBackupScheduled : l.evBackupMade(who),
       );
     case 'backup_schedule':
       return EventLine(
-        Icons.settings_outlined,
+        PsIcons.gear,
         s('schedule') == 'off'
             ? l.evBackupOff(who)
             : l.evBackupSchedule(who, s('schedule'), s('time'), s('retention')),
       );
     case 'backup_deleted':
       return EventLine(
-        Icons.settings_outlined,
+        PsIcons.gear,
         l.evBackupDeleted(who),
         warn: true,
       );
     case 'backup_restored':
       return EventLine(
-        Icons.settings_outlined,
+        PsIcons.gear,
         l.evBackupRestored(who, s('name')),
         warn: true,
       );
     case 'server_renamed':
       return EventLine(
-        Icons.settings_outlined,
+        PsIcons.gear,
         has('to') ? l.evServerNamed(who, s('to')) : l.evServerUnnamed(who),
       );
     case 'help_link_made':
-      return EventLine(Icons.people_outline_rounded, l.evHelpLink(who));
+      return EventLine(PsIcons.users, l.evHelpLink(who));
     case 'help_started':
       return EventLine(
-        Icons.people_outline_rounded,
+        PsIcons.users,
         l.evHelpStarted(
           pc,
           who,
@@ -421,27 +422,27 @@ EventLine describeEvent(
       );
     case 'help_ended':
       return EventLine(
-        Icons.people_outline_rounded,
+        PsIcons.users,
         l.evHelpEnded(pc, _duration(l, (d['seconds'] as num?)?.toInt() ?? 0)),
       );
     case 'setup':
-      return EventLine(Icons.settings_outlined, l.evSetup(who));
+      return EventLine(PsIcons.gear, l.evSetup(who));
     case 'invite_made':
       return EventLine(
-        Icons.people_outline_rounded,
+        PsIcons.users,
         l.evInviteMade(who, _role(l, d['role'])),
       );
     case 'invite_canceled':
-      return EventLine(Icons.people_outline_rounded, l.evInviteCanceled(who));
+      return EventLine(PsIcons.users, l.evInviteCanceled(who));
     case 'person_joined':
       return EventLine(
-        Icons.people_outline_rounded,
+        PsIcons.users,
         l.evJoined(who, _role(l, d['role'])),
       );
     case 'person_removed':
       final moved = (d['moved'] as num?)?.toInt() ?? 0;
       return EventLine(
-        Icons.delete_outline_rounded,
+        PsIcons.trash,
         l.evPersonRemoved(
           who,
           s('person'),
@@ -454,13 +455,13 @@ EventLine describeEvent(
       );
     case 'role_changed':
       return EventLine(
-        Icons.people_outline_rounded,
+        PsIcons.users,
         l.evRoleChanged(who, s('person'), _role(l, d['role'])),
       );
     case 'renamed':
-      return EventLine(Icons.person_outline_rounded, l.evRenamed(who, s('to')));
+      return EventLine(PsIcons.user, l.evRenamed(who, s('to')));
     default:
-      return EventLine(Icons.show_chart_rounded, l.evOther(who, kind));
+      return EventLine(PsIcons.chartLine, l.evOther(who, kind));
   }
 }
 

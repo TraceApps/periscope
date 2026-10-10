@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -53,7 +54,7 @@ class UpdatesPanel extends StatelessWidget {
             ListenableBuilder(
               listenable: updates,
               builder: (context, _) => SettingsRow(
-                icon: Icons.tag_rounded,
+                icon: PsIcons.hash,
                 title: l.updateCurrentVersion,
                 trailing: Text(
                   updates.displayVersion ?? '…',
@@ -88,7 +89,7 @@ class UpdateOptions extends StatelessWidget {
         title: l.updatesTitle,
         children: <Widget>[
           SettingsChoice<UpdateChannel>(
-            icon: Icons.fork_right_rounded,
+            icon: PsIcons.gitFork,
             title: l.updateChannel,
             subtitle: l.updateChannelHelp,
             value: s.updateChannel,
@@ -102,14 +103,14 @@ class UpdateOptions extends StatelessWidget {
             },
           ),
           SettingsSwitch(
-            icon: Icons.update_rounded,
+            icon: PsIcons.clockClockwise,
             title: l.updateAutoCheck,
             value: s.updateAutoCheck,
             onChanged: s.setUpdateAutoCheck,
           ),
           if (s.updateAutoCheck)
             SettingsChoice<UpdateFrequency>(
-              icon: Icons.schedule_rounded,
+              icon: PsIcons.clock,
               title: l.updateFrequency,
               value: s.updateFrequency,
               options: <UpdateFrequency, String>{
@@ -150,26 +151,26 @@ class UpdateCheck extends StatelessWidget {
         updates.updateAvailable &&
         updates.latest != null;
     final (IconData icon, Color? color, String title) = switch (updates.state) {
-      UpdateCheckState.checking => (Icons.sync_rounded, null, l.updateChecking),
+      UpdateCheckState.checking => (PsIcons.arrowsClockwise, null, l.updateChecking),
       UpdateCheckState.failed => (
-        Icons.error_outline_rounded,
+        PsIcons.warningCircle,
         c.danger,
         updates.error?.needsToken ?? false
             ? l.updateNeedsToken
             : l.updateCheckFailed,
       ),
       UpdateCheckState.done when available => (
-        Icons.new_releases_outlined,
+        PsIcons.sparkle,
         c.accent,
         l.updateAvailable(updates.latest!.version),
       ),
       UpdateCheckState.done => (
-        Icons.check_circle_outline_rounded,
+        PsIcons.checkCircle,
         c.reachable,
         l.updateUpToDate,
       ),
       UpdateCheckState.idle => (
-        Icons.system_update_alt_rounded,
+        PsIcons.arrowCircleDown,
         null,
         l.updatesTitle,
       ),
@@ -243,7 +244,7 @@ class UpdateCheck extends StatelessWidget {
         Uri.parse(latest.htmlUrl),
         mode: LaunchMode.externalApplication,
       ),
-      icon: const Icon(Icons.open_in_new_rounded, size: 18),
+      icon: const Icon(PsIcons.arrowSquareOut, size: 18),
       label: Text(l.updateViewOnGitHub),
     );
     if (!canSelfInstall || latest.platformAsset == null) {
@@ -280,8 +281,8 @@ class UpdateCheck extends StatelessWidget {
           onPressed: updates.install,
           icon: Icon(
             updates.updateStaged
-                ? Icons.install_mobile_rounded
-                : Icons.system_update_alt_rounded,
+                ? PsIcons.deviceMobile
+                : PsIcons.arrowCircleDown,
             size: 18,
           ),
           label: Text(
@@ -380,17 +381,17 @@ class _TokenGroupState extends State<UpdateTokenGroup> {
       title: l.updatePrivateReleases,
       children: <Widget>[
         SettingsRow(
-          icon: Icons.token_outlined,
+          icon: PsIcons.ticket,
           title: l.updateToken,
           subtitle: has ? l.updateTokenSet : l.updateTokenHelp,
           onTap: _edit,
           trailing: has
               ? IconButton(
                   tooltip: l.updateTokenRemove,
-                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                  icon: const Icon(PsIcons.trash, size: 20),
                   onPressed: _remove,
                 )
-              : const Icon(Icons.chevron_right_rounded),
+              : const Icon(PsIcons.caretRight),
         ),
       ],
     );

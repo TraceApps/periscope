@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
@@ -69,7 +70,7 @@ class _WakeScreenState extends State<WakeScreen> {
                   children: <Widget>[
                     for (final h in notSetUp)
                       SettingsRow(
-                        icon: Icons.bolt_rounded,
+                        icon: PsIcons.lightning,
                         title: h.label,
                         subtitle: h.endpoint,
                         trailing: TextButton(
@@ -115,7 +116,7 @@ class _WakeScreenState extends State<WakeScreen> {
     // Through its own Wake Through, or the router serving its network.
     final relay = effectiveWakeRelay(AppScope.of(context), h);
     return SettingsRow(
-      icon: Icons.bolt_rounded,
+      icon: PsIcons.lightning,
       title: h.label,
       below: Row(
         children: <Widget>[
@@ -140,7 +141,7 @@ class _WakeScreenState extends State<WakeScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Icon(
-                    Icons.check_circle_rounded,
+                    PsIcons.checkCircleFill,
                     size: 16,
                     color: c.reachable,
                   ),

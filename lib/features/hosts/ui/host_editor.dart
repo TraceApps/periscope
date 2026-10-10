@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -447,7 +448,7 @@ class _HostEditorState extends State<_HostEditor> {
         appBar: AppBar(
           leading: IconButton(
             tooltip: l.commonClose,
-            icon: const Icon(Icons.close_rounded),
+            icon: const Icon(PsIcons.x),
             onPressed: () => Navigator.of(context).pop(false),
           ),
           title: Text(title),
@@ -482,7 +483,7 @@ class _HostEditorState extends State<_HostEditor> {
               ),
               IconButton(
                 tooltip: l.commonClose,
-                icon: const Icon(Icons.close_rounded),
+                icon: const Icon(PsIcons.x),
                 onPressed: () => Navigator.of(context).pop(false),
               ),
             ],
@@ -501,7 +502,7 @@ class _HostEditorState extends State<_HostEditor> {
                   TextButton.icon(
                     onPressed: _saving ? null : _delete,
                     style: TextButton.styleFrom(foregroundColor: c.danger),
-                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                    icon: const Icon(PsIcons.trash, size: 18),
                     label: Text(l.commonDelete),
                   ),
                 const Spacer(),
@@ -794,7 +795,7 @@ class _HostEditorState extends State<_HostEditor> {
           decoration: InputDecoration(
             labelText: l.editorGateway,
             hintText: l.editorGatewayHint,
-            prefixIcon: const Icon(Icons.security_rounded, size: 20),
+            prefixIcon: const Icon(PsIcons.shield, size: 20),
           ),
           validator: (v) => (v ?? '').trim().isNotEmpty && _jumpHostId != null
               ? l.editorGatewayWithJump
@@ -862,7 +863,7 @@ class _HostEditorState extends State<_HostEditor> {
             foregroundColor: c.danger,
             side: BorderSide(color: c.danger.withValues(alpha: 0.5)),
           ),
-          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+          icon: const Icon(PsIcons.trash, size: 18),
           label: Text(l.editorDeleteHost),
         ),
       ],
@@ -886,7 +887,7 @@ class _HostEditorState extends State<_HostEditor> {
       _OverrideSpec(
         'quality',
         _Override<QualityPreset>(
-          icon: Icons.high_quality_outlined,
+          icon: PsIcons.highDefinition,
           label: l.settingsQuality,
           value: _quality,
           appValue: settings.quality,
@@ -905,7 +906,7 @@ class _HostEditorState extends State<_HostEditor> {
         _OverrideSpec(
           'audio',
           _Override<bool>(
-            icon: Icons.volume_up_outlined,
+            icon: PsIcons.speakerHigh,
             label: l.settingsPlayAudio,
             value: _playAudio,
             appValue: settings.playAudio,
@@ -918,7 +919,7 @@ class _HostEditorState extends State<_HostEditor> {
         _OverrideSpec(
           'layout',
           _Override<RemoteLayout>(
-            icon: Icons.language_rounded,
+            icon: PsIcons.globe,
             label: l.settingsRemoteLayout,
             value: _keyboardLayout,
             appValue: settings.remoteLayout,
@@ -931,7 +932,7 @@ class _HostEditorState extends State<_HostEditor> {
         _OverrideSpec(
           'folder',
           _Override<bool>(
-            icon: Icons.folder_shared_outlined,
+            icon: PsIcons.folderUser,
             label: l.editorShareFolder,
             value: _shareFolder,
             appValue: settings.shareFolder,
@@ -944,7 +945,7 @@ class _HostEditorState extends State<_HostEditor> {
         _OverrideSpec(
           'microphone',
           _Override<bool>(
-            icon: Icons.mic_none_rounded,
+            icon: PsIcons.microphone,
             label: l.editorMicrophone,
             value: _microphone,
             appValue: settings.microphone,
@@ -959,7 +960,7 @@ class _HostEditorState extends State<_HostEditor> {
         // is this host's own.
         _OverrideSpec.custom(
           'effects',
-          icon: Icons.wallpaper_outlined,
+          icon: PsIcons.image,
           label: l.editorDesktopEffects,
           field: _DesktopEffects(
             quality: _quality ?? settings.quality,
@@ -973,7 +974,7 @@ class _HostEditorState extends State<_HostEditor> {
       _OverrideSpec(
         'clipboard',
         _Override<bool>(
-          icon: Icons.content_paste_outlined,
+          icon: PsIcons.clipboardText,
           label: l.settingsShareClipboard,
           value: _shareClipboard,
           appValue: settings.shareClipboard,
@@ -999,7 +1000,7 @@ class _HostEditorState extends State<_HostEditor> {
           children: <Widget>[
             Expanded(child: o.field),
             IconButton(
-              icon: const Icon(Icons.close_rounded, size: 20),
+              icon: const Icon(PsIcons.x, size: 20),
               tooltip: l.editorOverrideReset,
               onPressed: () => setState(() {
                 o.clear();
@@ -1024,7 +1025,7 @@ class _HostEditorState extends State<_HostEditor> {
             ],
             builder: (context, menu, _) => OutlinedButton.icon(
               onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-              icon: const Icon(Icons.tune_rounded, size: 18),
+              icon: const Icon(PsIcons.slidersHorizontal, size: 18),
               label: Text(l.editorCustomizeForHost),
             ),
           ),
@@ -1269,7 +1270,7 @@ class _ProtocolCard extends StatelessWidget {
                       duration: Tk.quick,
                       opacity: selected ? 1 : 0,
                       child: Icon(
-                        Icons.check_circle_rounded,
+                        PsIcons.checkCircleFill,
                         size: 16,
                         color: c.accent,
                       ),
@@ -1408,12 +1409,12 @@ class _GroupField extends StatelessWidget {
                 labelText: l.editorGroup,
                 hintText: l.editorGroupHint,
                 helperText: l.editorGroupHelp,
-                prefixIcon: const Icon(Icons.workspaces_outlined, size: 19),
+                prefixIcon: const Icon(PsIcons.squaresFour, size: 19),
                 suffixIcon: value.text.isEmpty
                     ? null
                     : IconButton(
                         tooltip: l.commonClear,
-                        icon: const Icon(Icons.close_rounded, size: 16),
+                        icon: const Icon(PsIcons.x, size: 16),
                         onPressed: controller.clear,
                       ),
               ),
@@ -1426,7 +1427,7 @@ class _GroupField extends StatelessWidget {
                 children: <Widget>[
                   for (final g in offered)
                     ActionChip(
-                      avatar: const Icon(Icons.workspaces_outlined, size: 15),
+                      avatar: const Icon(PsIcons.squaresFour, size: 15),
                       label: Text(g),
                       onPressed: () => controller.text = g,
                     ),
@@ -1502,7 +1503,7 @@ class _TagEditorState extends State<_TagEditor> {
           decoration: InputDecoration(
             labelText: l.editorTags,
             hintText: l.editorTagsHint,
-            prefixIcon: const Icon(Icons.sell_outlined, size: 20),
+            prefixIcon: const Icon(PsIcons.tag, size: 20),
           ),
           onChanged: (v) {
             if (v.contains(',')) _add(v);
@@ -1539,7 +1540,7 @@ class _TagEditorState extends State<_TagEditor> {
             children: <Widget>[
               for (final s in unused.take(12))
                 ActionChip(
-                  avatar: const Icon(Icons.add_rounded, size: 16),
+                  avatar: const Icon(PsIcons.plus, size: 16),
                   label: Text(s),
                   onPressed: () => _add(s),
                 ),
@@ -1577,7 +1578,7 @@ class _KeyPicker extends StatelessWidget {
               style: _fieldStyle(context),
               decoration: InputDecoration(
                 labelText: l.editorKey,
-                prefixIcon: const Icon(Icons.vpn_key_outlined, size: 20),
+                prefixIcon: const Icon(PsIcons.key, size: 20),
               ),
               items: <DropdownMenuItem<String?>>[
                 DropdownMenuItem<String?>(child: Text(l.editorKeyNone)),
@@ -1646,7 +1647,7 @@ class _JumpPicker extends StatelessWidget {
       style: _fieldStyle(context),
       decoration: InputDecoration(
         labelText: l.editorThrough,
-        prefixIcon: const Icon(Icons.alt_route_rounded, size: 20),
+        prefixIcon: const Icon(PsIcons.arrowsSplit, size: 20),
         helperText: throughHelp(l, hasSsh: ssh.isNotEmpty, through: current),
         helperMaxLines: 3,
       ),

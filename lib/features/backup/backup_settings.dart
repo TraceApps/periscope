@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -83,7 +84,7 @@ Future<void> offerServerRestore(BuildContext context) async {
   final yes = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      icon: const Icon(Icons.cloud_download_outlined),
+      icon: const Icon(PsIcons.cloudArrowDown),
       title: Text(l.syncOfferTitle),
       content: Text(
         l.syncOfferBody(
@@ -175,27 +176,27 @@ class BackupSettings extends StatelessWidget {
           title: l.importGroup,
           children: <Widget>[
             SettingsLink(
-              icon: Icons.move_to_inbox_rounded,
+              icon: PsIcons.trayArrowDown,
               title: l.importFiles,
               subtitle: l.importFilesBody,
               onTap: () => importFromFiles(context),
             ),
             if (remmina)
               SettingsLink(
-                icon: Icons.input_rounded,
+                icon: PsIcons.signIn,
                 title: l.importRemmina,
                 subtitle: l.importRemminaBody,
                 onTap: () => importFromRemmina(context),
               ),
             if (sshConfig)
               SettingsLink(
-                icon: Icons.terminal_rounded,
+                icon: PsIcons.terminalWindow,
                 title: l.importSshConfig,
                 subtitle: l.importSshConfigBody,
                 onTap: () => importFromSshConfig(context),
               ),
             SettingsLink(
-              icon: Icons.file_download_outlined,
+              icon: PsIcons.fileArrowDown,
               title: l.exportHosts,
               subtitle: l.exportHostsSubtitle,
               onTap: () => exportHostsToFile(context),
@@ -206,13 +207,13 @@ class BackupSettings extends StatelessWidget {
           footer: l.backupFooter,
           children: <Widget>[
             SettingsLink(
-              icon: Icons.save_alt_rounded,
+              icon: PsIcons.downloadSimple,
               title: l.backupCreate,
               subtitle: l.backupCreateBody,
               onTap: () => _backUp(context),
             ),
             SettingsLink(
-              icon: Icons.settings_backup_restore_rounded,
+              icon: PsIcons.arrowCounterClockwise,
               title: l.backupRestore,
               subtitle: l.backupRestoreBody,
               onTap: () => _restore(context),
@@ -237,7 +238,7 @@ class BackupSettings extends StatelessWidget {
           ListenableBuilder(
             listenable: Listenable.merge(<Listenable>[sync, scope.settings]),
             builder: (context, _) => SettingsSwitch(
-              icon: Icons.sync_rounded,
+              icon: PsIcons.arrowsClockwise,
               title: l.syncAuto,
               subtitle: sync.busy
                   ? l.syncStatusBusy
@@ -254,7 +255,7 @@ class BackupSettings extends StatelessWidget {
           ListenableBuilder(
             listenable: scope.settings,
             builder: (context, _) => SettingsSwitch(
-              icon: Icons.settings_outlined,
+              icon: PsIcons.gear,
               title: l.syncAppSettings,
               subtitle: l.syncAppSettingsBody,
               value: scope.settings.syncAppSettings,
@@ -268,7 +269,7 @@ class BackupSettings extends StatelessWidget {
           ListenableBuilder(
             listenable: scope.settings,
             builder: (context, _) => SettingsSwitch(
-              icon: Icons.language_rounded,
+              icon: PsIcons.globe,
               title: l.syncWeb,
               subtitle: l.syncWebBody,
               value: scope.settings.syncWeb,
@@ -284,7 +285,7 @@ class BackupSettings extends StatelessWidget {
             builder: (context, _) => sync.conflicts.isEmpty
                 ? const SizedBox.shrink()
                 : SettingsLink(
-                    icon: Icons.merge_type_rounded,
+                    icon: PsIcons.gitMerge,
                     title: l.syncConflicts(sync.conflicts.length),
                     subtitle: l.syncConflictsBody,
                     onTap: () => showDialog<void>(
@@ -298,7 +299,7 @@ class BackupSettings extends StatelessWidget {
             listenable: scope.settings,
             builder: (context, _) => scope.settings.syncWeb
                 ? SettingsLink(
-                    icon: Icons.history_rounded,
+                    icon: PsIcons.clockCounterClockwise,
                     title: l.mhLink,
                     subtitle: l.mhLinkBody,
                     onTap: () => Navigator.of(context).push(
@@ -311,7 +312,7 @@ class BackupSettings extends StatelessWidget {
           ),
         if (sync != null)
           SettingsLink(
-            icon: Icons.key_rounded,
+            icon: PsIcons.key,
             title: l.syncKeyLink,
             subtitle: l.syncKeyLinkBody,
             onTap: () => showDialog<void>(
@@ -320,19 +321,19 @@ class BackupSettings extends StatelessWidget {
             ),
           ),
         SettingsLink(
-          icon: Icons.cloud_upload_outlined,
+          icon: PsIcons.cloudArrowUp,
           title: l.syncBackUp,
           subtitle: l.syncBackUpBody,
           onTap: () => _serverBackUp(context, server),
         ),
         SettingsLink(
-          icon: Icons.cloud_download_outlined,
+          icon: PsIcons.cloudArrowDown,
           title: l.syncRestore,
           subtitle: l.syncRestoreBody,
           onTap: () => _serverRestore(context, server),
         ),
         SettingsLink(
-          icon: Icons.cloud_off_outlined,
+          icon: PsIcons.cloudSlash,
           title: l.syncDelete,
           subtitle: l.syncDeleteBody,
           onTap: () => _serverDelete(context, server),
@@ -763,7 +764,7 @@ class _BackupDialogState extends State<_BackupDialog> {
     final mismatch =
         _confirm.text.isNotEmpty && _password.text != _confirm.text;
     return AlertDialog(
-      icon: const Icon(Icons.save_alt_rounded),
+      icon: const Icon(PsIcons.downloadSimple),
       title: Text(widget.title ?? l.backupCreate),
       content: SizedBox(
         width: 460,
@@ -805,7 +806,7 @@ class _BackupDialogState extends State<_BackupDialog> {
                         _confirm.text = key;
                       });
                     },
-                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                    icon: const Icon(PsIcons.sparkle, size: 18),
                     label: Text(l.syncGenerate),
                   ),
                 ),
@@ -885,7 +886,7 @@ class _SyncKeyDialogState extends State<_SyncKeyDialog> {
     final l = context.l10n;
     final key = _key;
     return AlertDialog(
-      icon: const Icon(Icons.key_rounded),
+      icon: const Icon(PsIcons.key),
       title: Text(l.syncKeyTitle),
       content: SizedBox(
         width: 420,
@@ -1008,7 +1009,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AlertDialog(
-      icon: const Icon(Icons.lock_open_rounded),
+      icon: const Icon(PsIcons.lockOpen),
       title: Text(l.backupOpenTitle),
       content: SizedBox(
         width: 420,
@@ -1091,7 +1092,7 @@ class _RestoreDialogState extends State<_RestoreDialog> {
       if (b.settings != null) l.backupHasSettings,
     ];
     return AlertDialog(
-      icon: const Icon(Icons.settings_backup_restore_rounded),
+      icon: const Icon(PsIcons.arrowCounterClockwise),
       title: Text(l.backupRestore),
       content: SizedBox(
         width: 460,
@@ -1108,7 +1109,7 @@ class _RestoreDialogState extends State<_RestoreDialog> {
                   child: Row(
                     children: <Widget>[
                       Icon(
-                        Icons.check_rounded,
+                        PsIcons.check,
                         size: 18,
                         color: PsColors.of(context).reachable,
                       ),
@@ -1182,7 +1183,7 @@ class _VersionsDialogState extends State<_VersionsDialog> {
     final l = context.l10n;
     final when = DateFormat.yMMMd().add_jm();
     return AlertDialog(
-      icon: const Icon(Icons.cloud_download_outlined),
+      icon: const Icon(PsIcons.cloudArrowDown),
       title: Text(l.syncRestore),
       content: SizedBox(
         width: 420,
@@ -1249,7 +1250,7 @@ class _ConflictsDialog extends StatelessWidget {
       builder: (context, _) {
         final list = sync.conflicts.toList();
         return AlertDialog(
-          icon: const Icon(Icons.merge_type_rounded),
+          icon: const Icon(PsIcons.gitMerge),
           title: Text(l.syncConflictsTitle),
           content: SizedBox(
             width: 460,

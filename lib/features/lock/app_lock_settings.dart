@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
@@ -54,7 +55,7 @@ class AppLockSettings extends StatelessWidget {
           footer: on && android ? l.settingsAppLockFooter : null,
           children: <Widget>[
             SettingsSwitch(
-              icon: Icons.lock_outline_rounded,
+              icon: PsIcons.lock,
               title: l.settingsAppLock,
               subtitle: l.settingsAppLockBody,
               value: on,
@@ -63,14 +64,14 @@ class AppLockSettings extends StatelessWidget {
             if (on) ...<Widget>[
               if (lock.biometricsAvailable)
                 SettingsSwitch(
-                  icon: Icons.fingerprint_rounded,
+                  icon: PsIcons.fingerprint,
                   title: l.settingsLockBiometric,
                   subtitle: l.settingsLockBiometricBody,
                   value: s.lockBiometric,
                   onChanged: s.setLockBiometric,
                 ),
               SettingsChoice<LockAfter>(
-                icon: Icons.timer_outlined,
+                icon: PsIcons.timer,
                 title: l.settingsLockAfter,
                 subtitle: l.settingsLockAfterBody,
                 value: s.lockAfter,
@@ -83,12 +84,12 @@ class AppLockSettings extends StatelessWidget {
                 onChanged: s.setLockAfter,
               ),
               SettingsLink(
-                icon: Icons.pin_outlined,
+                icon: PsIcons.numpad,
                 title: l.settingsChangePin,
                 onTap: () => _changePin(context, lock),
               ),
               SettingsLink(
-                icon: Icons.lock_clock_outlined,
+                icon: PsIcons.clockCountdown,
                 title: l.settingsLockNow,
                 onTap: lock.lock,
               ),

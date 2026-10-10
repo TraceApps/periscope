@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -105,7 +106,7 @@ Host? _saved(BuildContext context, String address, Protocol protocol) =>
 /// first where it's asleep and so on.
 Widget _connectChip(BuildContext context, Host host, {String? label}) =>
     ActionChip(
-      avatar: const Icon(Icons.play_arrow_rounded, size: 16),
+      avatar: const Icon(PsIcons.play, size: 16),
       label: Text(label ?? context.l10n.commonConnect),
       onPressed: () {
         HostRequests.instance.add(HostRequestKind.connect, host.id);
@@ -193,7 +194,7 @@ class _NetworkTabState extends State<_NetworkTab>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Icon(Icons.radar, size: 48, color: c.accent),
+                    Icon(PsIcons.broadcast, size: 48, color: c.accent),
                     const SizedBox(height: Tk.s4),
                     Text(
                       context.l10n.discoveryScanning,
@@ -226,7 +227,7 @@ class _NetworkTabState extends State<_NetworkTab>
               ),
               TextButton.icon(
                 onPressed: _scanning ? null : _scan,
-                icon: const Icon(Icons.radar, size: 18),
+                icon: const Icon(PsIcons.broadcast, size: 18),
                 label: Text(context.l10n.discoveryScanAgain),
               ),
             ],
@@ -313,7 +314,7 @@ class _FoundTile extends StatelessWidget {
                     )
                   else
                     ActionChip(
-                      avatar: const Icon(Icons.add_rounded, size: 16),
+                      avatar: const Icon(PsIcons.plus, size: 16),
                       label: Text(
                         s.port == s.protocol.defaultPort
                             ? context.l10n.discoveryAdd(s.protocol.label)
@@ -501,7 +502,7 @@ class _TailscaleTabState extends State<_TailscaleTab>
               IconButton(
                 tooltip: context.l10n.filesRefresh,
                 onPressed: _load,
-                icon: const Icon(Icons.refresh_rounded),
+                icon: const Icon(PsIcons.arrowClockwise),
               ),
             ],
           ),
@@ -529,7 +530,7 @@ class _TailscaleTabState extends State<_TailscaleTab>
                       return Card(
                         child: ListTile(
                           leading: Icon(
-                            Icons.circle,
+                            PsIcons.circleFill,
                             size: 10,
                             color: d.online ? c.reachable : c.textFaint,
                           ),
@@ -549,7 +550,7 @@ class _TailscaleTabState extends State<_TailscaleTab>
                               ? _connectChip(context, saved)
                               : ActionChip(
                                   avatar: const Icon(
-                                    Icons.add_rounded,
+                                    PsIcons.plus,
                                     size: 16,
                                   ),
                                   label: Text(

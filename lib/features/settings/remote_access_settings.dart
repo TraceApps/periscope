@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -191,7 +192,7 @@ class _RemoteAccessSettingsState extends State<RemoteAccessSettings> {
         SettingsGroup(
           children: <Widget>[
             SettingsSwitch(
-              icon: Icons.screen_share_outlined,
+              icon: PsIcons.screencast,
               title: l.remoteAccessAllow,
               subtitle: l.remoteAccessAllowBody,
               value: on,
@@ -202,8 +203,8 @@ class _RemoteAccessSettingsState extends State<RemoteAccessSettings> {
             if (on)
               SettingsRow(
                 icon: _running
-                    ? Icons.check_circle_outline_rounded
-                    : Icons.pause_circle_outline,
+                    ? PsIcons.checkCircle
+                    : PsIcons.pauseCircle,
                 title: _running ? l.remoteAccessRunning : l.remoteAccessStopped,
                 subtitle: _running
                     ? l.remoteAccessRunningBody
@@ -211,7 +212,7 @@ class _RemoteAccessSettingsState extends State<RemoteAccessSettings> {
               ),
             if (on && _running)
               SettingsLink(
-                icon: Icons.devices_other_outlined,
+                icon: PsIcons.devices,
                 title: l.remoteAccessManage,
                 subtitle: l.remoteAccessManageBody,
                 onTap: () => unawaited(

@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
@@ -24,7 +25,7 @@ class ShellMenuButton extends StatelessWidget {
         ? IconButton(
             tooltip: context.l10n.navOpen,
             visualDensity: compact ? VisualDensity.compact : null,
-            icon: Icon(Icons.menu_rounded, size: compact ? 20 : null),
+            icon: Icon(PsIcons.list, size: compact ? 20 : null),
             onPressed: () => shellScaffoldKey.currentState?.openDrawer(),
           )
         : const SizedBox.shrink(),

@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -28,7 +29,7 @@ class TunnelsScreen extends StatelessWidget {
           appBar: AppBar(title: Text(context.l10n.tunnelsTitle(host.label))),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => _edit(context, host, null),
-            icon: const Icon(Icons.add_rounded),
+            icon: const Icon(PsIcons.plus),
             label: Text(context.l10n.tunnelsAdd),
           ),
           body: host.forwards.isEmpty
@@ -85,7 +86,7 @@ class _Empty extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(Icons.compare_arrows_rounded, size: 40, color: c.textFaint),
+            Icon(PsIcons.arrowsLeftRight, size: 40, color: c.textFaint),
             const SizedBox(height: Tk.s3),
             Text(context.l10n.tunnelsEmptyTitle, style: t.titleMedium),
             const SizedBox(height: Tk.s2),
@@ -186,7 +187,7 @@ class _ForwardCardState extends State<_ForwardCard> {
             if (running != null && f.kind != ForwardKind.remote)
               IconButton(
                 tooltip: context.l10n.tunnelsCopyAddress,
-                icon: const Icon(Icons.content_copy_rounded, size: 18),
+                icon: const Icon(PsIcons.copy, size: 18),
                 onPressed: () => Clipboard.setData(
                   ClipboardData(text: '127.0.0.1:${running.boundPort}'),
                 ),

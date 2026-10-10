@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/core/settings/settings_store.dart';
@@ -50,7 +51,7 @@ void main() {
     expect(find.text('A+'), findsOneWidget);
     expect(find.text('Paste'), findsOneWidget);
     expect(find.text('Clear'), findsOneWidget);
-    expect(find.byIcon(Icons.content_copy_rounded), findsOneWidget);
+    expect(find.byIcon(PsIcons.copy), findsOneWidget);
   });
 
   testWidgets('A− and A+ step the size, within its bounds', (tester) async {

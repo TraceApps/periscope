@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -414,7 +415,7 @@ class _ImportDialogState extends State<_ImportDialog> {
     final count = _picked.where((p) => p).length;
     final passwords = widget.found.any((h) => h.password != null);
     return AlertDialog(
-      icon: const Icon(Icons.move_to_inbox_rounded),
+      icon: const Icon(PsIcons.trayArrowDown),
       title: Text(l.importTitle),
       content: SizedBox(
         width: 480,

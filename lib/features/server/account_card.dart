@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -96,7 +97,7 @@ class AccountCard extends StatelessWidget {
                         shape: BoxShape.circle,
                       ),
                       child: initial == null
-                          ? Icon(Icons.dns_outlined, color: c.accent)
+                          ? Icon(PsIcons.hardDrives, color: c.accent)
                           : Text(
                               initial,
                               style: t.titleLarge?.copyWith(color: c.accent),
@@ -128,10 +129,10 @@ class AccountCard extends StatelessWidget {
                                 children: <Widget>[
                                   Icon(
                                     problem
-                                        ? Icons.error_outline_rounded
+                                        ? PsIcons.warningCircle
                                         : off
-                                        ? Icons.sync_disabled_rounded
-                                        : Icons.check_circle_outline_rounded,
+                                        ? PsIcons.prohibit
+                                        : PsIcons.checkCircle,
                                     size: 14,
                                     color: problem ? error : c.textFaint,
                                   ),
@@ -158,7 +159,7 @@ class AccountCard extends StatelessWidget {
                       ServerAddressPill(server),
                       const SizedBox(width: Tk.s1),
                     ],
-                    Icon(Icons.chevron_right_rounded, color: c.textFaint),
+                    Icon(PsIcons.caretRight, color: c.textFaint),
                   ],
                 ),
               ),

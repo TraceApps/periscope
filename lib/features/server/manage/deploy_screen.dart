@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -108,8 +109,8 @@ class _DeployScreenState extends State<DeployScreen>
           for (final b in builds)
             SettingsRow(
               icon: b['sha256'] == null
-                  ? Icons.block_rounded
-                  : Icons.inventory_2_outlined,
+                  ? PsIcons.prohibit
+                  : PsIcons.archive,
               iconColor: b['sha256'] == null ? colors.textFaint : null,
               title: '${b['label']}',
               subtitle: b['sha256'] == null
@@ -126,15 +127,15 @@ class _DeployScreenState extends State<DeployScreen>
         children: <Widget>[
           if (devices.isEmpty)
             SettingsRow(
-              icon: Icons.desktop_windows_outlined,
+              icon: PsIcons.monitor,
               title: l.computersNone,
             )
           else
             for (final d in devices)
               SettingsRow(
                 icon: d['state'] == 'behind'
-                    ? Icons.upgrade_rounded
-                    : Icons.check_circle_outline_rounded,
+                    ? PsIcons.arrowCircleUp
+                    : PsIcons.checkCircle,
                 iconColor: d['state'] == 'behind' ? colors.accent : null,
                 title: '${d['name']}',
                 subtitle: l.deployComputerInfo(
@@ -150,7 +151,7 @@ class _DeployScreenState extends State<DeployScreen>
               ),
           if (devices.isNotEmpty)
             SettingsLink(
-              icon: Icons.upload_rounded,
+              icon: PsIcons.uploadSimple,
               title: l.deployUpdateAll(behind),
               subtitle: behind == 0 ? l.deployUpdateNone : null,
               onTap: behind == 0 ? () {} : () => unawaited(_updateAll()),
@@ -163,7 +164,7 @@ class _DeployScreenState extends State<DeployScreen>
         children: <Widget>[
           for (final k in keys) _keyRow(l, k),
           SettingsLink(
-            icon: Icons.add_rounded,
+            icon: PsIcons.plus,
             title: l.deployKeyNew,
             onTap: () => unawaited(_newKey()),
           ),
@@ -177,7 +178,7 @@ class _DeployScreenState extends State<DeployScreen>
     final max = (k['max_uses'] as num?)?.toInt();
     final uses = (k['uses'] as num?)?.toInt() ?? 0;
     return SettingsRow(
-      icon: revoked ? Icons.key_off_outlined : Icons.key_rounded,
+      icon: revoked ? PsIcons.prohibit : PsIcons.key,
       title: '${k['name']}',
       subtitle: <String>[
         '${k['group']}',
@@ -193,7 +194,7 @@ class _DeployScreenState extends State<DeployScreen>
               children: <Widget>[
                 IconButton(
                   tooltip: l.deployKeyShowCommand,
-                  icon: const Icon(Icons.terminal_rounded, size: 20),
+                  icon: const Icon(PsIcons.terminalWindow, size: 20),
                   onPressed: () => unawaited(
                     showDialog<void>(
                       context: context,
@@ -217,7 +218,7 @@ class _DeployScreenState extends State<DeployScreen>
                 ),
                 IconButton(
                   tooltip: l.deployKeyRevoke,
-                  icon: const Icon(Icons.block_rounded, size: 20),
+                  icon: const Icon(PsIcons.prohibit, size: 20),
                   onPressed: () => unawaited(_revoke(k)),
                 ),
               ],

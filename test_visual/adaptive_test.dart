@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/app/app_shell.dart';
@@ -66,7 +67,7 @@ void main() {
     'find': <Finder Function()>[
       () => find.byTooltip('Find Hosts').evaluate().isNotEmpty
           ? find.byTooltip('Find Hosts')
-          : find.byIcon(Icons.more_vert).first,
+          : find.byIcon(PsIcons.dotsThreeVertical).first,
       () => find.text('Find Hosts').evaluate().isNotEmpty
           ? find.text('Find Hosts').last
           : find.byType(TabBar),

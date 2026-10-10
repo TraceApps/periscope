@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -223,7 +224,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     TextField(
                       controller: _query,
                       decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.search_rounded),
+                        prefixIcon: const Icon(PsIcons.magnifyingGlass),
                         hintText: l.activitySearch,
                       ),
                       onChanged: (_) {
@@ -262,7 +263,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   SettingsGroup(
                     children: <Widget>[
                       SettingsRow(
-                        icon: Icons.history_rounded,
+                        icon: PsIcons.clockCounterClockwise,
                         title: l.activityNone,
                       ),
                     ],
@@ -273,7 +274,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                       for (final e in events) _row(context, l, e),
                       if (_more)
                         SettingsLink(
-                          icon: Icons.expand_more_rounded,
+                          icon: PsIcons.caretDown,
                           title: l.activityMore,
                           onTap: _loading
                               ? () {}

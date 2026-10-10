@@ -348,6 +348,7 @@ Stream<LicenseEntry> _rustLicenses() async* {
 Stream<LicenseEntry> _fontLicenses() async* {
   for (final (family, file) in <(String, String)>[
     ('Atkinson Hyperlegible', 'assets/fonts/AtkinsonHyperlegible-OFL.txt'),
+    ('Phosphor Icons', 'assets/fonts/Phosphor-LICENSE.txt'),
     ('JetBrains Mono', 'assets/fonts/JetBrainsMono-OFL.txt'),
   ]) {
     yield LicenseEntryWithLineBreaks(<String>[

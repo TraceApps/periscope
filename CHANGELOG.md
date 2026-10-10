@@ -13,6 +13,7 @@
 - **The browser viewer follows your look:** light or dark, pure black and your accent, as the web console has them, instead of its own dark colors.
 - **Accent colors:** Brass (Periscope's own), Copper, Orchid, Azure, Indigo and Graphite, each well away from the status colors, so a dot never looks like a button.
 - **Lists simply appear,** without each card rising in turn.
+- **One set of icons everywhere:** Phosphor, the same glyph for each thing in the app, the web console and the browser viewer, where the app had Material icons and the web console a set of its own. Inside the app, Periscope's mark is the line mark in your accent, as on the web.
 
 ### Fixed
 

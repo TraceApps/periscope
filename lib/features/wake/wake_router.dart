@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
@@ -48,7 +49,7 @@ Future<Host?> addWakeRouter(BuildContext context, {String? near}) async {
           SimpleDialogOption(
             onPressed: () => Navigator.of(context).pop(''),
             child: ListTile(
-              leading: const Icon(Icons.add_rounded),
+              leading: const Icon(PsIcons.plus),
               title: Text(l.wakeRouterAddNew),
             ),
           ),
@@ -56,7 +57,7 @@ Future<Host?> addWakeRouter(BuildContext context, {String? near}) async {
             SimpleDialogOption(
               onPressed: () => Navigator.of(context).pop(h.id),
               child: ListTile(
-                leading: const Icon(Icons.router_outlined),
+                leading: const Icon(PsIcons.wifiHigh),
                 title: Text(h.label),
                 subtitle: Text(h.endpoint),
               ),

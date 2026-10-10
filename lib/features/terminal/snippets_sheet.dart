@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
@@ -45,12 +46,12 @@ class _Snippets extends StatelessWidget {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Icon(Icons.text_snippet_outlined, color: c.accent),
+                    Icon(PsIcons.notepad, color: c.accent),
                     const SizedBox(width: Tk.s2),
                     Expanded(child: Text(l.snippetsTitle, style: t.titleLarge)),
                     TextButton.icon(
                       onPressed: () => _edit(context, store, null),
-                      icon: const Icon(Icons.add_rounded, size: 18),
+                      icon: const Icon(PsIcons.plus, size: 18),
                       label: Text(l.snippetsNew),
                     ),
                   ],
@@ -82,8 +83,8 @@ class _Snippets extends StatelessWidget {
                               contentPadding: EdgeInsets.zero,
                               leading: Icon(
                                 s.run
-                                    ? Icons.send_rounded
-                                    : Icons.short_text_rounded,
+                                    ? PsIcons.paperPlaneRight
+                                    : PsIcons.textAlignLeft,
                                 color: c.accent,
                               ),
                               title: Text(s.name),

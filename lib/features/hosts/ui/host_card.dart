@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -354,9 +355,9 @@ class _HostCardState extends State<HostCard> {
                           children: <Widget>[
                             Icon(
                               switch (host.protocol) {
-                                Protocol.ssh => Icons.terminal_rounded,
-                                Protocol.sftp => Icons.folder_open_rounded,
-                                _ => Icons.play_arrow_rounded,
+                                Protocol.ssh => PsIcons.terminalWindow,
+                                Protocol.sftp => PsIcons.folderOpen,
+                                _ => PsIcons.play,
                               },
                               size: 18,
                               color: c.onAccent,
@@ -426,7 +427,7 @@ class _HostCardState extends State<HostCard> {
                         ),
                         if (host.favorite) ...<Widget>[
                           const SizedBox(width: Tk.s1),
-                          Icon(Icons.star_rounded, size: 16, color: c.accent),
+                          Icon(PsIcons.starFill, size: 16, color: c.accent),
                         ],
                         if (!widget.showPreview) ...<Widget>[
                           const SizedBox(width: Tk.s2),
@@ -508,7 +509,7 @@ class _HostCardState extends State<HostCard> {
                     ),
                     if (host.favorite) ...<Widget>[
                       const SizedBox(width: Tk.s1),
-                      Icon(Icons.star_rounded, size: 15, color: c.accent),
+                      Icon(PsIcons.starFill, size: 15, color: c.accent),
                     ],
                   ],
                 ),
@@ -547,13 +548,13 @@ class _HostCardState extends State<HostCard> {
                         visualDensity: VisualDensity.compact,
                         onPressed: () => _act(HostAction.wake),
                         icon: Icon(
-                          Icons.bolt_rounded,
+                          PsIcons.lightning,
                           size: 18,
                           color: c.sleeping,
                         ),
                       )
                     : widget.connected
-                    ? Icon(Icons.link_rounded, size: 16, color: c.accent)
+                    ? Icon(PsIcons.link, size: 16, color: c.accent)
                     : null,
               ),
               _Menu(
@@ -637,7 +638,7 @@ class _HostCardState extends State<HostCard> {
                     ),
                     if (host.favorite) ...<Widget>[
                       const SizedBox(width: Tk.s1),
-                      Icon(Icons.star_rounded, size: 16, color: c.accent),
+                      Icon(PsIcons.starFill, size: 16, color: c.accent),
                     ],
                   ],
                 ),
@@ -667,7 +668,7 @@ class _HostCardState extends State<HostCard> {
             IconButton(
               tooltip: context.l10n.commonWake,
               onPressed: () => _act(HostAction.wake),
-              icon: Icon(Icons.bolt_rounded, color: c.sleeping),
+              icon: Icon(PsIcons.lightning, color: c.sleeping),
             ),
           _Menu(
             host: host,
@@ -725,25 +726,25 @@ List<PopupMenuEntry<HostAction>> _menuItems(
       if (connected) ...<PopupMenuEntry<HostAction>>[
         item(
           HostAction.goToSession,
-          Icons.login_rounded,
+          PsIcons.signIn,
           context.l10n.hostGoToSession,
         ),
         item(
           HostAction.disconnect,
-          Icons.logout_rounded,
+          PsIcons.signOut,
           context.l10n.commonDisconnect,
         ),
       ] else
         item(
           HostAction.connect,
-          Icons.play_arrow_rounded,
+          PsIcons.play,
           context.l10n.commonConnect,
         ),
       if (host.sharedWithMe) ...<PopupMenuEntry<HostAction>>[
         const PopupMenuDivider(),
         item(
           HostAction.saveCopy,
-          Icons.library_add_outlined,
+          PsIcons.copySimple,
           context.l10n.hostSaveCopy,
         ),
       ],
@@ -756,12 +757,12 @@ List<PopupMenuEntry<HostAction>> _menuItems(
       <PopupMenuEntry<HostAction>>[
         item(
           HostAction.goToSession,
-          Icons.login_rounded,
+          PsIcons.signIn,
           context.l10n.hostGoToSession,
         ),
         item(
           HostAction.disconnect,
-          Icons.logout_rounded,
+          PsIcons.signOut,
           context.l10n.commonDisconnect,
         ),
       ],
@@ -770,14 +771,14 @@ List<PopupMenuEntry<HostAction>> _menuItems(
       if (!host.canWake)
         item(
           HostAction.setUpWake,
-          Icons.bolt_rounded,
+          PsIcons.lightning,
           context.l10n.hostSetUpWake,
         )
       else if (status != Reachability.reachable)
-        item(HostAction.wake, Icons.bolt_rounded, context.l10n.commonWake),
+        item(HostAction.wake, PsIcons.lightning, context.l10n.commonWake),
       item(
         HostAction.power,
-        Icons.settings_power_rounded,
+        PsIcons.power,
         context.l10n.powerMenu,
       ),
     ],
@@ -785,48 +786,48 @@ List<PopupMenuEntry<HostAction>> _menuItems(
       // Any host: a desktop host's files come over SSH to the same machine.
       item(
         HostAction.files,
-        Icons.folder_open_outlined,
+        PsIcons.folderOpen,
         context.l10n.hostCardBrowseFiles,
       ),
       if (host.protocol == Protocol.ssh)
         item(
           HostAction.tunnels,
-          Icons.compare_arrows_rounded,
+          PsIcons.arrowsLeftRight,
           context.l10n.hostCardPortForwards,
         ),
     ],
     <PopupMenuEntry<HostAction>>[
       item(
         HostAction.favorite,
-        host.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
+        host.favorite ? PsIcons.starFill : PsIcons.star,
         host.favorite ? context.l10n.hostUnfavorite : context.l10n.hostFavorite,
       ),
       item(
         HostAction.moveToGroup,
-        Icons.workspaces_outlined,
+        PsIcons.squaresFour,
         context.l10n.hostMoveToGroup,
       ),
     ],
     <PopupMenuEntry<HostAction>>[
-      item(HostAction.edit, Icons.edit_outlined, context.l10n.commonEdit),
+      item(HostAction.edit, PsIcons.pencilSimple, context.l10n.commonEdit),
       item(
         HostAction.duplicate,
-        Icons.copy_all_outlined,
+        PsIcons.copy,
         context.l10n.commonDuplicate,
       ),
       if (canShareHost(context, host))
-        item(HostAction.share, Icons.share_outlined, context.l10n.commonShare),
+        item(HostAction.share, PsIcons.shareNetwork, context.l10n.commonShare),
       if (Theme.of(context).platform == TargetPlatform.android)
         item(
           HostAction.addToHome,
-          Icons.add_to_home_screen_outlined,
+          PsIcons.deviceMobile,
           context.l10n.hostAddToHome,
         ),
     ],
     <PopupMenuEntry<HostAction>>[
       item(
         HostAction.delete,
-        Icons.delete_outline_rounded,
+        PsIcons.trash,
         context.l10n.commonDelete,
       ),
     ],
@@ -861,7 +862,7 @@ class _Menu extends StatelessWidget {
     if (_useSheet(context)) {
       return IconButton(
         tooltip: context.l10n.commonMore,
-        icon: const Icon(Icons.more_vert, size: 20),
+        icon: const Icon(PsIcons.dotsThreeVertical, size: 20),
         onPressed: () async {
           final a = await showHostActions(
             context,
@@ -875,7 +876,7 @@ class _Menu extends StatelessWidget {
     }
     return PopupMenuButton<HostAction>(
       tooltip: context.l10n.commonMore,
-      icon: const Icon(Icons.more_vert, size: 20),
+      icon: const Icon(PsIcons.dotsThreeVertical, size: 20),
       onSelected: onAction,
       itemBuilder: (_) => _menuItems(context, host, status, connected),
     );
@@ -1042,11 +1043,11 @@ class _ProtocolTile extends StatelessWidget {
 }
 
 IconData protocolIcon(Protocol p) => switch (p) {
-  Protocol.ssh => Icons.terminal_rounded,
-  Protocol.sftp => Icons.folder_copy_outlined,
-  Protocol.rdp => Icons.desktop_windows_outlined,
-  Protocol.vnc => Icons.screen_share_outlined,
-  Protocol.agent => Icons.cast_connected_rounded,
+  Protocol.ssh => PsIcons.terminalWindow,
+  Protocol.sftp => PsIcons.folders,
+  Protocol.rdp => PsIcons.monitor,
+  Protocol.vnc => PsIcons.screencast,
+  Protocol.agent => PsIcons.screencast,
 };
 
 /// The picture on a host card: the desktop as last seen, or a placeholder

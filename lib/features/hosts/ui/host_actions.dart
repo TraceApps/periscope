@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/theme.dart';
@@ -70,7 +71,7 @@ class _HostActions extends StatelessWidget {
     final big = <Widget>[
       if (connected)
         _Big(
-          icon: Icons.login_rounded,
+          icon: PsIcons.signIn,
           label: l.hostGoToSession,
           accent: true,
           onTap: () => pick(HostAction.goToSession),
@@ -78,9 +79,9 @@ class _HostActions extends StatelessWidget {
       else
         _Big(
           icon: switch (host.protocol) {
-            Protocol.ssh => Icons.terminal_rounded,
-            Protocol.sftp => Icons.folder_open_rounded,
-            _ => Icons.play_arrow_rounded,
+            Protocol.ssh => PsIcons.terminalWindow,
+            Protocol.sftp => PsIcons.folderOpen,
+            _ => PsIcons.play,
           },
           label: switch (host.protocol) {
             Protocol.ssh => l.hostCardOpenTerminal,
@@ -94,7 +95,7 @@ class _HostActions extends StatelessWidget {
       // its session: nothing about it is kept here.
       if (mineOnly && !(host.canWake && status == Reachability.reachable))
         _Big(
-          icon: Icons.bolt_rounded,
+          icon: PsIcons.lightning,
           label: host.canWake ? l.commonWake : l.hostSetUpWake,
           tint: c.sleeping,
           onTap: () =>
@@ -102,20 +103,20 @@ class _HostActions extends StatelessWidget {
         ),
       if (serverWake)
         _Big(
-          icon: Icons.bolt_rounded,
+          icon: PsIcons.lightning,
           label: l.commonWake,
           tint: c.sleeping,
           onTap: () => pick(HostAction.wake),
         ),
       if (host.protocol != Protocol.sftp && mineOnly)
         _Big(
-          icon: Icons.folder_open_outlined,
+          icon: PsIcons.folderOpen,
           label: l.navFiles,
           onTap: () => pick(HostAction.files),
         ),
       if (mineOnly)
         _Big(
-          icon: Icons.settings_power_rounded,
+          icon: PsIcons.power,
           label: l.powerMenu,
           onTap: () => pick(HostAction.power),
         ),
@@ -176,7 +177,7 @@ class _HostActions extends StatelessWidget {
                             if (host.favorite) ...<Widget>[
                               const SizedBox(width: Tk.s1),
                               Icon(
-                                Icons.star_rounded,
+                                PsIcons.starFill,
                                 size: 18,
                                 color: c.accent,
                               ),
@@ -217,14 +218,14 @@ class _HostActions extends StatelessWidget {
             const Divider(),
             if (owner != null)
               ListTile(
-                leading: const Icon(Icons.people_outline_rounded),
+                leading: const Icon(PsIcons.users),
                 title: Text(l.hostSharedBy(owner)),
                 subtitle: Text(l.hostSharedReadOnly(owner)),
                 visualDensity: VisualDensity.compact,
               ),
             if (related.isNotEmpty)
               ListTile(
-                leading: const Icon(Icons.link_rounded),
+                leading: const Icon(PsIcons.link),
                 title: Text(l.hostAlsoSaved),
                 subtitle: Text(
                   related
@@ -236,7 +237,7 @@ class _HostActions extends StatelessWidget {
               ),
             if (viaServer != null)
               ListTile(
-                leading: const Icon(Icons.dns_outlined),
+                leading: const Icon(PsIcons.hardDrives),
                 title: Text(
                   l.hostViaServer(AppScope.of(context).server?.title ?? ''),
                 ),
@@ -247,55 +248,55 @@ class _HostActions extends StatelessWidget {
             if (host.fromServer)
               row(
                 HostAction.computerPage,
-                Icons.desktop_windows_outlined,
+                PsIcons.monitor,
                 l.hostComputerPage,
               ),
             if (connected)
               row(
                 HostAction.disconnect,
-                Icons.logout_rounded,
+                PsIcons.signOut,
                 l.commonDisconnect,
               ),
             if (host.sharedWithMe)
               row(
                 HostAction.saveCopy,
-                Icons.library_add_outlined,
+                PsIcons.copySimple,
                 l.hostSaveCopy,
               ),
             if (mineOnly) ...<Widget>[
               if (host.protocol == Protocol.ssh)
                 row(
                   HostAction.tunnels,
-                  Icons.compare_arrows_rounded,
+                  PsIcons.arrowsLeftRight,
                   l.hostCardPortForwards,
                 ),
               row(
                 HostAction.favorite,
-                host.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
+                host.favorite ? PsIcons.starFill : PsIcons.star,
                 host.favorite ? l.hostUnfavorite : l.hostFavorite,
               ),
               row(
                 HostAction.moveToGroup,
-                Icons.workspaces_outlined,
+                PsIcons.squaresFour,
                 l.hostMoveToGroup,
               ),
-              row(HostAction.edit, Icons.edit_outlined, l.commonEdit),
+              row(HostAction.edit, PsIcons.pencilSimple, l.commonEdit),
               row(
                 HostAction.duplicate,
-                Icons.copy_all_outlined,
+                PsIcons.copy,
                 l.commonDuplicate,
               ),
               if (canShareHost(context, host))
-                row(HostAction.share, Icons.share_outlined, l.commonShare),
+                row(HostAction.share, PsIcons.shareNetwork, l.commonShare),
               if (Theme.of(context).platform == TargetPlatform.android)
                 row(
                   HostAction.addToHome,
-                  Icons.add_to_home_screen_outlined,
+                  PsIcons.deviceMobile,
                   l.hostAddToHome,
                 ),
               row(
                 HostAction.delete,
-                Icons.delete_outline_rounded,
+                PsIcons.trash,
                 l.commonDelete,
                 color: c.danger,
               ),

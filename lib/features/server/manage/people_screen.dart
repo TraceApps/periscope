@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -76,25 +77,25 @@ class _PeopleScreenState extends State<PeopleScreen>
             ListTile(title: Text(name), subtitle: Text('${p['username']}')),
             if (!you)
               ListTile(
-                leading: const Icon(Icons.admin_panel_settings_outlined),
+                leading: const Icon(PsIcons.userGear),
                 title: Text(admin ? l.peopleMakeMember : l.peopleMakeAdmin),
                 onTap: () => Navigator.of(ctx).pop('role'),
               ),
             ListTile(
-              leading: const Icon(Icons.key_rounded),
+              leading: const Icon(PsIcons.key),
               title: Text(l.peopleResetLink),
               onTap: () => Navigator.of(ctx).pop('reset'),
             ),
             if (p['two_step'] == true)
               ListTile(
-                leading: const Icon(Icons.verified_user_outlined),
+                leading: const Icon(PsIcons.shieldCheck),
                 title: Text(l.peopleTwoStepOff),
                 onTap: () => Navigator.of(ctx).pop('twostep'),
               ),
             if (!you)
               ListTile(
                 leading: Icon(
-                  Icons.delete_outline_rounded,
+                  PsIcons.trash,
                   color: Theme.of(ctx).colorScheme.error,
                 ),
                 title: Text(l.peopleRemove),
@@ -225,7 +226,7 @@ class _PeopleScreenState extends State<PeopleScreen>
         actions: <Widget>[
           IconButton(
             tooltip: l.peopleInvite,
-            icon: const Icon(Icons.person_add_alt_1_rounded),
+            icon: const Icon(PsIcons.userPlus),
             onPressed: () => unawaited(_invite()),
           ),
         ],
@@ -262,8 +263,8 @@ class _PeopleScreenState extends State<PeopleScreen>
     ];
     return SettingsRow(
       icon: p['role'] == 'admin'
-          ? Icons.admin_panel_settings_outlined
-          : Icons.person_outline_rounded,
+          ? PsIcons.userGear
+          : PsIcons.user,
       title: p['you'] == true
           ? '${p['name']} (${l.peopleYou})'
           : '${p['name']}',
@@ -273,7 +274,7 @@ class _PeopleScreenState extends State<PeopleScreen>
   }
 
   Widget _inviteRow(AppLocalizations l, Map<String, Object?> i) => SettingsRow(
-    icon: Icons.mail_outline_rounded,
+    icon: PsIcons.envelopeSimple,
     title: l.peopleInviteFor(
       i['role'] == 'admin' ? l.evRoleAdmin : l.evRoleMember,
     ),
@@ -286,12 +287,12 @@ class _PeopleScreenState extends State<PeopleScreen>
       children: <Widget>[
         IconButton(
           tooltip: l.manageCopy,
-          icon: const Icon(Icons.content_copy_rounded, size: 20),
+          icon: const Icon(PsIcons.copy, size: 20),
           onPressed: () => unawaited(copyText(context, '${i['url']}')),
         ),
         IconButton(
           tooltip: l.peopleInviteCancel,
-          icon: const Icon(Icons.close_rounded, size: 20),
+          icon: const Icon(PsIcons.x, size: 20),
           onPressed: () => unawaited(_cancelInvite(i)),
         ),
       ],

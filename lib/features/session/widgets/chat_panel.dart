@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -132,7 +133,7 @@ class _ChatPanelState extends State<ChatPanel> {
                 ),
                 IconButton(
                   tooltip: l.sessionChatClose,
-                  icon: const Icon(Icons.close_rounded),
+                  icon: const Icon(PsIcons.x),
                   onPressed: widget.onClose,
                 ),
               ],
@@ -193,7 +194,7 @@ class _ChatPanelState extends State<ChatPanel> {
                   ),
                   IconButton(
                     tooltip: l.sessionChatSend,
-                    icon: Icon(Icons.send_rounded, color: c.accent),
+                    icon: Icon(PsIcons.paperPlaneRight, color: c.accent),
                     onPressed: _send,
                   ),
                 ],

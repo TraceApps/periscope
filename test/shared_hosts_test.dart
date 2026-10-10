@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -311,7 +312,7 @@ void main() {
         (w) => w.runtimeType.toString() == 'HostCard',
       ),
     ),
-    matching: find.byIcon(Icons.more_vert),
+    matching: find.byIcon(PsIcons.dotsThreeVertical),
   );
 
   testWidgets('hosts shared with you are listed apart, read-only', (

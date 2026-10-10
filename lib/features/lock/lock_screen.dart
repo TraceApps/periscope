@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -161,7 +162,7 @@ class _LockScreenState extends State<LockScreen> {
     final erase = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.lock_reset_rounded),
+        icon: const Icon(PsIcons.arrowCounterClockwise),
         title: Text(l.lockForgotTitle),
         content: Text(l.lockForgotBody),
         actions: <Widget>[
@@ -229,7 +230,7 @@ class _LockScreenState extends State<LockScreen> {
                 iconSize: 44,
                 padding: const EdgeInsets.all(Tk.s5),
                 onPressed: _biometric,
-                icon: const Icon(Icons.fingerprint_rounded),
+                icon: const Icon(PsIcons.fingerprint),
               ),
               const SizedBox(height: Tk.s4),
               TextButton(

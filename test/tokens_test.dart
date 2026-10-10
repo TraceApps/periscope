@@ -10,4 +10,9 @@ void main() {
     final r = Process.runSync('python3', <String>['tool/tokens.py', '--check']);
     expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
   });
+
+  test('the generated icons are up to date', () {
+    final r = Process.runSync('python3', <String>['tool/icons.py', '--check']);
+    expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+  });
 }

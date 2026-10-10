@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
 
 /// Periscope's mark: a periscope rising from the waterline, sending sonar
-/// arcs from its lens, on a tile of the brand gradient.
+/// arcs from its lens. In the app it's the line mark in the accent (brass),
+/// as the web console draws it; the tile of the brand gradient is only the
+/// app's icon on the system (tool/icons/render_icons_test.dart).
 ///
 /// Drawn rather than bundled so it stays sharp at any size, follows the
 /// user's accent, and can animate (the arcs pulse while connecting).
@@ -13,7 +15,7 @@ class PeriscopeMark extends StatelessWidget {
   const PeriscopeMark({
     this.size = 32,
     this.pulse,
-    this.tile = true,
+    this.tile = false,
     super.key,
   });
 

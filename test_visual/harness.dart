@@ -45,6 +45,8 @@ Future<void> loadFonts() async {
     'assets/fonts/AtkinsonHyperlegibleMono-Regular.ttf',
     'assets/fonts/AtkinsonHyperlegibleMono-SemiBold.ttf',
   ]);
+  await family('PhosphorRegular', <String>['assets/fonts/Phosphor.ttf']);
+  await family('PhosphorFill', <String>['assets/fonts/Phosphor-Fill.ttf']);
   await family('JetBrains Mono', <String>[
     'assets/fonts/JetBrainsMono-Regular.ttf',
     'assets/fonts/JetBrainsMono-Medium.ttf',

@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import '../files/downloads.dart';
 import '../server/account_card.dart';
 import '../server/server_settings.dart';
@@ -68,17 +69,17 @@ enum _Section {
       this == desktop || this == thisComputer || this == security;
 
   IconData get icon => switch (this) {
-    appearance => Icons.palette_outlined,
-    connections => Icons.cable_outlined,
-    wake => Icons.bolt_rounded,
-    desktop => Icons.desktop_windows_outlined,
-    input => Icons.touch_app_outlined,
-    terminal => Icons.terminal_rounded,
-    server => Icons.dns_outlined,
-    thisComputer => Icons.computer_outlined,
-    security => Icons.shield_outlined,
-    backup => Icons.settings_backup_restore_rounded,
-    about => Icons.info_outline,
+    appearance => PsIcons.palette,
+    connections => PsIcons.plug,
+    wake => PsIcons.lightning,
+    desktop => PsIcons.monitor,
+    input => PsIcons.handTap,
+    terminal => PsIcons.terminalWindow,
+    server => PsIcons.hardDrives,
+    thisComputer => PsIcons.monitor,
+    security => PsIcons.shield,
+    backup => PsIcons.arrowCounterClockwise,
+    about => PsIcons.info,
   };
 
   String title(AppLocalizations l) => switch (this) {
@@ -587,7 +588,7 @@ class _SectionListState extends State<_SectionList> {
             decoration: InputDecoration(
               hintText: l.settingsSearchHint,
               prefixIcon: Icon(
-                Icons.search_rounded,
+                PsIcons.magnifyingGlass,
                 size: 19,
                 color: c.textFaint,
               ),
@@ -595,7 +596,7 @@ class _SectionListState extends State<_SectionList> {
                   ? null
                   : IconButton(
                       tooltip: l.commonClear,
-                      icon: const Icon(Icons.close_rounded, size: 16),
+                      icon: const Icon(PsIcons.x, size: 16),
                       onPressed: () => setState(_query.clear),
                     ),
             ),
@@ -660,7 +661,7 @@ class _SectionListState extends State<_SectionList> {
                           ),
                         ),
                         if (!embedded)
-                          Icon(Icons.chevron_right_rounded, color: c.textFaint),
+                          Icon(PsIcons.caretRight, color: c.textFaint),
                       ],
                     ),
                   ),
@@ -714,7 +715,7 @@ class _Result extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: c.textFaint),
+            Icon(PsIcons.caretRight, color: c.textFaint),
           ],
         ),
       ),
@@ -825,7 +826,7 @@ class _SectionBody extends StatelessWidget {
           ),
         ),
         SettingsSwitch(
-          icon: Icons.contrast,
+          icon: PsIcons.circleHalf,
           title: context.l10n.settingsPureBlack,
           subtitle: context.l10n.settingsPureBlackBody,
           value: s.amoled,
@@ -847,7 +848,7 @@ class _SectionBody extends StatelessWidget {
       title: context.l10n.settingsLayoutText,
       children: <Widget>[
         SettingsSlider(
-          icon: Icons.format_size,
+          icon: PsIcons.textAa,
           title: context.l10n.settingsTextSize,
           value: s.textScale,
           min: 0.85,
@@ -857,14 +858,14 @@ class _SectionBody extends StatelessWidget {
           onChanged: s.setTextScale,
         ),
         SettingsSwitch(
-          icon: Icons.density_medium,
+          icon: PsIcons.rows,
           title: context.l10n.settingsCompact,
           subtitle: context.l10n.settingsCompactBody,
           value: s.compact,
           onChanged: s.setCompact,
         ),
         SettingsChoice<HostLayout>(
-          icon: Icons.grid_view_outlined,
+          icon: PsIcons.squaresFour,
           title: context.l10n.settingsHostLayout,
           value: s.hostLayout,
           options: <HostLayout, String>{
@@ -876,21 +877,21 @@ class _SectionBody extends StatelessWidget {
           onChanged: s.setHostLayout,
         ),
         SettingsSwitch(
-          icon: Icons.folder_outlined,
+          icon: PsIcons.folder,
           title: context.l10n.settingsShowGroups,
           subtitle: context.l10n.settingsShowGroupsBody,
           value: s.showGroups,
           onChanged: s.setShowGroups,
         ),
         SettingsSwitch(
-          icon: Icons.preview_outlined,
+          icon: PsIcons.eye,
           title: context.l10n.settingsPreviews,
           subtitle: context.l10n.settingsPreviewsBody,
           value: s.showPreviews,
           onChanged: s.setShowPreviews,
         ),
         SettingsSwitch(
-          icon: Icons.animation,
+          icon: PsIcons.waveSine,
           title: context.l10n.settingsReduceMotion,
           subtitle: context.l10n.settingsReduceMotionBody,
           value: s.reduceMotion,
@@ -905,7 +906,7 @@ class _SectionBody extends StatelessWidget {
       title: context.l10n.settingsNavigation,
       children: <Widget>[
         SettingsChoice<bool>(
-          icon: Icons.view_sidebar_outlined,
+          icon: PsIcons.sidebarSimple,
           title: context.l10n.settingsSidebar,
           subtitle: context.l10n.settingsSidebarBody,
           value: s.sidebarExpanded,
@@ -916,14 +917,14 @@ class _SectionBody extends StatelessWidget {
           onChanged: s.setSidebarExpanded,
         ),
         SettingsSwitch(
-          icon: Icons.space_bar_rounded,
+          icon: PsIcons.keyboard,
           title: context.l10n.settingsBottomBar,
           subtitle: context.l10n.settingsBottomBarBody,
           value: s.showBottomBar,
           onChanged: s.setShowBottomBar,
         ),
         SettingsSwitch(
-          icon: Icons.history_rounded,
+          icon: PsIcons.clockCounterClockwise,
           title: context.l10n.settingsSidebarRecent,
           subtitle: context.l10n.settingsSidebarRecentBody,
           value: s.sidebarRecent,
@@ -938,7 +939,7 @@ class _SectionBody extends StatelessWidget {
       title: context.l10n.navHosts,
       children: <Widget>[
         SettingsSwitch(
-          icon: Icons.network_ping,
+          icon: PsIcons.pulse,
           title: context.l10n.settingsProbe,
           subtitle: context.l10n.settingsProbeBody,
           value: s.probeOnLaunch,
@@ -950,7 +951,7 @@ class _SectionBody extends StatelessWidget {
       title: context.l10n.navSessions,
       children: <Widget>[
         SettingsSwitch(
-          icon: Icons.autorenew,
+          icon: PsIcons.arrowsClockwise,
           title: context.l10n.settingsAutoReconnect,
           subtitle: context.l10n.settingsAutoReconnectBody,
           value: s.autoReconnect,
@@ -958,14 +959,14 @@ class _SectionBody extends StatelessWidget {
         ),
         if (Theme.of(context).platform == TargetPlatform.android)
           SettingsSwitch(
-            icon: Icons.notifications_active_outlined,
+            icon: PsIcons.bellRinging,
             title: context.l10n.settingsStayConnected,
             subtitle: context.l10n.settingsStayConnectedBody,
             value: s.stayConnected,
             onChanged: s.setStayConnected,
           ),
         SettingsSwitch(
-          icon: Icons.logout_rounded,
+          icon: PsIcons.signOut,
           title: context.l10n.settingsConfirmDisconnect,
           subtitle: context.l10n.settingsConfirmDisconnectBody,
           value: s.confirmDisconnect,
@@ -990,14 +991,14 @@ class _SectionBody extends StatelessWidget {
         title: l.settingsWaking,
         children: <Widget>[
           SettingsSwitch(
-            icon: Icons.bolt_rounded,
+            icon: PsIcons.lightning,
             title: l.settingsWakeOnConnect,
             subtitle: l.settingsWakeOnConnectBody,
             value: s.wakeOnConnect,
             onChanged: s.setWakeOnConnect,
           ),
           SettingsSwitch(
-            icon: Icons.front_hand_outlined,
+            icon: PsIcons.hand,
             title: l.settingsConfirmWake,
             subtitle: l.settingsConfirmWakeBody,
             value: s.confirmBeforeWake,
@@ -1026,7 +1027,7 @@ class _SectionBody extends StatelessWidget {
         : '';
     return <Widget>[
       SettingsChoice<String>(
-        icon: Icons.widgets_outlined,
+        icon: PsIcons.squaresFour,
         title: l.settingsTile,
         subtitle: l.settingsTileBody,
         value: current,
@@ -1040,7 +1041,7 @@ class _SectionBody extends StatelessWidget {
         FutureBuilder<bool>(
           future: LauncherShortcuts.canAddTile(),
           builder: (context, snap) => SettingsLink(
-            icon: Icons.add_box_outlined,
+            icon: PsIcons.plusSquare,
             title: l.settingsTileAdd,
             subtitle: snap.data == true ? null : l.settingsTileAddBody,
             onTap: () async {
@@ -1063,7 +1064,7 @@ class _SectionBody extends StatelessWidget {
       footer: context.l10n.settingsDisplayFooter,
       children: <Widget>[
         SettingsChoice<ScalingMode>(
-          icon: Icons.aspect_ratio,
+          icon: PsIcons.frameCorners,
           title: context.l10n.settingsScaling,
           subtitle: switch (s.scaling) {
             ScalingMode.auto => context.l10n.settingsScalingAutoBody,
@@ -1081,7 +1082,7 @@ class _SectionBody extends StatelessWidget {
           onChanged: s.setScaling,
         ),
         SettingsChoice<QualityPreset>(
-          icon: Icons.high_quality_outlined,
+          icon: PsIcons.highDefinition,
           title: context.l10n.settingsQuality,
           subtitle: switch (s.quality) {
             QualityPreset.auto => context.l10n.settingsQualityAutoBody,
@@ -1101,7 +1102,7 @@ class _SectionBody extends StatelessWidget {
         ),
         if (Theme.of(context).platform == TargetPlatform.android)
           SettingsSwitch(
-            icon: Icons.video_settings_rounded,
+            icon: PsIcons.filmSlate,
             title: context.l10n.settingsHardwareDecode,
             subtitle: context.l10n.settingsHardwareDecodeBody,
             value: s.hardwareDecode,
@@ -1109,7 +1110,7 @@ class _SectionBody extends StatelessWidget {
           ),
         if (Theme.of(context).platform == TargetPlatform.android)
           SettingsChoice<String>(
-            icon: Icons.movie_outlined,
+            icon: PsIcons.filmStrip,
             title: context.l10n.settingsVideoCodec,
             subtitle: context.l10n.settingsVideoCodecBody,
             value: s.videoCodec,
@@ -1121,7 +1122,7 @@ class _SectionBody extends StatelessWidget {
             onChanged: s.setVideoCodec,
           ),
         SettingsSwitch(
-          icon: Icons.insights_outlined,
+          icon: PsIcons.chartLineUp,
           title: context.l10n.statsShow,
           subtitle: context.l10n.settingsStatsBody,
           value: s.showStats,
@@ -1133,21 +1134,21 @@ class _SectionBody extends StatelessWidget {
       title: context.l10n.settingsSoundClipboard,
       children: <Widget>[
         SettingsSwitch(
-          icon: Icons.volume_up_outlined,
+          icon: PsIcons.speakerHigh,
           title: context.l10n.settingsPlayAudio,
           subtitle: context.l10n.settingsPlayAudioBody,
           value: s.playAudio,
           onChanged: s.setPlayAudio,
         ),
         SettingsSwitch(
-          icon: Icons.content_paste_outlined,
+          icon: PsIcons.clipboardText,
           title: context.l10n.settingsShareClipboard,
           subtitle: context.l10n.settingsShareClipboardBody,
           value: s.shareClipboard,
           onChanged: s.setShareClipboard,
         ),
         SettingsSwitch(
-          icon: Icons.folder_shared_outlined,
+          icon: PsIcons.folderUser,
           title: context.l10n.settingsShareFolder,
           subtitle: context.l10n.settingsShareFolderBody,
           value: s.shareFolder,
@@ -1158,7 +1159,7 @@ class _SectionBody extends StatelessWidget {
         // phone shares; see transferFolder).
         if (Theme.of(context).platform == TargetPlatform.android)
           SettingsLink(
-            icon: Icons.folder_outlined,
+            icon: PsIcons.folder,
             title: context.l10n.settingsFilesFolder,
             subtitle:
                 s.phoneFilesFolderName ??
@@ -1167,7 +1168,7 @@ class _SectionBody extends StatelessWidget {
           )
         else
           SettingsLink(
-            icon: Icons.folder_outlined,
+            icon: PsIcons.folder,
             title: context.l10n.settingsFilesFolder,
             subtitle:
                 s.sharedFolderPath ?? context.l10n.settingsSharedFolderDefault,
@@ -1177,21 +1178,21 @@ class _SectionBody extends StatelessWidget {
             },
           ),
         SettingsSwitch(
-          icon: Icons.drive_folder_upload_outlined,
+          icon: PsIcons.uploadSimple,
           title: context.l10n.settingsChooseSendFolder,
           subtitle: context.l10n.settingsChooseSendFolderBody,
           value: s.chooseSendFolder,
           onChanged: s.setChooseSendFolder,
         ),
         SettingsSwitch(
-          icon: Icons.download_outlined,
+          icon: PsIcons.downloadSimple,
           title: context.l10n.settingsChooseSaveFolder,
           subtitle: context.l10n.settingsChooseSaveFolderBody,
           value: s.chooseSaveFolder,
           onChanged: s.setChooseSaveFolder,
         ),
         SettingsSwitch(
-          icon: Icons.mic_none_rounded,
+          icon: PsIcons.microphone,
           title: context.l10n.settingsMicrophone,
           subtitle: context.l10n.settingsMicrophoneBody,
           value: s.microphone,
@@ -1203,14 +1204,14 @@ class _SectionBody extends StatelessWidget {
       title: context.l10n.settingsScreen,
       children: <Widget>[
         SettingsSwitch(
-          icon: Icons.crop_free_rounded,
+          icon: PsIcons.frameCorners,
           title: context.l10n.settingsImmersive,
           subtitle: context.l10n.settingsImmersiveBody,
           value: s.immersive,
           onChanged: s.setImmersive,
         ),
         SettingsSwitch(
-          icon: Icons.light_mode_outlined,
+          icon: PsIcons.sun,
           title: context.l10n.settingsKeepScreenOn,
           subtitle: context.l10n.settingsKeepScreenOnBody,
           value: s.keepScreenOn,
@@ -1218,7 +1219,7 @@ class _SectionBody extends StatelessWidget {
         ),
         if (Theme.of(context).platform == TargetPlatform.android)
           SettingsSwitch(
-            icon: Icons.picture_in_picture_alt_outlined,
+            icon: PsIcons.pictureInpicture,
             title: context.l10n.settingsPictureInPicture,
             subtitle: context.l10n.settingsPictureInPictureBody,
             value: s.pictureInPicture,
@@ -1233,7 +1234,7 @@ class _SectionBody extends StatelessWidget {
       title: context.l10n.settingsTouch,
       children: <Widget>[
         SettingsChoice<TouchMode>(
-          icon: Icons.touch_app_outlined,
+          icon: PsIcons.handTap,
           title: context.l10n.settingsTouchMode,
           subtitle: s.touchMode == TouchMode.trackpad
               ? context.l10n.settingsTouchTrackpadBody
@@ -1246,7 +1247,7 @@ class _SectionBody extends StatelessWidget {
           onChanged: s.setTouchMode,
         ),
         SettingsSlider(
-          icon: Icons.speed_rounded,
+          icon: PsIcons.gauge,
           title: context.l10n.settingsPointerSpeed,
           subtitle: context.l10n.settingsPointerSpeedBody,
           value: s.pointerSpeed,
@@ -1258,21 +1259,21 @@ class _SectionBody extends StatelessWidget {
         ),
         if (s.touchMode == TouchMode.direct)
           SettingsSwitch(
-            icon: Icons.zoom_in_rounded,
+            icon: PsIcons.magnifyingGlassPlus,
             title: context.l10n.settingsMagnifier,
             subtitle: context.l10n.settingsMagnifierBody,
             value: s.magnifier,
             onChanged: s.setMagnifier,
           ),
         SettingsSwitch(
-          icon: Icons.swipe_vertical_outlined,
+          icon: PsIcons.arrowsVertical,
           title: context.l10n.settingsNaturalScroll,
           subtitle: context.l10n.settingsNaturalScrollBody,
           value: s.naturalScroll,
           onChanged: s.setNaturalScroll,
         ),
         SettingsSwitch(
-          icon: Icons.keyboard_command_key,
+          icon: PsIcons.command,
           title: context.l10n.settingsShowKeyBar,
           subtitle: context.l10n.settingsShowKeyBarBody,
           value: s.showKeyBar,
@@ -1284,14 +1285,14 @@ class _SectionBody extends StatelessWidget {
       title: context.l10n.settingsKeyboard,
       children: <Widget>[
         SettingsSwitch(
-          icon: Icons.text_fields_rounded,
+          icon: PsIcons.textAa,
           title: context.l10n.settingsTypeAsKeys,
           subtitle: context.l10n.settingsTypeAsKeysBody,
           value: s.typeTextAsKeys,
           onChanged: s.setTypeTextAsKeys,
         ),
         SettingsChoice<RemoteLayout>(
-          icon: Icons.language_rounded,
+          icon: PsIcons.globe,
           title: context.l10n.settingsRemoteLayout,
           subtitle: context.l10n.settingsRemoteLayoutBody,
           value: s.remoteLayout,
@@ -1300,7 +1301,7 @@ class _SectionBody extends StatelessWidget {
         ),
         if (SystemKeyCapture.supported)
           SettingsChoice<SystemKeys>(
-            icon: Icons.keyboard_option_key,
+            icon: PsIcons.option,
             title: context.l10n.settingsSystemKeys,
             subtitle: context.l10n.settingsSystemKeysBody,
             value: s.systemKeys,
@@ -1314,7 +1315,7 @@ class _SectionBody extends StatelessWidget {
         // Computers only, as the system keys: shortcuts need a keyboard.
         if (SystemKeyCapture.supported)
           SettingsLink(
-            icon: Icons.keyboard_outlined,
+            icon: PsIcons.keyboard,
             title: context.l10n.shortcutsTitle,
             subtitle: context.l10n.settingsShortcutsBody,
             onTap: () => showKeyboardShortcuts(context),
@@ -1329,7 +1330,7 @@ class _SectionBody extends StatelessWidget {
       SettingsGroup(
         children: <Widget>[
           SettingsLink(
-            icon: Icons.text_snippet_outlined,
+            icon: PsIcons.notepad,
             title: context.l10n.settingsSnippets,
             subtitle: context.l10n.settingsSnippetsBody,
             value: '${AppScope.of(context).snippets?.snippets.length ?? 0}',
@@ -1390,7 +1391,7 @@ class _SectionBody extends StatelessWidget {
         footer: context.l10n.settingsTerminalFooter,
         children: <Widget>[
           SettingsSlider(
-            icon: Icons.text_fields_rounded,
+            icon: PsIcons.textAa,
             title: context.l10n.settingsFontSize,
             value: s.terminalFontSize,
             min: 8,
@@ -1418,7 +1419,7 @@ class _SectionBody extends StatelessWidget {
       SettingsGroup(
         children: <Widget>[
           SettingsLink(
-            icon: Icons.vpn_key_outlined,
+            icon: PsIcons.key,
             title: context.l10n.settingsSshKeys,
             subtitle: context.l10n.settingsSshKeysBody,
             value: keys == 0 ? null : '$keys',
@@ -1427,7 +1428,7 @@ class _SectionBody extends StatelessWidget {
             ).push(MaterialPageRoute<void>(builder: (_) => const KeysScreen())),
           ),
           SettingsLink(
-            icon: Icons.verified_user_outlined,
+            icon: PsIcons.shieldCheck,
             title: context.l10n.settingsTrustedServers,
             subtitle: context.l10n.settingsTrustedServersBody,
             onTap: () => Navigator.of(context).push(
@@ -1442,7 +1443,7 @@ class _SectionBody extends StatelessWidget {
         title: context.l10n.settingsSecretsTitle,
         children: <Widget>[
           SettingsRow(
-            icon: Icons.lock_outline_rounded,
+            icon: PsIcons.lock,
             title: context.l10n.settingsKeychain,
             subtitle: context.l10n.settingsKeychainBody,
           ),
@@ -1495,7 +1496,7 @@ class _SectionBody extends StatelessWidget {
         title: context.l10n.settingsHelp,
         children: <Widget>[
           SettingsLink(
-            icon: Icons.bug_report_outlined,
+            icon: PsIcons.bug,
             title: context.l10n.diagnosticsTitle,
             subtitle: context.l10n.diagnosticsSubtitle,
             value: AppScope.of(context).settings.diagnosticLogging
@@ -1508,7 +1509,7 @@ class _SectionBody extends StatelessWidget {
             ),
           ),
           SettingsLink(
-            icon: Icons.volunteer_activism_rounded,
+            icon: PsIcons.handHeart,
             title: context.l10n.settingsSupport,
             subtitle: context.l10n.settingsSupportSubtitle,
             onTap: () => Navigator.of(context).push(
@@ -1516,7 +1517,7 @@ class _SectionBody extends StatelessWidget {
             ),
           ),
           SettingsLink(
-            icon: Icons.description_outlined,
+            icon: PsIcons.fileText,
             title: context.l10n.settingsLicenses,
             onTap: () => showLicensePage(
               context: context,
@@ -1552,7 +1553,7 @@ class _WakeRouter extends StatelessWidget {
           children: <Widget>[
             for (final (i, (entry, router)) in routers.indexed)
               SettingsRow(
-                icon: Icons.router_outlined,
+                icon: PsIcons.wifiHigh,
                 title: routers.length > 1 && i == 0
                     ? l.wakeRouterDefault(router.label)
                     : router.label,
@@ -1562,7 +1563,7 @@ class _WakeRouter extends StatelessWidget {
                       )
                     : entry.networks.join(', '),
                 trailing: PopupMenuButton<int>(
-                  icon: const Icon(Icons.more_vert, size: 20),
+                  icon: const Icon(PsIcons.dotsThreeVertical, size: 20),
                   tooltip: l.commonMore,
                   onSelected: (v) => switch (v) {
                     0 => showHostEditor(context, existing: router),
@@ -1594,7 +1595,7 @@ class _WakeRouter extends StatelessWidget {
                 ),
               ),
             SettingsRow(
-              icon: routers.isEmpty ? Icons.router_outlined : Icons.add_rounded,
+              icon: routers.isEmpty ? PsIcons.wifiHigh : PsIcons.plus,
               title: routers.isEmpty ? l.settingsWakeRouter : l.wakeRouterAdd,
               subtitle: routers.isEmpty ? l.settingsWakeRouterBody : null,
               onTap: () => addWakeRouter(context),
@@ -1873,10 +1874,10 @@ class _Swatch extends StatelessWidget {
                   : null,
             ),
             child: fill == null
-                ? const Icon(Icons.add_rounded, size: 18, color: Colors.white)
+                ? const Icon(PsIcons.plus, size: 18, color: Colors.white)
                 : selected
                 ? Icon(
-                    Icons.check_rounded,
+                    PsIcons.check,
                     size: 18,
                     color: fill.computeLuminance() > 0.4
                         ? Colors.black87
@@ -2040,7 +2041,7 @@ class _EngineStatusState extends State<EngineStatus> {
         return Column(
           children: <Widget>[
             SettingsRow(
-              icon: Icons.memory_rounded,
+              icon: PsIcons.cpu,
               title: context.l10n.settingsRustCore,
               subtitle: snap.hasError
                   ? context.l10n.settingsEngineUnavailable('${snap.error}')
@@ -2049,12 +2050,12 @@ class _EngineStatusState extends State<EngineStatus> {
                   : context.l10n.statusChecking,
               trailing: support != null
                   ? Icon(
-                      Icons.check_circle_rounded,
+                      PsIcons.checkCircleFill,
                       size: 20,
                       color: c.reachable,
                     )
                   : snap.hasError
-                  ? Icon(Icons.error_outline_rounded, size: 20, color: c.danger)
+                  ? Icon(PsIcons.warningCircle, size: 20, color: c.danger)
                   : const SizedBox(
                       width: 18,
                       height: 18,
@@ -2063,7 +2064,7 @@ class _EngineStatusState extends State<EngineStatus> {
             ),
             if (support != null)
               SettingsRow(
-                icon: Icons.hub_outlined,
+                icon: PsIcons.treeStructure,
                 title: context.l10n.settingsProtocols,
                 subtitle: <String>[
                   if (support.vnc) 'VNC',
@@ -2072,7 +2073,7 @@ class _EngineStatusState extends State<EngineStatus> {
                 ].join(', '),
               ),
             SettingsLink(
-              icon: Icons.speed_outlined,
+              icon: PsIcons.gauge,
               title: context.l10n.settingsPipelineTest,
               subtitle: context.l10n.settingsPipelineTestBody,
               onTap: () => Navigator.of(context).push(

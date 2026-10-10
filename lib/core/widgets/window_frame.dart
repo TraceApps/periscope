@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
@@ -150,20 +151,20 @@ class _WindowBarState extends State<_WindowBar> with WindowListener {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 _WindowButton(
-                  icon: Icons.remove_rounded,
+                  icon: PsIcons.minus,
                   tooltip: l.windowMinimize,
                   onPressed: windowManager.minimize,
                 ),
                 _WindowButton(
                   icon: _maximized
-                      ? Icons.filter_none_rounded
-                      : Icons.crop_square_rounded,
+                      ? PsIcons.copy
+                      : PsIcons.square,
                   iconSize: _maximized ? 13 : 15,
                   tooltip: _maximized ? l.windowRestore : l.windowMaximize,
                   onPressed: _toggleMaximize,
                 ),
                 _WindowButton(
-                  icon: Icons.close_rounded,
+                  icon: PsIcons.x,
                   tooltip: l.windowClose,
                   danger: true,
                   onPressed: windowManager.close,

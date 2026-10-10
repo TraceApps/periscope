@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -38,7 +39,7 @@ class ServerStatusBanner extends StatelessWidget {
           child: Row(
             children: <Widget>[
               Icon(
-                signedOut ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+                signedOut ? PsIcons.clockCountdown : PsIcons.cloudSlash,
                 size: 20,
                 color: scheme.error,
               ),

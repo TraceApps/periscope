@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/tokens.dart';
@@ -48,7 +49,7 @@ class WakeViaPicker extends StatelessWidget {
       ).textTheme.bodyLarge?.copyWith(color: PsColors.of(context).textPrimary),
       decoration: InputDecoration(
         labelText: l.editorWakeThrough,
-        prefixIcon: const Icon(Icons.cell_tower_rounded, size: 20),
+        prefixIcon: const Icon(PsIcons.cellTower, size: 20),
         helperText: helper,
         helperMaxLines: 4,
       ),

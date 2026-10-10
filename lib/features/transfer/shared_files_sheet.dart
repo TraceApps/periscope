@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -109,13 +110,13 @@ class _SharedFilesState extends State<_SharedFiles> {
           children: <Widget>[
             Row(
               children: <Widget>[
-                Icon(Icons.folder_shared_outlined, color: c.accent),
+                Icon(PsIcons.folderUser, color: c.accent),
                 const SizedBox(width: Tk.s2),
                 Expanded(child: Text(l.sharedTitle, style: t.titleLarge)),
                 IconButton(
                   tooltip: l.sharedRefresh,
                   onPressed: _load,
-                  icon: const Icon(Icons.refresh_rounded),
+                  icon: const Icon(PsIcons.arrowClockwise),
                 ),
               ],
             ),
@@ -128,13 +129,13 @@ class _SharedFilesState extends State<_SharedFiles> {
               children: <Widget>[
                 FilledButton.icon(
                   onPressed: _busy ? null : _add,
-                  icon: const Icon(Icons.upload_file_rounded, size: 18),
+                  icon: const Icon(PsIcons.fileArrowUp, size: 18),
                   label: Text(l.sharedAdd),
                 ),
                 if (desktop && _dir != null)
                   OutlinedButton.icon(
                     onPressed: () => launchUrl(Uri.directory(_dir!.path)),
-                    icon: const Icon(Icons.source_outlined, size: 18),
+                    icon: const Icon(PsIcons.code, size: 18),
                     label: Text(l.sharedOpenFolder),
                   ),
               ],
@@ -158,7 +159,7 @@ class _SharedFilesState extends State<_SharedFiles> {
                         final stat = f.statSync();
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.insert_drive_file_outlined),
+                          leading: const Icon(PsIcons.file),
                           title: Text(
                             f.uri.pathSegments.last,
                             overflow: TextOverflow.ellipsis,
@@ -172,12 +173,12 @@ class _SharedFilesState extends State<_SharedFiles> {
                               IconButton(
                                 tooltip: l.sharedSave,
                                 onPressed: () => _save(f),
-                                icon: const Icon(Icons.download_rounded),
+                                icon: const Icon(PsIcons.downloadSimple),
                               ),
                               IconButton(
                                 tooltip: l.commonDelete,
                                 onPressed: () => _delete(f),
-                                icon: const Icon(Icons.delete_outline_rounded),
+                                icon: const Icon(PsIcons.trash),
                               ),
                             ],
                           ),

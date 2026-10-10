@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -526,7 +527,7 @@ class _ComputerScreenState extends State<ComputerScreen>
         title: l.deviceStatus,
         children: <Widget>[
           SettingsRow(
-            icon: Icons.circle,
+            icon: PsIcons.circleFill,
             iconColor: online ? colors.reachable : colors.textFaint,
             title: online
                 ? (viewer != null ? l.computerInUse(viewer) : l.computerOnline)
@@ -551,20 +552,20 @@ class _ComputerScreenState extends State<ComputerScreen>
         title: l.deviceDetails,
         children: <Widget>[
           SettingsLink(
-            icon: Icons.badge_outlined,
+            icon: PsIcons.identificationBadge,
             title: l.deviceName,
             value: d['name'] as String,
             onTap: manage ? () => unawaited(_rename()) : () {},
           ),
           if (!temporary) ...<Widget>[
             SettingsLink(
-              icon: Icons.folder_outlined,
+              icon: PsIcons.folder,
               title: l.deviceGroup,
               value: d['group'] as String? ?? '',
               onTap: manage ? () => unawaited(_regroup()) : () {},
             ),
             SettingsRow(
-              icon: Icons.sell_outlined,
+              icon: PsIcons.tag,
               title: l.deviceTags,
               subtitle: tags.isEmpty ? l.deviceTagsNone : null,
               below: Wrap(
@@ -578,7 +579,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                     ),
                   if (manage)
                     ActionChip(
-                      avatar: const Icon(Icons.add_rounded, size: 16),
+                      avatar: const Icon(PsIcons.plus, size: 16),
                       label: Text(l.deviceTagAdd),
                       onPressed: () => unawaited(_addTag()),
                     ),
@@ -587,7 +588,7 @@ class _ComputerScreenState extends State<ComputerScreen>
             ),
             if (manage)
               SettingsRow(
-                icon: Icons.notifications_active_outlined,
+                icon: PsIcons.bellRinging,
                 title: l.deviceWatch,
                 subtitle: l.deviceWatchBody,
                 trailing: Switch(
@@ -596,7 +597,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                 ),
               ),
             SettingsRow(
-              icon: Icons.lock_open_rounded,
+              icon: PsIcons.lockOpen,
               title: l.deviceConnecting,
               below: SegmentedButton<String>(
                 // The tick would take the room the longer label needs.
@@ -619,7 +620,7 @@ class _ComputerScreenState extends State<ComputerScreen>
             ),
             if (manage && about['connection_notices'] is bool)
               SettingsRow(
-                icon: Icons.notifications_outlined,
+                icon: PsIcons.bell,
                 title: l.deviceConnectionNotices,
                 subtitle: !online
                     ? l.deviceConnectionNoticesOffline
@@ -634,7 +635,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                 ),
               ),
             SettingsLink(
-              icon: Icons.notes_rounded,
+              icon: PsIcons.notepad,
               title: l.deviceNotes,
               subtitle: (d['notes'] as String?)?.isNotEmpty == true
                   ? d['notes'] as String
@@ -649,29 +650,29 @@ class _ComputerScreenState extends State<ComputerScreen>
           title: l.deviceSystem,
           children: <Widget>[
             fact(
-              Icons.computer_outlined,
+              PsIcons.monitor,
               l.deviceSystem,
               system.isEmpty ? null : system,
             ),
-            fact(Icons.memory_rounded, l.deviceKernel, aboutText('kernel')),
+            fact(PsIcons.cpu, l.deviceKernel, aboutText('kernel')),
             fact(
-              Icons.desktop_windows_outlined,
+              PsIcons.monitor,
               l.deviceDesktop,
               aboutText('desktop'),
             ),
             fact(
-              Icons.developer_board_rounded,
+              PsIcons.cpu,
               l.deviceGraphics,
               aboutText('gpu'),
             ),
-            fact(Icons.movie_outlined, l.devicePicture, aboutText('encoder')),
+            fact(PsIcons.filmStrip, l.devicePicture, aboutText('encoder')),
             fact(
-              Icons.devices_other_rounded,
+              PsIcons.devices,
               l.deviceModel,
               machine?['model'] as String?,
             ),
             fact(
-              Icons.speed_rounded,
+              PsIcons.gauge,
               l.deviceProcessor,
               machine?['cpu'] == null
                   ? null
@@ -679,7 +680,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                         '${machine['cores'] == null ? '' : ', ${l.deviceCores((machine['cores'] as num).toInt())}'}',
             ),
             fact(
-              Icons.storage_rounded,
+              PsIcons.database,
               l.deviceMemory,
               memory == null
                   ? null
@@ -692,7 +693,7 @@ class _ComputerScreenState extends State<ComputerScreen>
             ),
             for (final disk in disks)
               fact(
-                Icons.album_outlined,
+                PsIcons.disc,
                 diskName(l, disk as Map),
                 l.deviceMemoryUsed(
                   formatBytes((disk['free'] as num?)?.toInt() ?? 0),
@@ -701,16 +702,16 @@ class _ComputerScreenState extends State<ComputerScreen>
               ),
             if (battery != null)
               fact(
-                Icons.battery_std_rounded,
+                PsIcons.batteryHigh,
                 l.deviceBattery,
                 battery['charging'] == true
                     ? l.deviceBatteryCharging('${battery['level']}')
                     : l.deviceBatteryLevel('${battery['level']}'),
               ),
             if (boot != null && online)
-              fact(Icons.timer_outlined, l.deviceUptime, _uptime(boot)),
+              fact(PsIcons.timer, l.deviceUptime, _uptime(boot)),
             fact(
-              Icons.person_outline_rounded,
+              PsIcons.user,
               l.deviceSignedInUser,
               machine?['user'] as String?,
             ),
@@ -723,10 +724,10 @@ class _ComputerScreenState extends State<ComputerScreen>
             for (final a in addresses)
               SettingsRow(
                 icon: switch ((a as Map)['kind']) {
-                  'wifi' => Icons.wifi_rounded,
-                  'vpn' => Icons.vpn_lock_rounded,
-                  'virtual' => Icons.layers_outlined,
-                  _ => Icons.lan_outlined,
+                  'wifi' => PsIcons.wifiHigh,
+                  'vpn' => PsIcons.lockKey,
+                  'virtual' => PsIcons.stack,
+                  _ => PsIcons.network,
                 },
                 title: '${a['network']}',
                 subtitle: <String>[
@@ -761,7 +762,7 @@ class _ComputerScreenState extends State<ComputerScreen>
           children: <Widget>[
             if (d['agent_version'] != null)
               SettingsRow(
-                icon: Icons.tag_rounded,
+                icon: PsIcons.hash,
                 title: l.deviceAgentVersion,
                 subtitle: '${d['agent_version']}',
               ),
@@ -769,8 +770,8 @@ class _ComputerScreenState extends State<ComputerScreen>
             if (d['runs_as'] == 'service' || d['runs_as'] == 'person')
               SettingsRow(
                 icon: d['runs_as'] == 'service'
-                    ? Icons.verified_user_outlined
-                    : Icons.person_outline_rounded,
+                    ? PsIcons.shieldCheck
+                    : PsIcons.user,
                 iconColor: d['runs_as'] == 'person' ? colors.accent : null,
                 title: l.deviceRunsAs,
                 subtitle: d['runs_as'] == 'service'
@@ -799,19 +800,19 @@ class _ComputerScreenState extends State<ComputerScreen>
                 about['id'] != null &&
                 about['id'] != 'windows')
               SettingsRow(
-                icon: Icons.terminal_rounded,
+                icon: PsIcons.terminalWindow,
                 title: l.deviceUpgradeLinux,
                 subtitle: 'periscope-agent install-service',
               ),
             if (d['runs_as'] == 'person' && _upgradeUnderWay(d))
               SettingsRow(
-                icon: Icons.hourglass_top_rounded,
+                icon: PsIcons.hourglass,
                 title: l.deviceUpgradeApproval('${d['name']}'),
               ),
             if (d['runs_as'] == 'person' &&
                 (d['upgrade'] as Map?)?['state'] == 'failed')
               SettingsRow(
-                icon: Icons.error_outline_rounded,
+                icon: PsIcons.warningCircle,
                 iconColor: colors.unreachable,
                 title: '${(d['upgrade'] as Map)['detail'] ?? ''}'.isEmpty
                     ? l.deviceUpgradeFailedPlain
@@ -821,8 +822,8 @@ class _ComputerScreenState extends State<ComputerScreen>
               ),
             SettingsRow(
               icon: d['agent'] == 'behind'
-                  ? Icons.upgrade_rounded
-                  : Icons.check_circle_outline_rounded,
+                  ? PsIcons.arrowCircleUp
+                  : PsIcons.checkCircle,
               iconColor: d['agent'] == 'behind' ? colors.accent : null,
               title: l.deviceAgentBuild,
               subtitle: _agentLabel(l, d['agent'] as String?),
@@ -853,7 +854,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                 ),
             ],
             SettingsRow(
-              icon: Icons.extension_outlined,
+              icon: PsIcons.puzzlePiece,
               title: l.deviceFeatures,
               below: Wrap(
                 spacing: Tk.s2,
@@ -867,8 +868,8 @@ class _ComputerScreenState extends State<ComputerScreen>
                     Chip(
                       avatar: Icon(
                         about[key] == true
-                            ? Icons.check_rounded
-                            : Icons.close_rounded,
+                            ? PsIcons.check
+                            : PsIcons.x,
                         size: 16,
                       ),
                       label: Text(label),
@@ -883,12 +884,12 @@ class _ComputerScreenState extends State<ComputerScreen>
           title: l.deviceAccess,
           children: <Widget>[
             SettingsRow(
-              icon: Icons.person_outline_rounded,
+              icon: PsIcons.user,
               title: l.deviceOwner,
               subtitle: d['owner'] as String? ?? '',
             ),
             SettingsLink(
-              icon: Icons.share_outlined,
+              icon: PsIcons.shareNetwork,
               title: l.deviceSharedWith,
               subtitle: shared.isEmpty ? l.deviceNobody : shared.join(', '),
               onTap: manage ? () => unawaited(_share()) : () {},
@@ -900,7 +901,7 @@ class _ComputerScreenState extends State<ComputerScreen>
           title: l.deviceActions,
           children: <Widget>[
             SettingsRow(
-              icon: Icons.bug_report_outlined,
+              icon: PsIcons.bug,
               title: l.deviceDiag,
               subtitle: switch (diagnostics) {
                 'keep' => windows ? l.deviceDiagKept : l.deviceDiagKeptJournal,
@@ -932,13 +933,13 @@ class _ComputerScreenState extends State<ComputerScreen>
               ),
             ),
             SettingsLink(
-              icon: Icons.article_outlined,
+              icon: PsIcons.article,
               title: l.deviceLog,
               subtitle: online ? l.deviceLogBody : l.deviceLogOffline,
               onTap: online && !_busy ? () => unawaited(_log()) : () {},
             ),
             SettingsLink(
-              icon: Icons.delete_outline_rounded,
+              icon: PsIcons.trash,
               title: l.deviceRemove,
               onTap: () => unawaited(_remove()),
             ),
@@ -950,7 +951,7 @@ class _ComputerScreenState extends State<ComputerScreen>
           children: <Widget>[
             if (history.isEmpty)
               SettingsRow(
-                icon: Icons.history_rounded,
+                icon: PsIcons.clockCounterClockwise,
                 title: l.deviceHistoryEmpty,
               )
             else
@@ -958,7 +959,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                 _historyRow(context, l, (e as Map).cast<String, Object?>(), d),
             if (history.length > 8 && !_allHistory)
               SettingsLink(
-                icon: Icons.expand_more_rounded,
+                icon: PsIcons.caretDown,
                 title: l.deviceShowAll(history.length),
                 onTap: () => setState(() => _allHistory = true),
               ),
@@ -982,7 +983,7 @@ class _ComputerScreenState extends State<ComputerScreen>
       _ => '',
     };
     return SettingsRow(
-      icon: failed ? Icons.error_outline_rounded : Icons.upgrade_rounded,
+      icon: failed ? PsIcons.warningCircle : PsIcons.arrowCircleUp,
       iconColor: failed ? Theme.of(context).colorScheme.error : null,
       title: l.deviceUpdateTitle,
       subtitle: failed && '${u['detail'] ?? ''}'.isNotEmpty
@@ -1007,7 +1008,7 @@ class _ComputerScreenState extends State<ComputerScreen>
     final state = c is Map ? c['state'] : null;
     final running = state != null && state != 'done' && state != 'failed';
     return SettingsRow(
-      icon: Icons.sports_esports_outlined,
+      icon: PsIcons.gameController,
       title: l.deviceControllerSupport,
       subtitle: version != null
           ? l.deviceControllerSupportVersion(version)
@@ -1045,7 +1046,7 @@ class _ComputerScreenState extends State<ComputerScreen>
     final state = c is Map ? c['state'] : null;
     final running = state != null && state != 'done' && state != 'failed';
     return SettingsRow(
-      icon: Icons.fit_screen_outlined,
+      icon: PsIcons.frameCorners,
       title: l.deviceVirtualDisplay,
       subtitle: version != null
           ? l.deviceVirtualDisplayVersion(version)
@@ -1091,10 +1092,10 @@ class _ComputerScreenState extends State<ComputerScreen>
     final running = c['state'] != 'done' && !failed;
     return SettingsRow(
       icon: failed
-          ? Icons.error_outline_rounded
+          ? PsIcons.warningCircle
           : running
-          ? Icons.downloading_rounded
-          : Icons.check_circle_outline_rounded,
+          ? PsIcons.downloadSimple
+          : PsIcons.checkCircle,
       iconColor: failed ? Theme.of(context).colorScheme.error : null,
       title: text,
       subtitle: detail.isEmpty ? null : detail,
@@ -1387,14 +1388,14 @@ class _ShareLinksState extends State<_ShareLinks> {
       footer: l.shareLinkBody(widget.name),
       children: <Widget>[
         SettingsLink(
-          icon: Icons.link_rounded,
+          icon: PsIcons.link,
           title: l.shareLinkMake,
           subtitle: l.shareLinkMakeBody,
           onTap: () => unawaited(_make()),
         ),
         for (final x in _links)
           SettingsRow(
-            icon: Icons.schedule_rounded,
+            icon: PsIcons.clock,
             title: l.shareLinkUntil(
               when.format(
                 DateTime.fromMillisecondsSinceEpoch(

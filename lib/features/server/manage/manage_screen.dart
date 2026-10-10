@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -51,20 +52,20 @@ class ManageServerScreen extends StatelessWidget {
               SettingsGroup(
                 children: <Widget>[
                   SettingsLink(
-                    icon: Icons.account_circle_outlined,
+                    icon: PsIcons.userCircle,
                     title: l.manageAccount,
                     subtitle: l.manageAccountBody,
                     onTap: () => unawaited(_go(context, const AccountScreen())),
                   ),
                   SettingsLink(
-                    icon: Icons.desktop_windows_outlined,
+                    icon: PsIcons.monitor,
                     title: l.manageComputers,
                     subtitle: l.manageComputersBody,
                     onTap: () =>
                         unawaited(_go(context, const ComputersScreen())),
                   ),
                   SettingsLink(
-                    icon: Icons.layers_outlined,
+                    icon: PsIcons.stack,
                     title: l.manageSessions,
                     subtitle: l.manageSessionsBody,
                     onTap: () =>
@@ -76,35 +77,35 @@ class ManageServerScreen extends StatelessWidget {
                 SettingsGroup(
                   children: <Widget>[
                     SettingsLink(
-                      icon: Icons.people_outline_rounded,
+                      icon: PsIcons.users,
                       title: l.managePeople,
                       subtitle: l.managePeopleBody,
                       onTap: () =>
                           unawaited(_go(context, const PeopleScreen())),
                     ),
                     SettingsLink(
-                      icon: Icons.upload_rounded,
+                      icon: PsIcons.uploadSimple,
                       title: l.manageDeploy,
                       subtitle: l.manageDeployBody,
                       onTap: () =>
                           unawaited(_go(context, const DeployScreen())),
                     ),
                     SettingsLink(
-                      icon: Icons.history_rounded,
+                      icon: PsIcons.clockCounterClockwise,
                       title: l.manageActivity,
                       subtitle: l.manageActivityBody,
                       onTap: () =>
                           unawaited(_go(context, const ActivityScreen())),
                     ),
                     SettingsLink(
-                      icon: Icons.backup_outlined,
+                      icon: PsIcons.cloudArrowUp,
                       title: l.manageBackups,
                       subtitle: l.manageBackupsBody,
                       onTap: () =>
                           unawaited(_go(context, const BackupsScreen())),
                     ),
                     SettingsLink(
-                      icon: Icons.settings_outlined,
+                      icon: PsIcons.gear,
                       title: l.manageServerSettings,
                       subtitle: l.manageServerSettingsBody,
                       onTap: () =>
@@ -115,7 +116,7 @@ class ManageServerScreen extends StatelessWidget {
               SettingsGroup(
                 children: <Widget>[
                   SettingsLink(
-                    icon: Icons.admin_panel_settings_outlined,
+                    icon: PsIcons.userGear,
                     title: l.manageOpenInBrowser,
                     onTap: () => unawaited(
                       launchUrl(

@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
@@ -149,7 +150,7 @@ class _WakeSetupState extends State<_WakeSetup> {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  Icon(Icons.bolt_rounded, color: c.sleeping),
+                  Icon(PsIcons.lightning, color: c.sleeping),
                   const SizedBox(width: Tk.s2),
                   Expanded(
                     child: Text(
@@ -178,7 +179,7 @@ class _WakeSetupState extends State<_WakeSetup> {
                           color: _found ? c.reachable : c.textSecondary,
                         )
                       : null,
-                  prefixIcon: const Icon(Icons.memory_rounded, size: 20),
+                  prefixIcon: const Icon(PsIcons.cpu, size: 20),
                   suffixIcon: _finding
                       ? const Padding(
                           padding: EdgeInsets.all(14),
@@ -199,15 +200,15 @@ class _WakeSetupState extends State<_WakeSetup> {
                 children: <Widget>[
                   TextButton.icon(
                     onPressed: _finding ? null : () => _find(ask: true),
-                    icon: const Icon(Icons.travel_explore_rounded, size: 18),
+                    icon: const Icon(PsIcons.globeHemisphereWest, size: 18),
                     label: Text(l.wakeFindAuto),
                   ),
                   TextButton.icon(
                     onPressed: () => setState(() => _showHelp = !_showHelp),
                     icon: Icon(
                       _showHelp
-                          ? Icons.expand_less_rounded
-                          : Icons.help_outline,
+                          ? PsIcons.caretUp
+                          : PsIcons.question,
                       size: 18,
                     ),
                     label: Text(l.wakeFindYourself),
@@ -243,7 +244,7 @@ class _WakeSetupState extends State<_WakeSetup> {
                 initialValue: via,
                 decoration: InputDecoration(
                   labelText: l.editorWakeThrough,
-                  prefixIcon: const Icon(Icons.cell_tower_rounded, size: 20),
+                  prefixIcon: const Icon(PsIcons.cellTower, size: 20),
                   helperText: relays.isEmpty
                       ? l.wakeSetupNoRelays
                       : l.editorWakeThroughHelp,
@@ -266,14 +267,14 @@ class _WakeSetupState extends State<_WakeSetup> {
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                     onPressed: _finding ? null : _addRouter,
-                    icon: const Icon(Icons.router_outlined, size: 18),
+                    icon: const Icon(PsIcons.wifiHigh, size: 18),
                     label: Text(l.wakeAddRouter),
                   ),
                 ),
               const SizedBox(height: Tk.s5),
               FilledButton.icon(
                 onPressed: () => _save(wake: true),
-                icon: const Icon(Icons.bolt_rounded, size: 18),
+                icon: const Icon(PsIcons.lightning, size: 18),
                 label: Text(l.wakeSetupSaveAndWake),
               ),
               const SizedBox(height: Tk.s2),

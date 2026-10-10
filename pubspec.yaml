@@ -63,7 +63,6 @@ dependencies:
   flutter_svg: ^2.3.0
   crypto: ^3.0.7
   desktop_drop: ^0.8.4
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -97,6 +96,7 @@ flutter:
   # travel with them and are registered in main.dart.
   assets:
     - assets/fonts/AtkinsonHyperlegible-OFL.txt
+    - assets/fonts/Phosphor-LICENSE.txt
     - assets/fonts/JetBrainsMono-OFL.txt
     # Operating system logos from Simple Icons (CC0), for host cards.
     - assets/os/
@@ -113,6 +113,14 @@ flutter:
           weight: 600
         - asset: assets/fonts/AtkinsonHyperlegibleNext-Bold.ttf
           weight: 700
+    # Phosphor (MIT): the icons, the same as the web console's and the
+    # browser viewer's (lib/core/theme/ps_icons.g.dart, tool/icons.py).
+    - family: PhosphorRegular
+      fonts:
+        - asset: assets/fonts/Phosphor.ttf
+    - family: PhosphorFill
+      fonts:
+        - asset: assets/fonts/Phosphor-Fill.ttf
     - family: Atkinson Hyperlegible Mono
       fonts:
         - asset: assets/fonts/AtkinsonHyperlegibleMono-Regular.ttf

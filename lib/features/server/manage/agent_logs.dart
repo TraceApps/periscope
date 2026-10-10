@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -248,7 +249,7 @@ class _AgentLogsScreenState extends State<AgentLogsScreen> {
           IconButton(
             tooltip: l.serverLogRefresh,
             onPressed: _busy ? null : () => unawaited(_load()),
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(PsIcons.arrowClockwise),
           ),
         ],
       ),
@@ -289,8 +290,8 @@ class _AgentLogsScreenState extends State<AgentLogsScreen> {
                               return ListTile(
                                 leading: Icon(
                                   log.kind == 'session'
-                                      ? Icons.desktop_windows_rounded
-                                      : Icons.article_outlined,
+                                      ? PsIcons.monitor
+                                      : PsIcons.article,
                                 ),
                                 title: Text(
                                   agentLogTitle(l, log),
@@ -308,7 +309,7 @@ class _AgentLogsScreenState extends State<AgentLogsScreen> {
                                           fontWeight: FontWeight.w600,
                                         ),
                                       )
-                                    : const Icon(Icons.chevron_right_rounded),
+                                    : const Icon(PsIcons.caretRight),
                                 onTap: () => unawaited(_open(log)),
                               );
                             },

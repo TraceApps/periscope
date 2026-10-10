@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -623,23 +624,23 @@ class _SshScreenState extends State<SshScreen> {
           if (MediaQuery.sizeOf(context).width < 600)
             PopupMenuButton<VoidCallback>(
               tooltip: context.l10n.commonMore,
-              icon: const Icon(Icons.more_vert),
+              icon: const Icon(PsIcons.dotsThreeVertical),
               onSelected: (action) => action(),
               itemBuilder: (_) => <PopupMenuEntry<VoidCallback>>[
                 _menuItem(
                   _openSearch,
-                  Icons.search_rounded,
+                  PsIcons.magnifyingGlass,
                   context.l10n.terminalFind,
                 ),
                 if (AppScope.of(context).snippets != null)
                   _menuItem(
                     _openSnippets,
-                    Icons.text_snippet_outlined,
+                    PsIcons.notepad,
                     context.l10n.snippetsTitle,
                   ),
                 _menuItem(
                   _browseFiles,
-                  Icons.folder_open_outlined,
+                  PsIcons.folderOpen,
                   context.l10n.sshBrowseFiles,
                 ),
                 if (!_host.id.startsWith(
@@ -648,7 +649,7 @@ class _SshScreenState extends State<SshScreen> {
                   const PopupMenuDivider(),
                   _menuItem(
                     () => showPower(context, _host),
-                    Icons.settings_power_rounded,
+                    PsIcons.power,
                     context.l10n.powerMenu,
                   ),
                 ],
@@ -657,24 +658,24 @@ class _SshScreenState extends State<SshScreen> {
           else ...<Widget>[
             IconButton(
               tooltip: context.l10n.terminalFind,
-              icon: const Icon(Icons.search_rounded),
+              icon: const Icon(PsIcons.magnifyingGlass),
               onPressed: _openSearch,
             ),
             if (AppScope.of(context).snippets != null)
               IconButton(
                 tooltip: context.l10n.snippetsTitle,
-                icon: const Icon(Icons.text_snippet_outlined),
+                icon: const Icon(PsIcons.notepad),
                 onPressed: _openSnippets,
               ),
             IconButton(
               tooltip: context.l10n.sshBrowseFiles,
-              icon: const Icon(Icons.folder_open_outlined),
+              icon: const Icon(PsIcons.folderOpen),
               onPressed: _browseFiles,
             ),
             if (!_host.id.startsWith('quick:'))
               IconButton(
                 tooltip: context.l10n.powerMenu,
-                icon: const Icon(Icons.settings_power_rounded),
+                icon: const Icon(PsIcons.power),
                 onPressed: () => showPower(context, _host),
               ),
           ],

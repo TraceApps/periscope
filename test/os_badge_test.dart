@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -30,8 +31,8 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.byType(SvgPicture), findsNWidgets(2));
-    expect(find.byIcon(Icons.window), findsOneWidget);
-    expect(find.byIcon(Icons.computer_outlined), findsOneWidget);
+    expect(find.byIcon(PsIcons.appWindow), findsOneWidget);
+    expect(find.byIcon(PsIcons.monitor), findsOneWidget);
   });
 
   test('every logo the badge names is bundled', () {

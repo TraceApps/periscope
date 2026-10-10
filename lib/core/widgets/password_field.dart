@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -62,8 +63,8 @@ class _PasswordFieldState extends State<PasswordField> {
           color: c.textFaint,
           icon: Icon(
             _obscured
-                ? Icons.visibility_outlined
-                : Icons.visibility_off_outlined,
+                ? PsIcons.eye
+                : PsIcons.eyeSlash,
           ),
         ),
       ),

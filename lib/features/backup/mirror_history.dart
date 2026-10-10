@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -101,15 +102,15 @@ class _MirrorHistoryScreenState extends State<MirrorHistoryScreen> {
   }
 
   IconData _icon(MirrorNote n) => switch (n.kind) {
-    'in' => Icons.south_west_rounded,
-    'out' => Icons.north_east_rounded,
-    'added' => Icons.add_circle_outline_rounded,
-    'removed' => Icons.remove_circle_outline_rounded,
-    'kept' => Icons.shield_outlined,
+    'in' => PsIcons.arrowDownLeft,
+    'out' => PsIcons.arrowUpRight,
+    'added' => PsIcons.plusCircle,
+    'removed' => PsIcons.minusCircle,
+    'kept' => PsIcons.shield,
     'trusted_in' ||
     'trusted_out' ||
-    'trust_differs' => Icons.verified_user_outlined,
-    _ => Icons.merge_type_rounded,
+    'trust_differs' => PsIcons.shieldCheck,
+    _ => PsIcons.gitMerge,
   };
 
   /// Takes back the value that lost: it's edited in here now, so it is the

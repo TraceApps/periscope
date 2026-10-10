@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -112,8 +113,8 @@ class _SignInDialogState extends State<_SignInDialog> {
                               : l.passwordShow,
                           icon: Icon(
                             _shown.contains(i)
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
+                                ? PsIcons.eyeSlash
+                                : PsIcons.eye,
                             size: 18,
                           ),
                           onPressed: () => setState(() {

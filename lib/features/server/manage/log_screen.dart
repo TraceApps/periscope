@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -214,7 +215,7 @@ class _LogScreenState extends State<LogScreen> {
           IconButton(
             tooltip: l.serverLogRefresh,
             onPressed: _busy ? null : () => unawaited(_load()),
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(PsIcons.arrowClockwise),
           ),
         ],
       ),
@@ -253,7 +254,7 @@ class _LogScreenState extends State<LogScreen> {
                             );
                           },
                           decoration: InputDecoration(
-                            prefixIcon: const Icon(Icons.search_rounded),
+                            prefixIcon: const Icon(PsIcons.magnifyingGlass),
                             hintText: l.serverLogFilter,
                             isDense: true,
                           ),
@@ -294,7 +295,7 @@ class _LogScreenState extends State<LogScreen> {
                     children: <Widget>[
                       OutlinedButton.icon(
                         onPressed: shown.isEmpty ? null : _copy,
-                        icon: const Icon(Icons.content_copy_rounded, size: 18),
+                        icon: const Icon(PsIcons.copy, size: 18),
                         label: Text(l.serverLogCopy),
                       ),
                       if (mobile)
@@ -302,14 +303,14 @@ class _LogScreenState extends State<LogScreen> {
                           onPressed: shown.isEmpty
                               ? null
                               : () => unawaited(_share()),
-                          icon: const Icon(Icons.share_outlined, size: 18),
+                          icon: const Icon(PsIcons.shareNetwork, size: 18),
                           label: Text(l.serverLogShare),
                         ),
                       FilledButton.icon(
                         onPressed: shown.isEmpty
                             ? null
                             : () => unawaited(_save()),
-                        icon: const Icon(Icons.save_alt_outlined, size: 18),
+                        icon: const Icon(PsIcons.downloadSimple, size: 18),
                         label: Text(l.serverLogSave),
                       ),
                     ],

@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -569,20 +570,20 @@ class _HostsScreenState extends State<HostsScreen> {
         children: <Widget>[
           for (final g in hosts.allGroups)
             _GroupOption(
-              icon: Icons.workspaces_outlined,
+              icon: PsIcons.squaresFour,
               label: g,
               selected: host.group == g,
               onTap: () => Navigator.of(ctx).pop((true, g)),
             ),
           _GroupOption(
-            icon: Icons.remove_circle_outline_rounded,
+            icon: PsIcons.minusCircle,
             label: l.hostNoGroup,
             selected: host.group == null,
             onTap: () => Navigator.of(ctx).pop((true, null)),
           ),
           const Divider(),
           _GroupOption(
-            icon: Icons.add_rounded,
+            icon: PsIcons.plus,
             label: l.hostNewGroup,
             selected: false,
             onTap: () => Navigator.of(ctx).pop((false, null)),
@@ -671,7 +672,7 @@ class _HostsScreenState extends State<HostsScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Icon(Icons.drag_indicator_rounded, size: 16, color: c.textFaint),
+              Icon(PsIcons.dotsSixVertical, size: 16, color: c.textFaint),
               const SizedBox(width: Tk.s2),
               Text(host.label, style: Theme.of(context).textTheme.titleSmall),
             ],
@@ -724,13 +725,13 @@ class _HostsScreenState extends State<HostsScreen> {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             ListTile(
-              leading: const Icon(Icons.move_to_inbox_rounded),
+              leading: const Icon(PsIcons.trayArrowDown),
               title: Text(l.importFiles),
               subtitle: Text(l.importFilesBody),
               onTap: () => Navigator.of(ctx).pop(0),
             ),
             ListTile(
-              leading: const Icon(Icons.settings_backup_restore_rounded),
+              leading: const Icon(PsIcons.arrowCounterClockwise),
               title: Text(l.backupRestore),
               subtitle: Text(l.backupRestoreBody),
               onTap: () => Navigator.of(ctx).pop(1),
@@ -1147,9 +1148,9 @@ class _HostsScreenState extends State<HostsScreen> {
                                         name: name,
                                         group: section.group,
                                         icon: section.fromServer
-                                            ? Icons.dns_outlined
+                                            ? PsIcons.hardDrives
                                             : section.shared
-                                            ? Icons.people_outline_rounded
+                                            ? PsIcons.users
                                             : null,
                                         badge:
                                             section.fromServer && server != null
@@ -1381,12 +1382,12 @@ class _HostsScreenState extends State<HostsScreen> {
       },
       decoration: InputDecoration(
         hintText: context.l10n.hostsSearchHint,
-        prefixIcon: Icon(Icons.search_rounded, size: 19, color: c.textFaint),
+        prefixIcon: Icon(PsIcons.magnifyingGlass, size: 19, color: c.textFaint),
         suffixIcon: _search.text.isEmpty
             ? null
             : IconButton(
                 tooltip: context.l10n.commonClear,
-                icon: const Icon(Icons.close_rounded, size: 16),
+                icon: const Icon(PsIcons.x, size: 16),
                 onPressed: () => setState(_search.clear),
               ),
       ),
@@ -1558,7 +1559,7 @@ class _Header extends StatelessWidget {
           IconButton(
             tooltip: l.wakeScreenTitle,
             onPressed: onWake,
-            icon: const Icon(Icons.bolt_rounded),
+            icon: const Icon(PsIcons.lightning),
           ),
         // A wide window shows each; a phone has room for Find.
         if (hosts.isEmpty)
@@ -1567,7 +1568,7 @@ class _Header extends StatelessWidget {
           IconButton(
             tooltip: l.hostsFind,
             onPressed: onFind,
-            icon: const Icon(Icons.radar),
+            icon: const Icon(PsIcons.broadcast),
           ),
           IconButton(
             tooltip: l.hostsRecheckAll,
@@ -1581,7 +1582,7 @@ class _Header extends StatelessWidget {
                       color: c.textSecondary,
                     ),
                   )
-                : const Icon(Icons.refresh_rounded),
+                : const Icon(PsIcons.arrowClockwise),
           ),
         ] else
           // A phone rechecks with a pull on the list, and imports from
@@ -1589,13 +1590,13 @@ class _Header extends StatelessWidget {
           IconButton(
             tooltip: l.hostsFind,
             onPressed: onFind,
-            icon: const Icon(Icons.radar),
+            icon: const Icon(PsIcons.broadcast),
           ),
         const SizedBox(width: Tk.s2),
         if (wide)
           FilledButton.icon(
             onPressed: onAdd,
-            icon: const Icon(Icons.add_rounded, size: 18),
+            icon: const Icon(PsIcons.plus, size: 18),
             label: Text(context.l10n.hostsAdd),
           )
         else
@@ -1606,7 +1607,7 @@ class _Header extends StatelessWidget {
               backgroundColor: c.accentFill,
               foregroundColor: c.onAccent,
             ),
-            icon: const Icon(Icons.add_rounded),
+            icon: const Icon(PsIcons.plus),
           ),
       ],
     );
@@ -1727,17 +1728,17 @@ class _EmptyState extends StatelessWidget {
               ),
               const SizedBox(height: Tk.s6),
               point(
-                Icons.desktop_windows_outlined,
+                PsIcons.monitor,
                 context.l10n.hostsPointDesktopsTitle,
                 context.l10n.hostsPointDesktopsBody,
               ),
               point(
-                Icons.terminal_rounded,
+                PsIcons.terminalWindow,
                 context.l10n.hostsPointTerminalsTitle,
                 context.l10n.hostsPointTerminalsBody,
               ),
               point(
-                Icons.bolt_rounded,
+                PsIcons.lightning,
                 context.l10n.hostsPointWakeTitle,
                 context.l10n.hostsPointWakeBody,
               ),
@@ -1749,22 +1750,22 @@ class _EmptyState extends StatelessWidget {
                 children: <Widget>[
                   FilledButton.icon(
                     onPressed: onFind,
-                    icon: const Icon(Icons.radar, size: 18),
+                    icon: const Icon(PsIcons.broadcast, size: 18),
                     label: Text(context.l10n.hostsFind),
                   ),
                   OutlinedButton.icon(
                     onPressed: onAdd,
-                    icon: const Icon(Icons.add_rounded, size: 18),
+                    icon: const Icon(PsIcons.plus, size: 18),
                     label: Text(context.l10n.hostsAdd),
                   ),
                   OutlinedButton.icon(
                     onPressed: onQuick,
-                    icon: const Icon(Icons.near_me_outlined, size: 18),
+                    icon: const Icon(PsIcons.navigationArrow, size: 18),
                     label: Text(context.l10n.quickTitle),
                   ),
                   OutlinedButton.icon(
                     onPressed: onImport,
-                    icon: const Icon(Icons.move_to_inbox_outlined, size: 18),
+                    icon: const Icon(PsIcons.trayArrowDown, size: 18),
                     label: Text(context.l10n.hostsEmptyImport),
                   ),
                 ],
@@ -1799,7 +1800,7 @@ class _QuickConnectTile extends StatelessWidget {
           padding: const EdgeInsets.all(Tk.s4),
           child: Row(
             children: <Widget>[
-              Icon(Icons.near_me_rounded, color: c.accent),
+              Icon(PsIcons.navigationArrow, color: c.accent),
               const SizedBox(width: Tk.s3),
               Expanded(
                 child: Column(
@@ -1817,7 +1818,7 @@ class _QuickConnectTile extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.arrow_forward_rounded, color: c.accent),
+              Icon(PsIcons.arrowRight, color: c.accent),
             ],
           ),
         ),
@@ -1859,7 +1860,7 @@ class _SortButton extends StatelessWidget {
             ),
         ],
         child: Chip(
-          avatar: const Icon(Icons.sort_rounded, size: 16),
+          avatar: const Icon(PsIcons.sortAscending, size: 16),
           label: Text(labels[value]!),
         ),
       ),
@@ -1883,10 +1884,10 @@ class _ViewButton extends StatelessWidget {
     final l = context.l10n;
     final layout = settings.hostLayout;
     final icon = switch (layout) {
-      HostLayout.grid => Icons.grid_view_rounded,
-      HostLayout.list => Icons.view_agenda_outlined,
-      HostLayout.dense => Icons.view_headline_rounded,
-      HostLayout.auto => Icons.dashboard_outlined,
+      HostLayout.grid => PsIcons.squaresFour,
+      HostLayout.list => PsIcons.rows,
+      HostLayout.dense => PsIcons.rows,
+      HostLayout.auto => PsIcons.squaresFour,
     };
     PopupMenuEntry<VoidCallback> choice(HostLayout v, String label) =>
         CheckedPopupMenuItem<VoidCallback>(
@@ -1944,7 +1945,7 @@ class _ViewButton extends StatelessWidget {
         ],
         child: withSort
             ? Chip(
-                label: const Icon(Icons.sort_rounded, size: 18),
+                label: const Icon(PsIcons.sortAscending, size: 18),
                 labelPadding: EdgeInsets.zero,
                 padding: const EdgeInsets.symmetric(
                   horizontal: Tk.s2,
@@ -1998,20 +1999,20 @@ class _TagsButton extends StatelessWidget {
           if (on.isNotEmpty) ...<Widget>[
             const Divider(height: Tk.s2),
             MenuItemButton(
-              leadingIcon: const Icon(Icons.close_rounded, size: 18),
+              leadingIcon: const Icon(PsIcons.x, size: 18),
               onPressed: onClear,
               child: Text(l.hostsClearTags),
             ),
           ],
         ],
         builder: (context, menu, _) => FilterChip(
-          avatar: Icon(Icons.sell_outlined, size: 15, color: c.textSecondary),
+          avatar: Icon(PsIcons.tag, size: 15, color: c.textSecondary),
           label: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Text(label),
               const SizedBox(width: 2),
-              const Icon(Icons.arrow_drop_down_rounded, size: 18),
+              const Icon(PsIcons.caretDown, size: 18),
             ],
           ),
           selected: on.isNotEmpty,
@@ -2145,7 +2146,7 @@ class _GroupHeader extends StatelessWidget {
                   duration: motion ? Tk.move : Duration.zero,
                   curve: Tk.ease,
                   child: Icon(
-                    Icons.expand_more_rounded,
+                    PsIcons.caretDown,
                     size: 20,
                     color: c.textSecondary,
                   ),
@@ -2195,7 +2196,7 @@ class _GroupHeader extends StatelessWidget {
                     tooltip: l.serverHelpSomeone,
                     visualDensity: VisualDensity.compact,
                     icon: Icon(
-                      Icons.support_agent_rounded,
+                      PsIcons.headset,
                       size: 18,
                       color: c.textSecondary,
                     ),
@@ -2204,23 +2205,23 @@ class _GroupHeader extends StatelessWidget {
                 if (onRename != null)
                   PopupMenuButton<VoidCallback>(
                     tooltip: l.commonMore,
-                    icon: Icon(Icons.more_horiz, size: 18, color: c.textFaint),
+                    icon: Icon(PsIcons.dotsThree, size: 18, color: c.textFaint),
                     onSelected: (a) => a(),
                     itemBuilder: (_) => <PopupMenuEntry<VoidCallback>>[
                       _headerItem(
                         onRename!,
-                        Icons.drive_file_rename_outline_rounded,
+                        PsIcons.pencilSimple,
                         l.hostsGroupRename,
                       ),
                       _headerItem(
                         onUngroup!,
-                        Icons.remove_circle_outline_rounded,
+                        PsIcons.minusCircle,
                         l.hostsGroupUngroup,
                       ),
                       if (onShare != null)
                         _headerItem(
                           onShare!,
-                          Icons.group_add_outlined,
+                          PsIcons.userPlus,
                           l.hostsGroupShare,
                         ),
                     ],
@@ -2268,7 +2269,7 @@ class _GroupOption extends StatelessWidget {
               ),
             ),
           ),
-          if (selected) Icon(Icons.check_rounded, size: 18, color: c.accent),
+          if (selected) Icon(PsIcons.check, size: 18, color: c.accent),
         ],
       ),
     );
@@ -2350,7 +2351,7 @@ class _TypeButton extends StatelessWidget {
         ],
         builder: (context, menu, _) => FilterChip(
           avatar: Icon(
-            on.length == 1 ? protocolIcon(on.single) : Icons.category_outlined,
+            on.length == 1 ? protocolIcon(on.single) : PsIcons.shapes,
             size: 15,
             color: c.textSecondary,
           ),
@@ -2359,7 +2360,7 @@ class _TypeButton extends StatelessWidget {
             children: <Widget>[
               Text(label),
               const SizedBox(width: 2),
-              const Icon(Icons.arrow_drop_down_rounded, size: 18),
+              const Icon(PsIcons.caretDown, size: 18),
             ],
           ),
           selected: on.isNotEmpty,

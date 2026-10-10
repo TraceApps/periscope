@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -76,7 +77,7 @@ class _PowerSheet extends StatelessWidget {
     final Widget body;
     if (route == null) {
       body = _Notice(
-        icon: Icons.terminal_rounded,
+        icon: PsIcons.terminalWindow,
         text: l.powerNeedsSsh,
         action: FilledButton.icon(
           onPressed: () async {
@@ -95,12 +96,12 @@ class _PowerSheet extends StatelessWidget {
               ),
             );
           },
-          icon: const Icon(Icons.add_rounded, size: 18),
+          icon: const Icon(PsIcons.plus, size: 18),
           label: Text(l.powerAddSsh),
         ),
       );
     } else if (actions.isEmpty) {
-      body = _Notice(icon: Icons.block_rounded, text: l.powerUnsupported);
+      body = _Notice(icon: PsIcons.prohibit, text: l.powerUnsupported);
     } else {
       body = LayoutBuilder(
         builder: (context, box) {
@@ -167,7 +168,7 @@ class _PowerSheet extends StatelessWidget {
                       borderRadius: BorderRadius.circular(Tk.radius),
                     ),
                     child: Icon(
-                      Icons.settings_power_rounded,
+                      PsIcons.power,
                       color: c.accent,
                       size: 22,
                     ),
@@ -196,7 +197,7 @@ class _PowerSheet extends StatelessWidget {
                 if (dialog)
                   IconButton(
                     tooltip: l.commonClose,
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const Icon(PsIcons.x),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
               ],
@@ -209,7 +210,7 @@ class _PowerSheet extends StatelessWidget {
               const SizedBox(height: Tk.s4),
               Row(
                 children: <Widget>[
-                  Icon(Icons.logout_rounded, size: 16, color: c.textFaint),
+                  Icon(PsIcons.signOut, size: 16, color: c.textFaint),
                   const SizedBox(width: Tk.s2),
                   Expanded(
                     child: Text(
@@ -248,14 +249,14 @@ class _ActionTile extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final l = context.l10n;
     final (IconData icon, String title, Color tint) = switch (action) {
-      PowerAction.sleep => (Icons.bedtime_outlined, l.powerSleep, c.sleeping),
+      PowerAction.sleep => (PsIcons.moon, l.powerSleep, c.sleeping),
       PowerAction.restart => (
-        Icons.restart_alt_rounded,
+        PsIcons.arrowCounterClockwise,
         l.powerRestart,
         c.accent,
       ),
       PowerAction.shutDown => (
-        Icons.power_settings_new_rounded,
+        PsIcons.power,
         l.powerShutDown,
         c.danger,
       ),

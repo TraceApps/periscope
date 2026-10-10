@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -85,13 +86,13 @@ class _ConnectedNowState extends State<ConnectedNow> {
           children: <Widget>[
             for (final s in _sessions.take(4))
               SettingsRow(
-                icon: Icons.desktop_windows_rounded,
+                icon: PsIcons.monitor,
                 title: '${s['viewer']}',
                 subtitle:
                     '${l.sessionsOn('${s['device']}')} · ${_length((s['since'] as num).toInt())}',
               ),
             SettingsLink(
-              icon: Icons.layers_outlined,
+              icon: PsIcons.stack,
               title: l.connectedNowAll,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const SessionsScreen()),

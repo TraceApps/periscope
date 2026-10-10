@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/tokens.dart';
@@ -40,7 +41,7 @@ class FileClipCard extends StatelessWidget {
     final double? progress;
     final List<Widget> actions;
     if (running != null) {
-      icon = running.upload ? Icons.upload_rounded : Icons.download_rounded;
+      icon = running.upload ? PsIcons.uploadSimple : PsIcons.downloadSimple;
       final current = (running.filesDone + 1).clamp(1, running.filesTotal);
       title = running.upload
           ? l.fileClipSending(current, running.filesTotal, hostLabel)
@@ -58,7 +59,7 @@ class FileClipCard extends StatelessWidget {
           TextButton(onPressed: onCancel, child: Text(l.commonCancel)),
       ];
     } else {
-      icon = Icons.file_copy_outlined;
+      icon = PsIcons.copy;
       final top = _topLevel(remoteFiles);
       title = top.length == 1
           ? l.fileClipCopiedOne(top.first, hostLabel)
@@ -74,7 +75,7 @@ class FileClipCard extends StatelessWidget {
         IconButton(
           tooltip: l.commonClose,
           onPressed: onDismiss,
-          icon: const Icon(Icons.close_rounded, size: 20),
+          icon: const Icon(PsIcons.x, size: 20),
         ),
       ];
     }

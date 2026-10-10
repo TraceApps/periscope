@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
@@ -45,7 +46,7 @@ class UpdateBanner extends StatelessWidget {
           ),
           child: Row(
             children: <Widget>[
-              Icon(Icons.system_update_rounded, color: c.accent, size: 22),
+              Icon(PsIcons.arrowCircleDown, color: c.accent, size: 22),
               const SizedBox(width: Tk.s3),
               Expanded(
                 child: Column(
@@ -85,7 +86,7 @@ class UpdateBanner extends StatelessWidget {
               ),
               IconButton(
                 tooltip: l.updateBannerDismiss,
-                icon: const Icon(Icons.close_rounded, size: 20),
+                icon: const Icon(PsIcons.x, size: 20),
                 onPressed: updates.dismissBanner,
               ),
             ],

@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -30,7 +31,7 @@ class SupportScreen extends StatelessWidget {
     final c = PsColors.of(context);
     final text = Theme.of(context).textTheme;
     Widget openIcon() =>
-        Icon(Icons.open_in_new_rounded, size: 18, color: c.textFaint);
+        Icon(PsIcons.arrowSquareOut, size: 18, color: c.textFaint);
     return Scaffold(
       appBar: AppBar(title: Text(l.settingsSupport)),
       body: AdaptivePage(
@@ -43,7 +44,7 @@ class SupportScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Icon(
-                      Icons.volunteer_activism_rounded,
+                      PsIcons.handHeart,
                       color: c.accent,
                       size: 28,
                     ),
@@ -61,7 +62,7 @@ class SupportScreen extends StatelessWidget {
                               OutlinedButton.icon(
                                 onPressed: () => _open(_kofi),
                                 icon: const Icon(
-                                  Icons.local_cafe_rounded,
+                                  PsIcons.coffee,
                                   size: 18,
                                 ),
                                 label: const Text('Ko-fi'),
@@ -69,7 +70,7 @@ class SupportScreen extends StatelessWidget {
                               OutlinedButton.icon(
                                 onPressed: () => _open(_sponsors),
                                 icon: const Icon(
-                                  Icons.favorite_rounded,
+                                  PsIcons.heartFill,
                                   size: 18,
                                 ),
                                 label: Text(l.settingsSponsor),
@@ -88,21 +89,21 @@ class SupportScreen extends StatelessWidget {
             title: l.supportOtherWays,
             children: <Widget>[
               SettingsRow(
-                icon: Icons.star_rounded,
+                icon: PsIcons.starFill,
                 title: l.supportStar,
                 subtitle: l.supportStarSubtitle,
                 trailing: openIcon(),
                 onTap: () => _open(_repo),
               ),
               SettingsRow(
-                icon: Icons.bug_report_outlined,
+                icon: PsIcons.bug,
                 title: l.supportReportBug,
                 subtitle: l.supportReportBugSubtitle,
                 trailing: openIcon(),
                 onTap: () => _open(_newIssue),
               ),
               SettingsRow(
-                icon: Icons.translate_rounded,
+                icon: PsIcons.translate,
                 title: l.supportTranslate,
                 subtitle: l.supportTranslateSubtitle,
                 trailing: openIcon(),

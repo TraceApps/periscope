@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -182,7 +183,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
               if (widget.onBiometric != null)
                 _Key(
                   onTap: widget.enabled ? widget.onBiometric : null,
-                  icon: Icons.fingerprint_rounded,
+                  icon: PsIcons.fingerprint,
                   tooltip: l.lockUseBiometrics,
                 )
               else
@@ -191,7 +192,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
               _Key(
                 onTap: _live && _pin.isNotEmpty ? _backspace : null,
                 onLongPress: _live ? _clear : null,
-                icon: Icons.backspace_outlined,
+                icon: PsIcons.backspace,
                 tooltip: l.pinBackspace,
               ),
             ],

@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -48,7 +49,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
           IconButton(
             tooltip: l.serverLogRefresh,
             onPressed: () => setState(() {}),
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(PsIcons.arrowClockwise),
           ),
         ],
       ),
@@ -65,7 +66,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
               footer: l.diagnosticsPrivacy,
               children: <Widget>[
                 SettingsSwitch(
-                  icon: Icons.bug_report_outlined,
+                  icon: PsIcons.bug,
                   title: l.diagnosticsLogging,
                   subtitle: l.diagnosticsLoggingBody,
                   value: settings.diagnosticLogging,
@@ -90,15 +91,15 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                 for (final log in logs)
                   SettingsRow(
                     icon: log.kind == 'session'
-                        ? Icons.desktop_windows_rounded
-                        : Icons.article_outlined,
+                        ? PsIcons.monitor
+                        : PsIcons.article,
                     title: agentLogTitle(l, _asAgentLog(log)),
                     subtitle: agentLogDetail(l, _asAgentLog(log), now, locale),
                     onTap: () => _open(log),
                   ),
                 if (logs.isNotEmpty)
                   SettingsRow(
-                    icon: Icons.delete_outline_rounded,
+                    icon: PsIcons.trash,
                     title: l.diagnosticsClear,
                     onTap: _clear,
                   ),
@@ -108,7 +109,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
               title: l.diagnosticsTools,
               children: <Widget>[
                 SettingsSwitch(
-                  icon: Icons.receipt_long_outlined,
+                  icon: PsIcons.receipt,
                   title: l.settingsInputLog,
                   subtitle: l.settingsInputLogBody,
                   value: settings.showInputLog,

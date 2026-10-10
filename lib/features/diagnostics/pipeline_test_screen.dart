@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -111,12 +112,12 @@ class _PipelineTestScreenState extends State<PipelineTestScreen> {
             child: _running
                 ? OutlinedButton.icon(
                     onPressed: _stop,
-                    icon: const Icon(Icons.stop, size: 16),
+                    icon: const Icon(PsIcons.stopFill, size: 16),
                     label: Text(context.l10n.pipelineStop),
                   )
                 : FilledButton.icon(
                     onPressed: _start,
-                    icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                    icon: const Icon(PsIcons.play, size: 16),
                     label: Text(context.l10n.pipelineStart),
                   ),
           ),

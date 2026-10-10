@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -65,8 +66,8 @@ class KeyBar extends StatelessWidget {
                         ? context.l10n.keyBarHideKeyboard
                         : context.l10n.keyBarShowKeyboard,
                     icon: keyboardVisible
-                        ? Icons.keyboard_hide_outlined
-                        : Icons.keyboard_outlined,
+                        ? PsIcons.keyboard
+                        : PsIcons.keyboard,
                     onTap: onToggleKeyboard,
                   ),
                   const _Gap(),
@@ -97,22 +98,22 @@ class KeyBar extends StatelessWidget {
                   const _Gap(),
                   _Cap(
                     tooltip: context.l10n.keyLeft,
-                    icon: Icons.keyboard_arrow_left,
+                    icon: PsIcons.caretLeft,
                     onTap: () => onKey(RemoteKey.arrowLeft),
                   ),
                   _Cap(
                     tooltip: context.l10n.keyUp,
-                    icon: Icons.keyboard_arrow_up,
+                    icon: PsIcons.caretUp,
                     onTap: () => onKey(RemoteKey.arrowUp),
                   ),
                   _Cap(
                     tooltip: context.l10n.keyDown,
-                    icon: Icons.keyboard_arrow_down,
+                    icon: PsIcons.caretDown,
                     onTap: () => onKey(RemoteKey.arrowDown),
                   ),
                   _Cap(
                     tooltip: context.l10n.keyRight,
-                    icon: Icons.keyboard_arrow_right,
+                    icon: PsIcons.caretRight,
                     onTap: () => onKey(RemoteKey.arrowRight),
                   ),
                   const _Gap(),

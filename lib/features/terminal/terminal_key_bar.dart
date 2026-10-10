@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
@@ -127,7 +128,7 @@ class TerminalKeyBar extends StatelessWidget {
                 ),
                 children: <Widget>[
                   _Cap(
-                    icon: Icons.text_snippet_outlined,
+                    icon: PsIcons.notepad,
                     tooltip: l.snippetsTitle,
                     onTap: onSnippets,
                   ),
@@ -149,22 +150,22 @@ class TerminalKeyBar extends StatelessWidget {
                   ),
                   const _Gap(),
                   _Cap(
-                    icon: Icons.keyboard_arrow_left,
+                    icon: PsIcons.caretLeft,
                     tooltip: l.keyLeft,
                     onTap: () => _key(TerminalKey.arrowLeft),
                   ),
                   _Cap(
-                    icon: Icons.keyboard_arrow_up,
+                    icon: PsIcons.caretUp,
                     tooltip: l.keyUp,
                     onTap: () => _key(TerminalKey.arrowUp),
                   ),
                   _Cap(
-                    icon: Icons.keyboard_arrow_down,
+                    icon: PsIcons.caretDown,
                     tooltip: l.keyDown,
                     onTap: () => _key(TerminalKey.arrowDown),
                   ),
                   _Cap(
-                    icon: Icons.keyboard_arrow_right,
+                    icon: PsIcons.caretRight,
                     tooltip: l.keyRight,
                     onTap: () => _key(TerminalKey.arrowRight),
                   ),

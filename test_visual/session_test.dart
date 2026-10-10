@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/core/theme/theme.dart';
@@ -211,20 +212,20 @@ void main() {
                         actions: <Widget>[
                           IconButton(
                             onPressed: () {},
-                            icon: const Icon(Icons.mouse_outlined),
+                            icon: const Icon(PsIcons.mouse),
                           ),
                           IconButton(
                             onPressed: () {},
-                            icon: const Icon(Icons.zoom_in_map_outlined),
+                            icon: const Icon(PsIcons.arrowsIn),
                           ),
                           IconButton(
                             onPressed: () {},
                             isSelected: true,
-                            icon: const Icon(Icons.keyboard_command_key),
+                            icon: const Icon(PsIcons.command),
                           ),
                           IconButton(
                             onPressed: () {},
-                            icon: const Icon(Icons.more_vert),
+                            icon: const Icon(PsIcons.dotsThreeVertical),
                           ),
                         ],
                       ),

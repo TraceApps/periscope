@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -362,7 +363,7 @@ class SettingsChoice<T> extends StatelessWidget {
                 style: Theme.of(context).textTheme.labelLarge
                     ?.copyWith(color: c.accent),
               ),
-              Icon(Icons.unfold_more_rounded, size: 18, color: c.accent),
+              Icon(PsIcons.caretUpDown, size: 18, color: c.accent),
             ],
           ),
         ),
@@ -465,7 +466,7 @@ class SettingsLink extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: c.textFaint),
             ),
-          Icon(Icons.chevron_right_rounded, color: c.textFaint),
+          Icon(PsIcons.caretRight, color: c.textFaint),
         ],
       ),
     );

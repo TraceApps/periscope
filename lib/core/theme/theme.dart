@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+import 'package:periscope/core/theme/ps_icons.g.dart';
 
 import 'tokens.dart';
 
@@ -115,6 +116,14 @@ ThemeData buildTheme(
         TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
       },
+    ),
+    // Flutter's own back, close and menu buttons draw the same icons as
+    // everything else (Phosphor).
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) => const Icon(PsIcons.arrowLeft),
+      closeButtonIconBuilder: (_) => const Icon(PsIcons.x),
+      drawerButtonIconBuilder: (_) => const Icon(PsIcons.list),
+      endDrawerButtonIconBuilder: (_) => const Icon(PsIcons.list),
     ),
     dividerTheme: DividerThemeData(color: ps.border, thickness: 1, space: 1),
     iconTheme: IconThemeData(color: ps.textSecondary, size: 20),

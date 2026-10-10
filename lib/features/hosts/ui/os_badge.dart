@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -83,11 +84,11 @@ class OsBadge extends StatelessWidget {
     final known = _logos[os.id];
     if (os.id == 'ddwrt') {
       // No DD-WRT logo to use; a router says what it is.
-      logo = Icon(Icons.router, size: inner, color: const Color(0xFF1A1A1A));
+      logo = Icon(PsIcons.wifiHighFill, size: inner, color: const Color(0xFF1A1A1A));
     } else if (os.id == 'windows') {
       // Simple Icons carries no Microsoft logos; Material's window is close
       // enough to say Windows without using theirs.
-      logo = Icon(Icons.window, size: inner, color: const Color(0xFF0078D4));
+      logo = Icon(PsIcons.appWindow, size: inner, color: const Color(0xFF0078D4));
     } else if (known != null) {
       logo = SvgPicture.asset(
         'assets/os/${known.$1}.svg',
@@ -108,7 +109,7 @@ class OsBadge extends StatelessWidget {
                 BlendMode.srcIn,
               ),
             )
-          : Icon(Icons.computer_outlined, size: inner, color: Colors.black87);
+          : Icon(PsIcons.monitor, size: inner, color: Colors.black87);
     }
     return Tooltip(
       message: os.name,

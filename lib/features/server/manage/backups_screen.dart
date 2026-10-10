@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -251,7 +252,7 @@ class _BackupsScreenState extends State<BackupsScreen>
         SettingsGroup(
           children: <Widget>[
             SettingsRow(
-              icon: Icons.restore_rounded,
+              icon: PsIcons.clockCounterClockwise,
               title: _phase!,
               below: const LinearProgressIndicator(),
             ),
@@ -266,7 +267,7 @@ class _BackupsScreenState extends State<BackupsScreen>
             : null,
         children: <Widget>[
           SettingsRow(
-            icon: Icons.schedule_rounded,
+            icon: PsIcons.clock,
             title: l.bkSchedule,
             below: SegmentedButton<String>(
               segments: <ButtonSegment<String>>[
@@ -286,13 +287,13 @@ class _BackupsScreenState extends State<BackupsScreen>
           ),
           if (schedule != 'off') ...<Widget>[
             SettingsLink(
-              icon: Icons.access_time_rounded,
+              icon: PsIcons.clock,
               title: l.bkTime,
               value: l.bkTimeValue('${d['time']}', _localTime('${d['time']}')),
               onTap: locked ? () {} : () => unawaited(_pickTime()),
             ),
             SettingsLink(
-              icon: Icons.auto_delete_outlined,
+              icon: PsIcons.trash,
               title: l.bkKeep,
               value: l.bkKeepValue('${d['retention']}'),
               onTap: locked ? () {} : () => unawaited(_pickKeep()),
@@ -304,7 +305,7 @@ class _BackupsScreenState extends State<BackupsScreen>
         SettingsGroup(
           children: <Widget>[
             SettingsRow(
-              icon: Icons.error_outline_rounded,
+              icon: PsIcons.warningCircle,
               iconColor: Theme.of(context).colorScheme.error,
               title: l.bkFailed('${d['last_error']}'),
             ),
@@ -313,13 +314,13 @@ class _BackupsScreenState extends State<BackupsScreen>
       SettingsGroup(
         children: <Widget>[
           SettingsLink(
-            icon: Icons.backup_outlined,
+            icon: PsIcons.cloudArrowUp,
             title: l.bkNow,
             subtitle: l.bkNowBody,
             onTap: busy ? () {} : () => unawaited(_now()),
           ),
           SettingsLink(
-            icon: Icons.upload_file_outlined,
+            icon: PsIcons.fileArrowUp,
             title: l.bkFromFile,
             subtitle: l.bkFromFileBody,
             onTap: busy ? () {} : () => unawaited(_fromFile()),
@@ -330,11 +331,11 @@ class _BackupsScreenState extends State<BackupsScreen>
         title: l.bkKept,
         children: <Widget>[
           if (_backups.isEmpty)
-            SettingsRow(icon: Icons.inventory_2_outlined, title: l.bkNone)
+            SettingsRow(icon: PsIcons.archive, title: l.bkNone)
           else
             for (final b in _backups)
               SettingsRow(
-                icon: Icons.inventory_2_outlined,
+                icon: PsIcons.archive,
                 title: whenText(context, (b['at'] as num?)?.toInt()),
                 subtitle: l.bkRowInfo(
                   _ago(context, (b['at'] as num?)?.toInt() ?? 0),

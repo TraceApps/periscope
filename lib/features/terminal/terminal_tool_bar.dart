@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 import 'package:xterm/xterm.dart' hide TerminalTheme;
 
@@ -112,7 +113,7 @@ class TerminalToolBar extends StatelessWidget {
                 children: <Widget>[
                   Text(terminalThemeName(theme), style: textStyle),
                   Icon(
-                    Icons.arrow_drop_down_rounded,
+                    PsIcons.caretDown,
                     size: 20,
                     color: c.textSecondary,
                   ),
@@ -123,7 +124,7 @@ class TerminalToolBar extends StatelessWidget {
           IconButton(
             tooltip: l.terminalCopySelection,
             iconSize: 18,
-            icon: const Icon(Icons.content_copy_rounded),
+            icon: const Icon(PsIcons.copy),
             onPressed: onCopy,
           ),
           text(l.terminalPaste, l.terminalPaste, onPaste),

@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/tokens.dart';
@@ -127,28 +128,28 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
           children: <Widget>[
             if (methods.contains('pair'))
               choice(
-                Icons.link_rounded,
+                PsIcons.link,
                 l.agentAuthPair,
                 l.agentAuthPairBody,
                 widget.onPair,
               ),
             if (methods.contains('once'))
               choice(
-                Icons.touch_app_outlined,
+                PsIcons.handTap,
                 l.agentAuthOnce,
                 l.agentAuthOnceBody,
                 widget.onOnce,
               ),
             if (methods.contains('password'))
               choice(
-                Icons.password_rounded,
+                PsIcons.password,
                 l.agentAuthPassword,
                 l.agentAuthPasswordBody,
                 () => setState(() => _entry = _Entry.password),
               ),
             if (methods.contains('code'))
               choice(
-                Icons.pin_outlined,
+                PsIcons.numpad,
                 l.agentAuthCode,
                 l.agentAuthCodeBody,
                 () => setState(() => _entry = _Entry.code),
@@ -205,8 +206,8 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
                       tooltip: _reveal ? l.passwordHide : l.passwordShow,
                       icon: Icon(
                         _reveal
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
+                            ? PsIcons.eyeSlash
+                            : PsIcons.eye,
                         size: 18,
                       ),
                       onPressed: () => setState(() => _reveal = !_reveal),

@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import '../server/connected_now.dart';
 
 import 'package:flutter/material.dart';
@@ -160,9 +161,9 @@ class _TabStrip extends StatelessWidget {
   final SessionManager manager;
 
   static IconData _icon(SessionKind kind) => switch (kind) {
-    SessionKind.desktop => Icons.desktop_windows_outlined,
-    SessionKind.terminal => Icons.terminal_rounded,
-    SessionKind.files => Icons.folder_outlined,
+    SessionKind.desktop => PsIcons.monitor,
+    SessionKind.terminal => PsIcons.terminalWindow,
+    SessionKind.files => PsIcons.folder,
   };
 
   @override
@@ -194,7 +195,7 @@ class _TabStrip extends StatelessWidget {
                           tooltip: context.l10n.navHosts,
                           visualDensity: VisualDensity.compact,
                           icon: const Icon(
-                            Icons.desktop_windows_outlined,
+                            PsIcons.monitor,
                             size: 20,
                           ),
                           onPressed: onHome,
@@ -271,7 +272,7 @@ class _Tab extends StatelessWidget {
                     tooltip: context.l10n.commonClose,
                     visualDensity: VisualDensity.compact,
                     iconSize: 14,
-                    icon: Icon(Icons.close_rounded, color: fg),
+                    icon: Icon(PsIcons.x, color: fg),
                     onPressed: onClose,
                   ),
                 ],
@@ -299,7 +300,7 @@ class _Empty extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(Icons.layers_outlined, size: 40, color: c.textFaint),
+            Icon(PsIcons.stack, size: 40, color: c.textFaint),
             const SizedBox(height: Tk.s3),
             Text(context.l10n.sessionsEmptyTitle, style: t.titleMedium),
             const SizedBox(height: Tk.s2),

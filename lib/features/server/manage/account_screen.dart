@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -244,13 +245,13 @@ class _AccountScreenState extends State<AccountScreen>
       SettingsGroup(
         children: <Widget>[
           SettingsLink(
-            icon: Icons.badge_outlined,
+            icon: PsIcons.identificationBadge,
             title: l.accountName,
             value: a.me['name'] as String? ?? '',
             onTap: () => unawaited(_rename()),
           ),
           SettingsLink(
-            icon: Icons.alternate_email_rounded,
+            icon: PsIcons.at,
             title: l.accountEmail,
             value: email ?? l.manageNotSet,
             onTap: () => unawaited(_email()),
@@ -262,14 +263,14 @@ class _AccountScreenState extends State<AccountScreen>
         children: <Widget>[
           if (hasPassword)
             SettingsLink(
-              icon: Icons.key_rounded,
+              icon: PsIcons.key,
               title: l.accountPasswordChange,
               subtitle: l.accountPasswordBody,
               onTap: () => unawaited(_password()),
             )
           else
             SettingsRow(
-              icon: Icons.key_off_outlined,
+              icon: PsIcons.prohibit,
               title: l.accountPassword,
               subtitle: l.accountPasswordNone,
             ),
@@ -279,7 +280,7 @@ class _AccountScreenState extends State<AccountScreen>
         title: l.accountTwoStep,
         children: <Widget>[
           SettingsRow(
-            icon: Icons.verified_user_outlined,
+            icon: PsIcons.shieldCheck,
             title: l.accountTwoStep,
             subtitle: twoStep ? l.accountTwoStepOn(left) : l.accountTwoStepOff,
             trailing: twoStep
@@ -291,12 +292,12 @@ class _AccountScreenState extends State<AccountScreen>
           ),
           if (twoStep) ...<Widget>[
             SettingsLink(
-              icon: Icons.password_rounded,
+              icon: PsIcons.password,
               title: l.accountRecoveryNew,
               onTap: hasPassword ? () => unawaited(_newCodes()) : () {},
             ),
             SettingsLink(
-              icon: Icons.block_rounded,
+              icon: PsIcons.prohibit,
               title: l.manageTurnOff,
               onTap: hasPassword ? () => unawaited(_twoStepOff()) : () {},
             ),
@@ -309,7 +310,7 @@ class _AccountScreenState extends State<AccountScreen>
           children: <Widget>[
             for (final link in links)
               SettingsRow(
-                icon: Icons.login_rounded,
+                icon: PsIcons.signIn,
                 leading: providerLogo(link['logo']),
                 title: link['name'] as String,
                 subtitle: link['email'] as String?,
@@ -320,7 +321,7 @@ class _AccountScreenState extends State<AccountScreen>
               ),
             for (final p in available)
               SettingsLink(
-                icon: Icons.add_rounded,
+                icon: PsIcons.plus,
                 leading: providerLogo(p['logo']),
                 title: l.accountSignInAdd(p['name'] as String),
                 onTap: () => unawaited(_addSignIn(p)),

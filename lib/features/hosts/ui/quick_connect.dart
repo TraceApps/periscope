@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -271,7 +272,7 @@ class _QuickConnectState extends State<_QuickConnect> {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  Icon(Icons.near_me_rounded, color: c.accent),
+                  Icon(PsIcons.navigationArrow, color: c.accent),
                   const SizedBox(width: Tk.s2),
                   Text(l.quickTitle, style: t.titleLarge),
                 ],
@@ -288,7 +289,7 @@ class _QuickConnectState extends State<_QuickConnect> {
                 decoration: InputDecoration(
                   labelText: l.editorAddress,
                   hintText: l.quickAddressHint,
-                  prefixIcon: const Icon(Icons.dns_outlined, size: 20),
+                  prefixIcon: const Icon(PsIcons.hardDrives, size: 20),
                 ),
                 validator: (v) =>
                     _target == null ? l.quickAddressInvalid : null,
@@ -325,7 +326,7 @@ class _QuickConnectState extends State<_QuickConnect> {
                   decoration: InputDecoration(
                     labelText: l.editorUsername,
                     prefixIcon: const Icon(
-                      Icons.person_outline_rounded,
+                      PsIcons.user,
                       size: 20,
                     ),
                   ),
@@ -356,7 +357,7 @@ class _QuickConnectState extends State<_QuickConnect> {
                   decoration: InputDecoration(
                     labelText: l.editorName,
                     hintText: _target?.address,
-                    prefixIcon: const Icon(Icons.label_outline, size: 20),
+                    prefixIcon: const Icon(PsIcons.tag, size: 20),
                   ),
                 ),
                 const SizedBox(height: Tk.s3),
@@ -364,7 +365,7 @@ class _QuickConnectState extends State<_QuickConnect> {
               const SizedBox(height: Tk.s3),
               FilledButton.icon(
                 onPressed: _connect,
-                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                icon: const Icon(PsIcons.arrowRight, size: 18),
                 label: Text(l.commonConnect),
               ),
             ],

@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/widgets/adaptive.dart';
@@ -85,7 +86,7 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
                   ),
                   trailing: IconButton(
                     tooltip: context.l10n.trustedForget,
-                    icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                    icon: const Icon(PsIcons.trash, size: 20),
                     onPressed: () => _forget(store, e.key),
                   ),
                 ),
@@ -103,13 +104,13 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
               children: <Widget>[
                 _group(
                   context.l10n.trustedSshKeys,
-                  Icons.terminal_rounded,
+                  PsIcons.terminalWindow,
                   _ssh,
                   hex: false,
                 ),
                 _group(
                   context.l10n.trustedRdpCerts,
-                  Icons.desktop_windows_outlined,
+                  PsIcons.monitor,
                   _rdp,
                   hex: true,
                 ),

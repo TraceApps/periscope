@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -49,7 +50,7 @@ class TerminalSearchBar extends StatelessWidget {
                 : l.terminalFindCount(current! + 1, total);
             return Row(
               children: <Widget>[
-                Icon(Icons.search_rounded, size: 19, color: c.textFaint),
+                Icon(PsIcons.magnifyingGlass, size: 19, color: c.textFaint),
                 const SizedBox(width: Tk.s2),
                 Expanded(
                   child: CallbackShortcuts(
@@ -104,23 +105,23 @@ class TerminalSearchBar extends StatelessWidget {
                 IconButton(
                   tooltip: l.terminalFindMatchCase,
                   isSelected: search.matchCase,
-                  icon: const Icon(Icons.abc),
+                  icon: const Icon(PsIcons.textAa),
                   onPressed: () =>
                       search.search(field.text, matchCase: !search.matchCase),
                 ),
                 IconButton(
                   tooltip: l.terminalFindOlder,
-                  icon: const Icon(Icons.arrow_upward_rounded, size: 20),
+                  icon: const Icon(PsIcons.arrowUp, size: 20),
                   onPressed: total == 0 ? null : search.older,
                 ),
                 IconButton(
                   tooltip: l.terminalFindNewer,
-                  icon: const Icon(Icons.arrow_downward_rounded, size: 20),
+                  icon: const Icon(PsIcons.arrowDown, size: 20),
                   onPressed: total == 0 ? null : search.newer,
                 ),
                 IconButton(
                   tooltip: l.terminalFindClose,
-                  icon: const Icon(Icons.close_rounded, size: 20),
+                  icon: const Icon(PsIcons.x, size: 20),
                   onPressed: onClose,
                 ),
               ],

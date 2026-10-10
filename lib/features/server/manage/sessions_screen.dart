@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -92,12 +93,12 @@ class _SessionsScreenState extends State<SessionsScreen>
                   children: <Widget>[
                     if (list.isEmpty)
                       SettingsRow(
-                        icon: Icons.layers_outlined,
+                        icon: PsIcons.stack,
                         title: l.sessionsNone,
                       ),
                     for (final s in list)
                       SettingsRow(
-                        icon: Icons.desktop_windows_rounded,
+                        icon: PsIcons.monitor,
                         title: '${s['viewer']}',
                         subtitle:
                             '${l.sessionsOn('${s['device']}')} · ${_length((s['since'] as num).toInt())}',

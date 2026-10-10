@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -219,13 +220,13 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
       SettingsGroup(
         children: <Widget>[
           SettingsLink(
-            icon: Icons.dns_outlined,
+            icon: PsIcons.hardDrives,
             title: l.adminServerName,
             value: (s['name'] as String?) ?? 'Periscope',
             onTap: () => unawaited(_rename()),
           ),
           SettingsRow(
-            icon: Icons.shield_outlined,
+            icon: PsIcons.shield,
             title: l.adminPolicy,
             subtitle: l.adminPolicyBody,
             below: SegmentedButton<String>(
@@ -245,7 +246,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
             ),
           ),
           SettingsSwitch(
-            icon: Icons.terminal_rounded,
+            icon: PsIcons.terminalWindow,
             title: l.adminWebTerminal,
             subtitle: s['web_terminal_locked'] == true
                 ? '${l.adminWebTerminalBody} ${l.adminWebTerminalLocked}'
@@ -256,7 +257,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
                 : (v) => unawaited(_put({'web_terminal': v})),
           ),
           SettingsSwitch(
-            icon: Icons.photo_outlined,
+            icon: PsIcons.image,
             title: l.adminPictures,
             subtitle: l.adminPicturesBody,
             value: s['computer_pictures'] != false,
@@ -269,7 +270,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
         footer: email['locked'] == true ? l.adminEmailLocked : l.adminEmailBody,
         children: <Widget>[
           SettingsLink(
-            icon: Icons.mail_outline_rounded,
+            icon: PsIcons.envelopeSimple,
             title: l.adminEmail,
             subtitle: email['enabled'] == true
                 ? l.adminEmailOn('${email['from']}')
@@ -285,7 +286,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
             : l.adminAlertsBody,
         children: <Widget>[
           SettingsLink(
-            icon: Icons.notifications_active_outlined,
+            icon: PsIcons.bellRinging,
             title: l.adminAlertsWebhook,
             value: a.alerts['webhook_set'] == true
                 ? '${a.alerts['webhook_hint']}'
@@ -295,7 +296,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
                 : () => unawaited(_alertWebhook()),
           ),
           SettingsRow(
-            icon: Icons.tune_rounded,
+            icon: PsIcons.slidersHorizontal,
             title: l.adminAlertsFormat,
             below: Wrap(
               spacing: Tk.s2,
@@ -320,7 +321,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
           ),
           if (const <String>['ntfy', 'apprise'].contains(a.alerts['format']))
             SettingsLink(
-              icon: Icons.tag_rounded,
+              icon: PsIcons.hash,
               title: a.alerts['format'] == 'ntfy'
                   ? l.adminAlertsTopic
                   : l.adminAlertsTag,
@@ -331,7 +332,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
             ),
           if (const <String>['ntfy', 'gotify'].contains(a.alerts['format']))
             SettingsLink(
-              icon: Icons.key_rounded,
+              icon: PsIcons.key,
               title: a.alerts['format'] == 'gotify'
                   ? l.adminAlertsAppToken
                   : l.adminAlertsAccessToken,
@@ -343,7 +344,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
                   : () => unawaited(_alertToken()),
             ),
           SettingsRow(
-            icon: Icons.mail_outline_rounded,
+            icon: PsIcons.envelopeSimple,
             title: l.adminAlertsEmail,
             subtitle: a.alerts['email_possible'] == true
                 ? null
@@ -358,7 +359,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
             ),
           ),
           SettingsLink(
-            icon: Icons.timer_outlined,
+            icon: PsIcons.timer,
             title: l.adminAlertsGrace,
             value: '${a.alerts['grace_minutes']}',
             onTap: a.alerts['locked'] == true
@@ -366,7 +367,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
                 : () => unawaited(_alertGrace()),
           ),
           SettingsLink(
-            icon: Icons.send_rounded,
+            icon: PsIcons.paperPlaneRight,
             title: l.adminAlertsTest,
             onTap: () => unawaited(_alertTest()),
           ),
@@ -377,10 +378,10 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
         footer: l.adminSsoBody(a.sso['redirect_url'] as String? ?? ''),
         children: <Widget>[
           if (providers.isEmpty)
-            SettingsRow(icon: Icons.login_rounded, title: l.adminSsoNone),
+            SettingsRow(icon: PsIcons.signIn, title: l.adminSsoNone),
           for (final p in providers)
             SettingsRow(
-              icon: Icons.login_rounded,
+              icon: PsIcons.signIn,
               leading: providerLogo(p['logo']),
               title: '${p['name']}',
               subtitle: p['locked'] == true
@@ -393,18 +394,18 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
                   ? null
                   : IconButton(
                       tooltip: l.manageRemove,
-                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                      icon: const Icon(PsIcons.trash, size: 20),
                       onPressed: () => unawaited(_removeProvider(p)),
                     ),
             ),
           SettingsLink(
-            icon: Icons.add_rounded,
+            icon: PsIcons.plus,
             title: l.adminSsoAdd,
             onTap: () => unawaited(_editProvider()),
           ),
           if (providers.isNotEmpty)
             SettingsRow(
-              icon: Icons.password_rounded,
+              icon: PsIcons.password,
               title: l.adminPasswordLogin,
               subtitle: loginLocked
                   ? l.adminPasswordLoginLocked
@@ -422,17 +423,17 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
         title: l.adminAbout,
         children: <Widget>[
           SettingsRow(
-            icon: Icons.tag_rounded,
+            icon: PsIcons.hash,
             title: l.adminAboutVersion,
             subtitle: '${s['version']}',
           ),
           SettingsRow(
-            icon: Icons.link_rounded,
+            icon: PsIcons.link,
             title: l.adminAboutAddress,
             subtitle: '${s['address']}',
           ),
           SettingsRow(
-            icon: Icons.swap_horiz_rounded,
+            icon: PsIcons.arrowsLeftRight,
             title: l.adminAboutRelay,
             subtitle: relay == null
                 ? l.adminAboutRelayOff
@@ -444,18 +445,18 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
                   ),
           ),
           SettingsRow(
-            icon: Icons.people_outline_rounded,
+            icon: PsIcons.users,
             title: l.adminAboutPeople,
             subtitle: '${s['people']}',
           ),
           SettingsRow(
-            icon: Icons.desktop_windows_outlined,
+            icon: PsIcons.monitor,
             title: l.adminAboutComputers,
             subtitle: '${s['devices']}',
           ),
           if (s['data'] case final Map data)
             SettingsRow(
-              icon: Icons.storage_outlined,
+              icon: PsIcons.database,
               title: l.adminAboutData,
               subtitle: l.adminAboutDataValue(
                 '${data['folder']}',
@@ -464,7 +465,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
             ),
           if (s['agents_folder'] is String)
             SettingsRow(
-              icon: Icons.folder_outlined,
+              icon: PsIcons.folder,
               title: l.adminAboutBuilds,
               subtitle: '${s['agents_folder']}',
             ),
@@ -474,7 +475,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
         title: l.adminDiagnostics,
         children: <Widget>[
           SettingsLink(
-            icon: Icons.receipt_long_outlined,
+            icon: PsIcons.receipt,
             title: l.adminServerLog,
             subtitle: l.adminServerLogBody,
             onTap: () => unawaited(

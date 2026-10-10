@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../core/theme/tokens.dart';
@@ -120,7 +121,7 @@ class NavSidebar extends StatelessWidget {
                             ),
                             IconButton(
                               tooltip: l.navCollapse,
-                              icon: const Icon(Icons.menu_open_rounded),
+                              icon: const Icon(PsIcons.list),
                               onPressed: onToggle,
                             ),
                           ],
@@ -129,7 +130,7 @@ class NavSidebar extends StatelessWidget {
                     : Center(
                         child: IconButton(
                           tooltip: l.navExpand,
-                          icon: const Icon(Icons.menu_rounded),
+                          icon: const Icon(PsIcons.list),
                           onPressed: onToggle,
                         ),
                       ),
@@ -164,7 +165,7 @@ class NavSidebar extends StatelessWidget {
                       for (final h in favorites)
                         _NavTile(
                           icon: Icon(
-                            Icons.star_rounded,
+                            PsIcons.starFill,
                             size: 18,
                             color: c.accent,
                           ),
@@ -180,7 +181,7 @@ class NavSidebar extends StatelessWidget {
                       for (final h in recent)
                         _NavTile(
                           icon: Icon(
-                            Icons.history_rounded,
+                            PsIcons.clockCounterClockwise,
                             size: 18,
                             color: c.textSecondary,
                           ),
@@ -213,9 +214,9 @@ class NavSidebar extends StatelessWidget {
   );
 
   static IconData _kindIcon(SessionKind kind) => switch (kind) {
-    SessionKind.desktop => Icons.desktop_windows_outlined,
-    SessionKind.terminal => Icons.terminal_rounded,
-    SessionKind.files => Icons.folder_outlined,
+    SessionKind.desktop => PsIcons.monitor,
+    SessionKind.terminal => PsIcons.terminalWindow,
+    SessionKind.files => PsIcons.folder,
   };
 }
 

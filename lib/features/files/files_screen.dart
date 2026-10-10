@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -744,18 +745,18 @@ class _FilesScreenState extends State<FilesScreen> {
               actions: <Widget>[
                 IconButton(
                   tooltip: context.l10n.filesUpload,
-                  icon: const Icon(Icons.upload_outlined),
+                  icon: const Icon(PsIcons.uploadSimple),
                   onPressed: ready ? _upload : null,
                 ),
                 if (!_twoPane) ...<Widget>[
                   IconButton(
                     tooltip: context.l10n.filesNewFolder,
-                    icon: const Icon(Icons.create_new_folder_outlined),
+                    icon: const Icon(PsIcons.folderPlus),
                     onPressed: ready ? () => _newFolder(_Side.remote) : null,
                   ),
                   IconButton(
                     tooltip: context.l10n.filesRefresh,
-                    icon: const Icon(Icons.refresh_rounded),
+                    icon: const Icon(PsIcons.arrowClockwise),
                     onPressed: ready ? () => _open(_path) : null,
                   ),
                 ],
@@ -841,7 +842,7 @@ class _FilesScreenState extends State<FilesScreen> {
   Widget _remotePane(bool atRoot) => _Pane(
     side: _Side.remote,
     title: widget.host.label,
-    icon: Icons.dns_outlined,
+    icon: PsIcons.hardDrives,
     path: _path,
     entries: _entries,
     loading: _loading,
@@ -862,12 +863,12 @@ class _FilesScreenState extends State<FilesScreen> {
     headerActions: <Widget>[
       IconButton(
         tooltip: context.l10n.filesNewFolder,
-        icon: const Icon(Icons.create_new_folder_outlined, size: 20),
+        icon: const Icon(PsIcons.folderPlus, size: 20),
         onPressed: _browser == null ? null : () => _newFolder(_Side.remote),
       ),
       IconButton(
         tooltip: context.l10n.filesRefresh,
-        icon: const Icon(Icons.refresh_rounded, size: 20),
+        icon: const Icon(PsIcons.arrowClockwise, size: 20),
         onPressed: _browser == null ? null : () => _open(_path),
       ),
     ],
@@ -876,7 +877,7 @@ class _FilesScreenState extends State<FilesScreen> {
   Widget _localPane(bool atRoot) => _Pane(
     side: _Side.local,
     title: _localName,
-    icon: _phone ? Icons.smartphone_outlined : Icons.laptop_outlined,
+    icon: _phone ? PsIcons.deviceMobile : PsIcons.laptop,
     path: _localPath,
     entries: _localEntries,
     loading: _localLoading,
@@ -903,17 +904,17 @@ class _FilesScreenState extends State<FilesScreen> {
       if (_phone)
         IconButton(
           tooltip: context.l10n.sharedAdd,
-          icon: const Icon(Icons.add_rounded, size: 20),
+          icon: const Icon(PsIcons.plus, size: 20),
           onPressed: _local == null ? null : _addLocal,
         ),
       IconButton(
         tooltip: context.l10n.filesNewFolder,
-        icon: const Icon(Icons.create_new_folder_outlined, size: 20),
+        icon: const Icon(PsIcons.folderPlus, size: 20),
         onPressed: _local == null ? null : () => _newFolder(_Side.local),
       ),
       IconButton(
         tooltip: context.l10n.filesRefresh,
-        icon: const Icon(Icons.refresh_rounded, size: 20),
+        icon: const Icon(PsIcons.arrowClockwise, size: 20),
         onPressed: _local == null ? null : () => _openLocal(_localPath),
       ),
     ],
@@ -1044,7 +1045,7 @@ class _Pane extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Icon(Icons.folder_off_outlined, size: 36, color: c.textFaint),
+              Icon(PsIcons.folderDashed, size: 36, color: c.textFaint),
               const SizedBox(height: Tk.s3),
               Text(
                 error,
@@ -1054,7 +1055,7 @@ class _Pane extends StatelessWidget {
               const SizedBox(height: Tk.s3),
               OutlinedButton.icon(
                 onPressed: onRefresh,
-                icon: const Icon(Icons.replay_rounded, size: 18),
+                icon: const Icon(PsIcons.arrowCounterClockwise, size: 18),
                 label: Text(context.l10n.commonTryAgain),
               ),
             ],
@@ -1076,7 +1077,7 @@ class _Pane extends StatelessWidget {
           if (!atRoot && i == 0) {
             return ListTile(
               leading: Icon(
-                Icons.drive_folder_upload_outlined,
+                PsIcons.uploadSimple,
                 color: c.textSecondary,
               ),
               title: Text(context.l10n.filesUp),
@@ -1103,8 +1104,8 @@ class _Pane extends StatelessWidget {
             leading: Icon(
               e.isDirectory
                   ? (e.isLink
-                        ? Icons.folder_special_outlined
-                        : Icons.folder_outlined)
+                        ? PsIcons.folderStar
+                        : PsIcons.folder)
                   : _iconFor(e.name),
               color: e.isDirectory ? c.accent : c.textSecondary,
             ),
@@ -1149,7 +1150,7 @@ class _Pane extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Icon(
-                    e.isDirectory ? Icons.folder_outlined : _iconFor(e.name),
+                    e.isDirectory ? PsIcons.folder : _iconFor(e.name),
                     size: 18,
                     color: c.accent,
                   ),
@@ -1207,15 +1208,15 @@ class _Pane extends StatelessWidget {
       'jpeg' ||
       'gif' ||
       'webp' ||
-      'svg' => Icons.image_outlined,
-      'mp4' || 'mkv' || 'mov' || 'webm' => Icons.movie_outlined,
-      'mp3' || 'flac' || 'ogg' || 'wav' || 'm4a' => Icons.audiotrack_outlined,
+      'svg' => PsIcons.image,
+      'mp4' || 'mkv' || 'mov' || 'webm' => PsIcons.filmStrip,
+      'mp3' || 'flac' || 'ogg' || 'wav' || 'm4a' => PsIcons.musicNote,
       'zip' ||
       'gz' ||
       'xz' ||
       'zst' ||
       'tar' ||
-      '7z' => Icons.inventory_2_outlined,
+      '7z' => PsIcons.archive,
       'sh' ||
       'py' ||
       'rs' ||
@@ -1223,9 +1224,9 @@ class _Pane extends StatelessWidget {
       'js' ||
       'ts' ||
       'c' ||
-      'go' => Icons.code,
-      'pdf' => Icons.picture_as_pdf_outlined,
-      _ => Icons.insert_drive_file_outlined,
+      'go' => PsIcons.code,
+      'pdf' => PsIcons.filePdf,
+      _ => PsIcons.file,
     };
   }
 }
@@ -1322,12 +1323,12 @@ class _TransferPanel extends StatelessWidget {
                     children: <Widget>[
                       Icon(
                         x.error != null
-                            ? Icons.error_outline_rounded
+                            ? PsIcons.warningCircle
                             : x.finished
-                            ? Icons.check_circle_outline_rounded
+                            ? PsIcons.checkCircle
                             : (x.upload
-                                  ? Icons.upload_rounded
-                                  : Icons.download_rounded),
+                                  ? PsIcons.uploadSimple
+                                  : PsIcons.downloadSimple),
                         size: 18,
                         color: x.error != null
                             ? c.danger

@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/shell_menu.dart';
@@ -86,7 +87,7 @@ class FilesHome extends StatelessWidget {
                   _MachineTile(
                     host: s.host,
                     subtitle: '${s.host.username ?? ''}@${s.host.endpoint}',
-                    trailing: const Icon(Icons.arrow_forward_rounded),
+                    trailing: const Icon(PsIcons.arrowRight),
                     // open() brings the existing tab forward, and the view with it.
                     onTap: () => scope.sessions.open(s.host, SessionKind.files),
                   ),
@@ -161,7 +162,7 @@ class _MachineTile extends StatelessWidget {
           : CircleAvatar(
               radius: 18,
               backgroundColor: c.surface,
-              child: Icon(Icons.folder_outlined, color: c.accent, size: 20),
+              child: Icon(PsIcons.folder, color: c.accent, size: 20),
             ),
       title: Text(host.label, overflow: TextOverflow.ellipsis),
       subtitle: Text(
@@ -169,7 +170,7 @@ class _MachineTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: monoStyle(context, size: 12, color: c.textSecondary),
       ),
-      trailing: trailing ?? const Icon(Icons.chevron_right_rounded),
+      trailing: trailing ?? const Icon(PsIcons.caretRight),
       onTap: onTap,
     );
   }
@@ -189,7 +190,7 @@ class _Empty extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(Icons.folder_open_outlined, size: 48, color: c.textFaint),
+            Icon(PsIcons.folderOpen, size: 48, color: c.textFaint),
             const SizedBox(height: Tk.s3),
             Text(l.filesHomeEmptyTitle, style: t.titleMedium),
             const SizedBox(height: Tk.s2),

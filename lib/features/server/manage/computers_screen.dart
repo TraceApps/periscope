@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -263,7 +264,7 @@ class _ComputersScreenState extends State<ComputersScreen>
           leading: _selecting
               ? IconButton(
                   tooltip: l.computersClearSelection,
-                  icon: const Icon(Icons.close_rounded),
+                  icon: const Icon(PsIcons.x),
                   onPressed: () => setState(_picked.clear),
                 )
               : null,
@@ -276,12 +277,12 @@ class _ComputersScreenState extends State<ComputersScreen>
             if (_selecting) ...<Widget>[
               IconButton(
                 tooltip: l.bulkWake,
-                icon: const Icon(Icons.bolt_rounded),
+                icon: const Icon(PsIcons.lightning),
                 onPressed: () => unawaited(_bulk('wake')),
               ),
               IconButton(
                 tooltip: l.bulkMove,
-                icon: const Icon(Icons.drive_file_move_outlined),
+                icon: const Icon(PsIcons.folderOpen),
                 onPressed: () => unawaited(_move()),
               ),
               PopupMenuButton<String>(
@@ -312,7 +313,7 @@ class _ComputersScreenState extends State<ComputersScreen>
             ] else
               IconButton(
                 tooltip: l.computersAdd,
-                icon: const Icon(Icons.add_rounded),
+                icon: const Icon(PsIcons.plus),
                 onPressed: () => unawaited(_add()),
               ),
           ],
@@ -325,7 +326,7 @@ class _ComputersScreenState extends State<ComputersScreen>
                   child: TextField(
                     controller: _search,
                     decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search_rounded),
+                      prefixIcon: const Icon(PsIcons.magnifyingGlass),
                       hintText: l.computersSearch,
                     ),
                     onChanged: (_) => setState(() {}),
@@ -336,7 +337,7 @@ class _ComputersScreenState extends State<ComputersScreen>
                     SettingsGroup(
                       children: <Widget>[
                         SettingsRow(
-                          icon: Icons.desktop_windows_outlined,
+                          icon: PsIcons.monitor,
                           title: l.computersNone,
                           subtitle: l.computersNoneBody,
                         ),
@@ -346,7 +347,7 @@ class _ComputersScreenState extends State<ComputersScreen>
                     SettingsGroup(
                       children: <Widget>[
                         SettingsRow(
-                          icon: Icons.search_off_rounded,
+                          icon: PsIcons.magnifyingGlass,
                           title: l.computersNoMatch,
                         ),
                       ],
@@ -378,10 +379,10 @@ class _ComputersScreenState extends State<ComputersScreen>
     ];
     return SettingsRow(
       icon: picked
-          ? Icons.check_circle_rounded
+          ? PsIcons.checkCircleFill
           : c.online
-          ? Icons.desktop_windows_rounded
-          : Icons.desktop_windows_outlined,
+          ? PsIcons.monitor
+          : PsIcons.monitor,
       iconColor: picked
           ? colors.accent
           : c.online
@@ -390,7 +391,7 @@ class _ComputersScreenState extends State<ComputersScreen>
       title: c.name,
       subtitle: bits.join(' · '),
       trailing: c.agent == 'behind'
-          ? Icon(Icons.upgrade_rounded, size: 20, color: colors.accent)
+          ? Icon(PsIcons.arrowCircleUp, size: 20, color: colors.accent)
           : null,
       onTap: () => _selecting ? _toggle(c) : unawaited(_open(c)),
       onLongPress: c.manage ? () => _toggle(c) : null,
@@ -539,7 +540,7 @@ class _AddComputerState extends State<_AddComputer> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     else
-                      const Icon(Icons.check_circle_rounded, size: 18),
+                      const Icon(PsIcons.checkCircleFill, size: 18),
                     const SizedBox(width: Tk.s2),
                     Expanded(
                       child: Text(

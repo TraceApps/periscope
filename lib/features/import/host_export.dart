@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -83,7 +84,7 @@ Future<void> exportHostsToFile(BuildContext context) async {
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      icon: const Icon(Icons.file_download_outlined),
+      icon: const Icon(PsIcons.fileArrowDown),
       title: Text(ctx.l10n.exportHosts),
       content: Text(ctx.l10n.exportHostsBody(hosts.length)),
       actions: <Widget>[

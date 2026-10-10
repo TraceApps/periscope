@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -3906,9 +3907,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         IconButton(
           tooltip: _qualityLabel(l, quality),
           icon: Icon(switch (quality.level) {
-            'poor' => Icons.signal_cellular_alt_1_bar,
-            'fair' => Icons.signal_cellular_alt_2_bar,
-            _ => Icons.signal_cellular_alt,
+            'poor' => PsIcons.cellSignalLow,
+            'fair' => PsIcons.cellSignalMedium,
+            _ => PsIcons.cellSignalHigh,
           }, color: _qualityColor(PsColors.of(context), quality.level)),
           onPressed: () {
             final settings = AppScope.of(context).settings;
@@ -3923,7 +3924,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           icon: Badge(
             isLabelVisible: _chatUnread > 0,
             label: Text('$_chatUnread'),
-            child: const Icon(Icons.chat_bubble_outline_rounded),
+            child: const Icon(PsIcons.chatCircle),
           ),
           onPressed: () {
             if (_chatBeside) {
@@ -3938,7 +3939,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         IconButton(
           tooltip: l.sessionViewOnlyBadge,
           isSelected: true,
-          icon: const Icon(Icons.visibility_outlined),
+          icon: const Icon(PsIcons.eye),
           onPressed: () => _setViewOnly(false),
         ),
       if (_isTouchPlatform)
@@ -3948,8 +3949,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               : l.sessionTouchDirect,
           icon: Icon(
             touchMode == TouchMode.trackpad
-                ? Icons.mouse_outlined
-                : Icons.touch_app_outlined,
+                ? PsIcons.mouse
+                : PsIcons.handTap,
           ),
           onPressed: _toggleTouchMode,
         ),
@@ -3958,10 +3959,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           tooltip: l.sessionMonitors,
           icon: Icon(
             _monitorShown == null
-                ? Icons.view_quilt_outlined
+                ? PsIcons.squaresFour
                 : _monitorShown == _virtualScreen
-                ? Icons.fit_screen_outlined
-                : Icons.monitor_outlined,
+                ? PsIcons.frameCorners
+                : PsIcons.monitor,
           ),
           onSelected: (i) => i == _virtualItem
               ? _pickVirtual()
@@ -3998,8 +3999,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             : l.sessionFitToWindow,
         icon: Icon(
           _viewport.isFitted
-              ? Icons.zoom_in_map_outlined
-              : Icons.fit_screen_outlined,
+              ? PsIcons.arrowsIn
+              : PsIcons.frameCorners,
         ),
         onPressed: _hasFrame ? _toggleZoom : null,
       ),
@@ -4011,8 +4012,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               : l.keyBarShowKeyboard,
           icon: Icon(
             _softKeyboardUp
-                ? Icons.keyboard_hide_outlined
-                : Icons.keyboard_outlined,
+                ? PsIcons.keyboard
+                : PsIcons.keyboard,
           ),
           onPressed: _toggleSoftKeyboard,
         ),
@@ -4020,13 +4021,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       if (_pipSupported && !narrow)
         IconButton(
           tooltip: l.sessionPictureInPicture,
-          icon: const Icon(Icons.picture_in_picture_alt_outlined),
+          icon: const Icon(PsIcons.pictureInpicture),
           onPressed: _hasFrame ? _enterPictureInPicture : null,
         ),
       IconButton(
         tooltip: _keysVisible ? l.sessionHideKeys : l.sessionShowKeys,
         isSelected: _keysVisible,
-        icon: const Icon(Icons.keyboard_command_key),
+        icon: const Icon(PsIcons.command),
         onPressed: () => setState(() => _keysVisible = !_keysVisible),
       ),
       // Sent all session long (the host's Send Microphone); on and off
@@ -4037,8 +4038,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           isSelected: _micOpen && !_micMuted,
           icon: Icon(
             _micMuted || !_micOpen
-                ? Icons.mic_off_rounded
-                : Icons.mic_none_rounded,
+                ? PsIcons.microphoneSlash
+                : PsIcons.microphone,
           ),
           onPressed: _toggleMicrophone,
         ),
@@ -4072,13 +4073,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             <PopupMenuEntry<_SessionAction>>[
               item(
                 _SessionAction.viewOnly,
-                _viewOnly ? Icons.mouse_outlined : Icons.visibility_outlined,
+                _viewOnly ? PsIcons.mouse : PsIcons.eye,
                 _viewOnly ? l.sessionTakeControl : l.sessionViewOnly,
               ),
               if (_mouseCapturable)
                 item(
                   _SessionAction.captureMouse,
-                  Icons.center_focus_strong_outlined,
+                  PsIcons.crosshair,
                   _mouseCaptured
                       ? l.sessionReleaseMouse
                       : l.sessionCaptureMouse,
@@ -4087,12 +4088,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               if (!_viewOnly) ...<PopupMenuEntry<_SessionAction>>[
                 item(
                   _SessionAction.ctrlAltDel,
-                  Icons.keyboard_alt_outlined,
+                  PsIcons.keyboard,
                   l.sessionCtrlAltDel,
                 ),
                 item(
                   _SessionAction.typeClipboard,
-                  Icons.content_paste_go_outlined,
+                  PsIcons.clipboardText,
                   l.sessionTypeClipboard,
                 ),
               ],
@@ -4100,7 +4101,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               if (_remoteClipboard?.isNotEmpty ?? false)
                 item(
                   _SessionAction.copyRemoteClipboard,
-                  Icons.content_copy_rounded,
+                  PsIcons.copy,
                   l.sessionCopyRemoteClipboard,
                 ),
             ],
@@ -4109,18 +4110,18 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   !_viewOnly)
                 item(
                   _SessionAction.sendFiles,
-                  Icons.upload_file_outlined,
+                  PsIcons.fileArrowUp,
                   l.fileClipSendFiles,
                 ),
               item(
                 _SessionAction.browseFiles,
-                Icons.folder_open_outlined,
+                PsIcons.folderOpen,
                 l.hostCardBrowseFiles,
               ),
               if (!_isVnc && (_host.shareFolder ?? settings.shareFolder))
                 item(
                   _SessionAction.sharedFiles,
-                  Icons.folder_shared_outlined,
+                  PsIcons.folderUser,
                   l.sessionSharedFiles,
                 ),
             ],
@@ -4128,7 +4129,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               if (_pipSupported && narrow)
                 item(
                   _SessionAction.pictureInPicture,
-                  Icons.picture_in_picture_alt_outlined,
+                  PsIcons.pictureInpicture,
                   l.sessionPictureInPicture,
                 ),
               if (_isAgent && _agentGameMode && !_viewOnly)
@@ -4137,12 +4138,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   value: _SessionAction.gameMode,
                   child: Row(
                     children: <Widget>[
-                      const Icon(Icons.sports_esports_outlined, size: 18),
+                      const Icon(PsIcons.gameController, size: 18),
                       const SizedBox(width: Tk.s3),
                       Expanded(child: Text(l.sessionGameMode)),
                       if (_gameMode) ...<Widget>[
                         const SizedBox(width: Tk.s3),
-                        const Icon(Icons.check_rounded, size: 18),
+                        const Icon(PsIcons.check, size: 18),
                       ],
                     ],
                   ),
@@ -4151,30 +4152,30 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 item(
                   _SessionAction.sound,
                   _soundOn
-                      ? Icons.volume_off_outlined
-                      : Icons.volume_up_outlined,
+                      ? PsIcons.speakerSlash
+                      : PsIcons.speakerHigh,
                   _soundOn ? l.sessionMute : l.sessionUnmute,
                 ),
               item(
                 _SessionAction.screenshot,
-                Icons.photo_camera_outlined,
+                PsIcons.camera,
                 l.sessionSaveScreenshot,
               ),
               item(
                 _SessionAction.record,
-                _recording ? Icons.stop_outlined : Icons.videocam_outlined,
+                _recording ? PsIcons.stop : PsIcons.videoCamera,
                 _recording ? l.sessionStopRecording : l.sessionRecordSession,
               ),
               item(
                 _SessionAction.stats,
                 settings.showStats
-                    ? Icons.insights_rounded
-                    : Icons.insights_outlined,
+                    ? PsIcons.chartLineUp
+                    : PsIcons.chartLineUp,
                 settings.showStats ? l.statsHide : l.statsShow,
               ),
               item(
                 _SessionAction.info,
-                Icons.article_outlined,
+                PsIcons.article,
                 l.sessionInfoTitle,
               ),
             ],
@@ -4184,7 +4185,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               <PopupMenuEntry<_SessionAction>>[
                 item(
                   _SessionAction.framePacing,
-                  Icons.speed_outlined,
+                  PsIcons.gauge,
                   l.sessionFramePacing(
                     FramePacing.parse(settings.framePacing).label(l),
                   ),
@@ -4192,7 +4193,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 if (Platform.isAndroid)
                   item(
                     _SessionAction.video,
-                    Icons.movie_outlined,
+                    PsIcons.filmStrip,
                     l.sessionVideo(
                       VideoPref.parse(settings.videoCodec).label(l),
                     ),
@@ -4202,14 +4203,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               <PopupMenuEntry<_SessionAction>>[
                 item(
                   _SessionAction.power,
-                  Icons.settings_power_rounded,
+                  PsIcons.power,
                   l.powerMenu,
                 ),
               ],
             <PopupMenuEntry<_SessionAction>>[
               item(
                 _SessionAction.disconnect,
-                Icons.logout_rounded,
+                PsIcons.signOut,
                 l.commonDisconnect,
               ),
             ],
@@ -4401,7 +4402,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                                   ),
                                   child: Row(
                                     children: <Widget>[
-                                      const Icon(Icons.lock_outline_rounded),
+                                      const Icon(PsIcons.lock),
                                       const SizedBox(width: Tk.s3),
                                       Expanded(
                                         child: Text(
@@ -4938,7 +4939,7 @@ class _DropOverlay extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Icon(
-            accepted ? Icons.file_upload_rounded : Icons.block_rounded,
+            accepted ? PsIcons.fileArrowUp : PsIcons.prohibit,
             size: 48,
             color: accent,
           ),
@@ -5010,13 +5011,13 @@ class _MiniWindowState extends State<_MiniWindow> {
                 children: <Widget>[
                   IconButton.filledTonal(
                     tooltip: l.sessionBackToFullSize,
-                    icon: const Icon(Icons.open_in_full_rounded, size: 18),
+                    icon: const Icon(PsIcons.arrowsOut, size: 18),
                     onPressed: widget.onRestore,
                   ),
                   const SizedBox(width: Tk.s1),
                   IconButton.filledTonal(
                     tooltip: l.commonDisconnect,
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const Icon(PsIcons.x, size: 18),
                     onPressed: widget.onDisconnect,
                   ),
                 ],
@@ -5034,7 +5035,7 @@ class _MiniWindowState extends State<_MiniWindow> {
                   child: const Padding(
                     padding: EdgeInsets.all(Tk.s1),
                     child: Icon(
-                      Icons.south_east_rounded,
+                      PsIcons.arrowDownRight,
                       size: 16,
                       color: Colors.white70,
                     ),

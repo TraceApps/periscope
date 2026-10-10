@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -250,23 +251,23 @@ class _AppShellState extends State<AppShell> {
   static final _destinations = <_Destination>[
     _Destination(
       label: (l) => l.navHosts,
-      icon: Icons.desktop_windows_outlined,
-      selectedIcon: Icons.desktop_windows,
+      icon: PsIcons.monitor,
+      selectedIcon: PsIcons.monitorFill,
     ),
     _Destination(
       label: (l) => l.navFiles,
-      icon: Icons.folder_outlined,
-      selectedIcon: Icons.folder,
+      icon: PsIcons.folder,
+      selectedIcon: PsIcons.folderFill,
     ),
     _Destination(
       label: (l) => l.navSessions,
-      icon: Icons.layers_outlined,
-      selectedIcon: Icons.layers,
+      icon: PsIcons.stack,
+      selectedIcon: PsIcons.stackFill,
     ),
     _Destination(
       label: (l) => l.navSettings,
-      icon: Icons.settings_outlined,
-      selectedIcon: Icons.settings,
+      icon: PsIcons.gear,
+      selectedIcon: PsIcons.gearFill,
     ),
   ];
 

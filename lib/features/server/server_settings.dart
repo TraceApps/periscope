@@ -1,3 +1,4 @@
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -44,12 +45,12 @@ class _SignedOut extends StatelessWidget {
       footer: l.serverFooter,
       children: <Widget>[
         SettingsRow(
-          icon: Icons.dns_outlined,
+          icon: PsIcons.hardDrives,
           title: l.serverNotSignedIn,
           subtitle: l.serverNotSignedInBody,
         ),
         SettingsLink(
-          icon: Icons.login_rounded,
+          icon: PsIcons.signIn,
           title: l.serverSignIn,
           onTap: () => unawaited(showServerSignIn(context, server)),
         ),
@@ -115,7 +116,7 @@ class _SignedInState extends State<_SignedIn> {
           children: <Widget>[
             if (server.needsSignIn)
               SettingsRow(
-                icon: Icons.lock_clock_outlined,
+                icon: PsIcons.clockCountdown,
                 iconColor: Theme.of(context).colorScheme.error,
                 title: l.serverSignedOutTitle,
                 subtitle: l.serverSignedOutBody(server.url ?? ''),
@@ -125,12 +126,12 @@ class _SignedInState extends State<_SignedIn> {
                 ),
               ),
             SettingsRow(
-              icon: Icons.account_circle_outlined,
+              icon: PsIcons.userCircle,
               title: server.accountName ?? server.username ?? '',
               subtitle: l.serverAccountOn(server.username ?? '', server.title),
             ),
             SettingsLink(
-              icon: Icons.language_rounded,
+              icon: PsIcons.globe,
               title: l.serverAddressesTitle,
               subtitle: server.url,
               badge: ServerAddressPill(server),
@@ -138,8 +139,8 @@ class _SignedInState extends State<_SignedIn> {
             ),
             SettingsRow(
               icon: error != null && !server.needsSignIn
-                  ? Icons.error_outline_rounded
-                  : Icons.desktop_windows_outlined,
+                  ? PsIcons.warningCircle
+                  : PsIcons.monitor,
               iconColor: error != null && !server.needsSignIn
                   ? Theme.of(context).colorScheme.error
                   : null,
@@ -151,7 +152,7 @@ class _SignedInState extends State<_SignedIn> {
                   : l.serverComputersBody,
               trailing: IconButton(
                 tooltip: l.serverRefresh,
-                icon: const Icon(Icons.refresh_rounded, size: 20),
+                icon: const Icon(PsIcons.arrowClockwise, size: 20),
                 onPressed: () => unawaited(server.refresh()),
               ),
             ),
@@ -163,19 +164,19 @@ class _SignedInState extends State<_SignedIn> {
           footer: l.serverSignedInFooter,
           children: <Widget>[
             SettingsLink(
-              icon: Icons.tune_rounded,
+              icon: PsIcons.slidersHorizontal,
               title: l.manageTitle,
               subtitle: l.manageSummary(server.title),
               onTap: () => unawaited(ManageServerScreen.open(context)),
             ),
             SettingsLink(
-              icon: Icons.support_agent_rounded,
+              icon: PsIcons.headset,
               title: l.serverHelpSomeone,
               subtitle: l.serverHelpSomeoneBody,
               onTap: () => unawaited(showHelpSomeone(context, server)),
             ),
             SettingsLink(
-              icon: Icons.admin_panel_settings_outlined,
+              icon: PsIcons.userGear,
               title: l.serverOpenInBrowser,
               subtitle: l.serverOpenInBrowserBody,
               onTap: () => unawaited(
@@ -190,7 +191,7 @@ class _SignedInState extends State<_SignedIn> {
         SettingsGroup(
           children: <Widget>[
             SettingsLink(
-              icon: Icons.logout_rounded,
+              icon: PsIcons.signOut,
               title: l.serverSignOut,
               onTap: () => unawaited(_signOut(context)),
             ),
@@ -457,7 +458,7 @@ class _SignInDialogState extends State<_SignInDialog> {
                     OutlinedButton.icon(
                       icon:
                           providerLogo(provider.logo) ??
-                          const Icon(Icons.login_rounded, size: 18),
+                          const Icon(PsIcons.signIn, size: 18),
                       label: Text(l.serverSsoContinue(provider.name)),
                       onPressed: _busy ? null : () => unawaited(_sso(provider)),
                     ),
