@@ -55,8 +55,19 @@
     }
   });
 
+  // The sixth digit sends it (spaces, as some apps show the code, are
+  // fine), once per code typed.
+  let sentFor = '';
+  function typed() {
+    const digits = code.replace(/\s/g, '');
+    if (!recovery && /^\d{6}$/.test(digits) && digits !== sentFor && !busy) {
+      sentFor = digits;
+      submit();
+    }
+  }
+
   async function submit(e) {
-    e.preventDefault();
+    e?.preventDefault();
     error = '';
     busy = true;
     try {
@@ -85,6 +96,7 @@
   }
 
   function back() {
+    sentFor = '';
     asking = false;
     recovery = false;
     code = '';
@@ -124,17 +136,16 @@
             spellcheck="false" maxlength="11" placeholder="XXXXX-XXXXX" required>
         {:else}
           <input id="code" bind:this={codeInput} bind:value={code} autocomplete="one-time-code" inputmode="numeric"
-            pattern="[0-9 ]*" maxlength="7" placeholder="123456" required>
+            pattern="[0-9 ]*" maxlength="12" placeholder="123456" required oninput={typed}>
         {/if}
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <button class="button primary" disabled={busy}>Verify</button>
-      <div class="links">
-        <button type="button" class="link" onclick={other}>
-          {recovery ? 'Use the Authenticator App' : 'Use a Recovery Code'}
-        </button>
-        <button type="button" class="link" onclick={back}>Back</button>
-      </div>
+      <button type="button" class="link" onclick={other}>
+        {recovery ? 'Use the Authenticator App' : 'Use a Recovery Code'}
+      </button>
+      <!-- Back, quietly under the rest, not a second link beside the first. -->
+      <button type="button" class="link back" onclick={back}>Back</button>
     {:else}
       {#if providers.length}
         <div class="sso">
@@ -168,6 +179,7 @@
   .links { display: flex; justify-content: space-between; gap: 12px; }
   .link { padding: 4px 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; cursor: pointer; }
   .link:hover { text-decoration: underline; }
+  .back { align-self: center; color: var(--text-2); }
   .muted { margin: 0; }
   .sso { display: flex; flex-direction: column; gap: 10px; }
   .provider { display: flex; align-items: center; justify-content: center; gap: 10px; }

@@ -45,11 +45,14 @@ class _Server {
             headers: json,
           );
         }
-        expect(body['app'], isTrue);
-        if (twoStep != null && body['code'] != twoStep) {
+        // Not expect(): a code typed in sends this from inside enterText.
+        if (body['app'] != true) return http.Response('{"error":"app"}', 400);
+        // Spaces don't count, as on the real server (two_step.rs).
+        final code = (body['code'] as String?)?.replaceAll(RegExp(r'\s'), '');
+        if (twoStep != null && code != twoStep) {
           return http.Response(
             jsonEncode(<String, Object>{
-              'error': body['code'] == null
+              'error': code == null
                   ? 'Enter the code from your authenticator app.'
                   : "That code isn't right. Try the newest one.",
               'two_step': true,
@@ -317,5 +320,80 @@ void main() {
     expect(find.text('Jay'), findsOneWidget);
     expect(find.text('jay on Home Lab'), findsOneWidget);
     expect(find.text('Sign Out'), findsOneWidget);
+  });
+
+  testWidgets('the two-step code sends itself on the sixth digit, spaces '
+      'and all', (tester) async {
+    final (server, fake, settings) =
+        await tester.runAsync(make) ?? (throw 'no');
+    fake.twoStep = '123456';
+    await tester.pumpWidget(
+      AppScope(
+        hosts: HostStore(directoryOverride: dir),
+        settings: settings,
+        vault: Vault(),
+        probe: const ReachabilityProbe(),
+        wake: const WakeService(),
+        keys: KeyStore(vault: Vault(), directoryOverride: dir),
+        tunnels: TunnelManager(),
+        sessions: SessionManager(),
+        previews: PreviewStore(directoryOverride: dir),
+        server: server,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: buildTheme(Brightness.dark),
+          home: const AccountPlace(),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'http://srv:8090');
+    await tester.enterText(fields.at(1), 'jay');
+    await tester.enterText(fields.at(2), 'correct horse battery');
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Two-Step Verification'), findsOneWidget);
+
+    int logins() =>
+        fake.requests.where((r) => r.url.path == '/api/login').length;
+    final before = logins();
+    // Five digits wait; a wrong sixth sends once, and again only for a
+    // new code.
+    await tester.enterText(find.byType(TextField), '65432');
+    await tester.pump();
+    expect(logins(), before);
+    await tester.enterText(find.byType(TextField), '654321');
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pumpAndSettle();
+    expect(logins(), before + 1);
+    expect(
+      find.text("That code isn't right. Try the newest one."),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byType(TextField), '654321');
+    await tester.pump();
+    expect(logins(), before + 1);
+
+    // Pasted the way an authenticator shows it.
+    await tester.enterText(find.byType(TextField), '123 456');
+    // The sign-in, then the account's own requests.
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(logins(), before + 2);
+    expect(find.text('Two-Step Verification'), findsNothing);
+    expect(server.signedIn, isTrue);
   });
 }

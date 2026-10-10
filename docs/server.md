@@ -175,7 +175,8 @@ offer this only over HTTPS (or localhost).
 Anyone can turn it on for their own account in **Account > Two-Step
 Verification > Set Up**: scan the QR code with an authenticator app (or
 type its key), and enter the code it shows. Signing in, on the web and in
-the app, then asks for the current code after the password.
+the app, then asks for the current code after the password; it goes as
+soon as the sixth digit is in (spaces, as some apps show it, are fine).
 
 You get **ten recovery codes**, each good once, for when your phone isn't
 at hand. Keep them apart from your phone. **New Recovery Codes** makes a

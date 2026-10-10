@@ -212,8 +212,24 @@ class _SignInDialogState extends State<_SignInDialog> {
     super.initState();
     // Sign In waits for all three.
     _password.addListener(() => setState(() {}));
-    _code.addListener(() => setState(() {}));
+    _code.addListener(_typed);
     if (_address.text.trim().isNotEmpty) _askOptions(at: Duration.zero);
+  }
+
+  /// The authenticator's sixth digit sends it, spaces and all (some apps
+  /// show "123 456"), once per code: a wrong one waits for a new one.
+  String _sentFor = '';
+  void _typed() {
+    setState(() {});
+    final digits = _code.text.replaceAll(RegExp(r'\s'), '');
+    if (_asking &&
+        !_recovery &&
+        !_busy &&
+        digits != _sentFor &&
+        RegExp(r'^\d{6}$').hasMatch(digits)) {
+      _sentFor = digits;
+      unawaited(_submit());
+    }
   }
 
   /// The server's own setup link pasted in (http://host:port/setup#CODE):
@@ -515,6 +531,7 @@ class _SignInDialogState extends State<_SignInDialog> {
                   _asking = false;
                   _recovery = false;
                   _error = null;
+                  _sentFor = '';
                 })
               : () => Navigator.of(context).pop(false),
           child: Text(_asking ? l.commonBack : l.commonCancel),
