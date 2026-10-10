@@ -17,7 +17,7 @@ WORKDIR /web
 COPY rust/crates/periscope-server/web/package.json rust/crates/periscope-server/web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY rust/crates/periscope-server/web/ ./
-RUN npm run build
+RUN npm test && npm run build
 
 FROM rust:1-bookworm AS server
 WORKDIR /src

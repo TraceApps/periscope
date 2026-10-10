@@ -1611,6 +1611,18 @@ class _KeyPicker extends StatelessWidget {
 }
 
 /// Picks an SSH host to tunnel through, or none.
+/// The hint under Connect Through, for the choice made: none to pick yet,
+/// Direct, or through an SSH host.
+@visibleForTesting
+String throughHelp(
+  AppLocalizations l, {
+  required bool hasSsh,
+  required String? through,
+}) {
+  if (!hasSsh) return l.editorThroughEmpty;
+  return through == null ? l.editorDirectHelp : l.editorThroughHelp;
+}
+
 class _JumpPicker extends StatelessWidget {
   const _JumpPicker({
     required this.value,
@@ -1635,7 +1647,7 @@ class _JumpPicker extends StatelessWidget {
       decoration: InputDecoration(
         labelText: l.editorThrough,
         prefixIcon: const Icon(Icons.alt_route_rounded, size: 20),
-        helperText: ssh.isEmpty ? l.editorThroughEmpty : l.editorThroughHelp,
+        helperText: throughHelp(l, hasSsh: ssh.isNotEmpty, through: current),
         helperMaxLines: 3,
       ),
       items: <DropdownMenuItem<String?>>[

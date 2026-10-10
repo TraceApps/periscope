@@ -2182,6 +2182,12 @@ abstract class AppLocalizations {
   /// **'Direct'**
   String get editorDirect;
 
+  /// No description provided for @editorDirectHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope connects to this address itself.'**
+  String get editorDirectHelp;
+
   /// No description provided for @editorThroughItem.
   ///
   /// In en, this message translates to:
@@ -6964,6 +6970,12 @@ abstract class AppLocalizations {
   /// **'That doesn\'t look like a Periscope Server.'**
   String get serverNotPeriscope;
 
+  /// No description provided for @serverTooOld.
+  ///
+  /// In en, this message translates to:
+  /// **'The server doesn\'t have this yet. Update Periscope Server, then try again.'**
+  String get serverTooOld;
+
   /// No description provided for @serverSignedOut.
   ///
   /// In en, this message translates to:
@@ -9346,6 +9358,18 @@ abstract class AppLocalizations {
   /// **'Make Admin'**
   String get peopleMakeAdmin;
 
+  /// No description provided for @peopleMakeAdminTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Make {name} an Admin?'**
+  String peopleMakeAdminTitle(String name);
+
+  /// No description provided for @peopleMakeAdminBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Admins manage people, every computer, deploy keys, agent updates, Activity and the server\'s settings.'**
+  String get peopleMakeAdminBody;
+
   /// No description provided for @peopleMakeMember.
   ///
   /// In en, this message translates to:
@@ -11379,6 +11403,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{who} turned off the web terminal'**
   String evWebTerminalOff(String who);
+
+  /// No description provided for @evPicturesOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned on computer pictures'**
+  String evPicturesOn(String who);
+
+  /// No description provided for @evPicturesOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned off computer pictures and deleted them'**
+  String evPicturesOff(String who);
 
   /// No description provided for @evRemoteDesktopOpened.
   ///

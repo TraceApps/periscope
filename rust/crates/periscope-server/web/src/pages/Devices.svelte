@@ -23,6 +23,7 @@
   import { has, matches, parse, tagToken, toggle } from '../lib/filter.js';
   import { notForShortcuts } from '../lib/shortcuts.js';
   import { openSession, sessionTarget } from '../lib/pwa.js';
+  import { systemName } from '../lib/os.js';
 
   let { user, onOpen, onOpenHost, gateway = false } = $props();
   let devices = $state(null);
@@ -138,7 +139,7 @@
     return () => clearInterval(every);
   });
 
-  const system = (d) => [d.about?.name, d.about?.version].filter(Boolean).join(' ') || 'Unknown system';
+  const system = (d) => systemName(d.about) || 'Unknown system';
   const detail = (d) => [d.about?.desktop, d.about?.gpu].filter(Boolean).join(' · ');
   const parsed = $derived(parse(query));
   const shown = $derived(
@@ -346,7 +347,7 @@
 {/if}
 
 {#if gateway}
-  <Hosts {user} onOpen={onOpenHost} bind:query onTags={(t) => (hostTags = t)} />
+  <Hosts {user} onOpen={onOpenHost} bind:query {show} onTags={(t) => (hostTags = t)} />
 {/if}
 
 {#if bulk}
@@ -430,6 +431,10 @@
   .bar { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
     width: fit-content; max-width: 100%; margin: 18px auto 0; padding: 8px 10px 8px 16px; border-radius: var(--radius-lg);
     background: var(--raised); border: 1px solid var(--border-strong); box-shadow: 0 8px 30px rgb(0 0 0 / 0.35); }
+  /* On a phone, above the tab bar rather than over it. */
+  @media (max-width: 760px) {
+    .bar { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  }
   .count { margin-right: 6px; font-size: 14px; color: var(--text-2); }
   .count b { color: var(--text); }
   .clear { margin-left: 2px; }

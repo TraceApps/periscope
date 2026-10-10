@@ -355,6 +355,8 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     } on FormatException {
       // Not JSON: say what happened in general.
     }
+    // Its own "no such page": a server from before this was added.
+    if (r.statusCode == 404) return tr.serverTooOld;
     return tr.serverAnswered(r.statusCode);
   }
 

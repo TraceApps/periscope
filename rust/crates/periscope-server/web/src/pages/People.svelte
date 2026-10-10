@@ -78,13 +78,24 @@
     await load();
   });
 
-  const setRole = (p, select) => act(async () => {
+  // Making someone an admin hands them the whole server: asked first, and
+  // the menu shows their role until it's done.
+  let promoting = $state(null);
+  const pickRole = (p, select) => {
+    if (select.value === 'admin' && p.role !== 'admin') {
+      select.value = p.role;
+      promoting = p;
+    } else {
+      setRole(p, select.value);
+    }
+  };
+
+  const setRole = (p, role) => act(async () => {
     try {
-      await api('PATCH', `/people/${p.id}`, { role: select.value });
+      await api('PATCH', `/people/${p.id}`, { role });
     } finally {
-      await load();
       // Refused (the last admin, say): the menu shows what it still is.
-      select.value = people.find((x) => x.id === p.id)?.role ?? select.value;
+      await load();
     }
   });
 
@@ -156,7 +167,7 @@
         <div role="cell">
           <select aria-label="Role for {p.name}" value={p.role} disabled={busy || locked(p)}
             title={locked(p) ? 'The only admin. Make someone else an admin first.' : undefined}
-            onchange={(e) => setRole(p, e.currentTarget)}>
+            onchange={(e) => pickRole(p, e.currentTarget)}>
             <option value="admin">Admin</option>
             <option value="member">Member</option>
           </select>
@@ -237,6 +248,18 @@
   </Modal>
 {/if}
 
+{#if promoting}
+  <Modal title="Make {promoting.name} an Admin?" onClose={() => (promoting = null)}>
+    {#snippet children()}
+      <p class="muted">Admins manage people, every computer, deploy keys, agent updates, Activity and the server's settings.</p>
+    {/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={close}>Cancel</button>
+      <button class="button primary" type="button" disabled={busy} onclick={() => { setRole(promoting, 'admin'); close(); }}>Make Admin</button>
+    {/snippet}
+  </Modal>
+{/if}
+
 {#if unlocking}
   <Modal title="Turn Off Two-Step Verification for {unlocking.name}?" onClose={() => (unlocking = null)}>
     {#snippet children()}
@@ -276,7 +299,8 @@
   .invites { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; padding: 16px 20px;
     border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
   .invites h2 { font-size: 15px; }
-  .invite { display: grid; grid-template-columns: 220px 1fr auto; gap: 16px; align-items: end; }
+  .invite { display: grid; grid-template-columns: 220px minmax(0, 1fr) auto; gap: 16px; align-items: end; }
+  .invite > * { min-width: 0; }
   .inline-copy :global(label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .table { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
   .row { display: grid; grid-template-columns: 2.4fr 1.2fr 1fr 1fr 150px; align-items: center; gap: 16px;
@@ -314,6 +338,6 @@
     .row > :nth-child(3), .row > :nth-child(4) { display: none; }
     .row > :nth-child(2) { grid-column: 1; }
     .actions { grid-row: 1 / span 2; grid-column: 2; }
-    .invite { grid-template-columns: 1fr; }
+    .invite { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

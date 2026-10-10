@@ -2,6 +2,7 @@
      narrowed to one kind of thing or to a name. -->
 <script>
   import { api } from '../lib/api.js';
+  import { clock, span } from '../lib/time.js';
   import Icon from '../lib/Icon.svelte';
   import Segmented from '../lib/Segmented.svelte';
   import Modal from '../lib/Modal.svelte';
@@ -93,7 +94,7 @@
     if (same(date, yesterday)) return 'Yesterday';
     return date.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
   };
-  const time = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const time = clock;
 
   const days = $derived.by(() => {
     const out = [];
@@ -156,7 +157,7 @@
             {#if e.undoable}<button class="button small" type="button" disabled={undoing === e.id} onclick={() => (confirmUndo = e)}>Undo</button>{/if}
             {#if e.undone}<span class="ip">Undone</span>{/if}
             {#if e.ip}<span class="ip">{e.ip}</span>{/if}
-            <time datetime={new Date(e.at * 1000).toISOString()}>{count > 1 ? `${time(oldest)} to ${time(e.at)}` : time(e.at)}</time>
+            <time datetime={new Date(e.at * 1000).toISOString()}>{count > 1 ? span(oldest, e.at) : time(e.at)}</time>
           </span>
         </li>
       {/each}

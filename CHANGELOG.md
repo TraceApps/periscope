@@ -10,6 +10,15 @@
 
 - **The web console wakes a computer wired to another network:** a computer on Wi-Fi beside the server but wired elsewhere was taken to be on the server's network, so the server broadcast where it couldn't hear and stopped there, without trying a Wake Router. It now wakes through the Wake Through of the same machine saved as a host, as the app does; goes by the network of its wired address, whatever order it reported them in; and when nothing reaches that network, tries a Wake Router, then that network's broadcast address and the computer's own address.
 - **A computer shows online again as soon as it wakes:** its agent didn't notice that its connection to the server had died while it slept, so the server showed it offline for up to 10 minutes. The agent now reconnects when it wakes, and whenever nothing has come from the server for over a minute.
+- **Online and Offline on the web console's Computers page cover saved hosts too:** picking Online still listed saved hosts that didn't answer.
+- **Activity in the app names every change:** turning computer pictures on or off showed as "Jay: pictures_on". A test now fails if the server records anything either side has no words for.
+- **A run of the same thing within one minute shows one time** in the web console's Activity, instead of "8:22 PM to 8:22 PM".
+- **Settings search only finds what's there:** it listed App Lock's settings on devices whose Security page doesn't have them, and its fingerprint setting where there's no fingerprint or face to unlock with.
+- **An older server says so:** the app said "The server answered 404." on a page the server doesn't have yet; it now says to update Periscope Server.
+- **A system's version is shown once:** "Ubuntu 24.04.3 LTS 24.04" in the browser viewer's Session Info and on the web console's computer pages.
+- **Making someone an admin asks first,** in the app and the web console, where the web's role menu changed it as soon as it was picked.
+- **Connect Through's hint fits the choice:** with Direct chosen, it explained how an SSH host resolves addresses.
+- **The web console fits a phone:** invite links' Copy and Cancel, the email field's Save and the host editor's Username ran past their edges; the bar for selected computers covered the tab bar; and Settings' tabs past the screen's edge had nothing to show they were there.
 
 ### Security
 

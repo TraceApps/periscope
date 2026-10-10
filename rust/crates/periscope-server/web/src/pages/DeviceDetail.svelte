@@ -32,6 +32,7 @@
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { deviceUp } from '../lib/wake.js';
   import { openSession, sessionTarget } from '../lib/pwa.js';
+  import { systemName } from '../lib/os.js';
 
   let { id, user, onBack } = $props();
   let d = $state(null);
@@ -322,7 +323,7 @@
 
 {#if d}
   <div class="head">
-    <OsBadge id={d.about?.id} kernel={d.about?.kernel} name={[d.about?.name, d.about?.version].filter(Boolean).join(' ')} size={56} />
+    <OsBadge id={d.about?.id} kernel={d.about?.kernel} name={systemName(d.about)} size={56} />
     <div class="title">
       {#if editing === 'name'}
         <form class="inline" onsubmit={(e) => { e.preventDefault(); save('name', draft.trim()); }}>
@@ -383,7 +384,7 @@
     <section class="card">
       <h2>System</h2>
       <dl>
-        <dt>System</dt><dd>{[d.about?.name, d.about?.version].filter(Boolean).join(' ') || 'Not known yet'}</dd>
+        <dt>System</dt><dd>{systemName(d.about) || 'Not known yet'}</dd>
         {#if d.about?.desktop}<dt>Desktop</dt><dd>{d.about.desktop}{d.about.session ? ` (${d.about.session})` : ''}</dd>{/if}
         {#if d.about?.kernel}<dt>Kernel</dt><dd>{d.about.kernel}</dd>{/if}
         {#if d.about?.host}<dt>Computer Name</dt><dd>{d.about.host}</dd>{/if}

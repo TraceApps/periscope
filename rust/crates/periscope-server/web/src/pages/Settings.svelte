@@ -13,6 +13,16 @@
   import { toast } from '../lib/toast.svelte.js';
 
   let info = $state(null);
+  // More tabs past the right edge (a phone): the edge fades, so it's
+  // plain there's more to scroll to.
+  let tabsEl = $state(null);
+  let moreTabs = $state(false);
+  const measureTabs = () => { if (tabsEl) moreTabs = tabsEl.scrollWidth - tabsEl.clientWidth - tabsEl.scrollLeft > 4; };
+  $effect(() => {
+    measureTabs();
+    addEventListener('resize', measureTabs);
+    return () => removeEventListener('resize', measureTabs);
+  });
   let name = $state('');
   let error = $state('');
   let loadError = $state('');
@@ -127,7 +137,7 @@
   <p class="muted">This server's name, who can sign in and how, and what it can do.</p>
 </div>
 
-<div class="tabs" role="tablist" aria-label="Settings">
+<div class="tabs" class:more={moreTabs} role="tablist" aria-label="Settings" bind:this={tabsEl} onscroll={measureTabs}>
   {#each tabs as t (t.key)}
     <button type="button" role="tab" class="tab" class:on={tab === t.key} aria-selected={tab === t.key} onclick={() => choose(t.key)}>{t.label}</button>
   {/each}
@@ -232,6 +242,7 @@
 <style>
   .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
   .tabs { display: flex; gap: 4px; margin-bottom: 20px; overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+  .tabs.more { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
   .tab { flex: none; height: 42px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-2);
     font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap; }
   .tab:hover { color: var(--text); }

@@ -30,6 +30,7 @@ echo "==> Web interface"
     npm ci --no-audit --no-fund
     touch node_modules
   fi
+  npm test
   npm run build
 )
 

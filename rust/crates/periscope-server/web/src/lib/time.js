@@ -18,3 +18,15 @@ export function until(t) {
   if (days === 1) return `until tomorrow at ${time}`;
   return `until ${when.toLocaleDateString([], { weekday: 'long' })} at ${time}`;
 }
+
+/** "8:22 PM", from seconds since 1970. */
+export function clock(t) {
+  return new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+/** "8:14 PM to 8:22 PM" for a run of the same thing, or just "8:22 PM"
+ *  when it all happened within the same minute. */
+export function span(from, to) {
+  const a = clock(from), b = clock(to);
+  return a === b ? b : `${a} to ${b}`;
+}

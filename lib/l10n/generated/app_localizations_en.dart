@@ -1202,6 +1202,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorDirect => 'Direct';
 
   @override
+  String get editorDirectHelp => 'Periscope connects to this address itself.';
+
+  @override
   String editorThroughItem(String name) {
     return '$name (SSH)';
   }
@@ -4155,6 +4158,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'That doesn\'t look like a Periscope Server.';
 
   @override
+  String get serverTooOld =>
+      'The server doesn\'t have this yet. Update Periscope Server, then try again.';
+
+  @override
   String get serverSignedOut =>
       'Signed out on the server. Sign in again in Settings.';
 
@@ -5652,6 +5659,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peopleMakeAdmin => 'Make Admin';
 
   @override
+  String peopleMakeAdminTitle(String name) {
+    return 'Make $name an Admin?';
+  }
+
+  @override
+  String get peopleMakeAdminBody =>
+      'Admins manage people, every computer, deploy keys, agent updates, Activity and the server\'s settings.';
+
+  @override
   String get peopleMakeMember => 'Make Member';
 
   @override
@@ -6897,6 +6913,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String evWebTerminalOff(String who) {
     return '$who turned off the web terminal';
+  }
+
+  @override
+  String evPicturesOn(String who) {
+    return '$who turned on computer pictures';
+  }
+
+  @override
+  String evPicturesOff(String who) {
+    return '$who turned off computer pictures and deleted them';
   }
 
   @override

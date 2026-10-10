@@ -275,9 +275,26 @@ class _Entry {
   final String? show;
 }
 
+/// What App Lock shows on this device: whether it can lock at all, whether
+/// it's on, and whether the device has a fingerprint or face to unlock with.
+/// Search finds only the rows the Security page shows.
+typedef LockShown = ({bool can, bool on, bool biometrics});
+
+/// The titles search can find, for tests.
+@visibleForTesting
+List<String> settingsSearchTitles(
+  AppLocalizations l,
+  TargetPlatform platform,
+  LockShown lock,
+) => _searchIndex(l, platform, lock).map((e) => e.title).toList();
+
 /// Every setting, for search. New settings are added here as well as to
 /// their section, so search never misses one.
-List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
+List<_Entry> _searchIndex(
+  AppLocalizations l,
+  TargetPlatform platform,
+  LockShown lock,
+) {
   final android = platform == TargetPlatform.android;
   return <_Entry>[
     _Entry(_Section.appearance, l.settingsTheme),
@@ -399,14 +416,18 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
     _Entry(_Section.terminal, l.settingsSnippets, l.settingsSnippetsBody),
     _Entry(_Section.terminal, l.settingsColors),
     _Entry(_Section.terminal, l.settingsFontSize),
-    _Entry(_Section.security, l.settingsAppLock, l.settingsAppLockBody),
-    _Entry(
-      _Section.security,
-      l.settingsLockBiometric,
-      l.settingsLockBiometricBody,
-    ),
-    _Entry(_Section.security, l.settingsLockAfter, l.settingsLockAfterBody),
-    _Entry(_Section.security, l.settingsChangePin),
+    if (lock.can)
+      _Entry(_Section.security, l.settingsAppLock, l.settingsAppLockBody),
+    if (lock.can && lock.on) ...<_Entry>[
+      if (lock.biometrics)
+        _Entry(
+          _Section.security,
+          l.settingsLockBiometric,
+          l.settingsLockBiometricBody,
+        ),
+      _Entry(_Section.security, l.settingsLockAfter, l.settingsLockAfterBody),
+      _Entry(_Section.security, l.settingsChangePin),
+    ],
     _Entry(_Section.security, l.settingsSshKeys, l.settingsSshKeysBody),
     _Entry(
       _Section.security,
@@ -514,8 +535,13 @@ class _SectionListState extends State<_SectionList> {
     final l = context.l10n;
     final selected = widget.selected;
     final embedded = widget.embedded;
+    final lock = AppScope.of(context).lock;
     final results = _search(
-      _searchIndex(l, Theme.of(context).platform),
+      _searchIndex(l, Theme.of(context).platform, (
+        can: lock != null,
+        on: lock != null && AppScope.of(context).settings.appLock,
+        biometrics: lock?.biometricsAvailable ?? false,
+      )),
       _query.text,
     );
     final sections = _searchSections(_query.text, l);

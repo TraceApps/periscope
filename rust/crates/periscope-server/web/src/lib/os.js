@@ -74,3 +74,12 @@ export function osLogo(id, kernel) {
   if ((kernel ?? '').startsWith('Linux')) return { file: 'linux', color: '#1a1a1a' };
   return { glyph: 'computer', color: 'rgb(0 0 0 / 0.87)' };
 }
+
+/** A system's name with its version, once: "Ubuntu 24.04.3 LTS" (whose
+ *  name already says 24.04), "Arch Linux", "Debian GNU/Linux 12". */
+export function systemName(about) {
+  const name = about?.name?.trim() ?? '';
+  const version = about?.version?.trim() ?? '';
+  if (!version || name.includes(version)) return name;
+  return [name, version].filter(Boolean).join(' ');
+}

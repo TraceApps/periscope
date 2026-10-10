@@ -149,3 +149,13 @@ export function toggle(query, token) {
 
 /** Whether [token] is in [query]. */
 export const has = (query, token) => parts(query.toLowerCase()).includes(token.toLowerCase());
+
+/** Whether a saved host in [status] (online, asleep, offline, unknown) shows
+ *  under the page's Show choice: Online is what answers, Offline is what
+ *  doesn't (asleep or not), In Use is only ever an agent's. */
+export function showsHost(show, status) {
+  if (show === 'online') return status === 'online';
+  if (show === 'in-use') return false;
+  if (show === 'offline') return status === 'offline' || status === 'asleep';
+  return true;
+}

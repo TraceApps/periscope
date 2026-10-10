@@ -184,6 +184,10 @@ EventLine describeEvent(
       return EventLine(Icons.terminal_rounded, l.evWebTerminalOn(who));
     case 'web_terminal_off':
       return EventLine(Icons.terminal_rounded, l.evWebTerminalOff(who));
+    case 'pictures_on':
+      return EventLine(Icons.settings_outlined, l.evPicturesOn(who));
+    case 'pictures_off':
+      return EventLine(Icons.settings_outlined, l.evPicturesOff(who));
     case 'file_downloaded':
       return EventLine(
         Icons.download_rounded,

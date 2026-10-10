@@ -18,13 +18,13 @@
   import MenuButton from '../lib/MenuButton.svelte';
   import HostImport from '../lib/HostImport.svelte';
   import { exportHosts } from '../lib/host-import.js';
-  import { has, matchesHost, parse, tagToken, toggle } from '../lib/filter.js';
+  import { has, matchesHost, showsHost, parse, tagToken, toggle } from '../lib/filter.js';
   import { notForShortcuts } from '../lib/shortcuts.js';
 
   // query: the Computers page's search, which tag pills here change too.
   // onTags: the tags on this person's hosts, for the page's tag chips.
   // onOpen(host, view): open it; view 'files' for an SSH host's files.
-  let { user, onOpen, query = $bindable(''), onTags = () => {} } = $props();
+  let { user, onOpen, query = $bindable(''), show = 'all', onTags = () => {} } = $props();
   let hosts = $state(null);
   let folders = $state([]);
   let sharingFolder = $state(null);
@@ -150,7 +150,7 @@
   // narrow them as they do the computers.
   const parsed = $derived(parse(query));
   const searching = $derived(query.trim() !== '');
-  const visible = $derived((hosts ?? []).filter((h) => matchesHost(h, parsed, statusOf(h))));
+  const visible = $derived((hosts ?? []).filter((h) => showsHost(show, statusOf(h)) && matchesHost(h, parsed, statusOf(h))));
   const sections = $derived.by(() => {
     const out = [];
     const mine = sorted(visible.filter((h) => h.mine));
@@ -503,7 +503,7 @@
     {/snippet}
   </Empty>
 {:else if !visible.length}
-  <Empty compact icon="search" title="No Hosts Match">Try other words, or clear the search.</Empty>
+  <Empty compact icon="search" title="No Hosts Match">{searching ? 'Try other words, or clear the search.' : 'Try showing them all.'}</Empty>
 {:else}
   {#each sections as sec (sec.key)}
     {#if sec.title}
@@ -793,7 +793,8 @@
   .share { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; max-height: 190px; overflow: auto; }
   .share legend { font-size: 13px; font-weight: 600; padding: 0 6px; }
   .check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 400; }
-  .two { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
+  .two { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; }
+  .two > .field, .two input { min-width: 0; }
   .end { display: flex; justify-content: flex-end; gap: 8px; }
   .field-hint { font-size: 12.5px; font-weight: 400; color: var(--text-3); }
   .small { font-size: 13px; }

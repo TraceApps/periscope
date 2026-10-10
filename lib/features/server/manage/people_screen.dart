@@ -107,6 +107,18 @@ class _PeopleScreenState extends State<PeopleScreen>
     if (action == null || !mounted) return;
     switch (action) {
       case 'role':
+        // Making someone an admin hands them the whole server: asked first.
+        if (!admin &&
+            !await confirmAction(
+              context,
+              title: l.peopleMakeAdminTitle(name),
+              body: l.peopleMakeAdminBody,
+              action: l.peopleMakeAdmin,
+              danger: false,
+            )) {
+          return;
+        }
+        if (!mounted) return;
         if (await attempt(
           context,
           () => _server.api(
