@@ -15,7 +15,6 @@
   let name = $state('');
   let username = $state('');
   let password = $state('');
-  let again = $state('');
   let error = $state('');
   let busy = $state(false);
   // Strong enough for this server's policy (StrengthMeter).
@@ -32,10 +31,6 @@
   async function submit(e) {
     e.preventDefault();
     error = '';
-    if (password !== again) {
-      error = "The passwords don't match.";
-      return;
-    }
     busy = true;
     try {
       await api('POST', `/invite/${encodeURIComponent(token)}`, reset ? { password } : { name, username, password });
@@ -80,10 +75,6 @@
         <PasswordInput id="password" bind:value={password} autocomplete="new-password" minlength="10" required />
         <span class="hint">At least 10 characters{server.strongPasswords ? ', and hard to guess' : ''}.</span>
         <StrengthMeter {password} mine={[name, username, info.person]} strong={server.strongPasswords} bind:ok={strongEnough} />
-      </div>
-      <div class="field">
-        <label for="again">Password Again</label>
-        <PasswordInput id="again" bind:value={again} autocomplete="new-password" required />
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <button class="button primary" disabled={busy || !strongEnough}>{reset ? 'Set Password' : 'Create Account'}</button>

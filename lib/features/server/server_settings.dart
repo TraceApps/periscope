@@ -216,10 +216,20 @@ class _SignInDialogState extends State<_SignInDialog> {
     if (_address.text.trim().isNotEmpty) _askOptions(at: Duration.zero);
   }
 
+  /// The server's own setup link pasted in (http://host:port/setup#CODE):
+  /// the server's address, and its setup code for Set Up This New Server.
+  static ({String address, String? code}) _split(String text) {
+    final m = RegExp(r'^(.*?)/setup#([0-9A-Za-z]{5}(?:-[0-9A-Za-z]{5})+)$')
+        .firstMatch(text.trim());
+    return m == null
+        ? (address: text.trim(), code: null)
+        : (address: m.group(1)!, code: m.group(2)!.toUpperCase());
+  }
+
   /// Asks the address what it offers, a moment after typing stops.
   void _askOptions({Duration at = const Duration(milliseconds: 600)}) {
     _ask?.cancel();
-    final address = _address.text.trim();
+    final address = _split(_address.text).address;
     if (address.length < 4 ||
         !address.contains('.') && !address.contains(':')) {
       if (_options != null) setState(() => _options = null);
@@ -228,7 +238,7 @@ class _SignInDialogState extends State<_SignInDialog> {
     _ask = Timer(at, () async {
       final found = await widget.server.signInOptions(address);
       final fresh = found != null && await widget.server.setupNeeded(address);
-      if (mounted && _address.text.trim() == address) {
+      if (mounted && _split(_address.text).address == address) {
         setState(() {
           _options = found;
           _newServer = fresh;
@@ -245,8 +255,11 @@ class _SignInDialogState extends State<_SignInDialog> {
       _error = null;
     });
     try {
-      final token = await SsoFlow.instance.run(_address.text, provider);
-      await widget.server.signInWithToken(_address.text, token);
+      final token = await SsoFlow.instance.run(
+        _split(_address.text).address,
+        provider,
+      );
+      await widget.server.signInWithToken(_split(_address.text).address, token);
       if (mounted) Navigator.of(context).pop(true);
     } on ServerException catch (e) {
       if (mounted) {
@@ -265,8 +278,11 @@ class _SignInDialogState extends State<_SignInDialog> {
   Future<void> _join({bool setup = false}) async {
     final signedIn = await showDialog<bool>(
       context: context,
-      builder: (_) =>
-          _JoinDialog(widget.server, address: setup ? _address.text : null),
+      builder: (_) => _JoinDialog(
+        widget.server,
+        address: setup ? _split(_address.text).address : null,
+        code: setup ? _split(_address.text).code : null,
+      ),
     );
     if (signedIn == true && mounted) Navigator.of(context).pop(true);
   }
@@ -274,8 +290,11 @@ class _SignInDialogState extends State<_SignInDialog> {
   Future<void> _forgot() async {
     final sent = await showDialog<String>(
       context: context,
-      builder: (_) =>
-          _ForgotDialog(widget.server, _address.text, initial: _user.text),
+      builder: (_) => _ForgotDialog(
+        widget.server,
+        _split(_address.text).address,
+        initial: _user.text,
+      ),
     );
     if (sent != null && mounted) setState(() => _notice = sent);
   }
@@ -308,7 +327,7 @@ class _SignInDialogState extends State<_SignInDialog> {
     });
     try {
       await widget.server.signIn(
-        _address.text,
+        _split(_address.text).address,
         _user.text,
         _password.text,
         code: _asking ? _code.text : null,
@@ -387,7 +406,7 @@ class _SignInDialogState extends State<_SignInDialog> {
                 const SizedBox(height: Tk.s4),
                 TextField(
                   controller: _address,
-                  autofocus: _address.text.isEmpty,
+                  autofocus: _split(_address.text).address.isEmpty,
                   keyboardType: TextInputType.url,
                   autocorrect: false,
                   enabled: !_busy,
@@ -427,7 +446,9 @@ class _SignInDialogState extends State<_SignInDialog> {
                   const SizedBox(height: Tk.s3),
                   TextField(
                     controller: _user,
-                    autofocus: _address.text.isNotEmpty && _user.text.isEmpty,
+                    autofocus:
+                        _split(_address.text).address.isNotEmpty &&
+                        _user.text.isEmpty,
                     autocorrect: false,
                     enabled: !_busy,
                     autofillHints: const <String>[AutofillHints.username],
@@ -438,7 +459,8 @@ class _SignInDialogState extends State<_SignInDialog> {
                   PasswordField(
                     controller: _password,
                     autofocus:
-                        _address.text.isNotEmpty && _user.text.isNotEmpty,
+                        _split(_address.text).address.isNotEmpty &&
+                        _user.text.isNotEmpty,
                     onSubmitted: (_) => unawaited(_submit()),
                   ),
                   if (_options?.canReset ?? false)
@@ -515,8 +537,11 @@ class _SignInDialogState extends State<_SignInDialog> {
 /// Uses an invite or reset link pasted in, or makes a new server's first
 /// account: one form with the fields each needs. Pops true once signed in.
 class _JoinDialog extends StatefulWidget {
-  const _JoinDialog(this.server, {this.address});
+  const _JoinDialog(this.server, {this.address, this.code});
   final PeriscopeServer server;
+
+  /// The setup code, when it came with the server's setup link.
+  final String? code;
 
   /// Set: the server at this address is new, and this makes its first
   /// account. Null: an invite or reset link is pasted.
@@ -532,7 +557,6 @@ class _JoinDialogState extends State<_JoinDialog> {
   final TextEditingController _name = TextEditingController();
   final TextEditingController _username = TextEditingController();
   final TextEditingController _password = TextEditingController();
-  final TextEditingController _again = TextEditingController();
   InviteLink? _found;
   bool _busy = false;
   String? _error;
@@ -543,13 +567,13 @@ class _JoinDialogState extends State<_JoinDialog> {
   @override
   void initState() {
     super.initState();
+    if (widget.code case final code?) _code.text = code;
     for (final c in <TextEditingController>[
       _link,
       _code,
       _name,
       _username,
       _password,
-      _again,
     ]) {
       c.addListener(() => setState(() {}));
     }
@@ -563,7 +587,6 @@ class _JoinDialogState extends State<_JoinDialog> {
       _name,
       _username,
       _password,
-      _again,
     ]) {
       c.dispose();
     }
@@ -572,7 +595,6 @@ class _JoinDialogState extends State<_JoinDialog> {
 
   bool get _formReady =>
       _password.text.length >= 10 &&
-      _password.text == _again.text &&
       (_reset ||
           (_name.text.trim().isNotEmpty && _username.text.trim().isNotEmpty)) &&
       (!_setup || _code.text.trim().isNotEmpty);
@@ -705,7 +727,6 @@ class _JoinDialogState extends State<_JoinDialog> {
                   _reset ? l.serverNewPassword : l.serverPasswordLabel,
                   secret: true,
                 ),
-                _field(_again, l.serverPasswordAgain, secret: true),
                 Padding(
                   padding: const EdgeInsets.only(top: Tk.s2),
                   child: Text(

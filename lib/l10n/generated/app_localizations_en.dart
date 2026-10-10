@@ -6585,11 +6585,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverPasswordLabel => 'Password';
 
   @override
-  String get serverPasswordAgain => 'Password Again';
-
-  @override
-  String get serverPasswordHint =>
-      'At least 10 characters. The two must match.';
+  String get serverPasswordHint => 'At least 10 characters.';
 
   @override
   String get commonContinue => 'Continue';

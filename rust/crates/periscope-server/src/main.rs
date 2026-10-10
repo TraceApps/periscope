@@ -164,7 +164,7 @@ async fn main() -> Result<()> {
     let users: i64 = app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
     if users == 0 {
         let code = devices::readable_token(3);
-        println!("First run: open the server in a browser and set it up with the code {code}");
+        print!("{}", setup_lines(&code, port, public.as_deref(), &connect::own_addresses()));
         *app.setup_code.lock().unwrap() = Some(code);
     }
 
@@ -309,4 +309,42 @@ async fn main() -> Result<()> {
         })
         .await?;
     Ok(())
+}
+
+/// What the server says on first start: a link to set it up for each way to
+/// reach it, with the code after `#` (so it never goes to a proxy or an
+/// access log, and the page fills it in), then the first as a QR code to
+/// scan from a phone, and the code alone for any other address.
+fn setup_lines(code: &str, port: u16, public: Option<&str>, addresses: &[std::net::Ipv4Addr]) -> String {
+    let mut links: Vec<String> = Vec::new();
+    if let Some(p) = public {
+        links.push(format!("{}/setup#{code}", p.trim_end_matches('/')));
+    }
+    links.extend(addresses.iter().map(|a| format!("http://{a}:{port}/setup#{code}")));
+    links.push(format!("http://localhost:{port}/setup#{code}"));
+    let mut out = String::from("First run: open one of these in a browser to set up Periscope:\n");
+    for l in &links {
+        out.push_str(&format!("  {l}\n"));
+    }
+    if let Ok(qr) = qrcode::QrCode::new(links[0].as_bytes()) {
+        // Drawn in light on the (usually dark) terminal: what a scanner
+        // expects to see as the code's light squares.
+        use qrcode::render::unicode::Dense1x2;
+        out.push_str(&qr.render::<Dense1x2>().dark_color(Dense1x2::Light).light_color(Dense1x2::Dark).quiet_zone(true).build());
+        out.push('\n');
+    }
+    out.push_str(&format!("Or any address of this machine, with the setup code {code}\n"));
+    out
+}
+
+#[cfg(test)]
+mod first_run_tests {
+    #[test]
+    fn the_setup_lines_carry_the_code_in_each_link() {
+        let lines = super::setup_lines("K7Q2M-X9PDA-3RT8C", 28740, Some("https://remote.example.com/"), &["192.0.2.10".parse().unwrap()]);
+        assert!(lines.contains("https://remote.example.com/setup#K7Q2M-X9PDA-3RT8C"));
+        assert!(lines.contains("http://192.0.2.10:28740/setup#K7Q2M-X9PDA-3RT8C"));
+        assert!(lines.contains("http://localhost:28740/setup#K7Q2M-X9PDA-3RT8C"));
+        assert!(lines.contains("setup code K7Q2M-X9PDA-3RT8C"));
+    }
 }

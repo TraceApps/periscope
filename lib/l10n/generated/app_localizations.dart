@@ -10882,16 +10882,10 @@ abstract class AppLocalizations {
   /// **'Password'**
   String get serverPasswordLabel;
 
-  /// No description provided for @serverPasswordAgain.
-  ///
-  /// In en, this message translates to:
-  /// **'Password Again'**
-  String get serverPasswordAgain;
-
   /// No description provided for @serverPasswordHint.
   ///
   /// In en, this message translates to:
-  /// **'At least 10 characters. The two must match.'**
+  /// **'At least 10 characters.'**
   String get serverPasswordHint;
 
   /// No description provided for @commonContinue.
