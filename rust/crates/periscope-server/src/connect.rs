@@ -279,7 +279,15 @@ pub(crate) async fn open_session(
                 app.relay.as_ref().unwrap().answered(token, &ufrag);
             }
             crate::log_line!("relay for {name}: agent told {addr}, viewer offered {}", addrs.iter().map(|a| a.to_string()).collect::<Vec<_>>().join(", "));
-            relay::with_relays(&sdp, &addrs, app.relay_only)
+            // And over a WebSocket, at the address the viewer reached the
+            // server at, for a viewer whose UDP doesn't get through.
+            let base = crate::devices::base_url(app, headers);
+            let tunnel = base.strip_prefix("https://").map(|h| format!("wss://{h}")).or_else(|| base.strip_prefix("http://").map(|h| format!("ws://{h}")));
+            let sdp = relay::with_relays(&sdp, &addrs, app.relay_only);
+            match tunnel {
+                Some(t) => relay::with_tunnel(&sdp, &format!("{t}/api/relay")),
+                None => sdp,
+            }
         }
         _ => sdp,
     };

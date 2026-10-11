@@ -1750,6 +1750,12 @@ abstract class AppLocalizations {
   /// **'Through the server\'s relay'**
   String get sessionPathRelay;
 
+  /// No description provided for @sessionPathRelayWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Through the server\'s relay, over HTTPS'**
+  String get sessionPathRelayWeb;
+
   /// No description provided for @sessionConnectionGood.
   ///
   /// In en, this message translates to:
@@ -10977,6 +10983,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Going through the relay: a direct path would be faster.'**
   String get statsWhyRelay;
+
+  /// No description provided for @statsWhyRelayWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Going through the relay over HTTPS, as UDP doesn\'t get through: a direct path would be faster.'**
+  String get statsWhyRelayWeb;
 
   /// No description provided for @evSessionEnded.
   ///

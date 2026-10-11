@@ -962,6 +962,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionPathRelay => 'Through the server\'s relay';
 
   @override
+  String get sessionPathRelayWeb => 'Through the server\'s relay, over HTTPS';
+
+  @override
   String get sessionConnectionGood => 'Connection: Good';
 
   @override
@@ -6669,6 +6672,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get statsWhyRelay =>
       'Going through the relay: a direct path would be faster.';
+
+  @override
+  String get statsWhyRelayWeb =>
+      'Going through the relay over HTTPS, as UDP doesn\'t get through: a direct path would be faster.';
 
   @override
   String evSessionEnded(String who, String viewer, String pc) {

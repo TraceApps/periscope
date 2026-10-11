@@ -200,7 +200,7 @@ fn http(port: u16, door: &Door, settings: &settings::Settings) -> Result<()> {
             (tiny_http::Method::Post, "/offer") => {
                 let mut sdp = String::new();
                 req.as_reader().read_to_string(&mut sdp)?;
-                match door.open(&sdp, None, None, &[]) {
+                match door.open(&sdp, None, None, None, &[]) {
                     Ok(answer) => tiny_http::Response::from_string(answer),
                     Err(e) => {
                         logln!("viewer refused: {e:#}");
@@ -244,6 +244,7 @@ impl Door {
         offer: &str,
         vouched: Option<Vouched>,
         relay: Option<(std::net::SocketAddr, &str)>,
+        tunnel: Option<String>,
         stun: &[String],
     ) -> Result<String> {
         crate::logs::session_starts();
@@ -262,6 +263,13 @@ impl Door {
         let mut peer = Peer::reporting(&self.ip, Some(&self.identity), Some(Duration::from_millis(250)))?;
         if let Some((addr, token)) = relay {
             peer.relay_through(addr, token)?;
+            // And over a WebSocket to the server, for a network that lets
+            // no UDP out (the relay's UDP is the way while it gets through).
+            if let Some(url) = tunnel
+                && let Err(e) = peer.tunnel_to_relay(url)
+            {
+                logln!("relay over a WebSocket not started: {e:#}");
+            }
         }
         if !stun.is_empty() {
             match peer.learn_public_address(stun) {

@@ -62,6 +62,7 @@ class SessionStats {
     }
     if ((rttMs ?? 0) > 80) return l.statsWhyRtt;
     if (path == 'relay') return l.statsWhyRelay;
+    if (path == 'relay-web') return l.statsWhyRelayWeb;
     return null;
   }
 }
@@ -226,9 +227,12 @@ class StatsOverlay extends StatelessWidget {
                             switch (now!.path) {
                               'lan' => l.sessionPathLan,
                               'relay' => l.sessionPathRelay,
+                              'relay-web' => l.sessionPathRelayWeb,
                               _ => l.sessionPathInternet,
                             },
-                            dot: now.path == 'relay' ? c.textSecondary : c.reachable,
+                            dot: (now.path ?? '').startsWith('relay')
+                                ? c.textSecondary
+                                : c.reachable,
                           ),
                         ],
                       ),

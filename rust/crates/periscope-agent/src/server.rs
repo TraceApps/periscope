@@ -395,7 +395,9 @@ fn handle(
             crate::logs::session_starts();
             crate::logs::viewer_named(&by);
             logln!("{by} connecting through the server");
-            Some(match door.open(m["offer"].as_str()?, Some(vouched), relay, &stun) {
+            // The relay over a WebSocket, at the server this is joined to.
+            let tunnel = relay.and_then(|_| periscope_stream::tunnel::url_for(&e.url));
+            Some(match door.open(m["offer"].as_str()?, Some(vouched), relay, tunnel, &stun) {
                 Ok(sdp) => json!({ "type": "answer", "id": id, "sdp": sdp }),
                 Err(e) => json!({ "type": "refused", "id": id, "error": format!("{e:#}") }),
             })

@@ -86,9 +86,22 @@ impl Default for Bell {
 /// A Periscope Server relaying for this end (see [Peer::relay_through]).
 struct Relay {
     addr: SocketAddr,
-    hello: Vec<u8>,
+    /// An agent's hello (a viewer says none).
+    hello: Option<Vec<u8>>,
     next: Instant,
+    /// When something last came from the relay over UDP (its answer to a
+    /// hello, or a packet passed on): its UDP gets through.
+    udp_heard: Option<Instant>,
+    /// The relay over a WebSocket, for when it doesn't (see [crate::tunnel]).
+    tunnel: Option<crate::tunnel::Tunnel>,
 }
+
+/// The relay's answer to a hello (the server's relay.rs ACK).
+const RELAY_ACK: &[u8] = b"\xffPSA";
+
+/// Heard from over UDP this recently, the relay is sent to there; else
+/// through its tunnel, once that works.
+const RELAY_UDP_FRESH: Duration = Duration::from_secs(25);
 
 /// How a relay hello starts: no WebRTC packet starts with 0xFF, so the
 /// relay tells them apart (the server's relay.rs).
@@ -97,6 +110,12 @@ pub const RELAY_HELLO: &[u8] = b"\xffPSR";
 /// How often the relay hears from this end, keeping its way through the
 /// home router open.
 const RELAY_EVERY: Duration = Duration::from_secs(10);
+
+impl Relay {
+    fn udp_fresh(&self) -> bool {
+        self.udp_heard.is_some_and(|h| h.elapsed() < RELAY_UDP_FRESH)
+    }
+}
 
 impl Peer {
     /// A peer on a fresh UDP port of [ip], known by [identity] (a new one
@@ -208,12 +227,13 @@ impl Peer {
         self.heard.elapsed()
     }
 
-    /// How the other end is reached: "relay" through a Periscope Server,
-    /// "lan" on a private network, or "internet" straight across it.
+    /// How the other end is reached: "relay" through a Periscope Server
+    /// ("relay-web" over its WebSocket, where UDP doesn't get through), "lan"
+    /// on a private network, or "internet" straight across it.
     pub fn path(&self) -> &'static str {
         let Some(from) = self.from else { return "" };
         if self.relay.as_ref().is_some_and(|r| r.addr == from) {
-            return "relay";
+            return if self.tunneled() { "relay-web" } else { "relay" };
         }
         let private = match from.ip() {
             std::net::IpAddr::V4(ip) => ip.is_private() || ip.is_loopback() || ip.is_link_local(),
@@ -251,10 +271,92 @@ impl Peer {
         self.socket.send_to(&hello, addr)?;
         self.relay = Some(Relay {
             addr,
-            hello,
+            hello: Some(hello),
             next: Instant::now() + RELAY_EVERY,
+            udp_heard: None,
+            tunnel: None,
         });
         Ok(())
+    }
+
+    /// The relay (see [relay_through]) over a WebSocket at [url] as well,
+    /// for when UDP doesn't get through: its hello goes that way too, and
+    /// the relay is reached through it once it works and UDP doesn't.
+    pub fn tunnel_to_relay(&mut self, url: String) -> Result<()> {
+        let waker = self.waker()?;
+        let Some(r) = self.relay.as_mut() else { anyhow::bail!("no relay to tunnel to") };
+        r.tunnel = Some(crate::tunnel::Tunnel::open(url, r.hello.clone(), waker));
+        Ok(())
+    }
+
+    /// A viewer's way to the relay at [addr] over a WebSocket at [url]
+    /// (the server names both in its answer, see [crate::tunnel::named_in]),
+    /// for when its UDP doesn't get through.
+    pub fn relay_tunnel_for_viewer(&mut self, addr: SocketAddr, url: String) -> Result<()> {
+        let waker = self.waker()?;
+        self.relay = Some(Relay {
+            addr,
+            hello: None,
+            next: Instant::now() + RELAY_EVERY,
+            udp_heard: None,
+            tunnel: Some(crate::tunnel::Tunnel::open(url, None, waker)),
+        });
+        Ok(())
+    }
+
+    /// Whether the relay is reached through its WebSocket now.
+    pub fn tunneled(&self) -> bool {
+        self.relay.as_ref().is_some_and(|r| r.tunnel.as_ref().is_some_and(|t| t.proven()) && !r.udp_fresh())
+    }
+
+    /// [contents] to [to]: through the relay's tunnel when that's the way
+    /// (the relay not heard over UDP, the tunnel working), else over UDP.
+    /// Both until the tunnel has shown it works: either may be the one.
+    fn transmit(&self, contents: &[u8], to: SocketAddr) -> std::io::Result<usize> {
+        if let Some(r) = &self.relay
+            && r.addr == to
+            && let Some(t) = &r.tunnel
+            && !r.udp_fresh()
+        {
+            t.send(contents);
+            if t.proven() {
+                return Ok(contents.len());
+            }
+        }
+        self.socket.send_to(contents, to)
+    }
+
+    /// Hands str0m what came through the relay's tunnel. Whether anything did.
+    fn take_tunnel(&mut self, events: &mut Vec<Event>) -> Result<bool> {
+        let Some((addr, packets)) = self.relay.as_ref().and_then(|r| Some((r.addr, r.tunnel.as_ref()?.take()))) else {
+            return Ok(false);
+        };
+        let destination = self.socket.local_addr()?;
+        let mut any = false;
+        for packet in packets {
+            if packet.starts_with(RELAY_ACK) {
+                continue;
+            }
+            any = true;
+            self.note_arrival(addr);
+            let Ok(contents) = packet.as_slice().try_into() else { continue };
+            self.rtc.handle_input(Input::Receive(Instant::now(), Receive { proto: Protocol::Udp, source: addr, destination, contents }))?;
+            self.poll(events)?;
+        }
+        Ok(any)
+    }
+
+    /// A datagram from [source] that's only the relay saying its UDP gets
+    /// through (its answer to a hello): noted, and nothing more.
+    /// [ack]: the datagram is an answer to a hello.
+    fn is_relay_ack(&mut self, source: SocketAddr, ack: bool) -> bool {
+        match self.relay.as_mut() {
+            Some(r) if r.addr == source => {
+                r.udp_heard = Some(Instant::now());
+                ack
+            }
+            _ => false,
+        }
     }
 
     /// Sends what's due, then waits for the network until [deadline] (or
@@ -286,7 +388,7 @@ impl Peer {
             let timeout = match self.rtc.poll_output()? {
                 Output::Timeout(t) => t,
                 Output::Transmit(t) => {
-                    self.socket.send_to(&t.contents, t.destination)?;
+                    self.transmit(&t.contents, t.destination)?;
                     self.sent += 1;
                     continue;
                 }
@@ -300,7 +402,14 @@ impl Peer {
                 && now >= r.next
             {
                 r.next = now + RELAY_EVERY;
-                let _ = self.socket.send_to(&r.hello, r.addr);
+                if let Some(hello) = &r.hello {
+                    let _ = self.socket.send_to(hello, r.addr);
+                    // Through the tunnel too: the relay keeps it as the way
+                    // to this end while UDP's quiet (and the WebSocket open).
+                    if let Some(t) = &r.tunnel {
+                        t.send(hello);
+                    }
+                }
             }
             if now >= deadline || (early && !events.is_empty()) {
                 if timeout <= now && timers < 16 {
@@ -324,6 +433,8 @@ impl Peer {
             let input = match self.recv_within(wait) {
                 Ok(Some((_, source))) if self.stun_servers.contains(&source) => continue,
                 Ok(Some((_, source))) if self.is_nudge(source) => {
+                    // What the relay's tunnel brought, if that's what rang.
+                    self.take_tunnel(&mut events)?;
                     if early {
                         // Back with whatever else is already here.
                         self.take_waiting(&mut events)?;
@@ -332,6 +443,10 @@ impl Peer {
                     continue;
                 }
                 Ok(Some((n, source))) => {
+                    let ack = self.buf[..n].starts_with(RELAY_ACK);
+                    if self.is_relay_ack(source, ack) {
+                        continue;
+                    }
                     self.note_arrival(source);
                     self.buf.truncate(n);
                     // Anything that isn't WebRTC (a stray datagram) is
@@ -428,7 +543,7 @@ impl Peer {
                 Output::Transmit(t) => {
                     // The socket doesn't wait here: a packet it has no room
                     // for is lost, as any may be, and sent again if it matters.
-                    match self.socket.send_to(&t.contents, t.destination) {
+                    match self.transmit(&t.contents, t.destination) {
                         Err(e) if e.kind() != ErrorKind::WouldBlock => return Err(e.into()),
                         _ => self.sent += 1,
                     }
@@ -443,12 +558,16 @@ impl Peer {
     /// before the next: its secure layer holds only a few dozen packets,
     /// which a busy data channel fills. Whether there was anything.
     fn take_waiting(&mut self, events: &mut Vec<Event>) -> Result<bool> {
+        let mut any = self.take_tunnel(events)?;
         self.socket.set_nonblocking(true)?;
-        let mut any = false;
         let result = loop {
             self.buf.resize(2000, 0);
             match self.socket.recv_from(&mut self.buf) {
                 Ok((_, source)) if self.stun_servers.contains(&source) || self.is_nudge(source) => {}
+                Ok((n, source)) if {
+                    let ack = self.buf[..n].starts_with(RELAY_ACK);
+                    self.is_relay_ack(source, ack)
+                } => {}
                 Ok((n, source)) => {
                     any = true;
                     self.note_arrival(source);

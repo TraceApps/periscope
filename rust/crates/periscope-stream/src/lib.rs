@@ -18,6 +18,7 @@ pub mod pairing;
 pub mod peer;
 pub mod record;
 pub mod stun;
+pub mod tunnel;
 pub mod wire;
 
 use std::io::{Read, Write};
@@ -458,6 +459,13 @@ fn session(
     let mut methods: Vec<String> = Vec::new();
     // Pairing by a typed code, under way (see crate::pairing).
     let mut exchange: Option<pairing::Exchange> = None;
+    // Through the server: its relay over a WebSocket too, where this
+    // device's UDP doesn't get through (a network that lets only web out).
+    if let Some((url, addr)) = tunnel::named_in(&answer)
+        && let Err(e) = peer.relay_tunnel_for_viewer(addr, url)
+    {
+        tracing::warn!("relay over a WebSocket not started: {e:#}");
+    }
     let answer = SdpAnswer::from_sdp_string(&answer).context("the agent's answer wasn't SDP")?;
     // The computer the encryption will hold to is the one checked above.
     if identity::answer_held_to(&answer).as_deref() != Some(theirs.as_str()) {

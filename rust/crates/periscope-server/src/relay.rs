@@ -334,6 +334,8 @@ impl Relay {
         let _ = sock.set_recv_buffer_size(4 << 20);
         let _ = sock.set_send_buffer_size(4 << 20);
         socket.set_nonblocking(true)?;
+        // The port it's on (the one asked for, or the system's pick for 0).
+        let port = socket.local_addr()?.port();
         let socket = UdpSocket::from_std(socket)?;
         let relay = Arc::new(Self {
             table: Mutex::default(),
@@ -485,6 +487,10 @@ pub async fn tunnel(axum::extract::State(app): axum::extract::State<Arc<crate::A
     let Some(relay) = app.relay.clone() else {
         return (axum::http::StatusCode::NOT_FOUND, "This server has no relay.").into_response();
     };
+    upgrade(relay, ws)
+}
+
+fn upgrade(relay: Arc<Relay>, ws: axum::extract::WebSocketUpgrade) -> axum::response::Response {
     ws.max_message_size(4096).on_upgrade(move |socket| run_tunnel(relay, socket))
 }
 
@@ -737,6 +743,21 @@ pub fn with_relays(sdp: &str, addrs: &[SocketAddr], only: bool) -> String {
     s
 }
 
+/// [sdp] naming the relay's WebSocket at [url] for an end whose UDP doesn't
+/// get through (the app's peer finds it, periscope_stream::tunnel::named_in):
+/// a session-level line, before the first media section, which a browser
+/// passes over.
+pub fn with_tunnel(sdp: &str, url: &str) -> String {
+    let line = format!("a=x-periscope-relay:{url}\r\n");
+    match sdp.find("\r\nm=").or_else(|| sdp.find("\nm=")) {
+        Some(i) => {
+            let at = i + if sdp[i..].starts_with("\r\n") { 2 } else { 1 };
+            format!("{}{line}{}", &sdp[..at], &sdp[at..])
+        }
+        None => format!("{sdp}{line}"),
+    }
+}
+
 /// For testing how the agent copes with a slow network: what it sends
 /// through the relay goes no faster than PERISCOPE_RELAY_TEST_KBPS
 /// ("kbit/s" or "kbit/s,ms" with a delay added), queued as a slow link's
@@ -915,6 +936,88 @@ mod tests {
         assert!(!t.reached_at.contains_key(&stranger));
         t.remove("tok");
         assert!(t.reached_at.is_empty());
+    }
+
+    /// A computer and a viewer whose UDP gets nowhere (the relay's address
+    /// for both is one that drops it), each with only the relay's way in,
+    /// still connect: through the relay's WebSocket at both ends, with
+    /// str0m's own encryption and a data channel across.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn peers_with_no_udp_connect_through_websockets() {
+        assert_eq!(connect_through_relay(false).await, ("over the WebSocket".to_owned(), "relay", true));
+    }
+
+    /// Where the relay's UDP gets through, that's the way: the WebSockets
+    /// open, and carry nothing past the first moments.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn peers_whose_udp_gets_through_use_it() {
+        assert_eq!(connect_through_relay(true).await, ("over the WebSocket".to_owned(), "relay", false));
+    }
+
+    /// A viewer and a computer each reaching the relay over UDP ([udp]) or
+    /// not, with both tunnels open: what the computer got, how it was
+    /// reached, and whether both ends went through their tunnels.
+    async fn connect_through_relay(udp: bool) -> (String, &'static str, bool) {
+        use periscope_stream::peer::Peer;
+        use str0m::Event;
+        let relay = Relay::start(0).await.unwrap();
+        let r = relay.clone();
+        let router = axum::Router::new().route(
+            "/api/relay",
+            axum::routing::get(move |ws: axum::extract::WebSocketUpgrade| {
+                let r = r.clone();
+                async move { upgrade(r, ws) }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://{}/api/relay", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+        let done = tokio::task::spawn_blocking(move || -> anyhow::Result<(String, &'static str, bool)> {
+            // UDP to the discard port goes nowhere, nothing listening.
+            let nowhere: SocketAddr = if udp { format!("127.0.0.1:{}", relay.port).parse().unwrap() } else { "127.0.0.1:9".parse().unwrap() };
+            let strip = |sdp: &str| sdp.lines().filter(|l| !l.starts_with("a=candidate:")).map(|l| format!("{l}\r\n")).collect::<String>();
+            let mut viewer = Peer::viewer("127.0.0.1", None, false)?;
+            let mut api = viewer.rtc.sdp_api();
+            let channel = api.add_channel("input".into());
+            let (offer, pending) = api.apply().unwrap();
+            let offer = strip(&offer.to_sdp_string());
+            let token = relay.open(&ice_ufrag(&offer).unwrap());
+
+            let mut agent = Peer::new("127.0.0.1", None)?;
+            agent.relay_through(nowhere, &token)?;
+            agent.tunnel_to_relay(url.clone())?;
+            let answer = agent.rtc.sdp_api().accept_offer(str0m::change::SdpOffer::from_sdp_string(&offer)?)?.to_sdp_string();
+            relay.answered(&token, &ice_ufrag(&answer).unwrap());
+            let answer = with_tunnel(&with_relays(&answer, &[nowhere], true), &url);
+            let (named_url, named_addr) = periscope_stream::tunnel::named_in(&answer).unwrap();
+            viewer.relay_tunnel_for_viewer(named_addr, named_url)?;
+            viewer.rtc.sdp_api().accept_answer(pending, str0m::change::SdpAnswer::from_sdp_string(&answer)?)?;
+
+            let until = Instant::now() + Duration::from_secs(15);
+            let mut sent = false;
+            while Instant::now() < until {
+                for e in viewer.step(Instant::now() + Duration::from_millis(5))? {
+                    if let Event::ChannelOpen(id, _) = e
+                        && id == channel
+                        && !sent
+                    {
+                        viewer.rtc.channel(id).unwrap().write(false, b"over the WebSocket")?;
+                        sent = true;
+                    }
+                }
+                for e in agent.step(Instant::now() + Duration::from_millis(5))? {
+                    if let Event::ChannelData(d) = e {
+                        return Ok((String::from_utf8_lossy(&d.data).into_owned(), agent.path(), viewer.tunneled() || agent.tunneled()));
+                    }
+                }
+            }
+            anyhow::bail!("never connected (viewer tunneled {}, agent tunneled {})", viewer.tunneled(), agent.tunneled())
+        })
+        .await
+        .unwrap()
+        .unwrap();
+        done
     }
 
     #[test]

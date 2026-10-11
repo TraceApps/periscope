@@ -4781,6 +4781,7 @@ dependencies = [
  "openidconnect",
  "periscope-core",
  "periscope-rdp",
+ "periscope-stream",
  "periscope-vnc",
  "qrcode",
  "rand_core 0.6.4",
@@ -4793,6 +4794,7 @@ dependencies = [
  "sha1 0.10.7",
  "sha2 0.10.9",
  "socket2",
+ "str0m",
  "tokio",
  "zxcvbn",
 ]
@@ -4812,6 +4814,7 @@ dependencies = [
  "periscope-rdp",
  "periscope-vnc",
  "ringbuf",
+ "rustls",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -4820,6 +4823,8 @@ dependencies = [
  "str0m",
  "tokio",
  "tracing",
+ "tungstenite",
+ "url",
 ]
 
 [[package]]

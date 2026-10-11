@@ -757,7 +757,7 @@ document.getElementById('moreBtn').innerHTML = svg('dots-three-vertical');
 // on the toolbar's tab and its signal icon, and a word when the picture
 // changes to suit the network.
 let quality = null;
-const PATHS = { lan: 'Direct (local network)', internet: 'Direct (internet)', relay: "Through the server's relay" };
+const PATHS = { lan: 'Direct (local network)', internet: 'Direct (internet)', relay: "Through the server's relay", 'relay-web': "Through the server's relay, over HTTPS" };
 const LEVELS = { good: 'Good', fair: 'Fair', poor: 'Poor' };
 // Under a millisecond on a local network.
 const ms = v => v == null ? '?' : v < 1 ? '<1 ms' : `${v} ms`;
@@ -3444,7 +3444,9 @@ async function open(ready) {
   pc.addEventListener('iceconnectionstatechange', () => {
     if (['connected', 'completed'].includes(pc.iceConnectionState)) pc.reached = true;
   });
-  await pc.setRemoteDescription({ type: 'answer', sdp: answer });
+  // The server's note of its relay over a WebSocket is for the app's peer;
+  // a browser's WebRTC has no use for it.
+  await pc.setRemoteDescription({ type: 'answer', sdp: answer.replace(/^a=x-periscope-relay:.*\r?\n/m, '') });
   const offerSdp = pc.localDescription.sdp;
   const code = await pairingCode(fingerprint(answer), fingerprint(offerSdp), `${ufrag(offerSdp)}|${ufrag(answer)}`);
   hello = signIn(dc, code, browserName());
@@ -4075,7 +4077,7 @@ setInterval(async () => {
       let why = '';
       const loss = q ? q.loss / 10 : 0;
       rows.push(row(cell('Bandwidth', `${mbps.toFixed(1)} Mbit/s`), ...(q ? [cell('Round Trip', ms(q.rtt), grade(q.rtt ?? 0, 30, 80))] : [])));
-      if (q) rows.push(row(cell('Loss', `${loss.toFixed(1)}%`, grade(loss, 0.5, 2)), cell('Path', PATHS[q.path] || 'Direct', q.path === 'relay' ? 'plain' : 'ok')));
+      if (q) rows.push(row(cell('Loss', `${loss.toFixed(1)}%`, grade(loss, 0.5, 2)), cell('Path', PATHS[q.path] || 'Direct', q.path?.startsWith('relay') ? 'plain' : 'ok')));
       rows.push(row(cell('Dropped', `${dropped}/s`, dropped >= 10 ? 'bad' : dropped ? 'warn' : 'ok'),
         cell('Decode', `${decode.toFixed(1)} ms`, grade(decode, 8, 16)), cell('Buffer', `${jitter.toFixed(0)} ms`, grade(jitter, 17, 40))));
       if (q && q.kbps < q.full_kbps) rows.push(`<span class="hint">The network allows ${(q.kbps / 1000).toFixed(1)} of ${(q.full_kbps / 1000).toFixed(0)} Mbit/s</span>`);
@@ -4085,6 +4087,7 @@ setInterval(async () => {
       else if (jitter > 40) why = pacing === 'lowest' ? "Pictures wait in this browser's buffer: the network is bumpy, so it holds a few back." : `Pictures wait in this browser's buffer: Frame Pacing is ${PACING[pacing].label}; Lowest Latency shows them sooner.`;
       else if ((q?.rtt ?? 0) > 80) why = 'High round trip: the picture is fine, but every click waits for it.';
       else if (q?.path === 'relay') why = 'Going through the relay: a direct path would be faster.';
+      else if (q?.path === 'relay-web') why = "Going through the relay over HTTPS, as UDP doesn't get through: a direct path would be faster.";
       else if (dropped > 2) why = 'Frames are being dropped by this device: close other tabs, or lower Frame Pacing.';
       rows.push(`<span class="hint">${why || 'Looks good.'}</span>`);
       rows.push(`<span class="hint">${[codec.toUpperCase(), s.frameWidth ? `${s.frameWidth}×${s.frameHeight}` : ''].filter(Boolean).join(' · ')}</span>`);

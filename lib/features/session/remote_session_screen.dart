@@ -3792,6 +3792,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   String _pathLabel(AppLocalizations l, String path) => switch (path) {
     'lan' => l.sessionPathLan,
     'relay' => l.sessionPathRelay,
+    'relay-web' => l.sessionPathRelayWeb,
     _ => l.sessionPathInternet,
   };
 
