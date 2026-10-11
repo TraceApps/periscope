@@ -32,6 +32,7 @@ import 'ping_view.dart';
 import 'manage_common.dart';
 import 'computer_bulk.dart';
 import 'share_folder.dart';
+import '../../../core/widgets/ps_select.dart';
 
 /// One computer: what it is, who can reach it and how, and what its owner
 /// or an admin can do (rename, tag, share, wake, update, log, remove).
@@ -741,22 +742,16 @@ class _ComputerScreenState extends State<ComputerScreen>
               subtitle: d['access'] == 'ask'
                   ? l.deviceAccessAskBody
                   : l.deviceAccessNowBody,
-              below: DropdownButton<String>(
+              below: PsSelect<String>(
+                inline: true,
+                label: l.deviceConnecting,
                 value: d['access'] as String? ?? 'unattended',
-                underline: const SizedBox.shrink(),
-                icon: const Icon(PsIcons.caretUpDown, size: 18),
-                items: <DropdownMenuItem<String>>[
-                  DropdownMenuItem<String>(
-                    value: 'unattended',
-                    child: Text(l.deviceAccessNow),
-                  ),
-                  DropdownMenuItem<String>(
-                    value: 'ask',
-                    child: Text(l.deviceAccessAsk),
-                  ),
+                options: <(String, String)>[
+                  ('unattended', l.deviceAccessNow),
+                  ('ask', l.deviceAccessAsk),
                 ],
                 onChanged: manage
-                    ? (v) => v == null ? null : unawaited(_patch({'access': v}))
+                    ? (v) => unawaited(_patch({'access': v}))
                     : null,
               ),
             ),
@@ -1526,15 +1521,13 @@ class _LinkDialogState extends State<_LinkDialog> {
           children: <Widget>[
             Text(l.shareLinkDialogBody),
             const SizedBox(height: Tk.s4),
-            DropdownButtonFormField<int>(
-              icon: const Icon(PsIcons.caretUpDown, size: 18),
-              initialValue: _minutes,
+            PsSelect<int>(
+              value: _minutes,
               decoration: InputDecoration(labelText: l.shareLinkWorksFor),
-              items: <DropdownMenuItem<int>>[
-                for (final e in options.entries)
-                  DropdownMenuItem<int>(value: e.key, child: Text(e.value)),
+              options: <(int, String)>[
+                for (final e in options.entries) (e.key, e.value),
               ],
-              onChanged: (v) => setState(() => _minutes = v ?? _minutes),
+              onChanged: (v) => setState(() => _minutes = v),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

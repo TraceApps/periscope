@@ -9,6 +9,7 @@ import '../hosts/model/host.dart';
 import 'mac_finder.dart';
 import 'mac_learning.dart';
 import 'wake_router.dart';
+import '../../core/widgets/ps_select.dart';
 
 /// What the Wake-on-LAN setup ended with.
 enum WakeSetupResult { canceled, saved, savedAndWake }
@@ -206,9 +207,7 @@ class _WakeSetupState extends State<_WakeSetup> {
                   TextButton.icon(
                     onPressed: () => setState(() => _showHelp = !_showHelp),
                     icon: Icon(
-                      _showHelp
-                          ? PsIcons.caretUp
-                          : PsIcons.question,
+                      _showHelp ? PsIcons.caretUp : PsIcons.question,
                       size: 18,
                     ),
                     label: Text(l.wakeFindYourself),
@@ -240,9 +239,8 @@ class _WakeSetupState extends State<_WakeSetup> {
                   ),
                 ),
               const SizedBox(height: Tk.s3),
-              DropdownButtonFormField<String?>(
-                icon: const Icon(PsIcons.caretUpDown, size: 18),
-                initialValue: via,
+              PsSelect<String?>(
+                value: via,
                 decoration: InputDecoration(
                   labelText: l.editorWakeThrough,
                   prefixIcon: const Icon(PsIcons.cellTower, size: 20),
@@ -251,13 +249,9 @@ class _WakeSetupState extends State<_WakeSetup> {
                       : l.editorWakeThroughHelp,
                   helperMaxLines: 5,
                 ),
-                items: <DropdownMenuItem<String?>>[
-                  DropdownMenuItem<String?>(child: Text(l.editorWakeDirect)),
-                  for (final h in relays)
-                    DropdownMenuItem<String?>(
-                      value: h.id,
-                      child: Text(l.editorThroughItem(h.label)),
-                    ),
+                options: <(String?, String)>[
+                  (null, l.editorWakeDirect),
+                  for (final h in relays) (h.id, l.editorThroughItem(h.label)),
                 ],
                 onChanged: (v) => setState(() => _via = v),
               ),

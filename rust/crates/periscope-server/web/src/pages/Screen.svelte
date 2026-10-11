@@ -3,6 +3,7 @@
      how to sign in each time (nothing is kept), and about a certificate the
      first time. -->
 <script>
+  import Select from '../lib/Select.svelte';
   import { api } from '../lib/api.js';
   import { t } from '../lib/i18n.js';
   import PasswordInput from '../lib/PasswordInput.svelte';
@@ -1149,11 +1150,8 @@
     {#if host.protocol === 'rdp'}
       <div class="field"><label for="s-domain">Domain (Optional)</label><input id="s-domain" bind:value={domain} autocapitalize="off" autocomplete="off"></div>
       <div class="field"><label for="s-auth">Authentication</label>
-        <select id="s-auth" bind:value={auth}>
-          <option value="auto">Automatic</option>
-          <option value="tls">TLS only (KDE and many Linux hosts)</option>
-          <option value="nla">NLA / CredSSP (most Windows hosts)</option>
-        </select>
+        <Select id="s-auth" value={auth} onchange={(v) => (auth = v)}
+          options={[{ value: 'auto', label: 'Automatic' }, { value: 'tls', label: 'TLS only (KDE and many Linux hosts)' }, { value: 'nla', label: 'NLA / CredSSP (most Windows hosts)' }]} />
         <span class="hint">Automatic tries the strongest first. If the host says it can't find the user, or refuses, try TLS only. Save it on the host under Edit.</span></div>
     {/if}
     {#if host.protocol === 'rdp' && options.gateway}

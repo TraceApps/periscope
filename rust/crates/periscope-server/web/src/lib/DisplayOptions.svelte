@@ -3,6 +3,7 @@
      the desktop effects. Anything left on its first choice is left out, so
      the host's (or the server's) own choice applies. -->
 <script>
+  import Select from './Select.svelte';
   // [serverSize]: offer the server's own size (VNC), which is a choice for one
   // session: the host keeps a size, or the window's.
   let { value = $bindable({}), rdp = true, serverSize = false } = $props();
@@ -36,27 +37,20 @@
   <summary>Display Options</summary>
   <div class="grid">
     <label class="f"><span>Quality</span>
-      <select value={value.quality ?? 'balanced'} onchange={(e) => set('quality', e.currentTarget.value, 'balanced')}>
-        <option value="auto">Automatic</option><option value="best">Best (Fast Network)</option><option value="balanced">Balanced</option><option value="bandwidth">Low Bandwidth</option>
-      </select></label>
+      <Select label="Quality" value={value.quality ?? 'balanced'} onchange={(v) => set('quality', v, 'balanced')}
+        options={[{ value: 'auto', label: 'Automatic' }, { value: 'best', label: 'Best (Fast Network)' }, { value: 'balanced', label: 'Balanced' }, { value: 'bandwidth', label: 'Low Bandwidth' }]} /></label>
     <label class="f"><span>Desktop Size</span>
-      <select value={value.size ?? ''} onchange={(e) => set('size', e.currentTarget.value, '')}>
-        {#each sizes as [v, label] (v)}<option value={v}>{label}</option>{/each}
-      </select><span class="sub">{sizeHint}</span></label>
+      <Select label="Desktop Size" value={value.size ?? ''} onchange={(v) => set('size', v, '')} options={sizes.map(([v, label]) => ({ value: v, label }))} /><span class="sub">{sizeHint}</span></label>
     <label class="f"><span>Text Size on the Computer</span>
-      <select value={value.scale ?? 0} onchange={(e) => set('scale', Number(e.currentTarget.value), 0)}>
-        <option value={0}>The Computer's Own</option>{#each [100, 125, 150, 175, 200, 250, 300] as n (n)}<option value={n}>{n}%</option>{/each}
-      </select></label>
+      <Select label="Text Size on the Computer" value={value.scale ?? 0} onchange={(v) => set('scale', v, 0)}
+        options={[{ value: 0, label: "The Computer's Own" }, ...[100, 125, 150, 175, 200, 250, 300].map((n) => ({ value: n, label: `${n}%` }))]} /></label>
     <label class="f"><span>Keyboard Layout</span>
-      <select value={value.layout ?? 0} onchange={(e) => set('layout', Number(e.currentTarget.value), 0)}>
-        {#each layouts as [v, label] (v)}<option value={v}>{label}</option>{/each}
-      </select></label>
+      <Select label="Keyboard Layout" value={value.layout ?? 0} onchange={(v) => set('layout', v, 0)} options={layouts.map(([v, label]) => ({ value: v, label }))} /></label>
     {#if rdp}
       {#each effects as [k, label] (k)}
         <label class="f"><span>{label}</span>
-          <select value={tri(k)} onchange={(e) => setTri(k, e.currentTarget.value)}>
-            <option value="">Follow the Quality</option><option value="on">On</option><option value="off">Off</option>
-          </select></label>
+          <Select {label} value={tri(k)} onchange={(v) => setTri(k, v)}
+            options={[{ value: '', label: 'Follow the Quality' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} /></label>
       {/each}
     {/if}
   </div>
@@ -89,8 +83,7 @@
   summary { cursor: pointer; font-size: 13px; font-weight: 600; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 14px; margin-top: 12px; }
   .f { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
-  .f select { height: 40px; padding: 0 10px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--field); color: var(--text); font-size: 14px; font-weight: 400; }
-  .f :is(input, select):focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
+  .f input:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
   .f input { height: 40px; padding: 0 10px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--field); color: var(--text); font-size: 14px; font-weight: 400; }
   .check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 400; }
   .check .sub, .f .sub { color: var(--text-3); font-size: 12.5px; font-weight: 400; }

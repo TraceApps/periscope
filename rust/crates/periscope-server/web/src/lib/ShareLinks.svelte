@@ -1,6 +1,7 @@
 <!-- A computer's share links: a time-limited link to watch it with no
      account (watch only; the computer asks first unless that's turned off). -->
 <script>
+  import Select from './Select.svelte';
   import { api } from './api.js';
   import { until } from './time.js';
   import Copy from './Copy.svelte';
@@ -63,13 +64,8 @@
     <div class="grid">
       <div class="field">
         <label for="share-for">Works For</label>
-        <select id="share-for" bind:value={minutes}>
-          <option value={15}>15 minutes</option>
-          <option value={60}>1 hour</option>
-          <option value={480}>8 hours</option>
-          <option value={1440}>1 day</option>
-          <option value={10080}>7 days</option>
-        </select>
+        <Select id="share-for" value={minutes} onchange={(v) => (minutes = v)}
+          options={[{ value: 15, label: '15 minutes' }, { value: 60, label: '1 hour' }, { value: 480, label: '8 hours' }, { value: 1440, label: '1 day' }, { value: 10080, label: '7 days' }]} />
       </div>
       <div class="field">
         <label for="share-uses">Opens (Optional)</label>

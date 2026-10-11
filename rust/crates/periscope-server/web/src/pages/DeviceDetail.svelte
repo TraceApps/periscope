@@ -3,6 +3,7 @@
      fact sheet, its settings as one list, its agent, who can reach it, its
      history, and Remove apart at the end. Kept current while it's in sight. -->
 <script>
+  import Select from '../lib/Select.svelte';
   import { t } from '../lib/i18n.js';
 
   import { api } from '../lib/api.js';
@@ -435,10 +436,8 @@
           <span class="label">Connecting</span>
           <span class="value">
             {#if d.manage}
-              <select aria-label="Connecting" value={d.access} onchange={(e) => save('access', e.currentTarget.value, e.currentTarget)}>
-                <option value="unattended">Connect Right Away</option>
-                <option value="ask">Ask Every Time</option>
-              </select>
+              <Select variant="inline" label="Connecting" value={d.access} onchange={(v) => save('access', v)}
+                options={[{ value: 'unattended', label: 'Connect Right Away' }, { value: 'ask', label: 'Ask Every Time' }]} />
             {:else}
               {d.access === 'ask' ? 'Ask Every Time' : 'Connect Right Away'}
             {/if}
@@ -469,11 +468,9 @@
             <label class="label" for="d-wake-via">Wake Through</label>
             <span class="value">
               {#key `${d.wake_via}|${viaHosts?.length}`}
-                <select id="d-wake-via" value={d.wake_via ?? ''} disabled={savingVia} onchange={(e) => setWakeVia(e.currentTarget.value)}>
-                  <option value="">Automatic</option>
-                  {#each viaHosts ?? [] as x (x.id)}<option value={x.client}>{x.label}</option>{/each}
-                  {#if d.wake_via && viaHosts && !viaHosts.some((x) => x.client === d.wake_via)}<option value={d.wake_via}>A host that is no longer here</option>{/if}
-                </select>
+                <Select variant="inline" id="d-wake-via" label="Wake Through" value={d.wake_via ?? ''} disabled={savingVia} onchange={setWakeVia}
+                  options={[{ value: '', label: 'Automatic' }, ...(viaHosts ?? []).map((x) => ({ value: x.client, label: x.label })),
+                    ...(d.wake_via && viaHosts && !viaHosts.some((x) => x.client === d.wake_via) ? [{ value: d.wake_via, label: 'A host that is no longer here' }] : [])]} />
               {/key}
             </span>
             <span class="hint">Automatic is a Periscope computer on its network, this server, or your Wake Routers. A router or another SSH host on its network can wake it instead: you type that host's sign-in when you press Wake; it isn't saved.</span>
@@ -483,11 +480,8 @@
           <div class="row">
             <span class="label">Detailed Logging</span>
             <span class="value">
-              <select aria-label="Detailed Logging" value={diagnostics} disabled={diagnosing} onchange={(e) => setDiagnostics(e.currentTarget.value, e.currentTarget)}>
-                <option value="off">Off</option>
-                <option value="hour">For an Hour</option>
-                <option value="keep">Keep On</option>
-              </select>
+              <Select variant="inline" label="Detailed Logging" value={diagnostics} disabled={diagnosing} onchange={(v) => setDiagnostics(v)}
+                options={[{ value: 'off', label: 'Off' }, { value: 'hour', label: 'For an Hour' }, { value: 'keep', label: 'Keep On' }]} />
             </span>
             <span class="hint">{diagnostics === 'keep'
               ? `On until turned off. ${d.about?.id === 'windows' ? 'Kept to the last 10 MB.' : 'The system journal limits its size.'}`
@@ -725,7 +719,6 @@
   .row .label { font-weight: 600; }
   .row .value { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-self: end; min-width: 0; }
   .row .hint { grid-column: 1 / -1; font-size: 13px; color: var(--text-2); }
-  .row select { height: 36px; max-width: 100%; min-width: 0; text-overflow: ellipsis; }
   .notes-row { grid-template-columns: 1fr; }
   .tags { gap: 6px; justify-content: flex-end; }
   /* Tags as the app's: square-ish pills, with a way to take one off. */

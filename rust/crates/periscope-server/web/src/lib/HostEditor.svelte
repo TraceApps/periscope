@@ -3,6 +3,7 @@
      reach; passwords and keys are typed each time and never kept. Quick
      Connect opens a machine without keeping it. -->
 <script>
+  import Select from './Select.svelte';
   import { t } from './i18n.js';
   import { untrack } from 'svelte';
   import { api } from './api.js';
@@ -175,11 +176,8 @@
       </div>
       {#if editing.protocol === 'rdp'}
         <div class="field"><label for="h-auth">Authentication</label>
-          <select id="h-auth" bind:value={editing.auth}>
-            <option value="auto">{t('commonAutomatic')}</option>
-            <option value="tls">{t('editorAuthTls')}</option>
-            <option value="nla">{t('editorAuthNla')}</option>
-          </select>
+          <Select id="h-auth" value={editing.auth} onchange={(v) => (editing.auth = v)}
+            options={[{ value: 'auto', label: t('commonAutomatic') }, { value: 'tls', label: t('editorAuthTls') }, { value: 'nla', label: t('editorAuthNla') }]} />
           <span class="field-hint">{t('editorAuthHelp')}</span></div>
       {/if}
       {#if editing.id && editing.mine && editing.trusted}
@@ -213,11 +211,11 @@
           <span class="field-hint">Enables Wake-on-LAN. Any separator works.</span></div>
         {#if editing.options.mac || editing.options.wake_via}
           <div class="field"><label for="h-wake-via">Wake Through</label>
-            <select id="h-wake-via" value={editing.options.wake_via ?? ''} onchange={(e) => { const o = { ...editing.options }; if (e.currentTarget.value) o.wake_via = e.currentTarget.value; else delete o.wake_via; editing.options = o; }}>
-              <option value="">Automatic (a Periscope agent computer on its network, or this server)</option>
-              {#each (hosts ?? []).filter((x) => x.mine && x.protocol === 'ssh' && x.client && x.id !== editing.id) as x (x.id)}<option value={x.client}>{x.label}</option>{/each}
-              {#if editing.options.wake_via && !(hosts ?? []).some((x) => x.client === editing.options.wake_via)}<option value={editing.options.wake_via}>A host that is no longer here</option>{/if}
-            </select>
+            <Select id="h-wake-via" value={editing.options.wake_via ?? ''}
+              onchange={(v) => { const o = { ...editing.options }; if (v) o.wake_via = v; else delete o.wake_via; editing.options = o; }}
+              options={[{ value: '', label: 'Automatic (a Periscope agent computer on its network, or this server)' },
+                ...(hosts ?? []).filter((x) => x.mine && x.protocol === 'ssh' && x.client && x.id !== editing.id).map((x) => ({ value: x.client, label: x.label })),
+                ...(editing.options.wake_via && !(hosts ?? []).some((x) => x.client === editing.options.wake_via) ? [{ value: editing.options.wake_via, label: 'A host that is no longer here' }] : [])]} />
             <span class="field-hint">A router or another SSH host on its network wakes it (the same setting as in the app). You type that host's sign-in when you press Wake; it isn't saved.</span></div>
         {/if}
       {/if}

@@ -1,6 +1,7 @@
 <!-- Deploying (admins): deploy keys that add many computers from one
      command, and every computer's agent kept on this server's build. -->
 <script>
+  import Select from '../lib/Select.svelte';
   import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
   import { until } from '../lib/time.js';
@@ -265,12 +266,8 @@
           </div>
           <div class="field">
             <label for="key-days">Works For</label>
-            <select id="key-days" bind:value={keyDays}>
-              <option value="1">1 day</option>
-              <option value="7">7 days</option>
-              <option value="30">30 days</option>
-              <option value="">Until turned off</option>
-            </select>
+            <Select id="key-days" value={keyDays} onchange={(v) => (keyDays = v)}
+              options={[{ value: '1', label: '1 day' }, { value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '', label: 'Until turned off' }]} />
           </div>
         </div>
       {/if}

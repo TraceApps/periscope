@@ -1,0 +1,180 @@
+import 'package:flutter/material.dart';
+
+import '../theme/ps_icons.g.dart';
+import '../theme/tokens.dart';
+
+/// A choice of one from a list, opening a raised, rounded menu (the app's
+/// menu style) with the current one ticked, as the web console's Select
+/// does: up and down to move, Enter to pick, Escape to close. It shows the
+/// [value] it's given and says a choice with [onChanged] (null: it can't be
+/// changed). As a form field, [decoration] (its label, helper, icon); with
+/// [inline], the value and a caret in the accent, for a setting's row.
+class PsSelect<T> extends StatefulWidget {
+  const PsSelect({
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.decoration,
+    this.inline = false,
+    this.label,
+    super.key,
+  });
+
+  final T value;
+  final List<(T, String)> options;
+  final ValueChanged<T>? onChanged;
+  final InputDecoration? decoration;
+  final bool inline;
+
+  /// What it chooses, for a screen reader (a form field says its label).
+  final String? label;
+
+  @override
+  State<PsSelect<T>> createState() => _PsSelectState<T>();
+}
+
+class _PsSelectState<T> extends State<PsSelect<T>> {
+  final MenuController _menu = MenuController();
+  final FocusNode _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  String get _chosen {
+    for (final (v, label) in widget.options) {
+      if (v == widget.value) return label;
+    }
+    return '';
+  }
+
+  void _toggle() => _menu.isOpen ? _menu.close() : _menu.open();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final enabled = widget.onChanged != null;
+    return LayoutBuilder(
+      builder: (context, box) {
+        // As wide as a form field, at least; a row's own takes what it needs.
+        final width = widget.inline || !box.hasBoundedWidth
+            ? 180.0
+            : box.maxWidth;
+        return MenuAnchor(
+          controller: _menu,
+          childFocusNode: _focus,
+          style: MenuStyle(
+            minimumSize: WidgetStatePropertyAll<Size>(Size(width, 0)),
+            maximumSize: WidgetStatePropertyAll<Size>(
+              Size(width > 420 ? width : 420, 360),
+            ),
+            padding: const WidgetStatePropertyAll<EdgeInsets>(
+              EdgeInsets.all(Tk.s1),
+            ),
+            elevation: const WidgetStatePropertyAll<double>(3),
+            shadowColor: WidgetStatePropertyAll<Color>(
+              Colors.black.withValues(alpha: 0.25),
+            ),
+          ),
+          alignmentOffset: const Offset(0, 4),
+          onClose: () => setState(() {}),
+          onOpen: () => setState(() {}),
+          menuChildren: <Widget>[
+            for (final (v, label) in widget.options)
+              MenuItemButton(
+                style: ButtonStyle(
+                  minimumSize: const WidgetStatePropertyAll<Size>(Size(0, 40)),
+                  shape: WidgetStatePropertyAll<OutlinedBorder>(
+                    RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(Tk.radiusSm),
+                    ),
+                  ),
+                ),
+                leadingIcon: SizedBox(
+                  width: 18,
+                  child: v == widget.value
+                      ? Icon(PsIcons.check, size: 16, color: c.accent)
+                      : null,
+                ),
+                onPressed: enabled
+                    ? () {
+                        if (v != widget.value) widget.onChanged!(v);
+                      }
+                    : null,
+                // The field's width, less the tick and the padding.
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: width > 64 ? width - 64 : 0,
+                    maxWidth: width - 64 > 360 ? width - 64 : 360,
+                  ),
+                  child: Text(
+                    label,
+                    style: t.bodyMedium?.copyWith(
+                      color: v == widget.value ? c.accent : c.textPrimary,
+                      fontWeight: v == widget.value
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+          builder: (context, controller, _) {
+            final caret = Icon(
+              PsIcons.caretUpDown,
+              size: 18,
+              color: widget.inline ? c.accent : c.textFaint,
+            );
+            final text = Text(
+              _chosen,
+              overflow: TextOverflow.ellipsis,
+              style: widget.inline
+                  ? t.bodyMedium?.copyWith(
+                      color: c.accent,
+                      fontWeight: FontWeight.w600,
+                    )
+                  : t.bodyLarge?.copyWith(color: c.textPrimary),
+            );
+            return Semantics(
+              button: true,
+              label: widget.label ?? widget.decoration?.labelText,
+              value: _chosen,
+              child: InkWell(
+                focusNode: _focus,
+                onTap: enabled ? _toggle : null,
+                borderRadius: BorderRadius.circular(
+                  widget.inline ? Tk.radiusSm : Tk.radius,
+                ),
+                child: widget.inline
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Tk.s2,
+                          vertical: Tk.s2,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Flexible(child: text),
+                            const SizedBox(width: Tk.s1),
+                            caret,
+                          ],
+                        ),
+                      )
+                    : InputDecorator(
+                        isFocused: controller.isOpen,
+                        decoration:
+                            (widget.decoration ?? const InputDecoration())
+                                .copyWith(suffixIcon: caret, enabled: enabled),
+                        child: text,
+                      ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}

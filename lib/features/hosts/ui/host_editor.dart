@@ -21,6 +21,7 @@ import '../model/host_os.dart';
 import 'os_badge.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../core/widgets/adaptive.dart';
+import '../../../core/widgets/ps_select.dart';
 
 /// Add or edit a host. Returns true when something was saved or deleted.
 /// Edits [existing], or adds a new host, optionally pre-filled from
@@ -648,36 +649,24 @@ class _HostEditorState extends State<_HostEditor> {
       ],
       if (rdp) ...<Widget>[
         const SizedBox(height: Tk.s4),
-        DropdownButtonFormField<AuthMode>(
-          icon: const Icon(PsIcons.caretUpDown, size: 18),
-          initialValue: _authMode,
-          style: _fieldStyle(context),
+        PsSelect<AuthMode>(
+          value: _authMode,
           decoration: InputDecoration(
             labelText: l.editorAuth,
             helperText: l.editorAuthHelp,
             helperMaxLines: 3,
           ),
-          items: <DropdownMenuItem<AuthMode>>[
-            for (final m in AuthMode.values)
-              DropdownMenuItem<AuthMode>(
-                value: m,
-                child: Text(authModeLabel(m, l)),
-              ),
+          options: <(AuthMode, String)>[
+            for (final m in AuthMode.values) (m, authModeLabel(m, l)),
           ],
-          onChanged: (m) => setState(() => _authMode = m ?? AuthMode.auto),
+          onChanged: (m) => setState(() => _authMode = m),
         ),
       ],
 
       if (!ssh) _Section(title: l.editorSectionDisplay),
       if (!ssh && !agent) ...<Widget>[
-        DropdownButtonFormField<Resolution?>(
-          icon: const Icon(PsIcons.caretUpDown, size: 18),
-          // Rebuilt when the protocol changes, since RDP has no server size.
-          key: ValueKey<bool>(rdp),
-          initialValue: rdp && _resolution == Resolution.server
-              ? null
-              : _resolution,
-          style: _fieldStyle(context),
+        PsSelect<Resolution?>(
+          value: rdp && _resolution == Resolution.server ? null : _resolution,
           decoration: InputDecoration(
             labelText: l.editorResolution,
             helperText: _resolution == null
@@ -691,19 +680,15 @@ class _HostEditorState extends State<_HostEditor> {
                       : l.editorResolutionFixedVncBody),
             helperMaxLines: 3,
           ),
-          items: <DropdownMenuItem<Resolution?>>[
-            DropdownMenuItem<Resolution?>(child: Text(l.editorResolutionMatch)),
+          options: <(Resolution?, String)>[
+            (null, l.editorResolutionMatch),
             // An RDP server always takes a size from the client.
-            if (!rdp)
-              DropdownMenuItem<Resolution?>(
-                value: Resolution.server,
-                child: Text(l.editorResolutionServer),
-              ),
+            if (!rdp) (Resolution.server, l.editorResolutionServer),
             for (final r in <Resolution>{
               ...Resolution.presets,
               if (_resolution != Resolution.server) ?_resolution,
             })
-              DropdownMenuItem<Resolution?>(value: r, child: Text(r.label)),
+              (r, r.label),
           ],
           onChanged: (r) => setState(() => _resolution = r),
         ),
@@ -1069,12 +1054,6 @@ class _OverrideSpec {
   final VoidCallback clear;
 }
 
-/// Dropdowns default to a heavier style than text fields; this keeps a
-/// chosen value looking like a typed one.
-TextStyle? _fieldStyle(BuildContext context) =>
-    Theme.of(context).textTheme.bodyLarge
-        ?.copyWith(color: PsColors.of(context).textPrimary);
-
 /// Display name for an RDP security mode.
 String authModeLabel(AuthMode m, AppLocalizations l) => switch (m) {
   AuthMode.auto => l.commonAutomatic,
@@ -1330,20 +1309,15 @@ class _Override<T extends Object> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    return DropdownButtonFormField<T?>(
-      icon: const Icon(PsIcons.caretUpDown, size: 18),
-      initialValue: value,
-      style: _fieldStyle(context),
+    return PsSelect<T?>(
+      value: value,
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: Icon(icon, size: 20),
       ),
-      items: <DropdownMenuItem<T?>>[
-        DropdownMenuItem<T?>(
-          child: Text(l.editorAppDefault(options[appValue] ?? '')),
-        ),
-        for (final e in options.entries)
-          DropdownMenuItem<T?>(value: e.key, child: Text(e.value)),
+      options: <(T?, String)>[
+        (null, l.editorAppDefault(options[appValue] ?? '')),
+        for (final e in options.entries) (e.key, e.value),
       ],
       onChanged: onChanged,
     );
@@ -1586,18 +1560,15 @@ class _KeyPicker extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            DropdownButtonFormField<String?>(
-              icon: const Icon(PsIcons.caretUpDown, size: 18),
-              initialValue: current,
-              style: _fieldStyle(context),
+            PsSelect<String?>(
+              value: current,
               decoration: InputDecoration(
                 labelText: l.editorKey,
                 prefixIcon: const Icon(PsIcons.key, size: 20),
               ),
-              items: <DropdownMenuItem<String?>>[
-                DropdownMenuItem<String?>(child: Text(l.editorKeyNone)),
-                for (final k in keys)
-                  DropdownMenuItem<String?>(value: k.id, child: Text(k.label)),
+              options: <(String?, String)>[
+                (null, l.editorKeyNone),
+                for (final k in keys) (k.id, k.label),
               ],
               onChanged: onChanged,
             ),
@@ -1656,23 +1627,17 @@ class _JumpPicker extends StatelessWidget {
         .where((h) => h.protocol == Protocol.ssh && h.id != excludeId)
         .toList();
     final current = ssh.any((h) => h.id == value) ? value : null;
-    return DropdownButtonFormField<String?>(
-      icon: const Icon(PsIcons.caretUpDown, size: 18),
-      initialValue: current,
-      style: _fieldStyle(context),
+    return PsSelect<String?>(
+      value: current,
       decoration: InputDecoration(
         labelText: l.editorThrough,
         prefixIcon: const Icon(PsIcons.arrowsSplit, size: 20),
         helperText: throughHelp(l, hasSsh: ssh.isNotEmpty, through: current),
         helperMaxLines: 3,
       ),
-      items: <DropdownMenuItem<String?>>[
-        DropdownMenuItem<String?>(child: Text(l.editorDirect)),
-        for (final h in ssh)
-          DropdownMenuItem<String?>(
-            value: h.id,
-            child: Text(l.editorThroughItem(h.label)),
-          ),
+      options: <(String?, String)>[
+        (null, l.editorDirect),
+        for (final h in ssh) (h.id, l.editorThroughItem(h.label)),
       ],
       onChanged: onChanged,
     );

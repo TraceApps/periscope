@@ -4,6 +4,7 @@
      changed. Once in: find, text size, colors, copy and paste, the host's files
      and its power menu, over the same connection. -->
 <script>
+  import Select from '../lib/Select.svelte';
   import { Terminal } from '@xterm/xterm';
   import { FitAddon } from '@xterm/addon-fit';
   import { SearchAddon } from '@xterm/addon-search';
@@ -484,9 +485,7 @@
     {#snippet textTools()}
       <button type="button" class="tool" title="Smaller Text" aria-label="Smaller Text" onclick={() => setFont(-1)}>A−</button>
       <button type="button" class="tool" title="Larger Text" aria-label="Larger Text" onclick={() => setFont(1)}>A+</button>
-      <select class="tool theme" aria-label="Color Scheme" value={themeKey} onchange={(e) => setTheme(e.currentTarget.value)}>
-        {#each Object.entries(THEMES) as [k, t] (k)}<option value={k}>{t.name}</option>{/each}
-      </select>
+      <Select variant="inline" label="Color Scheme" value={themeKey} onchange={setTheme} options={Object.entries(THEMES).map(([k, x]) => ({ value: k, label: x.name }))} />
       <button type="button" class="tool" title="Clear Screen" aria-label="Clear Screen" onclick={() => { textOpen = false; term?.clear(); term?.focus(); }}>Clear</button>
     {/snippet}
     <span class="text-tools">{@render textTools()}</span>
@@ -605,7 +604,6 @@
   .tool { height: 34px; min-width: 34px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r-sm); border: 1px solid var(--border-strong);
     background: var(--raised); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
   .tool:hover { border-color: var(--border-hover); }
-  .theme { padding-right: 4px; }
   /* The app's title bar buttons, at the end of the row as there. */
   .end { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
   .wide { display: inline-flex; gap: 6px; }

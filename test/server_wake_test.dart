@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:periscope/core/widgets/ps_select.dart';
 import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/core/theme/theme.dart';
@@ -278,7 +279,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    await tester.tap(find.byType(DropdownButtonFormField<String?>));
+    await tester.tap(find.byType(PsSelect<String?>));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     // Only its SSH hosts.
@@ -291,7 +292,7 @@ void main() {
     expect(find.text('Router (SSH)'), findsOneWidget);
 
     // Back to the automatic choice: null clears it.
-    await tester.tap(find.byType(DropdownButtonFormField<String?>));
+    await tester.tap(find.byType(PsSelect<String?>));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.textContaining('Automatic (a Periscope agent').last);

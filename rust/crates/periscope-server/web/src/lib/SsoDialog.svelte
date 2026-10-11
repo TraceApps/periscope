@@ -2,6 +2,7 @@
      server asks the provider for its details when it's saved, so a wrong
      address says so here. onClose(true) once it's saved or removed. -->
 <script>
+  import Select from './Select.svelte';
   import { t } from './i18n.js';
   import { api } from './api.js';
   import Copy from './Copy.svelte';
@@ -40,8 +41,8 @@
 
   const example = $derived(PRESETS.find(([n]) => n === preset)?.[1] ?? 'https://');
 
-  function pick(e) {
-    preset = e.currentTarget.value;
+  function pick(v) {
+    preset = v;
     // The button says the provider's name, until it's been changed.
     if (PRESETS.some(([n]) => n === name) || !name.trim()) name = preset === 'Another' ? '' : preset;
   }
@@ -85,9 +86,7 @@
     {#if !editing}
       <div class="field">
         <label for="sso-preset">Provider</label>
-        <select id="sso-preset" value={preset} onchange={pick}>
-          {#each PRESETS as [n] (n)}<option value={n}>{n}</option>{/each}
-        </select>
+        <Select id="sso-preset" value={preset} onchange={pick} options={PRESETS.map(([n]) => ({ value: n, label: n }))} />
       </div>
     {/if}
     <div class="field">
