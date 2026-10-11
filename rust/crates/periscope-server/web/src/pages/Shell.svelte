@@ -285,7 +285,7 @@
     {:else if current.path === '/deploy'}
       <Deploy />
     {:else if current.path === '/server'}
-      <ServerSettings />
+      <ServerSettings onGo={(to) => go(null, to)} />
     {:else if current === settings}
       <BrowserSettings {user} />
     {:else if current === account}

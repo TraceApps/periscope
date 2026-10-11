@@ -8038,4 +8038,211 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get terminalCopied => 'Copied.';
+
+  @override
+  String get serverSectionOverview => 'Overview';
+
+  @override
+  String get serverSectionOverviewBody => 'How it\'s doing, and what needs you';
+
+  @override
+  String healthNeedsYou(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count things need you',
+      one: '1 thing needs you',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get healthAllSet => 'Everything\'s set up.';
+
+  @override
+  String healthOnline(int online, int total) {
+    return '$online of $total computers online';
+  }
+
+  @override
+  String healthInUse(int count) {
+    return '$count in use';
+  }
+
+  @override
+  String healthPeople(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people',
+      one: '1 person',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get healthAddress => 'Public Address';
+
+  @override
+  String get healthAddressUnset =>
+      'Not set. Links go out with the address each page was opened at.';
+
+  @override
+  String get healthRelay => 'Relay';
+
+  @override
+  String healthRelayLast(String when) {
+    return 'On. Last used $when.';
+  }
+
+  @override
+  String get healthRelayUnused => 'On. No connection has needed it yet.';
+
+  @override
+  String get healthRelayOff =>
+      'Off. A computer away from home needs a direct path.';
+
+  @override
+  String get healthEmail => 'Email';
+
+  @override
+  String get healthEmailOn =>
+      'Set up. Invites, reset links and alerts can be emailed.';
+
+  @override
+  String get healthEmailOff =>
+      'Not set up. Invite and reset links are passed on by hand.';
+
+  @override
+  String get healthAlerts => 'Offline Alerts';
+
+  @override
+  String healthAlertsOn(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'On, for $count computers.',
+      one: 'On, for 1 computer.',
+      zero: 'On. No computer is watched yet.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String healthAlertsNowhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count computers are watched, but alerts go nowhere.',
+      one: '1 computer is watched, but alerts go nowhere.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get healthAlertsOff => 'Off. No computer is watched.';
+
+  @override
+  String get healthBackupsOff =>
+      'No schedule. Nothing\'s backed up unless you make one.';
+
+  @override
+  String healthBackupsLast(String schedule, String when) {
+    return '$schedule. Last made $when.';
+  }
+
+  @override
+  String healthBackupsNone(String schedule) {
+    return '$schedule. None made yet.';
+  }
+
+  @override
+  String healthBackupsOverdue(String schedule) {
+    return '$schedule, but the last one due wasn\'t made.';
+  }
+
+  @override
+  String healthBackupsFailed(String error) {
+    return 'The last backup failed: $error';
+  }
+
+  @override
+  String get healthAgents => 'Agents';
+
+  @override
+  String get healthAgentsCurrent => 'Every computer\'s agent is up to date.';
+
+  @override
+  String healthAgentsBehind(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count computers\' agents are behind.',
+      one: '1 computer\'s agent is behind.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get healthAgentsNone => 'No computers yet.';
+
+  @override
+  String get healthTwoStep => 'Two-Step for Admins';
+
+  @override
+  String get healthTwoStepAll =>
+      'Every admin who signs in with a password has it on.';
+
+  @override
+  String healthTwoStepMissing(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$names sign in without it.',
+      one: '$names signs in without it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get healthTwoStepNoPasswords =>
+      'Password sign-in is off, so your provider\'s sign-in decides.';
+
+  @override
+  String get healthPasswords => 'Password Policy';
+
+  @override
+  String get healthPasswordsStrong =>
+      'Strong. Easy-to-guess passwords are turned down.';
+
+  @override
+  String get healthPasswordsStandard =>
+      'Standard. At least 10 characters, guessable or not.';
+
+  @override
+  String get healthBuilds => 'Agent Downloads';
+
+  @override
+  String get healthBuildsAll => 'Linux x86_64, Linux aarch64 and Windows x64.';
+
+  @override
+  String healthBuildsMissing(String platforms) {
+    return 'None for $platforms. Those computers can\'t be added or updated.';
+  }
+
+  @override
+  String get healthBuildsNone => 'None. No computer can be added or updated.';
+
+  @override
+  String get healthDisk => 'Disk Space';
+
+  @override
+  String healthDiskFree(String free, String total) {
+    return '$free free of $total.';
+  }
+
+  @override
+  String healthDiskLow(String free, String total) {
+    return '$free free of $total. Backups and the database need room to grow.';
+  }
 }

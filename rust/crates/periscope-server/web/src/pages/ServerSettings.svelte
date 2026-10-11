@@ -9,9 +9,12 @@
   import AlertSettings from '../lib/AlertSettings.svelte';
   import BackupSettings from '../lib/BackupSettings.svelte';
   import ServerLog from '../lib/ServerLog.svelte';
+  import ServerOverview from '../lib/ServerOverview.svelte';
   import Spinner from '../lib/Spinner.svelte';
   import LoadError from '../lib/LoadError.svelte';
   import { toast } from '../lib/toast.svelte.js';
+
+  let { onGo } = $props();
 
   let info = $state(null);
   // More tabs past the right edge (a phone): the edge fades, so it's
@@ -35,6 +38,7 @@
   // The page is a few short tabs rather than one long stack; the choice is
   // in the address, so a link or a reload comes back to it.
   const tabs = [
+    { key: 'overview', label: t('serverSectionOverview') },
     { key: 'general', label: t('serverSectionGeneral') },
     { key: 'sign-in', label: t('serverSectionSignIn') },
     { key: 'notifications', label: t('serverSectionNotifications') },
@@ -43,7 +47,7 @@
     { key: 'backups', label: t('manageBackups') },
     { key: 'diagnostics', label: t('serverSectionDiagnostics') },
   ];
-  const fromHash = () => tabs.find((t) => `#${t.key}` === location.hash)?.key ?? 'general';
+  const fromHash = () => tabs.find((t) => `#${t.key}` === location.hash)?.key ?? 'overview';
   let tab = $state(fromHash());
   $effect(() => {
     const changed = () => (tab = fromHash());
@@ -52,7 +56,7 @@
   });
   function choose(key) {
     tab = key;
-    history.replaceState(null, '', key === 'general' ? location.pathname : `#${key}`);
+    history.replaceState(null, '', key === 'overview' ? location.pathname : `#${key}`);
   }
 
   function load() {
@@ -148,7 +152,9 @@
 
 {#if info}
   <div class="cards">
-    {#if tab === 'general'}
+    {#if tab === 'overview'}
+    <ServerOverview onTab={choose} {onGo} />
+    {:else if tab === 'general'}
     <form class="card" onsubmit={save}>
       <h2>Name</h2>
       <p class="muted">{t('adminServerNameBody')}</p>
@@ -162,14 +168,6 @@
       </div>
     </form>
 
-    <section class="card" aria-labelledby="about">
-      <h2 id="about">About</h2>
-      <dl>
-        <dt>Version</dt><dd>{info.version}</dd>
-        <dt>People</dt><dd>{info.people}</dd>
-        <dt>Computers</dt><dd>{info.devices}</dd>
-      </dl>
-    </section>
     {:else if tab === 'sign-in'}
     <section class="card" aria-labelledby="security">
       <h2 id="security">Passwords</h2>

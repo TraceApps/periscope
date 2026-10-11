@@ -40,6 +40,7 @@ mod devices;
 mod drive;
 mod email;
 mod gateway;
+mod health;
 mod guard;
 mod oidc;
 mod people;
@@ -266,6 +267,7 @@ async fn main() -> Result<()> {
         .route("/deploy/update", post(deploy::update))
         .route("/settings", get(settings::get).put(settings::set))
         .route("/licenses", get(settings::licenses))
+        .route("/health", get(health::get))
         .route("/server-log", get(server_log::get))
         .route("/backups", get(backup::overview).post(backup::make_now))
         .route("/backups/schedule", axum::routing::put(backup::set_schedule))

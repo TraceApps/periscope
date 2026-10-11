@@ -127,6 +127,26 @@ On a phone, the first three are tabs along the bottom, and a fourth,
 **You**, lists the rest. **Ctrl+B** opens the sidebar out or slims it to
 icons.
 
+### Server Overview
+
+**Server** opens on **Overview** (admins): the server's version, how many
+people and how many computers are online, and a line for each thing worth
+checking, what needs you first, each opening where it's fixed:
+
+- **Server Backups:** the schedule and when the last one was made. No
+  schedule, a backup that was due and wasn't made, or one that failed
+  needs you.
+- **Agents:** whether every computer's agent is up to date (Deploy updates
+  the ones behind).
+- **Two-Step for Admins:** any admin who signs in with a password and has
+  no second step needs you.
+- **Offline Alerts:** a computer watched while alerts go nowhere needs you.
+- **Email**, **Public Address** and **Relay:** whether each is set up; the
+  relay says when a connection last went through it, from the activity log
+  (nothing is sent outside to test it).
+- **Password Policy**, **Agent Downloads** (none at all needs you) and
+  **Disk Space** on the data folder (under 1 GB or 5% free needs you).
+
 ## People
 
 **People** (admins) lists everyone, with their role, their computers and

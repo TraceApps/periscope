@@ -13238,6 +13238,264 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copied.'**
   String get terminalCopied;
+
+  /// No description provided for @serverSectionOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get serverSectionOverview;
+
+  /// No description provided for @serverSectionOverviewBody.
+  ///
+  /// In en, this message translates to:
+  /// **'How it\'s doing, and what needs you'**
+  String get serverSectionOverviewBody;
+
+  /// No description provided for @healthNeedsYou.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 thing needs you} other{{count} things need you}}'**
+  String healthNeedsYou(int count);
+
+  /// No description provided for @healthAllSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything\'s set up.'**
+  String get healthAllSet;
+
+  /// No description provided for @healthOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'{online} of {total} computers online'**
+  String healthOnline(int online, int total);
+
+  /// No description provided for @healthInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} in use'**
+  String healthInUse(int count);
+
+  /// No description provided for @healthPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 person} other{{count} people}}'**
+  String healthPeople(int count);
+
+  /// No description provided for @healthAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Public Address'**
+  String get healthAddress;
+
+  /// No description provided for @healthAddressUnset.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set. Links go out with the address each page was opened at.'**
+  String get healthAddressUnset;
+
+  /// No description provided for @healthRelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay'**
+  String get healthRelay;
+
+  /// No description provided for @healthRelayLast.
+  ///
+  /// In en, this message translates to:
+  /// **'On. Last used {when}.'**
+  String healthRelayLast(String when);
+
+  /// No description provided for @healthRelayUnused.
+  ///
+  /// In en, this message translates to:
+  /// **'On. No connection has needed it yet.'**
+  String get healthRelayUnused;
+
+  /// No description provided for @healthRelayOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. A computer away from home needs a direct path.'**
+  String get healthRelayOff;
+
+  /// No description provided for @healthEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get healthEmail;
+
+  /// No description provided for @healthEmailOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up. Invites, reset links and alerts can be emailed.'**
+  String get healthEmailOn;
+
+  /// No description provided for @healthEmailOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set up. Invite and reset links are passed on by hand.'**
+  String get healthEmailOff;
+
+  /// No description provided for @healthAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline Alerts'**
+  String get healthAlerts;
+
+  /// No description provided for @healthAlertsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{On. No computer is watched yet.} =1{On, for 1 computer.} other{On, for {count} computers.}}'**
+  String healthAlertsOn(int count);
+
+  /// No description provided for @healthAlertsNowhere.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 computer is watched, but alerts go nowhere.} other{{count} computers are watched, but alerts go nowhere.}}'**
+  String healthAlertsNowhere(int count);
+
+  /// No description provided for @healthAlertsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. No computer is watched.'**
+  String get healthAlertsOff;
+
+  /// No description provided for @healthBackupsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'No schedule. Nothing\'s backed up unless you make one.'**
+  String get healthBackupsOff;
+
+  /// No description provided for @healthBackupsLast.
+  ///
+  /// In en, this message translates to:
+  /// **'{schedule}. Last made {when}.'**
+  String healthBackupsLast(String schedule, String when);
+
+  /// No description provided for @healthBackupsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'{schedule}. None made yet.'**
+  String healthBackupsNone(String schedule);
+
+  /// No description provided for @healthBackupsOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'{schedule}, but the last one due wasn\'t made.'**
+  String healthBackupsOverdue(String schedule);
+
+  /// No description provided for @healthBackupsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The last backup failed: {error}'**
+  String healthBackupsFailed(String error);
+
+  /// No description provided for @healthAgents.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents'**
+  String get healthAgents;
+
+  /// No description provided for @healthAgentsCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Every computer\'s agent is up to date.'**
+  String get healthAgentsCurrent;
+
+  /// No description provided for @healthAgentsBehind.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 computer\'s agent is behind.} other{{count} computers\' agents are behind.}}'**
+  String healthAgentsBehind(int count);
+
+  /// No description provided for @healthAgentsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No computers yet.'**
+  String get healthAgentsNone;
+
+  /// No description provided for @healthTwoStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-Step for Admins'**
+  String get healthTwoStep;
+
+  /// No description provided for @healthTwoStepAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Every admin who signs in with a password has it on.'**
+  String get healthTwoStepAll;
+
+  /// No description provided for @healthTwoStepMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{names} signs in without it.} other{{names} sign in without it.}}'**
+  String healthTwoStepMissing(int count, String names);
+
+  /// No description provided for @healthTwoStepNoPasswords.
+  ///
+  /// In en, this message translates to:
+  /// **'Password sign-in is off, so your provider\'s sign-in decides.'**
+  String get healthTwoStepNoPasswords;
+
+  /// No description provided for @healthPasswords.
+  ///
+  /// In en, this message translates to:
+  /// **'Password Policy'**
+  String get healthPasswords;
+
+  /// No description provided for @healthPasswordsStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong. Easy-to-guess passwords are turned down.'**
+  String get healthPasswordsStrong;
+
+  /// No description provided for @healthPasswordsStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard. At least 10 characters, guessable or not.'**
+  String get healthPasswordsStandard;
+
+  /// No description provided for @healthBuilds.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent Downloads'**
+  String get healthBuilds;
+
+  /// No description provided for @healthBuildsAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Linux x86_64, Linux aarch64 and Windows x64.'**
+  String get healthBuildsAll;
+
+  /// No description provided for @healthBuildsMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'None for {platforms}. Those computers can\'t be added or updated.'**
+  String healthBuildsMissing(String platforms);
+
+  /// No description provided for @healthBuildsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None. No computer can be added or updated.'**
+  String get healthBuildsNone;
+
+  /// No description provided for @healthDisk.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk Space'**
+  String get healthDisk;
+
+  /// No description provided for @healthDiskFree.
+  ///
+  /// In en, this message translates to:
+  /// **'{free} free of {total}.'**
+  String healthDiskFree(String free, String total);
+
+  /// No description provided for @healthDiskLow.
+  ///
+  /// In en, this message translates to:
+  /// **'{free} free of {total}. Backups and the database need room to grow.'**
+  String healthDiskLow(String free, String total);
 }
 
 class _AppLocalizationsDelegate

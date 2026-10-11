@@ -92,7 +92,7 @@ pub fn config(app: &App) -> Config {
 }
 
 /// Alerts can go somewhere.
-fn active(app: &App, c: &Config) -> bool {
+pub(crate) fn active(app: &App, c: &Config) -> bool {
     !c.webhook.is_empty() || (c.email && crate::email::enabled(app))
 }
 

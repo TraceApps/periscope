@@ -477,6 +477,17 @@ async fn run_task(app: Arc<App>, who: Option<(i64, String)>, ip: ClientIp) -> an
     result
 }
 
+/// For the server's health: the schedule, when the newest backup was made,
+/// whether one that was due hasn't been (the scheduler catches up within a
+/// minute, so ten minutes late means it couldn't), and the last run's error.
+pub(crate) fn health(app: &App) -> (Schedule, Option<i64>, bool, Option<String>) {
+    let s = schedule(&app.db.lock().unwrap());
+    let at = now();
+    let newest = list(&folder(app)).into_iter().find(|e| !from_the_future(e, at)).map(|e| e.at);
+    let overdue = last_slot(&s, at - 600).is_some_and(|due| newest.unwrap_or(0) < due);
+    (s, newest, overdue, status().lock().unwrap().last_error.clone())
+}
+
 /// Once a minute: is the newest backup older than the latest scheduled
 /// moment? Then it's time. (A server that was off at that moment makes
 /// its backup as it starts.)
