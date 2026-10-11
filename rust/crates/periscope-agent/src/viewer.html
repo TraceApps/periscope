@@ -197,15 +197,19 @@
   /* The toolbar's tab: slim to see, a thumb's height to hit, and, once the
      agent says how the connection is doing, its bars inside: a shape, not
      only a color. */
-  #tab { position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: 88px; height: 44px; padding: 0;
-    border: 0; background: transparent; cursor: pointer; display: flex; justify-content: center; align-items: flex-start; }
-  #tab::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 18px; border-radius: 0 0 var(--r-md) var(--r-md);
-    background: color-mix(in srgb, var(--raised) 85%, transparent); border: 1px solid var(--border-strong); border-top: 0; }
-  #tab:hover::before, #tab:focus-visible::before { background: var(--raised); }
-  #tab svg { position: relative; width: 14px; height: 14px; margin-top: 2px; color: var(--text-3); }
-  #tab.good svg { color: var(--online); }
-  #tab.fair svg { color: var(--accent); }
-  #tab.poor svg { color: var(--danger); }
+  #tab { position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: 76px; height: 24px; padding: 0;
+    border: 0; background: transparent; cursor: pointer; }
+  /* The collapsed toolbar: a solid band in the connection's color, recessed
+     when idle so only a smidgen shows, dropping a little on hover. The signal
+     bars live inside the bar (#signalBtn), not here. */
+  #tab::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 24px; border-radius: 0 0 var(--r-md) var(--r-md);
+    background: var(--text-3); transform: translateY(-15px);
+    transition: transform .2s cubic-bezier(.2, .7, .2, 1), background .2s; box-shadow: 0 2px 10px rgb(0 0 0 / 0.3); }
+  #tab.good::before { background: var(--online); }
+  #tab.fair::before { background: var(--accent); }
+  #tab.poor::before { background: var(--danger); }
+  #tab:hover::before, #tab:focus-visible::before { transform: translateY(-5px); }
+  @media (prefers-reduced-motion: reduce) { #tab::before { transition: background .2s; } }
   /* A phone's bar: the name and four (the connection, one button for the
      moment, Special Keys, More), as the app's and the web console's; the
      rest are in More. */
@@ -663,8 +667,7 @@ const ICONS = {"arrow-clockwise": "<path d=\"M240,56v48a8,8,0,0,1-8,8H184a8,8,0,
 function svg(name) {
   return `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${ICONS[name] ?? ''}</svg>`;
 }
-// The tab's bars, dim until the agent says how the connection is.
-tab.innerHTML = svg('cell-signal-high');
+// The tab is a solid color band for the connection; setQuality colors it.
 
 // The toolbar opens from its tab, and closes a moment after the pointer
 // leaves it (or with Escape), so it never sits over the remote screen.
@@ -803,7 +806,6 @@ function setQuality(q) {
   const level = LEVELS[q.level] ? q.level : 'good';
   tab.classList.remove('good', 'fair', 'poor');
   tab.classList.add(level);
-  tab.innerHTML = svg(level === 'good' ? 'cell-signal-high' : level === 'fair' ? 'cell-signal-medium' : 'cell-signal-low');
   const btn = document.getElementById('signalBtn');
   btn.hidden = false;
   clearTimeout(signalWait);
