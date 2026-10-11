@@ -36,6 +36,10 @@ const IDLE: Duration = Duration::from_secs(60);
 /// the right ufrags (its phone moved from Wi-Fi to mobile data, say).
 const MOVED: Duration = Duration::from_secs(3);
 
+/// Passed through a session, a connection that used the relay (not just
+/// its checks, when the direct way won): a few seconds of any picture.
+const CARRIED: u64 = 1 << 20;
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Side {
     Agent,
@@ -70,6 +74,9 @@ struct Table {
     /// it sent (Windows Firewall, a home router) drops what comes from
     /// another of the server's addresses (one on a different network).
     reached_at: HashMap<SocketAddr, std::net::Ipv4Addr>,
+    /// When a connection last went through (seconds since 1970), since the
+    /// server started: the Overview's evidence the relay works.
+    carried: Option<i64>,
 }
 
 impl Table {
@@ -129,6 +136,10 @@ impl Table {
             let s = self.sessions.get_mut(token)?;
             s.last = now;
             s.bytes += packet.len() as u64;
+            if s.bytes >= CARRIED && s.agent.is_some() && s.viewer.is_some() {
+                self.carried = Some(crate::auth::now());
+            }
+            let s = self.sessions.get_mut(token)?;
             let to = match side {
                 Side::Agent => s.viewer,
                 Side::Viewer => {
@@ -178,6 +189,12 @@ pub struct Relay {
 }
 
 impl Relay {
+    /// When a connection last went through the relay since the server
+    /// started (seconds since 1970).
+    pub fn last_carried(&self) -> Option<i64> {
+        self.table.lock().unwrap().carried
+    }
+
     pub async fn start(port: u16) -> Result<Arc<Self>> {
         let socket = std::net::UdpSocket::bind(("0.0.0.0", port))
             .with_context(|| format!("can't relay on UDP port {port}"))?;
@@ -595,6 +612,13 @@ mod tests {
         assert_eq!(t.route(&binding("agt:vwr"), viewer), Some(agent));
         assert_eq!(t.route(b"anything", agent), Some(viewer));
         assert_eq!(t.route(b"anything", viewer), Some(agent));
+        // Checks alone aren't a connection carried; a picture's worth is.
+        assert_eq!(t.carried, None);
+        let frame = vec![0u8; 1200];
+        for _ in 0..=(CARRIED as usize / frame.len()) {
+            t.route(&frame, agent);
+        }
+        assert!(t.carried.is_some());
         // A second address with the right ufrags waits while the first is heard.
         assert_eq!(t.route(&binding("agt:vwr"), stranger), None);
         t.remove("tok");

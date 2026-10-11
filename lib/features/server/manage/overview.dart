@@ -98,6 +98,9 @@ List<HealthLine> healthLines(
   add('agents', part('agents'), l.healthAgents, (a) {
     if (n(a['computers']) == 0) return l.healthAgentsNone;
     if (n(a['behind']) > 0) return l.healthAgentsBehind(n(a['behind']));
+    if (n(a['unchecked']) > 0) {
+      return l.healthAgentsUnchecked(n(a['unchecked']));
+    }
     return l.healthAgentsCurrent;
   }, '/deploy');
 

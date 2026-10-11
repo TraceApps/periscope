@@ -8056,11 +8056,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get healthAllSet => 'Everything\'s set up.';
+  String get healthAllSet => 'Nothing needs you.';
 
   @override
   String healthOnline(int online, int total) {
-    return '$online of $total computers online';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total computers',
+      one: '1 computer',
+    );
+    return '$online of $_temp0 online';
   }
 
   @override
@@ -8091,11 +8097,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String healthRelayLast(String when) {
-    return 'On. Last used $when.';
+    return 'On. Last carried a connection $when.';
   }
 
   @override
-  String get healthRelayUnused => 'On. No connection has needed it yet.';
+  String get healthRelayUnused =>
+      'On. No connection has gone through it since the server started.';
 
   @override
   String get healthRelayOff =>
@@ -8184,6 +8191,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get healthAgentsNone => 'No computers yet.';
+
+  @override
+  String healthAgentsUnchecked(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count computers\' agents can\'t be checked: no download for their system here, or they haven\'t said which build they run.',
+      one: '1 computer\'s agent can\'t be checked: no download for its system here, or it hasn\'t said which build it runs.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get healthTwoStep => 'Two-Step for Admins';

@@ -13260,13 +13260,13 @@ abstract class AppLocalizations {
   /// No description provided for @healthAllSet.
   ///
   /// In en, this message translates to:
-  /// **'Everything\'s set up.'**
+  /// **'Nothing needs you.'**
   String get healthAllSet;
 
   /// No description provided for @healthOnline.
   ///
   /// In en, this message translates to:
-  /// **'{online} of {total} computers online'**
+  /// **'{online} of {total, plural, =1{1 computer} other{{total} computers}} online'**
   String healthOnline(int online, int total);
 
   /// No description provided for @healthInUse.
@@ -13302,13 +13302,13 @@ abstract class AppLocalizations {
   /// No description provided for @healthRelayLast.
   ///
   /// In en, this message translates to:
-  /// **'On. Last used {when}.'**
+  /// **'On. Last carried a connection {when}.'**
   String healthRelayLast(String when);
 
   /// No description provided for @healthRelayUnused.
   ///
   /// In en, this message translates to:
-  /// **'On. No connection has needed it yet.'**
+  /// **'On. No connection has gone through it since the server started.'**
   String get healthRelayUnused;
 
   /// No description provided for @healthRelayOff.
@@ -13412,6 +13412,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No computers yet.'**
   String get healthAgentsNone;
+
+  /// No description provided for @healthAgentsUnchecked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 computer\'s agent can\'t be checked: no download for its system here, or it hasn\'t said which build it runs.} other{{count} computers\' agents can\'t be checked: no download for their system here, or they haven\'t said which build they run.}}'**
+  String healthAgentsUnchecked(int count);
 
   /// No description provided for @healthTwoStep.
   ///

@@ -40,11 +40,18 @@ import 'package:periscope/l10n/l10n.dart';
 /// A server as the real one answers (shapes from its API), recording what
 /// was changed.
 class _Fake {
-  _Fake({this.role = 'admin', this.missing = const <String>{}});
+  _Fake({
+    this.role = 'admin',
+    this.missing = const <String>{},
+    this.failing = const <String>{},
+  });
   final String role;
 
   /// Paths an older server doesn't have: answered 404.
   final Set<String> missing;
+
+  /// Paths that fail on the server this time: answered 500.
+  final Set<String> failing;
 
   /// The server no longer knows this device's session.
   bool unauthorized = false;
@@ -106,6 +113,13 @@ class _Fake {
     // "Not found", not an answer about one thing.
     if (missing.contains(r.url.path)) {
       return http.Response('Not found', 404);
+    }
+    if (failing.contains(r.url.path)) {
+      return http.Response(
+        jsonEncode({'error': 'database is locked'}),
+        500,
+        headers: json,
+      );
     }
     http.Response ok(Object? body) =>
         http.Response(jsonEncode(body), 200, headers: json);
@@ -570,11 +584,12 @@ void main() {
     Widget screen, {
     String role = 'admin',
     Set<String> missing = const <String>{},
+    Set<String> failing = const <String>{},
   }) async {
     tester.view.physicalSize = const Size(900, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final fake = _Fake(role: role, missing: missing);
+    final fake = _Fake(role: role, missing: missing, failing: failing);
     final server = await tester.runAsync(() async {
       final settings = SettingsStore(directoryOverride: dir);
       await settings.load();
@@ -1251,6 +1266,18 @@ void main() {
     await tester.tap(find.text('Agents'));
     await settle(tester);
     expect(find.byType(DeployScreen), findsOneWidget);
+  });
+
+  testWidgets("a health check that fails doesn't keep Server shut", (
+    tester,
+  ) async {
+    await open(
+      tester,
+      const ServerAdminScreen(),
+      failing: const <String>{'/api/health'},
+    );
+    expect(find.text('Overview'), findsNothing);
+    expect(find.text('Sign-In'), findsOneWidget);
   });
 
   testWidgets('an older server without the Overview keeps About in General', (

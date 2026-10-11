@@ -70,28 +70,54 @@ pub async fn get(State(app): State<Arc<App>>, user: User, headers: HeaderMap) ->
 }
 
 /// What everything the server's image ships is licensed under, for the web
-/// console's Licenses (gathered by tool/rust_licenses.py). Anyone may read
-/// it, as anyone may read the source's. Sent as it's stored, compressed, to
-/// a browser that takes that, and opened up for anything that doesn't.
-pub async fn licenses(headers: HeaderMap) -> axum::response::Response {
+/// console's Licenses (gathered by tool/rust_licenses.py), for anyone
+/// signed in (the exact versions say a lot about a server to a stranger).
+pub async fn licenses(_user: User, headers: HeaderMap) -> axum::response::Response {
+    licenses_for(&headers)
+}
+
+const LICENSES: &[u8] = include_bytes!("../licenses.json.gz");
+
+/// Whether [headers] take gzip: named with a q above 0, or `*` above 0
+/// without gzip turned down by name.
+fn takes_gzip(headers: &HeaderMap) -> bool {
+    let mut star = false;
+    for part in headers.get_all(axum::http::header::ACCEPT_ENCODING).iter().filter_map(|v| v.to_str().ok()).flat_map(|v| v.split(',')) {
+        let mut bits = part.split(';');
+        let name = bits.next().unwrap_or("").trim();
+        let q = bits
+            .filter_map(|b| b.trim().strip_prefix("q="))
+            .find_map(|q| q.trim().parse::<f32>().ok())
+            .unwrap_or(1.0);
+        if name.eq_ignore_ascii_case("gzip") {
+            return q > 0.0;
+        }
+        if name == "*" {
+            star = q > 0.0;
+        }
+    }
+    star
+}
+
+/// The list as stored, compressed, to a browser that takes that, and opened
+/// up (once, then kept) for anything that doesn't.
+fn licenses_for(headers: &HeaderMap) -> axum::response::Response {
     use axum::http::header;
     use axum::response::IntoResponse;
-    const LIST: &[u8] = include_bytes!("../licenses.json.gz");
-    let gzip = headers
-        .get_all(header::ACCEPT_ENCODING)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(','))
-        .any(|e| e.split(';').next().is_some_and(|name| name.trim().eq_ignore_ascii_case("gzip")));
+    static PLAIN: std::sync::OnceLock<Option<Vec<u8>>> = std::sync::OnceLock::new();
     let kind = (header::CONTENT_TYPE, "application/json");
     let cache = (header::CACHE_CONTROL, "private, max-age=3600");
-    if gzip {
-        return ([kind, cache, (header::CONTENT_ENCODING, "gzip"), (header::VARY, "Accept-Encoding")], LIST).into_response();
+    let vary = (header::VARY, "Accept-Encoding");
+    if takes_gzip(headers) {
+        return ([kind, cache, vary, (header::CONTENT_ENCODING, "gzip")], LICENSES).into_response();
     }
-    let mut plain = Vec::new();
-    match std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(LIST), &mut plain) {
-        Ok(_) => ([kind, cache, (header::VARY, "Accept-Encoding")], plain).into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    let plain = PLAIN.get_or_init(|| {
+        let mut out = Vec::new();
+        std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(LICENSES), &mut out).ok().map(|_| out)
+    });
+    match plain {
+        Some(p) => ([kind, cache, vary], p.clone()).into_response(),
+        None => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
 
@@ -187,7 +213,7 @@ mod licenses_tests {
         if let Some(a) = accept {
             headers.insert(header::ACCEPT_ENCODING, HeaderValue::from_str(a).unwrap());
         }
-        let res = super::licenses(headers).await;
+        let res = super::licenses_for(&headers);
         assert!(res.status().is_success());
         let headers = res.headers().clone();
         (headers, to_bytes(res.into_body(), usize::MAX).await.unwrap().to_vec())
@@ -199,7 +225,10 @@ mod licenses_tests {
         assert_eq!(headers[header::CONTENT_ENCODING], "gzip");
         assert_eq!(&body[..2], &[0x1f, 0x8b]);
 
-        for accept in [None, Some("br, deflate"), Some("gzipx")] {
+        let (headers, _) = list(Some("*;q=0.5")).await;
+        assert_eq!(headers[header::CONTENT_ENCODING], "gzip");
+
+        for accept in [None, Some("br, deflate"), Some("gzipx"), Some("gzip;q=0, br"), Some("*, gzip;q=0")] {
             let (headers, body) = list(accept).await;
             assert!(headers.get(header::CONTENT_ENCODING).is_none(), "{accept:?}");
             let json: serde_json::Value = serde_json::from_slice(&body).unwrap();

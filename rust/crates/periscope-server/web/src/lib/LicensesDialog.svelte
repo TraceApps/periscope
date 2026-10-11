@@ -26,9 +26,11 @@
   }
   load();
 
-  // Each entry's names without their versions, as the app shows them.
+  // Each entry's names without their versions ("axum 0.8.4" is axum; the
+  // fonts and Simple Icons have none), as the app shows them.
+  const unversioned = (p) => p.replace(/ \d[\w.+-]*$/, '');
   const named = $derived(
-    (entries ?? []).map((e) => ({ ...e, names: [...new Set(e.packages.map((p) => p.split(' ')[0]))] })),
+    (entries ?? []).map((e) => ({ ...e, names: [...new Set(e.packages.map(unversioned))] })),
   );
   const shown = $derived.by(() => {
     const q = query.trim().toLowerCase();

@@ -5,7 +5,8 @@
 //! admin should do something). The words are the app's and the web's.
 //!
 //! Nothing here reaches outside the server: the relay's evidence is the last
-//! connection that went through it, from the activity log.
+//! connection that went through it (relay.rs counts what it passes on),
+//! since the server started.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -67,18 +68,19 @@ pub async fn get(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Valu
         (agents.len(), agents.values().filter(|a| a.viewer.is_some()).count())
     };
     let relay_on = app.relay.is_some() && !crate::connect::relay_off(&app);
-    let space = disk(&app.data_dir);
+    let relayed = app.relay.as_ref().and_then(|r| r.last_carried());
+    // The fuller of the data folder's disk and the backups' (when they're
+    // kept elsewhere).
+    let space = [disk(&app.data_dir), disk(&crate::backup::folder(&app))]
+        .into_iter()
+        .flatten()
+        .min_by_key(|(free, _)| *free);
 
     let db = app.db.lock().unwrap();
     let count = |sql: &str| -> rusqlite::Result<i64> { db.query_row(sql, [], |r| r.get(0)) };
     let people = count("SELECT COUNT(*) FROM users")?;
     let computers = count("SELECT COUNT(*) FROM devices")?;
     let watched = count("SELECT COUNT(*) FROM devices WHERE watch = 1")?;
-    let relayed: Option<i64> = db.query_row(
-        "SELECT MAX(at) FROM events WHERE kind = 'connect' AND json_extract(detail, '$.relay') = 1",
-        [],
-        |r| r.get(0),
-    )?;
     // Admins who sign in with a password and no second step. One who only
     // signs in through a provider has none to add.
     let without: Vec<String> = db
@@ -86,16 +88,20 @@ pub async fn get(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Valu
         .query_map([], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     let strong = crate::settings::strong_passwords(&db);
-    // Agents behind the server's build, as the Deploy page counts them.
-    let mut behind = 0;
+    // Agents behind the server's build, as the Deploy page counts them, and
+    // those that can't be told (no download for their system here, or an
+    // agent that hasn't said which build it runs).
+    let (mut behind, mut unchecked) = (0, 0);
     for row in db.prepare("SELECT about, agent FROM devices")?.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
         let (about, agent) = row?;
         let about: Value = serde_json::from_str(&about).unwrap_or(Value::Null);
         let agent: Value = serde_json::from_str(&agent).unwrap_or(Value::Null);
         let running = agent["build"].as_str().filter(|b| !b.is_empty());
         let build = builds.get(deploy::platform(&about).as_str()).and_then(Option::as_ref);
-        if deploy::agent_state(build, running) == "behind" {
-            behind += 1;
+        match deploy::agent_state(build, running) {
+            "behind" => behind += 1,
+            "current" => {}
+            _ => unchecked += 1,
         }
     }
     drop(db);
@@ -135,7 +141,8 @@ pub async fn get(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Valu
         "agents": {
             "computers": computers,
             "behind": behind,
-            "state": verdict(computers > 0, behind > 0),
+            "unchecked": unchecked,
+            "state": verdict(computers > 0 && unchecked == 0, behind > 0),
         },
         "two_step": {
             "passwords": passwords,

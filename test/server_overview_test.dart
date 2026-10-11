@@ -1,10 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:periscope/features/server/manage/overview.dart';
 import 'package:periscope/l10n/generated/app_localizations_en.dart';
 
 /// Server > Overview's lines, worded as the web console's (the same cases
 /// and sentences as web/tests/health.test.mjs).
 void main() {
+  // The app has the date words from its localizations; a test, from here.
+  setUpAll(() => initializeDateFormatting('en'));
   final l = AppLocalizationsEn();
   final now = DateTime(2026, 10, 10, 12);
   final at = now.millisecondsSinceEpoch ~/ 1000;
@@ -57,7 +60,7 @@ void main() {
       'relay',
       'two_step',
     ]);
-    expect(x['relay']!.detail, 'On. Last used 3 h ago.');
+    expect(x['relay']!.detail, 'On. Last carried a connection 3 h ago.');
     expect(x['backups']!.detail, 'Daily. Last made yesterday.');
     expect(x['address']!.detail, 'https://periscope.example.com');
     expect(
@@ -100,6 +103,57 @@ void main() {
       '2 computers are watched, but alerts go nowhere.',
     );
     expect(healthNeeds(health(), l), 0);
+  });
+
+  test("agents that can't be checked are said so, not called up to date", () {
+    final x = byKey(
+      healthLines(
+        health({
+          'agents': {
+            'computers': 3,
+            'behind': 0,
+            'unchecked': 2,
+            'state': 'info',
+          },
+        }),
+        l,
+        now: now,
+      ),
+    );
+    expect(
+      x['agents']!.detail,
+      "2 computers' agents can't be checked: no download for their system "
+      "here, or they haven't said which build they run.",
+    );
+  });
+
+  test("times read as the web's: by the calendar, then the date", () {
+    String relay(DateTime when, DateTime at) => byKey(
+      healthLines(
+        health({
+          'relay': {
+            'on': true,
+            'last': when.millisecondsSinceEpoch ~/ 1000,
+            'state': 'ok',
+          },
+        }),
+        l,
+        now: at,
+      ),
+    )['relay']!.detail;
+    String said(String when) => 'On. Last carried a connection $when.';
+    DateTime sec(int s) => now.subtract(Duration(seconds: s));
+    expect(relay(sec(30), now), said('just now'));
+    expect(relay(sec(50), now), said('0 min ago'));
+    expect(relay(sec(3 * 3600), now), said('3 h ago'));
+    final early = DateTime(2026, 10, 10, 0, 30);
+    expect(
+      relay(early.subtract(const Duration(hours: 25)), early),
+      said('2 days ago'),
+    );
+    expect(relay(DateTime(2026, 10, 9, 8), now), said('yesterday'));
+    expect(relay(DateTime(2026, 9, 28, 12), now), said('Sep 28'));
+    expect(relay(DateTime(2025, 9, 28, 12), now), said('Sep 28, 2025'));
   });
 
   test('backups say why they need you', () {

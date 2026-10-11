@@ -3,7 +3,7 @@
 Licenses page (assets/licenses/rust.json.gz, read in main.dart), and of
 everything the server's image ships, for the web console's (the server and
 agent crates, the web's npm packages, its icons and fonts:
-rust/crates/periscope-server/licenses.json.gz, served at /licenses.json).
+rust/crates/periscope-server/licenses.json.gz, served at /api/licenses).
 
     tool/rust_licenses.py
 
@@ -30,6 +30,12 @@ OUT = os.path.join(ROOT, "assets", "licenses", "rust.json.gz")
 SERVER = os.path.join(RUST, "crates", "periscope-server")
 SERVER_OUT = os.path.join(SERVER, "licenses.json.gz")
 WEB = os.path.join(SERVER, "web")
+# Build tools whose code ends up in the web page anyway: Svelte's runtime,
+# and what it brings along.
+BUNDLED = ("svelte", "clsx", "esm-env")
+# tool/build_agent.sh (FFMPEG=) and the Windows builder link FFmpeg into the
+# agents the image hands out; built LGPL-only (no --enable-gpl/nonfree).
+FFMPEG_LICENSE = os.path.join(ROOT, "tool", "licenses", "FFmpeg-COPYING.LGPLv2.1")
 LICENSE_FILE = re.compile(r"^(licen[cs]e|copying|notice|unlicense)([-._].*)?$", re.I)
 
 
@@ -143,13 +149,13 @@ def web(by_text):
     with open(os.path.join(WEB, "package-lock.json"), encoding="utf-8") as fh:
         lock = json.load(fh)
     for key, p in lock["packages"].items():
-        if not key or p.get("dev"):
+        name = key.removeprefix("node_modules/").split("/node_modules/")[-1]
+        if not key or (p.get("dev") and name not in BUNDLED):
             continue
         folder = os.path.join(WEB, key)
         if not os.path.isdir(folder):
             sys.exit(f"{key} isn't installed: run npm ci in {os.path.relpath(WEB, ROOT)} first")
         files = [os.path.join(folder, f) for f in sorted(os.listdir(folder)) if LICENSE_FILE.match(f)]
-        name = key.removeprefix("node_modules/").split("/node_modules/")[-1]
         text = read_texts(files) or f"Licensed under {p.get('license') or 'terms in its source'}."
         add(by_text, text, p.get("license"), f"{name} {p['version']}")
     phosphor = os.path.join(WEB, "node_modules", "@phosphor-icons", "core")
@@ -169,6 +175,20 @@ def web(by_text):
     )
 
 
+def ffmpeg(by_text):
+    """FFmpeg, linked into the agents (its version from build_agent.sh)."""
+    with open(os.path.join(ROOT, "tool", "build_agent.sh"), encoding="utf-8") as fh:
+        version = re.search(r"^FFMPEG=(\S+)", fh.read(), re.M).group(1)
+    add(
+        by_text,
+        "FFmpeg (https://ffmpeg.org), linked into Periscope Agent, is licensed "
+        "under the GNU Lesser General Public License version 2.1 or later. "
+        "Its source is at https://ffmpeg.org/releases/.\n\n" + read_texts([FFMPEG_LICENSE]),
+        "LGPL-2.1-or-later",
+        f"FFmpeg {version}",
+    )
+
+
 def main():
     meta = json.loads(
         subprocess.check_output(
@@ -184,6 +204,7 @@ def main():
     server = {}
     crates(meta, ["periscope-server", "periscope-agent"], server)
     web(server)
+    ffmpeg(server)
     write(
         SERVER_OUT,
         {"cargoLockSha256": lock, "packageLockSha256": sha256(os.path.join(WEB, "package-lock.json"))},

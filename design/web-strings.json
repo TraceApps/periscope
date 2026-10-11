@@ -336,5 +336,10 @@
   "healthDiskLow",
   "bkDaily",
   "bkWeekly",
-  "bkMonthly"
+  "bkMonthly",
+  "healthAgentsUnchecked",
+  "timeJustNow",
+  "timeMinutesAgo",
+  "timeHoursAgo",
+  "timeDaysAgo"
 ]

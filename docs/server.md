@@ -138,13 +138,14 @@ checking, what needs you first, each opening where it's fixed:
   schedule, a backup that was due and wasn't made, or one that failed
   needs you.
 - **Agents:** whether every computer's agent is up to date (Deploy updates
-  the ones behind).
+  the ones behind), or can't be checked (no download for its system on the
+  server, or an agent that hasn't said which build it runs).
 - **Two-Step for Admins:** any admin who signs in with a password and has
   no second step needs you.
 - **Offline Alerts:** a computer watched while alerts go nowhere needs you.
 - **Email**, **Public Address** and **Relay:** whether each is set up; the
-  relay says when a connection last went through it, from the activity log
-  (nothing is sent outside to test it).
+  relay says when a connection last went through it since the server
+  started, from what it passed on (nothing is sent outside to test it).
 - **Password Policy**, **Agent Downloads** (none at all needs you) and
   **Disk Space** on the data folder (under 1 GB or 5% free needs you).
 

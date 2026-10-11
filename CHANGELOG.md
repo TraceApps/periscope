@@ -4,7 +4,7 @@
 
 ### Added
 
-- **Server Overview** (the web console's Server and the app's; admins): the version, people and computers online, then a line for each thing worth checking (backups, agents behind, admins without two-step, alerts with nowhere to go, email, the public address, when the relay was last used, the password policy, agent downloads and disk space), what needs you first, each opening where it's fixed. It replaces General's About card.
+- **Server Overview** (the web console's Server and the app's; admins): the version, people and computers online, then a line for each thing worth checking (backups, agents behind, admins without two-step, alerts with nowhere to go, email, the public address, when the relay last carried a connection, the password policy, agent downloads and disk space), what needs you first, each opening where it's fixed. It replaces General's About card.
 - **About and Support in the web console** (Settings, for everyone, as in the app): the server's version, **Open Source Licenses** (everything the server ships, the agent and the web page included, searchable by name), and Support with Ko-fi and GitHub Sponsors.
 - **The web console installs as an app:** from the browser's menu (Install, or Add to Home Screen), it opens in a window of its own with Periscope's icon, and the title bar follows your theme. On a phone or tablet, a session opens in that window, with Back to Computers when it ends. When the server can't be reached it says so, with Try Again, instead of the browser's error page. It only keeps the page's own files; your computers and sessions always come from the server.
 

@@ -57,12 +57,13 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     await _health(),
   );
 
+  /// Null from a server too old to say, or one that couldn't this time:
+  /// the rest of Server still opens, without the Overview.
   Future<Map<String, Object?>?> _health() async {
     try {
       return await _get('/health');
-    } on ServerException catch (e) {
-      if (e.missing) return null;
-      rethrow;
+    } on ServerException {
+      return null;
     }
   }
 
@@ -75,8 +76,11 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
       _ => null,
     };
     if (page == null) return _open(to);
+    // Back from fixing it, the Overview says how it stands now.
     unawaited(
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)),
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => page))
+          .then((_) => reload()),
     );
   }
 

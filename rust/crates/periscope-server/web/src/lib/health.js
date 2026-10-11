@@ -3,7 +3,6 @@
 // server judges each check (ok, info or attention); this only words it and
 // says where to fix it: a Server tab (#tab) or another page (/path).
 import { andList, t } from './i18n.js';
-import { ago } from './time.js';
 
 /** "1.4 GB" and the like, in powers of 1024, as the app's formatBytes. */
 export function bytes(n) {
@@ -17,6 +16,23 @@ export function bytes(n) {
   return `${value.toFixed(unit === 0 || value >= 100 ? 0 : 1)} ${units[unit]}`;
 }
 
+/** How long ago [at] (seconds since 1970) was, as the app's timeAgo says
+ *  it: "just now" under 45 s, minutes, hours, "yesterday" and days by the
+ *  calendar, then the date; lowercase inside a sentence. */
+export function healthWhen(at, now = new Date()) {
+  const when = new Date(at * 1000);
+  const s = (now - when) / 1000;
+  if (s < 45) return t('timeJustNow').toLowerCase();
+  if (s < 3600) return t('timeMinutesAgo', { count: Math.floor(s / 60) });
+  if (s < 86400) return t('timeHoursAgo', { count: Math.floor(s / 3600) });
+  const day = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = Math.round((day(now) - day(when)) / 86400000);
+  if (days === 1) return t('timeYesterday').toLowerCase();
+  if (days < 7) return t('timeDaysAgo', { count: days });
+  const year = when.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' };
+  return when.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...year });
+}
+
 const LABELS = { 'x86_64': 'Linux x86_64', aarch64: 'Linux aarch64', 'windows-x64': 'Windows x64' };
 
 function schedule(s) {
@@ -25,7 +41,7 @@ function schedule(s) {
 
 /** The checks in [h] (from /api/health) as lines: { key, state, title,
  *  detail, to }, in the order they're shown. */
-export function healthLines(h) {
+export function healthLines(h, now = new Date()) {
   const lines = [];
   const add = (key, check, title, detail, to) => check && lines.push({ key, state: check.state, title, detail, to });
 
@@ -34,7 +50,7 @@ export function healthLines(h) {
     b.error ? t('healthBackupsFailed', { error: b.error })
       : b.schedule === 'off' ? t('healthBackupsOff')
       : b.overdue ? t('healthBackupsOverdue', { schedule: schedule(b.schedule) })
-      : b.last ? t('healthBackupsLast', { schedule: schedule(b.schedule), when: ago(b.last).toLowerCase() })
+      : b.last ? t('healthBackupsLast', { schedule: schedule(b.schedule), when: healthWhen(b.last, now) })
       : t('healthBackupsNone', { schedule: schedule(b.schedule) }),
     '#backups');
 
@@ -42,6 +58,7 @@ export function healthLines(h) {
   add('agents', a, t('healthAgents'),
     a.computers === 0 ? t('healthAgentsNone')
       : a.behind > 0 ? t('healthAgentsBehind', { count: a.behind })
+      : a.unchecked > 0 ? t('healthAgentsUnchecked', { count: a.unchecked })
       : t('healthAgentsCurrent'),
     '/deploy');
 
@@ -66,7 +83,7 @@ export function healthLines(h) {
   const r = h.relay;
   add('relay', r, t('healthRelay'),
     !r.on ? t('healthRelayOff')
-      : r.last ? t('healthRelayLast', { when: ago(r.last).toLowerCase() })
+      : r.last ? t('healthRelayLast', { when: healthWhen(r.last, now) })
       : t('healthRelayUnused'),
     '#connection');
 
