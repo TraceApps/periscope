@@ -5454,9 +5454,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceGraphics => 'Graphics';
 
   @override
-  String get devicePicture => 'Picture';
-
-  @override
   String get deviceModel => 'Model';
 
   @override
@@ -5476,18 +5473,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deviceDisks => 'Disks';
-
-  @override
   String get deviceDiskSystem => 'System Disk';
 
   @override
   String get deviceDiskHome => 'Home Disk';
-
-  @override
-  String deviceDiskSystemTag(String name) {
-    return '$name (System)';
-  }
 
   @override
   String get deviceUptime => 'Up For';
@@ -5506,6 +5495,79 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String deviceBatteryLevel(String level) {
     return '$level%';
+  }
+
+  @override
+  String get computerSectionSoftware => 'Software';
+
+  @override
+  String get computerSectionHardware => 'Hardware';
+
+  @override
+  String get computerSectionStorage => 'Storage';
+
+  @override
+  String get computerSectionNetwork => 'Network';
+
+  @override
+  String get computerSectionStreaming => 'Streaming';
+
+  @override
+  String get deviceBuild => 'Build';
+
+  @override
+  String get deviceSignedInNobody => 'No One';
+
+  @override
+  String get deviceVideoEncoder => 'Video Encoder';
+
+  @override
+  String deviceEncoderHardware(String codecs, String via) {
+    return '$codecs on the graphics card ($via)';
+  }
+
+  @override
+  String deviceEncoderSoftware(String codecs, String via) {
+    return '$codecs in software ($via)';
+  }
+
+  @override
+  String get devicePublicAddress => 'Public Address';
+
+  @override
+  String get deviceDiskSystemBadge => 'System';
+
+  @override
+  String get deviceNetWired => 'Wired';
+
+  @override
+  String get deviceNetWifi => 'Wi-Fi';
+
+  @override
+  String get deviceNetVpn => 'VPN';
+
+  @override
+  String get deviceNetVirtual => 'Virtual';
+
+  @override
+  String deviceUptimeDays(int days, int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return '$_temp0, $hours h';
+  }
+
+  @override
+  String deviceUptimeHours(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String deviceUptimeMinutes(int minutes) {
+    return '$minutes min';
   }
 
   @override

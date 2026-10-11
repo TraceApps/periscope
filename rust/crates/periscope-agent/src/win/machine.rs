@@ -37,6 +37,8 @@ pub fn machine() -> Value {
         "disks": disks(),
         "boot": boot,
         "user": super::session::user_name(),
+        // The person at the computer (the service's own account isn't one).
+        "signed_in": if super::paths::service_mode() { super::session::console_user_name() } else { super::session::user_name().unwrap_or_default() },
         "addresses": addresses(),
     })
 }

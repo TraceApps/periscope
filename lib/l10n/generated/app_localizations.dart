@@ -9010,12 +9010,6 @@ abstract class AppLocalizations {
   /// **'Graphics'**
   String get deviceGraphics;
 
-  /// No description provided for @devicePicture.
-  ///
-  /// In en, this message translates to:
-  /// **'Picture'**
-  String get devicePicture;
-
   /// No description provided for @deviceModel.
   ///
   /// In en, this message translates to:
@@ -9046,12 +9040,6 @@ abstract class AppLocalizations {
   /// **'{free} free of {total}'**
   String deviceMemoryUsed(String free, String total);
 
-  /// No description provided for @deviceDisks.
-  ///
-  /// In en, this message translates to:
-  /// **'Disks'**
-  String get deviceDisks;
-
   /// No description provided for @deviceDiskSystem.
   ///
   /// In en, this message translates to:
@@ -9063,12 +9051,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Home Disk'**
   String get deviceDiskHome;
-
-  /// No description provided for @deviceDiskSystemTag.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} (System)'**
-  String deviceDiskSystemTag(String name);
 
   /// No description provided for @deviceUptime.
   ///
@@ -9099,6 +9081,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{level}%'**
   String deviceBatteryLevel(String level);
+
+  /// No description provided for @computerSectionSoftware.
+  ///
+  /// In en, this message translates to:
+  /// **'Software'**
+  String get computerSectionSoftware;
+
+  /// No description provided for @computerSectionHardware.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware'**
+  String get computerSectionHardware;
+
+  /// No description provided for @computerSectionStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get computerSectionStorage;
+
+  /// No description provided for @computerSectionNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get computerSectionNetwork;
+
+  /// No description provided for @computerSectionStreaming.
+  ///
+  /// In en, this message translates to:
+  /// **'Streaming'**
+  String get computerSectionStreaming;
+
+  /// No description provided for @deviceBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'Build'**
+  String get deviceBuild;
+
+  /// No description provided for @deviceSignedInNobody.
+  ///
+  /// In en, this message translates to:
+  /// **'No One'**
+  String get deviceSignedInNobody;
+
+  /// No description provided for @deviceVideoEncoder.
+  ///
+  /// In en, this message translates to:
+  /// **'Video Encoder'**
+  String get deviceVideoEncoder;
+
+  /// No description provided for @deviceEncoderHardware.
+  ///
+  /// In en, this message translates to:
+  /// **'{codecs} on the graphics card ({via})'**
+  String deviceEncoderHardware(String codecs, String via);
+
+  /// No description provided for @deviceEncoderSoftware.
+  ///
+  /// In en, this message translates to:
+  /// **'{codecs} in software ({via})'**
+  String deviceEncoderSoftware(String codecs, String via);
+
+  /// No description provided for @devicePublicAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Public Address'**
+  String get devicePublicAddress;
+
+  /// No description provided for @deviceDiskSystemBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get deviceDiskSystemBadge;
+
+  /// No description provided for @deviceNetWired.
+  ///
+  /// In en, this message translates to:
+  /// **'Wired'**
+  String get deviceNetWired;
+
+  /// No description provided for @deviceNetWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi'**
+  String get deviceNetWifi;
+
+  /// No description provided for @deviceNetVpn.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN'**
+  String get deviceNetVpn;
+
+  /// No description provided for @deviceNetVirtual.
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual'**
+  String get deviceNetVirtual;
+
+  /// No description provided for @deviceUptimeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1 day} other{{days} days}}, {hours} h'**
+  String deviceUptimeDays(int days, int hours);
+
+  /// No description provided for @deviceUptimeHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h {minutes} min'**
+  String deviceUptimeHours(int hours, int minutes);
+
+  /// No description provided for @deviceUptimeMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String deviceUptimeMinutes(int minutes);
 
   /// No description provided for @deviceAddress.
   ///

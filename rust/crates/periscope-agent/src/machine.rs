@@ -37,6 +37,13 @@ pub fn machine() -> Value {
         "disks": disks(),
         "boot": boot,
         "user": std::env::var("USER").ok(),
+        // The person at the computer: the service (root) asks logind who's
+        // in front; "" at the sign-in screen.
+        "signed_in": if crate::hostd::system_mode() {
+            crate::hostd::active_session().filter(|s| s.class == "user").map(|s| s.user).unwrap_or_default()
+        } else {
+            std::env::var("USER").unwrap_or_default()
+        },
         "addresses": addresses(),
     })
 }

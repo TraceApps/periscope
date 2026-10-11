@@ -62,6 +62,39 @@ pub struct Encoder {
     codec: VideoCodec,
 }
 
+/// The encoders sessions here last used, one per codec (FFmpeg's names),
+/// for the computer's page on the server; kept across restarts.
+pub fn used() -> Vec<String> {
+    used_list().lock().unwrap().clone()
+}
+
+/// [name] encoded a session: remembered, and the server told when it's new.
+pub fn note_used(name: &str) {
+    let codec = |n: &str| n.split('_').next().unwrap_or("").to_owned();
+    let mut list = used_list().lock().unwrap();
+    if list.iter().any(|n| n == name) {
+        return;
+    }
+    list.retain(|n| codec(n) != codec(name));
+    list.push(name.to_owned());
+    // H.264 first, as the page says them.
+    list.sort_by_key(|n| codec(n) != "h264");
+    let _ = std::fs::write(used_path(), serde_json::to_string(&*list).unwrap_or_default());
+    crate::settings::ABOUT_CHANGED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn used_path() -> std::path::PathBuf {
+    crate::os::config_dir().join("encoders.json")
+}
+
+fn used_list() -> &'static std::sync::Mutex<Vec<String>> {
+    static USED: std::sync::OnceLock<std::sync::Mutex<Vec<String>>> = std::sync::OnceLock::new();
+    USED.get_or_init(|| {
+        let saved = std::fs::read_to_string(used_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        std::sync::Mutex::new(saved)
+    })
+}
+
 /// Whether [Encoder::set_bitrate] is used: not while FFmpeg's nvenc forces
 /// an IDR for it.
 const IN_PLACE_BITRATE: bool = false;
@@ -323,9 +356,12 @@ impl Encoder {
             let (name, options) = list[i];
             match unsafe { open_windows(name, options, (ow, oh), fps, bitrate, profile, buffered, h265, ptr::null_mut()) } {
                 Ok(ctx) => {
+                    let software = options.contains(&("hw_encoding", "0"));
                     if worked.swap(i, Ordering::Relaxed) != i {
-                        logln!("encoding with {name}{}", if options.contains(&("hw_encoding", "0")) { " (software)" } else { "" });
+                        logln!("encoding with {name}{}", if software { " (software)" } else { "" });
                     }
+                    // Media Foundation in software, told apart from the card's.
+                    let name = if software && name == "h264_mf" { "h264_mf_software" } else { name };
                     let (sws, sw_frame, src_frame) = unsafe { converter(width, height, ow, oh)? };
                     return Ok(Self {
                         ctx,

@@ -1096,6 +1096,7 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                         match Encoder::for_textures(&t.device, f.width, f.height, q.rate as i32, q.bitrate, profile, buffered, q.codec) {
                             Ok(e) => {
                                 logln!("encoder: {} (frames on the graphics card)", e.name());
+                                crate::encode::note_used(e.name());
                                 DYNAMIC_BITRATE.store(e.changes_bitrate_in_place(), std::sync::atomic::Ordering::Relaxed);
                                 encoder = Some((e, f.width, f.height, q, key));
                             }
@@ -1121,6 +1122,7 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                     match Encoder::fitting_codec(f.width, f.height, q.rate as i32, q.bitrate, q.max_out, buffered, q.codec) {
                         Ok(e) => {
                             logln!("encoder: {}", e.name());
+                            crate::encode::note_used(e.name());
                             DYNAMIC_BITRATE.store(e.changes_bitrate_in_place(), std::sync::atomic::Ordering::Relaxed);
                             // NVIDIA's at the screen's own size: the next
                             // frames can stay on the graphics card.

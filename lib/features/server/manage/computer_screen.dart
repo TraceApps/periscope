@@ -9,7 +9,6 @@ import '../../../core/widgets/periscope_mark.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
-import '../../hosts/model/host_os.dart';
 import '../../../app/app_scope.dart';
 import '../../../core/format.dart';
 import '../../../core/theme/theme.dart';
@@ -18,7 +17,6 @@ import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../../backup/host_mirror.dart';
-import '../../files/downloads.dart' show formatBytes;
 import '../../hosts/model/host.dart';
 import '../../hosts/ui/os_badge.dart';
 import '../../hosts/ui/status_dot.dart';
@@ -29,6 +27,7 @@ import '../../wake/wake_via_picker.dart';
 import '../periscope_server.dart';
 import 'events.dart';
 import 'agent_logs.dart';
+import 'about_facts.dart';
 import 'manage_common.dart';
 import 'computer_bulk.dart';
 import 'share_folder.dart';
@@ -512,16 +511,6 @@ class _ComputerScreenState extends State<ComputerScreen>
     _ => l.agentUnknown,
   };
 
-  String _uptime(int boot) {
-    final s = DateTime.now().millisecondsSinceEpoch ~/ 1000 - boot;
-    final days = s ~/ 86400;
-    final h = s % 86400 ~/ 3600;
-    final min = s % 3600 ~/ 60;
-    if (days > 0) return '$days d $h h';
-    if (h > 0) return '$h h $min min';
-    return '$min min';
-  }
-
   List<Widget> _groups(
     BuildContext context,
     AppLocalizations l,
@@ -545,18 +534,7 @@ class _ComputerScreenState extends State<ComputerScreen>
     final shared = (d['shared_names'] as List? ?? const <Object?>[])
         .cast<String>();
 
-    String? aboutText(String key) {
-      final v = about[key];
-      return v is String && v.isNotEmpty ? v : null;
-    }
-
-    final memory = (machine?['memory'] as num?)?.toInt();
-    final memoryFree = (machine?['memory_free'] as num?)?.toInt();
-    final battery = (machine?['battery'] as Map?)?.cast<String, Object?>();
-    final disks = (machine?['disks'] as List? ?? const <Object?>[]);
     final addresses = (machine?['addresses'] as List? ?? const <Object?>[]);
-    final boot = (machine?['boot'] as num?)?.toInt();
-    final system = systemName(aboutText('name'), aboutText('version'));
     final history = (d['history'] as List? ?? const <Object?>[]);
     // Woken by a MAC it reported, so whoever may wake it picks how.
     final wakeable = addresses.any(
@@ -585,7 +563,6 @@ class _ComputerScreenState extends State<ComputerScreen>
         d['access'] == 'unattended' &&
         !temporary;
     final canWake = !online && d['can_wake'] == true && manage;
-    String? fact(String key) => aboutText(key);
 
     return <Widget>[
       // Its name and how it's doing, then the ways in, as the web's page.
@@ -695,88 +672,11 @@ class _ComputerScreenState extends State<ComputerScreen>
           ],
         ),
       ),
-      // What it is: a fact sheet, two columns where there's room.
+      // What it is, in titled groups, two columns where there's room, as
+      // the web's page (about_facts.dart and web/src/lib/facts.js).
       SettingsGroup(
         title: l.computerAbout,
-        children: <Widget>[
-          FactSheet(
-            facts: <(String, String, double?)>[
-              (
-                l.deviceSystem,
-                system.isEmpty ? l.computerNotKnown : system,
-                null,
-              ),
-              if (fact('desktop') case final v?) (l.deviceDesktop, v, null),
-              if (fact('kernel') case final v?) (l.deviceKernel, v, null),
-              if (fact('host') case final v?) (l.deviceComputerName, v, null),
-              if (machine?['user'] case final String v)
-                (l.deviceSignedInUser, v, null),
-              if (boot != null && online) (l.deviceUptime, _uptime(boot), null),
-              if (battery != null)
-                (
-                  l.deviceBattery,
-                  battery['charging'] == true
-                      ? l.deviceBatteryCharging('${battery['level']}')
-                      : l.deviceBatteryLevel('${battery['level']}'),
-                  null,
-                ),
-              if (machine?['model'] case final String v)
-                (l.deviceModel, v, null),
-              if (machine?['cpu'] != null)
-                (
-                  l.deviceProcessor,
-                  '${machine!['cpu']}'
-                      '${machine['cores'] == null ? '' : ', ${l.deviceCores((machine['cores'] as num).toInt())}'}',
-                  null,
-                ),
-              if (fact('gpu') case final v?) (l.deviceGraphics, v, null),
-              if (fact('arch') case final v?) (l.deviceArchitecture, v, null),
-              if (memory != null)
-                (
-                  l.deviceMemory,
-                  memoryFree == null
-                      ? formatBytes(memory)
-                      : l.deviceMemoryUsed(
-                          formatBytes(memoryFree),
-                          formatBytes(memory),
-                        ),
-                  memoryFree == null ? null : 1 - memoryFree / memory,
-                ),
-              for (final disk in disks)
-                (
-                  diskName(l, disk as Map),
-                  l.deviceMemoryUsed(
-                    formatBytes((disk['free'] as num?)?.toInt() ?? 0),
-                    formatBytes((disk['size'] as num?)?.toInt() ?? 0),
-                  ),
-                  ((disk['size'] as num?) ?? 0) > 0
-                      ? 1 -
-                            ((disk['free'] as num?) ?? 0) /
-                                (disk['size'] as num)
-                      : null,
-                ),
-              if (d['address'] case final String v)
-                (l.deviceConnectsFrom, v, null),
-              for (final a in addresses)
-                (
-                  '${(a as Map)['network']}',
-                  <String>[
-                    '${a['address']}',
-                    if (a['mac'] != null) 'MAC ${a['mac']}',
-                  ].join('\n'),
-                  null,
-                ),
-              (
-                l.deviceLastSeen,
-                online
-                    ? l.computerNow
-                    : whenText(context, (d['last_seen'] as num?)?.toInt()),
-                null,
-              ),
-              if (fact('encoder') case final v?) (l.devicePicture, v, null),
-            ],
-          ),
-        ],
+        children: <Widget>[AboutSheet(sections: aboutSections(d, l))],
       ),
       // How it's reached and kept: one list.
       if (!temporary)
@@ -1638,34 +1538,59 @@ class _LinkDialogState extends State<_LinkDialog> {
   }
 }
 
-/// A disk's name, as the web console's computer page has it (diskName in
-/// DeviceDetail.svelte): Windows by letter and volume name, the one Windows
-/// is on marked; Linux the system's disk, and the home folder's when it's
-/// another one.
-String diskName(AppLocalizations l, Map<Object?, Object?> disk) {
-  final path = '${disk['path'] ?? ''}';
-  final letter = RegExp(r'^([A-Za-z]:)[\\/]?$').firstMatch(path);
-  if (letter != null) {
-    final label = '${disk['label'] ?? ''}'.trim();
-    final name = '${letter[1]!.toUpperCase()}${label.isEmpty ? '' : ' $label'}';
-    return disk['system'] == true ? l.deviceDiskSystemTag(name) : name;
-  }
-  return path == '/' ? l.deviceDiskSystem : l.deviceDiskHome;
-}
+/// About This Computer: each group's title, then its facts as [FactSheet]
+/// lays them out, a word beside a label where there is one ([AboutFact.tag]),
+/// several lines where a network has them, and a bar that turns brass when
+/// it's nearly full (the web's page draws the same).
+class AboutSheet extends StatelessWidget {
+  const AboutSheet({required this.sections, super.key});
 
-/// Facts about a computer, as the web's page has them: a label and its
-/// value on each line, two columns where there's room, no icon per line. A
-/// line with a share (0 to 1) shows how full it is under its value.
-class FactSheet extends StatelessWidget {
-  const FactSheet({required this.facts, super.key});
-
-  final List<(String, String, double?)> facts;
+  final List<AboutSection> sections;
 
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
-    Widget line((String, String, double?) f) => Container(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        for (final s in sections) ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s4, Tk.s4, Tk.s1),
+            child: Text(
+              s.title,
+              style: t.labelLarge?.copyWith(
+                color: c.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          FactSheet.of(s.facts),
+        ],
+      ],
+    );
+  }
+}
+
+/// Facts about a computer, as the web's page has them: a label and its
+/// value on each line, two columns where there's room, no icon per line. A
+/// line with a share (0 to 1) shows how full it is under its value, in brass
+/// once it's nearly full.
+class FactSheet extends StatelessWidget {
+  FactSheet({required List<(String, String, double?)> facts, super.key})
+    : facts = <AboutFact>[
+        for (final f in facts) AboutFact(f.$1, f.$2, share: f.$3),
+      ];
+
+  const FactSheet.of(this.facts, {super.key});
+
+  final List<AboutFact> facts;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    Widget line(AboutFact f) => Container(
       padding: const EdgeInsets.symmetric(horizontal: Tk.s4, vertical: Tk.s3),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: c.border)),
@@ -1675,9 +1600,19 @@ class FactSheet extends StatelessWidget {
         children: <Widget>[
           SizedBox(
             width: 128,
-            child: Text(
-              f.$1,
-              style: t.bodyMedium?.copyWith(color: c.textSecondary),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Tooltip(
+                  message: f.path ?? '',
+                  child: Text(
+                    f.label,
+                    style: t.bodyMedium?.copyWith(color: c.textSecondary),
+                  ),
+                ),
+                if (f.tag case final tag?)
+                  Text(tag, style: t.bodySmall?.copyWith(color: c.textFaint)),
+              ],
             ),
           ),
           const SizedBox(width: Tk.s3),
@@ -1685,8 +1620,18 @@ class FactSheet extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                SelectableText(f.$2, style: t.bodyMedium),
-                if (f.$3 case final share?) ...<Widget>[
+                for (final text in f.lines ?? <String>[f.value])
+                  SelectableText(
+                    text,
+                    style: f.mono
+                        ? monoStyle(
+                            context,
+                            size: text.startsWith('MAC ') ? 12 : 13,
+                            color: text.startsWith('MAC ') ? c.textFaint : null,
+                          )
+                        : t.bodyMedium,
+                  ),
+                if (f.share case final share?) ...<Widget>[
                   const SizedBox(height: 6),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 220),
@@ -1696,7 +1641,7 @@ class FactSheet extends StatelessWidget {
                         value: share.clamp(0, 1).toDouble(),
                         minHeight: 6,
                         backgroundColor: c.surfaceHigh,
-                        color: share >= 0.9 ? c.danger : c.accentFill,
+                        color: share >= 0.9 ? c.accent : c.textFaint,
                       ),
                     ),
                   ),

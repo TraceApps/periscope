@@ -4,15 +4,6 @@
      history, and Remove apart at the end. Kept current while it's in sight. -->
 <script>
   import { t } from '../lib/i18n.js';
-  // A disk's name, as the app's computer page has it (diskName in
-  // computer_screen.dart): Windows by letter and volume name, the one Windows
-  // is on marked; Linux the system's disk, and the home folder's when it's
-  // another one.
-  function diskName(disk) {
-    const letter = /^([A-Za-z]:)[\\/]?$/.exec(disk.path ?? '');
-    if (letter) return `${letter[1].toUpperCase()}${disk.label ? ` ${disk.label}` : ''}${disk.system ? ' (System)' : ''}`;
-    return disk.path === '/' ? 'System Disk' : 'Home Disk';
-  }
 
   import { api } from '../lib/api.js';
   import { ago } from '../lib/time.js';
@@ -32,6 +23,7 @@
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { deviceUp } from '../lib/wake.js';
   import { openSession, sessionTarget } from '../lib/pwa.js';
+  import { aboutSections } from '../lib/facts.js';
   import { systemName } from '../lib/os.js';
 
   let { id, user, onBack, onOpenFiles } = $props();
@@ -293,28 +285,7 @@
   }
 
   const m = $derived(d?.machine ?? {});
-  // Its networks, each with its addresses (IPv4 and IPv6) and MAC address.
-  const networks = $derived.by(() => {
-    const out = [];
-    for (const a of m.addresses ?? []) {
-      let n = out.find((x) => x.name === a.network);
-      if (!n) out.push((n = { name: a.network, kind: a.kind, mac: a.mac, addresses: [] }));
-      n.addresses.push(a.address);
-    }
-    return out;
-  });
-  const kinds = { wired: 'Wired', wifi: 'Wi-Fi', vpn: 'VPN', virtual: 'Virtual' };
-  const bytes = (n) => {
-    if (n == null) return '';
-    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-    let i = 0;
-    let v = n;
-    while (v >= 1000 && i < units.length - 1) {
-      v /= 1000;
-      i++;
-    }
-    return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
-  };
+  const sections = $derived(d ? aboutSections(d) : []);
   const uptime = (boot) => {
     const s = Math.max(0, Math.floor(Date.now() / 1000) - boot);
     const days = Math.floor(s / 86400);
@@ -324,7 +295,6 @@
     if (h) return `${h} h ${min} min`;
     return `${min} min`;
   };
-  const used = (total, free) => (total ? Math.round(((total - free) / total) * 100) : 0);
   const agentLabel = {
     current: 'Up to date',
     behind: 'Update available',
@@ -392,46 +362,29 @@
     {/if}
   </div>
 
-  <!-- What it is: a fact sheet, two columns where there's room. -->
+  <!-- What it is, in titled groups, two columns where there's room (the
+       app's the same: lib/facts.js). A bar turns brass when it's nearly
+       full. -->
   <section>
-    <h2>About This Computer</h2>
-    <dl class="facts">
-      <div><dt>System</dt><dd>{systemName(d.about) || 'Not known yet'}</dd></div>
-      {#if d.about?.desktop}<div><dt>Desktop</dt><dd>{d.about.desktop}{d.about.session ? ` (${d.about.session})` : ''}</dd></div>{/if}
-      {#if d.about?.kernel}<div><dt>Kernel</dt><dd>{d.about.kernel}</dd></div>{/if}
-      {#if d.about?.host}<div><dt>Computer Name</dt><dd>{d.about.host}</dd></div>{/if}
-      {#if m.user}<div><dt>Signed In</dt><dd>{m.user}</dd></div>{/if}
-      {#if m.boot && d.online}<div><dt>Up For</dt><dd>{uptime(m.boot)}</dd></div>{/if}
-      {#if m.battery}<div><dt>Battery</dt><dd>{m.battery.level}%{m.battery.charging ? ', charging' : ''}</dd></div>{/if}
-      {#if m.model}<div><dt>Model</dt><dd>{m.model}</dd></div>{/if}
-      {#if m.cpu}<div><dt>Processor</dt><dd>{m.cpu}{m.cores ? `, ${m.cores} cores` : ''}</dd></div>{/if}
-      {#if d.about?.gpu}<div><dt>Graphics</dt><dd>{d.about.gpu}</dd></div>{/if}
-      {#if d.about?.arch}<div><dt>Architecture</dt><dd>{d.about.arch}</dd></div>{/if}
-      {#if m.memory}
-        <div><dt>Memory</dt>
-          <dd>
-            {m.memory_free != null ? `${bytes(m.memory_free)} free of ${bytes(m.memory)}` : bytes(m.memory)}
-            {#if m.memory_free != null}<span class="bar" aria-hidden="true"><span style="width: {used(m.memory, m.memory_free)}%"></span></span>{/if}
-          </dd></div>
-      {/if}
-      {#each m.disks ?? [] as disk (disk.path)}
-        <div><dt title={disk.path}>{diskName(disk)}</dt>
-          <dd>
-            {bytes(disk.free)} free of {bytes(disk.size)}
-            <span class="bar" class:full={used(disk.size, disk.free) >= 90} aria-hidden="true"><span style="width: {used(disk.size, disk.free)}%"></span></span>
-          </dd></div>
-      {/each}
-      {#if d.address}<div><dt>Connects From</dt><dd class="mono">{d.address}</dd></div>{/if}
-      {#each networks as n (n.name)}
-        <div><dt>{n.name}{#if kinds[n.kind]}<span class="kind">{kinds[n.kind]}</span>{/if}</dt>
-          <dd class="net">
-            {#each n.addresses as a (a)}<span class="mono">{a}</span>{/each}
-            {#if n.mac}<span class="mac">MAC <span class="mono">{n.mac}</span></span>{/if}
-          </dd></div>
-      {/each}
-      <div><dt>Last Seen</dt><dd>{d.online ? 'Now' : when(d.last_seen)}</dd></div>
-      {#if d.about?.encoder}<div><dt>Picture</dt><dd>{d.about.encoder}</dd></div>{/if}
-    </dl>
+    <h2>{t('computerAbout')}</h2>
+    {#each sections as s (s.key)}
+      <h3 class="group">{s.title}</h3>
+      <dl class="facts">
+        {#each s.facts as f, i (i)}
+          <div>
+            <dt title={f.path}>{f.label}{#if f.tag}<span class="kind">{f.tag}</span>{/if}</dt>
+            <dd class:net={f.lines}>
+              {#if f.lines}
+                {#each f.lines as line, j (j)}<span class={line.startsWith('MAC ') ? 'mac' : 'mono'}>{line}</span>{/each}
+              {:else}
+                <span class:mono={f.mono}>{f.value}</span>
+              {/if}
+              {#if f.share != null}<span class="bar" class:full={f.share >= 0.9} aria-hidden="true"><span style="width: {Math.round(f.share * 100)}%"></span></span>{/if}
+            </dd>
+          </div>
+        {/each}
+      </dl>
+    {/each}
     {#if !m.cpu && !m.memory}<p class="muted small">Its hardware shows once its agent is updated and online.</p>{/if}
   </section>
 
@@ -733,8 +686,11 @@
   .mac { font-size: 12.5px; color: var(--text-3); }
   .small { font-size: 13px; }
   .bar { display: block; width: 100%; max-width: 220px; height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
-  .bar > span { display: block; height: 100%; background: var(--accent-fill); }
-  .bar.full > span { background: var(--danger); }
+  .bar > span { display: block; height: 100%; background: var(--text-3); }
+  /* Nearly full: something to see to. */
+  .bar.full > span { background: var(--accent); }
+  .group { margin: 20px 0 2px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+  .group:first-of-type { margin-top: 4px; }
   .upd { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 6px; }
   /* In a column the 100% basis of the row layout would be a height. */
   .upd > .bar { flex: none; }

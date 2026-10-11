@@ -45,6 +45,27 @@ impl Drop for PersonToken {
     }
 }
 
+/// Who's signed in at the console: their name, or "" at the sign-in
+/// screen (nobody). For the computer's page, from the service.
+pub fn console_user_name() -> String {
+    use windows::Win32::System::RemoteDesktop::{WTS_CURRENT_SERVER_HANDLE, WTSFreeMemory, WTSGetActiveConsoleSessionId, WTSQuerySessionInformationW, WTSUserName};
+    // SAFETY: the buffer is Windows' own, read once and freed.
+    unsafe {
+        let session = WTSGetActiveConsoleSessionId();
+        if session == u32::MAX {
+            return String::new();
+        }
+        let mut buf = PWSTR::null();
+        let mut len = 0u32;
+        if WTSQuerySessionInformationW(Some(WTS_CURRENT_SERVER_HANDLE), session, WTSUserName, &mut buf, &mut len).is_err() || buf.is_null() {
+            return String::new();
+        }
+        let name = buf.to_string().unwrap_or_default();
+        WTSFreeMemory(buf.0 as *mut _);
+        name
+    }
+}
+
 pub fn console_person() -> Option<PersonToken> {
     use windows::Win32::Foundation::HANDLE;
     use windows::Win32::System::RemoteDesktop::{WTSGetActiveConsoleSessionId, WTSQueryUserToken};

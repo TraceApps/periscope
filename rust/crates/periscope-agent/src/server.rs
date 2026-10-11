@@ -515,6 +515,7 @@ fn fresh(about: &About, help: bool) -> About {
     about.display_driver_action = crate::display_support::action().filter(|_| !help).map(str::to_owned);
     about.connection_notices = (!help).then(|| !crate::access::Access::load().quiet_connections);
     about.virtual_display = crate::virtual_display::available();
+    about.video_encoder = crate::encode::used();
     about
 }
 

@@ -452,6 +452,10 @@ pub struct About {
     pub gpu: Option<String>,
     /// How the picture is encoded: "H.264 on the graphics card (VAAPI)".
     pub encoder: Option<String>,
+    /// The encoders sessions here last used, one per codec, by FFmpeg's
+    /// name ("h264_nvenc", "hevc_vaapi"; Media Foundation in software is
+    /// "h264_mf_software"): what the computer's page says it encodes with.
+    pub video_encoder: Vec<String>,
     /// Files go either way, on a "files" channel the viewer opens now (an
     /// agent from before says nothing, and would take a second channel for
     /// its input one).
