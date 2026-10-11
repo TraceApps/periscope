@@ -5931,6 +5931,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceUpdateAgent => 'Update Agent';
 
   @override
+  String get deviceRestart => 'Restart and Reconnect';
+
+  @override
+  String get deviceRestartBody =>
+      'Restart the computer. Your session reconnects when it is back.';
+
+  @override
+  String deviceRestartConfirm(String pc) {
+    return 'Restart $pc? Everything open on it closes.';
+  }
+
+  @override
+  String deviceRestarting(String pc) {
+    return 'Restarting $pc.';
+  }
+
+  @override
   String get deviceUpdateSent => 'Told to update when nobody\'s connected.';
 
   @override

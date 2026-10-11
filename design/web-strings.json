@@ -451,5 +451,10 @@
   "hostsSyncedBody",
   "hostSyncedTip",
   "hostsMoveAll",
-  "bulkAndMore"
+  "bulkAndMore",
+  "deviceRestart",
+  "deviceRestartBody",
+  "deviceRestartConfirm",
+  "deviceRestarting",
+  "powerRestart"
 ]

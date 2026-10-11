@@ -9742,6 +9742,30 @@ abstract class AppLocalizations {
   /// **'Update Agent'**
   String get deviceUpdateAgent;
 
+  /// No description provided for @deviceRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart and Reconnect'**
+  String get deviceRestart;
+
+  /// No description provided for @deviceRestartBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart the computer. Your session reconnects when it is back.'**
+  String get deviceRestartBody;
+
+  /// No description provided for @deviceRestartConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart {pc}? Everything open on it closes.'**
+  String deviceRestartConfirm(String pc);
+
+  /// No description provided for @deviceRestarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Restarting {pc}.'**
+  String deviceRestarting(String pc);
+
   /// No description provided for @deviceUpdateSent.
   ///
   /// In en, this message translates to:

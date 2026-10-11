@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Restart and Reconnect:** a computer whose agent runs as the service can be restarted from its page, in the app and the web console. It shows a short notice to whoever is at it, restarts, and your session reconnects on its own once it is back. Asked for by the owner or an admin, and noted in Activity.
 - **Connecting works where only web traffic gets through,** as the big apps do: on a network that blocks UDP (a hotel, an office, a phone hotspot), or with the server behind a Cloudflare Tunnel or a reverse proxy, a connection that can't go direct or through the relay over UDP goes over HTTPS instead, through the server's own address, with no new port to open. The app and the agent reach the relay over a WebSocket (the same encrypted connection inside it); a browser whose own connection doesn't get through in 8 seconds gets the picture, sound and everything else through the server, decoded in the browser. The connection's details say Through the server's relay, over HTTPS. Needs agents updated with this release for a computer on such a network, and an HTTPS address for the browser's way.
 
 ### Fixed

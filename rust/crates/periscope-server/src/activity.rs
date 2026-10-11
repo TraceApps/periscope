@@ -153,6 +153,7 @@ pub const KINDS: &[&str] = &[
     "two_step_off",
     "two_step_on",
     "two_step_reset",
+    "restart_asked",
     "upgrade_asked",
     "upgrade_done",
     "upgrade_failed",

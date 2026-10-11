@@ -254,6 +254,22 @@
     askingUpgrade = false;
   }
   const upgradeUnderWay = $derived(['sent', 'asking'].includes(d?.upgrade?.state));
+  // Restart and Reconnect: ask the computer's agent to restart. Only a service
+  // agent can; the session reconnects on its own once it is back.
+  let confirmingRestart = $state(false);
+  let restarting = $state(false);
+  async function restart() {
+    restarting = true;
+    try {
+      await api('POST', `/devices/${id}/restart`);
+      toast(t('deviceRestarting', { pc: d.name }));
+      confirmingRestart = false;
+    } catch (e) {
+      toast(e.message, { error: true });
+    } finally {
+      restarting = false;
+    }
+  }
   async function installControllers() {
     askingControllers = true;
     try {
@@ -560,6 +576,22 @@
               {:else if d.upgrade?.state === 'failed'}
                 <span class="muted small">Couldn't upgrade{d.upgrade.detail ? `: ${d.upgrade.detail}` : ''}.</span>
               {/if}
+            {/if}
+          </dd></div>
+      {/if}
+      {#if d.runs_as === 'service' && d.online && d.manage}
+        <!-- Restart and Reconnect; the app's computer page has the same. -->
+        <div class="span"><dt>Restart</dt>
+          <dd class="upd">
+            <span class="muted small">{t('deviceRestartBody')}</span>
+            {#if confirmingRestart}
+              <span>{t('deviceRestartConfirm', { pc: d.name })}</span>
+              <div style="display: flex; gap: 8px;">
+                <button class="button small text" type="button" onclick={() => (confirmingRestart = false)}>{t('commonCancel')}</button>
+                <button class="button small primary" type="button" disabled={restarting} onclick={restart}>{t('powerRestart')}</button>
+              </div>
+            {:else}
+              <button class="button small" type="button" onclick={() => (confirmingRestart = true)}><Icon name="repeat" size={16} />{t('deviceRestart')}</button>
             {/if}
           </dd></div>
       {/if}

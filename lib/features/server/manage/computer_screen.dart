@@ -332,6 +332,36 @@ class _ComputerScreenState extends State<ComputerScreen>
     if (mounted) setState(() => _busy = false);
   }
 
+  Future<void> _restart() async {
+    final l = context.l10n;
+    final name = '${data?['name'] ?? ''}';
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.deviceRestart),
+        content: Text(l.deviceRestartConfirm(name)),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l.powerRestart),
+          ),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
+    setState(() => _busy = true);
+    await attempt(
+      context,
+      () => _server.api('POST', '/devices/${widget.id}/restart'),
+      done: l.deviceRestarting(name),
+    );
+    if (mounted) setState(() => _busy = false);
+  }
+
   /// Installs or updates the driver game controllers need on Windows, only
   /// when asked here.
   Future<void> _controllerSupport() async {
@@ -929,6 +959,16 @@ class _ComputerScreenState extends State<ComputerScreen>
                     )
                   : null,
             ),
+            if (manage && online && d['runs_as'] == 'service')
+              SettingsRow(
+                icon: PsIcons.repeat,
+                title: l.deviceRestart,
+                subtitle: l.deviceRestartBody,
+                trailing: FilledButton.tonal(
+                  onPressed: _busy ? null : () => unawaited(_restart()),
+                  child: Text(l.powerRestart),
+                ),
+              ),
             if (d['update'] is Map && d['agent'] == 'behind')
               _updateRow(l, (d['update'] as Map).cast<String, Object?>()),
             if (about['id'] == 'windows') ...<Widget>[
