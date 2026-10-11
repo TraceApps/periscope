@@ -33,7 +33,7 @@ class SidebarPlace {
 /// the two and the page beside it follows, so opening it feels like a
 /// drawer rather than a jump; names are clipped, never wrapped, so they
 /// appear smoothly as it widens.
-class NavSidebar extends StatelessWidget {
+class NavSidebar extends StatefulWidget {
   const NavSidebar({
     required this.expanded,
     required this.onToggle,
@@ -80,11 +80,60 @@ class NavSidebar extends StatelessWidget {
   final List<Host> recent;
 
   @override
+  State<NavSidebar> createState() => _NavSidebarState();
+}
+
+class _NavSidebarState extends State<NavSidebar> {
+  /// The current place's highlight: one shape that slides to whichever
+  /// place (or open session) is current, as the selector pills do (the web
+  /// console's sidebar too), measured from the tile once it's laid out.
+  final GlobalKey _list = GlobalKey();
+  final GlobalKey _current = GlobalKey();
+  Rect? _pill;
+
+  /// Drawn where it first lands, then moved.
+  bool _pillReady = false;
+
+  void _measure() {
+    if (!mounted) return;
+    final list = _list.currentContext?.findRenderObject() as RenderBox?;
+    final tile = _current.currentContext?.findRenderObject() as RenderBox?;
+    Rect? next;
+    if (list != null && tile != null && tile.hasSize) {
+      final at = tile.localToGlobal(Offset.zero, ancestor: list);
+      // The tile's own bottom margin isn't part of its pill.
+      next = Rect.fromLTWH(at.dx, at.dy, tile.size.width, tile.size.height - 4);
+    }
+    if (next != _pill) {
+      setState(() {
+        _pillReady = _pill != null && next != null;
+        _pill = next;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final w = widget;
+    final expanded = w.expanded;
+    final places = w.places;
+    final selected = w.selected;
+    final selectedSession = w.selectedSession;
+    final adminStart = w.adminStart;
+    final sessionsIndex = w.sessionsIndex;
+    final sessions = w.sessions;
+    final favorites = w.favorites;
+    final recent = w.recent;
+    final onSelect = w.onSelect;
+    final onOpenSession = w.onOpenSession;
+    final onConnect = w.onConnect;
+    final onToggle = w.onToggle;
+    final footer = w.footer;
     final l = context.l10n;
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
     final motion = !MediaQuery.disableAnimationsOf(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
     return AnimatedContainer(
       duration: motion ? sidebarDuration : Duration.zero,
       curve: sidebarCurve,
@@ -145,73 +194,110 @@ class NavSidebar extends StatelessWidget {
                       ),
               ),
               Expanded(
-                child: ListView(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(10, 0, 10, Tk.s4),
-                  children: <Widget>[
-                    for (final (i, p) in places.indexed) ...<Widget>[
-                      if (i == adminStart)
-                        expanded
-                            ? _heading(context, l.navAdmin)
-                            : Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: Tk.s3,
-                                  vertical: Tk.s3,
-                                ),
-                                child: Divider(height: 1, color: c.border),
+                  child: Stack(
+                    key: _list,
+                    children: <Widget>[
+                      if (_pill case final pill?)
+                        AnimatedPositioned(
+                          duration: motion && _pillReady
+                              ? Tk.move
+                              : Duration.zero,
+                          curve: Tk.ease,
+                          left: pill.left,
+                          top: pill.top,
+                          width: pill.width,
+                          height: pill.height,
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: c.accentMuted,
+                                borderRadius: BorderRadius.circular(Tk.radius),
                               ),
-                      _NavTile(
-                        icon: p.icon(selected: i == selected),
-                        label: p.label,
-                        expanded: expanded,
-                        selected: i == selected && selectedSession == null,
-                        onTap: () => onSelect(i),
+                            ),
+                          ),
+                        ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          for (final (i, p) in places.indexed) ...<Widget>[
+                            if (i == adminStart)
+                              expanded
+                                  ? _heading(context, l.navAdmin)
+                                  : Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: Tk.s3,
+                                        vertical: Tk.s3,
+                                      ),
+                                      child: Divider(
+                                        height: 1,
+                                        color: c.border,
+                                      ),
+                                    ),
+                            _NavTile(
+                              key: i == selected && selectedSession == null
+                                  ? _current
+                                  : null,
+                              icon: p.icon(selected: i == selected),
+                              label: p.label,
+                              expanded: expanded,
+                              selected:
+                                  i == selected && selectedSession == null,
+                              onTap: () => onSelect(i),
+                            ),
+                            // What's open, under Sessions: one click to any of them,
+                            // slim or not.
+                            if (i == sessionsIndex)
+                              for (final s in sessions)
+                                _NavTile(
+                                  key: s.id == selectedSession
+                                      ? _current
+                                      : null,
+                                  icon: Icon(_kindIcon(s.kind), size: 18),
+                                  label: s.host.label,
+                                  expanded: expanded,
+                                  selected: s.id == selectedSession,
+                                  small: true,
+                                  onTap: () => onOpenSession(s),
+                                ),
+                          ],
+                          if (expanded && favorites.isNotEmpty) ...<Widget>[
+                            _heading(context, l.navFavorites),
+                            for (final h in favorites)
+                              _NavTile(
+                                icon: Icon(
+                                  PsIcons.starFill,
+                                  size: 18,
+                                  color: c.accent,
+                                ),
+                                label: h.label,
+                                expanded: true,
+                                small: true,
+                                tooltip: l.shortcutConnect(h.label),
+                                onTap: () => onConnect(h),
+                              ),
+                          ],
+                          if (expanded && recent.isNotEmpty) ...<Widget>[
+                            _heading(context, l.navRecent),
+                            for (final h in recent)
+                              _NavTile(
+                                icon: Icon(
+                                  PsIcons.clock,
+                                  size: 18,
+                                  color: c.textSecondary,
+                                ),
+                                label: h.label,
+                                expanded: true,
+                                small: true,
+                                tooltip: l.shortcutConnect(h.label),
+                                onTap: () => onConnect(h),
+                              ),
+                          ],
+                        ],
                       ),
-                      // What's open, under Sessions: one click to any of them,
-                      // slim or not.
-                      if (i == sessionsIndex)
-                        for (final s in sessions)
-                          _NavTile(
-                            icon: Icon(_kindIcon(s.kind), size: 18),
-                            label: s.host.label,
-                            expanded: expanded,
-                            selected: s.id == selectedSession,
-                            small: true,
-                            onTap: () => onOpenSession(s),
-                          ),
                     ],
-                    if (expanded && favorites.isNotEmpty) ...<Widget>[
-                      _heading(context, l.navFavorites),
-                      for (final h in favorites)
-                        _NavTile(
-                          icon: Icon(
-                            PsIcons.starFill,
-                            size: 18,
-                            color: c.accent,
-                          ),
-                          label: h.label,
-                          expanded: true,
-                          small: true,
-                          tooltip: l.shortcutConnect(h.label),
-                          onTap: () => onConnect(h),
-                        ),
-                    ],
-                    if (expanded && recent.isNotEmpty) ...<Widget>[
-                      _heading(context, l.navRecent),
-                      for (final h in recent)
-                        _NavTile(
-                          icon: Icon(
-                            PsIcons.clock,
-                            size: 18,
-                            color: c.textSecondary,
-                          ),
-                          label: h.label,
-                          expanded: true,
-                          small: true,
-                          tooltip: l.shortcutConnect(h.label),
-                          onTap: () => onConnect(h),
-                        ),
-                    ],
-                  ],
+                  ),
                 ),
               ),
               if (footer != null)
@@ -231,7 +317,7 @@ class NavSidebar extends StatelessWidget {
     );
   }
 
-  static Widget _heading(BuildContext context, String text) => Padding(
+  Widget _heading(BuildContext context, String text) => Padding(
     padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s5, Tk.s2, Tk.s2),
     child: Text(
       text,
@@ -242,7 +328,7 @@ class NavSidebar extends StatelessWidget {
     ),
   );
 
-  static IconData _kindIcon(SessionKind kind) => switch (kind) {
+  IconData _kindIcon(SessionKind kind) => switch (kind) {
     SessionKind.desktop => PsIcons.screencast,
     SessionKind.terminal => PsIcons.terminal,
     SessionKind.files => PsIcons.folderOpen,
@@ -254,6 +340,7 @@ class NavSidebar extends StatelessWidget {
 /// name as a tooltip.
 class _NavTile extends StatefulWidget {
   const _NavTile({
+    super.key,
     required this.icon,
     required this.label,
     required this.expanded,
@@ -290,8 +377,9 @@ class _NavTileState extends State<_NavTile> {
         : _hover
         ? c.textPrimary
         : c.textSecondary;
+    // The selected one's highlight is the sidebar's, sliding to it.
     final bg = selected
-        ? c.accentMuted
+        ? Colors.transparent
         : _hover
         ? c.textPrimary.withValues(alpha: 0.06)
         : Colors.transparent;

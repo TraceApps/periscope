@@ -244,7 +244,7 @@ export const STRINGS = {
   "hostsStatus": "Status",
   "hostsTags": "Tags",
   "hostsType": "Kind",
-  "hostsUngrouped": "Other",
+  "hostsUngrouped": "No Group",
   "hostsView": "View",
   "hostsWakeAndConnect": "Wake and Connect",
   "listAnd": "{rest} and {last}",

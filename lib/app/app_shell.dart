@@ -335,7 +335,8 @@ class _AppShellState extends State<AppShell> {
       },
       footer: _You(
         expanded: expanded,
-        selected: _place == Place.account || _place == Place.settings,
+        selected: _place == Place.account,
+        settingsSelected: _place == Place.settings,
         onAccount: () => _go(Place.account),
         onSettings: () => _go(Place.settings),
         onShortcuts: () => unawaited(showKeyboardShortcuts(context)),
@@ -638,6 +639,7 @@ class _You extends StatelessWidget {
   const _You({
     required this.expanded,
     required this.selected,
+    required this.settingsSelected,
     required this.onAccount,
     required this.onSettings,
     required this.onShortcuts,
@@ -645,6 +647,9 @@ class _You extends StatelessWidget {
 
   final bool expanded;
   final bool selected;
+
+  /// Settings is open: its button beside you is lit.
+  final bool settingsSelected;
   final VoidCallback onAccount;
   final VoidCallback onSettings;
   final VoidCallback onShortcuts;
@@ -669,7 +674,7 @@ class _You extends StatelessWidget {
             )
           : Icon(PsIcons.userCircle, size: 18, color: c.textSecondary),
     );
-    return MenuAnchor(
+    final chip = MenuAnchor(
       alignmentOffset: const Offset(0, -Tk.s2),
       menuChildren: <Widget>[
         MenuItemButton(
@@ -746,6 +751,44 @@ class _You extends StatelessWidget {
         ),
       ),
     );
+    // Settings, one click away beside you (TeamViewer's and Parsec's are in
+    // the sidebar too), as in the web console; still in the menu. The dot of
+    // an update waiting is on it.
+    final updateWaiting =
+        AppScope.of(context).updates?.updateAvailable ?? false;
+    final gear = IconButton(
+      tooltip: '${l.navSettings} (Ctrl+,)',
+      isSelected: settingsSelected,
+      style: IconButton.styleFrom(
+        foregroundColor: c.textSecondary,
+        backgroundColor: settingsSelected ? c.accentMuted : null,
+      ),
+      icon: Badge(
+        isLabelVisible: updateWaiting,
+        smallSize: 8,
+        child: Icon(
+          settingsSelected ? PsIcons.gearFill : PsIcons.gear,
+          color: settingsSelected ? c.accent : null,
+        ),
+      ),
+      onPressed: onSettings,
+    );
+    return expanded
+        ? Row(
+            children: <Widget>[
+              Expanded(child: chip),
+              const SizedBox(width: Tk.s1),
+              gear,
+            ],
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              chip,
+              const SizedBox(height: Tk.s1),
+              gear,
+            ],
+          );
   }
 }
 

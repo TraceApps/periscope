@@ -1634,7 +1634,7 @@
   "editorGroup": "Group",
   "editorGroupHint": "Home, Work, Lab",
   "editorGroupHelp": "The host list shows each group as its own section.",
-  "hostsUngrouped": "Other",
+  "hostsUngrouped": "No Group",
   "hostsGroupCount": "{count, plural, =1{1 host} other{{count} hosts}}",
   "@hostsGroupCount": {"placeholders": {"count": {"type": "int"}}},
   "hostsGroupExpand": "Show {group}",

@@ -65,6 +65,7 @@
   "frame-corners": "frame-corners",
   "game-controller": "game-controller",
   "gear": "gear",
+  "gear-fill": "!gear",
   "github-logo": "github-logo",
   "grid-four": "grid-four",
   "hand-grabbing": "hand-grabbing",

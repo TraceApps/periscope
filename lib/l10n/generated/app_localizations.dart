@@ -5497,7 +5497,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsUngrouped.
   ///
   /// In en, this message translates to:
-  /// **'Other'**
+  /// **'No Group'**
   String get hostsUngrouped;
 
   /// No description provided for @hostsGroupCount.

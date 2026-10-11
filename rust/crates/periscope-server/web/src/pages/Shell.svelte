@@ -6,6 +6,7 @@
      as it was left. On a phone, four tabs: Computers, Sessions, Files and
      You (the rest). -->
 <script>
+  import { untrack } from 'svelte';
   import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
   import Logo from '../lib/Logo.svelte';
@@ -92,6 +93,10 @@
         && (((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') || (e.key === '/' && !notForShortcuts(e)))) {
         e.preventDefault();
         commanding = true;
+      } else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === ',' && !terminalId && !screenId) {
+        // Settings, as the app's Ctrl+,.
+        e.preventDefault();
+        go(null, '/settings');
       } else if (e.key === '?' && !terminalId && !screenId && !notForShortcuts(e)) {
         e.preventDefault();
         showingKeys = true;
@@ -107,6 +112,38 @@
   const you = { path: '/you', label: t('navYou') };
   const mine = [account, settings, you];
   let menuOpen = $state(false);
+
+  // The current place's highlight: one shape that slides to whichever place
+  // is current, as the selector pills do (the app's sidebar too). Not on a
+  // phone, whose tab bar lights the current tab where it is.
+  let itemsEl = $state();
+  let pill = $state(null);
+  let pillReady = $state(false);
+  // Only when it moves (it's read back to place it: an unchanged one isn't
+  // written again, or this would chase itself).
+  function placePill() {
+    const a = itemsEl?.querySelector('a.current:not(.you-tab)');
+    const next = !a || matchMedia('(max-width: 760px)').matches
+      ? null
+      : { top: a.offsetTop, left: a.offsetLeft, width: a.offsetWidth, height: a.offsetHeight };
+    const was = untrack(() => pill);
+    if (JSON.stringify(next) === JSON.stringify(was)) return;
+    // From one place to another it slides; appearing, it's simply there.
+    pillReady = !!(was && next);
+    pill = next;
+  }
+  $effect(() => {
+    current;
+    wide;
+    shown.length;
+    itemsEl;
+    // After the sidebar has laid out at its new width.
+    requestAnimationFrame(placePill);
+  });
+  $effect(() => {
+    addEventListener('resize', placePill);
+    return () => removeEventListener('resize', placePill);
+  });
   // The place you're on, in Phosphor's Fill style, as the app shows it.
   const filled = (name) => (ICONS[`${name}-fill`] ? `${name}-fill` : name);
   // A computer's own page, and a terminal or desktop to a saved host, are under Computers.
@@ -200,7 +237,9 @@
         <Icon name="sidebar-simple" />
       </button>
     </div>
-    <div class="items">
+    <div class="items" bind:this={itemsEl}>
+      {#if pill}<span class="pill" class:ready={pillReady} aria-hidden="true"
+        style:transform="translate({pill.left}px, {pill.top}px)" style:width="{pill.width}px" style:height="{pill.height}px"></span>{/if}
       {#each shown as p, i (p.path)}
         {#if p.admin && !shown[i - 1]?.admin}
           <div class="admin-head" role="presentation"><span class="label">{t('navAdmin')}</span></div>
@@ -217,7 +256,7 @@
         <span class="avatar small" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</span><span class="label brief">{t('navYou')}</span>
       </a>
     </div>
-    <div class="me" class:current={mine.includes(current)}>
+    <div class="me" class:current={current === account || current === you}>
       <button class="mine" type="button" aria-haspopup="menu" aria-expanded={menuOpen} aria-label="You, {user.name}: Account, Settings, Sign Out"
         title={wide ? undefined : user.name} onclick={() => (menuOpen = !menuOpen)}>
         <div class="avatar" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</div>
@@ -226,6 +265,10 @@
           <span class="role">{user.role === 'admin' ? t('peopleRoleAdmin') : t('peopleRoleMember')}</span>
         </div>
       </button>
+      <!-- Settings, one click away beside you (TeamViewer's and Parsec's
+           are in the sidebar too), as in the app; still in the menu. -->
+      <a class="gear" class:on={current === settings} href="/settings" aria-label={t('navSettings')} aria-current={current === settings ? 'page' : undefined}
+        title="{t('navSettings')} (Ctrl+,)" onclick={(e) => go(e, '/settings')}><Icon name={current === settings ? 'gear-fill' : 'gear'} /></a>
       {#if menuOpen}
         <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
         <div class="scrim" onclick={() => (menuOpen = false)}></div>
@@ -341,13 +384,22 @@
     nav.slim .me { flex-direction: column; padding: 8px 0; gap: 8px; background: none; border-color: transparent; }
     nav.slim .me.current .avatar { outline: 2px solid var(--accent); }
     nav.slim .who { display: none; }
+    /* Slim, the sidebar is too narrow for the menu, and cuts off what's
+       past its edge: it opens beside it instead, along its foot. */
+    nav.slim .menu { position: fixed; left: 84px; bottom: 16px; }
   }
   .server { font-size: 12.5px; font-weight: 500; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .items { display: flex; flex-direction: column; gap: 4px; flex-grow: 1; }
+  .items { position: relative; display: flex; flex-direction: column; gap: 4px; flex-grow: 1; }
+  .pill { position: absolute; left: 0; top: 0; border-radius: var(--r-md); background: var(--accent-muted); pointer-events: none; }
+  .pill.ready { transition: transform var(--move) var(--ease), width var(--move) var(--ease), height var(--move) var(--ease); }
+  @media (prefers-reduced-motion: reduce) { .pill.ready { transition: none; } }
+  :global(:root[data-calm]) .pill.ready { transition: none; }
   .items a { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: var(--r-md);
     color: var(--text-2); text-decoration: none; font-weight: 500; }
   .items a:hover { background: var(--raised); color: var(--text); }
-  .items a.current { background: var(--accent-muted); color: var(--accent); font-weight: 600; }
+  .items a { position: relative; transition: color var(--quick) var(--ease); }
+  .items a.current { color: var(--accent); font-weight: 600; }
+  .items a.current:hover { background: transparent; }
   .me { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--r-md); background: var(--raised); border: 1px solid var(--border); }
   .mine { display: flex; align-items: center; gap: 12px; min-width: 0; flex-grow: 1; color: inherit; text-decoration: none;
     border-radius: var(--r-sm); }
@@ -358,6 +410,11 @@
   .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-grow: 1; }
   .name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .role { font-size: 12px; color: var(--text-2); }
+  .gear { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: none; border-radius: var(--r-sm);
+    color: var(--text-2); }
+  .gear:hover { background: var(--high); color: var(--text); }
+  .gear.on { color: var(--accent); background: var(--accent-muted); }
+  .gear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .me { position: relative; }
   button.mine { border: 0; background: none; padding: 0; text-align: left; font: inherit; cursor: pointer; }
   .scrim { position: fixed; inset: 0; z-index: 9; }

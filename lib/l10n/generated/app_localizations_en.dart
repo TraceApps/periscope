@@ -3271,7 +3271,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The host list shows each group as its own section.';
 
   @override
-  String get hostsUngrouped => 'Other';
+  String get hostsUngrouped => 'No Group';
 
   @override
   String hostsGroupCount(int count) {

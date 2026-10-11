@@ -9,6 +9,7 @@ export const SHORTCUTS = [
       ['/ or Ctrl+K', 'Find a computer, a page or something to do'],
       ['N', 'Add a host'],
       ['Ctrl+B', 'Open or close the sidebar'],
+      ['Ctrl+,', 'Settings'],
       ['?', 'This list'],
     ],
   },

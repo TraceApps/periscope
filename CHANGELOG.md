@@ -11,6 +11,9 @@
 
 ### Changed
 
+- **Settings is one click away again,** in the app and the web console: a gear beside you at the foot of the sidebar (still in your menu too, and Ctrl+, opens it on both). An app update waiting shows as a dot on it.
+- **The sidebar's highlight slides** from one place to the next, in the app and the web console, as the selector pills do (not with Reduce Motion).
+- **No Group** names the hosts in no group, where it said "Other" (which read as if they came from another device).
 - **Dropdowns look like Periscope, in the app and the web console:** a choice opens a raised, rounded menu with the current one ticked (the browser's own gray box is gone from the web console, and the app's menus no longer take the page's color with square corners). In a setting's row the value shows in the accent with a caret; in a form, as a field. Arrow keys, Enter, Escape and a letter to jump work on both, and a screen reader hears whether it's open and which one is chosen.
 - **Out of Date, not "Update available" or "behind",** for an agent older than the server's build, the same in the app and the web console (Computers, a computer's page, Deploy, the Server Overview); the web console's agent states now come from the app's words.
 - **About This Computer in groups, the same in the app and the web console:** Software, Hardware, Storage, Network and Streaming, where it was one long list. Drives are listed by letter with the system one tagged, and a bar takes the accent color only when it's nearly full. Windows shows its Build rather than a Kernel, Signed In shows the person at the computer (or No One) rather than the service's own account, Public Address replaces Connects From when it is one, and sizes count in 1024s on both sides, as Windows does (the web said 17.1 GB for 16 GB of memory). **Video Encoder** replaces Picture and says what sessions really used: "H.264 and H.265 on the graphics card (NVIDIA NVENC)", or "in software" (from agents updated with this release).
@@ -58,6 +61,7 @@
 
 ### Fixed
 
+- **The menu under you opens in full with the web console's sidebar slim,** beside it, where the sidebar cut it off.
 - **A computer that sleeps or drops off the network shows offline within a minute,** in the web console and the app. The server waited for a message to it to fail, which a sleeping computer never makes happen (and a tunnel in between, such as Cloudflare Tunnel, never lets happen), so it could show online for many minutes, then asleep. Now one that hasn't answered for 45 seconds is offline, with Last Seen when it was last heard from. A help session now waits 10 minutes for its computer to come back (a lid closed for a moment), where it waited 2.
 - **The web console's Activity page no longer breaks on today's events:** grouping by day named its time "t", which hid the page's words, so any event from today or yesterday stopped the page from showing.
 - **Sharing a computer in the web console keeps your choices:** its page refreshing behind the Share dialog every few seconds put back who had it, undoing what you'd just picked.
