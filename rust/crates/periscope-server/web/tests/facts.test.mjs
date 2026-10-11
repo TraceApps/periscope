@@ -2,7 +2,7 @@
 // test/about_facts_test.dart, expects the same).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aboutSections, encoderText, isPublic, momentText, msNumber, msText, pingSummary, uptimeText } from '../src/lib/facts.js';
+import { aboutSections, diskName, encoderText, isPublic, momentText, msNumber, msText, pingSummary, uptimeText } from '../src/lib/facts.js';
 
 // Noon on October 11, 2026, here (the app's test uses the same moment).
 const noon = new Date(2026, 9, 11, 12);
@@ -89,6 +89,21 @@ test('the encoder in use, in words', () => {
   assert.equal(encoderText({ video_encoder: ['h264_vaapi'] }), 'H.264 on the graphics card (VA-API)');
   assert.equal(encoderText({ encoder: 'H.264' }), 'H.264');
   assert.equal(encoderText({}), null);
+});
+
+test("a Linux computer's disks by their labels, the system's first", () => {
+  const linux = { ...desktop, about: { ...desktop.about, id: 'arch', kernel: 'Linux 7.2.7' }, machine: { ...desktop.machine, disks: [
+    { path: '/mnt/Storage', label: 'Storage', size: 1024 * GB, free: 142 * GB },
+    { path: '/', label: 'ArchLinux', size: 930 * GB, free: 506 * GB, system: true },
+    { path: '/mnt/Virtual_Machines', label: 'Virtual_Machines', size: 224 * GB, free: 57 * GB },
+  ] } };
+  assert.deepEqual(flat(aboutSections(linux, noon))[2], ['Storage', [
+    ['ArchLinux', '506 GB free of 930 GB', 'System', 46],
+    ['Storage', '142 GB free of 1.0 TB', null, 86],
+    ['Virtual_Machines', '57.0 GB free of 224 GB', null, 75],
+  ]]);
+  // From an agent before labels: the system's, the home folder's, or where it's at.
+  assert.deepEqual(['/', '/home', '/mnt/backup'].map((path) => diskName({ path })), ['System Disk', 'Home Disk', 'backup']);
 });
 
 test('public addresses, and the ones only a network itself uses', () => {

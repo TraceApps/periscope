@@ -8,7 +8,6 @@
 //! Linux here, from /proc and the C library; other systems get their own.
 
 use std::ffi::CStr;
-use std::os::unix::fs::MetadataExt as _;
 
 use serde_json::{Value, json};
 
@@ -91,25 +90,90 @@ fn battery() -> Option<Value> {
 /// The system's disk and, when it's another one, the home folder's: their
 /// size and what's free.
 fn disks() -> Vec<Value> {
-    let home = std::env::var("HOME").unwrap_or_else(|_| "/".to_owned());
-    let dev = |p: &str| std::fs::metadata(p).ok().map(|m| m.dev());
-    let mut places = vec!["/".to_owned()];
-    if dev(&home).is_some() && dev(&home) != dev("/") {
-        places.push(home);
-    }
-    places
+    let mounts = std::fs::read_to_string("/proc/self/mounts").unwrap_or_default();
+    real_disks(&mounts, &labels())
         .into_iter()
-        .filter_map(|place| {
-            let path = std::ffi::CString::new(place.clone()).ok()?;
+        .filter_map(|d| {
+            let path = std::ffi::CString::new(d.mount.clone()).ok()?;
             // SAFETY: statvfs fills in plain data for a valid path.
             let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
             if unsafe { libc::statvfs(path.as_ptr(), &mut s) } != 0 {
                 return None;
             }
             let block = s.f_frsize as u64;
-            Some(json!({ "path": place, "size": s.f_blocks as u64 * block, "free": s.f_bavail as u64 * block }))
+            let size = s.f_blocks as u64 * block;
+            // A boot or EFI partition, and the like: not a disk to fill.
+            (size >= 1 << 30).then(|| {
+                json!({ "path": d.mount, "label": d.label, "system": d.system, "size": size, "free": s.f_bavail as u64 * block })
+            })
         })
         .collect()
+}
+
+/// A disk (a partition, a volume) the computer keeps files on.
+#[derive(Debug, PartialEq)]
+struct Disk {
+    /// Where it's mounted: "/" when it holds the system, else its own
+    /// place ("/mnt/Storage").
+    mount: String,
+    /// Its filesystem's label ("Storage"), as a file manager names it.
+    label: Option<String>,
+    /// The system is on it.
+    system: bool,
+}
+
+/// The real disks in [mounts] (/proc/self/mounts), one per device: btrfs
+/// subvolumes ("/", "/home", "/var/log" from one partition) and bind mounts
+/// are one disk, named by [labels] (device to label). Not memory, loop
+/// files (snaps), network shares, or places that aren't someone's files
+/// (/boot, containers' own).
+fn real_disks(mounts: &str, labels: &std::collections::HashMap<String, String>) -> Vec<Disk> {
+    const FILESYSTEMS: [&str; 11] = ["ext2", "ext3", "ext4", "btrfs", "xfs", "f2fs", "zfs", "bcachefs", "ntfs", "ntfs3", "exfat"];
+    const NOT_FILES: [&str; 9] = ["/boot", "/efi", "/snap", "/var/lib/docker", "/var/lib/containers", "/run", "/proc", "/sys", "/dev"];
+    let unescape = |p: &str| p.replace("\\040", " ").replace("\\011", "\t").replace("\\134", "\\");
+    let mut by_device: Vec<(String, Disk)> = Vec::new();
+    for line in mounts.lines() {
+        let mut f = line.split_whitespace();
+        let (Some(device), Some(mount), Some(kind)) = (f.next(), f.next(), f.next()) else { continue };
+        let mount = unescape(mount);
+        let real = device.starts_with("/dev/")
+            && !device.starts_with("/dev/loop")
+            && !device.starts_with("/dev/zram")
+            && !device.starts_with("/dev/ram")
+            && (FILESYSTEMS.contains(&kind) || kind == "fuseblk" || kind == "vfat");
+        if !real || NOT_FILES.iter().any(|n| mount == *n || mount.starts_with(&format!("{n}/"))) {
+            continue;
+        }
+        let system = mount == "/";
+        match by_device.iter_mut().find(|(d, _)| d == device) {
+            // The same device again: kept at "/" if it's there, else at its
+            // shortest place.
+            Some((_, disk)) => {
+                if system || (!disk.system && mount.len() < disk.mount.len()) {
+                    disk.mount = mount;
+                }
+                disk.system |= system;
+            }
+            None => by_device.push((device.to_owned(), Disk { mount, label: labels.get(device).cloned(), system })),
+        }
+    }
+    let mut out: Vec<Disk> = by_device.into_iter().map(|(_, d)| d).collect();
+    // The system's first, then by where they're mounted.
+    out.sort_by(|a, b| b.system.cmp(&a.system).then_with(|| a.mount.cmp(&b.mount)));
+    out
+}
+
+/// Each device's filesystem label, from /dev/disk/by-label.
+fn labels() -> std::collections::HashMap<String, String> {
+    let mut out = std::collections::HashMap::new();
+    for entry in std::fs::read_dir("/dev/disk/by-label").into_iter().flatten().flatten() {
+        // Labels with spaces and slashes are escaped there ("\x20").
+        let name = entry.file_name().to_string_lossy().replace("\\x20", " ").replace("\\x2f", "/");
+        if let Ok(device) = std::fs::canonicalize(entry.path()) {
+            out.insert(device.to_string_lossy().into_owned(), name);
+        }
+    }
+    out
 }
 
 /// Its addresses, by network: not the loopback's, a link's own (fe80::),
@@ -186,5 +250,62 @@ mod tests {
         assert!(m["boot"].as_i64().is_some_and(|t| t > 1_000_000_000));
         let disks = m["disks"].as_array().unwrap();
         assert!(disks.iter().any(|d| d["path"] == "/" && d["size"].as_u64() > d["free"].as_u64()));
+    }
+}
+
+#[cfg(test)]
+mod disk_tests {
+    use super::*;
+
+    #[test]
+    fn one_disk_per_device_named_as_a_file_manager_names_it() {
+        // An Arch desktop: btrfs subvolumes of one NVMe partition, its EFI
+        // partition, two more drives, a snap, a tmpfs and a network share.
+        let mounts = "\
+/dev/nvme0n1p2 / btrfs rw,noatime,subvol=/@ 0 0
+proc /proc proc rw 0 0
+tmpfs /tmp tmpfs rw 0 0
+/dev/nvme0n1p2 /home btrfs rw,noatime,subvol=/@home 0 0
+/dev/nvme0n1p2 /var/cache/pacman/pkg btrfs rw,subvol=/@pkg 0 0
+/dev/nvme0n1p2 /var/log btrfs rw,subvol=/@log 0 0
+/dev/nvme0n1p1 /boot vfat rw 0 0
+/dev/sda1 /mnt/Virtual_Machines btrfs rw 0 0
+/dev/sdb1 /mnt/Storage btrfs rw 0 0
+/dev/loop3 /snap/core/123 squashfs ro 0 0
+//nas/share /mnt/nas cifs rw 0 0
+/dev/sdc1 /media/sam/USB\\040Stick exfat rw 0 0
+";
+        let labels: std::collections::HashMap<String, String> = [
+            ("/dev/nvme0n1p2", "ArchLinux"),
+            ("/dev/sda1", "Virtual_Machines"),
+            ("/dev/sdb1", "Storage"),
+        ]
+        .into_iter()
+        .map(|(d, l)| (d.to_owned(), l.to_owned()))
+        .collect();
+        let got = real_disks(mounts, &labels);
+        assert_eq!(
+            got,
+            vec![
+                Disk { mount: "/".into(), label: Some("ArchLinux".into()), system: true },
+                Disk { mount: "/media/sam/USB Stick".into(), label: None, system: false },
+                Disk { mount: "/mnt/Storage".into(), label: Some("Storage".into()), system: false },
+                Disk { mount: "/mnt/Virtual_Machines".into(), label: Some("Virtual_Machines".into()), system: false },
+            ]
+        );
+    }
+
+    /// What this computer reports (`cargo test -p periscope-agent -- --ignored --nocapture this_computers_disks`).
+    #[test]
+    #[ignore]
+    fn this_computers_disks() {
+        println!("{}", serde_json::to_string_pretty(&disks()).unwrap());
+    }
+
+    #[test]
+    fn a_separate_home_partition_is_its_own_disk() {
+        let mounts = "/dev/sda2 / ext4 rw 0 0\n/dev/sda3 /home ext4 rw 0 0\n";
+        let got = real_disks(mounts, &Default::default());
+        assert_eq!(got.iter().map(|d| (d.mount.as_str(), d.system)).collect::<Vec<_>>(), vec![("/", true), ("/home", false)]);
     }
 }

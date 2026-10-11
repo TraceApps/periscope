@@ -57,12 +57,18 @@ export function isPublic(ip) {
     || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254));
 }
 
-/** A disk's name: Windows by letter and volume name (the one Windows is on
- *  tagged System); Linux the system's disk, and the home folder's. */
+/** A disk's name: Windows by letter and volume name, Linux by its label
+ *  as a file manager names it (the one the system is on tagged System);
+ *  without a label, the system's disk, the home folder's, or the folder
+ *  it's at. */
 export function diskName(disk) {
-  const letter = /^([A-Za-z]:)[\\/]?$/.exec(disk.path ?? '');
+  const path = disk.path ?? '';
+  const letter = /^([A-Za-z]:)[\\/]?$/.exec(path);
   if (letter) return `${letter[1].toUpperCase()}${disk.label ? ` ${disk.label}` : ''}`;
-  return disk.path === '/' ? t('deviceDiskSystem') : t('deviceDiskHome');
+  if (disk.label) return disk.label;
+  if (path === '/') return t('deviceDiskSystem');
+  if (path === '/home' || path.startsWith('/home/')) return t('deviceDiskHome');
+  return path.split('/').filter(Boolean).pop() ?? path;
 }
 
 const netKind = (kind) => ({
@@ -159,8 +165,10 @@ export function aboutSections(d, now = new Date()) {
   }
 
   const storage = [...(m.disks ?? [])]
-    // By path, as the app sorts them (character by character).
-    .sort((x, y) => ((x.path ?? '') < (y.path ?? '') ? -1 : (x.path ?? '') > (y.path ?? '') ? 1 : 0))
+    // The system's first, then by path, as the app sorts them (character by
+    // character).
+    .sort((x, y) => Number(!!y.system) - Number(!!x.system)
+      || ((x.path ?? '') < (y.path ?? '') ? -1 : (x.path ?? '') > (y.path ?? '') ? 1 : 0))
     .map((disk) => fact(diskName(disk), t('deviceMemoryUsed', { free: bytes(disk.free ?? 0), total: bytes(disk.size ?? 0) }), {
       share: used(disk.size ?? 0, disk.free ?? 0),
       tag: disk.system ? t('deviceDiskSystemBadge') : null,

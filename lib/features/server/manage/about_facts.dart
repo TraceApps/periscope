@@ -160,16 +160,22 @@ bool isPublicAddress(String? ip) {
       (a == 169 && b == 254));
 }
 
-/// A disk's name: Windows by letter and volume name (the one Windows is on
-/// tagged System); Linux the system's disk, and the home folder's.
+/// A disk's name: Windows by letter and volume name, Linux by its label as
+/// a file manager names it (the one the system is on tagged System);
+/// without a label, the system's disk, the home folder's, or the folder
+/// it's at (the web's diskName says the same).
 String diskName(AppLocalizations l, Map<Object?, Object?> disk) {
   final path = '${disk['path'] ?? ''}';
+  final label = '${disk['label'] ?? ''}'.trim();
   final letter = RegExp(r'^([A-Za-z]:)[\\/]?$').firstMatch(path);
   if (letter != null) {
-    final label = '${disk['label'] ?? ''}'.trim();
     return '${letter[1]!.toUpperCase()}${label.isEmpty ? '' : ' $label'}';
   }
-  return path == '/' ? l.deviceDiskSystem : l.deviceDiskHome;
+  if (label.isNotEmpty) return label;
+  if (path == '/') return l.deviceDiskSystem;
+  if (path == '/home' || path.startsWith('/home/')) return l.deviceDiskHome;
+  final parts = path.split('/').where((p) => p.isNotEmpty);
+  return parts.isEmpty ? path : parts.last;
 }
 
 /// How long it's been up since [boot] (seconds since 1970).
@@ -299,9 +305,17 @@ List<AboutSection> aboutSections(
     );
   }
 
-  final disks = <Map<Object?, Object?>>[
-    for (final x in (m['disks'] as List? ?? const <Object?>[])) x as Map,
-  ]..sort((x, y) => '${x['path'] ?? ''}'.compareTo('${y['path'] ?? ''}'));
+  final disks =
+      <Map<Object?, Object?>>[
+        for (final x in (m['disks'] as List? ?? const <Object?>[])) x as Map,
+      ]..sort((x, y) {
+        // The system's first, then by path, as the web sorts them.
+        final system =
+            (y['system'] == true ? 1 : 0) - (x['system'] == true ? 1 : 0);
+        return system != 0
+            ? system
+            : '${x['path'] ?? ''}'.compareTo('${y['path'] ?? ''}');
+      });
   final storage = <AboutFact>[
     for (final disk in disks)
       AboutFact(

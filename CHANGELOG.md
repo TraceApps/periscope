@@ -61,6 +61,7 @@
 
 ### Fixed
 
+- **A Linux computer's page lists its real drives,** by their labels as a file manager shows them (ArchLinux, Storage, Virtual_Machines), the system's tagged System. It listed the system's disk and the home folder's, the same partition twice where they're btrfs subvolumes of one, and none of the other drives (from agents updated with this release).
 - **The menu under you opens in full with the web console's sidebar slim,** beside it, where the sidebar cut it off.
 - **A computer that sleeps or drops off the network shows offline within a minute,** in the web console and the app. The server waited for a message to it to fail, which a sleeping computer never makes happen (and a tunnel in between, such as Cloudflare Tunnel, never lets happen), so it could show online for many minutes, then asleep. Now one that hasn't answered for 45 seconds is offline, with Last Seen when it was last heard from. A help session now waits 10 minutes for its computer to come back (a lid closed for a moment), where it waited 2.
 - **The web console's Activity page no longer breaks on today's events:** grouping by day named its time "t", which hid the page's words, so any event from today or yesterday stopped the page from showing.

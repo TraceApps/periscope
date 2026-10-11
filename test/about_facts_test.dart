@@ -205,6 +205,58 @@ void main() {
     expect(encoderText({}, l), isNull);
   });
 
+  test("a Linux computer's disks by their labels, the system's first", () {
+    final linux = <String, Object?>{
+      ...desktop,
+      'about': <String, Object?>{
+        ...(desktop['about']! as Map<String, Object?>),
+        'id': 'arch',
+        'kernel': 'Linux 7.2.7',
+      },
+      'machine': <String, Object?>{
+        ...(desktop['machine']! as Map<String, Object?>),
+        'disks': [
+          {
+            'path': '/mnt/Storage',
+            'label': 'Storage',
+            'size': 1024 * gb,
+            'free': 142 * gb,
+          },
+          {
+            'path': '/',
+            'label': 'ArchLinux',
+            'size': 930 * gb,
+            'free': 506 * gb,
+            'system': true,
+          },
+          {
+            'path': '/mnt/Virtual_Machines',
+            'label': 'Virtual_Machines',
+            'size': 224 * gb,
+            'free': 57 * gb,
+          },
+        ],
+      },
+    };
+    expect(flat(aboutSections(linux, l, now: noon))[2], <Object?>[
+      'Storage',
+      <Object?>[
+        <Object?>['ArchLinux', '506 GB free of 930 GB', 'System', 46],
+        <Object?>['Storage', '142 GB free of 1.0 TB', null, 86],
+        <Object?>['Virtual_Machines', '57.0 GB free of 224 GB', null, 75],
+      ],
+    ]);
+    // From an agent before labels: the system's, the home folder's, or
+    // where it's at.
+    expect(
+      <String>[
+        for (final path in <String>['/', '/home', '/mnt/backup'])
+          diskName(l, {'path': path}),
+      ],
+      <String>['System Disk', 'Home Disk', 'backup'],
+    );
+  });
+
   test('public addresses, and the ones only a network itself uses', () {
     for (final ip in ['203.0.113.98', '172.59.64.98', '2001:db8::1']) {
       expect(isPublicAddress(ip), isTrue, reason: ip);
