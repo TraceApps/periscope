@@ -35,6 +35,7 @@ class ServerDevice {
     this.agent,
     this.agentVersion,
     this.lastSeen,
+    this.access = 'unattended',
   });
 
   factory ServerDevice.fromJson(Map<String, Object?> j) => ServerDevice(
@@ -48,6 +49,7 @@ class ServerDevice {
     about: (j['about'] as Map?)?.cast<String, Object?>() ?? const {},
     temporary: j['temporary'] == true,
     canWake: j['can_wake'] == true,
+    access: j['access'] as String? ?? 'unattended',
     lan: <String>[...?(j['lan'] as List?)?.whereType<String>()],
     macs: <String>[...?(j['macs'] as List?)?.whereType<String>()],
     wakeVia: j['wake_via'] as String?,
@@ -102,6 +104,15 @@ class ServerDevice {
 
   /// How many people its owner shared it with.
   final int sharedWith;
+
+  /// How it's reached: unattended (connects right away) or ask (its
+  /// person says yes each time).
+  final String access;
+
+  /// Its files can be opened from here, as its page offers them: on,
+  /// unattended, an agent that serves files, and not a help session's.
+  bool get files =>
+      online && about['files'] == true && access == 'unattended' && !temporary;
 
   /// Its agent against the server's build: current, behind or unknown.
   final String? agent;

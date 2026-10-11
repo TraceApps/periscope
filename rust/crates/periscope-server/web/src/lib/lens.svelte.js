@@ -9,6 +9,8 @@ import { tick } from 'svelte';
 
 let from = null;
 
+// (Page-to-page transitions the browser gives up on: public/transitions.js.)
+
 // The session about to arrive takes the name while the transition runs,
 // and gives it back after, so a later one finds it once.
 export const arrival = $state({ live: false });
@@ -47,17 +49,26 @@ export function withLens(change) {
     await tick();
     claimable = false;
     // What it grows into may need a moment (a host's details to load):
-    // a few frames at most, then it opens without it.
+    // 300 ms at most, then it opens without it. Timers, not frames: the
+    // page doesn't draw frames while a transition's update runs.
     const until = performance.now() + 300;
     while (performance.now() < until && !document.querySelector('[data-lens]')) {
-      await new Promise((r) => requestAnimationFrame(r));
+      await new Promise((r) => setTimeout(r, 16));
     }
   });
-  vt.finished.finally(() => { arrival.live = false; });
+  // A transition the browser skips (another one started, say) still
+  // changed the page; nothing to report.
+  vt.ready.catch(() => {});
+  vt.updateCallbackDone.catch(() => {});
+  vt.finished.catch(() => {}).finally(() => { arrival.live = false; });
 }
 
-/** Leaving the page for the viewer, in place: the lens goes with it. */
+/** Leaving the page for the viewer, in place: the lens goes with it, and
+ *  gives the name back when this page is shown again (Back, from the
+ *  browser's cache), so the next card's lens is the only one. */
 export function lensAcrossPages() {
   const el = fresh();
-  if (el) el.style.viewTransitionName = 'lens';
+  if (!el) return;
+  el.style.viewTransitionName = 'lens';
+  addEventListener('pageshow', () => { el.style.viewTransitionName = ''; }, { once: true });
 }

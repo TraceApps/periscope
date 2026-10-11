@@ -538,6 +538,12 @@ abstract class AppLocalizations {
   /// **'Open Terminal'**
   String get hostCardOpenTerminal;
 
+  /// No description provided for @hostCardOpenPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Its Page'**
+  String get hostCardOpenPage;
+
   /// No description provided for @commonConnect.
   ///
   /// In en, this message translates to:

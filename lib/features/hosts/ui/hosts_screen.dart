@@ -106,7 +106,18 @@ class _HostsScreenState extends State<HostsScreen> {
   Set<String>? _seenComputers;
   final Set<String> _joined = <String>{};
 
+  /// Whose list [_seenComputers] is: another server or account starts it
+  /// again, rather than lighting every computer as new.
+  String? _seenFor;
+
   void _noteJoined(PeriscopeServer? server, List<Host> computers) {
+    final whose = server == null
+        ? null
+        : '${server.url}|${server.settings.serverUsername}';
+    if (whose != _seenFor) {
+      _seenFor = whose;
+      _seenComputers = null;
+    }
     if (server == null || !server.loaded) return;
     final ids = <String>{for (final h in computers) h.id};
     final seen = _seenComputers;
@@ -150,8 +161,11 @@ class _HostsScreenState extends State<HostsScreen> {
       ];
     }
     final matches = matchCommand(query, list).take(8).toList();
+    // A saved one's own name or address: that one, not Quick Connect.
     final exact = matches.any(
-      (m) => foldCommand(m.target.name) == foldCommand(query.trim()),
+      (m) =>
+          foldCommand(m.target.name) == foldCommand(query.trim()) ||
+          foldCommand(m.target.address) == foldCommand(query.trim()),
     );
     return <CommandEntry>[
       // An address, as typed: Quick Connect, first unless a name says it.
@@ -185,6 +199,7 @@ class _HostsScreenState extends State<HostsScreen> {
             unawaited(switch (m.verb) {
               CommandVerb.connect => _connect(h),
               CommandVerb.wake => _act(h, HostAction.wake),
+              CommandVerb.files when h.fromServer => _openComputerFiles(h),
               CommandVerb.files => _act(h, HostAction.files),
               CommandVerb.page => _act(h, HostAction.computerPage),
               CommandVerb.share => _act(h, HostAction.share),
@@ -215,11 +230,13 @@ class _HostsScreenState extends State<HostsScreen> {
           !h.fromServer ||
           status == Reachability.reachable ||
           (status == Reachability.sleeping && manage),
+      // A host someone shared has only Connect and Save a Copy, as its menu.
       canWake: h.fromServer
           ? status == Reachability.sleeping && manage
-          : h.canWake && status != Reachability.reachable,
-      // A saved host's files come over SSH; a computer's are on its page.
-      canFiles: !h.fromServer,
+          : !h.sharedWithMe && h.canWake && status != Reachability.reachable,
+      // A saved host's files come over SSH; a computer's as its page has
+      // them.
+      canFiles: h.fromServer ? (d?.files ?? false) : !h.sharedWithMe,
       hasPage: h.fromServer,
       canShare: h.fromServer
           ? manage && !(d?.temporary ?? true)
@@ -519,6 +536,11 @@ class _HostsScreenState extends State<HostsScreen> {
       connecting: connect,
     );
     if (mounted) await _afterWake(host, outcome);
+  }
+
+  /// A server computer's files, as its page opens them.
+  Future<void> _openComputerFiles(Host host) async {
+    AppScope.of(context).sessions.open(host, SessionKind.files);
   }
 
   Future<void> _openFiles(Host host) async {
@@ -1499,6 +1521,9 @@ class _HostsScreenState extends State<HostsScreen> {
                 final cardWidth = (inner - (columns - 1) * Tk.s4) / columns;
                 // A note line on every card where any host has one, so the
                 // rows stay even.
+                // The words under a lens grow with the text size.
+                final textScale =
+                    MediaQuery.textScalerOf(context).scale(14) / 14;
                 final anyNote = hosts.any(
                   (h) => (h.notes ?? '').trim().isNotEmpty,
                 );
@@ -1754,6 +1779,7 @@ class _HostsScreenState extends State<HostsScreen> {
                                                 ? HostCard.gridExtent(
                                                     split.$2,
                                                     note: anyNote,
+                                                    textScale: textScale,
                                                   )
                                                 : null,
                                             gap: grid
@@ -1780,6 +1806,7 @@ class _HostsScreenState extends State<HostsScreen> {
                                                       HostCard.gridExtent(
                                                         cardWidth,
                                                         note: anyNote,
+                                                        textScale: textScale,
                                                       ),
                                                 ),
                                             delegate:

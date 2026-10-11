@@ -44,10 +44,15 @@ void main() {
     WidgetTester tester,
     Widget child, {
     bool reduceMotion = false,
+    double textScale = 1,
+    double width = 320,
+    bool note = false,
   }) async {
     final settings = SettingsStore(directoryOverride: dir);
     await tester.runAsync(settings.load);
     final vault = Vault();
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     tester.view.physicalSize = const Size(1000, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -75,8 +80,12 @@ void main() {
           home: Scaffold(
             body: Center(
               child: SizedBox(
-                width: 320,
-                height: HostCard.gridExtent(320),
+                width: width,
+                height: HostCard.gridExtent(
+                  width,
+                  note: note,
+                  textScale: textScale,
+                ),
                 child: child,
               ),
             ),
@@ -207,4 +216,32 @@ void main() {
     expect(origin.width, closeTo(320, 0.5));
     expect(origin.height, closeTo(200, 0.5));
   });
+
+  for (final scale in <double>[1, 1.15, 1.3, 1.5, 2]) {
+    testWidgets('at ${scale}x text, a narrow card with a note and tags fits', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        HostCard(
+          host: Host(
+            id: 'h2',
+            label: 'Office Workstation With a Long Name',
+            address: '192.0.2.15',
+            protocol: Protocol.rdp,
+            port: 3389,
+            notes: 'BIOS is F2, under the desk',
+            tags: const <String>['office', 'windows', 'gpu'],
+          ),
+          status: Reachability.reachable,
+          onConnect: () {},
+          onAction: (_) {},
+        ),
+        width: 240,
+        note: true,
+        textScale: scale,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

@@ -4,7 +4,7 @@
      that's lit; the arrows move it. The words are the app's
      (lib/command.js, held to the same cases). -->
 <script>
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { api } from './api.js';
   import { t } from './i18n.js';
   import Icon from './Icon.svelte';
@@ -23,14 +23,17 @@
   let hosts = $state([]);
   let reach = $state({});
 
+  // Once, as it opens (not again if the Shell learns more meanwhile).
   $effect(() => {
-    dialog.showModal();
-    input.focus();
-    api('GET', '/devices').then((r) => (devices = r.devices ?? [])).catch(() => {});
-    if (gateway) {
-      api('GET', '/hosts').then((r) => (hosts = r.enabled ? r.hosts : [])).catch(() => {});
-      api('GET', '/hosts-reachable').then((r) => (reach = { ...r })).catch(() => {});
-    }
+    untrack(() => {
+      dialog.showModal();
+      input.focus();
+      api('GET', '/devices').then((r) => (devices = r.devices ?? [])).catch(() => {});
+      if (gateway) {
+        api('GET', '/hosts').then((r) => (hosts = r.enabled ? r.hosts : [])).catch(() => {});
+        api('GET', '/hosts-reachable').then((r) => (reach = { ...r })).catch(() => {});
+      }
+    });
   });
 
   const defaults = { ssh: 22, sftp: 22, rdp: 3389, vnc: 5900 };
@@ -75,7 +78,8 @@
       }
     } else {
       const found = matchCommand(q, targets).slice(0, 8);
-      const exact = found.some((m) => fold(m.target.name) === fold(q.trim()));
+      // A saved one's own name or address: that one, not a new host.
+      const exact = found.some((m) => fold(m.target.name) === fold(q.trim()) || fold(m.target.address) === fold(q.trim()));
       if (gateway && looksLikeAddress(q) && !exact) {
         out.push({ key: 'add', icon: 'plus', title: t('commandAddHost', { address: q.trim() }), section: t('commandBarComputers'), run: () => onIntent({ add: q.trim() }) });
       }
@@ -103,7 +107,9 @@
     e.run();
   }
   function keys(e) {
-    if (!entries.length) return;
+    // Ctrl+K again: not the browser's search box.
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return; }
+    if (e.isComposing || !entries.length) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       lit = (lit + (e.key === 'ArrowDown' ? 1 : entries.length - 1)) % entries.length;

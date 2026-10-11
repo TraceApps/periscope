@@ -3656,10 +3656,36 @@ function stateLens(show) {
   stateParts('stateBackdrop').hidden = !lastPicture;
   if (lastPicture) { stateParts('stateBackdrop').src = lastPicture; stateParts('stateLensImg').src = lastPicture; }
 }
+function stateLensAgain() {
+  if (!stateEl.hidden && !stateEl.classList.contains('done')) stateLens(true); else if (!stateEl.hidden) stateLens(false);
+}
 if (signedIn && CONFIG.picture) {
   const probe = new Image();
-  probe.onload = () => { lastPicture = CONFIG.picture; if (!stateEl.hidden && !stateEl.classList.contains('done')) stateLens(true); else if (!stateEl.hidden) stateLens(false); };
+  probe.onload = () => { lastPicture = CONFIG.picture; stateLensAgain(); };
+  // Shown at once below, and there's none after all: the mark instead.
+  probe.onerror = () => { if (lastPicture) { lastPicture = null; stateLensAgain(); } };
   probe.src = CONFIG.picture;
+  // Opened in place from the console's card (its lens.svelte.js): the
+  // picture shows from the first frame, so the card's lens grows into it.
+  addEventListener('pagereveal', (e) => {
+    if (!e.viewTransition) return;
+    lastPicture = CONFIG.picture;
+    stateLensAgain();
+  });
+}
+
+// A page-to-page transition the browser gives up on still navigated;
+// nothing to report. Back (or forward) out of here has nothing to grow
+// into, and Chrome gives up on it noisily, so it's skipped.
+for (const type of ['pagereveal', 'pageswap']) {
+  addEventListener(type, (e) => {
+    const vt = e.viewTransition;
+    if (!vt) return;
+    vt.ready.catch(() => {});
+    vt.finished.catch(() => {});
+    vt.updateCallbackDone.catch(() => {});
+    if (type === 'pageswap' && e.activation?.navigationType === 'traverse') vt.skipTransition();
+  });
 }
 
 // Connecting: the lens, the computer's name and how far it's got; after a

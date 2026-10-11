@@ -266,9 +266,15 @@ class HostCard extends StatefulWidget {
   static const double gridDetails = 92;
   static const double gridNote = 18;
 
-  /// A grid card's height in a column [width] wide.
-  static double gridExtent(double width, {bool note = false}) =>
-      width * 10 / 16 + gridDetails + (note ? gridNote : 0);
+  /// A grid card's height in a column [width] wide, its words grown with
+  /// the text size ([textScale], 1 as designed).
+  static double gridExtent(
+    double width, {
+    bool note = false,
+    double textScale = 1,
+  }) =>
+      width * 10 / 16 +
+      (gridDetails + (note ? gridNote : 0)) * (textScale < 1 ? 1 : textScale);
 
   @override
   State<HostCard> createState() => _HostCardState();
@@ -563,6 +569,13 @@ class _HostCardState extends State<HostCard>
         : false;
     final shown = picture && !_off;
     final wakes = _asleep && _wakes && !widget.waking;
+    // A server's computer that's off, or asleep with nobody here to wake
+    // it, opens its page instead (as tapping it does, and the web's card).
+    final device = AppScope.of(context).server?.deviceFor(host);
+    final toPage =
+        host.fromServer &&
+        widget.status != Reachability.reachable &&
+        !(device != null && device.canWake && device.manage);
     final lensBorder = widget.selected
         ? c.accentFill
         : _hovered
@@ -634,16 +647,22 @@ class _HostCardState extends State<HostCard>
                               vertical: 6,
                             ),
                             decoration: BoxDecoration(
-                              color: wakes ? c.sleeping : c.accentFill,
+                              color: wakes && !toPage
+                                  ? c.sleeping
+                                  : c.accentFill,
                               borderRadius: BorderRadius.circular(Tk.radius),
                             ),
                             child: Text(
-                              wakes ? l.hostsWakeAndConnect : l.commonConnect,
+                              toPage
+                                  ? l.hostCardOpenPage
+                                  : wakes
+                                  ? l.hostsWakeAndConnect
+                                  : l.commonConnect,
                               style: TextStyle(
                                 fontFamily: uiFont,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
-                                color: wakes ? c.canvas : c.onAccent,
+                                color: wakes && !toPage ? c.canvas : c.onAccent,
                               ),
                             ),
                           ),

@@ -118,6 +118,7 @@ export const STRINGS = {
   "helpWaitingOpen": "Waiting for them to open the page…",
   "helpWaitingRun": "They've opened the page. Waiting for them to run it…",
   "hostBelongsTo": "Belongs to {owner}",
+  "hostCardOpenPage": "Open Its Page",
   "hostComputerPage": "Computer Page",
   "hostFavorite": "Add to Favorites",
   "hostSharedBy": "Shared by {owner}",

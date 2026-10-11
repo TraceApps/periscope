@@ -161,6 +161,7 @@
   "statusOffline": "Offline",
   "statusChecking": "Checking",
   "hostCardOpenTerminal": "Open Terminal",
+  "hostCardOpenPage": "Open Its Page",
   "commonConnect": "Connect",
   "hostCardBrowseFiles": "Browse Files",
   "hostCardPortForwards": "Port Forwards",

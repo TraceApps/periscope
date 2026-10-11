@@ -603,12 +603,16 @@
     const it = commandIntent.value;
     if (!it || !devices || !hosts) return;
     commandIntent.value = null;
+    // Asked for a moment ago, not left over from a list that didn't load.
+    if (Date.now() - it.at > 15000) return;
     untrack(() => {
       if ('add' in it) {
         if (!gateway) return;
-        // user@host:port as typed, in its fields.
-        const m = /^(?:([^@\s]+)@)?(\[[^\]]+\]|[^:\s]+)(?::(\d{1,5}))?$/.exec(it.add);
-        editing = { ...blank(), ...(m ? { address: m[2], username: m[1] ?? '', ...(m[3] ? { port: Number(m[3]) } : {}) } : {}) };
+        // user@host:port as typed, in its fields ([IPv6] without its
+        // brackets, which are only how a port is told from it).
+        const m = /^(?:([^@\s]+)@)?(?:\[([0-9a-fA-F:]+)\]|([^:\s]+))(?::(\d{1,5}))?$/.exec(it.add);
+        const port = m?.[4] ? Number(m[4]) : null;
+        editing = { ...blank(), ...(m ? { address: m[2] ?? m[3], username: m[1] ?? '', ...(port && port <= 65535 ? { port } : {}) } : {}) };
         return;
       }
       const [kind, raw] = it.key.split(':');
@@ -697,7 +701,7 @@
       <span class="visually-hidden">Search</span>
       <Icon name="search" size={18} />
       <input type="search" placeholder="Search" bind:value={query}
-        title="Words match name, address, system, person, group and tags. Narrow with tag:, group:, os:, owner:, status: (online, asleep, offline, in-use, shared, mine) or agent: (old, current). Put - before one to turn it around. Press / to search.">
+        title="Words match name, address, system, person, group and tags. Narrow with tag:, group:, os:, owner:, status: (online, asleep, offline, in-use, shared, mine) or agent: (old, current). Put - before one to turn it around. Ctrl+K or / finds anything, anywhere.">
     </label>
     <Segmented label={t('hostsStatus')} value={show} onchange={(v) => (show = v)} small
       options={[{ value: 'all', label: t('statusAll') }, { value: 'online', label: t('statusOnline') }, { value: 'in-use', label: t('statusInUse') }, { value: 'asleep', label: t('statusAsleep') }, { value: 'offline', label: t('statusOffline') }]} />

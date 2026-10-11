@@ -37,7 +37,7 @@
   // What tapping it does, in words, for the hint and screen readers: off
   // (or asleep with nobody here to wake it), a computer opens its page.
   const toPage = $derived(!!onPage && (off || (asleep && !onWake)));
-  const action = $derived(toPage ? 'Open Its Page' : asleep && onWake ? 'Wake and Connect' : t('commonConnect'));
+  const action = $derived(toPage ? t('hostCardOpenPage') : asleep && onWake ? t('hostsWakeAndConnect') : t('commonConnect'));
   const can = $derived(!item.waking);
   const meta = $derived(item.address || item.system);
 

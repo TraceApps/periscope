@@ -303,7 +303,7 @@
   <CommandBar {gateway}
     pages={[...shown, { path: '/account', label: t('manageAccount'), icon: 'user' }, { path: '/settings', label: t('navSettings'), icon: 'settings' }]}
     onGo={(to) => go(null, to)}
-    onIntent={(it) => { commandIntent.value = it; if (path !== '/devices') go(null, '/devices'); }}
+    onIntent={(it) => { commandIntent.value = { ...it, at: Date.now() }; if (path !== '/devices') go(null, '/devices'); }}
     onClose={() => (commanding = false)} />
 {/if}
 

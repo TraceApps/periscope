@@ -286,6 +286,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hostCardOpenTerminal => 'Open Terminal';
 
   @override
+  String get hostCardOpenPage => 'Open Its Page';
+
+  @override
   String get commonConnect => 'Connect';
 
   @override
