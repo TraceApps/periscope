@@ -12,6 +12,26 @@ are **Settings**, **Keyboard Shortcuts** and signing in to a Periscope Server
 (then **Account**). On a phone these are four tabs: Computers, Sessions,
 Files and **You**.
 
+## The command bar
+
+**Ctrl+K** opens the command bar from anywhere outside a session (in the web
+console, **Ctrl+K** or **/**). Type a computer's name, part of its address or
+one of its tags, and Enter connects to it. Put a word first to do something
+else:
+
+- **wake** kitchen: wake it.
+- **files** media (or **browse**): its files.
+- **page** garage (or **info**): a server computer's page.
+- **share** studio: who it's shared with.
+- **ssh**, **rdp**, **vnc** or **open** pi: connect, as with nothing first.
+
+A word alone lists everything it can be done to ("wake" lists what's asleep
+and can be woken). An address that matches nothing offers to connect to it
+as typed (in the web console, to add it as a host). With nothing typed, the
+bar lists what you used last and the places to go to. The arrows move
+between lines, and Esc closes it. Ctrl+F still goes to the search on the
+Computers screen.
+
 ## Add a host
 
 **Add** on the Computers screen offers Add Computer (once you're signed in to

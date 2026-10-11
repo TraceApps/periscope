@@ -24,6 +24,8 @@ import '../../../core/widgets/settings_widgets.dart' show sectionHeadingStyle;
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../data/host_query.dart';
+import '../../command/command_bar.dart';
+import '../../command/command_query.dart';
 import '../model/host.dart';
 import '../../discovery/discovery_screen.dart';
 import '../../sessions/session_manager.dart';
@@ -78,6 +80,7 @@ class _HostsScreenState extends State<HostsScreen> {
       _onHostRequests();
     });
     HostRequests.instance.addListener(_onHostRequests);
+    commandComputers = _commandEntries;
     _commands = appCommands.stream.listen((c) {
       if (!mounted) return;
       switch (c) {
@@ -95,9 +98,121 @@ class _HostsScreenState extends State<HostsScreen> {
 
   PeriscopeServer? _server;
 
+  /// Everything listed, as last built: what the command bar finds.
+  List<Host> _everything = const <Host>[];
+
+  /// The command bar's computers for [query] (see matchCommand): what can
+  /// be done to each, as its card and menu can; recently used ones with
+  /// nothing typed; and an address to connect to as typed.
+  List<CommandEntry> _commandEntries(BuildContext context, String query) {
+    final l = context.l10n;
+    final targets = <String, Host>{};
+    final list = <CommandTarget>[
+      for (final h in _everything)
+        if (targets.putIfAbsent(h.id, () => h) == h) _commandTarget(context, h),
+    ];
+    String subtitle(Host h) => h.fromServer
+        ? (h.os?.name ?? h.address)
+        : (h.username == null || h.username!.isEmpty
+              ? h.endpoint
+              : '${h.username}@${h.endpoint}');
+    if (query.trim().isEmpty) {
+      final recent = list.where((t) => t.lastUsed > 0 && t.canConnect).toList()
+        ..sort((a, b) => b.lastUsed.compareTo(a.lastUsed));
+      return <CommandEntry>[
+        for (final t in recent.take(5))
+          CommandEntry(
+            icon: protocolIcon(targets[t.id]!.protocol),
+            title: t.name,
+            subtitle: subtitle(targets[t.id]!),
+            section: l.commandBarRecent,
+            run: () => unawaited(_connect(targets[t.id]!)),
+          ),
+      ];
+    }
+    final matches = matchCommand(query, list).take(8).toList();
+    final exact = matches.any(
+      (m) => foldCommand(m.target.name) == foldCommand(query.trim()),
+    );
+    return <CommandEntry>[
+      // An address, as typed: Quick Connect, first unless a name says it.
+      if (looksLikeAddress(query) && !exact)
+        CommandEntry(
+          icon: PsIcons.plug,
+          title: l.commandConnect(query.trim()),
+          section: l.commandBarComputers,
+          run: () => unawaited(_quickConnect(query.trim())),
+        ),
+      for (final m in matches)
+        CommandEntry(
+          icon: switch (m.verb) {
+            CommandVerb.connect => protocolIcon(targets[m.target.id]!.protocol),
+            CommandVerb.wake => PsIcons.lightning,
+            CommandVerb.files => PsIcons.folderOpen,
+            CommandVerb.page => PsIcons.monitor,
+            CommandVerb.share => PsIcons.shareNetwork,
+          },
+          title: switch (m.verb) {
+            CommandVerb.connect => m.target.name,
+            CommandVerb.wake => l.commandWake(m.target.name),
+            CommandVerb.files => l.commandFiles(m.target.name),
+            CommandVerb.page => l.commandPage(m.target.name),
+            CommandVerb.share => l.commandShare(m.target.name),
+          },
+          subtitle: subtitle(targets[m.target.id]!),
+          section: l.commandBarComputers,
+          run: () {
+            final h = targets[m.target.id]!;
+            unawaited(switch (m.verb) {
+              CommandVerb.connect => _connect(h),
+              CommandVerb.wake => _act(h, HostAction.wake),
+              CommandVerb.files => _act(h, HostAction.files),
+              CommandVerb.page => _act(h, HostAction.computerPage),
+              CommandVerb.share => _act(h, HostAction.share),
+            });
+          },
+        ),
+    ];
+  }
+
+  /// What the command bar may do to [h] now, as its card and menu may.
+  CommandTarget _commandTarget(BuildContext context, Host h) {
+    final d = _device(h);
+    final status = _status[h.id] ?? Reachability.unknown;
+    final manage = d?.manage ?? false;
+    return CommandTarget(
+      id: h.id,
+      name: h.label,
+      address: h.fromServer
+          ? ''
+          : (h.username == null || h.username!.isEmpty
+                ? h.endpoint
+                : '${h.username}@${h.endpoint}'),
+      tags: h.tags,
+      group: h.group ?? '',
+      // A computer that's off, and that nobody here can wake, has only its
+      // page; anything else connects (waking first, asleep).
+      canConnect:
+          !h.fromServer ||
+          status == Reachability.reachable ||
+          (status == Reachability.sleeping && manage),
+      canWake: h.fromServer
+          ? status == Reachability.sleeping && manage
+          : h.canWake && status != Reachability.reachable,
+      // A saved host's files come over SSH; a computer's are on its page.
+      canFiles: !h.fromServer,
+      hasPage: h.fromServer,
+      canShare: h.fromServer
+          ? manage && !(d?.temporary ?? true)
+          : canShareHost(context, h),
+      lastUsed: (h.lastConnected?.millisecondsSinceEpoch ?? 0) ~/ 1000,
+    );
+  }
+
   @override
   void dispose() {
     _server?.unwatch();
+    if (commandComputers == _commandEntries) commandComputers = null;
     HostRequests.instance.removeListener(_onHostRequests);
     unawaited(_commands?.cancel());
     _searchFocus.dispose();
@@ -1333,6 +1448,7 @@ class _HostsScreenState extends State<HostsScreen> {
               others: others,
             );
             final everything = <Host>[...all, ...serverAll, ...sharedAll];
+            _everything = everything;
             // The Shared tag on this person's own hosts, as on the web.
             final sharesOut = _sharingOn ? scope.shared : null;
 

@@ -15,6 +15,8 @@ import '../core/platform/full_screen.dart';
 import '../core/theme/tokens.dart';
 import '../core/widgets/launch_reveal.dart';
 import '../core/widgets/motion.dart';
+import '../features/command/command_bar.dart';
+import '../features/command/command_query.dart';
 import '../features/files/files_home.dart';
 import '../features/hosts/model/host.dart';
 import '../features/hosts/ui/hosts_screen.dart';
@@ -236,6 +238,47 @@ class _AppShellState extends State<AppShell> {
     Place.settings => (PsIcons.gear, PsIcons.gearFill),
     Place.you => (PsIcons.user, PsIcons.user),
   };
+
+  /// The command bar's places, and adding a host: every one with nothing
+  /// typed, those whose name starts a word of it otherwise (none once a
+  /// verb is typed: that's for a computer).
+  List<CommandEntry> _placeEntries(BuildContext context, String query) {
+    final l = context.l10n;
+    final (:verb, :rest, :said) = parseCommand(query);
+    if (said) return const <CommandEntry>[];
+    bool fits(String label) =>
+        rest.isEmpty ||
+        foldCommand(label)
+            .split(RegExp(r'[^a-z0-9]+'))
+            .any((w) => w.startsWith(rest)) ||
+        foldCommand(label).startsWith(rest);
+    return <CommandEntry>[
+      for (final p in <Place>[
+        ..._sidebarPlaces,
+        if (AppScope.of(context).server?.signedIn ?? false) Place.account,
+        Place.settings,
+      ])
+        if (fits(_label(p, l)))
+          CommandEntry(
+            icon: _icons(p).$1,
+            title: _label(p, l),
+            section: l.commandBarGoTo,
+            run: () => _go(p),
+          ),
+      if (fits(l.hostsAdd))
+        CommandEntry(
+          icon: PsIcons.plus,
+          title: l.hostsAdd,
+          section: l.commandBarGoTo,
+          run: () {
+            _go(Place.computers);
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => appCommands.add(AppCommand.addHost),
+            );
+          },
+        ),
+    ];
+  }
 
   /// The sidebar beside the app on a wide screen: the places, the sessions
   /// open now and the favorite hosts, and you at the bottom.
@@ -481,7 +524,7 @@ class _AppShellState extends State<AppShell> {
         SingleActivator(key, control: true, shift: shift);
     return <ShortcutActivator, VoidCallback>{
       ctrl(LogicalKeyboardKey.keyK): () =>
-          go(Place.computers, AppCommand.search),
+          openCommandBar(context, places: (q) => _placeEntries(context, q)),
       ctrl(LogicalKeyboardKey.keyF): () =>
           go(Place.computers, AppCommand.search),
       ctrl(LogicalKeyboardKey.keyN): () =>

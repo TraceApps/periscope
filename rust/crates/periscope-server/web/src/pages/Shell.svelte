@@ -28,6 +28,8 @@
   import Screen from './Screen.svelte';
   import HostFiles from './HostFiles.svelte';
   import ShortcutsDialog from '../lib/ShortcutsDialog.svelte';
+  import CommandBar from '../lib/CommandBar.svelte';
+  import { commandIntent } from '../lib/command-intent.svelte.js';
   import { notForShortcuts } from '../lib/shortcuts.js';
   import { server } from '../lib/server.svelte.js';
   import { syncPrefs } from '../lib/appearance.svelte.js';
@@ -77,11 +79,18 @@
   // The shortcuts list (?), not over a terminal or a desktop, whose keys are
   // the machine's.
   let showingKeys = $state(false);
+  // The command bar: Ctrl+K (the app's, taken from the browser) or /, not
+  // over a terminal or a desktop either.
+  let commanding = $state(false);
   $effect(() => {
     const key = (e) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'b') {
         e.preventDefault();
         toggle();
+      } else if (!terminalId && !screenId && !commanding && !document.querySelector('dialog[open]')
+        && (((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') || (e.key === '/' && !notForShortcuts(e)))) {
+        e.preventDefault();
+        commanding = true;
       } else if (e.key === '?' && !terminalId && !screenId && !notForShortcuts(e)) {
         e.preventDefault();
         showingKeys = true;
@@ -283,6 +292,13 @@
 </div>
 
 {#if showingKeys}<ShortcutsDialog onClose={() => (showingKeys = false)} />{/if}
+{#if commanding}
+  <CommandBar {gateway}
+    pages={[...shown, { path: '/account', label: t('manageAccount'), icon: 'user' }, { path: '/settings', label: t('navSettings'), icon: 'settings' }]}
+    onGo={(to) => go(null, to)}
+    onIntent={(it) => { commandIntent.value = it; if (path !== '/devices') go(null, '/devices'); }}
+    onClose={() => (commanding = false)} />
+{/if}
 
 <style>
   .shell { display: flex; min-height: 100%; }

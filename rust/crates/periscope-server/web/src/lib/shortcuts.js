@@ -6,7 +6,7 @@ export const SHORTCUTS = [
   {
     title: 'Periscope',
     rows: [
-      ['/', 'Search computers and hosts'],
+      ['/ or Ctrl+K', 'Find a computer, a page or something to do'],
       ['N', 'Add a host'],
       ['Ctrl+B', 'Open or close the sidebar'],
       ['?', 'This list'],

@@ -3844,6 +3844,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shortcutsSearch => 'Search hosts, or type an address';
 
   @override
+  String get shortcutsCommandBar =>
+      'Find a computer, a page or something to do';
+
+  @override
+  String get commandBarHint =>
+      'A name or an address, or wake, files, page, share';
+
+  @override
+  String get commandBarNothing =>
+      'Nothing matches that. Try a name, an address or a tag.';
+
+  @override
+  String get commandBarRecent => 'Recent';
+
+  @override
+  String get commandBarComputers => 'Computers';
+
+  @override
+  String get commandBarGoTo => 'Go To';
+
+  @override
+  String get commandBarKeys => 'Arrows to choose, Enter to go, Esc to close';
+
+  @override
+  String commandConnect(String name) {
+    return 'Connect to $name';
+  }
+
+  @override
+  String commandWake(String name) {
+    return 'Wake $name';
+  }
+
+  @override
+  String commandFiles(String name) {
+    return 'Files on $name';
+  }
+
+  @override
+  String commandPage(String name) {
+    return 'Open $name\'s Page';
+  }
+
+  @override
+  String commandShare(String name) {
+    return 'Share $name';
+  }
+
+  @override
+  String commandAddHost(String address) {
+    return 'Add $address as a Host';
+  }
+
+  @override
   String get shortcutsConnectFirst =>
       'In the search, connect to the first match';
 

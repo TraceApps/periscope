@@ -1,0 +1,40 @@
+{
+  "_doc": "The command bar's words, one set of cases for both sides: test/command_query_test.dart (the app) and web/tests/command.test.mjs (the web console). Each case's expect is the first results, in order, as verb:id.",
+  "targets": [
+    { "id": "kitchen", "name": "Kitchen Laptop", "address": "192.0.2.21", "tags": ["family"], "group": "Home", "canConnect": true, "canWake": true, "hasPage": true, "canShare": true, "lastUsed": 50 },
+    { "id": "media", "name": "Media Server", "address": "alex@192.0.2.3", "tags": ["server", "media"], "group": "Home", "canConnect": true, "canFiles": true, "lastUsed": 90 },
+    { "id": "studio", "name": "Studio PC", "address": "192.0.2.10", "tags": ["gpu"], "group": "Office", "canConnect": true, "canFiles": true, "hasPage": true, "canShare": true, "lastUsed": 70 },
+    { "id": "pihole", "name": "Pi-hole", "address": "pi@198.51.100.53", "tags": ["network"], "group": "Network", "canConnect": true, "canFiles": true, "lastUsed": 10 },
+    { "id": "garage", "name": "Garage Pi", "address": "203.0.113.20", "tags": ["iot"], "group": "Home", "canConnect": false, "hasPage": true, "lastUsed": 0 },
+    { "id": "cafe", "name": "Café Kiosk", "address": "198.51.100.9", "tags": [], "group": "", "canConnect": true, "lastUsed": 0 }
+  ],
+  "cases": [
+    { "q": "", "expect": [] },
+    { "q": "kitchen", "expect": ["connect:kitchen"] },
+    { "q": "  KITCHEN  ", "expect": ["connect:kitchen"] },
+    { "q": "wake kitchen", "expect": ["wake:kitchen"] },
+    { "q": "wake media", "expect": [] },
+    { "q": "wake", "expect": ["wake:kitchen"] },
+    { "q": "files media", "expect": ["files:media"] },
+    { "q": "browse pi", "expect": ["files:pihole"] },
+    { "q": "files", "expect": ["files:media", "files:studio", "files:pihole"] },
+    { "q": "page garage", "expect": ["page:garage"] },
+    { "q": "garage", "expect": [] },
+    { "q": "share studio", "expect": ["share:studio"] },
+    { "q": "ssh pi", "expect": ["connect:pihole"] },
+    { "q": "pi", "expect": ["connect:pihole"] },
+    { "q": "server", "expect": ["connect:media"] },
+    { "q": "home", "expect": ["connect:media", "connect:kitchen"] },
+    { "q": "192.0.2", "expect": ["connect:media", "connect:studio", "connect:kitchen"] },
+    { "q": "alex", "expect": ["connect:media"] },
+    { "q": "cafe", "expect": ["connect:cafe"] },
+    { "q": "studio gpu", "expect": ["connect:studio"] },
+    { "q": "studio family", "expect": [] },
+    { "q": "s", "expect": ["connect:studio", "connect:media", "connect:cafe"] },
+    { "q": "nothing like it", "expect": [] }
+  ],
+  "addresses": {
+    "yes": ["192.0.2.10", "192.0.2.10:3389", "pi@198.51.100.53", "alex@media", "nas.example.com", "nas.example.com:2222", "[2001:db8::1]", "[2001:db8::1]:22"],
+    "no": ["", "kitchen", "media server", "wake kitchen", "@host", "host@", "192.0.2", "-bad.example.com"]
+  }
+}

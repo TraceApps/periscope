@@ -136,7 +136,7 @@ the agent and server are newer, working daily, and changing fast.
 | SSH port forwarding: local, remote, SOCKS | Working |
 | VNC and RDP through an SSH host (Connect Through) | Working |
 | System keys (Alt+Tab, Windows key) sent to the remote | Working on Linux; written for Windows, untested there |
-| Keyboard shortcuts (Ctrl+K and more, Ctrl+/ lists them) | Working |
+| Command bar (Ctrl+K: "wake kitchen", "files media"), keyboard shortcuts (Ctrl+/ lists them) | Working |
 | Own title bar on Linux and Windows | Working |
 | Several sessions at once, as tabs | Working |
 | Per-monitor view of multi-monitor RDP desktops | Working where the server maps a surface per monitor |

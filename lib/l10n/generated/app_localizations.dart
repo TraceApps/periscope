@@ -6406,6 +6406,84 @@ abstract class AppLocalizations {
   /// **'Search hosts, or type an address'**
   String get shortcutsSearch;
 
+  /// No description provided for @shortcutsCommandBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a computer, a page or something to do'**
+  String get shortcutsCommandBar;
+
+  /// No description provided for @commandBarHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A name or an address, or wake, files, page, share'**
+  String get commandBarHint;
+
+  /// No description provided for @commandBarNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing matches that. Try a name, an address or a tag.'**
+  String get commandBarNothing;
+
+  /// No description provided for @commandBarRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get commandBarRecent;
+
+  /// No description provided for @commandBarComputers.
+  ///
+  /// In en, this message translates to:
+  /// **'Computers'**
+  String get commandBarComputers;
+
+  /// No description provided for @commandBarGoTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Go To'**
+  String get commandBarGoTo;
+
+  /// No description provided for @commandBarKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrows to choose, Enter to go, Esc to close'**
+  String get commandBarKeys;
+
+  /// No description provided for @commandConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to {name}'**
+  String commandConnect(String name);
+
+  /// No description provided for @commandWake.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake {name}'**
+  String commandWake(String name);
+
+  /// No description provided for @commandFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files on {name}'**
+  String commandFiles(String name);
+
+  /// No description provided for @commandPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {name}\'s Page'**
+  String commandPage(String name);
+
+  /// No description provided for @commandShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share {name}'**
+  String commandShare(String name);
+
+  /// No description provided for @commandAddHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {address} as a Host'**
+  String commandAddHost(String address);
+
   /// No description provided for @shortcutsConnectFirst.
   ///
   /// In en, this message translates to:

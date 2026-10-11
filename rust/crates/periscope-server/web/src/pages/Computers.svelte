@@ -8,6 +8,7 @@
      hosts every minute. -->
 <script>
   import { untrack } from 'svelte';
+  import { commandIntent } from '../lib/command-intent.svelte.js';
   import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
   import { ago } from '../lib/time.js';
@@ -115,7 +116,6 @@
   let kind = $state('all');
   let show = $state('all');
   let query = $state('');
-  let searchBox = $state();
   // Automatic: the lens grid where there's room, rows on a phone.
   let narrow = $state(matchMedia('(max-width: 760px)').matches);
   $effect(() => {
@@ -582,15 +582,39 @@
     else if (what === 'import') importing = true;
   }
 
-  // / goes to the search (the app's Ctrl+K); N adds a host (its Ctrl+N).
+  // What the command bar chose (see command-intent), once the lists are
+  // in: done as the card's menu does it.
+  $effect(() => {
+    const it = commandIntent.value;
+    if (!it || !devices || !hosts) return;
+    commandIntent.value = null;
+    untrack(() => {
+      if ('add' in it) {
+        if (!gateway) return;
+        // user@host:port as typed, in its fields.
+        const m = /^(?:([^@\s]+)@)?(\[[^\]]+\]|[^:\s]+)(?::(\d{1,5}))?$/.exec(it.add);
+        editing = { ...blank(), ...(m ? { address: m[2], username: m[1] ?? '', ...(m[3] ? { port: Number(m[3]) } : {}) } : {}) };
+        return;
+      }
+      const [kind, raw] = it.key.split(':');
+      const id = Number(raw);
+      const d = kind === 'd' ? devices.find((x) => x.id === id) : null;
+      const h = kind === 'h' ? hosts.find((x) => x.id === id) : null;
+      if (!d && !h) return;
+      const item = d ? deviceItem(d) : hostItem(h);
+      if (it.verb === 'connect') connect(item);
+      else if (it.verb === 'wake') d ? wakeDevice(d) : wakeHost(h);
+      else if (it.verb === 'files') d ? onOpenFiles(d.id) : openHost(h, 'files');
+      else if (it.verb === 'page' && d) onOpen(d.id);
+      else if (it.verb === 'share') d ? (sharing = d) : (sharingHost = h);
+    });
+  });
+
+  // N adds a host (the app's Ctrl+N); / is the command bar (Shell).
   $effect(() => {
     const key = (e) => {
       if (notForShortcuts(e) || editing) return;
-      if (e.key === '/' && searchBox) {
-        e.preventDefault();
-        searchBox.focus();
-        searchBox.select();
-      } else if ((e.key === 'n' || e.key === 'N') && !e.shiftKey && gateway) {
+      if ((e.key === 'n' || e.key === 'N') && !e.shiftKey && gateway) {
         e.preventDefault();
         editing = blank();
       }
@@ -657,7 +681,7 @@
     <label class="search">
       <span class="visually-hidden">Search</span>
       <Icon name="search" size={18} />
-      <input type="search" placeholder="Search" bind:this={searchBox} bind:value={query} aria-keyshortcuts="/"
+      <input type="search" placeholder="Search" bind:value={query}
         title="Words match name, address, system, person, group and tags. Narrow with tag:, group:, os:, owner:, status: (online, asleep, offline, in-use, shared, mine) or agent: (old, current). Put - before one to turn it around. Press / to search.">
     </label>
     <Segmented label={t('hostsStatus')} value={show} onchange={(v) => (show = v)} small
