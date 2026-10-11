@@ -503,8 +503,9 @@ fn handle(
         // the server itself usually can't reach that network.
         "wake" => {
             if let Some(mac) = m["mac"].as_str() {
-                match crate::wol::wake(mac) {
-                    Ok(()) => logln!("sent a wake packet to {mac}"),
+                let to = m["to"].as_str().and_then(|t| t.parse().ok());
+                match crate::wol::wake(mac, to) {
+                    Ok(sent) => logln!("sent a wake packet to {mac} ({})", sent.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(", ")),
                     Err(e) => logln!("couldn't wake {mac}: {e:#}"),
                 }
             }

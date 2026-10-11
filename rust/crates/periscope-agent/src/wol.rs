@@ -34,22 +34,45 @@ pub fn parse_mac(mac: &str) -> Result<[u8; 6]> {
 }
 
 /// Broadcasts a magic packet for [mac] on every network, to the ports
-/// Wake-on-LAN uses (9, and 7 for older firmware).
-pub fn wake(mac: &str) -> Result<()> {
+/// Wake-on-LAN uses (9, and 7 for older firmware). With [to], the address
+/// it's woken at (newer servers say it), also to that network's broadcast
+/// address and straight to it, as the app sends them: a broadcast to
+/// 255.255.255.255 leaves only by the network card the default route uses,
+/// which needn't be the one on the sleeping computer's network. What was
+/// sent, for the log.
+pub fn wake(mac: &str, to: Option<Ipv4Addr>) -> Result<Vec<Ipv4Addr>> {
     let packet = magic_packet(mac)?;
     let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).context("no socket")?;
     socket.set_broadcast(true)?;
-    let mut sent = false;
-    for port in [9u16, 7] {
-        let to = SocketAddr::from((Ipv4Addr::BROADCAST, port));
-        if socket.send_to(&packet, to).is_ok() {
-            sent = true;
+    let mut sent = Vec::new();
+    for dest in destinations(to) {
+        if [9u16, 7].iter().filter(|port| socket.send_to(&packet, SocketAddr::from((dest, **port))).is_ok()).count() > 0 {
+            sent.push(dest);
         }
     }
-    if !sent {
+    if sent.is_empty() {
         bail!("couldn't send the wake packet");
     }
-    Ok(())
+    Ok(sent)
+}
+
+/// Where a wake goes: everyone on this computer's networks, then, with [to],
+/// its network's broadcast address (a /24, as the app and server take it,
+/// for private addresses only: a public address's .255 is someone else's
+/// machine) and [to] itself.
+pub fn destinations(to: Option<Ipv4Addr>) -> Vec<Ipv4Addr> {
+    let mut out = vec![Ipv4Addr::BROADCAST];
+    if let Some(to) = to.filter(|t| !t.is_unspecified() && !t.is_broadcast() && !t.is_multicast() && !t.is_loopback()) {
+        if to.is_private() {
+            let [a, b, c, _] = to.octets();
+            let network = Ipv4Addr::new(a, b, c, 255);
+            if network != to {
+                out.push(network);
+            }
+        }
+        out.push(to);
+    }
+    out
 }
 
 /// Words in a Windows adapter's name or description that mark it as a
@@ -135,6 +158,21 @@ mod tests {
         assert!(magic_packet("nope").is_err());
         // Dashes too.
         assert_eq!(parse_mac("AA-BB-CC-DD-EE-FF").unwrap(), [0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff]);
+    }
+
+    #[test]
+    fn a_wake_goes_to_its_network_and_straight_to_it_when_the_server_says_where() {
+        let ip = |s: &str| s.parse::<Ipv4Addr>().unwrap();
+        // An older server: the broadcast only, as before.
+        assert_eq!(destinations(None), vec![Ipv4Addr::BROADCAST]);
+        // The app's three: everyone, its network's .255, and it.
+        assert_eq!(destinations(Some(ip("192.168.1.106"))), vec![Ipv4Addr::BROADCAST, ip("192.168.1.255"), ip("192.168.1.106")]);
+        // A public address: never its .255, which is someone else's.
+        assert_eq!(destinations(Some(ip("203.0.113.7"))), vec![Ipv4Addr::BROADCAST, ip("203.0.113.7")]);
+        // Nothing sent twice, and nothing that isn't a computer.
+        assert_eq!(destinations(Some(ip("192.0.2.255"))), vec![Ipv4Addr::BROADCAST, ip("192.0.2.255")]);
+        assert_eq!(destinations(Some(ip("0.0.0.0"))), vec![Ipv4Addr::BROADCAST]);
+        assert_eq!(destinations(Some(ip("127.0.0.1"))), vec![Ipv4Addr::BROADCAST]);
     }
 
     #[test]

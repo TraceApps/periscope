@@ -285,14 +285,13 @@ async fn wake_host(app: &Arc<App>, user: &User, ip: &ClientIp, id: i64, login: W
     let again = login.again;
     // Through this person's own computers only (never another person's), on the
     // host's network when it's known, else any of theirs.
-    let me = crate::devices::server_ip();
-    let server_on_lan = matches!((me, lan), (Some(me), Some(host)) if me.octets()[..3] == host.octets()[..3]);
+    let (from, server_on_lan) = crate::devices::server_here(&[], lan, crate::devices::address_toward);
     let on_its_network = |agent_nets: &[crate::devices::Net]| match lan {
         Some(ip) => agent_nets.iter().filter_map(|n| n.v4).any(|a| a.octets()[..3] == ip.octets()[..3]),
         None => true,
     };
     // One address: its network is the one it wakes on.
-    let report = crate::devices::pass_wake(app, std::slice::from_ref(&mac), Some(user.id), server_on_lan, server_on_lan, trace, on_its_network, on_its_network);
+    let report = crate::devices::pass_wake(app, std::slice::from_ref(&mac), lan, Some(user.id), from, server_on_lan, trace, on_its_network, on_its_network);
     let detail = json!({ "host": row.label, "asked": report.asked, "skipped": report.skipped, "direct": report.direct, "server": report.server.map(|s| s.to_string()), "target": lan.map(|t| t.to_string()) });
     if !report.sent() {
         // Nothing on its network could send it: the Wake Router for it can.
