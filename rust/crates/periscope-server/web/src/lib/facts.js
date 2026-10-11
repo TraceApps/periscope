@@ -50,7 +50,9 @@ export function encoderText(about) {
 export function isPublic(ip) {
   if (!ip) return false;
   if (ip.includes(':')) return !/^(::1$|f[cd]|fe[89ab])/i.test(ip);
-  const [a, b] = ip.split('.').map(Number);
+  const parts = ip.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((p) => !Number.isInteger(p) || p < 0 || p > 255)) return false;
+  const [a, b] = parts;
   return !(a === 10 || a === 127 || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168)
     || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254));
 }
@@ -157,7 +159,8 @@ export function aboutSections(d, now = new Date()) {
   }
 
   const storage = [...(m.disks ?? [])]
-    .sort((x, y) => (x.path ?? '').localeCompare(y.path ?? ''))
+    // By path, as the app sorts them (character by character).
+    .sort((x, y) => ((x.path ?? '') < (y.path ?? '') ? -1 : (x.path ?? '') > (y.path ?? '') ? 1 : 0))
     .map((disk) => fact(diskName(disk), t('deviceMemoryUsed', { free: bytes(disk.free ?? 0), total: bytes(disk.size ?? 0) }), {
       share: used(disk.size ?? 0, disk.free ?? 0),
       tag: disk.system ? t('deviceDiskSystemBadge') : null,

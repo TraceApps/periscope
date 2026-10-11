@@ -491,15 +491,16 @@ fn handle(
         } else {
             json!({ "type": "logs", "id": m["id"], "text": crate::logs::newest() })
         }),
-        // Wake a sleeping computer on this one's network: the server asks an
-        // online agent that shares the LAN to send the magic packet, since
-        // the server itself usually can't reach that network.
         // Check From the Network: ping another computer here, answered on a
-        // later turn (probe.rs).
-        "probe" => {
+        // later turn (probe.rs). Not from a help session's computer, which
+        // is only lent for the session (the server doesn't ask one either).
+        "probe" if !help => {
             crate::probe::start(m["id"].clone(), m["address"].as_str().unwrap_or(""));
             None
         }
+        // Wake a sleeping computer on this one's network: the server asks an
+        // online agent that shares the LAN to send the magic packet, since
+        // the server itself usually can't reach that network.
         "wake" => {
             if let Some(mac) = m["mac"].as_str() {
                 match crate::wol::wake(mac) {

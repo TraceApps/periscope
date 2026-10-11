@@ -216,6 +216,9 @@ void main() {
       '127.0.0.1',
       'fe80::1',
       'fd00::1',
+      '1',
+      '1.2.3',
+      '1.2.3.400',
     ]) {
       expect(isPublicAddress(ip), isFalse, reason: ip);
     }

@@ -5704,6 +5704,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get probeAgain => 'Check Again';
 
   @override
+  String get probeSignInFirst => 'Sign in to check it.';
+
+  @override
+  String probeRouterNoPing(String router) {
+    return '$router couldn\'t run ping.';
+  }
+
+  @override
   String probeRouterNotHere(String router) {
     return 'It\'s checked through $router, which isn\'t saved on this device. Check it from the web console, or save $router here too.';
   }

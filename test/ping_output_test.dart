@@ -24,6 +24,10 @@ void main() {
     expect(pingReplies(english, 4), <double?>[0.5, 3.0, null, null]);
     const german = 'Antwort von 192.0.2.7: Bytes=32 Zeit=7ms TTL=128\r\n';
     expect(pingReplies(german, 2), <double?>[7.0, null]);
+    const russian =
+        'Ответ от 192.0.2.7: число байт=32 время<1мс TTL=128\r\n'
+        'Ответ от 192.0.2.7: число байт=32 время=4мс TTL=128\r\n';
+    expect(pingReplies(russian, 2), <double?>[0.5, 4.0]);
   });
 
   test("a router's BusyBox ping", () {
@@ -40,6 +44,20 @@ void main() {
     expect(
       pingReplies('Request timed out.\nRequest timed out.\n', 2),
       <double?>[null, null],
+    );
+  });
+
+  test("a router's ping command and whether it ran, as the server's", () {
+    expect(
+      routerPingCommand('192.0.2.7'),
+      'case "\$(uname -s 2>/dev/null)" in Darwin|*BSD) ping -c 4 -t 5 192.0.2.7;; '
+      '*) ping -c 4 -W 1 192.0.2.7;; esac',
+    );
+    expect(windowsPingCommand('192.0.2.7'), 'ping -n 4 -w 1000 192.0.2.7');
+    expect(pingRan('4 packets transmitted, 0 received, 100% packet loss'), isTrue);
+    expect(
+      pingRan("'case' is not recognized as an internal or external command"),
+      isFalse,
     );
   });
 }

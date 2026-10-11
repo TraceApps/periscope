@@ -9406,6 +9406,18 @@ abstract class AppLocalizations {
   /// **'Check Again'**
   String get probeAgain;
 
+  /// No description provided for @probeSignInFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to check it.'**
+  String get probeSignInFirst;
+
+  /// No description provided for @probeRouterNoPing.
+  ///
+  /// In en, this message translates to:
+  /// **'{router} couldn\'t run ping.'**
+  String probeRouterNoPing(String router);
+
   /// No description provided for @probeRouterNotHere.
   ///
   /// In en, this message translates to:

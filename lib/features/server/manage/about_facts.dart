@@ -150,7 +150,7 @@ bool isPublicAddress(String? ip) {
     ).hasMatch(ip);
   }
   final p = ip.split('.').map((x) => int.tryParse(x) ?? -1).toList();
-  if (p.length < 2) return false;
+  if (p.length != 4 || p.any((x) => x < 0 || x > 255)) return false;
   final (a, b) = (p[0], p[1]);
   return !(a == 10 ||
       a == 127 ||

@@ -86,20 +86,32 @@ pub struct Live {
 }
 
 /// Checks asked of agents (Check From the Network), waiting for their
-/// answers, by number.
-static PROBES: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<u64, tokio::sync::oneshot::Sender<Value>>>> =
-    std::sync::LazyLock::new(Default::default);
+/// answers, by number, with the agent asked: only it may answer.
+type Probes = std::collections::HashMap<u64, (i64, tokio::sync::oneshot::Sender<Value>)>;
+static PROBES: std::sync::LazyLock<std::sync::Mutex<Probes>> = std::sync::LazyLock::new(Default::default);
 
-/// Asks the agent behind [tx] to ping [address] on its network, and waits
-/// (up to 15 s) for its answer: `{replies}` or `{error}`.
-pub async fn probe_through(tx: &mpsc::UnboundedSender<String>, address: std::net::Ipv4Addr) -> Option<Value> {
+/// A check's place in [PROBES], let go however its request ends (a closed
+/// tab drops it, an agent that never answers times it out).
+struct ProbeWait(u64);
+
+impl Drop for ProbeWait {
+    fn drop(&mut self) {
+        PROBES.lock().unwrap().remove(&self.0);
+    }
+}
+
+/// Asks agent [agent] (behind [tx]) to ping [address] on its network, and
+/// waits (up to 15 s) for its answer: `{replies}` or `{error}`.
+pub async fn probe_through(agent: i64, tx: &mpsc::UnboundedSender<String>, address: std::net::Ipv4Addr) -> Option<Value> {
     let n = PING_NUMBER.fetch_add(1, Ordering::Relaxed);
     let (done, answer) = tokio::sync::oneshot::channel();
-    PROBES.lock().unwrap().insert(n, done);
+    PROBES.lock().unwrap().insert(n, (agent, done));
+    let _wait = ProbeWait(n);
     let asked = serde_json::json!({ "type": "probe", "id": n, "address": address.to_string() }).to_string();
-    let got = if tx.send(asked).is_ok() { tokio::time::timeout(Duration::from_secs(15), answer).await.ok().and_then(Result::ok) } else { None };
-    PROBES.lock().unwrap().remove(&n);
-    got
+    if tx.send(asked).is_err() {
+        return None;
+    }
+    tokio::time::timeout(Duration::from_secs(15), answer).await.ok().and_then(Result::ok)
 }
 
 /// An hour of the server's pings, one every PING_EVERY.
@@ -140,17 +152,22 @@ pub async fn ping_now(app: &App, id: i64, count: usize) -> Option<Vec<Option<f64
         let n = PING_NUMBER.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = tokio::sync::oneshot::channel();
         waiting.lock().unwrap().insert(n, tx);
+        // Gone from the waiting list however this ends (answered, timed out,
+        // or the request dropped).
+        struct Waiting<'a>(&'a std::sync::Mutex<std::collections::HashMap<u64, tokio::sync::oneshot::Sender<()>>>, u64);
+        impl Drop for Waiting<'_> {
+            fn drop(&mut self) {
+                self.0.lock().unwrap().remove(&self.1);
+            }
+        }
+        let _waiting = Waiting(&waiting, n);
         let sent = tokio::time::Instant::now();
         if pings.send(n).is_err() {
-            waiting.lock().unwrap().remove(&n);
             return None;
         }
         match tokio::time::timeout(Duration::from_secs(2), rx).await {
             Ok(Ok(())) => out.push(Some(tenths(sent.elapsed()))),
-            _ => {
-                waiting.lock().unwrap().remove(&n);
-                out.push(None);
-            }
+            _ => out.push(None),
         }
     }
     Some(out)
@@ -289,6 +306,9 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
     );
     crate::log_line!("device #{id} online");
     let mut ping = tokio::time::interval(PING_EVERY);
+    // A turn held up (a slow send) doesn't fire the missed ones at once,
+    // which would count pings just sent as lost.
+    ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     // When anything last came from it: its messages, its own pings (every
     // 30 s) or its answers to ours. A computer that sleeps or loses its
     // network says nothing and closes nothing, and what's sent to it is
@@ -300,27 +320,34 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
     // The last regular ping, by number, and when it went: timed when its
     // answer comes, counted lost if the next goes first.
     let mut out: Option<(u64, tokio::time::Instant)> = None;
+    // What came from it: false when it's the end.
+    let arrived = |message: Message, out: &mut Option<(u64, tokio::time::Instant)>| -> bool {
+        match message {
+            Message::Pong(payload) => {
+                let n = <[u8; 8]>::try_from(payload.as_ref()).map(u64::from_be_bytes).unwrap_or(0);
+                if let Some((_, sent)) = out.filter(|(sent_n, _)| *sent_n == n) {
+                    timed(&app, id, connection, Some(tenths(sent.elapsed())));
+                    *out = None;
+                } else if let Some(waiter) = waiting.lock().unwrap().remove(&n) {
+                    let _ = waiter.send(());
+                }
+                true
+            }
+            Message::Text(text) => {
+                handle(&app, id, text.as_str());
+                true
+            }
+            Message::Close(_) => false,
+            _ => true,
+        }
+    };
     loop {
         tokio::select! {
-            // What's arrived is read before silence is judged (after a stall,
-            // its answers may be waiting).
-            biased;
             incoming = stream.next() => {
                 let Some(Ok(message)) = incoming else { break };
                 heard = tokio::time::Instant::now();
-                match message {
-                    Message::Pong(payload) => {
-                        let n = <[u8; 8]>::try_from(payload.as_ref()).map(u64::from_be_bytes).unwrap_or(0);
-                        if let Some((_, sent)) = out.filter(|(sent_n, _)| *sent_n == n) {
-                            timed(&app, id, connection, Some(tenths(sent.elapsed())));
-                            out = None;
-                        } else if let Some(waiter) = waiting.lock().unwrap().remove(&n) {
-                            let _ = waiter.send(());
-                        }
-                    }
-                    Message::Text(text) => handle(&app, id, text.as_str()),
-                    Message::Close(_) => break,
-                    _ => {}
+                if !arrived(message, &mut out) {
+                    break;
                 }
             }
             outgoing = rx.recv() => {
@@ -345,6 +372,16 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
                 }
             }
             _ = tokio::time::sleep_until(heard + SILENT_FOR) => {
+                // Something that came while this turn waited counts (after a
+                // stall its answers may be there already).
+                use futures_util::FutureExt;
+                if let Some(Some(Ok(message))) = stream.next().now_or_never() {
+                    heard = tokio::time::Instant::now();
+                    if !arrived(message, &mut out) {
+                        break;
+                    }
+                    continue;
+                }
                 crate::log_line!("device #{id} hasn't answered for {} s", SILENT_FOR.as_secs());
                 break;
             }
@@ -368,7 +405,8 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
         .db
         .lock()
         .unwrap()
-        .execute("UPDATE devices SET last_seen = ?1 WHERE id = ?2", params![last, id]);
+        // A newer connection may have said more since: never back in time.
+        .execute("UPDATE devices SET last_seen = MAX(last_seen, ?1) WHERE id = ?2", params![last, id]);
     crate::log_line!("device #{id} offline");
 }
 
@@ -376,8 +414,12 @@ fn handle(app: &App, id: i64, text: &str) {
     let Ok(message) = serde_json::from_str::<Value>(text) else { return };
     match message["type"].as_str() {
         Some("probe_result") => {
+            // From the agent that was asked, and no other.
             let n = message["id"].as_u64().unwrap_or(0);
-            if let Some(done) = PROBES.lock().unwrap().remove(&n) {
+            let mut probes = PROBES.lock().unwrap();
+            if probes.get(&n).is_some_and(|(agent, _)| *agent == id)
+                && let Some((_, done)) = probes.remove(&n)
+            {
                 let _ = done.send(message);
             }
         }

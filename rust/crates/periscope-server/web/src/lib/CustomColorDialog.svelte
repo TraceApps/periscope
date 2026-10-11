@@ -37,6 +37,8 @@
   }
 
   function typedChannel(i, value) {
+    // Cleared while typing: left alone, as the app does.
+    if (String(value).trim() === '') return;
     const n = Math.round(Number(value));
     if (!Number.isFinite(n)) return;
     const next = [...rgb];

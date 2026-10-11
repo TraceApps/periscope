@@ -73,7 +73,7 @@
         return;
       }
       if (r.ask) {
-        l.error = 'Sign in to check it.';
+        l.error = t('probeSignInFirst');
         return;
       }
       result = r;

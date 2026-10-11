@@ -92,7 +92,7 @@ test('the encoder in use, in words', () => {
 
 test('public addresses, and the ones only a network itself uses', () => {
   for (const ip of ['203.0.113.98', '172.59.64.98', '2001:db8::1']) assert.ok(isPublic(ip), ip);
-  for (const ip of ['192.0.2.106', '192.168.1.2', '172.16.0.1', '100.64.0.1', '127.0.0.1', 'fe80::1', 'fd00::1']) assert.ok(!isPublic(ip), ip);
+  for (const ip of ['192.0.2.106', '192.168.1.2', '172.16.0.1', '100.64.0.1', '127.0.0.1', 'fe80::1', 'fd00::1', '1', '1.2.3', '1.2.3.400']) assert.ok(!isPublic(ip), ip);
 });
 
 test('response times, and Ping in words', () => {

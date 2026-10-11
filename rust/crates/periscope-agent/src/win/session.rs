@@ -45,24 +45,52 @@ impl Drop for PersonToken {
     }
 }
 
-/// Who's signed in at the console: their name, or "" at the sign-in
-/// screen (nobody). For the computer's page, from the service.
+/// Who's signed in and active: the person at the console, else one
+/// connected by Remote Desktop, or "" when nobody is (the sign-in screen).
+/// For the computer's page, from the service.
 pub fn console_user_name() -> String {
-    use windows::Win32::System::RemoteDesktop::{WTS_CURRENT_SERVER_HANDLE, WTSFreeMemory, WTSGetActiveConsoleSessionId, WTSQuerySessionInformationW, WTSUserName};
-    // SAFETY: the buffer is Windows' own, read once and freed.
-    unsafe {
-        let session = WTSGetActiveConsoleSessionId();
-        if session == u32::MAX {
-            return String::new();
-        }
+    use windows::Win32::System::RemoteDesktop::{
+        WTS_CONNECTSTATE_CLASS, WTS_CURRENT_SERVER_HANDLE, WTS_SESSION_INFOW, WTSActive, WTSEnumerateSessionsW, WTSFreeMemory,
+        WTSGetActiveConsoleSessionId, WTSQuerySessionInformationW, WTSUserName,
+    };
+    let name_of = |session: u32| -> String {
         let mut buf = PWSTR::null();
         let mut len = 0u32;
-        if WTSQuerySessionInformationW(Some(WTS_CURRENT_SERVER_HANDLE), session, WTSUserName, &mut buf, &mut len).is_err() || buf.is_null() {
+        // SAFETY: the buffer is Windows' own, read once and freed.
+        unsafe {
+            if WTSQuerySessionInformationW(Some(WTS_CURRENT_SERVER_HANDLE), session, WTSUserName, &mut buf, &mut len).is_err() || buf.is_null() {
+                return String::new();
+            }
+            let name = buf.to_string().unwrap_or_default();
+            WTSFreeMemory(buf.0 as *mut _);
+            name
+        }
+    };
+    // SAFETY: a plain query.
+    let console = unsafe { WTSGetActiveConsoleSessionId() };
+    if console != u32::MAX {
+        let name = name_of(console);
+        if !name.is_empty() {
+            return name;
+        }
+    }
+    // Nobody at the console: someone in an active Remote Desktop session.
+    let mut list: *mut WTS_SESSION_INFOW = std::ptr::null_mut();
+    let mut count = 0u32;
+    // SAFETY: Windows fills the list and its length; it's freed below.
+    unsafe {
+        if WTSEnumerateSessionsW(Some(WTS_CURRENT_SERVER_HANDLE), 0, 1, &mut list, &mut count).is_err() || list.is_null() {
             return String::new();
         }
-        let name = buf.to_string().unwrap_or_default();
-        WTSFreeMemory(buf.0 as *mut _);
-        name
+        let sessions = std::slice::from_raw_parts(list, count as usize);
+        let found = sessions
+            .iter()
+            .filter(|s| s.State == WTS_CONNECTSTATE_CLASS(WTSActive.0) && s.SessionId != console)
+            .map(|s| name_of(s.SessionId))
+            .find(|n| !n.is_empty())
+            .unwrap_or_default();
+        WTSFreeMemory(list as *mut _);
+        found
     }
 }
 

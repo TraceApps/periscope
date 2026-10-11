@@ -419,5 +419,6 @@
   "settingsBrightness",
   "settingsHex",
   "settingsRgb",
-  "settingsUseColor"
+  "settingsUseColor",
+  "probeSignInFirst"
 ]

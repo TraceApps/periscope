@@ -316,6 +316,7 @@ export const STRINGS = {
   "probeBody": "Something on its network pings its address ({address}): its Wake Through, a computer there, or a Wake Router, as a wake would go.",
   "probeCheck": "Check",
   "probeRunning": "Checking",
+  "probeSignInFirst": "Sign in to check it.",
   "probeSignInNote": "{via} checks it from its own network. Sign in to it; this isn't saved.",
   "probeSilent": "{via} got no answer from {address}.",
   "probeSilentHint": "It's asleep, turned off, or not at that address any more.",

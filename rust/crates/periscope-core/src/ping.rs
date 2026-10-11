@@ -5,7 +5,7 @@
 
 /// Each reply's time from ping's output, in order, padded with nulls to
 /// [count] for the ones lost. A reply is a line with a TTL (Windows and
-/// Linux, in every language), its time the number before "ms"; Windows
+/// Linux, in every language), its time the number before "ms" (or "мс"); Windows
 /// says "<1ms" for under a millisecond, taken as half of one.
 pub fn replies(text: &str, count: usize) -> Vec<Option<f64>> {
     let mut out: Vec<Option<f64>> = Vec::new();
@@ -13,7 +13,8 @@ pub fn replies(text: &str, count: usize) -> Vec<Option<f64>> {
         if !line.to_ascii_lowercase().contains("ttl=") {
             continue;
         }
-        let Some(at) = line.find("ms") else { continue };
+        // "ms", or Cyrillic "мс" (Windows in Russian, Ukrainian...).
+        let Some(at) = line.find("ms").or_else(|| line.find("мс")) else { continue };
         let before = &line[..at];
         let start = before.rfind(['=', '<']).map_or(0, |i| i + 1);
         let under = before[..start].ends_with('<');
@@ -52,6 +53,8 @@ mod tests {
         assert_eq!(replies(english, 4), vec![Some(0.5), Some(3.0), None, None]);
         let german = "Antwort von 192.0.2.7: Bytes=32 Zeit=7ms TTL=128\r\n";
         assert_eq!(replies(german, 2), vec![Some(7.0), None]);
+        let russian = "Ответ от 192.0.2.7: число байт=32 время<1мс TTL=128\r\nОтвет от 192.0.2.7: число байт=32 время=4мс TTL=128\r\n";
+        assert_eq!(replies(russian, 2), vec![Some(0.5), Some(4.0)]);
     }
 
     #[test]

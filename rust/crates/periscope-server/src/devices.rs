@@ -645,45 +645,96 @@ pub async fn detail(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
     Ok(Json(out))
 }
 
+/// One at a time per computer (Ping, Check From the Network): held while
+/// it runs, and let go however the request ends (a closed tab drops it).
+struct Busy(&'static std::sync::Mutex<Vec<i64>>, i64);
+
+impl Busy {
+    fn take(set: &'static std::sync::Mutex<Vec<i64>>, id: i64) -> Option<Self> {
+        let mut busy = set.lock().unwrap();
+        if busy.contains(&id) {
+            return None;
+        }
+        busy.push(id);
+        Some(Self(set, id))
+    }
+}
+
+impl Drop for Busy {
+    fn drop(&mut self) {
+        self.0.lock().unwrap().retain(|d| *d != self.1);
+    }
+}
+
 /// Check From the Network, for a computer that's offline here: something on
 /// its network pings its address, to tell asleep or off from on with its
-/// agent not connected. Through what a wake would go through, in the same
-/// order: the person's Wake Through for it, an online computer on its
-/// network whose agent can, or their Wake Router for its network (whose
-/// sign-in is typed each time, `ask` in the answer, as for a wake).
+/// agent not connected. For whoever may wake it, and the way a wake goes, in
+/// the same order: their Wake Through for it, the same machine saved as a
+/// host with one, one of their own computers on its network whose agent can
+/// (never someone else's, as a wake), or their Wake Router for its network
+/// (whose sign-in is typed each time, `ask` in the answer, as for a wake).
 pub async fn probe(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>, login: Option<Json<crate::gateway::WakeLogin>>) -> ApiResult<Json<Value>> {
-    listed(&app, &user, Some(id))?
-        .pop()
-        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That computer isn't there."))?;
-    let (name, machine): (String, String) =
-        app.db.lock().unwrap().query_row("SELECT name, machine FROM devices WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let (name, machine): (String, String) = {
+        let db = app.db.lock().unwrap();
+        manageable(&db, &user, id)?;
+        db.query_row("SELECT name, machine FROM devices WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))?
+    };
     if app.agents.lock().unwrap().contains_key(&id) {
         return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} is online.")));
     }
+    static PROBING: std::sync::Mutex<Vec<i64>> = std::sync::Mutex::new(Vec::new());
+    let Some(_busy) = Busy::take(&PROBING, id) else {
+        return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, format!("{name} is being checked already.")));
+    };
     let nets = networks(&machine);
     let Some(target) = wake_address(&nets).0 else {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, format!("{name} hasn't reported an address on its network. Connect to it once while it's on.")));
     };
     let login = login.map(|l| l.0).unwrap_or_default();
+    // Bound first: the database isn't held over the checks below.
     let via = wake_via_of(&app.db.lock().unwrap(), user.id, id)?;
-    if let Some(relay) = match via {
-        Some(via) => crate::gateway::relay_host(&app, user.id, &via)?,
-        None => None,
-    } {
+    if let Some(via) = via {
+        let Some(relay) = crate::gateway::relay_host(&app, user.id, &via)? else {
+            return Err(ApiError::new(
+                StatusCode::CONFLICT,
+                format!("The host {name} is woken through isn't there any more. Change Wake Through on its page."),
+            ));
+        };
         return probe_through_router(&app, relay, target, login).await;
     }
-    // An online computer on the network it's woken on, whose agent can.
+    let macs: Vec<String> = nets.iter().filter_map(|n| n.mac.clone()).collect();
+    let saved = saved_host_wake_via(&app.db.lock().unwrap(), user.id, &macs)?;
+    if let Some((_, via)) = saved
+        && let Some(relay) = crate::gateway::relay_host(&app, user.id, &via)?
+    {
+        return probe_through_router(&app, relay, target, login).await;
+    }
+    // One of their own computers on the network it's woken on, whose agent
+    // can, and not one only lent for a help session. The agents first, then
+    // the database, one at a time (as listed() takes them the other way).
     let wake_nets = wake_networks(&nets, Some(target));
+    let online: Vec<(i64, tokio::sync::mpsc::UnboundedSender<String>)> = app
+        .agents
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(aid, live)| **aid != id && live.probe)
+        .map(|(aid, live)| (*aid, live.tx.clone()))
+        .collect();
     let helper = {
-        let agents = app.agents.lock().unwrap();
         let db = app.db.lock().unwrap();
-        agents.iter().filter(|(aid, live)| **aid != id && live.probe).find_map(|(aid, live)| {
-            let (helper, m): (String, String) = db.query_row("SELECT name, machine FROM devices WHERE id = ?1", params![aid], |r| Ok((r.get(0)?, r.get(1)?))).ok()?;
-            networks(&m).iter().any(|a| shares_lan(a, &wake_nets)).then(|| (helper, live.tx.clone()))
+        online.into_iter().find_map(|(aid, tx)| {
+            let (helper, m, owner, temporary): (String, String, i64, bool) = db
+                .query_row("SELECT name, machine, owner_id, temporary FROM devices WHERE id = ?1", params![aid], |r| {
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+                })
+                .ok()?;
+            (owner == user.id && !temporary && networks(&m).iter().any(|a| shares_lan(a, &wake_nets))).then_some((aid, helper, tx))
         })
     };
-    if let Some((helper, tx)) = helper {
-        let answer = crate::agents::probe_through(&tx, target).await
+    if let Some((aid, helper, tx)) = helper {
+        let answer = crate::agents::probe_through(aid, &tx, target)
+            .await
             .ok_or_else(|| ApiError::new(StatusCode::GATEWAY_TIMEOUT, format!("{helper} didn't answer.")))?;
         if let Some(why) = answer["error"].as_str() {
             return Err(ApiError::new(StatusCode::BAD_GATEWAY, format!("{helper}: {why}")));
@@ -696,8 +747,28 @@ pub async fn probe(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>,
     }
     Err(ApiError::new(
         StatusCode::CONFLICT,
-        format!("Nothing on {name}'s network can check it: no computer there with an up-to-date agent is online, and no Wake Router of yours serves it."),
+        format!("Nothing on {name}'s network can check it: none of your computers there with an up-to-date agent is online, and no Wake Router of yours serves it."),
     ))
+}
+
+/// What a router or SSH host runs to ping [target] four times, a second
+/// for each: Linux's and BusyBox's ping, or BSD's and macOS's (whose -W is
+/// in milliseconds, so a whole wait instead). The app runs the same
+/// (ping_output.dart routerPingCommand).
+pub(crate) fn router_ping_command(target: std::net::Ipv4Addr) -> String {
+    format!("case \"$(uname -s 2>/dev/null)\" in Darwin|*BSD) ping -c 4 -t 5 {target};; *) ping -c 4 -W 1 {target};; esac")
+}
+
+/// The same for a Windows host (OpenSSH's cmd), when the first wasn't
+/// understood.
+pub(crate) fn windows_ping_command(target: std::net::Ipv4Addr) -> String {
+    format!("ping -n 4 -w 1000 {target}")
+}
+
+/// Whether ping ran and summed up (every ping, in every language, gives
+/// the share lost as a percentage), rather than the command failing.
+pub(crate) fn ping_ran(out: &str) -> bool {
+    out.contains('%')
 }
 
 /// Pings [target] from [relay] over SSH (a router has ping, BusyBox's
@@ -707,11 +778,15 @@ async fn probe_through_router(app: &Arc<App>, relay: crate::gateway::Relay, targ
         Ok(session) => session,
         Err(ask) => return Ok(Json(ask)),
     };
-    let ran = crate::wake_router::exec(&session, &format!("ping -c 4 -W 1 {target}"), std::time::Duration::from_secs(15)).await;
+    let limit = std::time::Duration::from_secs(15);
+    let mut ran = crate::wake_router::exec(&session, &router_ping_command(target), limit).await;
+    if ran.as_ref().is_ok_and(|(_, out, _)| !ping_ran(out)) {
+        ran = crate::wake_router::exec(&session, &windows_ping_command(target), limit).await;
+    }
     let _ = session.disconnect(russh::Disconnect::ByApplication, "", "en").await;
-    let (status, out, _) = ran.map_err(|why| ApiError::new(StatusCode::BAD_GATEWAY, format!("Couldn't check through {}: {why}.", relay.label)))?;
-    if status == Some(127) {
-        return Err(ApiError::new(StatusCode::BAD_GATEWAY, format!("{} has no ping command.", relay.label)));
+    let (_, out, _) = ran.map_err(|why| ApiError::new(StatusCode::BAD_GATEWAY, format!("Couldn't check through {}: {why}.", relay.label)))?;
+    if !ping_ran(&out) {
+        return Err(ApiError::new(StatusCode::BAD_GATEWAY, format!("{} couldn't run ping.", relay.label)));
     }
     let replies = periscope_core::ping::replies(&out, 4);
     Ok(Json(json!({ "via": relay.label, "through": "router", "router": relay.client, "address": target.to_string(), "replies": replies })))
@@ -719,21 +794,17 @@ async fn probe_through_router(app: &Arc<App>, relay: crate::gateway::Relay, targ
 
 /// Ping on a computer's page: ten pings through its connection to the
 /// server, each answer's time in milliseconds (null for one that didn't
-/// come). For anyone who can see it; one at a time per computer.
+/// come). For anyone who can see it (it touches nothing but its own
+/// connection); one at a time per computer.
 pub async fn ping(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
     listed(&app, &user, Some(id))?
         .pop()
         .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That computer isn't there."))?;
     static PINGING: std::sync::Mutex<Vec<i64>> = std::sync::Mutex::new(Vec::new());
-    {
-        let mut busy = PINGING.lock().unwrap();
-        if busy.contains(&id) {
-            return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "It's being pinged already."));
-        }
-        busy.push(id);
-    }
+    let Some(_busy) = Busy::take(&PINGING, id) else {
+        return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "It's being pinged already."));
+    };
     let replies = crate::agents::ping_now(&app, id, 10).await;
-    PINGING.lock().unwrap().retain(|d| *d != id);
     match replies {
         Some(replies) => Ok(Json(json!({ "replies": replies }))),
         None => Err(ApiError::new(StatusCode::CONFLICT, "It's offline.")),
@@ -1345,17 +1416,20 @@ pub(crate) fn pass_wake(
     on_lan: impl Fn(&[Net]) -> bool,
     on_target: impl Fn(&[Net]) -> bool,
 ) -> WakeReport {
+    // The agents first, then the database, one at a time: listed() takes
+    // them the other way round, and holding both at once could deadlock.
+    let agents: Vec<(i64, tokio::sync::mpsc::UnboundedSender<String>)> =
+        app.agents.lock().unwrap().iter().map(|(aid, live)| (*aid, live.tx.clone())).collect();
     let online: Vec<(String, Vec<Net>, tokio::sync::mpsc::UnboundedSender<String>)> = {
-        let agents = app.agents.lock().unwrap();
         let db = app.db.lock().unwrap();
         agents
-            .iter()
-            .filter_map(|(aid, live)| {
+            .into_iter()
+            .filter_map(|(aid, tx)| {
                 let (name, m, owner): (String, String, i64) = db.query_row("SELECT name, machine, owner_id FROM devices WHERE id = ?1", params![aid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).ok()?;
                 if only_owner.is_some_and(|o| o != owner) {
                     return None;
                 }
-                Some((name, networks(&m), live.tx.clone()))
+                Some((name, networks(&m), tx))
             })
             .collect()
     };
@@ -2685,5 +2759,30 @@ mod wake_network_tests {
     fn with_no_address_every_network_counts() {
         let nets = networks(r#"{"addresses":[{"network":"enp3s0","mac":"00:00:5e:00:53:11","kind":"wired"}]}"#);
         assert_eq!(wake_networks(&nets, None).len(), nets.len());
+    }
+}
+
+#[cfg(test)]
+mod check_tests {
+    use super::*;
+
+    #[test]
+    fn one_check_at_a_time_and_let_go_however_it_ends() {
+        static SET: std::sync::Mutex<Vec<i64>> = std::sync::Mutex::new(Vec::new());
+        let first = Busy::take(&SET, 7).expect("free");
+        assert!(Busy::take(&SET, 7).is_none(), "a second at once is refused");
+        assert!(Busy::take(&SET, 8).is_some(), "another computer isn't held up");
+        drop(first);
+        assert!(Busy::take(&SET, 7).is_some(), "free again once the first is dropped");
+    }
+
+    #[test]
+    fn a_routers_ping_command_and_whether_it_ran() {
+        let ip: std::net::Ipv4Addr = "192.0.2.7".parse().unwrap();
+        assert_eq!(router_ping_command(ip), "case \"$(uname -s 2>/dev/null)\" in Darwin|*BSD) ping -c 4 -t 5 192.0.2.7;; *) ping -c 4 -W 1 192.0.2.7;; esac");
+        assert_eq!(windows_ping_command(ip), "ping -n 4 -w 1000 192.0.2.7");
+        assert!(ping_ran("4 packets transmitted, 0 received, 100% packet loss"));
+        assert!(ping_ran("Pakete: Gesendet = 4, Empfangen = 0, Verloren = 4 (100% Verlust)"));
+        assert!(!ping_ran("'case' is not recognized as an internal or external command"));
     }
 }

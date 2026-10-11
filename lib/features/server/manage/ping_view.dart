@@ -349,13 +349,23 @@ class _ProbeDialogState extends State<_ProbeDialog> {
             .firstOrNull;
         if (router == null) throw ServerException(l.probeRouterNotHere(via));
         if (!mounted) return;
-        final out = await routerOutput(
+        var out = await routerOutput(
           context,
           router,
-          'ping -c 4 -W 1 ${widget.address}',
+          routerPingCommand(widget.address),
         );
+        if (out != null && !pingRan(out) && mounted) {
+          out = await routerOutput(
+            context,
+            router,
+            windowsPingCommand(widget.address),
+          );
+        }
         if (out == null) {
           throw ServerException(l.probeRouterUnreachable(router.label));
+        }
+        if (!pingRan(out)) {
+          throw ServerException(l.probeRouterNoPing(router.label));
         }
         _result = (router.label, widget.address, pingReplies(out, 4));
       } else {
