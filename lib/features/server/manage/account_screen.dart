@@ -3,6 +3,7 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../app/app_scope.dart';
@@ -11,6 +12,7 @@ import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/password_field.dart';
+import '../../../core/widgets/person_avatar.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../backup/backup_settings.dart';
 import '../../../l10n/l10n.dart';
@@ -55,6 +57,133 @@ class _AccountScreenState extends State<AccountScreen>
     final me = await _server.api('GET', '/me') as Map;
     final sso = await _server.api('GET', '/me/sso') as Map;
     return _Account(me.cast<String, Object?>(), sso.cast<String, Object?>());
+  }
+
+  /// Your photo: picked, cut to a square here, and kept by the server (the
+  /// web console's Account does the same).
+  bool _photoBusy = false;
+
+  Future<void> _pickPhoto() async {
+    final l = context.l10n;
+    final file = await openFile(
+      acceptedTypeGroups: const <XTypeGroup>[
+        XTypeGroup(
+          label: 'Images',
+          extensions: <String>['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic'],
+          mimeTypes: <String>['image/*'],
+          uniformTypeIdentifiers: <String>['public.image'],
+        ),
+      ],
+    );
+    if (file == null || !mounted) return;
+    setState(() => _photoBusy = true);
+    final png = await squarePhoto(await file.readAsBytes());
+    if (!mounted) return;
+    if (png == null) {
+      setState(() => _photoBusy = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l.accountPhotoUnreadable)));
+      return;
+    }
+    await attempt(
+      context,
+      () => _server.setMyPicture(png),
+      done: l.accountPhotoSaved,
+    );
+    if (mounted) setState(() => _photoBusy = false);
+  }
+
+  Future<void> _removePhoto() async {
+    final l = context.l10n;
+    setState(() => _photoBusy = true);
+    await attempt(
+      context,
+      _server.removeMyPicture,
+      done: l.accountPhotoRemoved,
+    );
+    if (mounted) setState(() => _photoBusy = false);
+  }
+
+  Widget _photo(AppLocalizations l, _Account a) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final picture = _server.accountPicture;
+    return Padding(
+      padding: const EdgeInsets.all(Tk.s4),
+      child: Row(
+        children: <Widget>[
+          Semantics(
+            button: true,
+            label: l.accountChangePhoto,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: _photoBusy ? null : () => unawaited(_pickPhoto()),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  PersonAvatar(
+                    name: a.me['name'] as String? ?? '',
+                    id: _server.accountId,
+                    picture: picture,
+                    radius: 36,
+                  ),
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: c.accentFill,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: c.surface, width: 2),
+                      ),
+                      child: Icon(
+                        PsIcons.cameraPlus,
+                        size: 16,
+                        color: c.onAccent,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: Tk.s4),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  l.accountPhotoBody,
+                  style: t.bodyMedium?.copyWith(color: c.textSecondary),
+                ),
+                const SizedBox(height: Tk.s2),
+                Wrap(
+                  spacing: Tk.s2,
+                  children: <Widget>[
+                    OutlinedButton(
+                      onPressed: _photoBusy
+                          ? null
+                          : () => unawaited(_pickPhoto()),
+                      child: Text(l.accountChangePhoto),
+                    ),
+                    if (picture != null)
+                      TextButton(
+                        style: TextButton.styleFrom(foregroundColor: c.danger),
+                        onPressed: _photoBusy
+                            ? null
+                            : () => unawaited(_removePhoto()),
+                        child: Text(l.accountRemovePhoto),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _rename() async {
@@ -278,6 +407,7 @@ class _AccountScreenState extends State<AccountScreen>
         .where((p) => !linkedIds.contains(p['id']))
         .toList();
     return <Widget>[
+      SettingsGroup(title: l.accountPhoto, children: <Widget>[_photo(l, a)]),
       SettingsGroup(
         children: <Widget>[
           SettingsLink(

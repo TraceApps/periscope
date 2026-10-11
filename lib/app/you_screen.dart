@@ -7,6 +7,7 @@ import '../core/widgets/settings_widgets.dart';
 import '../features/server/server_settings.dart';
 import '../l10n/l10n.dart';
 import 'app_scope.dart';
+import '../core/widgets/person_avatar.dart';
 
 /// You, the phone's fourth tab, as the web console's: your account (or
 /// signing in to a server) and this device's settings, and for an admin the
@@ -43,13 +44,11 @@ class YouScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(Tk.s1, 0, Tk.s1, Tk.s4),
               child: Row(
                 children: <Widget>[
-                  CircleAvatar(
+                  PersonAvatar(
+                    name: name,
+                    id: server?.accountId,
+                    picture: server?.accountPicture,
                     radius: 24,
-                    backgroundColor: c.surfaceHigh,
-                    child: Text(
-                      name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-                      style: t.titleLarge?.copyWith(color: c.accent),
-                    ),
                   ),
                   const SizedBox(width: Tk.s3),
                   Expanded(

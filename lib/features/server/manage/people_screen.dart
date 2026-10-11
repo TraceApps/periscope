@@ -14,6 +14,7 @@ import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
 import 'manage_common.dart';
 import 'person_screen.dart';
+import '../../../core/widgets/person_avatar.dart';
 
 class _People {
   const _People(this.people, this.invites);
@@ -127,13 +128,11 @@ class _PeopleScreenState extends State<PeopleScreen>
         padding: const EdgeInsets.symmetric(horizontal: Tk.s4, vertical: Tk.s3),
         child: Row(
           children: <Widget>[
-            CircleAvatar(
+            PersonAvatar(
+              name: name,
+              id: (p['id'] as num?)?.toInt(),
+              picture: (p['picture'] as num?)?.toInt(),
               radius: 19,
-              backgroundColor: c.surfaceHigh,
-              child: Text(
-                name.characters.first.toUpperCase(),
-                style: t.titleSmall?.copyWith(color: c.accent),
-              ),
             ),
             const SizedBox(width: Tk.s3),
             Expanded(

@@ -257,6 +257,8 @@ async fn main() -> Result<()> {
         .route("/invites/{token}", axum::routing::delete(people::cancel_invite))
         .route("/invite/{token}", get(people::link_info).post(people::accept))
         .route("/me/name", axum::routing::put(people::rename_me))
+        .route("/me/picture", axum::routing::put(pictures::me_put).delete(pictures::me_delete))
+        .route("/people/{id}/picture", get(pictures::person_get))
         .route("/me/password", axum::routing::put(people::change_password))
         .route("/me/two-step", post(two_step::start))
         .route("/me/two-step/confirm", post(two_step::confirm))

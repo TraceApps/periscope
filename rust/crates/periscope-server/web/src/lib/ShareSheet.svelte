@@ -4,6 +4,7 @@
      each may do. onSave({ everyone, people, rights }) saves; onClose(true)
      once it has. -->
 <script>
+  import Avatar from './Avatar.svelte';
   import { untrack } from 'svelte';
   import { api } from './api.js';
   import { t } from './i18n.js';
@@ -96,7 +97,7 @@
               <div class="person" class:on={chosen.includes(p.id)}>
                 <label class="person-pick">
                   <input type="checkbox" checked={chosen.includes(p.id)} onchange={(e) => pick(p.id, e.currentTarget.checked)}>
-                  <span class="avatar-sm" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
+                  <Avatar name={p.name} id={p.id} picture={p.picture} size={32} />
                   <span class="stack"><span>{p.name}</span><span class="sub">{p.username}</span></span>
                   {#if withRights && chosen.includes(p.id)}<span class="level">{summary(p.id)}</span>{/if}
                 </label>
@@ -137,8 +138,6 @@
   .person-pick:hover { background: var(--surface); }
   .person-pick input { width: 18px; height: 18px; accent-color: var(--accent-fill); }
   .everyone { border-bottom: 1px solid var(--border); border-radius: 0; margin-bottom: 4px; }
-  .avatar-sm { width: 32px; height: 32px; border-radius: 50%; background: var(--high); display: flex; align-items: center;
-    justify-content: center; font-weight: 600; font-size: 13px; color: var(--accent); flex-shrink: 0; }
   .stack { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .sub { font-size: 13px; color: var(--text-2); }
   .search { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; margin-bottom: 6px; border-radius: var(--r-md);

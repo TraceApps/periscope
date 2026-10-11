@@ -420,5 +420,12 @@
   "settingsHex",
   "settingsRgb",
   "settingsUseColor",
-  "probeSignInFirst"
+  "probeSignInFirst",
+  "accountPhoto",
+  "accountPhotoBody",
+  "accountChangePhoto",
+  "accountRemovePhoto",
+  "accountPhotoSaved",
+  "accountPhotoRemoved",
+  "accountPhotoUnreadable"
 ]

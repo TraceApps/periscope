@@ -168,6 +168,45 @@ pub async fn client_get(State(app): State<Arc<App>>, user: User, Path(client): P
     host_picture(&app, id)
 }
 
+/// Your own picture (a small square the page or the app made), beside your
+/// name everywhere it shows. Not under the Computer Pictures switch: that's
+/// about screens.
+pub async fn me_put(State(app): State<Arc<App>>, user: User, body: Bytes) -> ApiResult<Json<Value>> {
+    if !is_picture(&body) {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "That isn't a picture this server keeps."));
+    }
+    let at = now();
+    app.db.lock().unwrap().execute(
+        "INSERT INTO user_pictures (user_id, at, image) VALUES (?1, ?2, ?3)
+         ON CONFLICT (user_id) DO UPDATE SET at = excluded.at, image = excluded.image",
+        params![user.id, at, body.to_vec()],
+    )?;
+    Ok(Json(json!({ "picture": at })))
+}
+
+/// Back to your initial.
+pub async fn me_delete(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    app.db.lock().unwrap().execute("DELETE FROM user_pictures WHERE user_id = ?1", params![user.id])?;
+    Ok(Json(json!({ "picture": null })))
+}
+
+/// Someone's picture, for anyone signed in here (who sees their name in a
+/// share list, Activity and the like anyway).
+pub async fn person_get(State(app): State<Arc<App>>, _user: User, Path(id): Path<i64>) -> ApiResult<Response> {
+    let image: Option<Vec<u8>> =
+        app.db.lock().unwrap().query_row("SELECT image FROM user_pictures WHERE user_id = ?1", params![id], |r| r.get(0)).optional()?;
+    let Some(image) = image else {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "No picture."));
+    };
+    let kind = if image.starts_with(&PNG) { "image/png" } else { "image/jpeg" };
+    Ok(([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "private, max-age=300")], image).into_response())
+}
+
+/// When [user]'s picture was set, if they have one.
+pub fn person_picture(db: &Connection, user: i64) -> Option<i64> {
+    db.query_row("SELECT at FROM user_pictures WHERE user_id = ?1", params![user], |r| r.get(0)).optional().ok().flatten()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

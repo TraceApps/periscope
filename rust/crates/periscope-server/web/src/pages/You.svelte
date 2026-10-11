@@ -1,6 +1,7 @@
 <!-- You, the phone's fourth tab: your account and this browser's settings,
      and for admins the server's places, as the app's You tab has them. -->
 <script>
+  import Avatar from '../lib/Avatar.svelte';
   import Icon from '../lib/Icon.svelte';
   import { server } from '../lib/server.svelte.js';
 
@@ -8,7 +9,7 @@
 </script>
 
 <div class="head">
-  <div class="avatar" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</div>
+  <Avatar name={user.name} id={user.id} picture={user.picture} size={48} />
   <div>
     <h1>{user.name}</h1>
     <p class="muted">{user.role === 'admin' ? 'Admin' : 'Member'}{server.name ? ` on ${server.name}` : ''}</p>
@@ -36,8 +37,6 @@
 
 <style>
   .head { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
-  .avatar { width: 48px; height: 48px; border-radius: 50%; background: var(--high); display: grid; place-items: center;
-    font-weight: 700; font-size: 20px; color: var(--accent); flex: none; }
   h2 { font-size: 13px; font-weight: 600; color: var(--text-3); margin: 20px 4px 8px; }
   .list { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--surface); overflow: hidden; max-width: 560px; }

@@ -5704,6 +5704,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get probeAgain => 'Check Again';
 
   @override
+  String get accountPhoto => 'Photo';
+
+  @override
+  String get accountPhotoBody =>
+      'Shown beside your name to everyone here, in the app and the web console.';
+
+  @override
+  String get accountChangePhoto => 'Change Photo';
+
+  @override
+  String get accountRemovePhoto => 'Remove Photo';
+
+  @override
+  String get accountPhotoSaved => 'Photo saved.';
+
+  @override
+  String get accountPhotoRemoved => 'Photo removed.';
+
+  @override
+  String get accountPhotoUnreadable =>
+      'That file isn\'t a picture this can read.';
+
+  @override
   String get probeSignInFirst => 'Sign in to check it.';
 
   @override

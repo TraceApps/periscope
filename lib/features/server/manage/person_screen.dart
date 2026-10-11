@@ -14,6 +14,7 @@ import '../periscope_server.dart';
 import 'computer_screen.dart' show ComputerScreen, FactSheet;
 import 'events.dart';
 import 'manage_common.dart';
+import '../../../core/widgets/person_avatar.dart';
 
 class _Person {
   const _Person(this.person, this.admins, this.computers, this.activity);
@@ -271,13 +272,11 @@ class _PersonScreenState extends State<PersonScreen>
         padding: const EdgeInsets.only(bottom: Tk.s5),
         child: Row(
           children: <Widget>[
-            CircleAvatar(
+            PersonAvatar(
+              name: _name,
+              id: widget.id,
+              picture: (data!.person['picture'] as num?)?.toInt(),
               radius: 28,
-              backgroundColor: c.surfaceHigh,
-              child: Text(
-                _name.characters.first.toUpperCase(),
-                style: t.titleLarge?.copyWith(color: c.accent),
-              ),
             ),
             const SizedBox(width: Tk.s4),
             Expanded(

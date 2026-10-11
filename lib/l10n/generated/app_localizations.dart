@@ -9406,6 +9406,48 @@ abstract class AppLocalizations {
   /// **'Check Again'**
   String get probeAgain;
 
+  /// No description provided for @accountPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get accountPhoto;
+
+  /// No description provided for @accountPhotoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown beside your name to everyone here, in the app and the web console.'**
+  String get accountPhotoBody;
+
+  /// No description provided for @accountChangePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Photo'**
+  String get accountChangePhoto;
+
+  /// No description provided for @accountRemovePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Photo'**
+  String get accountRemovePhoto;
+
+  /// No description provided for @accountPhotoSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo saved.'**
+  String get accountPhotoSaved;
+
+  /// No description provided for @accountPhotoRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo removed.'**
+  String get accountPhotoRemoved;
+
+  /// No description provided for @accountPhotoUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'That file isn\'t a picture this can read.'**
+  String get accountPhotoUnreadable;
+
   /// No description provided for @probeSignInFirst.
   ///
   /// In en, this message translates to:

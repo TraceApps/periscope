@@ -37,6 +37,7 @@ import '../l10n/l10n.dart';
 import '../features/import/incoming_files.dart';
 import '../features/shortcuts/launcher_shortcuts.dart';
 import 'place_back.dart';
+import '../core/widgets/person_avatar.dart';
 
 /// The app's places, in order: the ones everyone has, the admin ones, and
 /// the ones under you (the avatar's menu, or the phone's You tab).
@@ -664,16 +665,18 @@ class _You extends StatelessWidget {
     final name = signedIn
         ? (server!.accountName ?? server.username ?? '')
         : l.navYou;
-    final avatar = CircleAvatar(
-      radius: 16,
-      backgroundColor: c.surfaceHigh,
-      child: signedIn
-          ? Text(
-              name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-              style: t.labelLarge?.copyWith(color: c.accent),
-            )
-          : Icon(PsIcons.userCircle, size: 18, color: c.textSecondary),
-    );
+    final avatar = signedIn
+        ? PersonAvatar(
+            name: name,
+            id: server!.accountId,
+            picture: server.accountPicture,
+            radius: 16,
+          )
+        : CircleAvatar(
+            radius: 16,
+            backgroundColor: c.surfaceHigh,
+            child: Icon(PsIcons.userCircle, size: 18, color: c.textSecondary),
+          );
     final chip = MenuAnchor(
       alignmentOffset: const Offset(0, -Tk.s2),
       menuChildren: <Widget>[

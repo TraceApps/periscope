@@ -61,7 +61,8 @@
 {:else if state === 'login'}
   <Login onDone={load} />
 {:else if state === 'in'}
-  <Shell {user} onSignedOut={() => { user = null; state = 'login'; }} onRenamed={(name) => (user = { ...user, name })} />
+  <Shell {user} onSignedOut={() => { user = null; state = 'login'; }} onRenamed={(name) => (user = { ...user, name })}
+    onChanged={(patch) => (user = { ...user, ...patch })} />
 {:else if state === 'down'}
   <div class="down">
     <p class="muted">The server isn't answering. Try again in a moment.</p>

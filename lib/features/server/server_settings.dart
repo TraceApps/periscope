@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app/app_scope.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_field.dart';
+import '../../core/widgets/person_avatar.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import 'help_someone.dart';
@@ -102,6 +103,13 @@ List<Widget> serverAccountGroups(BuildContext context, PeriscopeServer server) {
           ),
         SettingsRow(
           icon: PsIcons.user,
+          // Your photo where you have one, as beside your name everywhere.
+          leading: PersonAvatar(
+            name: server.accountName ?? server.username ?? '',
+            id: server.accountId,
+            picture: server.accountPicture,
+            radius: 16,
+          ),
           title: server.accountName ?? server.username ?? '',
           subtitle: l.serverAccountOn(server.username ?? '', server.title),
         ),

@@ -6,6 +6,7 @@
      as it was left. On a phone, four tabs: Computers, Sessions, Files and
      You (the rest). -->
 <script>
+  import Avatar from '../lib/Avatar.svelte';
   import { untrack } from 'svelte';
   import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
@@ -37,7 +38,7 @@
   import { syncPrefs } from '../lib/appearance.svelte.js';
   import Soon from './Soon.svelte';
 
-  let { user, onSignedOut, onRenamed } = $props();
+  let { user, onSignedOut, onRenamed, onChanged } = $props();
 
   // The look follows the app's: taken when this opens and when the tab comes
   // back into view (never polled in a hidden tab).
@@ -253,13 +254,13 @@
            admin places, as a page. -->
       <a class="you-tab" href="/you" class:current={underYou || current === you} aria-current={current === you ? 'page' : undefined}
         onclick={(e) => go(e, '/you')}>
-        <span class="avatar small" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</span><span class="label brief">{t('navYou')}</span>
+        <Avatar name={user.name} id={user.id} picture={user.picture} size={24} /><span class="label brief">{t('navYou')}</span>
       </a>
     </div>
     <div class="me" class:current={current === account || current === you}>
       <button class="mine" type="button" aria-haspopup="menu" aria-expanded={menuOpen} aria-label="You, {user.name}: Account, Settings, Sign Out"
         title={wide ? undefined : user.name} onclick={() => (menuOpen = !menuOpen)}>
-        <div class="avatar" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</div>
+        <Avatar name={user.name} id={user.id} picture={user.picture} size={36} />
         <div class="who">
           <span class="name">{user.name}</span>
           <span class="role">{user.role === 'admin' ? t('peopleRoleAdmin') : t('peopleRoleMember')}</span>
@@ -332,7 +333,7 @@
     {:else if current === settings}
       <BrowserSettings {user} />
     {:else if current === account}
-      <Account {user} {onRenamed} />
+      <Account {user} {onRenamed} {onChanged} />
     {:else if current === you}
       <You {user} admin={shown.filter((p) => p.admin)} onGo={(to) => go(null, to)} onShortcuts={() => (showingKeys = true)} onSignOut={signOut} />
     {:else}
@@ -382,7 +383,7 @@
     nav.slim .items a { gap: 0; }
     nav.slim .label { width: 0; }
     nav.slim .me { flex-direction: column; padding: 8px 0; gap: 8px; background: none; border-color: transparent; }
-    nav.slim .me.current .avatar { outline: 2px solid var(--accent); }
+    nav.slim .me.current :global(.avatar) { outline: 2px solid var(--accent); }
     nav.slim .who { display: none; }
     /* Slim, the sidebar is too narrow for the menu, and cuts off what's
        past its edge: it opens beside it instead, along its foot. */
@@ -405,8 +406,6 @@
     border-radius: var(--r-sm); }
   .mine:hover .name { color: var(--accent); }
   .me.current { border-color: var(--accent); }
-  .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--high); display: flex; align-items: center; justify-content: center;
-    font-weight: 600; font-size: 14px; color: var(--accent); flex-shrink: 0; }
   .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-grow: 1; }
   .name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .role { font-size: 12px; color: var(--text-2); }
@@ -427,7 +426,6 @@
   .menu :global(svg) { color: var(--text-2); }
   .menu hr { border: 0; border-top: 1px solid var(--border); margin: 6px 4px; }
   .you-tab { display: none !important; }
-  .avatar.small { width: 24px; height: 24px; font-size: 12px; }
   main { flex-grow: 1; min-width: 0; padding: 36px 44px; }
   .to-you { display: none; align-items: center; gap: 6px; color: var(--text-2); text-decoration: none; font-weight: 500;
     margin-bottom: 16px; }

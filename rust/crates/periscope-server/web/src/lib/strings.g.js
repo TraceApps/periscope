@@ -3,6 +3,13 @@
 // lists them). Change a word in the ARB, then run `python3 tool/strings.py`.
 
 export const STRINGS = {
+  "accountChangePhoto": "Change Photo",
+  "accountPhoto": "Photo",
+  "accountPhotoBody": "Shown beside your name to everyone here, in the app and the web console.",
+  "accountPhotoRemoved": "Photo removed.",
+  "accountPhotoSaved": "Photo saved.",
+  "accountPhotoUnreadable": "That file isn't a picture this can read.",
+  "accountRemovePhoto": "Remove Photo",
   "activityEmptyBody": "Sign-ins, connections and changes show up here as they happen.",
   "activityEmptyTitle": "Nothing Here Yet",
   "activityIntro": "Sign-ins, connections, computers and people, for the last 90 days.",

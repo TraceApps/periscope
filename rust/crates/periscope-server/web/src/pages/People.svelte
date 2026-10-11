@@ -1,6 +1,7 @@
 <!-- Who can sign in (admins): their roles, invites still waiting, and
      password resets. Nobody here ever sees or sets a password. -->
 <script>
+  import Avatar from '../lib/Avatar.svelte';
   import { api } from '../lib/api.js';
   import { t } from '../lib/i18n.js';
   import { ago, until } from '../lib/time.js';
@@ -118,7 +119,7 @@
     {#each people as p (p.id)}
       <a class="row" href="/people/{p.id}" onclick={(e) => { e.preventDefault(); onOpen(p.id); }}>
         <div class="person">
-          <span class="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
+          <Avatar name={p.name} id={p.id} picture={p.picture} size={38} />
           <div class="stack">
             <span class="name">{p.name}{#if p.you}<span class="tag-pill accent">{t('peopleYou')}</span>{/if}{#if p.two_step}<span class="tag-pill" title={t('peopleTwoStepLabel')}><Icon name="shield-check" size={12} />{t('peopleTwoStep')}</span>{/if}</span>
             <span class="sub">{p.username}</span>
@@ -197,8 +198,6 @@
   .row:last-child { border-bottom: 0; }
   .row.header { min-height: 44px; font-size: 12px; font-weight: 600; color: var(--text-3); }
   .person { display: flex; align-items: center; gap: 14px; min-width: 0; }
-  .avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--high); display: flex; align-items: center;
-    justify-content: center; font-weight: 600; color: var(--accent); flex-shrink: 0; }
   .stack { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .name { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; }
   .sub { font-size: 13px; color: var(--text-2); }

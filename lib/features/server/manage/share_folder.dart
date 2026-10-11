@@ -9,6 +9,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../../hosts/model/host.dart';
 import '../periscope_server.dart';
+import '../../../core/widgets/person_avatar.dart';
 
 /// Who a folder of this person's hosts is shared with on the server's web
 /// console: everyone, or chosen people. They open every host in it, now or
@@ -340,12 +341,11 @@ class _SharePeopleListState extends State<SharePeopleList> {
                       _summary(l, widget.chosen[(p['id'] as num).toInt()]!),
                       style: t.labelMedium?.copyWith(color: c.textSecondary),
                     )
-                  : avatar(
-                      Text(
-                        '${p['name']}'.isEmpty
-                            ? '?'
-                            : '${p['name']}'.characters.first.toUpperCase(),
-                      ),
+                  : PersonAvatar(
+                      name: '${p['name']}',
+                      id: (p['id'] as num?)?.toInt(),
+                      picture: (p['picture'] as num?)?.toInt(),
+                      radius: 16,
                     ),
               title: Text('${p['name']}'),
               subtitle: Text('${p['username']}'),

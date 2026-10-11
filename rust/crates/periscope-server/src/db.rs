@@ -271,6 +271,13 @@ const STEPS: &[&str] = &[
         at INTEGER NOT NULL,
         image BLOB NOT NULL
     );",
+    // 34: a person's own picture (pictures.rs), a small square, as the Trace
+    // apps keep one: beside their name everywhere it shows.
+    "CREATE TABLE user_pictures (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        at INTEGER NOT NULL,
+        image BLOB NOT NULL
+    );",
 ];
 
 /// How many steps there are: the newest layout this server knows.

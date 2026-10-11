@@ -31,3 +31,19 @@ export function sendPicture(url, bytes) {
   if (!bytes) return;
   fetch(url, { method: 'PUT', body: bytes, credentials: 'same-origin', keepalive: true }).catch(() => {});
 }
+
+/** [file] (an image someone picked) as a 256-pixel square JPEG's bytes,
+ *  cut from its middle, for their photo; the app makes the same. Its
+ *  metadata (where a phone took it) doesn't come along: only the pixels. */
+export async function squarePhoto(file) {
+  const bitmap = await createImageBitmap(file);
+  const side = Math.min(bitmap.width, bitmap.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const g = canvas.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 256, 256);
+  bitmap.close?.();
+  const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.88));
+  return new Uint8Array(await blob.arrayBuffer());
+}

@@ -205,6 +205,14 @@ window, with **Back to Computers** when it ends. It still needs the server:
 when the server can't be reached it says so, with **Try Again**. Browsers
 offer this only over HTTPS (or localhost).
 
+### Your photo
+
+**Account > Photo** (in the app and the web console): **Change Photo** picks an
+image, cut to a square on your device (only its pixels go, not where a phone
+took it), and the server keeps it; it shows beside your name at the foot of
+the sidebar, on People, a person's page and the Share list. **Remove Photo**
+puts your initial back.
+
 ### Two-step verification
 
 Anyone can turn it on for their own account in **Account > Two-Step

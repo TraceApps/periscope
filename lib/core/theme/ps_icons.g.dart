@@ -54,6 +54,7 @@ abstract final class PsIcons {
   static const IconData bug = IconData(0xe5f4, fontFamily: 'PhosphorRegular');
   static const IconData calendarDots = IconData(0xe7b4, fontFamily: 'PhosphorRegular');
   static const IconData camera = IconData(0xe10e, fontFamily: 'PhosphorRegular');
+  static const IconData cameraPlus = IconData(0xec58, fontFamily: 'PhosphorRegular');
   static const IconData cards = IconData(0xe0f8, fontFamily: 'PhosphorRegular');
   static const IconData caretDoubleDown = IconData(0xe126, fontFamily: 'PhosphorRegular');
   static const IconData caretDown = IconData(0xe136, fontFamily: 'PhosphorRegular');

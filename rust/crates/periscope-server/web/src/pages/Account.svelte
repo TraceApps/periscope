@@ -1,6 +1,9 @@
 <!-- Your own account: how the page looks, your name, your password, and the
      routers your machines wake through. -->
 <script>
+  import Avatar from '../lib/Avatar.svelte';
+  import { t } from '../lib/i18n.js';
+  import { squarePhoto } from '../lib/picture.js';
   import { api } from '../lib/api.js';
   import Icon from '../lib/Icon.svelte';
   import PasswordInput from '../lib/PasswordInput.svelte';
@@ -13,7 +16,48 @@
   import WakeRoutersCard from '../lib/WakeRoutersCard.svelte';
   import { toast } from '../lib/toast.svelte.js';
 
-  let { user, onRenamed } = $props();
+  let { user, onRenamed, onChanged } = $props();
+
+  // Your photo: picked, cut to a square here, and kept by the server (the
+  // app's Account does the same).
+  let photoInput = $state();
+  let photoBusy = $state(false);
+  async function pickPhoto(e) {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    if (!file) return;
+    photoBusy = true;
+    try {
+      let bytes;
+      try {
+        bytes = await squarePhoto(file);
+      } catch {
+        toast(t('accountPhotoUnreadable'), { error: true });
+        return;
+      }
+      const res = await fetch('/api/me/picture', { method: 'PUT', body: bytes, credentials: 'same-origin' });
+      const r = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(r.error || `The server answered ${res.status}.`);
+      onChanged?.({ picture: r.picture });
+      toast(t('accountPhotoSaved'));
+    } catch (err) {
+      toast(err.message, { error: true });
+    } finally {
+      photoBusy = false;
+    }
+  }
+  async function removePhoto() {
+    photoBusy = true;
+    try {
+      await api('DELETE', '/me/picture');
+      onChanged?.({ picture: null });
+      toast(t('accountPhotoRemoved'));
+    } catch (err) {
+      toast(err.message, { error: true });
+    } finally {
+      photoBusy = false;
+    }
+  }
 
   // svelte-ignore state_referenced_locally
   let name = $state(user.name);
@@ -146,6 +190,24 @@
 </div>
 
 <div class="cards">
+  <section class="card" aria-labelledby="photo">
+    <h2 id="photo">{t('accountPhoto')}</h2>
+    <div class="photo">
+      <button type="button" class="photo-pick" disabled={photoBusy} aria-label={t('accountChangePhoto')} onclick={() => photoInput.click()}>
+        <Avatar name={user.name} id={user.id} picture={user.picture} size={72} />
+        <span class="badge"><Icon name="camera-plus" size={16} /></span>
+      </button>
+      <div class="photo-what">
+        <p class="muted">{t('accountPhotoBody')}</p>
+        <div class="photo-do">
+          <button type="button" class="button small" disabled={photoBusy} onclick={() => photoInput.click()}>{t('accountChangePhoto')}</button>
+          {#if user.picture}<button type="button" class="button small text remove" disabled={photoBusy} onclick={removePhoto}>{t('accountRemovePhoto')}</button>{/if}
+        </div>
+      </div>
+      <input type="file" accept="image/*" hidden bind:this={photoInput} onchange={pickPhoto}>
+    </div>
+  </section>
+
   <form class="card" onsubmit={saveName}>
     <h2>Name</h2>
     <p class="muted">How you show up to others here, and at a computer you connect to.</p>
@@ -287,4 +349,13 @@
     border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface);
     font: 15px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.5px; }
   a.button { align-self: center; text-decoration: none; }
+  .photo { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .photo-pick { position: relative; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+  .photo-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .badge { position: absolute; right: -2px; bottom: -2px; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+    border-radius: 50%; background: var(--accent-fill); color: var(--on-accent); border: 2px solid var(--surface); }
+  .photo-what { display: flex; flex-direction: column; gap: 10px; flex: 1 1 220px; min-width: 0; }
+  .photo-do { display: flex; gap: 8px; flex-wrap: wrap; }
+  /* Red, as the app's: it takes something away. */
+  .photo-do .remove, .photo-do .remove:hover { color: var(--danger); }
 </style>

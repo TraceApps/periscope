@@ -3,6 +3,7 @@
      they did lately, and what an admin can do for them as labeled buttons,
      with Remove apart at the end. -->
 <script>
+  import Avatar from '../lib/Avatar.svelte';
   import { api } from '../lib/api.js';
   import { t } from '../lib/i18n.js';
   import { ago, until } from '../lib/time.js';
@@ -100,7 +101,7 @@
   <Spinner />
 {:else}
   <header class="hero">
-    <span class="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
+    <Avatar name={p.name} id={p.id} picture={p.picture} size={56} />
     <div class="who">
       <h1>{p.name}{#if p.you}<span class="you">({t('peopleYou')})</span>{/if}</h1>
       <span class="muted">{p.username}</span>
@@ -211,7 +212,6 @@
 <style>
   .back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 16px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
   .hero { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; max-width: 720px; }
-  .avatar { width: 56px; height: 56px; border-radius: 50%; background: var(--high); display: grid; place-items: center; font-size: 22px; font-weight: 600; color: var(--accent); flex: none; }
   .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
   h1 { margin: 0; font-size: 24px; overflow-wrap: anywhere; }
   .you { margin-left: 8px; font-size: 16px; font-weight: 500; color: var(--text-2); }

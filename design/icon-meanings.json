@@ -833,6 +833,10 @@
    "glyph": "speedometer"
   },
   {
+   "meaning": "Change your photo",
+   "glyph": "camera-plus"
+  },
+  {
    "meaning": "Appearance",
    "glyph": "palette"
   },

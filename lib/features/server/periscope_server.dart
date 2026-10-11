@@ -407,6 +407,53 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
 
   String? get role => _role;
 
+  /// Who this device is signed in as, by id, and when their photo was set
+  /// (from /api/me); null before it's known, or without a photo.
+  int? get accountId => _accountId;
+  int? get accountPicture => _accountPicture;
+  int? _accountId;
+  int? _accountPicture;
+
+  void _readMe(Map<Object?, Object?> m) {
+    _accountId = (m['id'] as num?)?.toInt();
+    _accountPicture = (m['picture'] as num?)?.toInt();
+  }
+
+  /// Someone's photo on the server ([at]: when it was set, so a new one
+  /// isn't the old one from a cache), and how to ask for it.
+  Uri? personPictureUri(int id, int at) {
+    final base = url;
+    return base == null
+        ? null
+        : Uri.parse('$base/api/people/$id/picture?t=$at');
+  }
+
+  Map<String, String> get pictureHeaders => _auth;
+
+  /// Your own photo (a small square, made by [squarePhoto]): kept by the
+  /// server, beside your name everywhere.
+  Future<void> setMyPicture(Uint8List png) async {
+    final base = url;
+    if (base == null) throw ServerException(tr.serverSignedOut);
+    final r = await _send(
+      () => _client.put(
+        Uri.parse('$base/api/me/picture'),
+        headers: <String, String>{..._auth, 'Content-Type': 'image/png'},
+        body: png,
+      ),
+    );
+    if (r.statusCode != 200) throw ServerException(_why(r));
+    _accountPicture = ((jsonDecode(r.body) as Map)['picture'] as num?)?.toInt();
+    notifyListeners();
+  }
+
+  /// Back to your initial.
+  Future<void> removeMyPicture() async {
+    await api('DELETE', '/me/picture');
+    _accountPicture = null;
+    notifyListeners();
+  }
+
   /// Who this device is signed in as: their name, and username.
   String? get accountName => settings.serverAccountName;
   String? get username => settings.serverUsername;
@@ -565,6 +612,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
         name: m['name'] as String?,
       );
       _role = m['role'] as String?;
+      _readMe(m);
     }
     _devices = const <ServerDevice>[];
     _loaded = false;
@@ -850,7 +898,9 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       final role = r.statusCode == 200 && body is Map
           ? body['role'] as String?
           : null;
-      if (role != _role) {
+      final picture = _accountPicture;
+      if (r.statusCode == 200 && body is Map) _readMe(body);
+      if (role != _role || picture != _accountPicture) {
         _role = role;
         notifyListeners();
       }

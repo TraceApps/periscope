@@ -69,6 +69,8 @@ struct Person {
     you: bool,
     /// Two-step verification is on for them.
     two_step: bool,
+    /// When their picture was set, if they have one.
+    picture: Option<i64>,
 }
 
 /// Everyone, and the invites still waiting (admins).
@@ -79,7 +81,8 @@ pub async fn list(State(app): State<Arc<App>>, user: User, headers: HeaderMap) -
     let people = db
         .prepare(
             "SELECT u.id, u.name, u.username, u.role, u.created, u.last_active,
-                (SELECT COUNT(*) FROM devices d WHERE d.owner_id = u.id), u.totp_secret IS NOT NULL
+                (SELECT COUNT(*) FROM devices d WHERE d.owner_id = u.id), u.totp_secret IS NOT NULL,
+                (SELECT p.at FROM user_pictures p WHERE p.user_id = u.id)
              FROM users u ORDER BY u.name COLLATE NOCASE",
         )?
         .query_map([], |r| {
@@ -94,6 +97,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User, headers: HeaderMap) -
                 computers: r.get(6)?,
                 you: id == user.id,
                 two_step: r.get(7)?,
+                picture: r.get(8)?,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -120,9 +124,12 @@ pub async fn list(State(app): State<Arc<App>>, user: User, headers: HeaderMap) -
 pub async fn directory(State(app): State<Arc<App>>, _user: User) -> ApiResult<Json<Value>> {
     let db = app.db.lock().unwrap();
     let people = db
-        .prepare("SELECT id, name, username FROM users ORDER BY name COLLATE NOCASE")?
+        .prepare(
+            "SELECT u.id, u.name, u.username, (SELECT p.at FROM user_pictures p WHERE p.user_id = u.id)
+             FROM users u ORDER BY u.name COLLATE NOCASE",
+        )?
         .query_map([], |r| {
-            Ok(json!({ "id": r.get::<_, i64>(0)?, "name": r.get::<_, String>(1)?, "username": r.get::<_, String>(2)? }))
+            Ok(json!({ "id": r.get::<_, i64>(0)?, "name": r.get::<_, String>(1)?, "username": r.get::<_, String>(2)?, "picture": r.get::<_, Option<i64>>(3)? }))
         })?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Json(json!({ "people": people })))
