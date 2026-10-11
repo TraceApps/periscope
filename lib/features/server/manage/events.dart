@@ -222,6 +222,8 @@ EventLine describeEvent(
       );
     case 'agent_update':
       return EventLine(PsIcons.arrowCircleUp, l.evAgentUpdate(who, pc));
+    case 'restart_asked':
+      return EventLine(PsIcons.repeat, l.evRestartAsked(who, pc));
     case 'upgrade_asked':
       return EventLine(PsIcons.shieldStar, l.evUpgradeAsked(who, pc));
     case 'upgrade_done':

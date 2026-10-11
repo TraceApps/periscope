@@ -1063,6 +1063,33 @@ pub async fn display_support(
 /// administrator's approval at the computer. An admin's call, as
 /// installing controller support is. Done when the computer comes back as
 /// the service (agents.rs).
+/// Restart and Reconnect: asks the computer's agent to restart the machine.
+/// The owner or an admin may; only an agent that runs as the service can do
+/// it, and the computer must be online. The session comes back on its own.
+pub async fn restart(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    let (name, agent): (String, String) = {
+        let db = app.db.lock().unwrap();
+        manageable(&db, &user, id)?;
+        db.query_row("SELECT name, agent FROM devices WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))?
+    };
+    let agent: Value = serde_json::from_str(&agent).unwrap_or(Value::Null);
+    if agent["runs_as"] != "service" {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            format!("{name} can only be restarted from here when its agent runs as the service."),
+        ));
+    }
+    {
+        let agents = app.agents.lock().unwrap();
+        let Some(live) = agents.get(&id) else {
+            return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} is offline.")));
+        };
+        let _ = live.tx.send(json!({ "type": "restart", "by": user.name }).to_string());
+    }
+    activity::record(&app.db.lock().unwrap(), Actor::User(&user), "restart_asked", Some((id, &name)), json!({}), &ip);
+    Ok(Json(json!({ "ok": true })))
+}
+
 pub async fn upgrade(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
     let (name, about, agent): (String, String, String) = {
         let db = app.db.lock().unwrap();

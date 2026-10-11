@@ -12,6 +12,7 @@ mod adapt;
 mod capture;
 mod carry;
 mod chat;
+mod power;
 mod decode;
 mod diagnostics;
 mod encode;

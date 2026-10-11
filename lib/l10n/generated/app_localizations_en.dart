@@ -5897,6 +5897,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String evRestartAsked(String who, String pc) {
+    return '$who asked $pc to restart';
+  }
+
+  @override
   String evUpgradeDone(String pc) {
     return '$pc upgraded to full access: its agent runs as the service now';
   }

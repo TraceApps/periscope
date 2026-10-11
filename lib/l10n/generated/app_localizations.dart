@@ -9688,6 +9688,12 @@ abstract class AppLocalizations {
   /// **'{who} asked {pc} to upgrade to full access'**
   String evUpgradeAsked(String who, String pc);
 
+  /// No description provided for @evRestartAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} asked {pc} to restart'**
+  String evRestartAsked(String who, String pc);
+
   /// No description provided for @evUpgradeDone.
   ///
   /// In en, this message translates to:

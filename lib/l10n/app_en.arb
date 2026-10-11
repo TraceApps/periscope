@@ -2538,6 +2538,8 @@
   "deviceUpgradeLinux": "To upgrade, run this in a terminal at the computer",
   "evUpgradeAsked": "{who} asked {pc} to upgrade to full access",
   "@evUpgradeAsked": {"placeholders": {"who": {"type": "String"}, "pc": {"type": "String"}}},
+  "evRestartAsked": "{who} asked {pc} to restart",
+  "@evRestartAsked": {"placeholders": {"who": {"type": "String"}, "pc": {"type": "String"}}},
   "evUpgradeDone": "{pc} upgraded to full access: its agent runs as the service now",
   "@evUpgradeDone": {"placeholders": {"pc": {"type": "String"}}},
   "evUpgradeFailed": "Upgrading {pc} to full access failed: {why}",

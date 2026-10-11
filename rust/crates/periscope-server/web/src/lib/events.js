@@ -79,6 +79,8 @@ export function describe(e) {
       return { icon: 'arrow-circle-up', text: `${who} told ${pc} to update its agent` };
     case 'agent_updated':
       return { icon: 'arrow-circle-up', text: `${pc} updated its agent${d.build ? ` (build ${d.build})` : ''}` };
+    case 'restart_asked':
+      return { icon: 'repeat', text: `${who} asked ${pc} to restart` };
     case 'upgrade_asked':
       return { icon: 'shield-star', text: `${who} asked ${pc} to upgrade to full access` };
     case 'upgrade_done':

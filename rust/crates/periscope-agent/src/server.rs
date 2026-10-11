@@ -439,6 +439,22 @@ fn handle(
             DISCONNECT.store(true, std::sync::atomic::Ordering::SeqCst);
             None
         }
+        // Restart and Reconnect: the server (an admin, or the owner from the
+        // computer's page) asks this computer to restart. Only an agent that
+        // runs as the service restarts the whole computer; the session comes
+        // back on its own once the agent is up again.
+        "restart" if !help => {
+            let by = m["by"].as_str().unwrap_or("The server");
+            if runs_as(help) == "service" {
+                logln!("{by} asks this computer to restart");
+                if let Err(e) = crate::power::restart() {
+                    logln!("couldn't restart this computer: {e}");
+                }
+            } else {
+                logln!("{by} asked this computer to restart, but this agent isn't the service and can't");
+            }
+            None
+        }
         // Install or update controller support (the driver game controllers
         // need on Windows), asked for on the computer's page on the server.
         // Upgrade to Full Access (the service for the whole computer),
