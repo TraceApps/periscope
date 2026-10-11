@@ -1,0 +1,151 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:periscope/app/app_scope.dart';
+import 'package:periscope/core/settings/settings_store.dart';
+import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/features/hosts/data/host_store.dart';
+import 'package:periscope/features/hosts/data/reachability_probe.dart';
+import 'package:periscope/features/hosts/model/host.dart';
+import 'package:periscope/features/hosts/ui/host_card.dart';
+import 'package:periscope/features/keys/key_store.dart';
+import 'package:periscope/features/previews/preview_store.dart';
+import 'package:periscope/features/server/periscope_server.dart';
+import 'package:periscope/features/sessions/session_manager.dart';
+import 'package:periscope/features/tunnels/tunnel_manager.dart';
+import 'package:periscope/features/vault/vault.dart';
+import 'package:periscope/features/wake/wake_service.dart';
+import 'package:periscope/l10n/l10n.dart';
+
+/// A 1x1 PNG, standing in for a desktop's last picture.
+final Uint8List _picture = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+);
+
+void main() {
+  late Directory dir;
+  setUp(() => dir = Directory.systemTemp.createTempSync('periscope-lens'));
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  Host host({String? mac}) => Host(
+    id: 'h1',
+    label: 'Office Workstation',
+    address: '192.0.2.15',
+    protocol: Protocol.rdp,
+    port: 3389,
+    macAddress: mac,
+  );
+
+  Future<void> pump(WidgetTester tester, Widget child) async {
+    final settings = SettingsStore(directoryOverride: dir);
+    await tester.runAsync(settings.load);
+    final vault = Vault();
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      AppScope(
+        hosts: HostStore(directoryOverride: dir),
+        settings: settings,
+        vault: vault,
+        probe: const ReachabilityProbe(),
+        wake: const WakeService(),
+        keys: KeyStore(vault: vault, directoryOverride: dir),
+        tunnels: TunnelManager(),
+        sessions: SessionManager(),
+        previews: PreviewStore(directoryOverride: dir),
+        server: PeriscopeServer(settings: settings, vault: vault),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: buildTheme(Brightness.dark),
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 320,
+                height: HostCard.gridExtent(320),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  HostCard card(Host h, Reachability status) => HostCard(
+    host: h,
+    status: status,
+    preview: _picture,
+    onConnect: () {},
+    onAction: (_) {},
+  );
+
+  testWidgets('online: the picture as it is, status and address under it', (
+    tester,
+  ) async {
+    await pump(tester, card(host(), Reachability.reachable));
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.byType(ColorFiltered), findsNothing);
+    expect(find.text('Online'), findsOneWidget);
+    expect(find.text('192.0.2.15'), findsOneWidget);
+    // No status pill over the picture, no words fighting it.
+    expect(find.byType(StatusPill), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('asleep: the picture dimmed, and Wake where the address was', (
+    tester,
+  ) async {
+    final acted = <HostAction>[];
+    await pump(
+      tester,
+      HostCard(
+        host: host(mac: '02:00:00:00:00:01'),
+        status: Reachability.sleeping,
+        preview: _picture,
+        onConnect: () {},
+        onAction: acted.add,
+      ),
+    );
+    expect(find.byType(ColorFiltered), findsOneWidget);
+    expect(find.text('Asleep'), findsOneWidget);
+    expect(find.text('192.0.2.15'), findsNothing);
+    await tester.tap(find.text('Wake'));
+    expect(acted, <HostAction>[HostAction.wake]);
+  });
+
+  testWidgets('asleep with no way to wake it: the address stays', (
+    tester,
+  ) async {
+    await pump(tester, card(host(), Reachability.sleeping));
+    expect(find.text('Wake'), findsNothing);
+    expect(find.text('192.0.2.15'), findsOneWidget);
+  });
+
+  testWidgets('off: no picture, its mark on a quiet surface', (tester) async {
+    await pump(tester, card(host(), Reachability.unreachable));
+    expect(find.byType(Image), findsNothing);
+    expect(find.text('Offline'), findsOneWidget);
+  });
+
+  testWidgets('previews off: the mark, never the picture', (tester) async {
+    await pump(
+      tester,
+      HostCard(
+        host: host(),
+        status: Reachability.reachable,
+        preview: _picture,
+        showPreview: false,
+        onConnect: () {},
+        onAction: (_) {},
+      ),
+    );
+    expect(find.byType(Image), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+}

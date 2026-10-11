@@ -122,8 +122,12 @@ counts them all: "11 computers, 5 online, 2 asleep".
   host, for a long list) or **Automatic** (a grid when there's room).
   It also turns previews and groups on or off; **Show Groups** off gives
   one list, sorted as chosen. Settings > Appearance has the same options.
-- **Previews** show each desktop as you last saw it, with a dot for whether
-  the machine is online, asleep or unreachable.
+- **Previews** show each desktop as you last saw it, and the picture shows
+  the machine's state too: as it is when it's online, dimmed and tinted
+  blue when it's asleep, and only its system's logo when it's off or there's
+  no picture yet (or previews are off). Under it, the status in words, and
+  the address; asleep, **Wake** takes the address's place. The web
+  console's cards look the same.
 - **What it runs**: once Periscope knows a machine's operating system, its
   logo sits in the bottom-right corner of the preview and its name is on the
   card, and **Edit Host > System** shows the details (name, version, kernel

@@ -27,7 +27,7 @@
   const dot = $derived(item.waking ? 'asleep' : item.viewer ? 'in-use' : item.status);
   const word = $derived(
     item.waking ? t('statusWaking')
-      : item.viewer ? `${t('statusInUse')} by ${item.viewer}`
+      : item.viewer ? t('computerInUse', { who: item.viewer })
       : { online: t('statusOnline'), asleep: t('statusAsleep'), offline: t('statusOffline'), unknown: t('statusChecking') }[item.status] ?? t('statusChecking'),
   );
   // What the card does when it's tapped, in words, for the hint and readers.
@@ -90,7 +90,12 @@
     </button>
     {@render pick()}
     <div class="nm">{@render name()}<span class="end"><MenuButton label="More for {item.name}" items={menu} /></span></div>
-    <div class="line">{@render status()}{#if meta}<span class="meta">{meta}</span>{/if}</div>
+    <div class="line">{@render status()}
+      <!-- Asleep: Wake, the thing to do, where the address would be. -->
+      {#if asleep && onWake && !item.waking}
+        <button class="wake" type="button" aria-label="{t('commonWake')} {item.name}" onclick={onWake}><Icon name="bolt" size={14} />{t('commonWake')}</button>
+      {:else if meta}<span class="meta">{meta}</span>{/if}
+    </div>
     {#if item.owner}<span class="owner">{item.owner}</span>{/if}
     {@render tags()}
     {#if extra}{@render extra(item)}{/if}
@@ -145,7 +150,7 @@
   /* Asleep: the last picture dimmed and moon-tinted; off: its system's mark. */
   .lens.asleep img, .thumb.asleep img { filter: grayscale(0.85) brightness(0.5); }
   .lens.asleep::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--asleep) 18%, transparent), transparent); }
-  .lens.off .mark, .thumb.off :global(*) { opacity: 0.6; }
+  .lens.off .mark, .lens.asleep .mark, .thumb.off :global(*), .thumb.asleep :global(*) { opacity: 0.6; }
   .mark { display: inline-flex; }
   /* No picture yet (or off): the system's mark on a quiet surface, never an
      empty black screen; black is only ever around a real picture. */
@@ -177,6 +182,9 @@
   .st.sleep { color: var(--asleep); }
   .meta { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3);
     font-variant-numeric: tabular-nums; }
+  .wake { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; border: 0; border-radius: var(--r-sm);
+    background: none; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .wake:hover { text-decoration: underline; }
   .owner { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
   .tags { display: flex; flex-wrap: wrap; gap: 4px; }
   .tag { padding: 1px 7px; border: 0; border-radius: var(--r-sm); background: var(--high); color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; }
@@ -200,7 +208,7 @@
   .nm .kind-word { margin-left: auto; }
   .acts { display: flex; align-items: center; gap: 2px; flex: none; }
   .icon { display: inline-flex; align-items: center; justify-content: center; padding: 8px; border: 0; border-radius: var(--r-sm);
-    background: transparent; color: var(--asleep); cursor: pointer; }
+    background: transparent; color: var(--accent); cursor: pointer; }
   .icon:hover { background: var(--high); }
 
   /* Compact: one line, the columns the old table had. */

@@ -1361,6 +1361,11 @@ class _HostsScreenState extends State<HostsScreen> {
                   ((inner + Tk.s4) / (260 + Tk.s4)).floor(),
                 );
                 final cardWidth = (inner - (columns - 1) * Tk.s4) / columns;
+                // A note line on every card where any host has one, so the
+                // rows stay even.
+                final anyNote = hosts.any(
+                  (h) => (h.notes ?? '').trim().isNotEmpty,
+                );
                 // List rows side by side on a wide window, each at least
                 // 520 wide so a row stays one glance; Compact is a table
                 // and keeps its one column.
@@ -1607,20 +1612,12 @@ class _HostsScreenState extends State<HostsScreen> {
                                             count: section.hosts.length,
                                             widths: split,
                                             // Tall enough for the wider
-                                            // side's 16:9 preview.
+                                            // side's lens.
                                             height: grid
-                                                ? (showPreviews
-                                                          ? split.$2 * 9 / 16 +
-                                                                100
-                                                          : 116) +
-                                                      (hosts.any(
-                                                            (h) =>
-                                                                (h.notes ?? '')
-                                                                    .trim()
-                                                                    .isNotEmpty,
-                                                          )
-                                                          ? 18
-                                                          : 0)
+                                                ? HostCard.gridExtent(
+                                                    split.$2,
+                                                    note: anyNote,
+                                                  )
                                                 : null,
                                             gap: grid
                                                 ? Tk.s4
@@ -1634,24 +1631,19 @@ class _HostsScreenState extends State<HostsScreen> {
                                                   crossAxisCount: columns,
                                                   mainAxisSpacing: Tk.s4,
                                                   crossAxisSpacing: Tk.s4,
-                                                  // The preview is 16:9 of
+                                                  // The lens is 16:10 of
                                                   // whatever width a column
-                                                  // gets; the details below are
-                                                  // fixed. A note line where any
-                                                  // host has one.
+                                                  // gets (previews or not:
+                                                  // off, it shows the
+                                                  // system's mark); the words
+                                                  // below are fixed. A note
+                                                  // line where any host has
+                                                  // one.
                                                   mainAxisExtent:
-                                                      (showPreviews
-                                                          ? cardWidth * 9 / 16 +
-                                                                100
-                                                          : 116) +
-                                                      (hosts.any(
-                                                            (h) =>
-                                                                (h.notes ?? '')
-                                                                    .trim()
-                                                                    .isNotEmpty,
-                                                          )
-                                                          ? 18
-                                                          : 0),
+                                                      HostCard.gridExtent(
+                                                        cardWidth,
+                                                        note: anyNote,
+                                                      ),
                                                 ),
                                             delegate:
                                                 SliverChildBuilderDelegate(
@@ -1666,10 +1658,15 @@ class _HostsScreenState extends State<HostsScreen> {
                                                 (section.hosts.length /
                                                         listColumns)
                                                     .ceil(),
-                                            separatorBuilder: (_, _) =>
-                                                SizedBox(
-                                                  height: dense ? Tk.s1 : Tk.s3,
-                                                ),
+                                            // Rows as the web console's
+                                            // list: a hairline between, no
+                                            // box around each.
+                                            separatorBuilder: (_, _) => Divider(
+                                              height: 1,
+                                              thickness: 1,
+                                              color: PsColors.of(context)
+                                                  .border,
+                                            ),
                                             itemBuilder: (context, r) {
                                               Widget at(int j) =>
                                                   card(section.hosts[j]);

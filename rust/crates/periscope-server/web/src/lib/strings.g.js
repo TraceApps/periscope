@@ -65,6 +65,7 @@ export const STRINGS = {
   "commonWake": "Wake",
   "computerEndHelpAsk": "End the Help Session with {name}?",
   "computerEndHelpAskBody": "You're disconnected, and Periscope closes on their computer. They'd need a new help link to get help again.",
+  "computerInUse": "In Use by {who}",
   "computerStatusSeen": "{status}, last seen {when}",
   "computersAdd": "Add Computer",
   "computersClearSelection": "Clear Selection",

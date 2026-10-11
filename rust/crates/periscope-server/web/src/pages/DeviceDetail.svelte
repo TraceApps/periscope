@@ -361,7 +361,7 @@
       {/if}
       <div class="status">
         {#if d.online && d.viewer}
-          <StatusDot status="in-use" announce={false} /><span class="online">{t('statusInUse')} by {d.viewer}</span>
+          <StatusDot status="in-use" announce={false} /><span class="online">{t('computerInUse', { who: d.viewer })}</span>
         {:else if d.online}
           <StatusDot status="online" announce={false} /><span class="online">{t('statusOnline')}</span>
         {:else if waking}

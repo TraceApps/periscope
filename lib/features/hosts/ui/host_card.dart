@@ -257,6 +257,15 @@ class HostCard extends StatefulWidget {
   final VoidCallback onConnect;
   final ValueChanged<HostAction> onAction;
 
+  /// How tall a grid card's words are under its 16:10 lens: the name, the
+  /// status line and the meta line (and [gridNote] more with a note).
+  static const double gridDetails = 92;
+  static const double gridNote = 18;
+
+  /// A grid card's height in a column [width] wide.
+  static double gridExtent(double width, {bool note = false}) =>
+      width * 10 / 16 + gridDetails + (note ? gridNote : 0);
+
   @override
   State<HostCard> createState() => _HostCardState();
 }
@@ -292,43 +301,80 @@ class _HostCardState extends State<HostCard> {
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final motion = !MediaQuery.disableAnimationsOf(context);
-    final border = _hovered ? c.borderStrong : c.border;
 
     final body = widget.dense
         ? _line(context)
         : widget.compact
         ? _row(context)
         : _card(context);
-    // A line doesn't lift on hover: in a long list that would be restless.
-    final lift = _hovered && motion && !widget.dense;
+    // Nothing lifts on hover: a grid card's lens lights instead, and a row
+    // takes a wash (in a long list, movement would be restless).
+    final grid = !widget.dense && !widget.compact;
+    if (grid) {
+      return MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(Tk.radius),
+            // The lens's border and hint say it's under the pointer; a
+            // wash over the words as well would be noise.
+            hoverColor: Colors.transparent,
+            onTap: _connect,
+            onLongPress: widget.selecting
+                ? widget.onConnect
+                : () async {
+                    final a = await showHostActions(
+                      context,
+                      host: host,
+                      status: widget.status,
+                      connected: widget.connected,
+                    );
+                    if (a != null) _act(a);
+                  },
+            onSecondaryTapUp: (d) => _menuAt(context, d.globalPosition),
+            child: widget.selected
+                ? Stack(
+                    children: <Widget>[
+                      body,
+                      Positioned(
+                        top: Tk.s2,
+                        left: Tk.s2,
+                        child: Icon(
+                          PsIcons.checkCircleFill,
+                          color: c.accentFill,
+                          size: 22,
+                        ),
+                      ),
+                    ],
+                  )
+                : body,
+          ),
+        ),
+      );
+    }
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: AnimatedContainer(
         duration: motion ? Tk.move : Duration.zero,
         curve: Tk.ease,
-        transform: Matrix4.translationValues(0, lift ? -2 : 0, 0),
+        // A row has no box (the list draws a hairline between rows, as
+        // the web console's): a wash under the pointer, and the accent's
+        // when it's picked.
         decoration: BoxDecoration(
-          color: _hovered ? c.surfaceRaised : c.surface,
-          borderRadius: BorderRadius.circular(Tk.radius),
-          border: Border.all(
-            color: widget.selected ? c.accentFill : border,
-            width: widget.selected ? 2 : 1,
-          ),
-          boxShadow: lift
-              ? <BoxShadow>[
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 24,
-                    offset: const Offset(0, 10),
-                  ),
-                ]
-              : const <BoxShadow>[],
+          color: widget.selected
+              ? c.accentMuted
+              : _hovered
+              ? c.surfaceRaised
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(Tk.radiusSm),
         ),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: BorderRadius.circular(Tk.radius),
+            borderRadius: BorderRadius.circular(Tk.radiusSm),
             onTap: _connect,
             // Long-press is where people look for more on a touch screen;
             // it opens the actions, never an editor by accident.
@@ -390,167 +436,246 @@ class _HostCardState extends State<HostCard> {
         : context.l10n.hostCardVia(host.endpoint, via.label);
   }
 
+  bool get _off => widget.status == Reachability.unreachable;
+  bool get _asleep => widget.status == Reachability.sleeping || widget.waking;
+
+  /// Who's in it now, from the server (a computer someone's connected to).
+  String? get _viewer => AppScope.of(context).server?.deviceFor(host)?.viewer;
+
+  /// Status as the web console's card says it: a glyph and a word, in the
+  /// status's own color.
+  Widget _status(BuildContext context) {
+    final (word, color) = _statusWord(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        _statusGlyph(context),
+        const SizedBox(width: 7),
+        Flexible(
+          child: Text(
+            word,
+            overflow: TextOverflow.ellipsis,
+            style: _statusStyle(color),
+          ),
+        ),
+      ],
+    );
+  }
+
+  static TextStyle _statusStyle(Color color) => TextStyle(
+    fontFamily: uiFont,
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+    color: color,
+  );
+
+  Widget _statusGlyph(BuildContext context) => widget.waking
+      ? WakingDot(color: PsColors.of(context).sleeping, size: 8)
+      : StatusDot(
+          status: widget.status,
+          size: 8,
+          announce: false,
+          inUse: _viewer != null,
+        );
+
+  (String, Color) _statusWord(BuildContext context) {
+    final c = PsColors.of(context);
+    final l = context.l10n;
+    final viewer = _viewer;
+    return switch (widget.status) {
+      _ when widget.waking => (l.statusWaking, c.sleeping),
+      Reachability.reachable when viewer != null => (
+        l.computerInUse(viewer),
+        c.reachable,
+      ),
+      Reachability.reachable => (l.statusOnline, c.reachable),
+      Reachability.sleeping => (l.statusAsleep, c.sleeping),
+      Reachability.unreachable => (l.statusOffline, c.textSecondary),
+      Reachability.unknown => (l.statusChecking, c.textSecondary),
+    };
+  }
+
+  /// Grid: the lens (the last picture, lit when it's on, dimmed asleep,
+  /// faded to its system's mark when off), and its name, status and what
+  /// else under it, as the web console's card. The lens is the object; no
+  /// box around the words.
   Widget _card(BuildContext context) {
     final c = PsColors.of(context);
+    final l = context.l10n;
     final t = Theme.of(context).textTheme;
+    final picture = widget.showPreview
+        ? (widget.preview != null ||
+              (widget.terminalText != null && host.protocol == Protocol.ssh))
+        : false;
+    final shown = picture && !_off;
+    final wakes = _asleep && _wakes && !widget.waking;
+    final lensBorder = widget.selected
+        ? c.accentFill
+        : _hovered
+        ? c.accent
+        : c.border;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (widget.showPreview)
-          AspectRatio(
-            aspectRatio: 16 / 9,
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                ClipRRect(
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(Tk.radius - 1),
-                  ),
-                  child: HostPreview(
+        AspectRatio(
+          aspectRatio: 16 / 10,
+          child: AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : Tk.quick,
+            curve: Tk.ease,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(Tk.radius),
+              border: Border.all(
+                color: lensBorder,
+                width: widget.selected ? 2 : 1,
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(Tk.radius - 1),
+              child: Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  HostPreview(
                     host: host,
-                    image: widget.preview,
-                    text: widget.terminalText,
-                  ),
-                ),
-                // Hover says what a click does.
-                AnimatedOpacity(
-                  opacity: _hovered ? 1 : 0,
-                  duration: Tk.move,
-                  curve: Tk.ease,
-                  child: ColoredBox(
-                    color: Colors.black.withValues(alpha: 0.45),
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Tk.s4,
-                          vertical: Tk.s2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: c.accentFill,
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Icon(
-                              switch (host.protocol) {
-                                Protocol.ssh => PsIcons.terminalWindow,
-                                Protocol.sftp => PsIcons.folderOpen,
-                                _ => PsIcons.play,
-                              },
-                              size: 18,
-                              color: c.onAccent,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              switch (host.protocol) {
-                                Protocol.ssh =>
-                                  context.l10n.hostCardOpenTerminal,
-                                Protocol.sftp =>
-                                  context.l10n.hostCardBrowseFiles,
-                                _ => context.l10n.commonConnect,
-                              },
-                              style: TextStyle(
-                                fontFamily: uiFont,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13.5,
-                                color: c.onAccent,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: Tk.s2,
-                  top: Tk.s2,
-                  child: StatusPill(
+                    image: widget.showPreview ? widget.preview : null,
+                    text: widget.showPreview ? widget.terminalText : null,
                     status: widget.status,
-                    onImage: true,
                     waking: widget.waking,
                   ),
-                ),
-                Positioned(
-                  right: Tk.s2,
-                  top: Tk.s2,
-                  child: _ProtocolBadge(protocol: host.protocol, onImage: true),
-                ),
-                if (host.os case final os?)
                   Positioned(
                     right: Tk.s2,
-                    bottom: Tk.s2,
-                    child: OsBadge(os: os),
+                    top: Tk.s2,
+                    child: _ProtocolBadge(
+                      protocol: host.protocol,
+                      onImage: shown,
+                    ),
                   ),
-              ],
-            ),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s1, Tk.s3),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        Flexible(
-                          child: Text(
-                            host.label,
-                            style: t.titleMedium,
-                            overflow: TextOverflow.ellipsis,
+                  if (shown && host.os != null)
+                    Positioned(
+                      right: Tk.s2,
+                      bottom: Tk.s2,
+                      child: OsBadge(os: host.os!, size: 22),
+                    ),
+                  // Hover says what a click does.
+                  if (!widget.selecting && !widget.waking)
+                    AnimatedOpacity(
+                      opacity: _hovered ? 1 : 0,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : Tk.quick,
+                      curve: Tk.ease,
+                      child: ColoredBox(
+                        color: Colors.black.withValues(alpha: 0.35),
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: Tk.s3,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: wakes ? c.sleeping : c.accentFill,
+                              borderRadius: BorderRadius.circular(Tk.radius),
+                            ),
+                            child: Text(
+                              wakes ? l.hostsWakeAndConnect : l.commonConnect,
+                              style: TextStyle(
+                                fontFamily: uiFont,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                                color: wakes ? c.canvas : c.onAccent,
+                              ),
+                            ),
                           ),
                         ),
-                        if (host.favorite) ...<Widget>[
-                          const SizedBox(width: Tk.s1),
-                          Icon(PsIcons.starFill, size: 16, color: c.accent),
-                        ],
-                        if (!widget.showPreview) ...<Widget>[
-                          const SizedBox(width: Tk.s2),
-                          StatusPill(
-                            status: widget.status,
-                            waking: widget.waking,
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      _subtitle,
-                      style: monoStyle(
-                        context,
-                        size: 12,
-                        color: c.textSecondary,
                       ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Row(
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      host.label,
+                      style: t.titleSmall?.copyWith(fontSize: 15),
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (_noteLine case final note?) ...<Widget>[
-                      const SizedBox(height: 2),
-                      _Note(note),
-                    ],
-                    const SizedBox(height: Tk.s2),
-                    _MetaLine(
-                      host: host,
-                      activeTunnels: widget.activeTunnels,
-                      connected: widget.connected,
-                      sharedBy: widget.sharedBy,
-                      sharedOut: widget.sharedOut,
-                      belongsTo: widget.belongsTo,
-                    ),
+                  ),
+                  if (host.favorite) ...<Widget>[
+                    const SizedBox(width: 6),
+                    Icon(PsIcons.starFill, size: 14, color: c.accent),
                   ],
-                ),
+                ],
               ),
-              _Menu(
+            ),
+            SizedBox(
+              height: 32,
+              child: _Menu(
                 host: host,
                 status: widget.status,
                 connected: widget.connected,
                 onAction: _act,
+                compact: true,
               ),
-            ],
+            ),
+          ],
+        ),
+        // The status as wide as its words (at most most of the line), the
+        // address in what's left, at the far end.
+        SizedBox(
+          height: 20,
+          child: LayoutBuilder(
+            builder: (context, box) => Row(
+              children: <Widget>[
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.62),
+                  child: _status(context),
+                ),
+                const SizedBox(width: Tk.s2),
+                // Asleep: Wake, the thing to do, where the address would be.
+                if (wakes) ...<Widget>[
+                  const Spacer(),
+                  _WakeWord(onTap: () => _act(HostAction.wake)),
+                ] else
+                  Expanded(
+                    child: Text(
+                      _subtitle,
+                      textAlign: TextAlign.end,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: uiFont,
+                        fontSize: 13,
+                        color: c.textFaint,
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
+        ),
+        if (_noteLine case final note?) ...<Widget>[
+          const SizedBox(height: 2),
+          _Note(note),
+        ],
+        const SizedBox(height: 6),
+        _MetaLine(
+          host: host,
+          activeTunnels: widget.activeTunnels,
+          connected: widget.connected,
+          sharedBy: widget.sharedBy,
+          sharedOut: widget.sharedOut,
+          belongsTo: widget.belongsTo,
+          withOs: !host.fromServer,
         ),
       ],
     );
@@ -599,7 +724,14 @@ class _HostCardState extends State<HostCard> {
                 flex: 3,
                 child: Text(
                   _subtitle,
-                  style: monoStyle(context, size: 12, color: c.textSecondary),
+                  style: TextStyle(
+                    fontFamily: uiFont,
+                    fontSize: 13,
+                    color: c.textFaint,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -631,7 +763,7 @@ class _HostCardState extends State<HostCard> {
                         icon: Icon(
                           PsIcons.lightning,
                           size: 18,
-                          color: c.textSecondary,
+                          color: c.accent,
                         ),
                       )
                     : widget.connected
@@ -658,8 +790,16 @@ class _HostCardState extends State<HostCard> {
       padding: const EdgeInsets.fromLTRB(Tk.s3, Tk.s3, Tk.s1, Tk.s3),
       child: Row(
         children: <Widget>[
-          if (widget.showPreview)
-            ClipRRect(
+          // The lens, small: the same lighting as the grid's, and its
+          // system's mark with previews off (never an icon tile).
+          Container(
+            width: 92,
+            height: 58,
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(Tk.radiusSm),
+              border: Border.all(color: c.border),
+            ),
+            child: ClipRRect(
               borderRadius: BorderRadius.circular(Tk.radiusSm),
               child: SizedBox(
                 width: 92,
@@ -669,11 +809,17 @@ class _HostCardState extends State<HostCard> {
                   children: <Widget>[
                     HostPreview(
                       host: host,
-                      image: widget.preview,
-                      text: widget.terminalText,
+                      image: widget.showPreview ? widget.preview : null,
+                      text: widget.showPreview ? widget.terminalText : null,
+                      status: widget.status,
+                      waking: widget.waking,
                       small: true,
                     ),
-                    if (host.os case final os?)
+                    if (host.os case final os?
+                        when !_off &&
+                            widget.showPreview &&
+                            (widget.preview != null ||
+                                widget.terminalText != null))
                       Positioned(
                         right: 3,
                         bottom: 3,
@@ -682,51 +828,76 @@ class _HostCardState extends State<HostCard> {
                   ],
                 ),
               ),
-            )
-          else
-            Stack(
-              clipBehavior: Clip.none,
-              children: <Widget>[
-                _ProtocolTile(protocol: host.protocol),
-                if (host.os case final os?)
-                  Positioned(
-                    right: -4,
-                    bottom: -4,
-                    child: OsBadge(os: os, size: 18),
-                  ),
-              ],
             ),
+          ),
           const SizedBox(width: Tk.s3),
+          // The web console's list row: the name (and its kind at the end),
+          // the status and where it is, then what else.
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    widget.waking
-                        ? WakingDot(
-                            color: PsColors.of(context).sleeping,
-                            size: 8,
-                          )
-                        : StatusDot(status: widget.status, size: 8),
-                    const SizedBox(width: Tk.s2),
-                    Flexible(
-                      child: Text(
-                        host.label,
-                        style: t.titleMedium,
-                        overflow: TextOverflow.ellipsis,
+                    Expanded(
+                      child: Row(
+                        children: <Widget>[
+                          Flexible(
+                            child: Text(
+                              host.label,
+                              style: t.titleSmall?.copyWith(fontSize: 15),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (host.favorite) ...<Widget>[
+                            const SizedBox(width: 6),
+                            Icon(PsIcons.starFill, size: 14, color: c.accent),
+                          ],
+                        ],
                       ),
                     ),
-                    if (host.favorite) ...<Widget>[
-                      const SizedBox(width: Tk.s1),
-                      Icon(PsIcons.starFill, size: 16, color: c.accent),
-                    ],
+                    const SizedBox(width: Tk.s2),
+                    Text(
+                      host.protocol.label,
+                      style: TypeRoles.caption.style(
+                        c.textFaint,
+                        family: uiFont,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 3),
-                Text(
-                  _subtitle,
-                  style: monoStyle(context, size: 12, color: c.textSecondary),
+                // One line (a row of rows is measured, which a layout
+                // builder can't be): the status, then where it is, cut at
+                // the end when it's long.
+                Text.rich(
+                  TextSpan(
+                    children: <InlineSpan>[
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.middle,
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 7),
+                          child: _statusGlyph(context),
+                        ),
+                      ),
+                      TextSpan(
+                        text: _statusWord(context).$1,
+                        style: _statusStyle(_statusWord(context).$2),
+                      ),
+                      TextSpan(
+                        text: '   $_subtitle',
+                        style: TextStyle(
+                          fontFamily: uiFont,
+                          fontSize: 13,
+                          color: c.textFaint,
+                          fontFeatures: const <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (_noteLine case final note?) ...<Widget>[
@@ -737,11 +908,11 @@ class _HostCardState extends State<HostCard> {
                 _MetaLine(
                   host: host,
                   activeTunnels: widget.activeTunnels,
-                  withProtocol: true,
                   connected: widget.connected,
                   sharedBy: widget.sharedBy,
                   sharedOut: widget.sharedOut,
                   belongsTo: widget.belongsTo,
+                  withOs: !host.fromServer,
                 ),
               ],
             ),
@@ -750,7 +921,7 @@ class _HostCardState extends State<HostCard> {
             IconButton(
               tooltip: context.l10n.commonWake,
               onPressed: () => _act(HostAction.wake),
-              icon: Icon(PsIcons.lightning, color: c.textSecondary),
+              icon: Icon(PsIcons.lightning, color: c.accent),
             ),
           _Menu(
             host: host,
@@ -941,6 +1112,7 @@ class _Menu extends StatelessWidget {
     required this.status,
     required this.onAction,
     this.connected = false,
+    this.compact = false,
   });
 
   final Host host;
@@ -948,11 +1120,15 @@ class _Menu extends StatelessWidget {
   final bool connected;
   final ValueChanged<HostAction> onAction;
 
+  /// Under a lens: a smaller target that keeps the name's line short.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     if (_useSheet(context)) {
       return IconButton(
         tooltip: context.l10n.commonMore,
+        visualDensity: compact ? VisualDensity.compact : null,
         icon: const Icon(PsIcons.dotsThreeVertical, size: 20),
         onPressed: () async {
           final a = await showHostActions(
@@ -967,9 +1143,47 @@ class _Menu extends StatelessWidget {
     }
     return PopupMenuButton<HostAction>(
       tooltip: context.l10n.commonMore,
+      style: compact
+          ? IconButton.styleFrom(visualDensity: VisualDensity.compact)
+          : null,
       icon: const Icon(PsIcons.dotsThreeVertical, size: 20),
       onSelected: onAction,
       itemBuilder: (_) => _menuItems(context, host, status, connected),
+    );
+  }
+}
+
+/// Wake, in brass, where an asleep card's address would be: the one thing
+/// to do about it.
+class _WakeWord extends StatelessWidget {
+  const _WakeWord({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Tk.radiusSm),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(PsIcons.lightning, size: 14, color: c.accent),
+            const SizedBox(width: 4),
+            Text(
+              context.l10n.commonWake,
+              style: TextStyle(
+                fontFamily: uiFont,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: c.accent,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -994,16 +1208,18 @@ class _MetaLine extends StatelessWidget {
   const _MetaLine({
     required this.host,
     required this.activeTunnels,
-    this.withProtocol = false,
     this.connected = false,
     this.sharedBy,
     this.sharedOut = false,
     this.belongsTo,
+    this.withOs = true,
   });
 
   final Host host;
   final int activeTunnels;
-  final bool withProtocol;
+
+  /// What it runs, in words (left out where the line above says it).
+  final bool withOs;
   final bool connected;
   final String? sharedBy;
   final bool sharedOut;
@@ -1015,7 +1231,6 @@ class _MetaLine extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final last = host.lastConnected;
     final parts = <Widget>[
-      if (withProtocol) _ProtocolBadge(protocol: host.protocol),
       if (connected) _Tag(label: context.l10n.hostCardConnected, live: true),
       // Whose it is, as the web console's tag says.
       if (sharedBy case final owner?)
@@ -1031,7 +1246,7 @@ class _MetaLine extends StatelessWidget {
         _Tag(label: context.l10n.agentBehind, accent: true),
       // What it runs, in words; the logo on the preview says it at a glance,
       // and Edit Host > System has the rest.
-      if (host.os case final os?)
+      if (host.os case final os? when withOs)
         Text(os.name, style: t.bodySmall?.copyWith(color: c.textSecondary)),
       for (final tag in host.tags.take(3)) _Tag(label: tag),
       // Only once there is something to say: "Never connected" on every new
@@ -1134,26 +1349,6 @@ class _ProtocolBadge extends StatelessWidget {
   }
 }
 
-class _ProtocolTile extends StatelessWidget {
-  const _ProtocolTile({required this.protocol});
-
-  final Protocol protocol;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = PsColors.of(context);
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        color: c.accentMuted,
-        borderRadius: BorderRadius.circular(Tk.radius),
-      ),
-      child: Icon(protocolIcon(protocol), color: c.accent, size: 22),
-    );
-  }
-}
-
 IconData protocolIcon(Protocol p) => switch (p) {
   Protocol.ssh => PsIcons.terminalWindow,
   Protocol.sftp => PsIcons.folders,
@@ -1162,13 +1357,18 @@ IconData protocolIcon(Protocol p) => switch (p) {
   Protocol.agent => PsIcons.screencast,
 };
 
-/// The picture on a host card: the desktop as last seen, or a placeholder
-/// that says what kind of host it is.
+/// The lens: the desktop (or terminal) as last seen, lit when the machine
+/// is on, dimmed and moon-tinted asleep, and faded to its system's mark
+/// when it's off or there's no picture yet, on a quiet surface (never an
+/// empty screen; black is only ever around a real picture). The web
+/// console's card draws it the same way.
 class HostPreview extends StatelessWidget {
   const HostPreview({
     required this.host,
     this.image,
     this.text,
+    this.status = Reachability.reachable,
+    this.waking = false,
     this.small = false,
     super.key,
   });
@@ -1176,116 +1376,86 @@ class HostPreview extends StatelessWidget {
   final Host host;
   final Uint8List? image;
   final String? text;
+  final Reachability status;
+  final bool waking;
   final bool small;
 
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
-    final bytes = image;
-    if (bytes != null) {
+    final off = status == Reachability.unreachable;
+    final asleep = status == Reachability.sleeping || waking;
+    Widget? picture;
+    if (!off) {
+      if (image case final bytes?) {
+        picture = Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.medium,
+        );
+      } else if (text case final text? when host.protocol == Protocol.ssh) {
+        picture = _TerminalPreview(
+          text: text,
+          small: small,
+          clearOfLogo: host.os != null,
+        );
+      }
+    }
+    // Asleep, picture or not: a wash of moonlight from the top.
+    final moon = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[
+            c.sleeping.withValues(alpha: 0.18),
+            Colors.transparent,
+          ],
+        ),
+      ),
+    );
+    if (picture != null) {
+      if (!asleep) return picture;
       return Stack(
         fit: StackFit.expand,
         children: <Widget>[
-          Image.memory(
-            bytes,
-            fit: BoxFit.cover,
-            gaplessPlayback: true,
-            filterQuality: FilterQuality.medium,
-          ),
-          // A shade at the top so the pills stay readable on a bright desktop.
-          if (!small)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.center,
-                  colors: <Color>[
-                    Colors.black.withValues(alpha: 0.35),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
+          ColorFiltered(colorFilter: _asleepFilter, child: picture),
+          moon,
         ],
       );
     }
-    if (text case final text? when host.protocol == Protocol.ssh) {
-      return _TerminalPreview(
-        text: text,
-        small: small,
-        clearOfLogo: host.os != null,
-      );
-    }
-    if (host.protocol.overSsh) {
-      final user = host.username ?? 'user';
-      final name = host.label.toLowerCase().replaceAll(
-        RegExp(r'[^a-z0-9]+'),
-        '-',
-      );
-      return ColoredBox(
-        color: c.mono,
-        child: Padding(
-          // Clear of the OS logo in the bottom-right corner.
-          padding: EdgeInsets.fromLTRB(
-            small ? 7 : Tk.s4,
-            small ? 7 : Tk.s4,
-            host.os == null ? (small ? 7 : Tk.s4) : (small ? 24 : 44),
-            small ? 7 : Tk.s4,
-          ),
-          child: Align(
-            alignment: small ? Alignment.centerLeft : Alignment.bottomLeft,
-            child: Text.rich(
-              TextSpan(
-                children: <InlineSpan>[
-                  TextSpan(
-                    text: '$user@$name',
-                    style: TextStyle(color: c.reachable),
-                  ),
-                  TextSpan(
-                    // An SFTP host is a file server: its prompt says so.
-                    text: host.protocol == Protocol.sftp
-                        ? ':/ sftp> '
-                        : ':~\$ ',
-                    style: TextStyle(color: c.textFaint),
-                  ),
-                  TextSpan(
-                    text: '▍',
-                    style: TextStyle(color: c.textSecondary),
-                  ),
-                ],
-              ),
-              maxLines: small ? 2 : 1,
-              overflow: TextOverflow.fade,
-              style: monoStyle(
-                context,
-                size: small ? 9.5 : 13,
-              ).copyWith(fontFamily: terminalFont),
-            ),
-          ),
-        ),
-      );
-    }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[c.surfaceHigh, c.mono],
-        ),
-      ),
-      child: CustomPaint(
-        painter: _GridPainter(c.border),
-        child: Center(
-          child: Icon(
+    final os = host.os;
+    final Widget mark = os != null
+        ? OsBadge(os: os, size: small ? 28 : 48)
+        : Icon(
             protocolIcon(host.protocol),
-            size: small ? 22 : 40,
-            color: c.textFaint.withValues(alpha: 0.7),
+            size: small ? 18 : 30,
+            color: c.textFaint,
+          );
+    return ColoredBox(
+      color: c.surfaceHigh,
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          if (asleep && !off) moon,
+          Center(
+            child: Opacity(opacity: off || asleep ? 0.6 : 1, child: mark),
           ),
-        ),
+        ],
       ),
     );
   }
 }
+
+/// Asleep: the last picture mostly gray and at half its light (CSS's
+/// grayscale(0.85) brightness(0.5), as the web console's lens).
+const ColorFilter _asleepFilter = ColorFilter.matrix(<double>[
+  0.165, 0.304, 0.031, 0, 0, //
+  0.090, 0.379, 0.031, 0, 0, //
+  0.090, 0.304, 0.106, 0, 0, //
+  0, 0, 0, 1, 0, //
+]);
 
 /// A terminal's last screen, in miniature: the newest lines at the bottom,
 /// fading out at the top, prompts in green as a shell draws them, in the
@@ -1361,7 +1531,7 @@ class _TerminalPreview extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: <Color>[Colors.transparent, Colors.transparent, Colors.black],
-          // Clear under the status pill at the top of a large card.
+          // Clear under the kind badge at the top of a large card.
           stops: <double>[0, 0.12, 0.5],
         ).createShader(r),
         child: Padding(
@@ -1405,28 +1575,4 @@ class _TerminalPreview extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A faint grid, like a screen waiting for a picture.
-class _GridPainter extends CustomPainter {
-  const _GridPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = color.withValues(alpha: 0.6)
-      ..strokeWidth = 1;
-    const step = 22.0;
-    for (var x = step; x < size.width; x += step) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), p);
-    }
-    for (var y = step; y < size.height; y += step) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_GridPainter old) => old.color != color;
 }
