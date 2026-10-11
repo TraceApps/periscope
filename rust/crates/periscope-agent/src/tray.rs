@@ -32,8 +32,8 @@ impl ksni::Tray for Tray {
     }
 
     // Also as pixels, for panels that don't find the named icon (or were
-    // started before it was put in place): teal, which reads on dark and
-    // light panels alike, as the named one does after Plasma recolors it.
+    // started before it was put in place): the mark light, as most panels
+    // that don't recolor it are dark.
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
         let name = icon_for(self.status.tray_state());
         PIXMAPS
@@ -179,9 +179,9 @@ pub(crate) fn open(url: &str) {
 }
 
 /// The tray's icons, drawn in the panel's own color where Plasma recolors
-/// the ColorScheme-Text class, and teal where it doesn't (a dark default
+/// the ColorScheme-Text class, and light where it doesn't (a dark default
 /// was invisible on a dark panel), with a dot for what's going on: green
-/// while someone's watching, red while they're recording, amber while
+/// while someone's watching, red while they're recording, brass while
 /// someone's asking to connect; faded with no way to the server.
 const ICONS: [(&str, &str); 5] = [
     ("periscope-agent", include_str!("../icons/periscope-agent.svg")),
@@ -191,7 +191,7 @@ const ICONS: [(&str, &str); 5] = [
     ("periscope-agent-offline", include_str!("../icons/periscope-agent-offline.svg")),
 ];
 
-/// The icons as pixels (ARGB, from icons/*.svg in teal, see icons/pixmaps):
+/// The icons as pixels (ARGB, from icons/*.svg, see icons/pixmaps):
 /// which one, its size, its pixels.
 const PIXMAPS: [(&str, i32, &[u8]); 15] = [
     ("periscope-agent", 22, include_bytes!("../icons/pixmaps/periscope-agent-22.argb")),

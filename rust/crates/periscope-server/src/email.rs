@@ -153,7 +153,7 @@ fn message(server: &str, heading: &str, body: &str, button: Option<(&str, &str)>
     if let Some((label, url)) = button {
         text.push_str(&format!("\n{label}: {url}\n"));
         action = format!(
-            "<p style=\"margin:28px 0\"><a href=\"{}\" style=\"background:#2fbfb0;color:#06201d;padding:12px 22px;border-radius:9px;\
+            "<p style=\"margin:28px 0\"><a href=\"{}\" style=\"background:#d9a63e;color:#16181c;padding:12px 22px;border-radius:9px;\
              text-decoration:none;font-weight:600;display:inline-block\">{}</a></p>\
              <p style=\"color:#6b7685;font-size:13px\">Or open this address: <br><span style=\"word-break:break-all\">{}</span></p>",
             escape(url),

@@ -88,7 +88,7 @@ class MarkPainter extends CustomPainter {
         Paint()
           ..shader = LinearGradient(
             colors: <Color>[
-              Colors.white.withValues(alpha: 0.22),
+              Colors.white.withValues(alpha: 0.10),
               Colors.white.withValues(alpha: 0),
             ],
             begin: Alignment.topCenter,

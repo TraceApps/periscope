@@ -70,9 +70,9 @@ function offline(url) {
 <meta name="color-scheme" content="dark light">
 <title>Can't Reach the Server</title>
 <style>
-  :root { --canvas: #090c11; --surface: #0f141b; --border: #1f2732; --text: #e8edf3; --muted: #9aa6b2; --accent: #45d6c6; --on-accent: #062a26; }
+  :root { --canvas: #16181c; --surface: #1d2025; --border: #30353d; --text: #eceae4; --muted: #a9adb4; --accent: #e2b451; --on-accent: #1c1505; }
   @media (prefers-color-scheme: light) {
-    :root { --canvas: #f5f7fa; --surface: #ffffff; --border: #dde3ea; --text: #0f151d; --muted: #5b6673; --accent: #0b9484; --on-accent: #ffffff; }
+    :root { --canvas: #f2f3f5; --surface: #ffffff; --border: #dde0e5; --text: #16181c; --muted: #4d535d; --accent: #d9a63e; --on-accent: #16181c; }
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; min-height: 100%; background: var(--canvas); color: var(--text);

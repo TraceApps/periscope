@@ -10,6 +10,11 @@ use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
+/// Periscope's own mark (tray::install_icons puts it in the person's icon
+/// theme), the same picture as the tray's, where it named a theme icon
+/// that most desktops (KDE's Breeze among them) don't have.
+const ICON: &str = "periscope-agent";
+
 use anyhow::{Context, Result};
 use futures_util::StreamExt as _;
 use zbus::zvariant::Value;
@@ -199,7 +204,7 @@ async fn tell(conn: &zbus::Connection, title: &str, body: &str, stays: Duration)
             &(
                 "Periscope Agent",
                 0u32,
-                "preferences-desktop-remote-desktop",
+                ICON,
                 title,
                 body,
                 Vec::<&str>::new(),
@@ -314,7 +319,7 @@ async fn ask(conn: &zbus::Connection, title: &str, body: &str) -> Result<Answer>
             &(
                 "Periscope Agent",
                 0u32,
-                "preferences-desktop-remote-desktop",
+                ICON,
                 title,
                 body,
                 vec!["allow", "Allow", "ten", "Allow 10 Min", "view", "View Only", "deny", "Deny"],

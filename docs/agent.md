@@ -249,15 +249,17 @@ device taking over, a new password or unpairing the device ends that.
 
 ## The tray icon and settings
 
-The agent's tray icon shows what's going on with a dot at its bottom right,
-and says it in words when you point at it:
+The agent's tray icon is Periscope's mark in the panel's own color (KDE
+matches it to the panel; elsewhere it's light, and dark on a light Windows
+taskbar). A dot at its bottom right shows what's going on, and it says it in
+words when you point at it:
 
 | Icon | Means |
 |---|---|
 | No dot | Nobody is connected |
 | Green dot | Someone is connected |
 | Red dot | Someone is connected and recording the screen |
-| Amber dot | Someone is asking to connect, waiting for an answer here |
+| Brass dot | Someone is asking to connect, waiting for an answer here |
 | Faded | Nobody is connected, and the agent can't reach its Periscope Server |
 
 **Connection Notices** (on by default) also says when someone connects and

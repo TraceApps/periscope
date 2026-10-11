@@ -15,15 +15,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/core/widgets/periscope_mark.dart';
 
-const _from = Color(0xFF45D6C6);
-const _to = Color(0xFF3B9BFF);
+// Graphite, as the app's surfaces, with the mark in brass, its accent: the
+// icon looks like what opens (design/tokens.json dark surface and accent).
+const _from = Color(0xFF262A30);
+const _to = Color(0xFF16181C);
+const _glyph = Color(0xFFE2B451);
 
 /// The full mark on its gradient tile, filling [size].
 Future<Uint8List> _tile(int size) => _render(size, (canvas) {
   const MarkPainter(
     from: _from,
     to: _to,
-    glyph: Colors.white,
+    glyph: _glyph,
   ).paint(canvas, Size.square(size.toDouble()));
 });
 
@@ -36,7 +39,7 @@ Future<Uint8List> _foreground(int size) => _render(size, (canvas) {
   const MarkPainter(
     from: _from,
     to: _to,
-    glyph: Colors.white,
+    glyph: _glyph,
     tile: false,
   ).paint(canvas, Size.square(64 * unit));
 });
@@ -63,7 +66,7 @@ Future<Uint8List> _bleed(int size, double glyph) => _render(size, (canvas) {
     Paint()
       ..shader = LinearGradient(
         colors: <Color>[
-          Colors.white.withValues(alpha: 0.22),
+          Colors.white.withValues(alpha: 0.10),
           Colors.white.withValues(alpha: 0),
         ],
         begin: Alignment.topCenter,
@@ -75,7 +78,7 @@ Future<Uint8List> _bleed(int size, double glyph) => _render(size, (canvas) {
   const MarkPainter(
     from: _from,
     to: _to,
-    glyph: Colors.white,
+    glyph: _glyph,
     tile: false,
   ).paint(canvas, Size.square(g));
 });
@@ -157,6 +160,14 @@ void main() {
       // the middle 80% that's always shown.
       _write('$web/icons/maskable-512.png', await _bleed(512, 0.8));
       _write('$web/icons/apple-touch-icon.png', await _bleed(180, 1));
+
+      // The agent's own (its .exe, and Windows' notifications from it).
+      _write('rust/crates/periscope-agent/icons/periscope-agent.ico', <int>[
+        ..._ico(<(int, Uint8List)>[
+          for (final s in <int>[16, 20, 24, 32, 40, 48, 64, 256])
+            (s, await _tile(s)),
+        ]),
+      ]);
 
       _write('windows/runner/resources/app_icon.ico', <int>[
         ..._ico(<(int, Uint8List)>[

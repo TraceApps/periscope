@@ -41,6 +41,36 @@ const ACTIVE: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-active
 const RECORDING: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-recording-64.argb");
 const ASKING: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-asking-64.argb");
 const OFFLINE: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-offline-64.argb");
+/// The same in graphite, for a light taskbar, where the light mark wouldn't show.
+const IDLE_DARK: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-64-dark.argb");
+const ACTIVE_DARK: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-active-64-dark.argb");
+const RECORDING_DARK: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-recording-64-dark.argb");
+const ASKING_DARK: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-asking-64-dark.argb");
+const OFFLINE_DARK: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-offline-64-dark.argb");
+
+/// Whether Windows draws the taskbar light (Settings > Personalization >
+/// Colors, read when the tray starts): the mark is graphite there.
+fn light_taskbar() -> bool {
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+    let key = wide("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
+    let name = wide("SystemUsesLightTheme");
+    let mut value: u32 = 0;
+    let mut size = std::mem::size_of::<u32>() as u32;
+    // SAFETY: reads one DWORD into `value`, whose size `size` says.
+    unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            PCWSTR(key.as_ptr()),
+            PCWSTR(name.as_ptr()),
+            RRF_RT_REG_DWORD,
+            None,
+            Some(&mut value as *mut u32 as *mut core::ffi::c_void),
+            Some(&mut size),
+        )
+        .is_ok()
+            && value == 1
+    }
+}
 const SIZE: i32 = 64;
 
 struct Note {
@@ -192,7 +222,11 @@ pub fn start(status: Arc<Mutex<Status>>, url: String, approvals: Option<Approval
     if super::paths::service_mode() && !CLIENT.load(std::sync::atomic::Ordering::Relaxed) {
         return;
     }
-    let icons = [icon(IDLE), icon(ACTIVE), icon(RECORDING), icon(ASKING), icon(OFFLINE)];
+    let icons = if light_taskbar() {
+        [icon(IDLE_DARK), icon(ACTIVE_DARK), icon(RECORDING_DARK), icon(ASKING_DARK), icon(OFFLINE_DARK)]
+    } else {
+        [icon(IDLE), icon(ACTIVE), icon(RECORDING), icon(ASKING), icon(OFFLINE)]
+    };
     if TRAY
         .set(Shared {
             status,

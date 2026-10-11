@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The brand gradient behind the adaptive icon's glyph. -->
+<!-- Graphite behind the adaptive icon's brass glyph, as the app's surfaces
+     (tool/icons/render_icons_test.dart draws the rest). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <gradient
         android:angle="315"
-        android:endColor="#3B9BFF"
-        android:startColor="#45D6C6"
+        android:endColor="#16181C"
+        android:startColor="#262A30"
         android:type="linear" />
 </shape>

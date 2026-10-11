@@ -54,11 +54,11 @@ xterm.TerminalTheme _theme({
 /// palettes; Periscope's own follows the app's.
 xterm.TerminalTheme terminalColors(
   TerminalTheme t, {
-  Color accent = const Color(0xFF45D6C6),
+  Color accent = const Color(0xFFE2B451),
 }) => switch (t) {
   TerminalTheme.periscope => _theme(
-    bg: const Color(0xFF0B0F15),
-    fg: const Color(0xFFD9E1EA),
+    bg: const Color(0xFF121417),
+    fg: const Color(0xFFECEAE4),
     cursor: accent,
     ansi: const <int>[
       0xFF1B222C,
