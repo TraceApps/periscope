@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0-dev11] - 2026-10-11
+
 ### Added
 
 - **Synced hosts say so, in the app and the web console:** when the app keeps your saved hosts in step with the server (Show My Hosts in the Web Console), the ones in no group are under **Synced Hosts**, with a line saying what that means, when the app last synced and where to change it, and each synced host carries a small sync mark by its kind. Its heading has **Move All to a Group**.
