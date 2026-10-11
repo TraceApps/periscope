@@ -68,8 +68,8 @@ jobs:
 
       # A tag must match the version every part carries (tool/set_version.sh).
       - name: Check the version
-        if: github.ref_type == 'tag'
-        run: ./tool/set_version.sh --check "${GITHUB_REF_NAME#v}"
+        if: github.ref_type == 'tag' || inputs.version != ''
+        run: ./tool/set_version.sh --check "$(V="${{ inputs.version }}"; echo "${V:-${GITHUB_REF_NAME#v}}")"
 
       # The agent, standalone: in a Debian 12 container, so it runs on any
       # Linux from Debian 12 on. The AppImage carries it (Settings > This
@@ -100,26 +100,36 @@ jobs:
             echo "::error::The AppImage crashed on start"; exit 1
           fi
 
+      # A build for a release attaches its files to the release instead (and a
+      # full artifact quota never stops one).
       - uses: actions/upload-artifact@v4
+        if: github.ref_type != 'tag' && inputs.version == ''
+        continue-on-error: true
         with:
           name: Periscope-${{ matrix.arch }}-AppImage
           path: build/Periscope-${{ matrix.arch }}.AppImage
           if-no-files-found: error
           retention-days: 7
 
+      # A build for a release attaches its files to the release instead (and a
+      # full artifact quota never stops one).
       - uses: actions/upload-artifact@v4
+        if: github.ref_type != 'tag' && inputs.version == ''
+        continue-on-error: true
         with:
           name: periscope-agent-linux-${{ matrix.arch }}
           path: build/periscope-agent-linux-${{ matrix.arch }}
           if-no-files-found: error
           retention-days: 7
 
+      # On its tag, or a manual run for a version (its release made already).
       - name: Attach to the release
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' || inputs.version != ''
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', inputs.version) }}
           files: |
             build/Periscope-${{ matrix.arch }}.AppImage
             build/periscope-agent-linux-${{ matrix.arch }}
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(github.ref_type == 'tag' && github.ref_name || inputs.version, '-') }}
           fail_on_unmatched_files: true

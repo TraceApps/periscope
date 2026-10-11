@@ -46,9 +46,9 @@ jobs:
 
       # A tag must match the version every part carries (tool/set_version.sh).
       - name: Check the version
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' || inputs.version != ''
         shell: bash
-        run: ./tool/set_version.sh --check "${GITHUB_REF_NAME#v}"
+        run: ./tool/set_version.sh --check "$(V="${{ inputs.version }}"; echo "${V:-${GITHUB_REF_NAME#v}}")"
 
       - name: Build
         shell: pwsh
@@ -98,7 +98,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
           Copy-Item windows\installer\Output\Periscope-Setup-x64.exe Periscope-Setup-x64.exe
 
+      # A build for a release attaches its files to the release instead (and a
+      # full artifact quota never stops one).
       - uses: actions/upload-artifact@v4
+        if: github.ref_type != 'tag' && inputs.version == ''
+        continue-on-error: true
         with:
           name: Periscope-windows-x64
           path: |
@@ -107,12 +111,14 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # On its tag, or a manual run for a version (its release made already).
       - name: Attach to the release
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' || inputs.version != ''
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', inputs.version) }}
           files: |
             Periscope-windows-x64.zip
             Periscope-Setup-x64.exe
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(github.ref_type == 'tag' && github.ref_name || inputs.version, '-') }}
           fail_on_unmatched_files: true
