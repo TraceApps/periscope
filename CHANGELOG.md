@@ -13,6 +13,7 @@
 
 ### Changed
 
+- **The connection quality is a band of color again:** while a session's toolbar is tucked away, a smidgen of color at the top edge tells you the connection at a glance (green good, amber fair, red poor); reach for it and the full toolbar is there, the signal bars among its controls. The browser viewer now matches the app, which already had it.
 - **A livelier connecting screen:** while a session connects with nothing to show yet, the periscope now sends its sonar out in a steady train of waves over water drifting past, in place of the old static mark with rings. The same in the app, the web console and the browser viewer; it holds still for anyone who prefers reduced motion. The last picture with its sweep is unchanged.
 
 ## [1.0.0-dev11] - 2026-10-11

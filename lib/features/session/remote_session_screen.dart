@@ -4579,11 +4579,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: Tk.s5,
-                                vertical: Tk.s2,
                               ),
+                              // A recessed band of the connection's color at the
+                              // top edge, as the browser viewer's collapsed tab.
                               child: Container(
-                                width: 44,
-                                height: 5,
+                                width: 72,
+                                height: 9,
                                 decoration: BoxDecoration(
                                   color: switch (_quality) {
                                     final q? => _qualityColor(
@@ -4594,7 +4595,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                                       alpha: 0.55,
                                     ),
                                   },
-                                  borderRadius: BorderRadius.circular(3),
+                                  borderRadius: const BorderRadius.vertical(
+                                    bottom: Radius.circular(Tk.radiusSm),
+                                  ),
                                 ),
                               ),
                             ),
