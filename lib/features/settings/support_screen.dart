@@ -10,9 +10,14 @@ import '../../l10n/l10n.dart';
 /// Settings > Support. The only place the app asks for support: no banners,
 /// popups or reminders anywhere else. Money and free ways to help share the
 /// page, so everyone who opens it has something to do. Same layout as the
-/// Support page in Fathom and the Trace apps.
+/// Support page in Fathom and the Trace apps, and the same places as the
+/// web console's Support (web/src/lib/support.js; a test keeps them in step).
 class SupportScreen extends StatelessWidget {
   const SupportScreen({super.key});
+
+  /// The project's GitHub page is private for now: starring, reporting a
+  /// bug and translating stay out of sight until it isn't.
+  static const repoPublic = false;
 
   static const _kofi = 'https://ko-fi.com/traceapps';
   static const _sponsors =
@@ -75,32 +80,33 @@ class SupportScreen extends StatelessWidget {
               ),
             ],
           ),
-          SettingsGroup(
-            title: l.supportOtherWays,
-            children: <Widget>[
-              SettingsRow(
-                icon: PsIcons.githubLogo,
-                title: l.supportStar,
-                subtitle: l.supportStarSubtitle,
-                trailing: openIcon(),
-                onTap: () => _open(_repo),
-              ),
-              SettingsRow(
-                icon: PsIcons.bug,
-                title: l.supportReportBug,
-                subtitle: l.supportReportBugSubtitle,
-                trailing: openIcon(),
-                onTap: () => _open(_newIssue),
-              ),
-              SettingsRow(
-                icon: PsIcons.translate,
-                title: l.supportTranslate,
-                subtitle: l.supportTranslateSubtitle,
-                trailing: openIcon(),
-                onTap: () => _open(_translate),
-              ),
-            ],
-          ),
+          if (repoPublic)
+            SettingsGroup(
+              title: l.supportOtherWays,
+              children: <Widget>[
+                SettingsRow(
+                  icon: PsIcons.githubLogo,
+                  title: l.supportStar,
+                  subtitle: l.supportStarSubtitle,
+                  trailing: openIcon(),
+                  onTap: () => _open(_repo),
+                ),
+                SettingsRow(
+                  icon: PsIcons.bug,
+                  title: l.supportReportBug,
+                  subtitle: l.supportReportBugSubtitle,
+                  trailing: openIcon(),
+                  onTap: () => _open(_newIssue),
+                ),
+                SettingsRow(
+                  icon: PsIcons.translate,
+                  title: l.supportTranslate,
+                  subtitle: l.supportTranslateSubtitle,
+                  trailing: openIcon(),
+                  onTap: () => _open(_translate),
+                ),
+              ],
+            ),
         ],
       ),
     );

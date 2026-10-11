@@ -69,6 +69,32 @@ pub async fn get(State(app): State<Arc<App>>, user: User, headers: HeaderMap) ->
     })))
 }
 
+/// What everything the server's image ships is licensed under, for the web
+/// console's Licenses (gathered by tool/rust_licenses.py). Anyone may read
+/// it, as anyone may read the source's. Sent as it's stored, compressed, to
+/// a browser that takes that, and opened up for anything that doesn't.
+pub async fn licenses(headers: HeaderMap) -> axum::response::Response {
+    use axum::http::header;
+    use axum::response::IntoResponse;
+    const LIST: &[u8] = include_bytes!("../licenses.json.gz");
+    let gzip = headers
+        .get_all(header::ACCEPT_ENCODING)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(','))
+        .any(|e| e.split(';').next().is_some_and(|name| name.trim().eq_ignore_ascii_case("gzip")));
+    let kind = (header::CONTENT_TYPE, "application/json");
+    let cache = (header::CACHE_CONTROL, "private, max-age=3600");
+    if gzip {
+        return ([kind, cache, (header::CONTENT_ENCODING, "gzip"), (header::VARY, "Accept-Encoding")], LIST).into_response();
+    }
+    let mut plain = Vec::new();
+    match std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(LIST), &mut plain) {
+        Ok(_) => ([kind, cache, (header::VARY, "Accept-Encoding")], plain).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
 #[derive(Deserialize)]
 pub struct Change {
     name: Option<String>,
@@ -148,5 +174,45 @@ mod version_tests {
         assert!(pubspec.lines().any(|l| l.starts_with(&format!("version: {version}+"))), "pubspec.yaml is not {version}");
         let web = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/web/package.json")).unwrap();
         assert!(web.contains(&format!("\"version\": \"{version}\"")), "web/package.json is not {version}");
+    }
+}
+
+#[cfg(test)]
+mod licenses_tests {
+    use axum::body::to_bytes;
+    use axum::http::{HeaderMap, HeaderValue, header};
+
+    async fn list(accept: Option<&str>) -> (HeaderMap, Vec<u8>) {
+        let mut headers = HeaderMap::new();
+        if let Some(a) = accept {
+            headers.insert(header::ACCEPT_ENCODING, HeaderValue::from_str(a).unwrap());
+        }
+        let res = super::licenses(headers).await;
+        assert!(res.status().is_success());
+        let headers = res.headers().clone();
+        (headers, to_bytes(res.into_body(), usize::MAX).await.unwrap().to_vec())
+    }
+
+    #[tokio::test]
+    async fn the_license_list_is_sent_compressed_only_to_who_takes_it() {
+        let (headers, body) = list(Some("br;q=1.0, GZIP;q=0.8")).await;
+        assert_eq!(headers[header::CONTENT_ENCODING], "gzip");
+        assert_eq!(&body[..2], &[0x1f, 0x8b]);
+
+        for accept in [None, Some("br, deflate"), Some("gzipx")] {
+            let (headers, body) = list(accept).await;
+            assert!(headers.get(header::CONTENT_ENCODING).is_none(), "{accept:?}");
+            let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            let packages: Vec<&str> = json["entries"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .flat_map(|e| e["packages"].as_array().unwrap().iter().map(|p| p.as_str().unwrap()))
+                .collect();
+            for name in ["axum ", "@xterm/xterm ", "Phosphor Icons ", "Atkinson Hyperlegible"] {
+                assert!(packages.iter().any(|p| p.starts_with(name)), "{name} missing");
+            }
+            assert!(!packages.iter().any(|p| p.starts_with("periscope")));
+        }
     }
 }

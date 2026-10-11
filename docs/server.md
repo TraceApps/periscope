@@ -122,7 +122,7 @@ The web console and the app are laid out the same way. The sidebar has
 **Computers**, **Sessions** and **Files**, and for admins **Activity**,
 **People**, **Deploy** and **Server** (the server's own settings). Your name
 at the foot of the sidebar opens **Account** (you on this server),
-**Settings** (how it looks here), **Keyboard Shortcuts** and **Sign Out**.
+**Settings** (how it looks here, About and Support), **Keyboard Shortcuts** and **Sign Out**.
 On a phone, the first three are tabs along the bottom, and a fourth,
 **You**, lists the rest. **Ctrl+B** opens the sidebar out or slims it to
 icons.
@@ -163,6 +163,15 @@ accent color (Brass, five others, or any color, picked by hue,
 saturation and brightness as in the app), **Pure Black**
 for the dark theme on OLED screens, **Text Size**, **Tight Spacing**, and
 **Reduce Motion**. Each browser keeps its own.
+
+### About and Support
+
+**Settings > About** shows the server's version (the web console is part of
+the server, so it's the console's too) and **Open Source Licenses**: every
+package the server ships, the agent's and the web page's included, with the
+license each comes under, searchable by name. **Settings > Support** has
+Ko-fi and GitHub Sponsors, as the app's Support page does. Supporting is
+optional and never unlocks anything.
 
 ### On your home screen
 

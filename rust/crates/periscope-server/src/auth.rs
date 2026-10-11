@@ -532,6 +532,8 @@ pub async fn logout(
 
 pub async fn me(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
     let mut v = serde_json::to_value(&user)?;
+    // For everyone's About (the web console is the server's, so its version too).
+    v["server_version"] = json!(env!("CARGO_PKG_VERSION"));
     if user.two_step {
         v["recovery_codes_left"] = json!(crate::two_step::codes_left(&app.db.lock().unwrap(), user.id));
     }

@@ -265,6 +265,7 @@ async fn main() -> Result<()> {
         .route("/deploy/keys/{token}", axum::routing::delete(deploy::revoke_key))
         .route("/deploy/update", post(deploy::update))
         .route("/settings", get(settings::get).put(settings::set))
+        .route("/licenses", get(settings::licenses))
         .route("/server-log", get(server_log::get))
         .route("/backups", get(backup::overview).post(backup::make_now))
         .route("/backups/schedule", axum::routing::put(backup::set_schedule))

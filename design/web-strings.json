@@ -277,5 +277,19 @@
   "firstJoinedBody",
   "firstAnother",
   "firstMany",
-  "firstHost"
+  "firstHost",
+  "settingsAbout",
+  "settingsVersion",
+  "settingsAboutTagline",
+  "settingsSupport",
+  "settingsSponsor",
+  "settingsLicenses",
+  "supportLead",
+  "supportOtherWays",
+  "supportStar",
+  "supportStarSubtitle",
+  "supportReportBug",
+  "supportReportBugSubtitle",
+  "supportTranslate",
+  "supportTranslateSubtitle"
 ]

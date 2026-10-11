@@ -287,7 +287,7 @@
     {:else if current.path === '/server'}
       <ServerSettings />
     {:else if current === settings}
-      <BrowserSettings />
+      <BrowserSettings {user} />
     {:else if current === account}
       <Account {user} {onRenamed} />
     {:else if current === you}
