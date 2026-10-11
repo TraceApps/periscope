@@ -188,14 +188,23 @@ pub async fn connect(
     let (name, access, rights) = reachable(&app, &user, id)?;
     // Who's connecting, as the computer will show it: "Jay (Chrome on Linux)".
     let by = viewer_label(&headers, &user.name);
-    open_session(&app, &headers, &ip, id, &name, Actor::User(&user), by, access == "ask", rights, offer, || {}).await
+    open_session(&app, &headers, &ip, id, &name, Actor::User(&user), by, access == "ask", rights, offer, || {}).await.map(sdp_response)
+}
+
+/// An agent's answer, as the viewer takes it.
+pub(crate) fn sdp_response(sdp: String) -> Response {
+    ([(header::CONTENT_TYPE, "application/sdp")], sdp).into_response()
 }
 
 /// "Jay (Chrome on Linux)": [who], and the browser or app the viewer said it is.
 pub(crate) fn viewer_label(headers: &HeaderMap, who: &str) -> String {
-    match headers
-        .get("x-periscope-viewer")
-        .and_then(|v| v.to_str().ok())
+    label_with(headers.get("x-periscope-viewer").and_then(|v| v.to_str().ok()), who)
+}
+
+/// The same with the browser or app named as [viewer] (a WebSocket's first
+/// message says it, where a header can't).
+pub(crate) fn label_with(viewer: Option<&str>, who: &str) -> String {
+    match viewer
         .map(|v| v.trim().chars().filter(|c| !c.is_control()).take(60).collect::<String>())
         .filter(|v| !v.is_empty())
     {
@@ -220,7 +229,7 @@ pub(crate) async fn open_session(
     rights: i64,
     offer: String,
     in_: impl FnOnce(),
-) -> ApiResult<Response> {
+) -> ApiResult<String> {
     let agent = app
         .agents
         .lock()
@@ -291,7 +300,7 @@ pub(crate) async fn open_session(
         }
         _ => sdp,
     };
-    Ok(([(header::CONTENT_TYPE, "application/sdp")], sdp).into_response())
+    Ok(sdp)
 }
 
 /// The viewer page for device [id], signed in; the sign-in page otherwise.
@@ -321,6 +330,9 @@ pub(crate) fn viewer_page(app: &App, offer: &str, name: &str, picture: String, d
     let ice: Vec<String> = if app.relay_only { Vec::new() } else { app.stun.iter().map(|s| format!("stun:{s}")).collect() };
     let config = json!({
         "offer": offer,
+        // The picture over HTTPS beside it, where the browser's own
+        // connection can't get through (bridge.rs).
+        "bridge": offer.strip_suffix("/connect").map(|b| format!("{b}/bridge")),
         "name": name,
         "picture": picture,
         "device": device,

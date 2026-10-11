@@ -7,6 +7,10 @@ license.workspace = true
 description = "Periscope's own protocol: what the agent and the app share, and the app's side of a session"
 publish = false
 
+[features]
+default = ["sound"]
+sound = ["dep:cpal", "dep:opus2", "dep:ringbuf"]
+
 [dependencies]
 anyhow.workspace = true
 tracing.workspace = true
@@ -15,10 +19,12 @@ periscope-rdp = { path = "../periscope-rdp" }
 periscope-vnc = { path = "../periscope-vnc" }
 socket2 = "0.6"
 libc = "0.2"
-# The agent's sound (src/audio.rs), with the same crates RDP sound uses.
-cpal = "0.17"
-opus2 = { version = "0.4", features = ["bundled"] }
-ringbuf = "0.5"
+# The agent's sound (src/audio.rs), with the same crates RDP sound uses: the
+# app's, left out where nothing plays it (the server, which views a computer
+# for a browser and passes the sound on as it came).
+cpal = { version = "0.17", optional = true }
+opus2 = { version = "0.4", features = ["bundled"], optional = true }
+ringbuf = { version = "0.5", optional = true }
 # Who's at each end (src/identity.rs).
 base64 = "0.22"
 sha2 = "0.10"

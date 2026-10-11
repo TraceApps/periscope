@@ -23,7 +23,7 @@ if [ -z "${IN_CONTAINER:-}" ]; then
   # keeps the image, so this is instant after the first time.
   docker build -q -t periscope-linux-builder -f tool/linux-builder.Dockerfile tool >/dev/null
   exec docker run --rm \
-    -e IN_CONTAINER=1 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e WITH_SERVER -e PROFILE \
+    -e IN_CONTAINER=1 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e WITH_SERVER -e PROFILE -e CARGO_BUILD_JOBS \
     -v "$PWD":/src -w /src \
     -v periscope-agent-cargo:/root/.cargo \
     -v periscope-agent-rustup:/root/.rustup \

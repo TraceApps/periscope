@@ -33,6 +33,7 @@ mod browse;
 mod agents;
 mod auth;
 mod backup;
+mod bridge;
 mod connect;
 mod db;
 mod deploy;
@@ -240,6 +241,7 @@ async fn main() -> Result<()> {
         .route("/devices/{id}/browse/op", post(browse::change))
         .route("/share-links/{token}", axum::routing::delete(share::revoke))
         .route("/share/{token}/connect", post(share::connect))
+        .route("/share/{token}/bridge", get(bridge::share))
         .route("/devices/{id}/picture", get(pictures::get).put(pictures::put))
         .route("/hosts/{id}/picture", get(pictures::host_get).put(pictures::host_put))
         .route("/hosts/client/{client}/picture", get(pictures::client_get).put(pictures::client_put))
@@ -287,6 +289,8 @@ async fn main() -> Result<()> {
         .route("/backups/{name}/restore", post(backup::restore))
         .route("/setup/restore", axum::routing::put(backup::setup_restore).layer(axum::extract::DefaultBodyLimit::disable()))
         .route("/devices/{id}/connect", post(connect::connect))
+        // The picture over HTTPS, where a browser's WebRTC can't get through.
+        .route("/devices/{id}/bridge", get(bridge::device))
         .route("/join-links", post(devices::new_link))
         .route("/join-links/{token}", get(devices::link_status))
         .route("/join/{token}", get(devices::link_info))

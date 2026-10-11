@@ -10,7 +10,19 @@
 //! through a Periscope Server, when the app carries the offer there and
 //! brings the answer back ([Me::via_server]).
 
+#[cfg(feature = "sound")]
 mod audio;
+/// Without sound (the server): no player, said so once.
+#[cfg(not(feature = "sound"))]
+mod audio {
+    pub struct Player;
+    impl Player {
+        pub fn new() -> anyhow::Result<Self> {
+            anyhow::bail!("built without sound")
+        }
+        pub fn packet(&mut self, _opus: &[u8]) {}
+    }
+}
 pub mod files;
 pub mod identity;
 mod pacing;
@@ -1697,6 +1709,13 @@ fn spawn_snapshots(
 /// Whether an access unit (Annex B) holds a keyframe: an IDR slice or the
 /// parameter sets that come before one (H.265: a picture to start from, or
 /// the parameter sets before one).
+/// Whether [data] (Annex B) starts a picture that needs none before it (an
+/// H.265 one when [h265]): where a decoder can begin. The server's bridge
+/// uses it too.
+pub fn starts_fresh(data: &[u8], h265: bool) -> bool {
+    is_keyframe(data, if h265 { Video::H265 } else { Video::H264 })
+}
+
 fn is_keyframe(data: &[u8], video: Video) -> bool {
     let mut i = 0;
     while i + 3 < data.len() {

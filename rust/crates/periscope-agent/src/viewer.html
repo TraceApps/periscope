@@ -3267,11 +3267,309 @@ const LOCAL_NETWORK_BLOCKED = () => `This browser kept the page from reaching ${
   'Allow this site to connect to devices on your local network: choose Allow if the browser asks, or turn on ' +
   'Local Network Access in the site\'s settings (the icon at the left of the address bar). Then Try Again. ' +
   'The Periscope app connects without it.';
-async function open(ready) {
+// Where this browser's own connection can't get through (a network that
+// lets only web traffic out, a server behind a Cloudflare Tunnel, a browser
+// kept from the local network): the server views the computer itself and
+// passes the picture on over this page's WebSocket (the server's
+// bridge.rs), decoded here with WebCodecs. Shaped like an RTCPeerConnection
+// and its data channels as far as this page uses them, so the rest of the
+// page carries on as it is.
+class BridgeChannel extends EventTarget {
+  constructor(peer, id, label, opts) {
+    super();
+    this.peer = peer;
+    this.id = id;
+    this.label = label;
+    this.ordered = opts.ordered !== false;
+    this.maxRetransmits = opts.maxRetransmits ?? null;
+    this.readyState = 'connecting';
+    this.binaryType = 'arraybuffer';
+    this.bufferedAmountLowThreshold = 0;
+    this.onmessage = this.onopen = this.onclose = null;
+  }
+  // The page's WebSocket's, which every channel shares.
+  get bufferedAmount() { return this.peer.ws?.bufferedAmount || 0; }
+  send(data) {
+    if (this.readyState !== 'open') throw new DOMException('The channel is not open', 'InvalidStateError');
+    const binary = typeof data !== 'string';
+    const body = !binary ? new TextEncoder().encode(data)
+      : data instanceof ArrayBuffer ? new Uint8Array(data)
+      : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    const out = new Uint8Array(4 + body.length);
+    out[0] = 68;
+    out[1] = this.id >> 8;
+    out[2] = this.id & 255;
+    out[3] = binary ? 1 : 0;
+    out.set(body, 4);
+    this.peer.ws.send(out);
+  }
+  close() {
+    if (this.readyState === 'closed') return;
+    this.peer.say({ t: 'close', id: this.id });
+    this.ended();
+  }
+  fire(type, init) {
+    const e = type === 'message' ? new MessageEvent('message', init) : new Event(type);
+    this.dispatchEvent(e);
+    this['on' + type]?.(e);
+  }
+  opened() {
+    if (this.readyState !== 'connecting') return;
+    this.readyState = 'open';
+    this.fire('open');
+  }
+  ended() {
+    if (this.readyState === 'closed') return;
+    this.readyState = 'closed';
+    this.fire('close');
+  }
+}
+
+// The H.264 codec string for WebCodecs, from the sequence parameter set in
+// a keyframe ("avc1.640028"); a common one when there's none.
+function avcCodec(data) {
+  for (let i = 0; i + 7 < data.length; i++) {
+    if (data[i] === 0 && data[i + 1] === 0 && data[i + 2] === 1 && (data[i + 3] & 0x1f) === 7) {
+      const hex = b => b.toString(16).padStart(2, '0');
+      return `avc1.${hex(data[i + 4])}${hex(data[i + 5])}${hex(data[i + 6])}`;
+    }
+  }
+  return 'avc1.640028';
+}
+// H.265 Main, level 5.1: what decoders that take H.265 at all take.
+const HEVC_CODEC = 'hvc1.1.6.L153.B0';
+async function hevcDecodes() {
+  try { return !!(await VideoDecoder.isConfigSupported({ codec: HEVC_CODEC })).supported; } catch { return false; }
+}
+
+class BridgePeer extends EventTarget {
+  constructor(url) {
+    super();
+    this.url = url;
+    this.channels = new Map();
+    this.next = 0;
+    this.connectionState = 'new';
+    this.iceConnectionState = 'new';
+    this.iceGatheringState = 'complete';
+    this.onconnectionstatechange = this.ontrack = null;
+    this.localDescription = null;
+    this.reached = false;
+    this.stats = { received: 0, decoded: 0, dropped: 0, bytes: 0, decodeTime: 0, w: 0, h: 0, fps: 0 };
+    this.painted = [];
+    this.decoding = new Map();
+    this.rtt = null;
+  }
+  createDataChannel(label, opts = {}) {
+    const ch = new BridgeChannel(this, this.next++, label, opts);
+    this.channels.set(ch.id, ch);
+    if (this.started) this.say({ t: 'open', id: ch.id, label, ordered: ch.ordered, maxRetransmits: ch.maxRetransmits });
+    return ch;
+  }
+  // What the page sets up for its own connection, which this has no use for.
+  addTransceiver() { return { receiver: {} }; }
+  getReceivers() { return []; }
+  say(m) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
+  // Opens the WebSocket; resolves with the session's offer and the agent's
+  // answer (for the sign-in code), or rejects as a refused offer would.
+  start(viewer) {
+    return new Promise((resolve, reject) => {
+      const url = new URL(this.url, location.href);
+      url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = this.ws = new WebSocket(url);
+      ws.binaryType = 'arraybuffer';
+      this.state('connecting');
+      ws.onopen = async () => {
+        const channels = [...this.channels.values()].map(c => ({ id: c.id, label: c.label, ordered: c.ordered, maxRetransmits: c.maxRetransmits }));
+        ws.send(JSON.stringify({ t: 'start', viewer, h265: await hevcDecodes(), channels }));
+        this.started = true;
+      };
+      ws.onmessage = e => {
+        if (typeof e.data !== 'string') return this.packet(new Uint8Array(e.data));
+        let m = {};
+        try { m = JSON.parse(e.data); } catch { return; }
+        if (m.t === 'sdp') {
+          this.localDescription = { type: 'offer', sdp: m.offer };
+          resolve({ offer: m.offer, answer: m.answer });
+        } else if (m.t === 'error') {
+          const err = new Error(m.message);
+          err.final = !!m.final;
+          reject(err);
+          this.close();
+        } else if (m.t === 'open') this.channels.get(m.id)?.opened();
+        else if (m.t === 'close') this.channels.get(m.id)?.ended();
+        else if (m.t === 'state') {
+          if (m.state === 'connected') this.reached = true;
+          this.state(m.state);
+        } else if (m.t === 'pong') this.rtt = Date.now() - m.at;
+      };
+      ws.onclose = () => {
+        reject(new Error('The connection to the server closed.'));
+        if (this.connectionState !== 'closed') this.state('failed');
+        for (const c of this.channels.values()) c.ended();
+      };
+      this.timer = setInterval(() => this.tick(), 100);
+    });
+  }
+  tick() {
+    // Round trip to the server, every couple of seconds.
+    if (!this.pinged || Date.now() - this.pinged > 2000) {
+      this.pinged = Date.now();
+      this.say({ t: 'ping', at: this.pinged });
+    }
+    // An upload waiting for room: told when there is.
+    const now = this.bufferedAmount;
+    for (const c of this.channels.values()) {
+      if (this.lastBuffered > c.bufferedAmountLowThreshold && now <= c.bufferedAmountLowThreshold) c.fire('bufferedamountlow');
+    }
+    this.lastBuffered = now;
+    // Frames shown in the last second.
+    const cut = performance.now() - 1000;
+    while (this.painted.length && this.painted[0] < cut) this.painted.shift();
+    this.stats.fps = this.painted.length;
+  }
+  get bufferedAmount() { return this.ws?.bufferedAmount || 0; }
+  state(s) {
+    if (this.connectionState === s) return;
+    this.connectionState = s;
+    this.iceConnectionState = s === 'connected' ? 'connected' : s;
+    const e = new Event('connectionstatechange');
+    this.dispatchEvent(e);
+    this.onconnectionstatechange?.(e);
+    this.dispatchEvent(new Event('iceconnectionstatechange'));
+  }
+  packet(b) {
+    const kind = b[0];
+    if (kind === 68) {
+      const ch = this.channels.get((b[1] << 8) | b[2]);
+      if (!ch || ch.readyState !== 'open') return;
+      const body = b.slice(4);
+      ch.fire('message', { data: b[3] ? body.buffer : new TextDecoder().decode(body) });
+    } else if (kind === 86) this.video(b);
+    else if (kind === 65) this.audio(b);
+  }
+  askKey() {
+    if (Date.now() - (this.keyAt || 0) < 500) return;
+    this.keyAt = Date.now();
+    this.say({ t: 'key' });
+  }
+  video(b) {
+    const key = (b[1] & 1) === 1, h265 = (b[1] & 2) === 2;
+    const timestamp = Number(new DataView(b.buffer, b.byteOffset + 2, 8).getBigUint64(0));
+    const data = b.subarray(10);
+    this.stats.received++;
+    this.stats.bytes += b.length;
+    if (!this.decoder || this.decoder.state === 'closed') {
+      this.decoder = new VideoDecoder({ output: f => this.paint(f), error: () => { this.decoder = null; this.askKey(); } });
+    }
+    if (this.decoder.state !== 'configured' || this.h265 !== h265) {
+      // A decoder starts at a keyframe.
+      if (!key) { this.askKey(); return; }
+      try {
+        this.decoder.configure({ codec: h265 ? HEVC_CODEC : avcCodec(data), optimizeForLatency: true });
+      } catch { this.decoder = null; return; }
+      this.h265 = h265;
+      this.mime = h265 ? 'video/H265' : 'video/H264';
+    }
+    // Behind already: this one would only add to the wait; the next keyframe
+    // catches up.
+    if (!key && this.decoder.decodeQueueSize > 2) { this.stats.dropped++; this.askKey(); return; }
+    this.decoding.set(timestamp, performance.now());
+    try { this.decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp, data })); } catch { this.askKey(); }
+  }
+  paint(frame) {
+    const began = this.decoding.get(frame.timestamp);
+    if (began != null) { this.stats.decodeTime += (performance.now() - began) / 1000; this.decoding.delete(frame.timestamp); }
+    if (this.decoding.size > 30) this.decoding.clear();
+    const c = this.canvas ||= document.createElement('canvas');
+    if (c.width !== frame.displayWidth || c.height !== frame.displayHeight) {
+      c.width = frame.displayWidth;
+      c.height = frame.displayHeight;
+    }
+    (this.ctx ||= c.getContext('2d', { alpha: false, desynchronized: true })).drawImage(frame, 0, 0);
+    frame.close();
+    this.stats.decoded++;
+    this.stats.w = c.width;
+    this.stats.h = c.height;
+    this.painted.push(performance.now());
+    // The page shows a picture stream: the canvas's, from its first frame.
+    if (!this.videoTrack) {
+      const stream = c.captureStream();
+      this.videoTrack = stream.getVideoTracks()[0];
+      this.ontrack?.({ track: this.videoTrack, streams: [stream] });
+    }
+  }
+  audio(b) {
+    if (!this.sound) {
+      try {
+        const actx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+        const dest = actx.createMediaStreamDestination();
+        const decoder = new AudioDecoder({ output: d => this.play(d), error: () => { this.sound = null; } });
+        decoder.configure({ codec: 'opus', sampleRate: 48000, numberOfChannels: 2 });
+        this.sound = { actx, dest, decoder, at: 0 };
+        this.ontrack?.({ track: dest.stream.getAudioTracks()[0], streams: [dest.stream] });
+        // A browser starts sound only after a click or a key on the page.
+        const resume = () => { if (actx.state === 'suspended') actx.resume(); };
+        addEventListener('pointerdown', resume);
+        addEventListener('keydown', resume);
+        resume();
+      } catch { this.sound = { off: true }; }
+    }
+    if (this.sound.off) return;
+    const timestamp = Number(new DataView(b.buffer, b.byteOffset + 1, 8).getBigUint64(0));
+    try { this.sound.decoder.decode(new EncodedAudioChunk({ type: 'key', timestamp, data: b.subarray(9) })); } catch {}
+  }
+  play(d) {
+    const s = this.sound;
+    if (!s || s.off) { d.close(); return; }
+    const buf = s.actx.createBuffer(d.numberOfChannels, d.numberOfFrames, d.sampleRate);
+    for (let ch = 0; ch < d.numberOfChannels; ch++) {
+      const plane = new Float32Array(d.numberOfFrames);
+      d.copyTo(plane, { planeIndex: ch, format: 'f32-planar' });
+      buf.copyToChannel(plane, ch);
+    }
+    d.close();
+    const src = s.actx.createBufferSource();
+    src.buffer = buf;
+    src.connect(s.dest);
+    // A little held to ride out the network; fallen behind (or too far
+    // ahead, after a stall), started again just after now.
+    const now = s.actx.currentTime;
+    if (s.at < now || s.at > now + 0.25) s.at = now + 0.05;
+    src.start(s.at);
+    s.at += buf.duration;
+  }
+  async getStats() {
+    const s = this.stats, m = new Map();
+    m.set('v', { id: 'v', type: 'inbound-rtp', kind: 'video', framesReceived: s.received, framesDecoded: s.decoded, framesDropped: s.dropped,
+      freezeCount: 0, bytesReceived: s.bytes, totalDecodeTime: s.decodeTime, frameWidth: s.w, frameHeight: s.h,
+      jitterBufferDelay: 0, jitterBufferEmittedCount: s.decoded, framesPerSecond: s.fps, codecId: 'c' });
+    m.set('c', { id: 'c', type: 'codec', mimeType: this.mime || 'video/H264' });
+    m.set('t', { id: 't', type: 'transport', selectedCandidatePairId: 'p' });
+    m.set('p', { id: 'p', type: 'candidate-pair', currentRoundTripTime: this.rtt == null ? undefined : this.rtt / 1000, remoteCandidateId: 'r' });
+    m.set('r', { id: 'r', type: 'remote-candidate', foundation: 'psrelay' });
+    return m;
+  }
+  close() {
+    if (this.connectionState === 'closed') return;
+    clearInterval(this.timer);
+    this.state('closed');
+    try { this.ws?.close(); } catch {}
+    try { this.decoder?.close(); } catch {}
+    try { this.sound?.decoder?.close(); this.sound?.actx?.close(); } catch {}
+    this.videoTrack?.stop();
+    for (const c of this.channels.values()) c.ended();
+  }
+}
+
+// Once this browser's own connection couldn't get through, the picture
+// comes through the server for the rest of this page (see BridgePeer).
+let useBridge = false;
+async function open(ready, bridge = useBridge) {
   stage('Connecting');
   // Through a server, its public address services, to connect straight
-  // across the internet where the routers allow it.
-  const pc = new RTCPeerConnection({ certificates: [await identity()], iceServers: CONFIG.iceServers || [] });
+  // across the internet where the routers allow it; or, where that can't
+  // get through, through the server over HTTPS.
+  const pc = bridge ? new BridgePeer(CONFIG.bridge) : new RTCPeerConnection({ certificates: [await identity()], iceServers: CONFIG.iceServers || [] });
   pendingPc = pc;
   // Mouse, touch and keys go back on this, in order.
   // The monitor chosen before, when connecting again: in the channel's
@@ -3407,32 +3705,39 @@ async function open(ready) {
     // A new connection is a new stream: what was being recorded is saved first.
     if (conn === c) { if (typeof recorder !== 'undefined' && recorder) stopRecording(); attach(c); }
   };
-  await pc.setLocalDescription(await pc.createOffer());
-  await new Promise(done => {
-    if (pc.iceGatheringState === 'complete') return done();
-    pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && done();
-    setTimeout(done, 1500);
-  });
-  stage('Connecting');
-  const res = await fetch(OFFER, {
-    method: 'POST',
-    body: pc.localDescription.sdp,
-    headers: { 'X-Periscope-Viewer': browserName() },
-    credentials: 'same-origin',
-  });
-  if (!res.ok) {
-    pc.close();
-    // The server says why as JSON; the agent, as text.
-    const text = await res.text();
-    let why = text;
-    try { why = JSON.parse(text).error || text; } catch {}
-    const err = new Error(why);
-    // Refused (signed out, not theirs, gone), not a network or a computer
-    // that isn't there yet (offline for a moment is worth waiting out).
-    err.final = [401, 403, 404].includes(res.status);
-    throw err;
+  let answer, offerSdp;
+  if (bridge) {
+    // The server makes the offer and brings the computer's answer back.
+    ({ offer: offerSdp, answer } = await pc.start(browserName()));
+  } else {
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise(done => {
+      if (pc.iceGatheringState === 'complete') return done();
+      pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && done();
+      setTimeout(done, 1500);
+    });
+    stage('Connecting');
+    const res = await fetch(OFFER, {
+      method: 'POST',
+      body: pc.localDescription.sdp,
+      headers: { 'X-Periscope-Viewer': browserName() },
+      credentials: 'same-origin',
+    });
+    if (!res.ok) {
+      pc.close();
+      // The server says why as JSON; the agent, as text.
+      const text = await res.text();
+      let why = text;
+      try { why = JSON.parse(text).error || text; } catch {}
+      const err = new Error(why);
+      // Refused (signed out, not theirs, gone), not a network or a computer
+      // that isn't there yet (offline for a moment is worth waiting out).
+      err.final = [401, 403, 404].includes(res.status);
+      throw err;
+    }
+    answer = await res.text();
+    offerSdp = pc.localDescription.sdp;
   }
-  const answer = await res.text();
   lastAnswer = answer;
   // The first connection's way through ran out before it got in: said now,
   // not at the end of the wait.
@@ -3446,8 +3751,7 @@ async function open(ready) {
   });
   // The server's note of its relay over a WebSocket is for the app's peer;
   // a browser's WebRTC has no use for it.
-  await pc.setRemoteDescription({ type: 'answer', sdp: answer.replace(/^a=x-periscope-relay:.*\r?\n/m, '') });
-  const offerSdp = pc.localDescription.sdp;
+  if (!bridge) await pc.setRemoteDescription({ type: 'answer', sdp: answer.replace(/^a=x-periscope-relay:.*\r?\n/m, '') });
   const code = await pairingCode(fingerprint(answer), fingerprint(offerSdp), `${ufrag(offerSdp)}|${ufrag(answer)}`);
   hello = signIn(dc, code, browserName());
   watch(c);
@@ -4105,8 +4409,13 @@ async function connect() {
   // than left on "Still working" for good. (The connection that never got in
   // is closed so it can't join later, behind a new one.)
   let gaveUp = false;
+  // Through the server over HTTPS instead (see BridgePeer), once, where
+  // this browser's own connection didn't get through; set below.
+  let viaServer = () => false;
+  let early = null;
   const fail = async () => {
     if (gaveUp) return;
+    if (viaServer()) return;
     gaveUp = true;
     failEarly = null;
     clearTimeout(giveUp);
@@ -4123,10 +4432,31 @@ async function connect() {
       : `${COMPUTER} didn't answer. It may be asleep or offline, its firewall may be blocking the connection, or this network may be blocking a direct one.`,
     "Couldn't Connect", 'Try Again');
   };
-  const giveUp = connectDeadline = setTimeout(fail, 30000);
+  let giveUp = connectDeadline = setTimeout(fail, 30000);
   failEarly = fail;
   conn = await new Promise((resolve, reject) => {
-    open(c => { if (!conn && !gaveUp) { clearTimeout(giveUp); failEarly = null; resolve(c); } }).catch(e => { clearTimeout(giveUp); failEarly = null; if (!gaveUp) reject(e); });
+    const ready = c => { if (!conn && !gaveUp) { clearTimeout(giveUp); clearTimeout(early); failEarly = null; resolve(c); } };
+    const broke = e => { clearTimeout(giveUp); clearTimeout(early); failEarly = null; if (!gaveUp) reject(e); };
+    viaServer = () => {
+      if (!CONFIG.bridge || useBridge || gaveUp || conn || !('VideoDecoder' in window)) return false;
+      useBridge = true;
+      clearTimeout(early);
+      // The connection that didn't get through goes, so it can't join later.
+      try { pendingPc?.close(); } catch {}
+      pendingPc = null;
+      clearTimeout(giveUp);
+      giveUp = connectDeadline = setTimeout(fail, 30000);
+      failEarly = fail;
+      open(ready, true).catch(broke);
+      return true;
+    };
+    // Not through to the computer in 8 s, encryption and all: it won't be
+    // (a connection that gets through does in a second or two). Reached but
+    // not up counts too: a way through that carries the checks and drops
+    // the rest.
+    early = setTimeout(() => { if (pendingPc && pendingPc.connectionState !== 'connected') viaServer(); }, 8000);
+    // What the first try does after that is no longer this page's business.
+    open(ready).catch(e => { if (!useBridge) broke(e); });
   });
   stateParts('stateText').textContent = 'Waiting for the first picture';
   attach(conn);

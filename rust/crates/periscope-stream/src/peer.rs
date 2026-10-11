@@ -111,6 +111,18 @@ pub const RELAY_HELLO: &[u8] = b"\xffPSR";
 /// home router open.
 const RELAY_EVERY: Duration = Duration::from_secs(10);
 
+/// A packet that couldn't go, as if lost on the way (and sent again if it
+/// matters): no room just now, or a firewall on this computer that lets no
+/// UDP out, or no way to that address from here. Not the end of the
+/// connection, which may well go another way (the relay's tunnel, another
+/// of the other end's addresses).
+fn lost(e: &std::io::Error) -> bool {
+    matches!(
+        e.kind(),
+        ErrorKind::WouldBlock | ErrorKind::PermissionDenied | ErrorKind::NetworkUnreachable | ErrorKind::HostUnreachable | ErrorKind::AddrNotAvailable
+    )
+}
+
 impl Relay {
     fn udp_fresh(&self) -> bool {
         self.udp_heard.is_some_and(|h| h.elapsed() < RELAY_UDP_FRESH)
@@ -268,7 +280,9 @@ impl Peer {
     pub fn relay_through(&mut self, addr: SocketAddr, token: &str) -> Result<()> {
         let mut hello = RELAY_HELLO.to_vec();
         hello.extend_from_slice(token.as_bytes());
-        self.socket.send_to(&hello, addr)?;
+        // A firewall here that lets no UDP out refuses it: the relay's
+        // tunnel is the way then (see [tunnel_to_relay]).
+        let _ = self.socket.send_to(&hello, addr);
         self.relay = Some(Relay {
             addr,
             hello: Some(hello),
@@ -388,7 +402,11 @@ impl Peer {
             let timeout = match self.rtc.poll_output()? {
                 Output::Timeout(t) => t,
                 Output::Transmit(t) => {
-                    self.transmit(&t.contents, t.destination)?;
+                    if let Err(e) = self.transmit(&t.contents, t.destination)
+                        && !lost(&e)
+                    {
+                        return Err(e.into());
+                    }
                     self.sent += 1;
                     continue;
                 }
@@ -544,7 +562,7 @@ impl Peer {
                     // The socket doesn't wait here: a packet it has no room
                     // for is lost, as any may be, and sent again if it matters.
                     match self.transmit(&t.contents, t.destination) {
-                        Err(e) if e.kind() != ErrorKind::WouldBlock => return Err(e.into()),
+                        Err(e) if !lost(&e) => return Err(e.into()),
                         _ => self.sent += 1,
                     }
                 }

@@ -189,6 +189,23 @@ pub async fn page(State(app): State<Arc<App>>, ip: ClientIp, Path(token): Path<S
     crate::connect::viewer_page(&app, &format!("/api/share/{token}/connect"), &name, String::new(), None, json!({ "by": by, "expires": expires }))
 }
 
+/// A guest's offer through a link, for the server's own session with the
+/// computer (bridge.rs): the answer, as [connect] gives it.
+pub(crate) async fn bridged(app: &Arc<App>, headers: &HeaderMap, ip: &ClientIp, token: &str, offer: String, viewer: Option<String>) -> ApiResult<String> {
+    let Some((id, name, ask)) = usable(app, token) else {
+        app.limits.failed(ip, crate::guard::Guess::Code);
+        return Err(ApiError::new(StatusCode::GONE, "This link has run out or been turned off."));
+    };
+    let by = crate::connect::label_with(viewer.as_deref(), &format!("Guest ({})", marker(token)));
+    crate::connect::open_session(app, headers, ip, id, &name, Actor::Nobody, by, ask, 0, offer, || {
+        let _ = app.db.lock().unwrap().execute(
+            "UPDATE share_links SET uses_left = uses_left - 1 WHERE token = ?1 AND uses_left IS NOT NULL",
+            params![token],
+        );
+    })
+    .await
+}
+
 /// A guest's offer, through a link.
 pub async fn connect(
     State(app): State<Arc<App>>,
@@ -211,4 +228,5 @@ pub async fn connect(
         );
     })
     .await
+    .map(crate::connect::sdp_response)
 }

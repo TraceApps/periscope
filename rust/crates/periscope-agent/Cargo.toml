@@ -14,7 +14,8 @@ portable = ["ffmpeg-next/static"]
 
 [dependencies]
 anyhow.workspace = true
-periscope-stream = { path = "../periscope-stream" }
+# Without the app's sound player: the agent sends sound, never plays it.
+periscope-stream = { path = "../periscope-stream", default-features = false }
 periscope-core = { path = "../periscope-core" }
 ffmpeg-next = { version = "9", default-features = false, features = ["codec", "format", "software-scaling"] }
 str0m = { version = "0.24", default-features = false, features = ["rust-crypto"] }

@@ -8,6 +8,10 @@ description = "Periscope Server: devices, people and connections from anywhere, 
 publish = false
 
 [dependencies]
+# Viewing a computer for a browser whose WebRTC can't get through, and
+# passing the picture on over HTTPS (bridge.rs); no sound played here.
+periscope-stream = { path = "../periscope-stream", default-features = false }
+str0m = { version = "0.24", default-features = false, features = ["rust-crypto"] }
 anyhow.workspace = true
 axum = { version = "0.8", features = ["ws"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal"] }
@@ -41,8 +45,3 @@ periscope-rdp = { path = "../periscope-rdp" }
 jpeg-encoder = "0.6"
 flate2 = "1"
 russh-sftp = "3.0.1"
-
-[dev-dependencies]
-# The relay's tunnel tried end to end with real peers (relay.rs tests).
-periscope-stream = { path = "../periscope-stream" }
-str0m = { version = "0.24", default-features = false, features = ["rust-crypto"] }

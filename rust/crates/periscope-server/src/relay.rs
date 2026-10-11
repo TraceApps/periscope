@@ -944,7 +944,7 @@ mod tests {
     /// str0m's own encryption and a data channel across.
     #[tokio::test(flavor = "multi_thread")]
     async fn peers_with_no_udp_connect_through_websockets() {
-        assert_eq!(connect_through_relay(false).await, ("over the WebSocket".to_owned(), "relay", true));
+        assert_eq!(connect_through_relay(false).await, ("over the WebSocket".to_owned(), "relay-web", true));
     }
 
     /// Where the relay's UDP gets through, that's the way: the WebSockets
