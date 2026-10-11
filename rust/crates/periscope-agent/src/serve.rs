@@ -156,7 +156,7 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
     } else {
         logln!("game controllers: off, {}", gamepad::NEEDS);
     }
-    let page = (port != 0).then(|| format!("{}#chat", settings.url()));
+    let page = (port != 0).then(|| settings.chat_url());
     let terminal = port == 0;
     stream(
         pattern,

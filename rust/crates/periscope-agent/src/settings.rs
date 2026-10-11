@@ -17,6 +17,7 @@ use serde_json::json;
 use crate::access::{Access, ONE_TIME_FOR, now};
 
 const PAGE: &str = include_str!("settings.html");
+const CHAT_PAGE: &str = include_str!("chat.html");
 
 /// What the page shows beside what's kept: who's connected now.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -132,6 +133,10 @@ impl Settings {
         }
     }
 
+    pub fn chat_url(&self) -> String {
+        format!("http://127.0.0.1:{}/chat", self.port)
+    }
+
     pub fn url(&self) -> String {
         format!("http://127.0.0.1:{}/settings", self.port)
     }
@@ -139,7 +144,7 @@ impl Settings {
     /// The page's answer to [req], or None when it isn't the page's.
     pub fn handle(&self, req: &mut tiny_http::Request) -> Option<Response> {
         let url = req.url().to_owned();
-        if url != "/settings" && !url.starts_with("/api/") {
+        if url != "/settings" && url != "/chat" && !url.starts_with("/api/") {
             return None;
         }
         if !self.local(req) {
@@ -172,6 +177,41 @@ impl Settings {
                     .with_header(header("Content-Type", "application/json"))
                     .with_header(header("Cache-Control", "no-store")),
             );
+        }
+        // Chat with whoever's connected isn't a setting: it's how the person
+        // at the computer talks back. Anyone here may open it and reply, so it
+        // sits ahead of the administrator gate below (still only from this
+        // computer, and with the page's token).
+        if url == "/chat" {
+            let page = CHAT_PAGE.replace("{{TOKEN}}", &self.token);
+            return Some(
+                tiny_http::Response::from_data(page.into_bytes())
+                    .with_header(header("Content-Type", "text/html; charset=utf-8"))
+                    .with_header(header("Cache-Control", "no-store")),
+            );
+        }
+        if url == "/api/chat" {
+            let token_ok = req
+                .headers()
+                .iter()
+                .any(|h| h.field.equiv("X-Periscope-Token") && h.value.as_str() == self.token);
+            if !token_ok {
+                return Some(text(403, "Open the chat from the agent's tray icon."));
+            }
+            return Some(match req.method() {
+                tiny_http::Method::Get => self.chat_state(),
+                tiny_http::Method::Post => {
+                    let mut body = String::new();
+                    let _ = req.as_reader().take(16 * 1024).read_to_string(&mut body);
+                    if self.status.lock().unwrap().viewer.is_none() {
+                        text(409, "Nobody's connected to chat with.")
+                    } else {
+                        self.chat.lock().unwrap().from_here(&body);
+                        self.chat_state()
+                    }
+                }
+                _ => text(405, "No."),
+            });
         }
         // The service's settings change who may take over this computer, so
         // only an administrator on it may open them.
@@ -251,15 +291,6 @@ impl Settings {
             (tiny_http::Method::Delete, "/api/password") => {
                 let _ = access.set_password(None);
                 true
-            }
-            // The conversation with whoever's connected, and a message to them.
-            (tiny_http::Method::Get, "/api/chat") => return Some(self.chat_state()),
-            (tiny_http::Method::Post, "/api/chat") => {
-                if self.status.lock().unwrap().viewer.is_none() {
-                    return Some(text(409, "Nobody's connected to chat with."));
-                }
-                self.chat.lock().unwrap().from_here(&body);
-                return Some(self.chat_state());
             }
             // Upgrade to Full Access, from here (the computer's page on the
             // server has it too).
@@ -431,5 +462,80 @@ mod tray_state_tests {
         s.server = None;
         assert_eq!(s.tray_state(), TrayState::Idle);
         assert_eq!(s.tray_line(), "Nobody is connected");
+    }
+}
+
+#[cfg(test)]
+mod chat_route_tests {
+    use super::*;
+    use std::io::{Read as _, Write as _};
+    use std::net::TcpStream;
+
+    // One HTTP/1.1 request to the test server, returning (status line, body).
+    fn request(port: u16, method: &str, path: &str, token: Option<&str>, body: Option<&str>) -> (String, String) {
+        let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        let mut head = format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
+        if let Some(t) = token {
+            head.push_str(&format!("X-Periscope-Token: {t}\r\n"));
+        }
+        if let Some(b) = body {
+            head.push_str(&format!("Content-Type: text/plain\r\nContent-Length: {}\r\n", b.len()));
+        }
+        head.push_str("\r\n");
+        if let Some(b) = body {
+            head.push_str(b);
+        }
+        s.write_all(head.as_bytes()).unwrap();
+        let mut raw = String::new();
+        s.read_to_string(&mut raw).unwrap();
+        let (headers, body) = raw.split_once("\r\n\r\n").unwrap_or((&raw, ""));
+        (headers.lines().next().unwrap_or("").to_owned(), body.to_owned())
+    }
+
+    #[test]
+    fn the_person_at_the_computer_can_open_chat_and_reply() {
+        // A real server on loopback, served by handle() exactly as the agent does.
+        let server = std::sync::Arc::new(tiny_http::Server::http("127.0.0.1:0").unwrap());
+        let port = server.server_addr().to_ip().unwrap().port();
+        let chat: crate::chat::Chat = std::sync::Arc::default();
+        let settings = std::sync::Arc::new(Settings::new(port, crate::about::about(), "fp".to_owned(), chat.clone()));
+        // Someone's connected, so a reply is allowed.
+        chat.lock().unwrap().begin("AA", "Ann (Firefox on Linux)");
+        settings.status.lock().unwrap().viewer = Some("Ann".to_owned());
+        let token = settings.token.clone();
+        {
+            let (server, settings) = (server.clone(), settings.clone());
+            std::thread::spawn(move || {
+                for mut req in server.incoming_requests() {
+                    match settings.handle(&mut req) {
+                        Some(resp) => req.respond(resp).ok(),
+                        None => req.respond(text(404, "no")).ok(),
+                    };
+                }
+            });
+        }
+
+        // The chat page itself: served to anyone on the computer, token baked in.
+        let (status, page) = request(port, "GET", "/chat", None, None);
+        assert!(status.contains("200"), "{status}");
+        assert!(page.contains(&token) && !page.contains("{{TOKEN}}"));
+        assert!(page.contains("Chat"));
+
+        // The conversation, read with the page's token.
+        let (status, state) = request(port, "GET", "/api/chat", Some(&token), None);
+        assert!(status.contains("200"), "{status}");
+        assert!(state.contains("\"revision\"") && state.contains("Ann"));
+
+        // Without the token: refused, but not with the administrator message.
+        let (status, _) = request(port, "GET", "/api/chat", None, None);
+        assert!(status.contains("403"));
+
+        // A reply from the computer goes to the viewer.
+        let (status, state) = request(port, "POST", "/api/chat", Some(&token), Some("on my way"));
+        assert!(status.contains("200"), "{status}");
+        assert!(state.contains("on my way"));
+        let chat = chat.lock().unwrap();
+        assert!(chat.messages.iter().any(|m| m.here && m.text == "on my way"));
+        assert_eq!(chat.to_send.len(), 1);
     }
 }

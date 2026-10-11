@@ -91,7 +91,7 @@ impl ksni::Tray for Tray {
                 label: "Chat…".into(),
                 icon_name: "dialog-messages".into(),
                 visible: self.status.viewer.is_some(),
-                activate: Box::new(|t: &mut Self| open(&format!("{}#chat", t.url))),
+                activate: Box::new(|t: &mut Self| open(&t.url.replace("/settings", "/chat"))),
                 ..Default::default()
             }
             .into(),
