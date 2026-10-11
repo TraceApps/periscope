@@ -5,10 +5,10 @@
 </script>
 
 <div class="load-error" role="alert">
-  <span class="mark"><Icon name="error" size={20} /></span>
+  <span class="mark"><Icon name="warning-circle" size={20} /></span>
   <p>Couldn't load this: {error}</p>
   {#if onRetry}
-    <button class="button" type="button" disabled={busy} onclick={onRetry}><Icon name="refresh" size={18} />Try Again</button>
+    <button class="button" type="button" disabled={busy} onclick={onRetry}><Icon name="arrow-counter-clockwise" size={18} />Try Again</button>
   {/if}
 </div>
 

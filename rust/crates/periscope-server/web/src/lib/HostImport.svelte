@@ -115,7 +115,7 @@
         {busy ? 'Importing…' : picked.length === 1 ? 'Import 1 Host' : `Import ${picked.length} Hosts`}
       </button>
     {:else}
-      <button class="button primary" type="button" onclick={() => fileInput?.click()}><Icon name="upload-file" size={18} />{step === 'nothing' ? 'Choose Other Files' : 'Choose Files'}</button>
+      <button class="button primary" type="button" onclick={() => fileInput?.click()}><Icon name="file-arrow-up" size={18} />{step === 'nothing' ? 'Choose Other Files' : 'Choose Files'}</button>
     {/if}
   {/snippet}
 </Modal>

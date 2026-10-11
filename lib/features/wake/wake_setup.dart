@@ -150,7 +150,7 @@ class _WakeSetupState extends State<_WakeSetup> {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  Icon(PsIcons.lightning, color: c.sleeping),
+                  Icon(PsIcons.wrench, color: c.sleeping),
                   const SizedBox(width: Tk.s2),
                   Expanded(
                     child: Text(
@@ -179,7 +179,7 @@ class _WakeSetupState extends State<_WakeSetup> {
                           color: _found ? c.reachable : c.textSecondary,
                         )
                       : null,
-                  prefixIcon: const Icon(PsIcons.cpu, size: 20),
+                  prefixIcon: const Icon(PsIcons.circuitry, size: 20),
                   suffixIcon: _finding
                       ? const Padding(
                           padding: EdgeInsets.all(14),
@@ -200,7 +200,7 @@ class _WakeSetupState extends State<_WakeSetup> {
                 children: <Widget>[
                   TextButton.icon(
                     onPressed: _finding ? null : () => _find(ask: true),
-                    icon: const Icon(PsIcons.globeHemisphereWest, size: 18),
+                    icon: const Icon(PsIcons.magicWand, size: 18),
                     label: Text(l.wakeFindAuto),
                   ),
                   TextButton.icon(
@@ -241,7 +241,7 @@ class _WakeSetupState extends State<_WakeSetup> {
                 ),
               const SizedBox(height: Tk.s3),
               DropdownButtonFormField<String?>(
-                icon: const Icon(PsIcons.caretDown, size: 18),
+                icon: const Icon(PsIcons.caretUpDown, size: 18),
                 initialValue: via,
                 decoration: InputDecoration(
                   labelText: l.editorWakeThrough,

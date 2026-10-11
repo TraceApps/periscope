@@ -79,7 +79,7 @@ class SupportScreen extends StatelessWidget {
             title: l.supportOtherWays,
             children: <Widget>[
               SettingsRow(
-                icon: PsIcons.starFill,
+                icon: PsIcons.githubLogo,
                 title: l.supportStar,
                 subtitle: l.supportStarSubtitle,
                 trailing: openIcon(),

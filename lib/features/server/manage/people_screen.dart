@@ -165,7 +165,7 @@ class _PeopleScreenState extends State<PeopleScreen>
   }
 
   Widget _inviteRow(AppLocalizations l, Map<String, Object?> i) => SettingsRow(
-    icon: PsIcons.envelopeSimple,
+    icon: PsIcons.userPlus,
     title: l.peopleInviteFor(
       i['role'] == 'admin' ? l.evRoleAdmin : l.evRoleMember,
     ),
@@ -183,7 +183,7 @@ class _PeopleScreenState extends State<PeopleScreen>
         ),
         IconButton(
           tooltip: l.peopleInviteCancel,
-          icon: const Icon(PsIcons.x, size: 20),
+          icon: const Icon(PsIcons.userMinus, size: 20),
           onPressed: () => unawaited(_cancelInvite(i)),
         ),
       ],

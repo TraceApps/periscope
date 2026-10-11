@@ -301,7 +301,7 @@ class _LogScreenState extends State<LogScreen> {
                           onPressed: shown.isEmpty
                               ? null
                               : () => unawaited(_share()),
-                          icon: const Icon(PsIcons.shareNetwork, size: 18),
+                          icon: const Icon(PsIcons.export, size: 18),
                           label: Text(l.serverLogShare),
                         ),
                       OutlinedButton.icon(

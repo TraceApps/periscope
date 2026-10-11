@@ -16,9 +16,13 @@ class CommandEntry {
     required this.section,
     required this.run,
     this.subtitle,
+    this.glyph,
   });
 
   final IconData icon;
+
+  /// Drawn in place of [icon] (an agent computer's mark).
+  final Widget Function(double size, Color color)? glyph;
   final String title;
   final String? subtitle;
 
@@ -251,11 +255,12 @@ class _CommandBarState extends State<_CommandBar> {
                 ),
                 child: Row(
                   children: <Widget>[
-                    Icon(
-                      e.icon,
-                      size: 20,
-                      color: lit ? c.accent : c.textSecondary,
-                    ),
+                    e.glyph?.call(20, lit ? c.accent : c.textSecondary) ??
+                        Icon(
+                          e.icon,
+                          size: 20,
+                          color: lit ? c.accent : c.textSecondary,
+                        ),
                     const SizedBox(width: Tk.s3),
                     Expanded(
                       child: Text(

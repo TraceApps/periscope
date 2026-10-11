@@ -44,7 +44,7 @@
       canConnect: d.online || (d.can_wake && d.manage), canWake: !d.online && d.can_wake && d.manage,
       canFiles: d.online && !!d.about?.files && d.access === 'unattended' && !d.temporary,
       hasPage: true, canShare: d.manage && !d.temporary, lastUsed: 0,
-      sub: d.about?.name ?? '', icon: 'cast-connected',
+      sub: d.about?.name ?? '', icon: 'periscope-mark',
     })),
     ...hosts.map((h) => {
       const port = h.port !== defaults[h.protocol] ? `:${h.port}` : '';
@@ -53,12 +53,12 @@
         tags: h.options?.tags ?? [], group: h.group ?? '',
         canConnect: true, canWake: h.mine && !!h.options?.mac && reach[h.id] !== true,
         canFiles: h.protocol === 'ssh', hasPage: false, canShare: h.mine, lastUsed: h.last_used ?? 0,
-        sub: `${h.username ? `${h.username}@` : ''}${h.address}${port}`, icon: h.protocol === 'ssh' ? 'terminal' : h.protocol === 'vnc' ? 'screen-share' : 'desktop',
+        sub: `${h.username ? `${h.username}@` : ''}${h.address}${port}`, icon: h.protocol === 'ssh' ? 'terminal-window' : h.protocol === 'vnc' ? 'monitor-play' : 'desktop',
       };
     }),
   ]);
 
-  const VERB_ICONS = { wake: 'bolt', files: 'folder-open', page: 'info', share: 'share' };
+  const VERB_ICONS = { wake: 'lightning', files: 'folder-open', page: 'identification-card', share: 'share-network' };
   function title(verb, name) {
     if (verb === 'wake') return t('commandWake', { name });
     if (verb === 'files') return t('commandFiles', { name });
@@ -124,7 +124,7 @@
 <dialog bind:this={dialog} class="bar" aria-label="Command Bar" onclose={onClose}
   onclick={(e) => { if (e.target === dialog) dialog.close(); }}>
   <div class="find">
-    <Icon name="search" size={20} />
+    <Icon name="magnifying-glass" size={20} />
     <input bind:this={input} bind:value={query} oninput={() => (lit = 0)} onkeydown={keys} placeholder={t('commandBarHint')}
       autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="cmd-list"
       aria-activedescendant={entries.length ? `cmd-${lit}` : undefined}>

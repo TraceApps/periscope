@@ -64,7 +64,7 @@
 {:else if !devices}
   <Spinner />
 {:else if !computers.length && !machines.length}
-  <Empty icon="folder" title="No Files to Open Yet">
+  <Empty icon="folder-open" title="No Files to Open Yet">
     A computer with Periscope's agent, or a saved SSH host, shows here.
   </Empty>
 {:else}
@@ -86,7 +86,7 @@
     {#each machines as h (h.id)}
       <li>
         <button type="button" class="row" onclick={() => onOpenHost(h)}>
-          <span class="tile"><Icon name="terminal" size={18} /></span>
+          <span class="tile"><Icon name="terminal-window" size={18} /></span>
           <span class="text">
             <span class="name">{h.label}</span>
             <span class="sub"><StatusDot status={hostStatus(h)} size={8} announce={false} />{h.username ? `${h.username}@` : ''}{h.address}</span>

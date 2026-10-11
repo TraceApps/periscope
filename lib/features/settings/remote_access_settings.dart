@@ -193,7 +193,7 @@ class _RemoteAccessSettingsState extends State<RemoteAccessSettings> {
         SettingsGroup(
           children: <Widget>[
             SettingsSwitch(
-              icon: PsIcons.screencast,
+              icon: PsIcons.broadcast,
               title: l.remoteAccessAllow,
               subtitle: l.remoteAccessAllowBody,
               value: on,

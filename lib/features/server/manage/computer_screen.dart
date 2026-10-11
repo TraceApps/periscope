@@ -659,7 +659,7 @@ class _ComputerScreenState extends State<ComputerScreen>
             if (online)
               FilledButton.icon(
                 onPressed: () => unawaited(_connect()),
-                icon: const Icon(PsIcons.screencast, size: 18),
+                icon: const Icon(PsIcons.plugsConnected, size: 18),
                 label: Text(l.commonConnect),
               )
             else if (canWake)
@@ -673,7 +673,7 @@ class _ComputerScreenState extends State<ComputerScreen>
             else
               FilledButton.icon(
                 onPressed: null,
-                icon: const Icon(PsIcons.screencast, size: 18),
+                icon: const Icon(PsIcons.plugsConnected, size: 18),
                 label: Text(l.commonConnect),
               ),
             if (files)
@@ -780,7 +780,7 @@ class _ComputerScreenState extends State<ComputerScreen>
           title: l.navSettings,
           children: <Widget>[
             SettingsLink(
-              icon: PsIcons.folder,
+              icon: PsIcons.squaresFour,
               title: l.deviceGroup,
               value: d['group'] as String? ?? '',
               onTap: manage ? () => unawaited(_regroup()) : () {},
@@ -795,7 +795,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                 children: <Widget>[
                   for (final t in tags)
                     InputChip(
-                      deleteIcon: const Icon(PsIcons.x, size: 14),
+                      deleteIcon: const Icon(PsIcons.minusCircle, size: 14),
                       label: Text(t),
                       onDeleted: manage ? () => unawaited(_dropTag(t)) : null,
                     ),
@@ -809,7 +809,7 @@ class _ComputerScreenState extends State<ComputerScreen>
               ),
             ),
             SettingsRow(
-              icon: PsIcons.lockOpen,
+              icon: PsIcons.doorOpen,
               title: l.deviceConnecting,
               subtitle: d['access'] == 'ask'
                   ? l.deviceAccessAskBody
@@ -817,7 +817,7 @@ class _ComputerScreenState extends State<ComputerScreen>
               below: DropdownButton<String>(
                 value: d['access'] as String? ?? 'unattended',
                 underline: const SizedBox.shrink(),
-                icon: const Icon(PsIcons.caretDown, size: 18),
+                icon: const Icon(PsIcons.caretUpDown, size: 18),
                 items: <DropdownMenuItem<String>>[
                   DropdownMenuItem<String>(
                     value: 'unattended',
@@ -878,7 +878,7 @@ class _ComputerScreenState extends State<ComputerScreen>
               ),
             if (manage) ...<Widget>[
               SettingsRow(
-                icon: PsIcons.bug,
+                icon: PsIcons.chartLine,
                 title: l.deviceDiag,
                 subtitle: switch (diagnostics) {
                   'keep' =>
@@ -911,14 +911,14 @@ class _ComputerScreenState extends State<ComputerScreen>
                 ),
               ),
               SettingsLink(
-                icon: PsIcons.article,
+                icon: PsIcons.scroll,
                 title: l.deviceLog,
                 subtitle: online ? l.deviceLogBody : l.deviceLogOffline,
                 onTap: online && !_busy ? () => unawaited(_log()) : () {},
               ),
             ],
             SettingsLink(
-              icon: PsIcons.notepad,
+              icon: PsIcons.note,
               title: l.deviceNotes,
               subtitle: (d['notes'] as String?)?.isNotEmpty == true
                   ? d['notes'] as String
@@ -943,8 +943,8 @@ class _ComputerScreenState extends State<ComputerScreen>
             if (d['runs_as'] == 'service' || d['runs_as'] == 'person')
               SettingsRow(
                 icon: d['runs_as'] == 'service'
-                    ? PsIcons.shieldCheck
-                    : PsIcons.user,
+                    ? PsIcons.shieldStar
+                    : PsIcons.person,
                 iconColor: d['runs_as'] == 'person' ? colors.accent : null,
                 title: l.deviceRunsAs,
                 subtitle: d['runs_as'] == 'service'
@@ -973,7 +973,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                 about['id'] != null &&
                 about['id'] != 'windows')
               SettingsRow(
-                icon: PsIcons.terminalWindow,
+                icon: PsIcons.terminal,
                 title: l.deviceUpgradeLinux,
                 subtitle: 'periscope-agent install-service',
               ),
@@ -1040,7 +1040,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                   ])
                     Chip(
                       avatar: Icon(
-                        about[key] == true ? PsIcons.check : PsIcons.x,
+                        about[key] == true ? PsIcons.check : PsIcons.prohibit,
                         size: 16,
                       ),
                       label: Text(label),
@@ -1055,7 +1055,7 @@ class _ComputerScreenState extends State<ComputerScreen>
           title: l.deviceAccess,
           children: <Widget>[
             SettingsRow(
-              icon: PsIcons.user,
+              icon: PsIcons.crown,
               title: l.deviceOwner,
               subtitle: d['owner'] as String? ?? '',
             ),
@@ -1081,7 +1081,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                 _historyRow(context, l, (e as Map).cast<String, Object?>(), d),
             if (history.length > 8 && !_allHistory)
               SettingsLink(
-                icon: PsIcons.caretDown,
+                icon: PsIcons.caretDoubleDown,
                 title: l.deviceShowAll(history.length),
                 onTap: () => setState(() => _allHistory = true),
               ),
@@ -1093,7 +1093,7 @@ class _ComputerScreenState extends State<ComputerScreen>
           title: temporary ? l.computerEndHelpTitle : l.computerRemoveTitle,
           children: <Widget>[
             SettingsRow(
-              icon: temporary ? PsIcons.x : PsIcons.trash,
+              icon: temporary ? PsIcons.phoneDisconnect : PsIcons.minusCircle,
               iconColor: colors.danger,
               title: temporary ? l.computerEndHelpBody : l.deviceRemoveBody,
               trailing: FilledButton(
@@ -1185,7 +1185,7 @@ class _ComputerScreenState extends State<ComputerScreen>
     final state = c is Map ? c['state'] : null;
     final running = state != null && state != 'done' && state != 'failed';
     return SettingsRow(
-      icon: PsIcons.frameCorners,
+      icon: PsIcons.rectangleDashed,
       title: l.deviceVirtualDisplay,
       subtitle: version != null
           ? l.deviceVirtualDisplayVersion(version)
@@ -1538,7 +1538,7 @@ class _ShareLinksState extends State<_ShareLinks> {
         ),
         for (final x in _links)
           SettingsRow(
-            icon: PsIcons.clock,
+            icon: PsIcons.clockCountdown,
             title: l.shareLinkUntil(
               when.format(
                 DateTime.fromMillisecondsSinceEpoch(
@@ -1600,7 +1600,7 @@ class _LinkDialogState extends State<_LinkDialog> {
             Text(l.shareLinkDialogBody),
             const SizedBox(height: Tk.s4),
             DropdownButtonFormField<int>(
-              icon: const Icon(PsIcons.caretDown, size: 18),
+              icon: const Icon(PsIcons.caretUpDown, size: 18),
               initialValue: _minutes,
               decoration: InputDecoration(labelText: l.shareLinkWorksFor),
               items: <DropdownMenuItem<int>>[

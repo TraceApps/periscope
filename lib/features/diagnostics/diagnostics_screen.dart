@@ -66,7 +66,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
               footer: l.diagnosticsPrivacy,
               children: <Widget>[
                 SettingsSwitch(
-                  icon: PsIcons.bug,
+                  icon: PsIcons.chartLine,
                   title: l.diagnosticsLogging,
                   subtitle: l.diagnosticsLoggingBody,
                   value: settings.diagnosticLogging,
@@ -91,15 +91,15 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                 for (final log in logs)
                   SettingsRow(
                     icon: log.kind == 'session'
-                        ? PsIcons.monitor
-                        : PsIcons.article,
+                        ? PsIcons.screencast
+                        : PsIcons.scroll,
                     title: agentLogTitle(l, _asAgentLog(log)),
                     subtitle: agentLogDetail(l, _asAgentLog(log), now, locale),
                     onTap: () => _open(log),
                   ),
                 if (logs.isNotEmpty)
                   SettingsRow(
-                    icon: PsIcons.trash,
+                    icon: PsIcons.xCircle,
                     title: l.diagnosticsClear,
                     onTap: _clear,
                   ),
@@ -109,7 +109,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
               title: l.diagnosticsTools,
               children: <Widget>[
                 SettingsSwitch(
-                  icon: PsIcons.receipt,
+                  icon: PsIcons.scroll,
                   title: l.settingsInputLog,
                   subtitle: l.settingsInputLogBody,
                   value: settings.showInputLog,

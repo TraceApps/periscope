@@ -16,22 +16,22 @@
 </div>
 
 <ul class="list">
-  <li><a href="/account" onclick={(e) => { e.preventDefault(); onGo('/account'); }}><Icon name="user" /><span>Account</span><Icon name="chevron-right" /></a></li>
-  <li><a href="/settings" onclick={(e) => { e.preventDefault(); onGo('/settings'); }}><Icon name="settings" /><span>Settings</span><Icon name="chevron-right" /></a></li>
+  <li><a href="/account" onclick={(e) => { e.preventDefault(); onGo('/account'); }}><Icon name="user" /><span>Account</span><Icon name="caret-right" /></a></li>
+  <li><a href="/settings" onclick={(e) => { e.preventDefault(); onGo('/settings'); }}><Icon name="gear" /><span>Settings</span><Icon name="caret-right" /></a></li>
 </ul>
 
 {#if admin.length}
   <h2>Admin</h2>
   <ul class="list">
     {#each admin as p (p.path)}
-      <li><a href={p.path} onclick={(e) => { e.preventDefault(); onGo(p.path); }}><Icon name={p.icon} /><span>{p.label}</span><Icon name="chevron-right" /></a></li>
+      <li><a href={p.path} onclick={(e) => { e.preventDefault(); onGo(p.path); }}><Icon name={p.icon} /><span>{p.label}</span><Icon name="caret-right" /></a></li>
     {/each}
   </ul>
 {/if}
 
 <ul class="list">
-  <li class="keys"><button type="button" onclick={onShortcuts}><Icon name="keyboard" /><span>Keyboard Shortcuts</span></button></li>
-  <li><button type="button" onclick={onSignOut}><Icon name="logout" /><span>Sign Out</span></button></li>
+  <li class="keys"><button type="button" onclick={onShortcuts}><Icon name="command" /><span>Keyboard Shortcuts</span></button></li>
+  <li><button type="button" onclick={onSignOut}><Icon name="sign-out" /><span>Sign Out</span></button></li>
 </ul>
 
 <style>

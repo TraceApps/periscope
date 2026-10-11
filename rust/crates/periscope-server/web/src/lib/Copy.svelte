@@ -22,7 +22,7 @@
   <label for={id}>{label}</label>
   <div class="row">
     <input {id} readonly {value} class:mono onfocus={(e) => e.target.select()}>
-    <button type="button" class="button" class:primary={!copied} onclick={copy}><Icon name={copied ? 'check' : 'copy'} size={18} />{copied ? 'Copied' : 'Copy'}</button>
+    <button type="button" class="button" class:primary={!copied} onclick={copy}><Icon name={copied ? 'check-circle' : 'copy'} size={18} />{copied ? 'Copied' : 'Copy'}</button>
   </div>
 </div>
 

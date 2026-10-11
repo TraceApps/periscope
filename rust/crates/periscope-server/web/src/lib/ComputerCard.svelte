@@ -24,7 +24,7 @@
   let { item, view = 'grid', menu = [], picked = false, selecting = false, slot = false, onPick = null, onConnect, onWake = null, onTag, tagOn, onPage = null, extra = null, fresh = false } = $props();
 
   const KINDS = { agent: 'Agent', ssh: 'SSH', sftp: 'SFTP', rdp: 'RDP', vnc: 'VNC' };
-  const KIND_ICONS = { agent: 'cast-connected', ssh: 'terminal', sftp: 'folder-copy', rdp: 'desktop', vnc: 'screen-share' };
+  const KIND_ICONS = { agent: 'periscope-mark', ssh: 'terminal-window', sftp: 'folders', rdp: 'desktop', vnc: 'monitor-play' };
   const asleep = $derived(item.status === 'asleep');
   const off = $derived(item.status === 'offline');
   const dot = $derived(item.waking ? 'asleep' : item.viewer ? 'in-use' : item.status);
@@ -60,7 +60,7 @@
 
 {#snippet mark(size)}
   {#if item.os?.id}<OsBadge id={item.os.id} kernel={item.os.kernel} {size} />
-  {:else}<span class="glyph"><Icon name={KIND_ICONS[item.kind] ?? 'devices'} size={Math.round(size * 0.6)} /></span>{/if}
+  {:else}<span class="glyph"><Icon name={KIND_ICONS[item.kind] ?? 'monitor'} size={Math.round(size * 0.6)} /></span>{/if}
 {/snippet}
 
 {#snippet status()}
@@ -83,7 +83,7 @@
     {:else}
       <span class="name">{item.name}</span>
     {/if}
-    {#if item.favorite}<span class="star" title="Favorite"><Icon name="star" size={14} /><span class="visually-hidden">Favorite</span></span>{/if}
+    {#if item.favorite}<span class="star" title="Favorite"><Icon name="star-fill" size={14} /><span class="visually-hidden">Favorite</span></span>{/if}
   </span>
 {/snippet}
 
@@ -112,7 +112,7 @@
     <div class="line">{@render status()}
       <!-- Asleep: Wake, the thing to do, where the address would be. -->
       {#if asleep && onWake && !item.waking}
-        <button class="wake" type="button" aria-label="{t('commonWake')} {item.name}" onclick={onWake}><Icon name="bolt" size={14} />{t('commonWake')}</button>
+        <button class="wake" type="button" aria-label="{t('commonWake')} {item.name}" onclick={onWake}><Icon name="lightning" size={14} />{t('commonWake')}</button>
       {:else if meta}<span class="meta">{meta}</span>{/if}
     </div>
     {#if item.owner}<span class="owner">{item.owner}</span>{/if}
@@ -134,7 +134,7 @@
     </div>
     <div class="acts">
       {#if asleep && onWake && !item.waking}
-        <button class="icon" type="button" title={t('commonWake')} aria-label="{t('commonWake')} {item.name}" onclick={onWake}><Icon name="bolt" size={18} /></button>
+        <button class="icon" type="button" title={t('commonWake')} aria-label="{t('commonWake')} {item.name}" onclick={onWake}><Icon name="lightning" size={18} /></button>
       {/if}
       <MenuButton label="More for {item.name}" items={menu} />
     </div>
@@ -149,7 +149,7 @@
     <span class="meta" role="cell">{item.lastSeen ?? ''}</span>
     <span class="acts" role="cell">
       {#if asleep && onWake && !item.waking}
-        <button class="icon" type="button" title={t('commonWake')} aria-label="{t('commonWake')} {item.name}" onclick={onWake}><Icon name="bolt" size={18} /></button>
+        <button class="icon" type="button" title={t('commonWake')} aria-label="{t('commonWake')} {item.name}" onclick={onWake}><Icon name="lightning" size={18} /></button>
       {:else if can && !toPage}
         <button class="button small" type="button" onclick={onConnect}>{t('commonConnect')}</button>
       {/if}

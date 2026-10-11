@@ -133,7 +133,7 @@
   const fingerprintText = (fp) => (/^[0-9a-f]+$/i.test(fp ?? '') && fp.length % 2 === 0 ? fp.toUpperCase().match(/../g).join(':') : (fp ?? ''));
 
   // The protocol tiles, and arrow keys between them as a radio group has.
-  const PROTOCOLS = [['ssh', 'SSH', 'terminal', t('editorProtocolSshBody')], ['rdp', 'RDP', 'desktop', t('editorProtocolRdpBody')], ['vnc', 'VNC', 'screen-share', t('editorProtocolVncBody')]];
+  const PROTOCOLS = [['ssh', 'SSH', 'terminal-window', t('editorProtocolSshBody')], ['rdp', 'RDP', 'desktop', t('editorProtocolRdpBody')], ['vnc', 'VNC', 'monitor-play', t('editorProtocolVncBody')]];
   function pickProtocol(value) {
     editing.protocol = value;
     protocolChanged();
@@ -196,7 +196,7 @@
             </span>
           {:else}
             <span class="field-hint">Changed on purpose (a reinstall, say)? Forget it and the next connection asks again.</span>
-            <span class="row-end"><button class="button small" type="button" onclick={() => (forgetting = true)}><Icon name="key" size={16} />Forget</button></span>
+            <span class="row-end"><button class="button small" type="button" onclick={() => (forgetting = true)}><Icon name="eraser" size={16} />Forget</button></span>
           {/if}
         </div>
       {/if}

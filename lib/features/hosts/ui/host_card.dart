@@ -9,6 +9,7 @@ import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../app/app_scope.dart';
 import '../../../core/widgets/launch_reveal.dart';
+import '../../../core/widgets/periscope_mark.dart';
 import '../../backup/host_mirror.dart';
 import '../model/host.dart';
 import 'status_dot.dart';
@@ -77,7 +78,7 @@ List<(HostAction, IconData, String)> serverComputerActions(
     if (!d.temporary) (HostAction.select, PsIcons.checkSquare, l.hostsSelect),
     (
       HostAction.remove,
-      d.temporary ? PsIcons.x : PsIcons.trash,
+      d.temporary ? PsIcons.phoneDisconnect : PsIcons.minusCircle,
       d.temporary ? l.hostEndHelpSession : l.manageRemove,
     ),
   ];
@@ -402,7 +403,7 @@ class _HostCardState extends State<HostCard>
                         top: Tk.s2,
                         left: Tk.s2,
                         child: Icon(
-                          PsIcons.checkCircleFill,
+                          PsIcons.checkSquareFill,
                           color: c.accentFill,
                           size: 22,
                         ),
@@ -458,7 +459,7 @@ class _HostCardState extends State<HostCard>
                         top: Tk.s2,
                         left: Tk.s2,
                         child: Icon(
-                          PsIcons.checkCircleFill,
+                          PsIcons.checkSquareFill,
                           color: c.accentFill,
                           size: 22,
                         ),
@@ -846,7 +847,7 @@ class _HostCardState extends State<HostCard>
                         ),
                       )
                     : widget.connected
-                    ? Icon(PsIcons.link, size: 16, color: c.accent)
+                    ? Icon(PsIcons.plugsConnected, size: 16, color: c.accent)
                     : null,
               ),
               _Menu(
@@ -1077,16 +1078,20 @@ List<PopupMenuEntry<HostAction>> _menuItems(
       if (connected) ...<PopupMenuEntry<HostAction>>[
         item(
           HostAction.goToSession,
-          PsIcons.signIn,
+          PsIcons.arrowRight,
           context.l10n.hostGoToSession,
         ),
         item(
           HostAction.disconnect,
-          PsIcons.signOut,
+          PsIcons.plugs,
           context.l10n.commonDisconnect,
         ),
       ] else
-        item(HostAction.connect, PsIcons.play, context.l10n.commonConnect),
+        item(
+          HostAction.connect,
+          PsIcons.plugsConnected,
+          context.l10n.commonConnect,
+        ),
       if (host.fromServer) ...<PopupMenuEntry<HostAction>>[
         if (status == Reachability.sleeping &&
             (AppScope.of(context).server?.deviceFor(host)?.manage ?? false))
@@ -1094,7 +1099,7 @@ List<PopupMenuEntry<HostAction>> _menuItems(
         const PopupMenuDivider(),
         item(
           HostAction.computerPage,
-          PsIcons.monitor,
+          PsIcons.identificationCard,
           context.l10n.hostComputerPage,
         ),
         for (final (a, icon, label) in serverComputerActions(context, host))
@@ -1121,26 +1126,22 @@ List<PopupMenuEntry<HostAction>> _menuItems(
       <PopupMenuEntry<HostAction>>[
         item(
           HostAction.goToSession,
-          PsIcons.signIn,
+          PsIcons.arrowRight,
           context.l10n.hostGoToSession,
         ),
         item(
           HostAction.disconnect,
-          PsIcons.signOut,
+          PsIcons.plugs,
           context.l10n.commonDisconnect,
         ),
       ],
     <PopupMenuEntry<HostAction>>[
       // Nothing to wake while it answers.
       if (!host.canWake)
-        item(
-          HostAction.setUpWake,
-          PsIcons.lightning,
-          context.l10n.hostSetUpWake,
-        )
+        item(HostAction.setUpWake, PsIcons.wrench, context.l10n.hostSetUpWake)
       else if (status != Reachability.reachable)
         item(HostAction.wake, PsIcons.lightning, context.l10n.commonWake),
-      item(HostAction.power, PsIcons.power, context.l10n.powerMenu),
+      item(HostAction.power, PsIcons.plugCharging, context.l10n.powerMenu),
     ],
     <PopupMenuEntry<HostAction>>[
       // Any host: a desktop host's files come over SSH to the same machine.
@@ -1170,15 +1171,15 @@ List<PopupMenuEntry<HostAction>> _menuItems(
     ],
     <PopupMenuEntry<HostAction>>[
       item(HostAction.edit, PsIcons.pencilSimple, context.l10n.commonEdit),
-      item(HostAction.duplicate, PsIcons.copy, context.l10n.commonDuplicate),
+      item(
+        HostAction.duplicate,
+        PsIcons.copySimple,
+        context.l10n.commonDuplicate,
+      ),
       if (canShareHost(context, host))
         item(HostAction.share, PsIcons.shareNetwork, context.l10n.commonShare),
       if (Theme.of(context).platform == TargetPlatform.android)
-        item(
-          HostAction.addToHome,
-          PsIcons.deviceMobile,
-          context.l10n.hostAddToHome,
-        ),
+        item(HostAction.addToHome, PsIcons.pushPin, context.l10n.hostAddToHome),
     ],
     <PopupMenuEntry<HostAction>>[
       item(HostAction.delete, PsIcons.trash, context.l10n.commonDelete),
@@ -1439,13 +1440,24 @@ class _ProtocolBadge extends StatelessWidget {
   }
 }
 
+/// Each kind of machine's own picture, the same as the web console's: no
+/// two kinds share one. An agent computer is Periscope's own mark, which is
+/// drawn (see [kindIcon]); where only a font glyph fits, it falls back to
+/// the plain monitor of Computers.
 IconData protocolIcon(Protocol p) => switch (p) {
   Protocol.ssh => PsIcons.terminalWindow,
   Protocol.sftp => PsIcons.folders,
-  Protocol.rdp => PsIcons.monitor,
-  Protocol.vnc => PsIcons.screencast,
-  Protocol.agent => PsIcons.screencast,
+  Protocol.rdp => PsIcons.desktop,
+  Protocol.vnc => PsIcons.monitorPlay,
+  Protocol.agent => PsIcons.monitor,
 };
+
+/// A machine's kind as a picture: [protocolIcon], or for an agent computer
+/// Periscope's mark in the same size and color.
+Widget kindIcon(Protocol p, {double size = 24, Color? color}) =>
+    p == Protocol.agent
+    ? PeriscopeMark(size: size, color: color)
+    : Icon(protocolIcon(p), size: size, color: color);
 
 /// The lens: the desktop (or terminal) as last seen, lit when the machine
 /// is on, dimmed and moon-tinted asleep, and faded to its system's mark
@@ -1518,11 +1530,7 @@ class HostPreview extends StatelessWidget {
     final os = host.os;
     final Widget mark = os != null
         ? OsBadge(os: os, size: small ? 28 : 48)
-        : Icon(
-            protocolIcon(host.protocol),
-            size: small ? 18 : 30,
-            color: c.textFaint,
-          );
+        : kindIcon(host.protocol, size: small ? 18 : 30, color: c.textFaint);
     return ColoredBox(
       color: c.surfaceHigh,
       child: Stack(

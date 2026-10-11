@@ -48,8 +48,8 @@
   const actions = $derived(powerActionsFor(os));
   const label = $derived(host?.label ?? '');
   const TILES = {
-    sleep: { title: 'Sleep', icon: 'bedtime', tint: 'sleep' },
-    restart: { title: 'Restart', icon: 'restart', tint: 'accent' },
+    sleep: { title: 'Sleep', icon: 'moon', tint: 'sleep' },
+    restart: { title: 'Restart', icon: 'repeat', tint: 'accent' },
     shutdown: { title: 'Shut Down', icon: 'power', tint: 'danger' },
   };
   const body = (a) => ({
@@ -210,12 +210,12 @@
         {#if loadError}<p class="error" role="alert">{loadError}</p><div class="row end"><button class="button" type="button" onclick={load}>Try Again</button></div>{:else}<Spinner />{/if}
       {:else if !route}
         <div class="notice">
-          <div class="line"><Icon name="terminal" size={20} /><span>Power actions sign in over SSH. Add an SSH login for this machine to use them.</span></div>
+          <div class="line"><Icon name="terminal-window" size={20} /><span>Power actions sign in over SSH. Add an SSH login for this machine to use them.</span></div>
           {#if addError}<p class="error" role="alert">{addError}</p>{/if}
           <div class="row end"><button class="button primary" type="button" disabled={adding} onclick={addSsh}><Icon name="plus" size={18} />Add SSH Login</button></div>
         </div>
       {:else if !actions.length}
-        <div class="notice"><div class="line"><Icon name="warning" size={20} /><span>This device's SSH is its own command line, so Periscope can't run power actions on it.</span></div></div>
+        <div class="notice"><div class="line"><Icon name="prohibit" size={20} /><span>This device's SSH is its own command line, so Periscope can't run power actions on it.</span></div></div>
       {:else}
         <p class="muted via">{route.id === host.id ? 'Over SSH' : `Over SSH, through ${route.label}`}</p>
         <div class="tiles" class:across={actions.length > 1}>
@@ -226,7 +226,7 @@
             </button>
           {/each}
         </div>
-        <p class="muted closes"><Icon name="logout" size={16} />Open sessions to this machine close first.</p>
+        <p class="muted closes"><Icon name="warning" size={16} />Open sessions to this machine close first.</p>
       {/if}
     {:else if stage === 'confirm'}
       <p>Anything unsaved on it is lost, for anyone using it.</p>

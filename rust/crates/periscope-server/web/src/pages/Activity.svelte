@@ -120,7 +120,7 @@
 <div class="tools">
   <label class="search">
     <span class="visually-hidden">Search activity</span>
-    <Icon name="search" size={18} />
+    <Icon name="magnifying-glass" size={18} />
     <input type="search" placeholder="Search names, computers, addresses" bind:value={query}>
   </label>
   <Segmented label="Show" value={filter} onchange={(v) => (filter = v)} options={FILTERS.map((f) => ({ value: f.key, label: f.label }))} />
@@ -132,7 +132,7 @@
 {#if !events && !loadError}
   <Spinner />
 {:else if events && !events.length}
-  <Empty compact icon={query || filter !== 'all' ? 'search' : 'activity'} title={query || filter !== 'all' ? t('activityNoMatchTitle') : t('activityEmptyTitle')}>
+  <Empty compact icon={query || filter !== 'all' ? 'magnifying-glass' : 'clock-counter-clockwise'} title={query || filter !== 'all' ? t('activityNoMatchTitle') : t('activityEmptyTitle')}>
     {query || filter !== 'all' ? t('activityNoMatchBody') : t('activityEmptyBody')}
   </Empty>
 {/if}

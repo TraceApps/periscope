@@ -141,7 +141,7 @@ class _WakeScreenState extends State<WakeScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Icon(
-                    PsIcons.checkCircleFill,
+                    PsIcons.circleFill,
                     size: 16,
                     color: c.reachable,
                   ),

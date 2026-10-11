@@ -167,7 +167,7 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
                       color: c.accentMuted,
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(PsIcons.check, size: 28, color: c.accent),
+                    child: Icon(PsIcons.checkCircle, size: 28, color: c.accent),
                   ),
                 ),
                 const SizedBox(height: Tk.s3),
@@ -305,7 +305,7 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
           ),
           FilledButton.icon(
             onPressed: _busy ? null : _make,
-            icon: const Icon(PsIcons.link, size: 18),
+            icon: const Icon(PsIcons.headset, size: 18),
             label: Text(l.helpGetCode),
           ),
         ],

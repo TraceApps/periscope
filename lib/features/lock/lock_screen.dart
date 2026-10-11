@@ -162,7 +162,7 @@ class _LockScreenState extends State<LockScreen> {
     final erase = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        icon: const Icon(PsIcons.arrowCounterClockwise),
+        icon: const Icon(PsIcons.broom),
         title: Text(l.lockForgotTitle),
         content: Text(l.lockForgotBody),
         actions: <Widget>[

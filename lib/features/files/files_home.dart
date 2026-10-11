@@ -161,7 +161,7 @@ class _MachineTile extends StatelessWidget {
           : CircleAvatar(
               radius: 18,
               backgroundColor: c.surface,
-              child: Icon(PsIcons.folder, color: c.accent, size: 20),
+              child: Icon(PsIcons.monitor, color: c.accent, size: 20),
             ),
       title: Text(host.label, overflow: TextOverflow.ellipsis),
       subtitle: Text(

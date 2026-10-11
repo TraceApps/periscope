@@ -108,7 +108,7 @@ Host? _saved(BuildContext context, String address, Protocol protocol) =>
 /// first where it's asleep and so on.
 Widget _connectChip(BuildContext context, Host host, {String? label}) =>
     ActionChip(
-      avatar: const Icon(PsIcons.play, size: 16),
+      avatar: const Icon(PsIcons.plugsConnected, size: 16),
       label: Text(label ?? context.l10n.commonConnect),
       onPressed: () {
         HostRequests.instance.add(HostRequestKind.connect, host.id);
@@ -196,7 +196,7 @@ class _NetworkTabState extends State<_NetworkTab>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Icon(PsIcons.broadcast, size: 48, color: c.accent),
+                    Icon(PsIcons.binoculars, size: 48, color: c.accent),
                     const SizedBox(height: Tk.s4),
                     Text(
                       context.l10n.discoveryScanning,
@@ -231,7 +231,7 @@ class _NetworkTabState extends State<_NetworkTab>
               ),
               TextButton.icon(
                 onPressed: _scanning ? null : _scan,
-                icon: const Icon(PsIcons.broadcast, size: 18),
+                icon: const Icon(PsIcons.binoculars, size: 18),
                 label: Text(context.l10n.discoveryScanAgain),
               ),
             ],

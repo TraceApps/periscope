@@ -113,7 +113,7 @@ class _DeployScreenState extends State<DeployScreen>
         children: <Widget>[
           for (final b in builds)
             SettingsRow(
-              icon: b['sha256'] == null ? PsIcons.prohibit : PsIcons.archive,
+              icon: b['sha256'] == null ? PsIcons.prohibit : PsIcons.package,
               iconColor: b['sha256'] == null ? colors.textFaint : null,
               title: '${b['label']}',
               subtitle: b['sha256'] == null
@@ -151,7 +151,7 @@ class _DeployScreenState extends State<DeployScreen>
               ),
           if (devices.isNotEmpty)
             SettingsLink(
-              icon: PsIcons.uploadSimple,
+              icon: PsIcons.arrowCircleUp,
               title: l.deployUpdateAll(behind),
               subtitle: behind == 0 ? l.deployUpdateNone : null,
               onTap: behind == 0 ? () {} : () => unawaited(_updateAll()),
@@ -178,7 +178,7 @@ class _DeployScreenState extends State<DeployScreen>
     final max = (k['max_uses'] as num?)?.toInt();
     final uses = (k['uses'] as num?)?.toInt() ?? 0;
     return SettingsRow(
-      icon: revoked ? PsIcons.prohibit : PsIcons.key,
+      icon: revoked ? PsIcons.toggleLeft : PsIcons.barcode,
       title: '${k['name']}',
       // As the web console's: its group, how its computers are reached, how
       // many it has added, and until when it works.
@@ -202,7 +202,7 @@ class _DeployScreenState extends State<DeployScreen>
               spacing: Tk.s2,
               children: <Widget>[
                 TextButton.icon(
-                  icon: const Icon(PsIcons.terminalWindow, size: 18),
+                  icon: const Icon(PsIcons.terminal, size: 18),
                   label: Text(l.deployKeyShowCommand),
                   onPressed: () => unawaited(
                     showDialog<void>(
@@ -226,7 +226,7 @@ class _DeployScreenState extends State<DeployScreen>
                   ),
                 ),
                 TextButton.icon(
-                  icon: const Icon(PsIcons.prohibit, size: 18),
+                  icon: const Icon(PsIcons.toggleLeft, size: 18),
                   label: Text(l.deployKeyRevoke),
                   onPressed: () => unawaited(_revoke(k)),
                 ),

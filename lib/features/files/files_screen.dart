@@ -843,7 +843,7 @@ class _FilesScreenState extends State<FilesScreen> {
   Widget _remotePane(bool atRoot) => _Pane(
     side: _Side.remote,
     title: widget.host.label,
-    icon: PsIcons.hardDrives,
+    icon: PsIcons.monitor,
     path: _path,
     entries: _entries,
     loading: _loading,
@@ -905,7 +905,7 @@ class _FilesScreenState extends State<FilesScreen> {
       if (_phone)
         IconButton(
           tooltip: context.l10n.sharedAdd,
-          icon: const Icon(PsIcons.plus, size: 20),
+          icon: const Icon(PsIcons.uploadSimple, size: 20),
           onPressed: _local == null ? null : _addLocal,
         ),
       IconButton(
@@ -1078,7 +1078,7 @@ class _Pane extends StatelessWidget {
           if (!atRoot && i == 0) {
             return ListTile(
               leading: Icon(
-                PsIcons.uploadSimple,
+                PsIcons.arrowElbowLeftUp,
                 color: c.textSecondary,
               ),
               title: Text(context.l10n.filesUp),
@@ -1209,15 +1209,15 @@ class _Pane extends StatelessWidget {
       'jpeg' ||
       'gif' ||
       'webp' ||
-      'svg' => PsIcons.image,
-      'mp4' || 'mkv' || 'mov' || 'webm' => PsIcons.filmStrip,
+      'svg' => PsIcons.fileImage,
+      'mp4' || 'mkv' || 'mov' || 'webm' => PsIcons.fileVideo,
       'mp3' || 'flac' || 'ogg' || 'wav' || 'm4a' => PsIcons.musicNote,
       'zip' ||
       'gz' ||
       'xz' ||
       'zst' ||
       'tar' ||
-      '7z' => PsIcons.archive,
+      '7z' => PsIcons.fileZip,
       'sh' ||
       'py' ||
       'rs' ||

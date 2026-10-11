@@ -90,7 +90,7 @@
       {#each links as l (l.token)}
         <li>
           <span class="link"><span class="mono">…{l.token.slice(-6)}</span> <span class="muted small">{until(l.expires)}{l.uses_left != null ? `, ${l.uses_left} left` : ''}{l.ask ? '' : ', no asking'}, made by {l.by}</span></span>
-          <button class="button small" type="button" onclick={() => revoke(l.token)}><Icon name="link-off" size={16} />Turn Off</button>
+          <button class="button small" type="button" onclick={() => revoke(l.token)}><Icon name="toggle-left" size={16} />Turn Off</button>
         </li>
       {/each}
     </ul>

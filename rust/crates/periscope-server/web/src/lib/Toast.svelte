@@ -11,13 +11,13 @@
     {#key toasts.current.id}
       <div class="toast" class:error={toasts.current.error} role={toasts.current.error ? 'alert' : 'status'}
         onmouseenter={() => hold(true)} onmouseleave={() => hold(false)} onfocusin={() => hold(true)} onfocusout={() => hold(false)}>
-        {#if toasts.current.error}<span class="mark"><Icon name="warning" size={18} /></span>{/if}
+        {#if toasts.current.error}<span class="mark"><Icon name="warning-circle" size={18} /></span>{/if}
         <span class="message">{toasts.current.message}</span>
         {#if toasts.current.action}
           {@const action = toasts.current.action}
           <button type="button" class="act" onclick={() => { dismiss(); action.run(); }}>{action.label}</button>
         {/if}
-        <button type="button" class="close" aria-label="Dismiss" title="Dismiss" onclick={dismiss}><Icon name="close" size={16} /></button>
+        <button type="button" class="close" aria-label="Dismiss" title="Dismiss" onclick={dismiss}><Icon name="x" size={16} /></button>
       </div>
     {/key}
   {/if}

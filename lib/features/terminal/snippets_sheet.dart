@@ -83,7 +83,7 @@ class _Snippets extends StatelessWidget {
                               contentPadding: EdgeInsets.zero,
                               leading: Icon(
                                 s.run
-                                    ? PsIcons.paperPlaneRight
+                                    ? PsIcons.arrowElbowDownLeft
                                     : PsIcons.textAlignLeft,
                                 color: c.accent,
                               ),

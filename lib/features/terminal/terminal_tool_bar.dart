@@ -113,7 +113,7 @@ class TerminalToolBar extends StatelessWidget {
                 children: <Widget>[
                   Text(terminalThemeName(theme), style: textStyle),
                   Icon(
-                    PsIcons.caretDown,
+                    PsIcons.caretUpDown,
                     size: 20,
                     color: c.textSecondary,
                   ),

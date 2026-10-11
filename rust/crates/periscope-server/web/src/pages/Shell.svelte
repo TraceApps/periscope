@@ -49,13 +49,13 @@
 
   // The places, in the app's order and with its icons.
   const pages = [
-    { path: '/devices', label: t('navHosts'), icon: 'devices' },
-    { path: '/sessions', label: t('navSessions'), icon: 'sessions' },
-    { path: '/files', label: t('navFiles'), icon: 'folder' },
-    { path: '/activity', label: t('manageActivity'), icon: 'activity', admin: true },
-    { path: '/people', label: t('managePeople'), icon: 'people', admin: true },
-    { path: '/deploy', label: t('manageDeploy'), icon: 'deploy', admin: true },
-    { path: '/server', label: t('navServer'), icon: 'server', admin: true },
+    { path: '/devices', label: t('navHosts'), icon: 'monitor' },
+    { path: '/sessions', label: t('navSessions'), icon: 'stack' },
+    { path: '/files', label: t('navFiles'), icon: 'folder-open' },
+    { path: '/activity', label: t('manageActivity'), icon: 'clock-counter-clockwise', admin: true },
+    { path: '/people', label: t('managePeople'), icon: 'users', admin: true },
+    { path: '/deploy', label: t('manageDeploy'), icon: 'rocket-launch', admin: true },
+    { path: '/server', label: t('navServer'), icon: 'hard-drives', admin: true },
   ];
   // Hosts (a terminal from the browser) when the server has it on, and always
   // for an admin, who can turn it on.
@@ -197,7 +197,7 @@
       <div class="brand-text"><span>Periscope</span>{#if server.name}<span class="server">{server.name}</span>{/if}</div>
       <button class="toggle" type="button" aria-expanded={wide} aria-label={wide ? t('navCollapse') : t('navExpand')}
         title="{wide ? t('navCollapse') : t('navExpand')} (Ctrl+B)" onclick={toggle}>
-        <Icon name={wide ? 'menu-open' : 'menu'} />
+        <Icon name="sidebar-simple" />
       </button>
     </div>
     <div class="items">
@@ -231,10 +231,10 @@
         <div class="scrim" onclick={() => (menuOpen = false)}></div>
         <div class="menu" role="menu" aria-label="You">
           <a role="menuitem" href="/account" onclick={(e) => go(e, '/account')}><Icon name="user" size={18} />{t('manageAccount')}</a>
-          <a role="menuitem" href="/settings" onclick={(e) => go(e, '/settings')}><Icon name="settings" size={18} />{t('navSettings')}</a>
-          <button role="menuitem" type="button" onclick={() => { menuOpen = false; showingKeys = true; }}><Icon name="keyboard" size={18} />{t('shortcutsTitle')}</button>
+          <a role="menuitem" href="/settings" onclick={(e) => go(e, '/settings')}><Icon name="gear" size={18} />{t('navSettings')}</a>
+          <button role="menuitem" type="button" onclick={() => { menuOpen = false; showingKeys = true; }}><Icon name="command" size={18} />{t('shortcutsTitle')}</button>
           <hr>
-          <button role="menuitem" type="button" onclick={signOut}><Icon name="logout" size={18} />{t('serverSignOut')}</button>
+          <button role="menuitem" type="button" onclick={signOut}><Icon name="sign-out" size={18} />{t('serverSignOut')}</button>
         </div>
       {/if}
     </div>
@@ -243,7 +243,7 @@
   <main>
     <!-- A person's page has its own way back, to People. -->
     {#if underYou && !personId}
-      <a class="to-you" href="/you" onclick={(e) => go(e, '/you')}><Icon name="back" size={18} />{t('navYou')}</a>
+      <a class="to-you" href="/you" onclick={(e) => go(e, '/you')}><Icon name="arrow-left" size={18} />{t('navYou')}</a>
     {/if}
     {#if current.path === '/devices' && deviceId}
       {#key deviceId}
@@ -301,7 +301,7 @@
 {#if showingKeys}<ShortcutsDialog onClose={() => (showingKeys = false)} />{/if}
 {#if commanding}
   <CommandBar {gateway}
-    pages={[...shown, { path: '/account', label: t('manageAccount'), icon: 'user' }, { path: '/settings', label: t('navSettings'), icon: 'settings' }]}
+    pages={[...shown, { path: '/account', label: t('manageAccount'), icon: 'user' }, { path: '/settings', label: t('navSettings'), icon: 'gear' }]}
     onGo={(to) => go(null, to)}
     onIntent={(it) => { commandIntent.value = { ...it, at: Date.now() }; if (path !== '/devices') go(null, '/devices'); }}
     onClose={() => (commanding = false)} />

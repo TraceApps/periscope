@@ -295,7 +295,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     SettingsGroup(
                       children: <Widget>[
                         SettingsLink(
-                          icon: PsIcons.caretDown,
+                          icon: PsIcons.caretDoubleDown,
                           title: l.activityMore,
                           onTap: _loading
                               ? () {}

@@ -298,14 +298,14 @@ class _AccountScreenState extends State<AccountScreen>
         children: <Widget>[
           if (hasPassword)
             SettingsLink(
-              icon: PsIcons.key,
+              icon: PsIcons.password,
               title: l.accountPasswordChange,
               subtitle: l.accountPasswordBody,
               onTap: () => unawaited(_password()),
             )
           else
             SettingsRow(
-              icon: PsIcons.prohibit,
+              icon: PsIcons.password,
               title: l.accountPassword,
               subtitle: l.accountPasswordNone,
             ),
@@ -327,12 +327,12 @@ class _AccountScreenState extends State<AccountScreen>
           ),
           if (twoStep) ...<Widget>[
             SettingsLink(
-              icon: PsIcons.password,
+              icon: PsIcons.lifebuoy,
               title: l.accountRecoveryNew,
               onTap: hasPassword ? () => unawaited(_newCodes()) : () {},
             ),
             SettingsLink(
-              icon: PsIcons.prohibit,
+              icon: PsIcons.shieldCheck,
               title: l.manageTurnOff,
               onTap: hasPassword ? () => unawaited(_twoStepOff()) : () {},
             ),
@@ -345,7 +345,7 @@ class _AccountScreenState extends State<AccountScreen>
           children: <Widget>[
             for (final link in links)
               SettingsRow(
-                icon: PsIcons.signIn,
+                icon: PsIcons.sealCheck,
                 leading: providerLogo(link['logo']),
                 title: link['name'] as String,
                 subtitle: link['email'] as String?,

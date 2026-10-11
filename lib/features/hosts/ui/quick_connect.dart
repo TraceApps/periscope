@@ -289,7 +289,7 @@ class _QuickConnectState extends State<_QuickConnect> {
                 decoration: InputDecoration(
                   labelText: l.editorAddress,
                   hintText: l.quickAddressHint,
-                  prefixIcon: const Icon(PsIcons.hardDrives, size: 20),
+                  prefixIcon: const Icon(PsIcons.mapPin, size: 20),
                 ),
                 validator: (v) =>
                     _target == null ? l.quickAddressInvalid : null,
@@ -326,7 +326,7 @@ class _QuickConnectState extends State<_QuickConnect> {
                   decoration: InputDecoration(
                     labelText: l.editorUsername,
                     prefixIcon: const Icon(
-                      PsIcons.user,
+                      PsIcons.userRectangle,
                       size: 20,
                     ),
                   ),
@@ -357,7 +357,7 @@ class _QuickConnectState extends State<_QuickConnect> {
                   decoration: InputDecoration(
                     labelText: l.editorName,
                     hintText: _target?.address,
-                    prefixIcon: const Icon(PsIcons.tag, size: 20),
+                    prefixIcon: const Icon(PsIcons.identificationBadge, size: 20),
                   ),
                 ),
                 const SizedBox(height: Tk.s3),
@@ -365,7 +365,7 @@ class _QuickConnectState extends State<_QuickConnect> {
               const SizedBox(height: Tk.s3),
               FilledButton.icon(
                 onPressed: _connect,
-                icon: const Icon(PsIcons.arrowRight, size: 18),
+                icon: const Icon(PsIcons.plugsConnected, size: 18),
                 label: Text(l.commonConnect),
               ),
             ],

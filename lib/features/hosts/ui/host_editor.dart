@@ -649,7 +649,7 @@ class _HostEditorState extends State<_HostEditor> {
       if (rdp) ...<Widget>[
         const SizedBox(height: Tk.s4),
         DropdownButtonFormField<AuthMode>(
-          icon: const Icon(PsIcons.caretDown, size: 18),
+          icon: const Icon(PsIcons.caretUpDown, size: 18),
           initialValue: _authMode,
           style: _fieldStyle(context),
           decoration: InputDecoration(
@@ -671,7 +671,7 @@ class _HostEditorState extends State<_HostEditor> {
       if (!ssh) _Section(title: l.editorSectionDisplay),
       if (!ssh && !agent) ...<Widget>[
         DropdownButtonFormField<Resolution?>(
-          icon: const Icon(PsIcons.caretDown, size: 18),
+          icon: const Icon(PsIcons.caretUpDown, size: 18),
           // Rebuilt when the protocol changes, since RDP has no server size.
           key: ValueKey<bool>(rdp),
           initialValue: rdp && _resolution == Resolution.server
@@ -800,7 +800,7 @@ class _HostEditorState extends State<_HostEditor> {
           decoration: InputDecoration(
             labelText: l.editorGateway,
             hintText: l.editorGatewayHint,
-            prefixIcon: const Icon(PsIcons.shield, size: 20),
+            prefixIcon: const Icon(PsIcons.bridge, size: 20),
           ),
           validator: (v) => (v ?? '').trim().isNotEmpty && _jumpHostId != null
               ? l.editorGatewayWithJump
@@ -924,7 +924,7 @@ class _HostEditorState extends State<_HostEditor> {
         _OverrideSpec(
           'layout',
           _Override<RemoteLayout>(
-            icon: PsIcons.globe,
+            icon: PsIcons.flag,
             label: l.settingsRemoteLayout,
             value: _keyboardLayout,
             appValue: settings.remoteLayout,
@@ -965,7 +965,7 @@ class _HostEditorState extends State<_HostEditor> {
         // is this host's own.
         _OverrideSpec.custom(
           'effects',
-          icon: PsIcons.image,
+          icon: PsIcons.paintBrush,
           label: l.editorDesktopEffects,
           field: _DesktopEffects(
             quality: _quality ?? settings.quality,
@@ -979,7 +979,7 @@ class _HostEditorState extends State<_HostEditor> {
       _OverrideSpec(
         'clipboard',
         _Override<bool>(
-          icon: PsIcons.clipboardText,
+          icon: PsIcons.clipboard,
           label: l.settingsShareClipboard,
           value: _shareClipboard,
           appValue: settings.shareClipboard,
@@ -1005,7 +1005,7 @@ class _HostEditorState extends State<_HostEditor> {
           children: <Widget>[
             Expanded(child: o.field),
             IconButton(
-              icon: const Icon(PsIcons.x, size: 20),
+              icon: const Icon(PsIcons.rewind, size: 20),
               tooltip: l.editorOverrideReset,
               onPressed: () => setState(() {
                 o.clear();
@@ -1275,8 +1275,8 @@ class _ProtocolCard extends StatelessWidget {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Icon(
-                      protocolIcon(protocol),
+                    kindIcon(
+                      protocol,
                       size: 20,
                       color: selected ? c.accent : c.textSecondary,
                     ),
@@ -1284,11 +1284,7 @@ class _ProtocolCard extends StatelessWidget {
                     AnimatedOpacity(
                       duration: Tk.quick,
                       opacity: selected ? 1 : 0,
-                      child: Icon(
-                        PsIcons.checkCircleFill,
-                        size: 16,
-                        color: c.accent,
-                      ),
+                      child: Icon(PsIcons.check, size: 16, color: c.accent),
                     ),
                   ],
                 ),
@@ -1335,7 +1331,7 @@ class _Override<T extends Object> extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return DropdownButtonFormField<T?>(
-      icon: const Icon(PsIcons.caretDown, size: 18),
+      icon: const Icon(PsIcons.caretUpDown, size: 18),
       initialValue: value,
       style: _fieldStyle(context),
       decoration: InputDecoration(
@@ -1430,7 +1426,7 @@ class _GroupField extends StatelessWidget {
                     ? null
                     : IconButton(
                         tooltip: l.commonClear,
-                        icon: const Icon(PsIcons.x, size: 16),
+                        icon: const Icon(PsIcons.xCircle, size: 16),
                         onPressed: controller.clear,
                       ),
               ),
@@ -1537,7 +1533,7 @@ class _TagEditorState extends State<_TagEditor> {
             children: <Widget>[
               for (final t in widget.tags)
                 InputChip(
-                  deleteIcon: const Icon(PsIcons.x, size: 14),
+                  deleteIcon: const Icon(PsIcons.minusCircle, size: 14),
                   label: Text(t),
                   onDeleted: () => _remove(t),
                   deleteButtonTooltipMessage: l.editorRemoveTag(t),
@@ -1591,7 +1587,7 @@ class _KeyPicker extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             DropdownButtonFormField<String?>(
-              icon: const Icon(PsIcons.caretDown, size: 18),
+              icon: const Icon(PsIcons.caretUpDown, size: 18),
               initialValue: current,
               style: _fieldStyle(context),
               decoration: InputDecoration(
@@ -1661,7 +1657,7 @@ class _JumpPicker extends StatelessWidget {
         .toList();
     final current = ssh.any((h) => h.id == value) ? value : null;
     return DropdownButtonFormField<String?>(
-      icon: const Icon(PsIcons.caretDown, size: 18),
+      icon: const Icon(PsIcons.caretUpDown, size: 18),
       initialValue: current,
       style: _fieldStyle(context),
       decoration: InputDecoration(

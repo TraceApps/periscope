@@ -366,7 +366,7 @@ class _PersonScreenState extends State<PersonScreen>
               ),
             OutlinedButton.icon(
               onPressed: () => unawaited(_reset()),
-              icon: const Icon(PsIcons.key, size: 18),
+              icon: const Icon(PsIcons.lockOpen, size: 18),
               label: Text(l.peopleResetLink),
             ),
             if (twoStep && !you)
@@ -388,7 +388,7 @@ class _PersonScreenState extends State<PersonScreen>
           title: l.peopleRemove,
           children: <Widget>[
             SettingsRow(
-              icon: PsIcons.trash,
+              icon: PsIcons.minusCircle,
               iconColor: c.danger,
               title: l.peopleRemoveBody,
               trailing: FilledButton(

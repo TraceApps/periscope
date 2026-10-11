@@ -17,92 +17,92 @@ export function describe(e) {
   const pc = e.device ?? d.host ?? 'a computer';
   switch (e.kind) {
     case 'connect':
-      return { icon: 'devices', text: `${d.from ?? who} connected to ${pc}${d.relay ? ', through the server' : ''}` };
+      return { icon: 'plugs-connected', text: `${d.from ?? who} connected to ${pc}${d.relay ? ', through the server' : ''}` };
     case 'connect_failed':
-      return { icon: 'devices', warn: true, text: `${d.from ?? who} couldn't connect to ${pc}: ${d.reason}` };
+      return { icon: 'link-break', warn: true, text: `${d.from ?? who} couldn't connect to ${pc}: ${d.reason}` };
     case 'session_start':
-      return { icon: 'sessions', text: `${pc} in use by ${d.viewer}` };
+      return { icon: 'plugs-connected', text: `${pc} in use by ${d.viewer}` };
     case 'session_end':
-      return { icon: 'sessions', text: `${d.viewer} stopped using ${pc}, after ${duration(d.seconds ?? 0)}` };
+      return { icon: 'plugs', text: `${d.viewer} stopped using ${pc}, after ${duration(d.seconds ?? 0)}` };
     case 'alert_sent':
-      return { icon: 'bell', warn: d.event === 'offline', text: d.event === 'offline' ? `An alert went out: ${pc} has been offline a while` : `An alert went out: ${pc} is back online` };
+      return { icon: 'bell-ringing', warn: d.event === 'offline', text: d.event === 'offline' ? `An alert went out: ${pc} has been offline a while` : `An alert went out: ${pc} is back online` };
     case 'alert_settings_changed':
-      return { icon: 'settings', text: `${who} changed the alert settings` };
+      return { icon: 'bell-ringing', text: `${who} changed the alert settings` };
     case 'alert_test_sent':
-      return { icon: 'settings', text: `${who} sent a test alert` };
+      return { icon: 'megaphone', text: `${who} sent a test alert` };
     case 'change_undone':
-      return { icon: 'undo', text: `${who} undid a change${d.kind === 'device_changed' ? ` to ${pc}` : ''}` };
+      return { icon: 'arrow-u-up-left', text: `${who} undid a change${d.kind === 'device_changed' ? ` to ${pc}` : ''}` };
     case 'session_ended':
-      return { icon: 'sessions', text: `${who} ended the session of ${d.viewer ?? 'someone'} on ${pc}` };
+      return { icon: 'phone-disconnect', text: `${who} ended the session of ${d.viewer ?? 'someone'} on ${pc}` };
     case 'sign_in':
       return {
-        icon: 'user',
+        icon: 'sign-in',
         warn: !!d.recovery_code,
         text: `${who} signed in${d.sso ? ` with ${d.sso}` : ''}${d.app ? ' from the app' : ''}${d.recovery_code ? ' with a recovery code' : ''}${d.how === 'new' ? ', a new person' : d.how === 'email' ? ', found by email' : ''}`,
       };
     case 'sign_in_failed':
       return {
-        icon: 'key',
+        icon: 'seal-warning',
         warn: true,
         text: d.sso
           ? `${d.sso} sign-in for “${d.username}” wasn't let in: nobody here is linked to it`
           : d.code ? `Wrong two-step code for “${d.username}”` : `Wrong password for “${d.username}”`,
       };
     case 'two_step_on':
-      return { icon: 'key', text: `${who} turned on two-step verification` };
+      return { icon: 'shield-check', text: `${who} turned on two-step verification` };
     case 'two_step_off':
-      return { icon: 'key', warn: true, text: `${who} turned off two-step verification` };
+      return { icon: 'shield-check', warn: true, text: `${who} turned off two-step verification` };
     case 'two_step_reset':
-      return { icon: 'key', warn: true, text: `${who} turned off two-step verification for ${d.for}` };
+      return { icon: 'shield-check', warn: true, text: `${who} turned off two-step verification for ${d.for}` };
     case 'recovery_codes':
-      return { icon: 'key', text: `${who} made new recovery codes` };
+      return { icon: 'lifebuoy', text: `${who} made new recovery codes` };
     case 'sign_out':
-      return { icon: 'logout', text: `${who} signed out` };
+      return { icon: 'sign-out', text: `${who} signed out` };
     case 'password_changed':
-      return { icon: 'key', text: `${who} changed their password` };
+      return { icon: 'password', text: `${who} changed their password` };
     case 'password_reset':
-      return { icon: 'key', text: `${who} set a new password with a reset link` };
+      return { icon: 'lock-open', text: `${who} set a new password with a reset link` };
     case 'reset_link_made':
-      return { icon: 'key', text: `${who} made a password reset link for ${d.person}` };
+      return { icon: 'lock-open', text: `${who} made a password reset link for ${d.person}` };
     case 'device_left':
-      return { icon: 'devices', text: `${pc} uninstalled Periscope Agent, and left` };
+      return { icon: 'minus-circle', text: `${pc} uninstalled Periscope Agent, and left` };
     case 'device_added':
       return {
-        icon: 'plus',
+        icon: 'monitor-arrow-up',
         text: `${pc} joined, for ${who}${d.group ? `, in ${d.group}` : ''}${d.key ? `, with the deploy key “${d.key}”` : ''}`,
       };
     case 'deploy_key_made':
-      return { icon: 'deploy', text: `${who} made the deploy key “${d.name}”${d.group ? ` for ${d.group}` : ''}` };
+      return { icon: 'barcode', text: `${who} made the deploy key “${d.name}”${d.group ? ` for ${d.group}` : ''}` };
     case 'deploy_key_revoked':
-      return { icon: 'deploy', text: `${who} turned off the deploy key “${d.name}”` };
+      return { icon: 'toggle-left', text: `${who} turned off the deploy key “${d.name}”` };
     case 'agent_update':
-      return { icon: 'deploy', text: `${who} told ${pc} to update its agent` };
+      return { icon: 'arrow-circle-up', text: `${who} told ${pc} to update its agent` };
     case 'agent_updated':
-      return { icon: 'deploy', text: `${pc} updated its agent${d.build ? ` (build ${d.build})` : ''}` };
+      return { icon: 'arrow-circle-up', text: `${pc} updated its agent${d.build ? ` (build ${d.build})` : ''}` };
     case 'upgrade_asked':
-      return { icon: 'deploy', text: `${who} asked ${pc} to upgrade to full access` };
+      return { icon: 'shield-star', text: `${who} asked ${pc} to upgrade to full access` };
     case 'upgrade_done':
-      return { icon: 'deploy', text: `${pc} upgraded to full access: its agent runs as the service now` };
+      return { icon: 'shield-star', text: `${pc} upgraded to full access: its agent runs as the service now` };
     case 'upgrade_failed':
-      return { icon: 'deploy', warn: true, text: `Upgrading ${pc} to full access failed${d.why ? `: ${d.why}` : ''}` };
+      return { icon: 'shield-star', warn: true, text: `Upgrading ${pc} to full access failed${d.why ? `: ${d.why}` : ''}` };
     case 'display_support':
-      return { icon: 'fit-screen', text: `${who} asked ${pc} to ${d.action === 'update' ? 'update' : 'install'} its virtual display` };
+      return { icon: 'rectangle-dashed', text: `${who} asked ${pc} to ${d.action === 'update' ? 'update' : 'install'} its virtual display` };
     case 'display_support_done':
-      return { icon: 'fit-screen', text: `${pc} installed its virtual display${d.note ? `. ${d.note}` : ''}` };
+      return { icon: 'rectangle-dashed', text: `${pc} installed its virtual display${d.note ? `. ${d.note}` : ''}` };
     case 'display_support_failed':
-      return { icon: 'fit-screen', warn: true, text: `Installing the virtual display on ${pc} failed${d.why ? `: ${d.why}` : ''}` };
+      return { icon: 'rectangle-dashed', warn: true, text: `Installing the virtual display on ${pc} failed${d.why ? `: ${d.why}` : ''}` };
     case 'controller_support':
-      return { icon: 'gamepad', text: `${who} asked ${pc} to ${d.action === 'update' ? 'update' : 'install'} controller support` };
+      return { icon: 'game-controller', text: `${who} asked ${pc} to ${d.action === 'update' ? 'update' : 'install'} controller support` };
     case 'controller_support_done':
-      return { icon: 'gamepad', text: `${pc} installed controller support${d.note ? `. ${d.note}` : ''}` };
+      return { icon: 'game-controller', text: `${pc} installed controller support${d.note ? `. ${d.note}` : ''}` };
     case 'controller_support_failed':
-      return { icon: 'gamepad', warn: true, text: `Installing controller support on ${pc} failed${d.why ? `: ${d.why}` : ''}` };
+      return { icon: 'game-controller', warn: true, text: `Installing controller support on ${pc} failed${d.why ? `: ${d.why}` : ''}` };
     case 'agent_update_failed':
-      return { icon: 'deploy', warn: true, text: `The update of ${pc} failed${d.why ? `: ${d.why}` : ''}` };
+      return { icon: 'arrow-circle-up', warn: true, text: `The update of ${pc} failed${d.why ? `: ${d.why}` : ''}` };
     case 'device_rejoined':
-      return { icon: 'plus', text: `${pc} joined again, for ${who}` };
+      return { icon: 'monitor-arrow-up', text: `${pc} joined again, for ${who}` };
     case 'device_removed':
-      return { icon: 'trash', text: `${who} removed ${pc}${d.uninstall ? ', uninstalling its agent' : ''}` };
+      return { icon: 'minus-circle', text: `${who} removed ${pc}${d.uninstall ? ', uninstalling its agent' : ''}` };
     case 'device_changed': {
       const what = [
         d.name && `named it “${d.name}”`,
@@ -111,118 +111,118 @@ export function describe(e) {
         d.notes && 'changed its notes',
         Array.isArray(d.tags) && (d.tags.length ? `tagged it ${d.tags.join(', ')}` : 'took off its tags'),
       ].filter(Boolean);
-      return { icon: 'settings', text: `${who} changed ${pc}: ${what.join(', ') || 'no change'}` };
+      return { icon: 'pencil-simple', text: `${who} changed ${pc}: ${what.join(', ') || 'no change'}` };
     }
     case 'sso_provider_added':
-      return { icon: 'key', text: `${who} added ${d.sso} as a way to sign in` };
+      return { icon: 'seal-check', text: `${who} added ${d.sso} as a way to sign in` };
     case 'sso_provider_changed':
-      return { icon: 'key', text: `${who} changed the ${d.sso} sign-in` };
+      return { icon: 'seal-check', text: `${who} changed the ${d.sso} sign-in` };
     case 'sso_provider_removed':
-      return { icon: 'key', text: `${who} removed the ${d.sso} sign-in` };
+      return { icon: 'seal-check', text: `${who} removed the ${d.sso} sign-in` };
     case 'sso_linked':
-      return { icon: 'key', text: `${who} added ${d.sso} to their sign-ins` };
+      return { icon: 'seal-check', text: `${who} added ${d.sso} to their sign-ins` };
     case 'sso_unlinked':
-      return { icon: 'key', text: `${who} took a provider off their sign-ins` };
+      return { icon: 'seal-check', text: `${who} took a provider off their sign-ins` };
     case 'password_login_off':
-      return { icon: 'shield-off', text: `${who} turned off password sign-in` };
+      return { icon: 'asterisk', text: `${who} turned off password sign-in` };
     case 'password_login_on':
-      return { icon: 'key', text: `${who} turned password sign-in back on` };
+      return { icon: 'asterisk', text: `${who} turned password sign-in back on` };
     case 'email_settings_changed':
-      return { icon: 'settings', text: `${who} changed the email settings` };
+      return { icon: 'envelope-simple', text: `${who} changed the email settings` };
     case 'email_test_sent':
-      return { icon: 'settings', text: `${who} sent a test email` };
+      return { icon: 'megaphone', text: `${who} sent a test email` };
     case 'reset_link_emailed':
-      return { icon: 'key', text: `${who} asked for a password reset link by email` };
+      return { icon: 'lock-open', text: `${who} asked for a password reset link by email` };
     case 'wake_sent':
-      return { icon: 'bolt', text: `${who} woke ${pc}${wakeExtra(d)}` };
+      return { icon: 'lightning', text: `${who} woke ${pc}${wakeExtra(d)}` };
     case 'host_wake_sent':
-      return { icon: 'bolt', text: `${who} woke ${d.host}${wakeExtra(d)}` };
+      return { icon: 'lightning', text: `${who} woke ${d.host}${wakeExtra(d)}` };
     case 'host_power':
-      return { icon: 'power', text: `${who} ${{ sleep: 'put', restart: 'restarted', shutdown: 'shut down' }[d.action] ?? 'powered'} ${d.host}${d.action === 'sleep' ? ' to sleep' : ''}`, warn: true };
+      return { icon: 'plug-charging', text: `${who} ${{ sleep: 'put', restart: 'restarted', shutdown: 'shut down' }[d.action] ?? 'powered'} ${d.host}${d.action === 'sleep' ? ' to sleep' : ''}`, warn: true };
     case 'connection_notices':
       return { icon: 'bell', text: `${who} turned ${d.on ? 'on' : 'off'} connection notices on ${pc}` };
     case 'diagnostics_on':
-      return { icon: 'chart', text: `${who} turned on detailed logging on ${pc}, ${d.keep ? 'until turned off' : 'for an hour'}` };
+      return { icon: 'chart-line', text: `${who} turned on detailed logging on ${pc}, ${d.keep ? 'until turned off' : 'for an hour'}` };
     case 'diagnostics_off':
-      return { icon: 'chart', text: `${who} turned off detailed logging on ${pc}` };
+      return { icon: 'chart-line', text: `${who} turned off detailed logging on ${pc}` };
     case 'logs_fetched':
-      return { icon: 'download', text: `${who} fetched the log of ${pc}` };
+      return { icon: 'scroll', text: `${who} fetched the log of ${pc}` };
     case 'device_shared':
       return {
-        icon: 'share',
+        icon: 'share-network',
         text: d.with?.length
           ? `${who} shared ${pc} with ${d.with.join(', ')}${d.limited?.length ? ` (${d.limited.join(', ')} with limits)` : ''}`
           : `${who} stopped sharing ${pc}`,
       };
     case 'install_link_made':
-      return { icon: 'plus', text: `${who} made an install link${d.group ? ` for ${d.group}` : ''}` };
+      return { icon: 'monitor-arrow-up', text: `${who} made an install link${d.group ? ` for ${d.group}` : ''}` };
     case 'password_policy':
-      return { icon: 'key', text: `${who} set the password policy to ${d.policy === 'strong' ? 'Strong' : 'Standard'}` };
+      return { icon: 'list-checks', text: `${who} set the password policy to ${d.policy === 'strong' ? 'Strong' : 'Standard'}` };
     case 'remote_desktop_opened':
-      return { icon: 'desktop', text: `${who} opened the remote desktop ${d.host}` };
+      return { icon: 'screencast', text: `${who} opened the remote desktop ${d.host}` };
     case 'terminal_opened':
       return { icon: 'terminal', text: `${who} opened a terminal to ${d.host} (${d.as}@${d.address})` };
     case 'files_opened':
-      return { icon: 'folder', text: `${who} opened the files on ${d.host} (${d.as}@${d.address})` };
+      return { icon: 'folder-open', text: `${who} opened the files on ${d.host} (${d.as}@${d.address})` };
     case 'web_terminal_on':
       return { icon: 'terminal', text: `${who} turned on the web terminal` };
     case 'web_terminal_off':
       return { icon: 'terminal', text: `${who} turned off the web terminal` };
     case 'file_downloaded':
-      return { icon: 'download', text: `${who} downloaded ${d.path} from ${pc}` };
+      return { icon: 'download-simple', text: `${who} downloaded ${d.path} from ${pc}` };
     case 'file_uploaded':
-      return { icon: 'upload-file', text: `${who} sent a file to ${d.path} on ${pc}` };
+      return { icon: 'upload-simple', text: `${who} sent a file to ${d.path} on ${pc}` };
     case 'folder_made':
       return { icon: 'folder-plus', text: `${who} made the folder ${d.path} on ${pc}` };
     case 'file_renamed':
-      return { icon: 'edit', text: `${who} renamed ${d.from} to ${d.to} on ${pc}` };
+      return { icon: 'pencil-simple', text: `${who} renamed ${d.from} to ${d.to} on ${pc}` };
     case 'file_deleted':
       return { icon: 'trash', text: `${who} deleted ${d.path} on ${pc}`, warn: true };
     case 'share_link_made':
       return { icon: 'link', text: `${who} made a link to watch ${pc} (${d.minutes} min${d.uses ? `, ${d.uses} opens` : ''}${d.ask ? '' : ', no asking'})` };
     case 'share_link_revoked':
-      return { icon: 'link-off', text: `${who} turned off a link to ${pc}` };
+      return { icon: 'toggle-left', text: `${who} turned off a link to ${pc}` };
     case 'sync_deleted':
-      return { icon: 'cloud-off', text: `${who} deleted their synced connections` };
+      return { icon: 'trash', text: `${who} deleted their synced connections` };
     case 'pictures_on':
-      return { icon: 'settings', text: `${who} turned on computer pictures` };
+      return { icon: 'image', text: `${who} turned on computer pictures` };
     case 'pictures_off':
-      return { icon: 'settings', text: `${who} turned off computer pictures and deleted them` };
+      return { icon: 'image', text: `${who} turned off computer pictures and deleted them` };
     case 'backup_made':
-      return { icon: 'settings', text: d.scheduled ? 'The server made a scheduled backup' : `${who} made a backup` };
+      return { icon: 'archive', text: d.scheduled ? 'The server made a scheduled backup' : `${who} made a backup` };
     case 'backup_schedule':
-      return { icon: 'settings', text: d.schedule === 'off' ? `${who} turned off scheduled backups` : `${who} set backups to ${d.schedule} at ${d.time} UTC, keeping ${d.retention}` };
+      return { icon: 'calendar-dots', text: d.schedule === 'off' ? `${who} turned off scheduled backups` : `${who} set backups to ${d.schedule} at ${d.time} UTC, keeping ${d.retention}` };
     case 'backup_deleted':
-      return { icon: 'settings', text: `${who} deleted a backup`, warn: true };
+      return { icon: 'trash', text: `${who} deleted a backup`, warn: true };
     case 'backup_restored':
-      return { icon: 'settings', text: `${who} restored the server from a backup (${d.name})`, warn: true };
+      return { icon: 'box-arrow-up', text: `${who} restored the server from a backup (${d.name})`, warn: true };
     case 'server_renamed':
-      return { icon: 'settings', text: d.to ? `${who} named this server “${d.to}”` : `${who} took this server's name off` };
+      return { icon: 'pencil-simple', text: d.to ? `${who} named this server “${d.to}”` : `${who} took this server's name off` };
     case 'help_link_made':
-      return { icon: 'people', text: `${who} made a help link` };
+      return { icon: 'headset', text: `${who} made a help link` };
     case 'help_started':
-      return { icon: 'people', text: `${pc} is ready for ${who} to help${d.system ? ` (${d.system})` : ''}` };
+      return { icon: 'headset', text: `${pc} is ready for ${who} to help${d.system ? ` (${d.system})` : ''}` };
     case 'help_ended':
-      return { icon: 'people', text: `The help session with ${pc} ended, after ${duration(d.seconds ?? 0)}` };
+      return { icon: 'phone-disconnect', text: `The help session with ${pc} ended, after ${duration(d.seconds ?? 0)}` };
     case 'setup':
-      return { icon: 'settings', text: `${who} set up this server` };
+      return { icon: 'hard-drives', text: `${who} set up this server` };
     case 'invite_made':
-      return { icon: 'people', text: `${who} made an invite for ${role(d.role)}` };
+      return { icon: 'user-plus', text: `${who} made an invite for ${role(d.role)}` };
     case 'invite_canceled':
-      return { icon: 'people', text: `${who} canceled an invite` };
+      return { icon: 'user-minus', text: `${who} canceled an invite` };
     case 'person_joined':
-      return { icon: 'people', text: `${who} joined, as ${role(d.role)}` };
+      return { icon: 'user-plus', text: `${who} joined, as ${role(d.role)}` };
     case 'person_removed':
       return {
-        icon: 'trash',
+        icon: 'minus-circle',
         text: `${who} removed ${d.person}${d.moved ? `; their ${d.moved === 1 ? 'computer is' : `${d.moved} computers are`} ${who}'s now` : ''}`,
       };
     case 'role_changed':
-      return { icon: 'people', text: `${who} made ${d.person} ${role(d.role)}` };
+      return { icon: 'user-gear', text: `${who} made ${d.person} ${role(d.role)}` };
     case 'renamed':
-      return { icon: 'user', text: `${who} is ${d.to} now` };
+      return { icon: 'pencil-simple', text: `${who} is ${d.to} now` };
     default:
-      return { icon: 'chart', text: `${who}: ${e.kind}` };
+      return { icon: 'circle-dashed', text: `${who}: ${e.kind}` };
   }
 }
 

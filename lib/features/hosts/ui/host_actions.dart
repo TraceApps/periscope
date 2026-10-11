@@ -72,7 +72,7 @@ class _HostActions extends StatelessWidget {
     final big = <Widget>[
       if (connected)
         _Big(
-          icon: PsIcons.signIn,
+          icon: PsIcons.arrowRight,
           label: l.hostGoToSession,
           accent: true,
           onTap: () => pick(HostAction.goToSession),
@@ -80,9 +80,9 @@ class _HostActions extends StatelessWidget {
       else
         _Big(
           icon: switch (host.protocol) {
-            Protocol.ssh => PsIcons.terminalWindow,
+            Protocol.ssh => PsIcons.terminal,
             Protocol.sftp => PsIcons.folderOpen,
-            _ => PsIcons.play,
+            _ => PsIcons.plugsConnected,
           },
           label: switch (host.protocol) {
             Protocol.ssh => l.hostCardOpenTerminal,
@@ -115,7 +115,7 @@ class _HostActions extends StatelessWidget {
         ),
       if (mineOnly)
         _Big(
-          icon: PsIcons.power,
+          icon: PsIcons.plugCharging,
           label: l.powerMenu,
           onTap: () => pick(HostAction.power),
         ),
@@ -153,10 +153,12 @@ class _HostActions extends StatelessWidget {
                         color: c.accentMuted,
                         borderRadius: BorderRadius.circular(Tk.radius),
                       ),
-                      child: Icon(
-                        protocolIcon(host.protocol),
-                        color: c.accent,
-                        size: 22,
+                      child: Center(
+                        child: kindIcon(
+                          host.protocol,
+                          color: c.accent,
+                          size: 22,
+                        ),
                       ),
                     ),
                   const SizedBox(width: Tk.s3),
@@ -213,14 +215,14 @@ class _HostActions extends StatelessWidget {
             const Divider(),
             if (owner != null)
               ListTile(
-                leading: const Icon(PsIcons.users),
+                leading: const Icon(PsIcons.handArrowDown),
                 title: Text(l.hostSharedBy(owner)),
                 subtitle: Text(l.hostSharedReadOnly(owner)),
                 visualDensity: VisualDensity.compact,
               ),
             if (related.isNotEmpty)
               ListTile(
-                leading: const Icon(PsIcons.link),
+                leading: const Icon(PsIcons.graph),
                 title: Text(l.hostAlsoSaved),
                 subtitle: Text(
                   related
@@ -232,7 +234,7 @@ class _HostActions extends StatelessWidget {
               ),
             if (viaServer != null)
               ListTile(
-                leading: const Icon(PsIcons.hardDrives),
+                leading: const Icon(PsIcons.path),
                 title: Text(
                   l.hostViaServer(AppScope.of(context).server?.title ?? ''),
                 ),
@@ -241,7 +243,11 @@ class _HostActions extends StatelessWidget {
                 visualDensity: VisualDensity.compact,
               ),
             if (host.fromServer)
-              row(HostAction.computerPage, PsIcons.monitor, l.hostComputerPage),
+              row(
+                HostAction.computerPage,
+                PsIcons.identificationCard,
+                l.hostComputerPage,
+              ),
             for (final (a, icon, label) in serverComputerActions(context, host))
               row(
                 a,
@@ -250,7 +256,7 @@ class _HostActions extends StatelessWidget {
                 color: a == HostAction.remove ? c.danger : null,
               ),
             if (connected)
-              row(HostAction.disconnect, PsIcons.signOut, l.commonDisconnect),
+              row(HostAction.disconnect, PsIcons.plugs, l.commonDisconnect),
             if (host.sharedWithMe)
               row(HostAction.saveCopy, PsIcons.copySimple, l.hostSaveCopy),
             if (mineOnly) ...<Widget>[
@@ -271,15 +277,11 @@ class _HostActions extends StatelessWidget {
                 l.hostMoveToGroup,
               ),
               row(HostAction.edit, PsIcons.pencilSimple, l.commonEdit),
-              row(HostAction.duplicate, PsIcons.copy, l.commonDuplicate),
+              row(HostAction.duplicate, PsIcons.copySimple, l.commonDuplicate),
               if (canShareHost(context, host))
                 row(HostAction.share, PsIcons.shareNetwork, l.commonShare),
               if (Theme.of(context).platform == TargetPlatform.android)
-                row(
-                  HostAction.addToHome,
-                  PsIcons.deviceMobile,
-                  l.hostAddToHome,
-                ),
+                row(HostAction.addToHome, PsIcons.pushPin, l.hostAddToHome),
               row(
                 HostAction.delete,
                 PsIcons.trash,

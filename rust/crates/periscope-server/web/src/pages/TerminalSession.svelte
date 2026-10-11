@@ -335,7 +335,7 @@
   // Alt (in the markup), then these.
   const firstKeys = [['Esc', () => '\x1b'], ['Tab', () => '\t']];
   const keys = [
-    ['@key-left', () => cursor('D'), 'Left'], ['@key-up', () => cursor('A'), 'Up'], ['@key-down', () => cursor('B'), 'Down'], ['@key-right', () => cursor('C'), 'Right'],
+    ['@arrow-fat-left', () => cursor('D'), 'Left'], ['@arrow-fat-up', () => cursor('A'), 'Up'], ['@arrow-fat-down', () => cursor('B'), 'Down'], ['@arrow-fat-right', () => cursor('C'), 'Right'],
     ['|', () => '|'], ['/', () => '/'], ['~', () => '~'], ['-', () => '-'], ['$', () => '$'], ['*', () => '*'],
     ['Home', () => cursor('H')], ['End', () => cursor('F')], ['PgUp', () => '\x1b[5~'], ['PgDn', () => '\x1b[6~'],
   ];
@@ -459,7 +459,7 @@
     note="Nothing you type here is saved. It goes to the server only to sign in, and this page keeps it only to open more sessions to this host until you leave."
     onSubmit={() => connect(null)} onTrust={(fp) => connect(fp)} onDistrust={() => (ask = null)}>
     {#snippet extra()}
-      {#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="bolt" size={16} />Wake and Connect</button>{/if}
+      {#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="lightning" size={16} />Wake and Connect</button>{/if}
     {/snippet}
   </SshSignIn>
 {:else if stage === 'prompts' && prompts}
@@ -506,25 +506,25 @@
     <span class="end">
       {#if canFull}
         <button type="button" class="tool" title={isFull ? 'Exit Full Screen' : 'Full Screen'} aria-label={isFull ? 'Exit Full Screen' : 'Full Screen'} onclick={fullscreen}>
-          <Icon name={isFull ? 'fullscreen-exit' : 'fullscreen'} size={18} /></button>
+          <Icon name={isFull ? 'corners-in' : 'corners-out'} size={18} /></button>
       {/if}
       <span class="wide">
-        <button type="button" class="tool" title="Find in Terminal (Ctrl+Shift+F)" aria-label="Find in Terminal" aria-keyshortcuts="Control+Shift+F" onclick={() => { if (finding) closeFind(); else openFind(); }}><Icon name="search" size={18} /></button>
+        <button type="button" class="tool" title="Find in Terminal (Ctrl+Shift+F)" aria-label="Find in Terminal" aria-keyshortcuts="Control+Shift+F" onclick={() => { if (finding) closeFind(); else openFind(); }}><Icon name="magnifying-glass" size={18} /></button>
         {#if session}
           <button type="button" class="tool" class:on={filesOpen} aria-pressed={filesOpen} title="Browse Files" aria-label="Browse Files" onclick={() => { filesOpen = !filesOpen; }}><Icon name="folder-open" size={18} /></button>
-          {#if actions.length}<button type="button" class="tool" title="Power" aria-label="Power" onclick={() => { powerOpen = true; }}><Icon name="settings-power" size={18} /></button>{/if}
+          {#if actions.length}<button type="button" class="tool" title="Power" aria-label="Power" onclick={() => { powerOpen = true; }}><Icon name="plug-charging" size={18} /></button>{/if}
         {/if}
       </span>
       <span class="more">
-        <button type="button" class="tool" title="More" aria-label="More" aria-haspopup="menu" aria-expanded={moreOpen} onclick={() => { moreOpen = !moreOpen; }}><Icon name="more" size={18} /></button>
+        <button type="button" class="tool" title="More" aria-label="More" aria-haspopup="menu" aria-expanded={moreOpen} onclick={() => { moreOpen = !moreOpen; }}><Icon name="dots-three-vertical" size={18} /></button>
         {#if moreOpen}
           <div class="menu" role="menu">
-            <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; openFind(); }}><Icon name="search" size={18} /><span>Find in Terminal</span></button>
+            <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; openFind(); }}><Icon name="magnifying-glass" size={18} /><span>Find in Terminal</span></button>
             {#if session}
               <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; filesOpen = !filesOpen; }}><Icon name="folder-open" size={18} /><span>Browse Files</span></button>
               {#if actions.length}
                 <hr>
-                <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; powerOpen = true; }}><Icon name="settings-power" size={18} /><span>Power</span></button>
+                <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; powerOpen = true; }}><Icon name="plug-charging" size={18} /><span>Power</span></button>
               {/if}
             {/if}
           </div>
@@ -539,7 +539,7 @@
         onkeydown={(e) => { if (e.key === 'Enter') find(e.shiftKey); if (e.key === 'Escape') closeFind(); }}>
       <button type="button" class="tool" aria-label="Previous Match" onclick={() => find(true)}>↑</button>
       <button type="button" class="tool" aria-label="Next Match" onclick={() => find()}>↓</button>
-      <button type="button" class="tool" aria-label="Close Find" onclick={closeFind}><Icon name="close" size={16} /></button>
+      <button type="button" class="tool" aria-label="Close Find" onclick={closeFind}><Icon name="x" size={16} /></button>
     </div>
   {/if}
   <div class="screen" bind:this={screen}></div>

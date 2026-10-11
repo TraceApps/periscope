@@ -104,12 +104,12 @@ class _MirrorHistoryScreenState extends State<MirrorHistoryScreen> {
   IconData _icon(MirrorNote n) => switch (n.kind) {
     'in' => PsIcons.arrowDownLeft,
     'out' => PsIcons.arrowUpRight,
-    'added' => PsIcons.plusCircle,
-    'removed' => PsIcons.minusCircle,
-    'kept' => PsIcons.shield,
+    'added' => PsIcons.plus,
+    'removed' => PsIcons.trash,
+    'kept' => PsIcons.gitMerge,
     'trusted_in' ||
     'trusted_out' ||
-    'trust_differs' => PsIcons.shieldCheck,
+    'trust_differs' => PsIcons.handshake,
     _ => PsIcons.gitMerge,
   };
 

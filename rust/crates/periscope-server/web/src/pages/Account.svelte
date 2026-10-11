@@ -239,7 +239,7 @@
       <ol class="codes">{#each codes as c (c)}<li>{c}</li>{/each}</ol>
       <div class="end">
         <button class="button" type="button" onclick={() => navigator.clipboard?.writeText(codes.join('\n')).then(() => toast('Copied.'), () => toast("Couldn't copy them. Download them instead.", { error: true }))}><Icon name="copy" size={18} />Copy All</button>
-        <button class="button" type="button" onclick={downloadCodes}><Icon name="download" size={18} />Download</button>
+        <button class="button" type="button" onclick={downloadCodes}><Icon name="download-simple" size={18} />Download</button>
       </div>
     {/snippet}
     {#snippet footer(close)}

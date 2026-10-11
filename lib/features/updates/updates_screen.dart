@@ -110,7 +110,7 @@ class UpdateOptions extends StatelessWidget {
           ),
           if (s.updateAutoCheck)
             SettingsChoice<UpdateFrequency>(
-              icon: PsIcons.clock,
+              icon: PsIcons.calendarDots,
               title: l.updateFrequency,
               value: s.updateFrequency,
               options: <UpdateFrequency, String>{
@@ -151,7 +151,7 @@ class UpdateCheck extends StatelessWidget {
         updates.updateAvailable &&
         updates.latest != null;
     final (IconData icon, Color? color, String title) = switch (updates.state) {
-      UpdateCheckState.checking => (PsIcons.arrowsClockwise, null, l.updateChecking),
+      UpdateCheckState.checking => (PsIcons.arrowCircleDown, null, l.updateChecking),
       UpdateCheckState.failed => (
         PsIcons.warningCircle,
         c.danger,
@@ -160,7 +160,7 @@ class UpdateCheck extends StatelessWidget {
             : l.updateCheckFailed,
       ),
       UpdateCheckState.done when available => (
-        PsIcons.sparkle,
+        PsIcons.arrowCircleDown,
         c.accent,
         l.updateAvailable(updates.latest!.version),
       ),
@@ -281,7 +281,7 @@ class UpdateCheck extends StatelessWidget {
           onPressed: updates.install,
           icon: Icon(
             updates.updateStaged
-                ? PsIcons.deviceMobile
+                ? PsIcons.arrowCircleDown
                 : PsIcons.arrowCircleDown,
             size: 18,
           ),
@@ -388,7 +388,7 @@ class _TokenGroupState extends State<UpdateTokenGroup> {
           trailing: has
               ? IconButton(
                   tooltip: l.updateTokenRemove,
-                  icon: const Icon(PsIcons.trash, size: 20),
+                  icon: const Icon(PsIcons.minusCircle, size: 20),
                   onPressed: _remove,
                 )
               : const Icon(PsIcons.caretRight),

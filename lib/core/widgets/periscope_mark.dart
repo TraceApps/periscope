@@ -16,10 +16,15 @@ class PeriscopeMark extends StatelessWidget {
     this.size = 32,
     this.pulse,
     this.tile = false,
+    this.color,
     super.key,
   });
 
   final double size;
+
+  /// The glyph's color without the tile, where not the accent (the kind of
+  /// a machine, drawn as the icons beside it are).
+  final Color? color;
 
   /// 0 to 1: the sonar arcs travel outward with it. Null draws them still.
   final double? pulse;
@@ -36,7 +41,7 @@ class PeriscopeMark extends StatelessWidget {
         painter: MarkPainter(
           from: c.accent,
           to: c.accentAlt,
-          glyph: tile ? Colors.white : c.accent,
+          glyph: tile ? Colors.white : (color ?? c.accent),
           tile: tile,
           pulse: pulse,
         ),

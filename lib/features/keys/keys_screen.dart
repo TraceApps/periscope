@@ -167,12 +167,12 @@ class _Actions extends StatelessWidget {
       children: <Widget>[
         FilledButton.icon(
           onPressed: onGenerate,
-          icon: const Icon(PsIcons.plus, size: 18),
+          icon: const Icon(PsIcons.sparkle, size: 18),
           label: Text(context.l10n.keysGenerateKey),
         ),
         OutlinedButton.icon(
           onPressed: onImport,
-          icon: const Icon(PsIcons.fileArrowDown, size: 18),
+          icon: const Icon(PsIcons.trayArrowDown, size: 18),
           label: Text(context.l10n.keysImportKey),
         ),
       ],
@@ -475,7 +475,7 @@ class _ImportDialogState extends State<_ImportDialog> {
               const SizedBox(height: Tk.s2),
               TextButton.icon(
                 onPressed: _pick,
-                icon: const Icon(PsIcons.file, size: 18),
+                icon: const Icon(PsIcons.fileArrowUp, size: 18),
                 label: Text(context.l10n.keysChooseFile),
               ),
             ],

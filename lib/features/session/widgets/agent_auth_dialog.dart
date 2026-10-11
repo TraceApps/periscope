@@ -128,14 +128,14 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
           children: <Widget>[
             if (methods.contains('pair'))
               choice(
-                PsIcons.link,
+                PsIcons.devices,
                 l.agentAuthPair,
                 l.agentAuthPairBody,
                 widget.onPair,
               ),
             if (methods.contains('once'))
               choice(
-                PsIcons.handTap,
+                PsIcons.numberCircleOne,
                 l.agentAuthOnce,
                 l.agentAuthOnceBody,
                 widget.onOnce,
@@ -149,7 +149,7 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
               ),
             if (methods.contains('code'))
               choice(
-                PsIcons.numpad,
+                PsIcons.binary,
                 l.agentAuthCode,
                 l.agentAuthCodeBody,
                 () => setState(() => _entry = _Entry.code),

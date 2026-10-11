@@ -72,7 +72,7 @@
   <div class="tools">
     <label class="search">
       <span class="visually-hidden">Filter the log</span>
-      <Icon name="search" size={18} />
+      <Icon name="magnifying-glass" size={18} />
       <input type="search" placeholder="Filter" bind:value={query}>
     </label>
     <label class="switch">
@@ -92,8 +92,8 @@
   {/if}
   <div class="end">
     <!-- Copy is what asking for help needs: the main one. -->
-    <button class="button text" type="button" disabled={busy} onclick={load}><Icon name="refresh" size={18} />Refresh</button>
-    <button class="button" type="button" disabled={!shown.length} onclick={download}><Icon name="download" size={18} />Download</button>
+    <button class="button text" type="button" disabled={busy} onclick={load}><Icon name="arrow-clockwise" size={18} />Refresh</button>
+    <button class="button" type="button" disabled={!shown.length} onclick={download}><Icon name="download-simple" size={18} />Download</button>
     <button class="button primary" type="button" disabled={!shown.length} onclick={copy}><Icon name="copy" size={18} />Copy</button>
   </div>
 </section>

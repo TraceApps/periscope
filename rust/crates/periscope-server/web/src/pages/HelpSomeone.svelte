@@ -50,7 +50,7 @@
   {#snippet children()}
     {#if ready}
       <div class="done">
-        <span class="tick"><Icon name="check" size={28} /></span>
+        <span class="tick"><Icon name="check-circle" size={28} /></span>
         <p>{t('helpReadyBody', { name: ready.name })}</p>
       </div>
     {:else if link}
@@ -79,7 +79,7 @@
       <button class="button" type="button" onclick={close}>{t('helpClose')}</button>
     {:else}
       <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
-      <button class="button primary" type="button" disabled={busy} onclick={make}><Icon name="link" size={18} />{t('helpGetCode')}</button>
+      <button class="button primary" type="button" disabled={busy} onclick={make}><Icon name="headset" size={18} />{t('helpGetCode')}</button>
     {/if}
   {/snippet}
 </Modal>

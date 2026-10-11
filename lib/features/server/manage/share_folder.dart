@@ -296,7 +296,7 @@ class _SharePeopleListState extends State<SharePeopleList> {
             onChanged: widget.enabled
                 ? (v) => widget.onEveryone?.call(v == true)
                 : null,
-            secondary: avatar(const Icon(PsIcons.users)),
+            secondary: avatar(const Icon(PsIcons.usersThree)),
             title: Text(l.shareFolderEveryone),
           ),
           const Divider(height: 1),

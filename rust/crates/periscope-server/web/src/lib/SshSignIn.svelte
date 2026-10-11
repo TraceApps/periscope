@@ -52,7 +52,7 @@
       <label for="{idPrefix}-key">Private Key</label>
       <textarea id="{idPrefix}-key" rows="6" bind:value={key} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false" autocomplete="off"></textarea>
       <input class="hidden-file" type="file" bind:this={keyFile} onchange={chooseKey} tabindex="-1" aria-hidden="true">
-      <button class="button key-file" type="button" onclick={() => keyFile?.click()}><Icon name="upload-file" size={18} />Choose Key File</button>
+      <button class="button key-file" type="button" onclick={() => keyFile?.click()}><Icon name="file-arrow-up" size={18} />Choose Key File</button>
     </div>
     <div class="field"><label for="{idPrefix}-phrase">Passphrase (If It Has One)</label><PasswordInput id="{idPrefix}-phrase" bind:value={passphrase} autocomplete="off" /></div>
   {/if}

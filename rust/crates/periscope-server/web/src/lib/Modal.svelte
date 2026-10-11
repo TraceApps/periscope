@@ -18,7 +18,7 @@
 <dialog bind:this={dialog} class:wide onclose={onClose} aria-labelledby={id}>
   <header>
     <h2 {id}>{title}</h2>
-    <button class="x" type="button" aria-label="Close" onclick={close}><Icon name="close" /></button>
+    <button class="x" type="button" aria-label="Close" onclick={close}><Icon name="x" /></button>
   </header>
   <div class="body">{@render children(close)}</div>
   {#if footer}<footer>{@render footer(close)}</footer>{/if}

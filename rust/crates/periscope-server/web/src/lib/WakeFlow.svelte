@@ -288,7 +288,7 @@
 {#snippet detailsBlock()}
   <div class="details-block">
     <button class="button text details-toggle" type="button" aria-expanded={showDetails} onclick={() => (showDetails = !showDetails)}>
-      {showDetails ? 'Hide Details' : 'Details'}<span class="chev" class:open={showDetails}><Icon name="chevron-down" size={18} /></span>
+      {showDetails ? 'Hide Details' : 'Details'}<span class="chev" class:open={showDetails}><Icon name="caret-down" size={18} /></span>
     </button>
     {#if showDetails}
       <!-- Focusable so it scrolls from the keyboard. -->
@@ -306,7 +306,7 @@
     {/snippet}
     {#snippet footer()}
       <button class="button text" type="button" onclick={() => done('cancel')}>Cancel</button>
-      <button class="button primary" type="button" onclick={() => { step = null; next(); }}><Icon name="bolt" size={16} />{mode === 'connect' ? 'Wake and Connect' : 'Wake'}</button>
+      <button class="button primary" type="button" onclick={() => { step = null; next(); }}><Icon name="lightning" size={16} />{mode === 'connect' ? 'Wake and Connect' : 'Wake'}</button>
     {/snippet}
   </Modal>
 {:else if step === 'login'}
@@ -327,7 +327,7 @@
         <div class="beacon" class:active aria-hidden="true">
           <span class="core"></span>
           {#if active}<span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span>{:else}<span class="still"></span>{/if}
-          <span class="glyph"><Icon name={phase === 'up' ? 'check' : phase === 'timedout' || phase === 'failed' ? 'timer-off' : 'bolt'} size={36} /></span>
+          <span class="glyph"><Icon name={phase === 'up' ? 'check-circle' : phase === 'timedout' || phase === 'failed' ? 'warning-circle' : 'lightning'} size={36} /></span>
         </div>
         <h3>{title}</h3>
         <p class="muted" aria-live="polite">{body}</p>

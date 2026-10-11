@@ -126,7 +126,7 @@
           {#each logs as l (l.id)}
             <li>
               <button type="button" onclick={() => open(l)}>
-                <Icon name={l.kind === 'session' ? 'desktop' : 'article'} size={20} />
+                <Icon name={l.kind === 'session' ? 'screencast' : 'scroll'} size={20} />
                 <span class="what"><b>{logTitle(l)}</b><span>{logDetail(l)}</span></span>
                 {#if l.kind === 'session' && !l.ended}<span class="now">Now</span>{/if}
               </button>
@@ -138,7 +138,7 @@
       <p class="muted">{logDetail(log)}. Newest at the bottom. Share it with whoever's helping you.</p>
       <label class="search">
         <span class="visually-hidden">Filter the log</span>
-        <Icon name="search" size={18} />
+        <Icon name="magnifying-glass" size={18} />
         <input type="search" placeholder="Filter" bind:value={query}>
       </label>
       {#if loadError}
@@ -155,12 +155,12 @@
   {/snippet}
   {#snippet footer()}
     {#if !log}
-      <button class="button text" type="button" disabled={busy} onclick={loadList}><Icon name="refresh" size={18} />Refresh</button>
+      <button class="button text" type="button" disabled={busy} onclick={loadList}><Icon name="arrow-clockwise" size={18} />Refresh</button>
     {:else}
-      <button class="button text back" type="button" onclick={back}><Icon name="back" size={18} />All Logs</button>
-      <button class="button text" type="button" disabled={busy} onclick={loadLog}><Icon name="refresh" size={18} />Refresh</button>
+      <button class="button text back" type="button" onclick={back}><Icon name="arrow-left" size={18} />All Logs</button>
+      <button class="button text" type="button" disabled={busy} onclick={loadLog}><Icon name="arrow-clockwise" size={18} />Refresh</button>
       <button class="button" type="button" disabled={!shown.length} onclick={copy}><Icon name="copy" size={18} />Copy</button>
-      <button class="button primary" type="button" disabled={!shown.length} onclick={download}><Icon name="download" size={18} />Download</button>
+      <button class="button primary" type="button" disabled={!shown.length} onclick={download}><Icon name="download-simple" size={18} />Download</button>
     {/if}
   {/snippet}
 </Modal>

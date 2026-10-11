@@ -130,7 +130,7 @@ class NavSidebar extends StatelessWidget {
                             ),
                             IconButton(
                               tooltip: l.navCollapse,
-                              icon: const Icon(PsIcons.list),
+                              icon: const Icon(PsIcons.sidebarSimple),
                               onPressed: onToggle,
                             ),
                           ],
@@ -139,7 +139,7 @@ class NavSidebar extends StatelessWidget {
                     : Center(
                         child: IconButton(
                           tooltip: l.navExpand,
-                          icon: const Icon(PsIcons.list),
+                          icon: const Icon(PsIcons.sidebarSimple),
                           onPressed: onToggle,
                         ),
                       ),
@@ -243,9 +243,9 @@ class NavSidebar extends StatelessWidget {
   );
 
   static IconData _kindIcon(SessionKind kind) => switch (kind) {
-    SessionKind.desktop => PsIcons.monitor,
-    SessionKind.terminal => PsIcons.terminalWindow,
-    SessionKind.files => PsIcons.folder,
+    SessionKind.desktop => PsIcons.screencast,
+    SessionKind.terminal => PsIcons.terminal,
+    SessionKind.files => PsIcons.folderOpen,
   };
 }
 

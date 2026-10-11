@@ -55,7 +55,7 @@
       {/if}
       <!-- Any color, by hue, saturation and brightness. -->
       <button type="button" class="swatch rainbow" title="Custom Color" aria-label="Custom Color" aria-haspopup="dialog"
-        onclick={() => (picking = true)}><Icon name="plus" size={18} /></button>
+        onclick={() => (picking = true)}><Icon name="eyedropper" size={18} /></button>
     </div>
     <span class="hint">Buttons, links and what's selected take it, as in the app.</span>
   </div>

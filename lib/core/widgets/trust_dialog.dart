@@ -47,7 +47,7 @@ Future<bool> showTrustDialog(
         title: Row(
           children: <Widget>[
             Icon(
-              danger ? PsIcons.shieldWarning : PsIcons.shieldCheck,
+              danger ? PsIcons.shieldWarning : PsIcons.handshake,
               color: danger ? c.danger : c.accent,
               size: 22,
             ),

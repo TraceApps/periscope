@@ -226,17 +226,17 @@ class _AppShellState extends State<AppShell> {
   static (IconData, IconData) _icons(Place p) => switch (p) {
     Place.computers => (PsIcons.monitor, PsIcons.monitorFill),
     Place.sessions => (PsIcons.stack, PsIcons.stackFill),
-    Place.files => (PsIcons.folder, PsIcons.folderFill),
+    Place.files => (PsIcons.folderOpen, PsIcons.folderOpenFill),
     Place.activity => (
       PsIcons.clockCounterClockwise,
       PsIcons.clockCounterClockwise,
     ),
     Place.people => (PsIcons.users, PsIcons.users),
-    Place.deploy => (PsIcons.uploadSimple, PsIcons.uploadSimple),
+    Place.deploy => (PsIcons.rocketLaunch, PsIcons.rocketLaunch),
     Place.server => (PsIcons.hardDrives, PsIcons.hardDrives),
     Place.account => (PsIcons.user, PsIcons.user),
     Place.settings => (PsIcons.gear, PsIcons.gearFill),
-    Place.you => (PsIcons.user, PsIcons.user),
+    Place.you => (PsIcons.userCircle, PsIcons.userCircle),
   };
 
   /// The command bar's places, and adding a host: every one with nothing
@@ -667,7 +667,7 @@ class _You extends StatelessWidget {
               name.isEmpty ? '?' : name.characters.first.toUpperCase(),
               style: t.labelLarge?.copyWith(color: c.accent),
             )
-          : Icon(PsIcons.user, size: 18, color: c.textSecondary),
+          : Icon(PsIcons.userCircle, size: 18, color: c.textSecondary),
     );
     return MenuAnchor(
       alignmentOffset: const Offset(0, -Tk.s2),
@@ -683,7 +683,7 @@ class _You extends StatelessWidget {
           child: Text(l.navSettings),
         ),
         MenuItemButton(
-          leadingIcon: const Icon(PsIcons.keyboard, size: 18),
+          leadingIcon: const Icon(PsIcons.command, size: 18),
           onPressed: onShortcuts,
           child: Text(l.shortcutsTitle),
         ),

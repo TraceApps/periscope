@@ -83,12 +83,12 @@
   <!-- Said aloud when it checks in: the waiting line goes with it. -->
   <p class="visually-hidden" aria-live="polite">{joined ? t('firstJoined', { name: joined.name }) : ''}</p>
   {#if joined}
-    <span class="lit" aria-hidden="true"><Icon name="check" size={30} /></span>
+    <span class="lit" aria-hidden="true"><Icon name="check-circle" size={30} /></span>
     <h2 id="first-title">{t('firstJoined', { name: joined.name })}</h2>
     <p class="muted">{t('firstJoinedBody')}</p>
     <div class="actions">
       <button class="button text" type="button" onclick={onDone}>{t('manageDone')}</button>
-      <button class="button primary" type="button" onclick={() => onConnect(joined.device)}><Icon name="desktop" size={18} />{t('commonConnect')}</button>
+      <button class="button primary" type="button" onclick={() => onConnect(joined.device)}><Icon name="plugs-connected" size={18} />{t('commonConnect')}</button>
     </div>
   {:else}
     <Logo size={56} />
@@ -105,9 +105,9 @@
       {/if}
     </div>
     <div class="other">
-      <button class="button text" type="button" onclick={onAnother}><Icon name="link" size={18} />{t('firstAnother')}</button>
-      <button class="button text" type="button" onclick={onMany}><Icon name="deploy" size={18} />{t('firstMany')}</button>
-      {#if onHost}<button class="button text" type="button" onclick={onHost}><Icon name="desktop" size={18} />{t('firstHost')}</button>{/if}
+      <button class="button text" type="button" onclick={onAnother}><Icon name="monitor-arrow-up" size={18} />{t('firstAnother')}</button>
+      <button class="button text" type="button" onclick={onMany}><Icon name="rocket-launch" size={18} />{t('firstMany')}</button>
+      {#if onHost}<button class="button text" type="button" onclick={onHost}><Icon name="plus" size={18} />{t('firstHost')}</button>{/if}
     </div>
   {/if}
 </section>

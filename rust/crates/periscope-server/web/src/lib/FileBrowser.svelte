@@ -138,16 +138,16 @@
   <h2 id="files-title">Files</h2>
   {#if !open}
     <p class="muted small">Browse, download and send files on {name} without opening its screen.</p>
-    <div><button class="button small" type="button" onclick={start}><Icon name="folder" size={16} />Browse Files</button></div>
+    <div><button class="button small" type="button" onclick={start}><Icon name="folder-open" size={16} />Browse Files</button></div>
   {:else}
     <nav class="crumbs" aria-label="Folder">
       <button type="button" class="link" onclick={() => load('')}>Home</button>
       {#each crumbs as c (c.to)}<span aria-hidden="true">/</span><button type="button" class="link" onclick={() => load(c.to)}>{c.label}</button>{/each}
     </nav>
     <div class="bar">
-      {#if parent}<button class="button small" type="button" onclick={() => load(parent)} disabled={busy}><Icon name="back" size={16} />Up One Level</button>{/if}
+      {#if parent}<button class="button small" type="button" onclick={() => load(parent)} disabled={busy}><Icon name="arrow-elbow-left-up" size={16} />Up One Level</button>{/if}
       <button class="button small" type="button" onclick={() => (making = !making)} disabled={busy}><Icon name="folder-plus" size={16} />New Folder</button>
-      <button class="button small" type="button" onclick={() => fileInput.click()} disabled={busy || progress}><Icon name="upload-file" size={16} />Upload Files</button>
+      <button class="button small" type="button" onclick={() => fileInput.click()} disabled={busy || progress}><Icon name="upload-simple" size={16} />Upload Files</button>
       <input bind:this={fileInput} type="file" hidden onchange={(e) => { upload(e.currentTarget.files); e.currentTarget.value = ''; }}>
     </div>
     {#if making}
@@ -175,12 +175,12 @@
             {#if e.dir}
               <button type="button" class="name dir" onclick={() => load(join(path, e.name))}><Icon name="folder" size={16} /><span>{e.name}</span></button>
             {:else}
-              <a class="name" href="/api{base}/download?path={encodeURIComponent(join(path, e.name))}" download={e.name}><Icon name="download" size={16} /><span>{e.name}</span></a>
+              <a class="name" href="/api{base}/download?path={encodeURIComponent(join(path, e.name))}" download={e.name}><Icon name="file" size={16} /><span>{e.name}</span></a>
             {/if}
             <span class="meta muted small">{e.dir ? '' : size(e.size)}{e.modified ? ` ${e.dir ? '' : '· '}${ago(e.modified, false)}` : ''}</span>
             <!-- A row's menu, as the app's: Rename, then Delete apart, in red. -->
-            <MenuButton label="Actions for {e.name}" icon="more" items={[
-              { label: 'Rename', icon: 'edit', run: () => { renaming = e; newName = e.name; } },
+            <MenuButton label="Actions for {e.name}" icon="dots-three-vertical" items={[
+              { label: 'Rename', icon: 'pencil-simple', run: () => { renaming = e; newName = e.name; } },
               '-',
               { label: 'Delete', icon: 'trash', danger: true, run: () => (confirming = e) },
             ]} />

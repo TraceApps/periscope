@@ -3951,7 +3951,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         ? IconButton(
             tooltip: l.sessionViewOnlyBadge,
             isSelected: true,
-            icon: const Icon(PsIcons.eye),
+            icon: const Icon(PsIcons.eyeglasses),
             onPressed: () => _setViewOnly(false),
           )
         : null;
@@ -3972,10 +3972,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             tooltip: l.sessionMonitors,
             icon: Icon(
               _monitorShown == null
-                  ? PsIcons.squaresFour
+                  ? PsIcons.squareSplitHorizontal
                   : _monitorShown == _virtualScreen
-                  ? PsIcons.frameCorners
-                  : PsIcons.monitor,
+                  ? PsIcons.rectangleDashed
+                  : PsIcons.rectangle,
             ),
             onSelected: _pickMonitor,
             itemBuilder: (_) => _monitorItems(l),
@@ -4001,7 +4001,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final keysBtn = IconButton(
       tooltip: _keysVisible ? l.sessionHideKeys : l.sessionShowKeys,
       isSelected: _keysVisible,
-      icon: const Icon(PsIcons.command),
+      icon: const Icon(PsIcons.option),
       onPressed: () => setState(() => _keysVisible = !_keysVisible),
     );
     // Sent all session long (the host's Send Microphone); on and off
@@ -4073,7 +4073,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               if (monitorsBtn != null)
                 item(
                   _SessionAction.monitors,
-                  PsIcons.squaresFour,
+                  PsIcons.televisionSimple,
                   l.sessionMonitors,
                 ),
               // A narrow window on a computer: its Full Screen is here.
@@ -4106,7 +4106,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           <PopupMenuEntry<_SessionAction>>[
             item(
               _SessionAction.viewOnly,
-              _viewOnly ? PsIcons.mouse : PsIcons.eye,
+              _viewOnly ? PsIcons.handGrabbing : PsIcons.eyeglasses,
               _viewOnly ? l.sessionTakeControl : l.sessionViewOnly,
             ),
             if (_mouseCapturable)
@@ -4119,7 +4119,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             if (!_viewOnly) ...<PopupMenuEntry<_SessionAction>>[
               item(
                 _SessionAction.ctrlAltDel,
-                PsIcons.keyboard,
+                PsIcons.control,
                 l.sessionCtrlAltDel,
               ),
               item(
@@ -4141,7 +4141,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 !_viewOnly)
               item(
                 _SessionAction.sendFiles,
-                PsIcons.fileArrowUp,
+                PsIcons.uploadSimple,
                 l.fileClipSendFiles,
               ),
             item(
@@ -4169,7 +4169,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 value: _SessionAction.gameMode,
                 child: Row(
                   children: <Widget>[
-                    const Icon(PsIcons.gameController, size: 18),
+                    const Icon(PsIcons.joystick, size: 18),
                     const SizedBox(width: Tk.s3),
                     Expanded(child: Text(l.sessionGameMode)),
                     if (_gameMode) ...<Widget>[
@@ -4192,7 +4192,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             ),
             item(
               _SessionAction.record,
-              _recording ? PsIcons.stop : PsIcons.videoCamera,
+              _recording ? PsIcons.videoCamera : PsIcons.videoCamera,
               _recording ? l.sessionStopRecording : l.sessionRecordSession,
             ),
             item(
@@ -4224,12 +4224,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             ],
           if (!_host.id.startsWith('quick:'))
             <PopupMenuEntry<_SessionAction>>[
-              item(_SessionAction.power, PsIcons.power, l.powerMenu),
+              item(_SessionAction.power, PsIcons.plugCharging, l.powerMenu),
             ],
           <PopupMenuEntry<_SessionAction>>[
             item(
               _SessionAction.disconnect,
-              PsIcons.signOut,
+              PsIcons.plugs,
               l.commonDisconnect,
             ),
           ],
@@ -4504,7 +4504,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                                   ),
                                   child: Row(
                                     children: <Widget>[
-                                      const Icon(PsIcons.lock),
+                                      const Icon(PsIcons.eyeClosed),
                                       const SizedBox(width: Tk.s3),
                                       Expanded(
                                         child: Text(
@@ -5054,7 +5054,7 @@ class _DropOverlay extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Icon(
-            accepted ? PsIcons.fileArrowUp : PsIcons.prohibit,
+            accepted ? PsIcons.uploadSimple : PsIcons.prohibit,
             size: 48,
             color: accent,
           ),
@@ -5132,7 +5132,7 @@ class _MiniWindowState extends State<_MiniWindow> {
                   const SizedBox(width: Tk.s1),
                   IconButton.filledTonal(
                     tooltip: l.commonDisconnect,
-                    icon: const Icon(PsIcons.x, size: 18),
+                    icon: const Icon(PsIcons.plugs, size: 18),
                     onPressed: widget.onDisconnect,
                   ),
                 ],

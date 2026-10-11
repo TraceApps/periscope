@@ -998,7 +998,7 @@
   });
   const KEYS = [
     [['Esc', 'Escape', 'Escape'], ['Tab', 'Tab', 'Tab']],
-    [['@key-left', 'ArrowLeft', 'ArrowLeft', 'Left'], ['@key-up', 'ArrowUp', 'ArrowUp', 'Up'], ['@key-down', 'ArrowDown', 'ArrowDown', 'Down'], ['@key-right', 'ArrowRight', 'ArrowRight', 'Right']],
+    [['@arrow-fat-left', 'ArrowLeft', 'ArrowLeft', 'Left'], ['@arrow-fat-up', 'ArrowUp', 'ArrowUp', 'Up'], ['@arrow-fat-down', 'ArrowDown', 'ArrowDown', 'Down'], ['@arrow-fat-right', 'ArrowRight', 'ArrowRight', 'Right']],
     [['Home', 'Home', 'Home'], ['End', 'End', 'End'], ['PgUp', 'PageUp', 'PageUp'], ['PgDn', 'PageDown', 'PageDown'], ['Ins', 'Insert', 'Insert'], ['Del', 'Delete', 'Delete']],
     Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, `F${i + 1}`, `F${i + 1}`]),
     [['PrtSc', 'PrintScreen', 'PrintScreen']],
@@ -1165,7 +1165,7 @@
     {/if}
     <span class="muted small">Nothing you type here is kept. It goes to the server only to sign in, and stays in this tab only to sign in again if the connection drops.</span>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <div class="row"><button class="button primary">Connect</button>{#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="bolt" size={16} />Wake and Connect</button>{/if}</div>
+    <div class="row"><button class="button primary">Connect</button>{#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="lightning" size={16} />Wake and Connect</button>{/if}</div>
   </form>
 {/if}
 
@@ -1235,40 +1235,40 @@
         <span class="divider" aria-hidden="true"></span>
         {#if viewOnly}
           <button class="icon" type="button" title="View Only (Select to Take Control)" aria-label="View Only (Select to Take Control)" aria-pressed="true"
-            onclick={() => { viewOnly = false; say('Your mouse, keyboard and clipboard reach the computer again.'); }}><Icon name="eye-view" size={22} /></button>
+            onclick={() => { viewOnly = false; say('Your mouse, keyboard and clipboard reach the computer again.'); }}><Icon name="eyeglasses" size={22} /></button>
         {/if}
         {#if coarse && wide}
           <button class="icon" type="button" title={touchMode === 'trackpad' ? 'Touch Mode: Trackpad' : 'Touch Mode: Direct'}
             aria-label={touchMode === 'trackpad' ? 'Touch Mode: Trackpad' : 'Touch Mode: Direct'} onclick={toggleTouch}>
-            <Icon name={touchMode === 'trackpad' ? 'mouse' : 'touch'} size={22} />
+            <Icon name={touchMode === 'trackpad' ? 'mouse' : 'hand-tap'} size={22} />
           </button>
         {/if}
         {#if wide}
         <button class="icon" type="button" title={shown.fitted ? 'Actual Size' : 'Fit to Window'} aria-label={shown.fitted ? 'Actual Size' : 'Fit to Window'}
-          onclick={toggleZoom}><Icon name={shown.fitted ? 'zoom-in-map' : 'fit-screen'} size={22} /></button>
+          onclick={toggleZoom}><Icon name={shown.fitted ? 'arrows-in' : 'frame-corners'} size={22} /></button>
         {/if}
         {#if touchy && !keysOpen && wide}
           <!-- The key row has its own, by the keys. -->
           <button class="icon" type="button" title={kbUp ? 'Hide Keyboard' : 'Show Keyboard'} aria-label={kbUp ? 'Hide Keyboard' : 'Show Keyboard'}
             onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
-            onclick={toggleKeyboard}><Icon name={kbUp ? 'keyboard-hide' : 'keyboard'} size={22} /></button>
+            onclick={toggleKeyboard}><Icon name={kbUp ? 'keyboard-fill' : 'keyboard'} size={22} /></button>
         {/if}
         {#if canFull && wide}
           <button class="icon" type="button" title={isFull ? 'Exit Full Screen' : 'Full Screen'} aria-label={isFull ? 'Exit Full Screen' : 'Full Screen'} onclick={fullscreen}>
-            <Icon name={isFull ? 'fullscreen-exit' : 'fullscreen'} size={22} /></button>
+            <Icon name={isFull ? 'corners-in' : 'corners-out'} size={22} /></button>
         {/if}
         {#if canPip && wide}
-          <button class="icon" type="button" title="Picture-in-Picture" aria-label="Picture-in-Picture" onclick={pip}><Icon name="pip" size={22} /></button>
+          <button class="icon" type="button" title="Picture-in-Picture" aria-label="Picture-in-Picture" onclick={pip}><Icon name="picture-in-picture" size={22} /></button>
         {/if}
         <button class="icon" type="button" title={keysOpen ? 'Hide Special Keys' : 'Show Special Keys'} aria-label={keysOpen ? 'Hide Special Keys' : 'Show Special Keys'} aria-pressed={keysOpen}
           onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
-          onclick={() => { keysOpen = !keysOpen; refocus(); }}><Icon name="command" size={22} /></button>
+          onclick={() => { keysOpen = !keysOpen; refocus(); }}><Icon name="option" size={22} /></button>
         {#if micShown && (wide || !viewOnly)}
           <!-- The browser's own (the app sends it all session long): on and off here. -->
           <button class="icon" type="button" title={micError || `Send Microphone (${micMuted ? 'Muted' : micOn ? 'On' : 'Waiting for the Computer to Ask'})`} aria-label="Send Microphone" aria-pressed={micOn && !micMuted}
-            onclick={() => { micMuted = !micMuted; }}><Icon name={micMuted || !micOn ? 'mic-off' : 'mic'} size={22} /></button>
+            onclick={() => { micMuted = !micMuted; }}><Icon name={micMuted || !micOn ? 'microphone-slash' : 'microphone'} size={22} /></button>
         {/if}
-        <button class="icon" type="button" title="More" aria-label="More" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" size={22} /></button>
+        <button class="icon" type="button" title="More" aria-label="More" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Icon name="dots-three-vertical" size={22} /></button>
       </div>
       {#if menuOpen}
         <div class="menu" role="menu">
@@ -1276,70 +1276,70 @@
             <!-- On a phone, what the bar leaves out. -->
             {#if coarse}
               <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; toggleTouch(); }}>
-                <Icon name={touchMode === 'trackpad' ? 'touch' : 'mouse'} size={20} />{touchMode === 'trackpad' ? 'Touch Mode: Direct' : 'Touch Mode: Trackpad'}</button>
+                <Icon name={touchMode === 'trackpad' ? 'hand-tap' : 'mouse'} size={20} />{touchMode === 'trackpad' ? 'Touch Mode: Direct' : 'Touch Mode: Trackpad'}</button>
             {/if}
             {#if touchy && !keysOpen}
               <button class="item" role="menuitem" type="button" onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
                 onclick={() => { menuOpen = false; toggleKeyboard(); }}><Icon name="keyboard" size={20} />{kbUp ? 'Hide Keyboard' : 'Show Keyboard'}</button>
             {/if}
             <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; toggleZoom(); }}>
-              <Icon name={shown.fitted ? 'zoom-in-map' : 'fit-screen'} size={20} />{shown.fitted ? 'Actual Size' : 'Fit to Window'}</button>
+              <Icon name={shown.fitted ? 'arrows-in' : 'frame-corners'} size={20} />{shown.fitted ? 'Actual Size' : 'Fit to Window'}</button>
             {#if canFull}
               <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; fullscreen(); }}>
-                <Icon name={isFull ? 'fullscreen-exit' : 'fullscreen'} size={20} />{isFull ? 'Exit Full Screen' : 'Full Screen'}</button>
+                <Icon name={isFull ? 'corners-in' : 'corners-out'} size={20} />{isFull ? 'Exit Full Screen' : 'Full Screen'}</button>
             {/if}
             {#if micShown && viewOnly}
               <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; micMuted = !micMuted; }}>
-                <Icon name={micMuted || !micOn ? 'mic-off' : 'mic'} size={20} />{micMuted ? 'Unmute Microphone' : 'Mute Microphone'}</button>
+                <Icon name={micMuted || !micOn ? 'microphone-slash' : 'microphone'} size={20} />{micMuted ? 'Unmute Microphone' : 'Mute Microphone'}</button>
             {/if}
             <hr>
           {/if}
           <!-- In the app's groups: keys, files, what you see, the machine,
                and leaving. -->
           <button class="item" role="menuitem" type="button" onclick={() => { viewOnly = !viewOnly; if (viewOnly) releaseMouse(); menuOpen = false; say(viewOnly ? 'View only: your mouse, keyboard and clipboard are not sent.' : 'Your mouse, keyboard and clipboard reach the computer again.'); }}>
-            <Icon name={viewOnly ? 'mouse' : 'eye-view'} size={20} />{viewOnly ? 'Take Control' : 'View Only'}</button>
+            <Icon name={viewOnly ? 'hand-grabbing' : 'eyeglasses'} size={20} />{viewOnly ? 'Take Control' : 'View Only'}</button>
           {#if canCapture && !viewOnly}
             <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; mouseCaptured ? releaseMouse() : captureMouse(); }}>
-              <Icon name="center-focus" size={20} />{mouseCaptured ? 'Release Mouse' : 'Capture Mouse'}</button>
+              <Icon name="crosshair" size={20} />{mouseCaptured ? 'Release Mouse' : 'Capture Mouse'}</button>
           {/if}
           <!-- Keys that would go nowhere while only watching. -->
           {#if !viewOnly}
-            <button class="item" role="menuitem" type="button" onclick={() => { ctrlAltDel(); menuOpen = false; }}><Icon name="keyboard-alt" size={20} />Send Ctrl+Alt+Del</button>
+            <button class="item" role="menuitem" type="button" onclick={() => { ctrlAltDel(); menuOpen = false; }}><Icon name="control" size={20} />Send Ctrl+Alt+Del</button>
             <!-- Reading the clipboard needs a secure page (HTTPS). -->
             {#if navigator.clipboard?.readText}
-              <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; typeClipboard(); }}><Icon name="content-paste-go" size={20} />Type Clipboard Text</button>
+              <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; typeClipboard(); }}><Icon name="clipboard-text" size={20} />Type Clipboard Text</button>
             {/if}
-            <button class="item" role="menuitem" type="button" onclick={() => { sendMyClipboard(); menuOpen = false; }}><Icon name="clipboard" size={20} />Send My Clipboard</button>
+            <button class="item" role="menuitem" type="button" onclick={() => { sendMyClipboard(); menuOpen = false; }}><Icon name="share-fat" size={20} />Send My Clipboard</button>
           {/if}
           {#if clipboardText}<button class="item" role="menuitem" type="button" onclick={() => { copyRemote(); menuOpen = false; }}><Icon name="copy" size={20} />Copy the Computer's Clipboard</button>{/if}
           <hr>
           <!-- Send Files where the computer has the session's drive to take
                them; the machine's files over SSH; the drive itself. -->
           {#if drive && !viewOnly}
-            <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; sendInput?.click(); }}><Icon name="upload-file" size={20} />Send Files</button>
+            <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; sendInput?.click(); }}><Icon name="upload-simple" size={20} />Send Files</button>
           {/if}
           <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; browseFiles(); }}><Icon name="folder-open" size={20} />Browse Files</button>
           {#if drive}
-            <button class="item" role="menuitem" type="button" onclick={() => { toggleFiles(); menuOpen = false; }}><Icon name="folder-shared" size={20} />Shared Files</button>
+            <button class="item" role="menuitem" type="button" onclick={() => { toggleFiles(); menuOpen = false; }}><Icon name="folder-user" size={20} />Shared Files</button>
           {/if}
           <hr>
-          {#if canPip && !wide}<button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; pip(); }}><Icon name="pip" size={20} />Picture-in-Picture</button>{/if}
+          {#if canPip && !wide}<button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; pip(); }}><Icon name="picture-in-picture" size={20} />Picture-in-Picture</button>{/if}
           {#if host?.protocol === 'rdp'}
             <button class="item" role="menuitem" type="button" onclick={() => { muted = !muted; audio?.resume?.(); menuOpen = false; }}>
-              <Icon name={muted ? 'volume' : 'volume-off'} size={20} />{muted ? 'Unmute' : 'Mute'}</button>
+              <Icon name={muted ? 'speaker-high' : 'speaker-slash'} size={20} />{muted ? 'Unmute' : 'Mute'}</button>
           {/if}
           <button class="item" role="menuitem" type="button" onclick={() => { screenshot(); menuOpen = false; }}><Icon name="camera" size={20} />Save Screenshot</button>
-          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; recording ? stopRecording() : startRecording(); }}><Icon name={recording ? 'stop' : 'videocam'} size={20} />{recording ? 'Stop Recording' : 'Record Session'}</button>
-          <button class="item" role="menuitem" type="button" onclick={() => { showStats(!statsOn); menuOpen = false; }}><Icon name="insights" size={20} />{statsOn ? 'Hide Performance' : 'Show Performance'}</button>
+          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; recording ? stopRecording() : startRecording(); }}><Icon name={recording ? 'video-camera' : 'video-camera'} size={20} />{recording ? 'Stop Recording' : 'Record Session'}</button>
+          <button class="item" role="menuitem" type="button" onclick={() => { showStats(!statsOn); menuOpen = false; }}><Icon name="chart-line-up" size={20} />{statsOn ? 'Hide Performance' : 'Show Performance'}</button>
           <button class="item" role="menuitem" type="button" onclick={() => { info = true; menuOpen = false; }}><Icon name="article" size={20} />Session Info</button>
           <hr>
           {#if !host?.temporary}
             <!-- Sleep, Restart, Shut Down: over SSH to the same machine. -->
-            <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; releaseMouse(); powerOpen = true; }}><Icon name="settings-power" size={20} />Power</button>
+            <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; releaseMouse(); powerOpen = true; }}><Icon name="plug-charging" size={20} />Power</button>
             <hr>
           {/if}
           <!-- As the app's: the session ends and the computers are back. -->
-          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; close(); onBack(); }}><Icon name="logout" size={20} />Disconnect</button>
+          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; close(); onBack(); }}><Icon name="plugs" size={20} />Disconnect</button>
         </div>
       {/if}
     {/if}
@@ -1371,7 +1371,7 @@
         onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}>
         {#if touchy}
           <button type="button" class="kb" title={kbUp ? 'Hide Keyboard' : 'Show Keyboard'} aria-label={kbUp ? 'Hide Keyboard' : 'Show Keyboard'}
-            onclick={toggleKeyboard}><Icon name={kbUp ? 'keyboard-hide' : 'keyboard'} size={20} /></button>
+            onclick={toggleKeyboard}><Icon name={kbUp ? 'keyboard-fill' : 'keyboard'} size={20} /></button>
           <span class="sep"></span>
         {/if}
         {#each KEYS[0] as [label, k, c] (c)}<button type="button" onclick={() => press(k, c)}>{label}</button>{/each}

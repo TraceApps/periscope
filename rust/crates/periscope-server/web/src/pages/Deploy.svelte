@@ -145,7 +145,7 @@
         </p>
       </div>
       <button class="button primary" type="button" disabled={busy || !behind.length} onclick={() => update(null)}>
-        <Icon name="deploy" size={18} />Update All{behind.length ? ` (${behind.length})` : ''}
+        <Icon name="arrow-circle-up" size={18} />Update All{behind.length ? ` (${behind.length})` : ''}
       </button>
     </div>
 
@@ -218,7 +218,7 @@
         {/each}
       </div>
     {:else}
-      <Empty compact icon="key" title="No Deploy Keys Yet">
+      <Empty compact icon="barcode" title="No Deploy Keys Yet">
         Make one to add many computers with a single install command.
       </Empty>
     {/if}

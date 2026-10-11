@@ -109,7 +109,7 @@
   const remembered = (k, fallback) => { try { return localStorage.getItem(k) ?? fallback; } catch { return fallback; } };
   const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
   const SORTS = [['recent', t('hostsSortRecent')], ['name', t('hostsSortName')], ['status', t('hostsSortStatus')], ['added', t('hostsSortAdded')]];
-  const VIEWS = [['auto', t('commonAutomatic'), 'view-auto'], ['grid', t('settingsGrid'), 'view-grid'], ['list', t('settingsList'), 'view-list'], ['compact', t('settingsListDense'), 'view-compact']];
+  const VIEWS = [['auto', t('commonAutomatic'), 'arrows-out-simple'], ['grid', t('settingsGrid'), 'grid-four'], ['list', t('settingsList'), 'rows'], ['compact', t('settingsListDense'), 'list-dashes']];
   const KINDS = [['all', 'All Kinds'], ['agent', 'Agent'], ['rdp', 'RDP'], ['vnc', 'VNC'], ['ssh', 'SSH']];
   let sort = $state(SORTS.some(([k]) => k === remembered('periscope-host-sort', '')) ? remembered('periscope-host-sort', '') : 'recent');
   let viewChoice = $state(VIEWS.some(([k]) => k === remembered('periscope-view', '')) ? remembered('periscope-view', '') : 'auto');
@@ -523,10 +523,10 @@
   // One saved host, from its menu, as the app's Share.
   let sharingHost = $state(null);
   function groupMenu(sec) {
-    const items = [{ label: 'Rename Group', icon: 'edit', run: () => { groupError = ''; renamingGroup = { from: sec.group, to: sec.group }; } }];
+    const items = [{ label: 'Rename Group', icon: 'pencil-simple', run: () => { groupError = ''; renamingGroup = { from: sec.group, to: sec.group }; } }];
     if (hostsIn(sec.group).length) {
-      items.push({ label: 'Ungroup Hosts', icon: 'close', run: () => renameGroup(sec.group, '') });
-      items.push({ label: t('hostsGroupShare'), icon: 'share', run: () => shareFolder(sec.group) });
+      items.push({ label: 'Ungroup Hosts', icon: 'selection-slash', run: () => renameGroup(sec.group, '') });
+      items.push({ label: t('hostsGroupShare'), icon: 'share-network', run: () => shareFolder(sec.group) });
     }
     return items;
   }
@@ -536,27 +536,27 @@
     const d = it.device;
     if (d) {
       const items = [];
-      if (d.online) items.push({ label: t('commonConnect'), icon: 'devices', run: () => openSession(`/connect/${d.id}`) });
+      if (d.online) items.push({ label: t('commonConnect'), icon: 'plugs-connected', run: () => openSession(`/connect/${d.id}`) });
       // As its page has it: files unattended, and not a help session's.
       if (d.online && d.about?.files && d.access === 'unattended' && !d.temporary) items.push({ label: t('navFiles'), icon: 'folder-open', run: () => onOpenFiles(d.id) });
-      if (!d.online && d.can_wake && d.manage) items.push({ label: t('commonWake'), icon: 'bolt', run: () => wakeDevice(d) });
+      if (!d.online && d.can_wake && d.manage) items.push({ label: t('commonWake'), icon: 'lightning', run: () => wakeDevice(d) });
       if (items.length) items.push('-');
-      items.push({ label: t('hostComputerPage'), icon: 'info', run: () => onOpen(d.id) });
-      if (d.manage && !d.temporary) items.push({ label: t('commonShare'), icon: 'share', run: () => (sharing = d) });
-      if (admin && d.agent === 'behind' && d.online && !updating[d.id]) items.push({ label: t('bulkUpdate'), icon: 'deploy', run: () => update(d) });
-      if (d.manage) items.push('-', { label: d.temporary ? 'End Help Session' : t('bulkRemove'), icon: d.temporary ? 'close' : 'trash', danger: true, run: () => (removing = d) });
+      items.push({ label: t('hostComputerPage'), icon: 'identification-card', run: () => onOpen(d.id) });
+      if (d.manage && !d.temporary) items.push({ label: t('commonShare'), icon: 'share-network', run: () => (sharing = d) });
+      if (admin && d.agent === 'behind' && d.online && !updating[d.id]) items.push({ label: t('bulkUpdate'), icon: 'arrow-circle-up', run: () => update(d) });
+      if (d.manage) items.push('-', { label: d.temporary ? 'End Help Session' : t('bulkRemove'), icon: d.temporary ? 'phone-disconnect' : 'minus-circle', danger: true, run: () => (removing = d) });
       return items;
     }
     const h = it.host;
-    const items = [{ label: t('commonConnect'), icon: h.protocol === 'ssh' ? 'terminal' : 'desktop', run: () => openHost(h) }];
+    const items = [{ label: t('commonConnect'), icon: h.protocol === 'ssh' ? 'plugs-connected' : 'plugs-connected', run: () => openHost(h) }];
     if (h.protocol === 'ssh') items.push({ label: t('navFiles'), icon: 'folder-open', run: () => openHost(h, 'files') });
-    if (h.mine && h.options?.mac && reach[h.id] !== true) items.push({ label: t('commonWake'), icon: 'bolt', run: () => wakeHost(h) });
+    if (h.mine && h.options?.mac && reach[h.id] !== true) items.push({ label: t('commonWake'), icon: 'lightning', run: () => wakeHost(h) });
     if (!h.mine) return items;
     items.push('-',
-      { label: h.options?.favorite ? t('hostUnfavorite') : t('hostFavorite'), icon: h.options?.favorite ? 'star' : 'star-outline', run: () => toggleFavorite(h) },
-      { label: t('commonEdit'), icon: 'edit', run: () => (editing = h) },
-      { label: t('commonDuplicate'), icon: 'copy', run: () => duplicate(h) },
-      { label: t('commonShare'), icon: 'share', run: () => (sharingHost = h) },
+      { label: h.options?.favorite ? t('hostUnfavorite') : t('hostFavorite'), icon: h.options?.favorite ? 'star-fill' : 'star', run: () => toggleFavorite(h) },
+      { label: t('commonEdit'), icon: 'pencil-simple', run: () => (editing = h) },
+      { label: t('commonDuplicate'), icon: 'copy-simple', run: () => duplicate(h) },
+      { label: t('commonShare'), icon: 'share-network', run: () => (sharingHost = h) },
       '-', { label: t('commonDelete'), icon: 'trash', danger: true, run: () => (deleting = h) });
     return items;
   }
@@ -649,13 +649,13 @@
     <!-- Its agent is older than the server's: an admin updates it here (it
          restarts once nobody's using it); anyone sees it. -->
     {#if updateStatus(d.update)?.failed}
-      <button class="badge" type="button" title="{updateStatus(d.update).detail} Click to try again." onclick={() => update(d)}><Icon name="deploy" size={14} />Update failed: try again</button>
+      <button class="badge" type="button" title="{updateStatus(d.update).detail} Click to try again." onclick={() => update(d)}><Icon name="arrow-circle-up" size={14} />Update failed: try again</button>
     {:else if updateStatus(d.update)}
       <span class="badge">{updateStatus(d.update).text}</span>
     {:else if updating[d.id]}
       <span class="badge">Updating{d.viewer ? ' after the session' : ''}…</span>
     {:else if admin && d.online}
-      <button class="badge" type="button" title="Update Periscope Agent{d.agent_version ? ` (now ${d.agent_version})` : ''}" onclick={() => update(d)}><Icon name="deploy" size={14} />Update Agent</button>
+      <button class="badge" type="button" title="Update Periscope Agent{d.agent_version ? ` (now ${d.agent_version})` : ''}" onclick={() => update(d)}><Icon name="arrow-circle-up" size={14} />Update Agent</button>
     {:else}
       <span class="badge" title={d.online ? 'An admin can update it' : "It can be updated when it's online"}>Update available</span>
     {/if}
@@ -668,7 +668,7 @@
     <p class="muted">{summary}</p>
   </div>
   <div class="head-actions">
-    <button class="button" type="button" onclick={() => (helping = true)}><Icon name="people" size={18} />{t('serverHelpSomeone')}</button>
+    <button class="button" type="button" onclick={() => (helping = true)}><Icon name="headset" size={18} />{t('serverHelpSomeone')}</button>
     {#if !nothing}
       <button class="button primary" type="button" onclick={() => (choosing = true)}><Icon name="plus" size={18} />{t('hostsAddChoose')}</button>
     {/if}
@@ -699,27 +699,27 @@
   <div class="tools">
     <label class="search">
       <span class="visually-hidden">Search</span>
-      <Icon name="search" size={18} />
+      <Icon name="magnifying-glass" size={18} />
       <input type="search" placeholder="Search" bind:value={query}
         title="Words match name, address, system, person, group and tags. Narrow with tag:, group:, os:, owner:, status: (online, asleep, offline, in-use, shared, mine) or agent: (old, current). Put - before one to turn it around. Ctrl+K or / finds anything, anywhere.">
     </label>
     <Segmented label={t('hostsStatus')} value={show} onchange={(v) => (show = v)} small
       options={[{ value: 'all', label: t('statusAll') }, { value: 'online', label: t('statusOnline') }, { value: 'in-use', label: t('statusInUse') }, { value: 'asleep', label: t('statusAsleep') }, { value: 'offline', label: t('statusOffline') }]} />
     <div class="menus">
-      <MenuButton label={t('hostsType')} icon="devices" text={narrow ? '' : kind === 'all' ? t('hostsType') : KINDS.find(([k]) => k === kind)[1]} on={kind !== 'all'} align="start"
+      <MenuButton label={t('hostsType')} icon="shapes" text={narrow ? '' : kind === 'all' ? t('hostsType') : KINDS.find(([k]) => k === kind)[1]} on={kind !== 'all'} align="start"
         items={KINDS.map(([k, label]) => ({ label, checked: kind === k, run: () => (kind = k) }))} />
       {#if allTags.length > 8}
         <MenuButton label={t('hostsTags')} icon="tag" text={narrow ? '' : tagsOn ? `${t('hostsTags')} (${tagsOn})` : t('hostsTags')} on={tagsOn > 0} align="start"
           items={allTags.map((tag) => ({ label: tag, checked: tagOn(tag), multi: true, run: () => flipTag(tag) }))} />
       {/if}
-      <MenuButton label={t('hostsSort')} icon="sort" text={narrow ? '' : SORTS.find(([k]) => k === sort)[1]} align="start"
+      <MenuButton label={t('hostsSort')} icon="sort-ascending" text={narrow ? '' : SORTS.find(([k]) => k === sort)[1]} align="start"
         items={SORTS.map(([k, label]) => ({ label, checked: sort === k, run: () => { sort = k; remember('periscope-host-sort', k); } }))} />
       <MenuButton label={t('hostsView')} icon={VIEWS.find(([k]) => k === viewChoice)[2]} text={narrow ? '' : VIEWS.find(([k]) => k === viewChoice)[1]} align="start"
         items={VIEWS.map(([k, label, icon]) => ({ label, icon, checked: viewChoice === k, run: () => { viewChoice = k; remember('periscope-view', k); } }))} />
       {#if gateway}
-        <MenuButton label="More" icon="more" align="start" items={[
-          { label: t('hostsEmptyImport'), icon: 'upload-file', run: () => (importing = true) },
-          { label: 'Export Hosts', icon: 'download', run: exportAll },
+        <MenuButton label="More" icon="dots-three-vertical" align="start" items={[
+          { label: t('hostsEmptyImport'), icon: 'tray-arrow-down', run: () => (importing = true) },
+          { label: 'Export Hosts', icon: 'tray-arrow-up', run: exportAll },
         ]} />
       {/if}
     </div>
@@ -734,7 +734,7 @@
   {/if}
 
   {#if !count}
-    <Empty compact icon="search" title="Nothing Matches">
+    <Empty compact icon="magnifying-glass" title="Nothing Matches">
       Try other words, or show everything.
       {#snippet action()}<button class="button" type="button" onclick={clearFilters}>Show All</button>{/snippet}
     </Empty>
@@ -747,7 +747,7 @@
           <h2>
             <button class="fold" type="button" aria-expanded={!shut(sec)} disabled={searching}
               title={searching ? undefined : shut(sec) ? `Show ${sec.title}` : `Hide ${sec.title}`} onclick={() => fold(sec.key, !shut(sec))}>
-              <span class="chev" class:shut={shut(sec)}><Icon name="chevron-down" size={20} /></span>
+              <span class="chev" class:shut={shut(sec)}><Icon name="caret-down" size={20} /></span>
               <span class="name">{sec.title}</span>
               <span class="count" aria-label="{sec.items.length} {sec.items.length === 1 ? 'computer' : 'computers'}">{sec.items.length}</span>
             </button>
@@ -756,7 +756,7 @@
             <span class="pill">{folderOf(sec.group).shared ? 'Hosts Shared With Everyone' : `Hosts Shared With ${folderOf(sec.group).shared_with.length}`}</span>
           {/if}
           <span class="rule" aria-hidden="true"></span>
-          {#if sec.group}<MenuButton label="{sec.group} Group Actions" icon="more-horiz" items={groupMenu(sec)} />{/if}
+          {#if sec.group}<MenuButton label="{sec.group} Group Actions" icon="dots-three-vertical" items={groupMenu(sec)} />{/if}
         </div>
       {/if}
       {#if !shut(sec)}
@@ -781,29 +781,29 @@
   <div class="bar" role="toolbar" aria-label="Actions for the {chosen.length} selected">
     <span class="sel">{t('computersSelected', { count: chosen.length })}</span>
     {#if chosen.length < tickable.length}<button class="button small" type="button" onclick={pickAll}>{t('hostsSelectAll')}</button>{/if}
-    <button class="button small" type="button" onclick={() => (bulk = 'wake')}><Icon name="bolt" size={16} />{t('bulkWake')}</button>
-    <button class="button small" type="button" onclick={() => (bulk = 'move')}><Icon name="folder" size={16} />{t('bulkMove')}</button>
-    <button class="button small" type="button" onclick={() => (bulk = 'tag_add')}><Icon name="tag" size={16} />{t('bulkTag')}</button>
+    <button class="button small" type="button" onclick={() => (bulk = 'wake')}><Icon name="lightning" size={16} />{t('bulkWake')}</button>
+    <button class="button small" type="button" onclick={() => (bulk = 'move')}><Icon name="squares-four" size={16} />{t('bulkMove')}</button>
+    <button class="button small" type="button" onclick={() => (bulk = 'tag_add')}><Icon name="plus" size={16} />{t('bulkTag')}</button>
     <button class="button small" type="button" onclick={() => (bulk = 'tag_remove')}>{t('bulkUntag')}</button>
-    {#if admin}<button class="button small" type="button" onclick={() => (bulk = 'update')}><Icon name="deploy" size={16} />{t('bulkUpdate')}</button>{/if}
-    <button class="button small danger-text" type="button" onclick={() => (bulk = 'remove')}><Icon name="trash" size={16} />{t('bulkRemove')}</button>
-    <button class="icon clear" type="button" aria-label={t('computersClearSelection')} title={t('computersClearSelection')} onclick={() => (picked = {})}><Icon name="close" size={18} /></button>
+    {#if admin}<button class="button small" type="button" onclick={() => (bulk = 'update')}><Icon name="arrow-circle-up" size={16} />{t('bulkUpdate')}</button>{/if}
+    <button class="button small danger-text" type="button" onclick={() => (bulk = 'remove')}><Icon name="minus-circle" size={16} />{t('bulkRemove')}</button>
+    <button class="icon clear" type="button" aria-label={t('computersClearSelection')} title={t('computersClearSelection')} onclick={() => (picked = {})}><Icon name="x-circle" size={18} /></button>
   </div>
 {/if}
 
 {#snippet choices()}
   <div class="choices">
     <button type="button" class="choice" onclick={() => choose('computer')}>
-      <span class="ic"><Icon name="cast-connected" size={22} /></span>
+      <span class="ic"><Icon name="monitor-arrow-up" size={22} /></span>
       <span class="ct"><b>{t('computersAdd')}</b><span>{t('hostsAddComputerBody')}</span></span>
     </button>
     <button type="button" class="choice" disabled={!gateway} onclick={() => choose('host')}>
-      <span class="ic"><Icon name="desktop" size={22} /></span>
+      <span class="ic"><Icon name="plus" size={22} /></span>
       <span class="ct"><b>{t('hostsAdd')}</b><span>{gateway ? t('hostsAddHostBody') : admin ? 'Turn on the web terminal in Server > Features to add RDP, VNC and SSH machines.' : 'An admin can turn on RDP, VNC and SSH machines here.'}</span></span>
     </button>
     {#if gateway}
       <button type="button" class="choice" onclick={() => choose('import')}>
-        <span class="ic"><Icon name="upload-file" size={22} /></span>
+        <span class="ic"><Icon name="tray-arrow-down" size={22} /></span>
         <span class="ct"><b>{t('hostsEmptyImport')}</b><span>From a file the app, or another app, exported.</span></span>
       </button>
     {/if}

@@ -133,9 +133,9 @@ class _SessionsOverviewState extends State<SessionsOverview> {
   }
 
   static IconData _icon(SessionKind kind) => switch (kind) {
-    SessionKind.desktop => PsIcons.monitor,
-    SessionKind.terminal => PsIcons.terminalWindow,
-    SessionKind.files => PsIcons.folder,
+    SessionKind.desktop => PsIcons.screencast,
+    SessionKind.terminal => PsIcons.terminal,
+    SessionKind.files => PsIcons.folderOpen,
   };
 
   @override
@@ -190,7 +190,7 @@ class _SessionsOverviewState extends State<SessionsOverview> {
                 onTap: () => manager.select(s.id),
                 trailing: IconButton(
                   tooltip: l.commonDisconnect,
-                  icon: const Icon(PsIcons.x, size: 18),
+                  icon: const Icon(PsIcons.plugs, size: 18),
                   onPressed: () => unawaited(requestCloseSession(context, s)),
                 ),
               ),
@@ -220,7 +220,7 @@ class _SessionsOverviewState extends State<SessionsOverview> {
               else
                 for (final s in others)
                   SettingsRow(
-                    icon: PsIcons.monitor,
+                    icon: PsIcons.screencast,
                     title: '${s['viewer']}',
                     subtitle: <String>[
                       l.sessionsOn('${s['device']}'),

@@ -65,22 +65,71 @@ def dart_file():
 
 
 VIEWER_NAMES = [
-    'monitor_outlined', 'view_quilt_outlined', 'sports_esports_outlined', 'chat_bubble_outline', 'send', 'fit_screen_outlined',
-    'fullscreen', 'fullscreen_exit', 'more_vert', 'visibility_outlined', 'visibility_off_outlined', 'mouse_outlined',
-    'keyboard_alt_outlined', 'content_paste_go_outlined', 'picture_in_picture_alt_outlined', 'volume_off_outlined',
-    'volume_up_outlined', 'photo_camera_outlined', 'insights_outlined', 'article_outlined', 'logout', 'check',
-    'touch_app_outlined', 'keyboard_outlined', 'keyboard_hide_outlined', 'upload_file_outlined', 'folder_open_outlined',
-    'folder_outlined', 'folder_special_outlined', 'insert_drive_file_outlined', 'create_new_folder_outlined', 'upload_outlined',
-    'refresh', 'drive_folder_upload_outlined', 'download', 'upload', 'check_circle_outline', 'error_outline',
-    'file_upload_rounded', 'close', 'signal_cellular_alt', 'signal_cellular_alt_2_bar', 'signal_cellular_alt_1_bar',
-    'movie_outlined', 'videocam_outlined', 'stop_outlined', 'keyboard_command_key', 'chat_bubble_outline_rounded',
-    'insights_rounded', 'check_rounded', 'center_focus_strong_outlined', 'zoom_in_map_outlined', 'speed_outlined',
-    'link_off_rounded', 'bolt_rounded', 'restart_alt_rounded', 'keyboard_arrow_left', 'keyboard_arrow_up',
-    'keyboard_arrow_down', 'keyboard_arrow_right',
+    "arrow-clockwise",
+    "arrow-counter-clockwise",
+    "arrow-elbow-left-up",
+    "arrow-fat-down",
+    "arrow-fat-left",
+    "arrow-fat-right",
+    "arrow-fat-up",
+    "arrows-in",
+    "arrows-out",
+    "article",
+    "camera",
+    "cell-signal-high",
+    "cell-signal-low",
+    "cell-signal-medium",
+    "chart-line-up",
+    "chat-circle",
+    "check",
+    "check-circle",
+    "clipboard-text",
+    "control",
+    "corners-in",
+    "corners-out",
+    "crosshair",
+    "dots-three-vertical",
+    "download-simple",
+    "eye",
+    "eye-slash",
+    "eyeglasses",
+    "file",
+    "files",
+    "film-strip",
+    "floppy-disk",
+    "folder",
+    "folder-open",
+    "folder-plus",
+    "folder-star",
+    "frame-corners",
+    "gauge",
+    "hand-grabbing",
+    "hand-tap",
+    "joystick",
+    "keyboard",
+    "lightning",
+    "link-break",
+    "mouse",
+    "option",
+    "paper-plane-right",
+    "picture-in-picture",
+    "plugs",
+    "rectangle",
+    "rectangle-dashed",
+    "speaker-high",
+    "speaker-slash",
+    "square-split-horizontal",
+    "target",
+    "television-simple",
+    "upload-simple",
+    "video-camera",
+    "video-camera-slash",
+    "warning-circle",
+    "x",
 ]
 
 # Where phosphor_flutter's camelCase name isn't the file's name, kebab-cased.
-FILE_NAMES = {'pictureInpicture': 'picture-in-picture'}
+FILE_NAMES = {'pictureInpicture': 'picture-in-picture', 'arrowUUpLeft': 'arrow-u-up-left'}
 
 
 def file_name(camel):
@@ -88,16 +137,26 @@ def file_name(camel):
 
 
 def viewer_entries():
-    names = json.loads((ROOT / 'design' / 'icons.json').read_text(encoding='utf-8'))
+    # Named as Phosphor names them, as the web console's and the app's are.
     out, missing = {}, []
     for key in VIEWER_NAMES:
-        value = names.get(key)
-        inner = value and svg_inner('fill' if value.startswith('!') else 'regular', file_name(value.lstrip('!')))
+        fill = key.endswith('-fill')
+        inner = svg_inner('fill' if fill else 'regular', key[:-5] if fill else key)
         if not inner:
-            missing.append(f'viewer {key}: {value}')
+            missing.append(f'viewer {key}')
             continue
         out[key] = inner
     return out, missing
+
+
+# Periscope's own mark (web/src/lib/Logo.svelte's lines), on Phosphor's 256 grid
+# so it sits with the other icons: an agent computer's kind.
+MARK = ('<g transform="scale(11.636)" fill="none" stroke="currentColor" stroke-width="1.8" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M7 17.5V9.5a3.5 3.5 0 0 1 3.5-3.5h1"/>'
+        '<rect x="11.5" y="4" width="3" height="4" rx="1.2" fill="currentColor" stroke="none"/>'
+        '<path d="M16.6 3.8a3.2 3.2 0 0 1 0 4.4"/><path d="M18.6 2.2a5.6 5.6 0 0 1 0 7.6"/>'
+        '<path d="M2.5 19.5c1.3 0 1.9-1.1 3.2-1.1s1.9 1.1 3.2 1.1 1.9-1.1 3.2-1.1 1.9 1.1 3.2 1.1 1.9-1.1 3.2-1.1"/></g>')
 
 
 def svg_inner(style, name):
@@ -114,6 +173,9 @@ def web_files():
     names.pop('_doc', None)
     entries, missing = {}, []
     for key, value in sorted(names.items()):
+        if value == 'periscope-mark':
+            entries[key] = MARK
+            continue
         fill = value.startswith('!')
         inner = svg_inner('fill' if fill else 'regular', value.lstrip('!'))
         if inner is None:

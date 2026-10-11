@@ -253,7 +253,7 @@ class _BackupsScreenState extends State<BackupsScreen>
         SettingsGroup(
           children: <Widget>[
             SettingsRow(
-              icon: PsIcons.arrowCounterClockwise,
+              icon: PsIcons.boxArrowUp,
               title: _phase!,
               below: const LinearProgressIndicator(),
             ),
@@ -268,7 +268,7 @@ class _BackupsScreenState extends State<BackupsScreen>
             : null,
         children: <Widget>[
           SettingsRow(
-            icon: PsIcons.clock,
+            icon: PsIcons.calendarDots,
             title: l.bkSchedule,
             below: SegmentedButton<String>(
               segments: <ButtonSegment<String>>[
@@ -288,13 +288,13 @@ class _BackupsScreenState extends State<BackupsScreen>
           ),
           if (schedule != 'off') ...<Widget>[
             SettingsLink(
-              icon: PsIcons.clock,
+              icon: PsIcons.calendarDots,
               title: l.bkTime,
               value: l.bkTimeValue('${d['time']}', _localTime('${d['time']}')),
               onTap: locked ? () {} : () => unawaited(_pickTime()),
             ),
             SettingsLink(
-              icon: PsIcons.trash,
+              icon: PsIcons.listNumbers,
               title: l.bkKeep,
               value: l.bkKeepValue('${d['retention']}'),
               onTap: locked ? () {} : () => unawaited(_pickKeep()),
@@ -315,13 +315,13 @@ class _BackupsScreenState extends State<BackupsScreen>
       SettingsGroup(
         children: <Widget>[
           SettingsLink(
-            icon: PsIcons.cloudArrowUp,
+            icon: PsIcons.archive,
             title: l.bkNow,
             subtitle: l.bkNowBody,
             onTap: busy ? () {} : () => unawaited(_now()),
           ),
           SettingsLink(
-            icon: PsIcons.fileArrowUp,
+            icon: PsIcons.boxArrowUp,
             title: l.bkFromFile,
             subtitle: l.bkFromFileBody,
             onTap: busy ? () {} : () => unawaited(_fromFile()),

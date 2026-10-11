@@ -98,22 +98,22 @@ class KeyBar extends StatelessWidget {
                   const _Gap(),
                   _Cap(
                     tooltip: context.l10n.keyLeft,
-                    icon: PsIcons.caretLeft,
+                    icon: PsIcons.arrowFatLeft,
                     onTap: () => onKey(RemoteKey.arrowLeft),
                   ),
                   _Cap(
                     tooltip: context.l10n.keyUp,
-                    icon: PsIcons.caretUp,
+                    icon: PsIcons.arrowFatUp,
                     onTap: () => onKey(RemoteKey.arrowUp),
                   ),
                   _Cap(
                     tooltip: context.l10n.keyDown,
-                    icon: PsIcons.caretDown,
+                    icon: PsIcons.arrowFatDown,
                     onTap: () => onKey(RemoteKey.arrowDown),
                   ),
                   _Cap(
                     tooltip: context.l10n.keyRight,
-                    icon: PsIcons.caretRight,
+                    icon: PsIcons.arrowFatRight,
                     onTap: () => onKey(RemoteKey.arrowRight),
                   ),
                   const _Gap(),

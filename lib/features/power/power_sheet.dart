@@ -168,7 +168,7 @@ class _PowerSheet extends StatelessWidget {
                       borderRadius: BorderRadius.circular(Tk.radius),
                     ),
                     child: Icon(
-                      PsIcons.power,
+                      PsIcons.plugCharging,
                       color: c.accent,
                       size: 22,
                     ),
@@ -210,7 +210,7 @@ class _PowerSheet extends StatelessWidget {
               const SizedBox(height: Tk.s4),
               Row(
                 children: <Widget>[
-                  Icon(PsIcons.signOut, size: 16, color: c.textFaint),
+                  Icon(PsIcons.warning, size: 16, color: c.textFaint),
                   const SizedBox(width: Tk.s2),
                   Expanded(
                     child: Text(
@@ -251,7 +251,7 @@ class _ActionTile extends StatelessWidget {
     final (IconData icon, String title, Color tint) = switch (action) {
       PowerAction.sleep => (PsIcons.moon, l.powerSleep, c.sleeping),
       PowerAction.restart => (
-        PsIcons.arrowCounterClockwise,
+        PsIcons.repeat,
         l.powerRestart,
         c.accent,
       ),

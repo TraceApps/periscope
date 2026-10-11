@@ -80,7 +80,7 @@
     <p class="muted">{summary}</p>
   </div>
   <button class="button primary" type="button" onclick={() => { inviting = true; made = null; role = 'member'; }}>
-    <Icon name="invite" size={18} />Invite Person
+    <Icon name="user-plus" size={18} />Invite Person
   </button>
 </div>
 
@@ -120,14 +120,14 @@
         <div class="person">
           <span class="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
           <div class="stack">
-            <span class="name">{p.name}{#if p.you}<span class="tag-pill accent">{t('peopleYou')}</span>{/if}{#if p.two_step}<span class="tag-pill" title={t('peopleTwoStepLabel')}><Icon name="key" size={12} />{t('peopleTwoStep')}</span>{/if}</span>
+            <span class="name">{p.name}{#if p.you}<span class="tag-pill accent">{t('peopleYou')}</span>{/if}{#if p.two_step}<span class="tag-pill" title={t('peopleTwoStepLabel')}><Icon name="shield-check" size={12} />{t('peopleTwoStep')}</span>{/if}</span>
             <span class="sub">{p.username}</span>
           </div>
         </div>
         <span><span class="pill" class:admin={p.role === 'admin'}>{p.role === 'admin' ? t('peopleRoleAdmin') : t('peopleRoleMember')}</span></span>
         <span class="sub"><span class="visually-hidden">{t('peopleComputersLabel')}: </span>{p.computers}</span>
         <span class="sub"><span class="visually-hidden">{t('peopleLastActiveLabel')}: </span>{p.last_active ? ago(p.last_active) : t('manageNever')}</span>
-        <span class="go" aria-hidden="true"><Icon name="chevron-right" size={18} /></span>
+        <span class="go" aria-hidden="true"><Icon name="caret-right" size={18} /></span>
       </a>
     {/each}
   </div>
@@ -166,7 +166,7 @@
       {:else}
         <button class="button text" type="button" onclick={close}>Cancel</button>
         <button class="button primary" type="button" disabled={busy} onclick={makeInvite}>
-          <Icon name="link" size={18} />Make Invite Link</button>
+          <Icon name="user-plus" size={18} />Make Invite Link</button>
       {/if}
     {/snippet}
   </Modal>

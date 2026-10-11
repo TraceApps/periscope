@@ -82,13 +82,13 @@
       {#if everyoneToo}
         <label class="person-pick everyone">
           <input type="checkbox" bind:checked={everyone}>
-          <span class="avatar-sm" aria-hidden="true"><Icon name="people" size={16} /></span>
+          <span class="avatar-sm" aria-hidden="true"><Icon name="users-three" size={16} /></span>
           <span class="stack"><span>{t('shareFolderEveryone')}</span></span>
         </label>
       {/if}
       {#if !everyone}
         {#if people.length > 6}
-          <label class="search"><Icon name="search" size={16} /><input type="search" placeholder={t('shareSearch')} aria-label={t('shareSearch')} bind:value={query}></label>
+          <label class="search"><Icon name="magnifying-glass" size={16} /><input type="search" placeholder={t('shareSearch')} aria-label={t('shareSearch')} bind:value={query}></label>
         {/if}
         {#if people.length}
           <div class="people" role="group" aria-label="People">

@@ -23,7 +23,7 @@
 </script>
 
 <header class="head">
-  <button class="link" type="button" onclick={onBack}><Icon name="back" size={16} />{backLabel}</button>
+  <button class="link" type="button" onclick={onBack}><Icon name="arrow-left" size={16} />{backLabel}</button>
   <h1>{device?.name ?? 'Files'}</h1>
 </header>
 

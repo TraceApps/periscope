@@ -266,9 +266,9 @@ class _WakeDialogState extends State<WakeDialog>
                         duration: const Duration(milliseconds: 250),
                         child: Icon(
                           done
-                              ? PsIcons.check
+                              ? PsIcons.checkCircle
                               : stopped
-                              ? PsIcons.timer
+                              ? PsIcons.warningCircle
                               : PsIcons.lightning,
                           key: ValueKey<bool>(done || stopped),
                           size: 36,

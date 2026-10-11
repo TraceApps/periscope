@@ -55,7 +55,7 @@
             {#if p.locked}
               <span class="env" title="Set by PERISCOPE_OIDC_... in the server's environment">Set by the environment</span>
             {:else}
-              <button class="icon" type="button" aria-label="Edit {p.name}" title="Edit Provider" onclick={() => (dialog = p)}><Icon name="edit" size={18} /></button>
+              <button class="icon" type="button" aria-label="Edit {p.name}" title="Edit Provider" onclick={() => (dialog = p)}><Icon name="pencil-simple" size={18} /></button>
             {/if}
           </li>
         {/each}

@@ -148,7 +148,7 @@
     note="Nothing you type here is saved. It goes to the server only to sign in, and the server keeps the connection only while this page is open."
     onSubmit={() => connect(null)} onTrust={(fp) => connect(fp)} onDistrust={() => (ask = null)}>
     {#snippet extra()}
-      {#if error && host.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="bolt" size={16} />Wake and Connect</button>{/if}
+      {#if error && host.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="lightning" size={16} />Wake and Connect</button>{/if}
     {/snippet}
   </SshSignIn>
 {:else if stage === 'prompts' && prompts}

@@ -59,7 +59,7 @@
     {:else if !info}
       <Spinner />
     {:else if joinedNow}
-      <span class="lit" aria-hidden="true"><Icon name="check" size={30} /></span>
+      <span class="lit" aria-hidden="true"><Icon name="check-circle" size={30} /></span>
       <h1>It's In</h1>
       <p class="muted">The computer that ran the command is in {info.inviter}'s Periscope. You can close this page; its agent starts on its own from now on.</p>
     {:else if info.used}
@@ -104,7 +104,7 @@
             <p class="muted">Download the agent:</p>
             <div class="downloads">
               <a class="button primary" href="/downloads/periscope-agent-windows-x64.exe" download>
-                <Icon name="download" size={18} />Windows (x64)</a>
+                <Icon name="download-simple" size={18} />Windows (x64)</a>
             </div>
             <p class="muted">Then, in the folder it's in, install it for the whole computer and join (PowerShell; Windows asks for an administrator):</p>
             <pre>.\periscope-agent-windows-x64.exe install-service --join {url}</pre>
@@ -115,11 +115,11 @@
             <p class="muted">Download the agent for the computer's processor:</p>
             <div class="downloads">
               <a class="button" class:primary={linux && !arm} href="/downloads/periscope-agent-linux-x86_64" download>
-                <Icon name="download" size={18} />Intel or AMD (x86_64)</a>
+                <Icon name="download-simple" size={18} />Intel or AMD (x86_64)</a>
               <a class="button" class:primary={linux && arm} href="/downloads/periscope-agent-linux-aarch64" download>
-                <Icon name="download" size={18} />ARM (aarch64)</a>
+                <Icon name="download-simple" size={18} />ARM (aarch64)</a>
               <a class="button" href="/downloads/periscope-agent-windows-x64.exe" download>
-                <Icon name="download" size={18} />Windows (x64)</a>
+                <Icon name="download-simple" size={18} />Windows (x64)</a>
             </div>
             <p class="muted">Then, in the folder it's in, make it runnable, join and install:</p>
             <pre>chmod +x periscope-agent-linux-*

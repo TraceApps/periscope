@@ -129,13 +129,13 @@ class _SharedFilesState extends State<_SharedFiles> {
               children: <Widget>[
                 FilledButton.icon(
                   onPressed: _busy ? null : _add,
-                  icon: const Icon(PsIcons.fileArrowUp, size: 18),
+                  icon: const Icon(PsIcons.uploadSimple, size: 18),
                   label: Text(l.sharedAdd),
                 ),
                 if (desktop && _dir != null)
                   OutlinedButton.icon(
                     onPressed: () => launchUrl(Uri.directory(_dir!.path)),
-                    icon: const Icon(PsIcons.code, size: 18),
+                    icon: const Icon(PsIcons.folderUser, size: 18),
                     label: Text(l.sharedOpenFolder),
                   ),
               ],

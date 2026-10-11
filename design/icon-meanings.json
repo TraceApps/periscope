@@ -1,0 +1,1185 @@
+{
+ "_doc": "One picture per meaning, the same in the app (PsIcons), the web console and the browser viewer (design/web-icons.json): no picture stands for two meanings. glyph is Phosphor's name (periscope-mark is the brand mark); states lists any other glyph the same meaning uses for its other state (on/off), and fill whether its Fill style is that meaning's selected or on state. Using an icon for something new means adding its meaning here first (test/icon_meanings_test.dart checks the code against this list).",
+ "meanings": [
+  {
+   "meaning": "Computers",
+   "glyph": "monitor",
+   "fill": true
+  },
+  {
+   "meaning": "Sessions",
+   "glyph": "stack",
+   "fill": true
+  },
+  {
+   "meaning": "Files",
+   "glyph": "folder-open",
+   "fill": true
+  },
+  {
+   "meaning": "Activity",
+   "glyph": "clock-counter-clockwise"
+  },
+  {
+   "meaning": "People",
+   "glyph": "users"
+  },
+  {
+   "meaning": "Deploy",
+   "glyph": "rocket-launch"
+  },
+  {
+   "meaning": "Server",
+   "glyph": "hard-drives"
+  },
+  {
+   "meaning": "Settings",
+   "glyph": "gear",
+   "fill": true
+  },
+  {
+   "meaning": "Account",
+   "glyph": "user"
+  },
+  {
+   "meaning": "You",
+   "glyph": "user-circle"
+  },
+  {
+   "meaning": "Menu (drawer)",
+   "glyph": "list"
+  },
+  {
+   "meaning": "Sidebar (collapse/expand)",
+   "glyph": "sidebar-simple"
+  },
+  {
+   "meaning": "Open (row chevron)",
+   "glyph": "caret-right"
+  },
+  {
+   "meaning": "Back",
+   "glyph": "arrow-left"
+  },
+  {
+   "meaning": "Agent computer (kind)",
+   "glyph": "periscope-mark"
+  },
+  {
+   "meaning": "RDP (kind)",
+   "glyph": "desktop"
+  },
+  {
+   "meaning": "VNC (kind)",
+   "glyph": "monitor-play"
+  },
+  {
+   "meaning": "SSH (kind)",
+   "glyph": "terminal-window"
+  },
+  {
+   "meaning": "SFTP (kind)",
+   "glyph": "folders"
+  },
+  {
+   "meaning": "Windows (OS)",
+   "glyph": "app-window"
+  },
+  {
+   "meaning": "Router",
+   "glyph": "wifi-high"
+  },
+  {
+   "meaning": "Remote desktop session",
+   "glyph": "screencast"
+  },
+  {
+   "meaning": "Terminal",
+   "glyph": "terminal"
+  },
+  {
+   "meaning": "Connect",
+   "glyph": "plugs-connected"
+  },
+  {
+   "meaning": "Disconnect",
+   "glyph": "plugs"
+  },
+  {
+   "meaning": "End session",
+   "glyph": "phone-disconnect"
+  },
+  {
+   "meaning": "Connection lost or failed",
+   "glyph": "link-break"
+  },
+  {
+   "meaning": "Quick Connect",
+   "glyph": "navigation-arrow"
+  },
+  {
+   "meaning": "Go to session",
+   "glyph": "arrow-right"
+  },
+  {
+   "meaning": "Wake",
+   "glyph": "lightning"
+  },
+  {
+   "meaning": "Set up Wake-on-LAN",
+   "glyph": "wrench"
+  },
+  {
+   "meaning": "Wake through (relay)",
+   "glyph": "cell-tower"
+  },
+  {
+   "meaning": "Add",
+   "glyph": "plus"
+  },
+  {
+   "meaning": "Add computer (agent)",
+   "glyph": "monitor-arrow-up"
+  },
+  {
+   "meaning": "Delete",
+   "glyph": "trash"
+  },
+  {
+   "meaning": "Remove",
+   "glyph": "minus-circle"
+  },
+  {
+   "meaning": "Edit / rename",
+   "glyph": "pencil-simple"
+  },
+  {
+   "meaning": "Copy",
+   "glyph": "copy"
+  },
+  {
+   "meaning": "Duplicate",
+   "glyph": "copy-simple"
+  },
+  {
+   "meaning": "Close",
+   "glyph": "x"
+  },
+  {
+   "meaning": "Clear",
+   "glyph": "x-circle"
+  },
+  {
+   "meaning": "Search",
+   "glyph": "magnifying-glass"
+  },
+  {
+   "meaning": "More",
+   "glyph": "dots-three-vertical"
+  },
+  {
+   "meaning": "Favorite",
+   "glyph": "star",
+   "fill": true
+  },
+  {
+   "meaning": "Make default",
+   "glyph": "bookmark-simple"
+  },
+  {
+   "meaning": "Share",
+   "glyph": "share-network"
+  },
+  {
+   "meaning": "Share sheet (system)",
+   "glyph": "export"
+  },
+  {
+   "meaning": "Shared with you",
+   "glyph": "hand-arrow-down"
+  },
+  {
+   "meaning": "Browse groups / Move to group",
+   "glyph": "squares-four"
+  },
+  {
+   "meaning": "Ungroup",
+   "glyph": "selection-slash"
+  },
+  {
+   "meaning": "Select (multi-select)",
+   "glyph": "check-square",
+   "fill": true
+  },
+  {
+   "meaning": "Selected / yes (check)",
+   "glyph": "check"
+  },
+  {
+   "meaning": "Success",
+   "glyph": "check-circle"
+  },
+  {
+   "meaning": "Error",
+   "glyph": "warning-circle"
+  },
+  {
+   "meaning": "Warning",
+   "glyph": "warning"
+  },
+  {
+   "meaning": "Not supported",
+   "glyph": "prohibit"
+  },
+  {
+   "meaning": "Turn off (revoke)",
+   "glyph": "toggle-left"
+  },
+  {
+   "meaning": "Online",
+   "glyph": "circle",
+   "fill": true
+  },
+  {
+   "meaning": "Not running",
+   "glyph": "pause-circle"
+  },
+  {
+   "meaning": "Waiting",
+   "glyph": "hourglass"
+  },
+  {
+   "meaning": "Can't reach server",
+   "glyph": "cloud-slash"
+  },
+  {
+   "meaning": "Expired / signed out",
+   "glyph": "clock-countdown"
+  },
+  {
+   "meaning": "Undo",
+   "glyph": "arrow-u-up-left"
+  },
+  {
+   "meaning": "Unknown event",
+   "glyph": "circle-dashed"
+  },
+  {
+   "meaning": "Upload / send files",
+   "glyph": "upload-simple"
+  },
+  {
+   "meaning": "Download",
+   "glyph": "download-simple"
+  },
+  {
+   "meaning": "Up one level",
+   "glyph": "arrow-elbow-left-up"
+  },
+  {
+   "meaning": "New folder",
+   "glyph": "folder-plus"
+  },
+  {
+   "meaning": "Folder",
+   "glyph": "folder"
+  },
+  {
+   "meaning": "Folder link",
+   "glyph": "folder-star"
+  },
+  {
+   "meaning": "Folder can't be opened",
+   "glyph": "folder-dashed"
+  },
+  {
+   "meaning": "File",
+   "glyph": "file"
+  },
+  {
+   "meaning": "Image file",
+   "glyph": "file-image"
+  },
+  {
+   "meaning": "Video file",
+   "glyph": "file-video"
+  },
+  {
+   "meaning": "Audio file",
+   "glyph": "music-note"
+  },
+  {
+   "meaning": "PDF file",
+   "glyph": "file-pdf"
+  },
+  {
+   "meaning": "Archive file",
+   "glyph": "file-zip"
+  },
+  {
+   "meaning": "Code file",
+   "glyph": "code"
+  },
+  {
+   "meaning": "Files copied on the computer",
+   "glyph": "files"
+  },
+  {
+   "meaning": "Choose file",
+   "glyph": "file-arrow-up"
+  },
+  {
+   "meaning": "Import",
+   "glyph": "tray-arrow-down"
+  },
+  {
+   "meaning": "Export",
+   "glyph": "tray-arrow-up"
+  },
+  {
+   "meaning": "Where files are saved",
+   "glyph": "floppy-disk"
+  },
+  {
+   "meaning": "Where files are sent",
+   "glyph": "target"
+  },
+  {
+   "meaning": "Shared folder",
+   "glyph": "folder-user"
+  },
+  {
+   "meaning": "This device",
+   "glyph": "laptop",
+   "states": [
+    "device-mobile"
+   ]
+  },
+  {
+   "meaning": "On-screen keyboard",
+   "glyph": "keyboard",
+   "fill": true
+  },
+  {
+   "meaning": "Special keys bar",
+   "glyph": "option"
+  },
+  {
+   "meaning": "Keyboard shortcuts",
+   "glyph": "command"
+  },
+  {
+   "meaning": "Capture system keys",
+   "glyph": "magnet"
+  },
+  {
+   "meaning": "Send Ctrl+Alt+Del",
+   "glyph": "control"
+  },
+  {
+   "meaning": "Arrow key Up",
+   "glyph": "arrow-fat-up"
+  },
+  {
+   "meaning": "Arrow key Down",
+   "glyph": "arrow-fat-down"
+  },
+  {
+   "meaning": "Arrow key Left",
+   "glyph": "arrow-fat-left"
+  },
+  {
+   "meaning": "Arrow key Right",
+   "glyph": "arrow-fat-right"
+  },
+  {
+   "meaning": "Snippets",
+   "glyph": "notepad"
+  },
+  {
+   "meaning": "Snippet runs a command",
+   "glyph": "arrow-elbow-down-left"
+  },
+  {
+   "meaning": "Snippet types text only",
+   "glyph": "text-align-left"
+  },
+  {
+   "meaning": "Full screen",
+   "glyph": "corners-out",
+   "states": [
+    "corners-in"
+   ]
+  },
+  {
+   "meaning": "Fit to window",
+   "glyph": "frame-corners"
+  },
+  {
+   "meaning": "Actual size",
+   "glyph": "arrows-in"
+  },
+  {
+   "meaning": "Display scaling",
+   "glyph": "resize"
+  },
+  {
+   "meaning": "Picture-in-picture",
+   "glyph": "picture-in-picture",
+   "states": [
+    "arrows-out"
+   ]
+  },
+  {
+   "meaning": "Resize handle",
+   "glyph": "arrow-down-right"
+  },
+  {
+   "meaning": "Monitors (choose)",
+   "glyph": "television-simple"
+  },
+  {
+   "meaning": "All monitors",
+   "glyph": "square-split-horizontal"
+  },
+  {
+   "meaning": "Single monitor",
+   "glyph": "rectangle"
+  },
+  {
+   "meaning": "Virtual display",
+   "glyph": "rectangle-dashed"
+  },
+  {
+   "meaning": "Touch mode",
+   "glyph": "hand-tap",
+   "states": [
+    "mouse"
+   ]
+  },
+  {
+   "meaning": "View only",
+   "glyph": "eyeglasses"
+  },
+  {
+   "meaning": "Take control",
+   "glyph": "hand-grabbing"
+  },
+  {
+   "meaning": "Capture mouse",
+   "glyph": "crosshair"
+  },
+  {
+   "meaning": "Microphone",
+   "glyph": "microphone",
+   "states": [
+    "microphone-slash"
+   ]
+  },
+  {
+   "meaning": "Sound",
+   "glyph": "speaker-high",
+   "states": [
+    "speaker-slash"
+   ]
+  },
+  {
+   "meaning": "Record session",
+   "glyph": "video-camera",
+   "states": [
+    "video-camera-slash"
+   ]
+  },
+  {
+   "meaning": "Screenshot",
+   "glyph": "camera"
+  },
+  {
+   "meaning": "Chat",
+   "glyph": "chat-circle"
+  },
+  {
+   "meaning": "Send message",
+   "glyph": "paper-plane-right"
+  },
+  {
+   "meaning": "Session info",
+   "glyph": "article"
+  },
+  {
+   "meaning": "Performance stats",
+   "glyph": "chart-line-up",
+   "fill": true
+  },
+  {
+   "meaning": "Game mode",
+   "glyph": "joystick"
+  },
+  {
+   "meaning": "Frame pacing",
+   "glyph": "gauge"
+  },
+  {
+   "meaning": "Video codec",
+   "glyph": "film-strip"
+  },
+  {
+   "meaning": "Type clipboard text",
+   "glyph": "clipboard-text"
+  },
+  {
+   "meaning": "Send my clipboard",
+   "glyph": "share-fat"
+  },
+  {
+   "meaning": "Share clipboard",
+   "glyph": "clipboard"
+  },
+  {
+   "meaning": "Power (sleep, restart, shut down)",
+   "glyph": "plug-charging"
+  },
+  {
+   "meaning": "Shut down",
+   "glyph": "power"
+  },
+  {
+   "meaning": "Restart",
+   "glyph": "repeat"
+  },
+  {
+   "meaning": "Sleep",
+   "glyph": "moon"
+  },
+  {
+   "meaning": "Connection quality",
+   "glyph": "cell-signal-high",
+   "states": [
+    "cell-signal-medium",
+    "cell-signal-low"
+   ]
+  },
+  {
+   "meaning": "Next match",
+   "glyph": "arrow-down"
+  },
+  {
+   "meaning": "Previous match",
+   "glyph": "arrow-up"
+  },
+  {
+   "meaning": "Match case",
+   "glyph": "text-aa"
+  },
+  {
+   "meaning": "Lock screen is up (agent cannot show it)",
+   "glyph": "eye-closed"
+  },
+  {
+   "meaning": "Minimize window",
+   "glyph": "minus"
+  },
+  {
+   "meaning": "Maximize window",
+   "glyph": "square"
+  },
+  {
+   "meaning": "Restore window",
+   "glyph": "cards"
+  },
+  {
+   "meaning": "Expand/collapse",
+   "glyph": "caret-down",
+   "states": [
+    "caret-up"
+   ]
+  },
+  {
+   "meaning": "Dropdown",
+   "glyph": "caret-up-down"
+  },
+  {
+   "meaning": "Show more",
+   "glyph": "caret-double-down"
+  },
+  {
+   "meaning": "Sort",
+   "glyph": "sort-ascending"
+  },
+  {
+   "meaning": "Filter by kind",
+   "glyph": "shapes"
+  },
+  {
+   "meaning": "Filter by status",
+   "glyph": "funnel"
+  },
+  {
+   "meaning": "Tags",
+   "glyph": "tag"
+  },
+  {
+   "meaning": "Grid view",
+   "glyph": "grid-four"
+  },
+  {
+   "meaning": "List view",
+   "glyph": "rows"
+  },
+  {
+   "meaning": "Compact view",
+   "glyph": "list-dashes"
+  },
+  {
+   "meaning": "Automatic view",
+   "glyph": "arrows-out-simple"
+  },
+  {
+   "meaning": "Host layout",
+   "glyph": "layout"
+  },
+  {
+   "meaning": "Tight spacing",
+   "glyph": "arrows-in-line-vertical"
+  },
+  {
+   "meaning": "Drag handle",
+   "glyph": "dots-six-vertical"
+  },
+  {
+   "meaning": "Recent",
+   "glyph": "clock"
+  },
+  {
+   "meaning": "Refresh",
+   "glyph": "arrow-clockwise"
+  },
+  {
+   "meaning": "Retry / reconnect",
+   "glyph": "arrow-counter-clockwise"
+  },
+  {
+   "meaning": "Find on This Network",
+   "glyph": "binoculars"
+  },
+  {
+   "meaning": "Help someone",
+   "glyph": "headset"
+  },
+  {
+   "meaning": "Computer page",
+   "glyph": "identification-card"
+  },
+  {
+   "meaning": "Add to home screen",
+   "glyph": "push-pin"
+  },
+  {
+   "meaning": "Port forwards",
+   "glyph": "arrows-left-right"
+  },
+  {
+   "meaning": "Related saved hosts",
+   "glyph": "graph"
+  },
+  {
+   "meaning": "Relay (through the server)",
+   "glyph": "path"
+  },
+  {
+   "meaning": "Jump host",
+   "glyph": "arrows-split"
+  },
+  {
+   "meaning": "Update agent",
+   "glyph": "arrow-circle-up"
+  },
+  {
+   "meaning": "Full access (runs as service)",
+   "glyph": "shield-star"
+  },
+  {
+   "meaning": "Runs as this person",
+   "glyph": "person"
+  },
+  {
+   "meaning": "Owner",
+   "glyph": "crown"
+  },
+  {
+   "meaning": "Sign in",
+   "glyph": "sign-in"
+  },
+  {
+   "meaning": "Sign out",
+   "glyph": "sign-out"
+  },
+  {
+   "meaning": "Sign-in failed",
+   "glyph": "seal-warning"
+  },
+  {
+   "meaning": "SSO sign-in",
+   "glyph": "seal-check"
+  },
+  {
+   "meaning": "Invite person",
+   "glyph": "user-plus"
+  },
+  {
+   "meaning": "Cancel invite",
+   "glyph": "user-minus"
+  },
+  {
+   "meaning": "Change role",
+   "glyph": "user-gear"
+  },
+  {
+   "meaning": "Everyone on the server",
+   "glyph": "users-three"
+  },
+  {
+   "meaning": "Show / hide password",
+   "glyph": "eye",
+   "states": [
+    "eye-slash"
+   ]
+  },
+  {
+   "meaning": "Password",
+   "glyph": "password"
+  },
+  {
+   "meaning": "Password sign-in",
+   "glyph": "asterisk"
+  },
+  {
+   "meaning": "Password policy",
+   "glyph": "list-checks"
+  },
+  {
+   "meaning": "Password reset link",
+   "glyph": "lock-open"
+  },
+  {
+   "meaning": "Two-step verification",
+   "glyph": "shield-check",
+   "states": [
+    "shield-slash"
+   ]
+  },
+  {
+   "meaning": "Recovery codes",
+   "glyph": "lifebuoy"
+  },
+  {
+   "meaning": "Paired devices",
+   "glyph": "devices"
+  },
+  {
+   "meaning": "Approve just this once",
+   "glyph": "number-circle-one"
+  },
+  {
+   "meaning": "One-time code",
+   "glyph": "binary"
+  },
+  {
+   "meaning": "PIN",
+   "glyph": "numpad"
+  },
+  {
+   "meaning": "Biometric unlock",
+   "glyph": "fingerprint"
+  },
+  {
+   "meaning": "Backspace",
+   "glyph": "backspace"
+  },
+  {
+   "meaning": "App lock",
+   "glyph": "lock"
+  },
+  {
+   "meaning": "Reset the app",
+   "glyph": "broom"
+  },
+  {
+   "meaning": "Name",
+   "glyph": "identification-badge"
+  },
+  {
+   "meaning": "Username",
+   "glyph": "user-rectangle"
+  },
+  {
+   "meaning": "Email address",
+   "glyph": "at"
+  },
+  {
+   "meaning": "Watch link",
+   "glyph": "link"
+  },
+  {
+   "meaning": "About",
+   "glyph": "info"
+  },
+  {
+   "meaning": "Appearance",
+   "glyph": "palette"
+  },
+  {
+   "meaning": "Connection settings",
+   "glyph": "network"
+  },
+  {
+   "meaning": "Security",
+   "glyph": "shield"
+  },
+  {
+   "meaning": "Backup",
+   "glyph": "archive"
+  },
+  {
+   "meaning": "Restore backup",
+   "glyph": "box-arrow-up"
+  },
+  {
+   "meaning": "Restore from server",
+   "glyph": "cloud-arrow-down"
+  },
+  {
+   "meaning": "Sync to the server",
+   "glyph": "cloud-arrow-up"
+  },
+  {
+   "meaning": "Auto sync",
+   "glyph": "arrows-clockwise"
+  },
+  {
+   "meaning": "Sync app settings",
+   "glyph": "faders"
+  },
+  {
+   "meaning": "Sync conflicts",
+   "glyph": "git-merge"
+  },
+  {
+   "meaning": "Sync history",
+   "glyph": "git-diff"
+  },
+  {
+   "meaning": "Sync change came in",
+   "glyph": "arrow-down-left"
+  },
+  {
+   "meaning": "Sync change went out",
+   "glyph": "arrow-up-right"
+  },
+  {
+   "meaning": "Sync passphrase",
+   "glyph": "keyhole"
+  },
+  {
+   "meaning": "Generate",
+   "glyph": "sparkle"
+  },
+  {
+   "meaning": "Web console",
+   "glyph": "browser"
+  },
+  {
+   "meaning": "Schedule",
+   "glyph": "calendar-dots"
+  },
+  {
+   "meaning": "Keep the last",
+   "glyph": "list-numbers"
+  },
+  {
+   "meaning": "Delay",
+   "glyph": "timer"
+  },
+  {
+   "meaning": "Alerts (offline / back online)",
+   "glyph": "bell-ringing"
+  },
+  {
+   "meaning": "Connection notices",
+   "glyph": "bell"
+  },
+  {
+   "meaning": "Stay connected in background",
+   "glyph": "notification"
+  },
+  {
+   "meaning": "Webhook",
+   "glyph": "webhooks-logo"
+  },
+  {
+   "meaning": "Topic",
+   "glyph": "rss"
+  },
+  {
+   "meaning": "Access token",
+   "glyph": "ticket"
+  },
+  {
+   "meaning": "Alert format",
+   "glyph": "brackets-curly"
+  },
+  {
+   "meaning": "Send test",
+   "glyph": "megaphone"
+  },
+  {
+   "meaning": "Email settings",
+   "glyph": "envelope-simple"
+  },
+  {
+   "meaning": "Email the admins",
+   "glyph": "mailbox"
+  },
+  {
+   "meaning": "Features",
+   "glyph": "puzzle-piece"
+  },
+  {
+   "meaning": "Customize for this host",
+   "glyph": "sliders-horizontal"
+  },
+  {
+   "meaning": "Reset to default",
+   "glyph": "rewind"
+  },
+  {
+   "meaning": "Computer pictures",
+   "glyph": "image"
+  },
+  {
+   "meaning": "Desktop effects",
+   "glyph": "paint-brush"
+  },
+  {
+   "meaning": "Controller support",
+   "glyph": "game-controller"
+  },
+  {
+   "meaning": "Detailed logging",
+   "glyph": "chart-line"
+  },
+  {
+   "meaning": "Diagnostics",
+   "glyph": "stethoscope"
+  },
+  {
+   "meaning": "Report a bug",
+   "glyph": "bug"
+  },
+  {
+   "meaning": "Logs",
+   "glyph": "scroll"
+  },
+  {
+   "meaning": "Version",
+   "glyph": "hash"
+  },
+  {
+   "meaning": "Agent build",
+   "glyph": "package"
+  },
+  {
+   "meaning": "Deploy key",
+   "glyph": "barcode"
+  },
+  {
+   "meaning": "SSH key",
+   "glyph": "key"
+  },
+  {
+   "meaning": "Trusted servers",
+   "glyph": "handshake"
+  },
+  {
+   "meaning": "Forget trusted identity",
+   "glyph": "eraser"
+  },
+  {
+   "meaning": "Identity changed (warning)",
+   "glyph": "shield-warning"
+  },
+  {
+   "meaning": "System keychain",
+   "glyph": "vault"
+  },
+  {
+   "meaning": "Server data folder",
+   "glyph": "database"
+  },
+  {
+   "meaning": "Address",
+   "glyph": "map-pin"
+  },
+  {
+   "meaning": "Home (LAN) address",
+   "glyph": "house"
+  },
+  {
+   "meaning": "Remote (internet) address",
+   "glyph": "globe"
+  },
+  {
+   "meaning": "Keyboard layout",
+   "glyph": "flag"
+  },
+  {
+   "meaning": "MAC address",
+   "glyph": "circuitry"
+  },
+  {
+   "meaning": "Find automatically",
+   "glyph": "magic-wand"
+  },
+  {
+   "meaning": "Help / how-to",
+   "glyph": "question"
+  },
+  {
+   "meaning": "Detect networks",
+   "glyph": "scan"
+  },
+  {
+   "meaning": "RDP gateway",
+   "glyph": "bridge"
+  },
+  {
+   "meaning": "Connection approval",
+   "glyph": "door-open"
+  },
+  {
+   "meaning": "Ask first",
+   "glyph": "hand"
+  },
+  {
+   "meaning": "Allow remote access",
+   "glyph": "broadcast"
+  },
+  {
+   "meaning": "Check hosts on launch",
+   "glyph": "pulse"
+  },
+  {
+   "meaning": "Quick Settings tile",
+   "glyph": "grid-nine"
+  },
+  {
+   "meaning": "Stream quality",
+   "glyph": "high-definition"
+  },
+  {
+   "meaning": "Hardware video decoding",
+   "glyph": "film-slate"
+  },
+  {
+   "meaning": "Pointer speed",
+   "glyph": "cursor"
+  },
+  {
+   "meaning": "Natural scrolling",
+   "glyph": "arrows-vertical"
+  },
+  {
+   "meaning": "Touch magnifier",
+   "glyph": "magnifying-glass-plus"
+  },
+  {
+   "meaning": "Type as key presses",
+   "glyph": "cursor-text"
+  },
+  {
+   "meaning": "Text size",
+   "glyph": "text-h"
+  },
+  {
+   "meaning": "Reduce motion",
+   "glyph": "wave-sine"
+  },
+  {
+   "meaning": "Pure black theme",
+   "glyph": "circle-half"
+  },
+  {
+   "meaning": "Custom color",
+   "glyph": "eyedropper"
+  },
+  {
+   "meaning": "Keep screen on",
+   "glyph": "sun"
+  },
+  {
+   "meaning": "Notes",
+   "glyph": "note"
+  },
+  {
+   "meaning": "App update",
+   "glyph": "arrow-circle-down"
+  },
+  {
+   "meaning": "Automatic update checks",
+   "glyph": "clock-clockwise"
+  },
+  {
+   "meaning": "Update channel",
+   "glyph": "git-fork"
+  },
+  {
+   "meaning": "Open external link",
+   "glyph": "arrow-square-out"
+  },
+  {
+   "meaning": "Open source licenses",
+   "glyph": "file-text"
+  },
+  {
+   "meaning": "Support the project",
+   "glyph": "hand-heart"
+  },
+  {
+   "meaning": "Donate on Ko-fi",
+   "glyph": "coffee"
+  },
+  {
+   "meaning": "Sponsor on GitHub",
+   "glyph": "heart",
+   "fill": true
+  },
+  {
+   "meaning": "Star on GitHub",
+   "glyph": "github-logo"
+  },
+  {
+   "meaning": "Help translate",
+   "glyph": "translate"
+  },
+  {
+   "meaning": "Rust core",
+   "glyph": "cpu"
+  },
+  {
+   "meaning": "Supported protocols",
+   "glyph": "tree-structure"
+  },
+  {
+   "meaning": "Frame pipeline test",
+   "glyph": "flask"
+  },
+  {
+   "meaning": "Start / stop test",
+   "glyph": "play",
+   "states": [
+    "stop"
+   ],
+   "fill": true
+  }
+ ]
+}

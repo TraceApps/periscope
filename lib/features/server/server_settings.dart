@@ -100,12 +100,12 @@ List<Widget> serverAccountGroups(BuildContext context, PeriscopeServer server) {
             ),
           ),
         SettingsRow(
-          icon: PsIcons.userCircle,
+          icon: PsIcons.user,
           title: server.accountName ?? server.username ?? '',
           subtitle: l.serverAccountOn(server.username ?? '', server.title),
         ),
         SettingsLink(
-          icon: PsIcons.globe,
+          icon: PsIcons.mapPin,
           title: l.serverAddressesTitle,
           subtitle: server.url,
           badge: ServerAddressPill(server),
@@ -124,7 +124,7 @@ List<Widget> serverAccountGroups(BuildContext context, PeriscopeServer server) {
           onTap: () => unawaited(showHelpSomeone(context, server)),
         ),
         SettingsLink(
-          icon: PsIcons.userGear,
+          icon: PsIcons.browser,
           title: l.serverOpenInBrowser,
           subtitle: l.serverOpenInBrowserBody,
           onTap: () => unawaited(
@@ -459,7 +459,7 @@ class _SignInDialogState extends State<_SignInDialog> {
                     OutlinedButton.icon(
                       icon:
                           providerLogo(provider.logo) ??
-                          const Icon(PsIcons.signIn, size: 18),
+                          const Icon(PsIcons.sealCheck, size: 18),
                       label: Text(l.serverSsoContinue(provider.name)),
                       onPressed: _busy ? null : () => unawaited(_sso(provider)),
                     ),

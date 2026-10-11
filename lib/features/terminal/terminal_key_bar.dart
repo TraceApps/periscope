@@ -150,22 +150,22 @@ class TerminalKeyBar extends StatelessWidget {
                   ),
                   const _Gap(),
                   _Cap(
-                    icon: PsIcons.caretLeft,
+                    icon: PsIcons.arrowFatLeft,
                     tooltip: l.keyLeft,
                     onTap: () => _key(TerminalKey.arrowLeft),
                   ),
                   _Cap(
-                    icon: PsIcons.caretUp,
+                    icon: PsIcons.arrowFatUp,
                     tooltip: l.keyUp,
                     onTap: () => _key(TerminalKey.arrowUp),
                   ),
                   _Cap(
-                    icon: PsIcons.caretDown,
+                    icon: PsIcons.arrowFatDown,
                     tooltip: l.keyDown,
                     onTap: () => _key(TerminalKey.arrowDown),
                   ),
                   _Cap(
-                    icon: PsIcons.caretRight,
+                    icon: PsIcons.arrowFatRight,
                     tooltip: l.keyRight,
                     onTap: () => _key(TerminalKey.arrowRight),
                   ),

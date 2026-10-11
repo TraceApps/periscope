@@ -173,9 +173,9 @@ class _TabStrip extends StatelessWidget {
   final SessionManager manager;
 
   static IconData _icon(SessionKind kind) => switch (kind) {
-    SessionKind.desktop => PsIcons.monitor,
-    SessionKind.terminal => PsIcons.terminalWindow,
-    SessionKind.files => PsIcons.folder,
+    SessionKind.desktop => PsIcons.screencast,
+    SessionKind.terminal => PsIcons.terminal,
+    SessionKind.files => PsIcons.folderOpen,
   };
 
   @override

@@ -84,7 +84,7 @@ Future<void> exportHostsToFile(BuildContext context) async {
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      icon: const Icon(PsIcons.fileArrowDown),
+      icon: const Icon(PsIcons.trayArrowUp),
       title: Text(ctx.l10n.exportHosts),
       content: Text(ctx.l10n.exportHostsBody(hosts.length)),
       actions: <Widget>[

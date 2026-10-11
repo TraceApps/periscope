@@ -59,7 +59,7 @@ class FileClipCard extends StatelessWidget {
           TextButton(onPressed: onCancel, child: Text(l.commonCancel)),
       ];
     } else {
-      icon = PsIcons.copy;
+      icon = PsIcons.files;
       final top = _topLevel(remoteFiles);
       title = top.length == 1
           ? l.fileClipCopiedOne(top.first, hostLabel)

@@ -114,7 +114,7 @@
     <ul class="list">
       {#each yours as y (y.tab)}
         <li>
-          <span class="tile"><Icon name="devices" size={20} /></span>
+          <span class="tile"><Icon name="screencast" size={20} /></span>
           <div class="what">
             <span class="name">{y.name}</span>
             <span class="sub">In another tab</span>

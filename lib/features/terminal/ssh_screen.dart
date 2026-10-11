@@ -649,7 +649,7 @@ class _SshScreenState extends State<SshScreen> {
                   const PopupMenuDivider(),
                   _menuItem(
                     () => showPower(context, _host),
-                    PsIcons.power,
+                    PsIcons.plugCharging,
                     context.l10n.powerMenu,
                   ),
                 ],
@@ -675,7 +675,7 @@ class _SshScreenState extends State<SshScreen> {
             if (!_host.id.startsWith('quick:'))
               IconButton(
                 tooltip: context.l10n.powerMenu,
-                icon: const Icon(PsIcons.power),
+                icon: const Icon(PsIcons.plugCharging),
                 onPressed: () => showPower(context, _host),
               ),
           ],

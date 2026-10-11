@@ -335,7 +335,7 @@
     new Date(t * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 </script>
 
-<a class="back" href="/devices" onclick={(e) => { e.preventDefault(); onBack(); }}><Icon name="back" size={18} />{t('navHosts')}</a>
+<a class="back" href="/devices" onclick={(e) => { e.preventDefault(); onBack(); }}><Icon name="arrow-left" size={18} />{t('navHosts')}</a>
 
 {#if loadError}<LoadError error={loadError} onRetry={load} />{/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -355,7 +355,7 @@
         <h1>
           {d.name}
           {#if d.manage && !d.temporary}
-            <button class="icon" type="button" aria-label="Rename {d.name}" title="Rename" onclick={() => edit('name')}><Icon name="edit" size={18} /></button>
+            <button class="icon" type="button" aria-label="Rename {d.name}" title="Rename" onclick={() => edit('name')}><Icon name="pencil-simple" size={18} /></button>
           {/if}
         </h1>
       {/if}
@@ -378,17 +378,17 @@
 
   <div class="doors">
     {#if d.online}
-      <a class="button primary" href="/connect/{d.id}" target={sessionTarget()} rel="noopener"><Icon name="devices" size={18} />{t('commonConnect')}</a>
+      <a class="button primary" href="/connect/{d.id}" target={sessionTarget()} rel="noopener"><Icon name="plugs-connected" size={18} />{t('commonConnect')}</a>
     {:else if canWake}
-      <button class="button primary" type="button" disabled={waking || wakeFlow} onclick={wake}><Icon name="bolt" size={18} />Wake and Connect</button>
+      <button class="button primary" type="button" disabled={waking || wakeFlow} onclick={wake}><Icon name="lightning" size={18} />Wake and Connect</button>
     {:else}
-      <button class="button primary" type="button" disabled title="It's offline"><Icon name="devices" size={18} />{t('commonConnect')}</button>
+      <button class="button primary" type="button" disabled title="It's offline"><Icon name="plugs-connected" size={18} />{t('commonConnect')}</button>
     {/if}
     {#if d.online && d.about?.files && d.access === 'unattended' && !d.temporary}
       <button class="button" type="button" onclick={onOpenFiles}><Icon name="folder-open" size={18} />{t('navFiles')}</button>
     {/if}
     {#if d.manage && !d.temporary}
-      <button class="button" type="button" onclick={() => (sharing = true)}><Icon name="share" size={18} />{t('commonShare')}</button>
+      <button class="button" type="button" onclick={() => (sharing = true)}><Icon name="share-network" size={18} />{t('commonShare')}</button>
     {/if}
   </div>
 
@@ -451,7 +451,7 @@
               </form>
             {:else}
               {d.group}
-              {#if d.manage}<button class="icon" type="button" aria-label="Change Group" title="Change Group" onclick={() => edit('group')}><Icon name="edit" size={16} /></button>{/if}
+              {#if d.manage}<button class="icon" type="button" aria-label="Change Group" title="Change Group" onclick={() => edit('group')}><Icon name="squares-four" size={16} /></button>{/if}
             {/if}
           </span>
         </div>
@@ -459,7 +459,7 @@
           <span class="label">Tags</span>
           <span class="value tags">
             {#each d.tags ?? [] as tg (tg)}
-              <span class="tag-pill tag">{tg}{#if d.manage}<button type="button" aria-label="Remove {tg}" title="Remove Tag" onclick={() => dropTag(tg)}><Icon name="close" size={12} /></button>{/if}</span>
+              <span class="tag-pill tag">{tg}{#if d.manage}<button type="button" aria-label="Remove {tg}" title="Remove Tag" onclick={() => dropTag(tg)}><Icon name="minus-circle" size={12} /></button>{/if}</span>
             {/each}
             {#if d.manage}
               <form class="tag-add" onsubmit={addTag}>
@@ -536,7 +536,7 @@
           </div>
           <div class="row">
             <span class="label">Logs</span>
-            <span class="value"><button class="button small" type="button" disabled={!d.online} onclick={() => (readingLog = true)}><Icon name="article" size={16} />Get Logs</button></span>
+            <span class="value"><button class="button small" type="button" disabled={!d.online} onclick={() => (readingLog = true)}><Icon name="scroll" size={16} />Get Logs</button></span>
             <span class="hint">{d.online ? 'Its logs, one for each session, to read, copy or download.' : "They can be fetched when it's online."}</span>
           </div>
         {/if}
@@ -635,7 +635,7 @@
       <div class="span"><dt>It Can</dt>
         <dd class="can">
           {#each [['files', 'Files'], ['gamepads', 'Game Controllers'], ['virtual_display', 'Virtual Display']] as [key, label] (key)}
-            <span class="chip" class:on={d.about?.[key]}><Icon name={d.about?.[key] ? 'check' : 'close'} size={14} />{label}</span>
+            <span class="chip" class:on={d.about?.[key]}><Icon name={d.about?.[key] ? 'check' : 'prohibit'} size={14} />{label}</span>
           {/each}
         </dd></div>
     </dl>
@@ -681,7 +681,7 @@
           ? 'It goes from the list, and nobody can connect to it again.'
           : "It goes from the server and from everyone's list. Its agent can be uninstalled too."}</p>
         <button class="button danger" type="button" onclick={() => (removing = true)}>
-          <Icon name={d.temporary ? 'close' : 'trash'} size={18} />{d.temporary ? 'End Help Session' : t('bulkRemove')}
+          <Icon name={d.temporary ? 'phone-disconnect' : 'minus-circle'} size={18} />{d.temporary ? 'End Help Session' : t('bulkRemove')}
         </button>
       </div>
     </section>

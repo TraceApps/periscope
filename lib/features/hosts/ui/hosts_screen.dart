@@ -153,6 +153,7 @@ class _HostsScreenState extends State<HostsScreen> {
         for (final t in recent.take(5))
           CommandEntry(
             icon: protocolIcon(targets[t.id]!.protocol),
+            glyph: _kindGlyph(targets[t.id]!.protocol),
             title: t.name,
             subtitle: subtitle(targets[t.id]!),
             section: l.commandBarRecent,
@@ -171,18 +172,21 @@ class _HostsScreenState extends State<HostsScreen> {
       // An address, as typed: Quick Connect, first unless a name says it.
       if (looksLikeAddress(query) && !exact)
         CommandEntry(
-          icon: PsIcons.plug,
+          icon: PsIcons.navigationArrow,
           title: l.commandConnect(query.trim()),
           section: l.commandBarComputers,
           run: () => unawaited(_quickConnect(query.trim())),
         ),
       for (final m in matches)
         CommandEntry(
+          glyph: m.verb == CommandVerb.connect
+              ? _kindGlyph(targets[m.target.id]!.protocol)
+              : null,
           icon: switch (m.verb) {
             CommandVerb.connect => protocolIcon(targets[m.target.id]!.protocol),
             CommandVerb.wake => PsIcons.lightning,
             CommandVerb.files => PsIcons.folderOpen,
-            CommandVerb.page => PsIcons.monitor,
+            CommandVerb.page => PsIcons.identificationCard,
             CommandVerb.share => PsIcons.shareNetwork,
           },
           title: switch (m.verb) {
@@ -208,6 +212,13 @@ class _HostsScreenState extends State<HostsScreen> {
         ),
     ];
   }
+
+  /// An agent computer's mark in the command bar (the other kinds are
+  /// font glyphs).
+  static Widget Function(double, Color)? _kindGlyph(Protocol p) =>
+      p == Protocol.agent
+      ? (size, color) => kindIcon(p, size: size, color: color)
+      : null;
 
   /// What the command bar may do to [h] now, as its card and menu may.
   CommandTarget _commandTarget(BuildContext context, Host h) {
@@ -820,7 +831,7 @@ class _HostsScreenState extends State<HostsScreen> {
               onTap: () => Navigator.of(ctx).pop((true, g)),
             ),
           _GroupOption(
-            icon: PsIcons.minusCircle,
+            icon: PsIcons.selectionSlash,
             label: l.hostNoGroup,
             selected: host.group == null,
             onTap: () => Navigator.of(ctx).pop((true, null)),
@@ -974,7 +985,7 @@ class _HostsScreenState extends State<HostsScreen> {
               onTap: () => Navigator.of(ctx).pop(0),
             ),
             ListTile(
-              leading: const Icon(PsIcons.arrowCounterClockwise),
+              leading: const Icon(PsIcons.boxArrowUp),
               title: Text(l.backupRestore),
               subtitle: Text(l.backupRestoreBody),
               onTap: () => Navigator.of(ctx).pop(1),
@@ -1008,13 +1019,13 @@ class _HostsScreenState extends State<HostsScreen> {
     return <_AddChoice>[
       if (server != null)
         (
-          icon: PsIcons.hardDrives,
+          icon: PsIcons.signIn,
           title: l.welcomeSignIn,
           body: l.welcomeSignInBody,
           go: () => unawaited(showServerSignIn(context, server)),
         ),
       (
-        icon: PsIcons.monitor,
+        icon: PsIcons.laptop,
         title: l.welcomeWithout,
         body: l.welcomeWithoutBody,
         go: () => setState(() => _noServer = true),
@@ -1032,13 +1043,13 @@ class _HostsScreenState extends State<HostsScreen> {
     return <_AddChoice>[
       if (signedIn)
         (
-          icon: PsIcons.screencast,
+          icon: PsIcons.monitorArrowUp,
           title: l.computersAdd,
           body: l.hostsAddComputerBody,
           go: () => unawaited(_addComputer()),
         ),
       (
-        icon: PsIcons.monitor,
+        icon: PsIcons.plus,
         title: l.hostsAdd,
         body: l.hostsAddHostBody,
         go: () => unawaited(_addHost()),
@@ -1050,7 +1061,7 @@ class _HostsScreenState extends State<HostsScreen> {
         go: () => unawaited(_import()),
       ),
       (
-        icon: PsIcons.broadcast,
+        icon: PsIcons.binoculars,
         title: l.hostsFindOnNetwork,
         body: l.hostsFindOnNetworkBody,
         go: _findHosts,
@@ -1153,7 +1164,7 @@ class _HostsScreenState extends State<HostsScreen> {
             children: <Widget>[
               IconButton(
                 tooltip: l.computersClearSelection,
-                icon: const Icon(PsIcons.x),
+                icon: const Icon(PsIcons.xCircle),
                 onPressed: () => setState(_picked.clear),
               ),
               Padding(
@@ -1175,13 +1186,13 @@ class _HostsScreenState extends State<HostsScreen> {
               ),
               TextButton.icon(
                 onPressed: () => after(bulkMove(context, server, ids)),
-                icon: const Icon(PsIcons.folderOpen, size: 18),
+                icon: const Icon(PsIcons.squaresFour, size: 18),
                 label: Text(l.bulkMove),
               ),
               TextButton.icon(
                 onPressed: () =>
                     after(bulkTag(context, server, ids, add: true)),
-                icon: const Icon(PsIcons.tag, size: 18),
+                icon: const Icon(PsIcons.plus, size: 18),
                 label: Text(l.bulkTag),
               ),
               TextButton(
@@ -1199,7 +1210,7 @@ class _HostsScreenState extends State<HostsScreen> {
               TextButton.icon(
                 style: TextButton.styleFrom(foregroundColor: c.danger),
                 onPressed: () => after(bulkRemove(context, server, ids)),
-                icon: const Icon(PsIcons.trash, size: 18),
+                icon: const Icon(PsIcons.minusCircle, size: 18),
                 label: Text(l.bulkRemove),
               ),
             ],
@@ -1707,7 +1718,7 @@ class _HostsScreenState extends State<HostsScreen> {
                                         icon: section.help
                                             ? PsIcons.headset
                                             : section.shared
-                                            ? PsIcons.users
+                                            ? PsIcons.handArrowDown
                                             : null,
                                         onDrop:
                                             draggable &&
@@ -1939,7 +1950,7 @@ class _HostsScreenState extends State<HostsScreen> {
             ? null
             : IconButton(
                 tooltip: context.l10n.commonClear,
-                icon: const Icon(PsIcons.x, size: 16),
+                icon: const Icon(PsIcons.xCircle, size: 16),
                 onPressed: () => setState(_search.clear),
               ),
       ),
@@ -2385,7 +2396,7 @@ class _QuickConnectTile extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(PsIcons.arrowRight, color: c.accent),
+              Icon(PsIcons.navigationArrow, color: c.accent),
             ],
           ),
         ),
@@ -2453,8 +2464,8 @@ class _ViewButton extends StatelessWidget {
     final icon = switch (layout) {
       HostLayout.grid => PsIcons.gridFour,
       HostLayout.list => PsIcons.rows,
-      HostLayout.dense => PsIcons.list,
-      HostLayout.auto => PsIcons.layout,
+      HostLayout.dense => PsIcons.listDashes,
+      HostLayout.auto => PsIcons.arrowsOutSimple,
     };
     PopupMenuEntry<VoidCallback> choice(HostLayout v, String label) =>
         CheckedPopupMenuItem<VoidCallback>(
@@ -2566,7 +2577,7 @@ class _TagsButton extends StatelessWidget {
           if (on.isNotEmpty) ...<Widget>[
             const Divider(height: Tk.s2),
             MenuItemButton(
-              leadingIcon: const Icon(PsIcons.x, size: 18),
+              leadingIcon: const Icon(PsIcons.xCircle, size: 18),
               onPressed: onClear,
               child: Text(l.hostsClearTags),
             ),
@@ -2579,7 +2590,7 @@ class _TagsButton extends StatelessWidget {
             children: <Widget>[
               Text(label),
               const SizedBox(width: 2),
-              const Icon(PsIcons.caretDown, size: 18),
+              const Icon(PsIcons.caretUpDown, size: 18),
             ],
           ),
           selected: on.isNotEmpty,
@@ -2749,7 +2760,11 @@ class _GroupHeader extends StatelessWidget {
                 if (onRename != null)
                   PopupMenuButton<VoidCallback>(
                     tooltip: l.commonMore,
-                    icon: Icon(PsIcons.dotsThree, size: 18, color: c.textFaint),
+                    icon: Icon(
+                      PsIcons.dotsThreeVertical,
+                      size: 18,
+                      color: c.textFaint,
+                    ),
                     onSelected: (a) => a(),
                     itemBuilder: (_) => <PopupMenuEntry<VoidCallback>>[
                       _headerItem(
@@ -2760,13 +2775,13 @@ class _GroupHeader extends StatelessWidget {
                       if (onUngroup != null)
                         _headerItem(
                           onUngroup!,
-                          PsIcons.minusCircle,
+                          PsIcons.selectionSlash,
                           l.hostsGroupUngroup,
                         ),
                       if (onShare != null)
                         _headerItem(
                           onShare!,
-                          PsIcons.userPlus,
+                          PsIcons.shareNetwork,
                           l.hostsGroupShare,
                         ),
                     ],
@@ -2890,22 +2905,20 @@ class _TypeButton extends StatelessWidget {
               value: selected.contains(p),
               closeOnActivate: false,
               onChanged: (_) => onToggle(p),
-              trailingIcon: Icon(protocolIcon(p), size: 18),
+              trailingIcon: kindIcon(p, size: 18),
               child: Text(p.label),
             ),
         ],
         builder: (context, menu, _) => FilterChip(
-          avatar: Icon(
-            on.length == 1 ? protocolIcon(on.single) : PsIcons.shapes,
-            size: 15,
-            color: c.textSecondary,
-          ),
+          avatar: on.length == 1
+              ? kindIcon(on.single, size: 15, color: c.textSecondary)
+              : Icon(PsIcons.shapes, size: 15, color: c.textSecondary),
           label: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Text(label),
               const SizedBox(width: 2),
-              const Icon(PsIcons.caretDown, size: 18),
+              const Icon(PsIcons.caretUpDown, size: 18),
             ],
           ),
           selected: on.isNotEmpty,

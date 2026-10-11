@@ -69,14 +69,14 @@
 
 <div class="strip">
 <!-- On a phone, the page's one bar: back, the sessions, and +. -->
-<button class="back" type="button" aria-label="Back to Computers" title="Back to Computers" onclick={onBack}><Icon name="back" size={20} /></button>
+<button class="back" type="button" aria-label="Back to Computers" title="Back to Computers" onclick={onBack}><Icon name="arrow-left" size={20} /></button>
 <div class="tabs" role="tablist" aria-label="Sessions">
   {#each tabs as t (t.key)}
     <span class="tab" class:on={t.key === active}>
       <button type="button" role="tab" aria-selected={t.key === active} onclick={() => (active = t.key)}>
         <i class="dot {dot(t.stage)}" aria-hidden="true"></i><span class="name">{t.title || labelOf(t.hostId)}</span>
       </button>
-      <button type="button" class="x" aria-label="Close {t.title || labelOf(t.hostId)}" onclick={() => closeTab(t.key)}><Icon name="close" size={14} /></button>
+      <button type="button" class="x" aria-label="Close {t.title || labelOf(t.hostId)}" onclick={() => closeTab(t.key)}><Icon name="x" size={14} /></button>
     </span>
   {/each}
 </div>

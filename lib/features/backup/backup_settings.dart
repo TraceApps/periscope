@@ -184,20 +184,20 @@ class BackupSettings extends StatelessWidget {
             ),
             if (remmina)
               SettingsLink(
-                icon: PsIcons.signIn,
+                icon: PsIcons.trayArrowDown,
                 title: l.importRemmina,
                 subtitle: l.importRemminaBody,
                 onTap: () => importFromRemmina(context),
               ),
             if (sshConfig)
               SettingsLink(
-                icon: PsIcons.terminalWindow,
+                icon: PsIcons.trayArrowDown,
                 title: l.importSshConfig,
                 subtitle: l.importSshConfigBody,
                 onTap: () => importFromSshConfig(context),
               ),
             SettingsLink(
-              icon: PsIcons.fileArrowDown,
+              icon: PsIcons.trayArrowUp,
               title: l.exportHosts,
               subtitle: l.exportHostsSubtitle,
               onTap: () => exportHostsToFile(context),
@@ -208,13 +208,13 @@ class BackupSettings extends StatelessWidget {
           footer: l.backupFooter,
           children: <Widget>[
             SettingsLink(
-              icon: PsIcons.downloadSimple,
+              icon: PsIcons.archive,
               title: l.backupCreate,
               subtitle: l.backupCreateBody,
               onTap: () => _backUp(context),
             ),
             SettingsLink(
-              icon: PsIcons.arrowCounterClockwise,
+              icon: PsIcons.boxArrowUp,
               title: l.backupRestore,
               subtitle: l.backupRestoreBody,
               onTap: () => _restore(context),
@@ -256,7 +256,7 @@ class BackupSettings extends StatelessWidget {
           ListenableBuilder(
             listenable: scope.settings,
             builder: (context, _) => SettingsSwitch(
-              icon: PsIcons.gear,
+              icon: PsIcons.faders,
               title: l.syncAppSettings,
               subtitle: l.syncAppSettingsBody,
               value: scope.settings.syncAppSettings,
@@ -270,7 +270,7 @@ class BackupSettings extends StatelessWidget {
           ListenableBuilder(
             listenable: scope.settings,
             builder: (context, _) => SettingsSwitch(
-              icon: PsIcons.globe,
+              icon: PsIcons.browser,
               title: l.syncWeb,
               subtitle: l.syncWebBody,
               value: scope.settings.syncWeb,
@@ -300,7 +300,7 @@ class BackupSettings extends StatelessWidget {
             listenable: scope.settings,
             builder: (context, _) => scope.settings.syncWeb
                 ? SettingsLink(
-                    icon: PsIcons.arrowCounterClockwise,
+                    icon: PsIcons.gitDiff,
                     title: l.mhLink,
                     subtitle: l.mhLinkBody,
                     onTap: () => Navigator.of(context).push(
@@ -313,7 +313,7 @@ class BackupSettings extends StatelessWidget {
           ),
         if (sync != null)
           SettingsLink(
-            icon: PsIcons.key,
+            icon: PsIcons.keyhole,
             title: l.syncKeyLink,
             subtitle: l.syncKeyLinkBody,
             onTap: () => showDialog<void>(
@@ -334,7 +334,7 @@ class BackupSettings extends StatelessWidget {
           onTap: () => _serverRestore(context, server),
         ),
         SettingsLink(
-          icon: PsIcons.cloudSlash,
+          icon: PsIcons.trash,
           title: l.syncDelete,
           subtitle: l.syncDeleteBody,
           onTap: () => _serverDelete(context, server),
@@ -765,7 +765,7 @@ class _BackupDialogState extends State<_BackupDialog> {
     final mismatch =
         _confirm.text.isNotEmpty && _password.text != _confirm.text;
     return AlertDialog(
-      icon: const Icon(PsIcons.downloadSimple),
+      icon: const Icon(PsIcons.archive),
       title: Text(widget.title ?? l.backupCreate),
       content: SizedBox(
         width: 460,
@@ -887,7 +887,7 @@ class _SyncKeyDialogState extends State<_SyncKeyDialog> {
     final l = context.l10n;
     final key = _key;
     return AlertDialog(
-      icon: const Icon(PsIcons.key),
+      icon: const Icon(PsIcons.keyhole),
       title: Text(l.syncKeyTitle),
       content: SizedBox(
         width: 420,
@@ -1010,7 +1010,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AlertDialog(
-      icon: const Icon(PsIcons.lockOpen),
+      icon: const Icon(PsIcons.boxArrowUp),
       title: Text(l.backupOpenTitle),
       content: SizedBox(
         width: 420,
@@ -1093,7 +1093,7 @@ class _RestoreDialogState extends State<_RestoreDialog> {
       if (b.settings != null) l.backupHasSettings,
     ];
     return AlertDialog(
-      icon: const Icon(PsIcons.arrowCounterClockwise),
+      icon: const Icon(PsIcons.boxArrowUp),
       title: Text(l.backupRestore),
       content: SizedBox(
         width: 460,

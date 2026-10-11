@@ -89,7 +89,7 @@ class AppLockSettings extends StatelessWidget {
                 onTap: () => _changePin(context, lock),
               ),
               SettingsLink(
-                icon: PsIcons.clockCountdown,
+                icon: PsIcons.lock,
                 title: l.settingsLockNow,
                 onTap: lock.lock,
               ),

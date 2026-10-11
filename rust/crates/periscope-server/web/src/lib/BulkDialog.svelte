@@ -11,7 +11,7 @@
   let { action, devices, groups = [], tags = [], onClose } = $props();
 
   // Each action's glyph, as on the Computers page's bar.
-  const icons = { wake: 'bolt', update: 'deploy', move: 'folder', tag_add: 'tag', tag_remove: 'tag', remove: 'trash' };
+  const icons = { wake: 'lightning', update: 'arrow-circle-up', move: 'squares-four', tag_add: 'plus', tag_remove: 'minus-circle', remove: 'minus-circle' };
   const titles = {
     wake: 'Wake',
     update: 'Update Agent On',
@@ -103,7 +103,7 @@
       <ul class="results">
         {#each results as r (r.id)}
           <li class:fail={!r.ok}>
-            <span class="mark"><Icon name={r.ok ? 'success' : 'error'} size={16} /></span>
+            <span class="mark"><Icon name={r.ok ? 'check-circle' : 'warning-circle'} size={16} /></span>
             <span class="who">{r.name || `#${r.id}`}</span>
             <span class="say">{say(r)}</span>
           </li>

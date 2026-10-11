@@ -200,7 +200,7 @@
         {#each shown as [entry, h], i (entry.id)}
           {@const guessed = servedNetworks(entry, h.address)}
           <li>
-            <span class="tile" aria-hidden="true"><Icon name="router" size={20} /></span>
+            <span class="tile" aria-hidden="true"><Icon name="wifi-high" size={20} /></span>
             <span class="stack">
               <b>{shown.length > 1 && i === 0 ? `${h.label} (default)` : h.label}</b>
               <span class="muted small">
@@ -210,11 +210,11 @@
               </span>
             </span>
             <MenuButton label="More Actions for {h.label}" items={[
-              { label: 'Edit', icon: 'edit', run: () => editHost(h) },
-              { label: 'Detect Networks', icon: 'search', run: () => detect(h) },
-              { label: 'Edit Networks', icon: 'notes', run: () => editNetworks(entry, h) },
-              ...(i > 0 ? [{ label: 'Make Default', icon: 'star', run: () => makeDefault(entry.id) }] : []),
-              { label: 'Remove as Router', icon: 'close', run: () => remove(entry.id) },
+              { label: 'Edit', icon: 'pencil-simple', run: () => editHost(h) },
+              { label: 'Detect Networks', icon: 'scan', run: () => detect(h) },
+              { label: 'Edit Networks', icon: 'pencil-simple', run: () => editNetworks(entry, h) },
+              ...(i > 0 ? [{ label: 'Make Default', icon: 'bookmark-simple', run: () => makeDefault(entry.id) }] : []),
+              { label: 'Remove as Router', icon: 'minus-circle', run: () => remove(entry.id) },
             ]} />
           </li>
         {/each}
@@ -235,7 +235,7 @@
         <button type="button" class="choice" onclick={addNew}><Icon name="plus" size={20} /><span class="stack"><b>A New SSH Host</b></span></button>
         {#each addable as h (h.id)}
           <button type="button" class="choice" onclick={() => addExisting(h, close)}>
-            <Icon name="router" size={20} /><span class="stack"><b>{h.label}</b><span class="muted small">{endpoint(h)}</span></span>
+            <Icon name="wifi-high" size={20} /><span class="stack"><b>{h.label}</b><span class="muted small">{endpoint(h)}</span></span>
           </button>
         {/each}
       </div>

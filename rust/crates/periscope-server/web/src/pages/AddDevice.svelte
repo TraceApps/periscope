@@ -66,12 +66,12 @@
 <dialog bind:this={dialog} onclose={onClose} aria-labelledby="add-title">
   <header>
     <h2 id="add-title">{joined ? 'Computer Added' : 'Add a Computer'}</h2>
-    <button class="close" type="button" aria-label="Close" onclick={() => dialog.close()}><Icon name="close" /></button>
+    <button class="close" type="button" aria-label="Close" onclick={() => dialog.close()}><Icon name="x" /></button>
   </header>
 
   {#if joined}
     <div class="done">
-      <span class="tick"><Icon name="check" size={28} /></span>
+      <span class="tick"><Icon name="check-circle" size={28} /></span>
       <p><strong>{joined}</strong> joined and is in your computers now.</p>
       <p class="muted">Its agent starts on its own from now on, so it's there whenever the computer is on.</p>
     </div>
@@ -137,7 +137,7 @@
         {#if where === 'many'}
           <button class="button primary" type="button" onclick={toDeploy}>Open Deploy</button>
         {:else}
-          <button class="button primary" type="submit" disabled={busy}><Icon name="link" size={18} />Make Install Link</button>
+          <button class="button primary" type="submit" disabled={busy}><Icon name="monitor-arrow-up" size={18} />Make Install Link</button>
         {/if}
       </footer>
     </form>

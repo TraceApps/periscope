@@ -291,8 +291,8 @@ class _AgentLogsScreenState extends State<AgentLogsScreen> {
                               return ListTile(
                                 leading: Icon(
                                   log.kind == 'session'
-                                      ? PsIcons.monitor
-                                      : PsIcons.article,
+                                      ? PsIcons.screencast
+                                      : PsIcons.scroll,
                                 ),
                                 title: Text(
                                   agentLogTitle(l, log),

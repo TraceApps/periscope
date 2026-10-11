@@ -62,7 +62,7 @@
       {#if slow}<p class="hint">{t('sessionSlowHint')}</p>{/if}
       {#if onCancel}<div class="actions"><button class="button text" type="button" onclick={onCancel}>{t('commonCancel')}</button></div>{/if}
     {:else}
-      <span class="broken"><Icon name="link-off" size={30} /></span>
+      <span class="broken"><Icon name="link-break" size={30} /></span>
       <h2>{kind === 'failed' ? t('sessionCouldNotConnectTitle', { host: name }) : t('sessionEndedTitle', { host: name })}</h2>
       {#if detail}<p class="detail">{detail}</p>{/if}
       {#if technical}
@@ -72,10 +72,10 @@
       {/if}
       <div class="actions">
         {#if onBack}<button class="button text" type="button" onclick={onBack}>{backLabel}</button>{/if}
-        {#if onRetry}<button class="button" class:primary={!onWake} type="button" onclick={onRetry}><Icon name="restart" size={18} />{again}</button>{/if}
-        {#if onWake}<button class="button primary" type="button" onclick={onWake}><Icon name="bolt" size={18} />{t('hostsWakeAndConnect')}</button>{/if}
+        {#if onRetry}<button class="button" class:primary={!onWake} type="button" onclick={onRetry}><Icon name="arrow-counter-clockwise" size={18} />{again}</button>{/if}
+        {#if onWake}<button class="button primary" type="button" onclick={onWake}><Icon name="lightning" size={18} />{t('hostsWakeAndConnect')}</button>{/if}
       </div>
-      {#if onEdit}<button class="button text small" type="button" onclick={onEdit}><Icon name="edit" size={16} />{editLabel}</button>{/if}
+      {#if onEdit}<button class="button text small" type="button" onclick={onEdit}><Icon name="pencil-simple" size={16} />{editLabel}</button>{/if}
     {/if}
   </div>
 </div>

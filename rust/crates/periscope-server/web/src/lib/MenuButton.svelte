@@ -7,7 +7,7 @@
 <script>
   import Icon from './Icon.svelte';
 
-  let { label, icon = 'more', text = '', items, small = true, on = false, align = 'end' } = $props();
+  let { label, icon = 'dots-three-vertical', text = '', items, small = true, on = false, align = 'end' } = $props();
   let open = $state(false);
   let wrap;
 

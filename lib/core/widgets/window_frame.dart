@@ -157,7 +157,7 @@ class _WindowBarState extends State<_WindowBar> with WindowListener {
                 ),
                 _WindowButton(
                   icon: _maximized
-                      ? PsIcons.copy
+                      ? PsIcons.cards
                       : PsIcons.square,
                   iconSize: _maximized ? 13 : 15,
                   tooltip: _maximized ? l.windowRestore : l.windowMaximize,

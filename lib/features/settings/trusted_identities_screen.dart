@@ -86,7 +86,7 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
                   ),
                   trailing: IconButton(
                     tooltip: context.l10n.trustedForget,
-                    icon: const Icon(PsIcons.trash, size: 20),
+                    icon: const Icon(PsIcons.eraser, size: 20),
                     onPressed: () => _forget(store, e.key),
                   ),
                 ),
@@ -110,7 +110,7 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
                 ),
                 _group(
                   context.l10n.trustedRdpCerts,
-                  PsIcons.monitor,
+                  PsIcons.desktop,
                   _rdp,
                   hex: true,
                 ),

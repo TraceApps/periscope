@@ -92,7 +92,7 @@
   });
 </script>
 
-<button class="back" type="button" onclick={onBack}><Icon name="back" size={18} />{t('managePeople')}</button>
+<button class="back" type="button" onclick={onBack}><Icon name="arrow-left" size={18} />{t('managePeople')}</button>
 
 {#if loadError}
   <LoadError error={loadError} onRetry={load} />
@@ -123,7 +123,7 @@
         {#each computers as d (d.id)}
           <li><button type="button" onclick={() => onOpen(d.id)}>
             <StatusDot status={d.online ? 'online' : d.can_wake ? 'asleep' : 'offline'} />
-            <span class="grow">{d.name}</span><Icon name="chevron-right" size={18} />
+            <span class="grow">{d.name}</span><Icon name="caret-right" size={18} />
           </button></li>
         {/each}
       </ul>
@@ -149,11 +149,11 @@
     {#if !p.you}
       <button class="button" type="button" disabled={busy || onlyAdmin} title={onlyAdmin ? t('peopleOnlyAdmin') : undefined}
         onclick={() => (p.role === 'admin' ? setRole('member') : (promoting = true))}>
-        <Icon name="people" size={18} />{p.role === 'admin' ? t('peopleMakeMember') : t('peopleMakeAdmin')}</button>
+        <Icon name="user-gear" size={18} />{p.role === 'admin' ? t('peopleMakeMember') : t('peopleMakeAdmin')}</button>
     {/if}
-    <button class="button" type="button" disabled={busy} onclick={makeReset}><Icon name="key" size={18} />{t('peopleResetLink')}</button>
+    <button class="button" type="button" disabled={busy} onclick={makeReset}><Icon name="lock-open" size={18} />{t('peopleResetLink')}</button>
     {#if p.two_step && !p.you}
-      <button class="button" type="button" disabled={busy} onclick={() => (unlocking = true)}><Icon name="shield-off" size={18} />{t('peopleTwoStepOff')}</button>
+      <button class="button" type="button" disabled={busy} onclick={() => (unlocking = true)}><Icon name="shield-slash" size={18} />{t('peopleTwoStepOff')}</button>
     {/if}
   </div>
   {#if onlyAdmin}<p class="muted small">{t('peopleOnlyAdmin')}</p>{/if}
