@@ -1,6 +1,7 @@
-import 'package:periscope/core/theme/ps_icons.g.dart';
-
 import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:periscope/core/theme/ps_icons.g.dart';
 
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
@@ -77,7 +78,12 @@ class _AccountScreenState extends State<AccountScreen>
     );
     if (file == null || !mounted) return;
     setState(() => _photoBusy = true);
-    final png = await squarePhoto(await file.readAsBytes());
+    Uint8List? png;
+    try {
+      png = await squarePhoto(await file.readAsBytes());
+    } on Object {
+      // A file that can't be read: worded below, as one that isn't a picture.
+    }
     if (!mounted) return;
     if (png == null) {
       setState(() => _photoBusy = false);
@@ -85,9 +91,10 @@ class _AccountScreenState extends State<AccountScreen>
           .showSnackBar(SnackBar(content: Text(l.accountPhotoUnreadable)));
       return;
     }
+    final picture = png;
     await attempt(
       context,
-      () => _server.setMyPicture(png),
+      () => _server.setMyPicture(picture),
       done: l.accountPhotoSaved,
     );
     if (mounted) setState(() => _photoBusy = false);

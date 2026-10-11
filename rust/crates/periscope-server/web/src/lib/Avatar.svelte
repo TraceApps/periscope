@@ -3,13 +3,15 @@
      too). [picture]: when it was set, from the server; [id]: whose. -->
 <script>
   let { name = '', id = null, picture = null, size = 36 } = $props();
-  let failed = $state(false);
   const initial = $derived((name || '?').slice(0, 1).toUpperCase());
+  const src = $derived(picture && id != null ? `/api/people/${id}/picture?t=${picture}` : null);
+  // The one that didn't load: a new photo (or person) is tried again.
+  let failed = $state(null);
 </script>
 
 <span class="avatar" style:width="{size}px" style:height="{size}px" style:font-size="{Math.round(size * 0.4)}px" aria-hidden="true">
-  {#if picture && id != null && !failed}
-    <img src="/api/people/{id}/picture?t={picture}" alt="" loading="lazy" decoding="async" onerror={() => (failed = true)}>
+  {#if src && failed !== src}
+    <img {src} alt="" loading="lazy" decoding="async" onerror={() => (failed = src)}>
   {:else}
     {initial}
   {/if}

@@ -1499,6 +1499,9 @@ class HostPreview extends StatelessWidget {
       if (image case final bytes?) {
         picture = Image.memory(
           bytes,
+          // Decoded no bigger than a card shows it (twice over, for sharp
+          // screens), whatever size it came in.
+          cacheWidth: 640,
           fit: BoxFit.cover,
           gaplessPlayback: true,
           filterQuality: FilterQuality.medium,

@@ -94,7 +94,8 @@
         && (((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') || (e.key === '/' && !notForShortcuts(e)))) {
         e.preventDefault();
         commanding = true;
-      } else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === ',' && !terminalId && !screenId) {
+      } else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === ',' && !terminalId && !screenId
+        && !commanding && !document.querySelector('dialog[open]')) {
         // Settings, as the app's Ctrl+,.
         e.preventDefault();
         go(null, '/settings');
@@ -139,7 +140,8 @@
     shown.length;
     itemsEl;
     // After the sidebar has laid out at its new width.
-    requestAnimationFrame(placePill);
+    const frame = requestAnimationFrame(placePill);
+    return () => cancelAnimationFrame(frame);
   });
   $effect(() => {
     addEventListener('resize', placePill);
@@ -357,7 +359,10 @@
      than wrapped, so they show as it widens. */
   nav { width: 248px; flex-shrink: 0; padding: 24px 16px; background: var(--surface); border-right: 1px solid var(--border);
     display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: calc(100vh / var(--zoom, 1)); box-sizing: border-box;
-    overflow: hidden; transition: width 240ms cubic-bezier(0.33, 1, 0.68, 1); }
+    overflow: hidden; transition: width 240ms cubic-bezier(0.33, 1, 0.68, 1);
+    /* Above the page: sticky, it's a layer of its own, and the menu that
+       opens beside it when it's slim would go under the cards. */
+    z-index: 5; }
   @media (prefers-reduced-motion: reduce) { nav { transition: none; } }
   .brief { display: none; }
   .admin-head { margin: 14px 0 2px; padding: 12px 10px 0; border-top: 1px solid var(--border); font-size: 12px; font-weight: 700; color: var(--text-3); white-space: nowrap; }

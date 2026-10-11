@@ -3854,7 +3854,9 @@ addEventListener('pagehide', () => { if (recorder) stopRecording(); });
 const PICTURE = CONFIG.picture || '';
 function sendPicture(closing) {
   if (!PICTURE || !video.videoWidth || (!closing && (document.hidden || video.paused))) return;
-  const width = 320;
+  // Within 320 by 200 (a tall or stacked screen held to the height), as the
+  // app's and the web console's.
+  const width = Math.max(1, Math.min(320, Math.floor(200 * video.videoWidth / video.videoHeight)));
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = Math.max(1, Math.round(width * video.videoHeight / video.videoWidth));
@@ -3873,7 +3875,7 @@ function sendPicture(closing) {
   } catch { return; }
   const bytes = new Uint8Array(jpeg.length);
   for (let i = 0; i < jpeg.length; i++) bytes[i] = jpeg.charCodeAt(i);
-  fetch(PICTURE, { method: 'PUT', body: bytes, credentials: 'same-origin', keepalive: true }).catch(() => {});
+  fetch(PICTURE, { method: 'PUT', body: bytes, credentials: 'same-origin', keepalive: bytes.length < 60000 }).catch(() => {});
 }
 if (PICTURE) {
   setTimeout(() => sendPicture(false), 8000);

@@ -1246,10 +1246,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final scope = AppScope.of(context);
     final server = scope.server;
     if (server == null || !server.signedIn) return;
-    // A host of this device's own kept in step with the web console: its
-    // picture goes to the server too, so the web's card has it.
+    // A host of this device's own kept in step with the web console, or one
+    // shared with this person: their picture of it goes to the server too,
+    // so their web card has it.
     if (!_host.id.startsWith(PeriscopeServer.hostPrefix)) {
-      if (!scope.settings.syncWeb || isBlankPicture(rgba)) return;
+      if (!scope.settings.syncWeb && !_host.sharedWithMe) return;
+      if (_host.id.startsWith('quick:') || isBlankPicture(rgba)) return;
       final png = await pngFromRgba(rgba, width, height);
       if (png == null) return;
       try {
@@ -2139,10 +2141,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         // Pictures again: back.
         if (_resuming) setState(() => _resuming = false);
         // A long session refreshes its computer's picture on the server now
-        // and then (a host kept in step with the web console's too).
+        // and then (a host kept in step with the web console's, or shared
+        // with this person, too).
         final shared = _pictureSent;
         if (_textureId != null &&
             (_host.id.startsWith(PeriscopeServer.hostPrefix) ||
+                _host.sharedWithMe ||
                 AppScope.of(context).settings.syncWeb) &&
             (shared == null ||
                 DateTime.now().difference(shared) >

@@ -64,8 +64,9 @@ export function isPublic(ip) {
 export function diskName(disk) {
   const path = disk.path ?? '';
   const letter = /^([A-Za-z]:)[\\/]?$/.exec(path);
-  if (letter) return `${letter[1].toUpperCase()}${disk.label ? ` ${disk.label}` : ''}`;
-  if (disk.label) return disk.label;
+  const label = disk.label?.trim();
+  if (letter) return `${letter[1].toUpperCase()}${label ? ` ${label}` : ''}`;
+  if (label) return label;
   if (path === '/') return t('deviceDiskSystem');
   if (path === '/home' || path.startsWith('/home/')) return t('deviceDiskHome');
   return path.split('/').filter(Boolean).pop() ?? path;

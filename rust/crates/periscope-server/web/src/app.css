@@ -46,6 +46,8 @@ a:hover { color: var(--accent-hover); }
 
 h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.4px; line-height: 1.2; }
 h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
+/* A card's heading, the same whichever page or component it's on. */
+.card h2 { font-size: 17px; }
 p { margin: 0; }
 
 button, input, select, textarea { font: inherit; color: inherit; }

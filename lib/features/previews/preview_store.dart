@@ -18,6 +18,15 @@ class PreviewStore extends ChangeNotifier {
   /// desktop), for a host this device has none of yet; null when this
   /// device isn't keeping its hosts in step with a server.
   Future<Uint8List?> Function(String hostId)? fromServer;
+
+  /// When the server was last asked for each host's picture: asked again
+  /// after [askServerEvery], for one it had none of (or only its own of), so
+  /// a picture from the web desktop, or a newer one, shows without a restart.
+  final Map<String, DateTime> _askedServer = <String, DateTime>{};
+  final Set<String> _local = <String>{};
+  static const Duration askServerEvery = Duration(minutes: 2);
+  @visibleForTesting
+  DateTime Function() now = DateTime.now;
   final Map<String, String?> _text = <String, String?>{};
   Directory? _dir;
 
@@ -36,7 +45,16 @@ class PreviewStore extends ChangeNotifier {
   /// The preview for [hostId] if one is loaded; starts loading it otherwise
   /// and notifies when it arrives.
   Uint8List? previewFor(String hostId) {
-    if (_cache.containsKey(hostId)) return _cache[hostId];
+    if (_cache.containsKey(hostId)) {
+      final asked = _askedServer[hostId];
+      if (!_local.contains(hostId) &&
+          fromServer != null &&
+          asked != null &&
+          now().difference(asked) >= askServerEvery) {
+        _askServer(hostId);
+      }
+      return _cache[hostId];
+    }
     _cache[hostId] = null;
     _load(hostId);
     return null;
@@ -46,16 +64,30 @@ class PreviewStore extends ChangeNotifier {
     try {
       final f = _file(await _directory(), hostId);
       if (f.existsSync()) {
+        _local.add(hostId);
         _cache[hostId] = await f.readAsBytes();
         notifyListeners();
         return;
       }
-      // None here: the server's, from the web desktop, if it has one.
-      final remote = await fromServer?.call(hostId);
-      if (remote != null && _cache[hostId] == null) {
-        _cache[hostId] = remote;
-        notifyListeners();
+    } catch (_) {}
+    // None here: the server's, from the web desktop, if it has one.
+    await _askServer(hostId);
+  }
+
+  Future<void> _askServer(String hostId) async {
+    final ask = fromServer;
+    if (ask == null) return;
+    _askedServer[hostId] = now();
+    try {
+      final remote = await ask(hostId);
+      // Not if it was forgotten, or this device took its own, meanwhile.
+      if (remote == null ||
+          !_cache.containsKey(hostId) ||
+          _local.contains(hostId)) {
+        return;
       }
+      _cache[hostId] = remote;
+      notifyListeners();
     } catch (_) {}
   }
 
@@ -107,6 +139,7 @@ class PreviewStore extends ChangeNotifier {
     final tmp = File('${f.path}.tmp');
     await tmp.writeAsBytes(png, flush: true);
     await tmp.rename(f.path);
+    _local.add(hostId);
     _cache[hostId] = png;
     notifyListeners();
   }
@@ -114,6 +147,8 @@ class PreviewStore extends ChangeNotifier {
   Future<void> forget(String hostId) async {
     _cache.remove(hostId);
     _text.remove(hostId);
+    _local.remove(hostId);
+    _askedServer.remove(hostId);
     try {
       final dir = await _directory();
       for (final f in <File>[_file(dir, hostId), _textFile(dir, hostId)]) {

@@ -48,9 +48,59 @@ pub fn set_enabled(db: &Connection, on: bool) -> rusqlite::Result<()> {
 
 const PNG: [u8; 4] = [0x89, 0x50, 0x4e, 0x47];
 
-/// Whether [bytes] is a JPEG (the browser's) or PNG (the app's) of a sensible size.
-fn is_picture(bytes: &[u8]) -> bool {
-    bytes.len() > 4 && bytes.len() <= LARGEST && (bytes[..3] == [0xff, 0xd8, 0xff] || bytes[..4] == PNG)
+/// A screen's picture: 320 pixels wide from every side, a tall screen from an
+/// older viewer taller.
+const SCREEN: (u32, u32) = (640, 2048);
+/// A person's photo: a 256-pixel square from both sides.
+const PHOTO: (u32, u32) = (512, 512);
+
+/// Whether [bytes] is a JPEG (the browser's) or PNG (the app's) of a sensible
+/// size, in bytes and in pixels as its header says ([most]: width, height),
+/// so a small file can't unpack into a picture too big to show.
+fn is_picture(bytes: &[u8], most: (u32, u32)) -> bool {
+    bytes.len() > 4
+        && bytes.len() <= LARGEST
+        && (bytes[..3] == [0xff, 0xd8, 0xff] || bytes[..4] == PNG)
+        && dimensions(bytes).is_some_and(|(w, h)| w > 0 && h > 0 && w <= most.0 && h <= most.1)
+}
+
+/// A PNG's or JPEG's width and height, from its header (IHDR; the first
+/// start-of-frame).
+fn dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+    let be16 = |at: usize| Some(u16::from_be_bytes(bytes.get(at..at + 2)?.try_into().ok()?) as u32);
+    let be32 = |at: usize| Some(u32::from_be_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
+    if bytes.starts_with(&PNG) {
+        if bytes.get(12..16)? != b"IHDR" {
+            return None;
+        }
+        return Some((be32(16)?, be32(20)?));
+    }
+    let mut at = 2;
+    while at + 4 <= bytes.len() {
+        if bytes[at] != 0xff {
+            return None;
+        }
+        let marker = bytes[at + 1];
+        // Fill bytes, and markers without a length.
+        if marker == 0xff {
+            at += 1;
+            continue;
+        }
+        if marker == 0x01 || (0xd0..=0xd7).contains(&marker) {
+            at += 2;
+            continue;
+        }
+        let length = be16(at + 2)? as usize;
+        // Start of frame (not DHT, JPG or DAC, which share the range).
+        if (0xc0..=0xcf).contains(&marker) && !matches!(marker, 0xc4 | 0xc8 | 0xcc) {
+            return Some((be16(at + 7)?, be16(at + 5)?));
+        }
+        if marker == 0xda || length < 2 {
+            return None;
+        }
+        at += 2 + length;
+    }
+    None
 }
 
 /// The viewer's picture of computer [id].
@@ -61,7 +111,7 @@ pub async fn put(
     body: Bytes,
 ) -> ApiResult<Json<Value>> {
     crate::connect::reachable(&app, &user, id)?;
-    if !is_picture(&body) {
+    if !is_picture(&body, SCREEN) {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "That isn't a picture this server keeps."));
     }
     let db = app.db.lock().unwrap();
@@ -117,8 +167,11 @@ fn own_host_by_client(app: &App, user: &User, client: &str) -> ApiResult<i64> {
         .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That host isn't on this server."))
 }
 
-fn keep_host_picture(app: &App, id: i64, body: &Bytes) -> ApiResult<Json<Value>> {
-    if !is_picture(body) {
+/// [user]'s own picture of host [id]: each person's sessions on a host are
+/// their own (a shared host opens with their own sign-in), so no one sees
+/// another's desktop, or can put a picture on anyone else's card.
+fn keep_host_picture(app: &App, id: i64, user: &User, body: &Bytes) -> ApiResult<Json<Value>> {
+    if !is_picture(body, SCREEN) {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "That isn't a picture this server keeps."));
     }
     let db = app.db.lock().unwrap();
@@ -126,16 +179,20 @@ fn keep_host_picture(app: &App, id: i64, body: &Bytes) -> ApiResult<Json<Value>>
         return Ok(Json(json!({ "kept": false })));
     }
     db.execute(
-        "INSERT INTO host_pictures (host_id, at, image) VALUES (?1, ?2, ?3)
-         ON CONFLICT (host_id) DO UPDATE SET at = excluded.at, image = excluded.image",
-        params![id, now(), body.to_vec()],
+        "INSERT INTO host_pictures (host_id, user_id, at, image) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (host_id, user_id) DO UPDATE SET at = excluded.at, image = excluded.image",
+        params![id, user.id, now(), body.to_vec()],
     )?;
     Ok(Json(json!({ "kept": true })))
 }
 
-fn host_picture(app: &App, id: i64) -> ApiResult<Response> {
-    let image: Option<Vec<u8>> =
-        app.db.lock().unwrap().query_row("SELECT image FROM host_pictures WHERE host_id = ?1", params![id], |r| r.get(0)).optional()?;
+fn host_picture(app: &App, id: i64, user: &User) -> ApiResult<Response> {
+    let image: Option<Vec<u8>> = app
+        .db
+        .lock()
+        .unwrap()
+        .query_row("SELECT image FROM host_pictures WHERE host_id = ?1 AND user_id = ?2", params![id, user.id], |r| r.get(0))
+        .optional()?;
     let Some(image) = image else {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "No picture yet."));
     };
@@ -146,13 +203,13 @@ fn host_picture(app: &App, id: i64) -> ApiResult<Response> {
 /// A saved host's desktop as it was last seen, from its web desktop.
 pub async fn host_put(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>, body: Bytes) -> ApiResult<Json<Value>> {
     open_host(&app, &user, id)?;
-    keep_host_picture(&app, id, &body)
+    keep_host_picture(&app, id, &user, &body)
 }
 
-/// A saved host's latest picture, for whoever may open it.
+/// [user]'s latest picture of a saved host they may open.
 pub async fn host_get(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Response> {
     open_host(&app, &user, id)?;
-    host_picture(&app, id)
+    host_picture(&app, id, &user)
 }
 
 /// The same from the app, for one of its own hosts kept in step with the
@@ -160,19 +217,19 @@ pub async fn host_get(State(app): State<Arc<App>>, user: User, Path(id): Path<i6
 /// share one picture of it.
 pub async fn client_put(State(app): State<Arc<App>>, user: User, Path(client): Path<String>, body: Bytes) -> ApiResult<Json<Value>> {
     let id = own_host_by_client(&app, &user, &client)?;
-    keep_host_picture(&app, id, &body)
+    keep_host_picture(&app, id, &user, &body)
 }
 
 pub async fn client_get(State(app): State<Arc<App>>, user: User, Path(client): Path<String>) -> ApiResult<Response> {
     let id = own_host_by_client(&app, &user, &client)?;
-    host_picture(&app, id)
+    host_picture(&app, id, &user)
 }
 
 /// Your own picture (a small square the page or the app made), beside your
 /// name everywhere it shows. Not under the Computer Pictures switch: that's
 /// about screens.
 pub async fn me_put(State(app): State<Arc<App>>, user: User, body: Bytes) -> ApiResult<Json<Value>> {
-    if !is_picture(&body) {
+    if !is_picture(&body, PHOTO) {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "That isn't a picture this server keeps."));
     }
     let at = now();
@@ -213,12 +270,43 @@ mod tests {
 
     #[test]
     fn only_a_jpeg_of_a_sensible_size_is_kept() {
-        assert!(is_picture(&[0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]));
-        assert!(is_picture(&[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]));
-        assert!(!is_picture(b"<html>"));
-        assert!(!is_picture(&[]));
-        let mut big = vec![0xff, 0xd8, 0xff, 0xe0];
+        assert!(is_picture(&jpeg(320, 180), SCREEN));
+        assert!(is_picture(&png(320, 200), SCREEN));
+        assert!(is_picture(&png(256, 256), PHOTO));
+        assert!(!is_picture(b"<html>", SCREEN));
+        assert!(!is_picture(&[], SCREEN));
+        let mut big = jpeg(320, 180);
         big.resize(LARGEST + 1, 0);
-        assert!(!is_picture(&big));
+        assert!(!is_picture(&big, SCREEN));
+        // A few hundred bytes that would unpack into billions of pixels.
+        assert!(!is_picture(&png(40_000, 40_000), SCREEN));
+        assert!(!is_picture(&jpeg(40_000, 40_000), SCREEN));
+        assert!(!is_picture(&png(640, 640), PHOTO));
+        assert!(!is_picture(&png(0, 10), SCREEN));
+        // Only the magic bytes: no size to read.
+        assert!(!is_picture(&[0xff, 0xd8, 0xff, 0xe0, 1, 2, 3], SCREEN));
+        assert!(!is_picture(&[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a], SCREEN));
+    }
+
+    /// A PNG's signature and IHDR, which is all [dimensions] reads.
+    fn png(w: u32, h: u32) -> Vec<u8> {
+        let mut b = vec![0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];
+        b.extend_from_slice(b"IHDR");
+        b.extend_from_slice(&w.to_be_bytes());
+        b.extend_from_slice(&h.to_be_bytes());
+        b.extend_from_slice(&[8, 6, 0, 0, 0, 0, 0, 0, 0]);
+        b
+    }
+
+    /// A JPEG's start, an APP0 segment, then a baseline start of frame.
+    fn jpeg(w: u16, h: u16) -> Vec<u8> {
+        let mut b = vec![0xff, 0xd8, 0xff, 0xe0, 0, 16];
+        b.extend_from_slice(b"JFIF\0");
+        b.extend_from_slice(&[1, 1, 0, 0, 1, 0, 1, 0, 0]);
+        b.extend_from_slice(&[0xff, 0xc0, 0, 17, 8]);
+        b.extend_from_slice(&h.to_be_bytes());
+        b.extend_from_slice(&w.to_be_bytes());
+        b.extend_from_slice(&[3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
+        b
     }
 }

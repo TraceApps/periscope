@@ -87,14 +87,16 @@ fn battery() -> Option<Value> {
     })
 }
 
-/// The system's disk and, when it's another one, the home folder's: their
-/// size and what's free.
+/// The computer's disks, the system's first: their size and what's free.
 fn disks() -> Vec<Value> {
     let mounts = std::fs::read_to_string("/proc/self/mounts").unwrap_or_default();
-    real_disks(&mounts, &labels())
+    // /dev/mapper/vg-root and /dev/dm-0 are one device (LVM, LUKS): named as
+    // /dev/disk/by-label names it.
+    let canonical = |device: &str| std::fs::canonicalize(device).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| device.to_owned());
+    real_disks(&mounts, &labels(), canonical)
         .into_iter()
         .filter_map(|d| {
-            let path = std::ffi::CString::new(d.mount.clone()).ok()?;
+            let path = std::ffi::CString::new(d.at.clone()).ok()?;
             // SAFETY: statvfs fills in plain data for a valid path.
             let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
             if unsafe { libc::statvfs(path.as_ptr(), &mut s) } != 0 {
@@ -110,12 +112,15 @@ fn disks() -> Vec<Value> {
         .collect()
 }
 
-/// A disk (a partition, a volume) the computer keeps files on.
+/// A disk (a partition, a volume, a ZFS pool) the computer keeps files on.
 #[derive(Debug, PartialEq)]
 struct Disk {
-    /// Where it's mounted: "/" when it holds the system, else its own
-    /// place ("/mnt/Storage").
+    /// Where it's mounted, as it's shown: "/" when it holds the system, else
+    /// its own place ("/mnt/Storage").
     mount: String,
+    /// Where it's measured: the same, but for a system that runs from a
+    /// read-only image over it (Fedora Atomic's /sysroot).
+    at: String,
     /// Its filesystem's label ("Storage"), as a file manager names it.
     label: Option<String>,
     /// The system is on it.
@@ -123,38 +128,50 @@ struct Disk {
 }
 
 /// The real disks in [mounts] (/proc/self/mounts), one per device: btrfs
-/// subvolumes ("/", "/home", "/var/log" from one partition) and bind mounts
-/// are one disk, named by [labels] (device to label). Not memory, loop
-/// files (snaps), network shares, or places that aren't someone's files
-/// (/boot, containers' own).
-fn real_disks(mounts: &str, labels: &std::collections::HashMap<String, String>) -> Vec<Disk> {
+/// subvolumes ("/", "/home", "/var/log" from one partition), a ZFS pool's
+/// datasets and bind mounts are one disk, named by [labels] (device to
+/// label; [canonical] turns a device's name into the one they're kept
+/// by). Not memory, loop files (snaps), network shares, or places that
+/// aren't someone's files (/boot, /etc's bind-mounted files, containers'
+/// own); drives a file manager mounts (/media, /run/media) are.
+fn real_disks(mounts: &str, labels: &std::collections::HashMap<String, String>, canonical: impl Fn(&str) -> String) -> Vec<Disk> {
     const FILESYSTEMS: [&str; 11] = ["ext2", "ext3", "ext4", "btrfs", "xfs", "f2fs", "zfs", "bcachefs", "ntfs", "ntfs3", "exfat"];
-    const NOT_FILES: [&str; 9] = ["/boot", "/efi", "/snap", "/var/lib/docker", "/var/lib/containers", "/run", "/proc", "/sys", "/dev"];
-    let unescape = |p: &str| p.replace("\\040", " ").replace("\\011", "\t").replace("\\134", "\\");
+    const NOT_FILES: [&str; 10] = ["/boot", "/efi", "/etc", "/snap", "/var/lib/docker", "/var/lib/containers", "/run", "/proc", "/sys", "/dev"];
+    let under = |mount: &str, place: &str| mount == place || mount.starts_with(&format!("{place}/"));
     let mut by_device: Vec<(String, Disk)> = Vec::new();
     for line in mounts.lines() {
         let mut f = line.split_whitespace();
         let (Some(device), Some(mount), Some(kind)) = (f.next(), f.next(), f.next()) else { continue };
-        let mount = unescape(mount);
-        let real = device.starts_with("/dev/")
-            && !device.starts_with("/dev/loop")
-            && !device.starts_with("/dev/zram")
-            && !device.starts_with("/dev/ram")
-            && (FILESYSTEMS.contains(&kind) || kind == "fuseblk" || kind == "vfat");
-        if !real || NOT_FILES.iter().any(|n| mount == *n || mount.starts_with(&format!("{n}/"))) {
+        let mount = unescape_octal(mount);
+        let block = device.starts_with("/dev/") && !["/dev/loop", "/dev/zram", "/dev/ram"].iter().any(|d| device.starts_with(d));
+        let real = match kind {
+            // A dataset of a pool ("rpool/ROOT/ubuntu"): the pool's the disk.
+            "zfs" => !device.starts_with('/'),
+            _ => block && (FILESYSTEMS.contains(&kind) || kind == "fuseblk" || kind == "vfat"),
+        };
+        let files = under(&mount, "/run/media") || !NOT_FILES.iter().any(|n| under(&mount, n));
+        if !real || !files {
             continue;
         }
-        let system = mount == "/";
-        match by_device.iter_mut().find(|(d, _)| d == device) {
+        let device = if kind == "zfs" { format!("zfs:{}", device.split('/').next().unwrap_or(device)) } else { canonical(device) };
+        // The system's disk: "/", or what a read-only system image is laid
+        // over (Fedora Atomic, Silverblue: "/" is composefs).
+        let system = mount == "/" || mount == "/sysroot";
+        let shown = if system { "/".to_owned() } else { mount.clone() };
+        match by_device.iter_mut().find(|(d, _)| *d == device) {
             // The same device again: kept at "/" if it's there, else at its
             // shortest place.
             Some((_, disk)) => {
-                if system || (!disk.system && mount.len() < disk.mount.len()) {
-                    disk.mount = mount;
+                if (system && (!disk.system || mount == "/")) || (!disk.system && !system && mount.len() < disk.mount.len()) {
+                    disk.mount = shown;
+                    disk.at = mount;
                 }
                 disk.system |= system;
             }
-            None => by_device.push((device.to_owned(), Disk { mount, label: labels.get(device).cloned(), system })),
+            None => {
+                let label = labels.get(&device).cloned();
+                by_device.push((device, Disk { mount: shown, at: mount, label, system }));
+            }
         }
     }
     let mut out: Vec<Disk> = by_device.into_iter().map(|(_, d)| d).collect();
@@ -163,12 +180,52 @@ fn real_disks(mounts: &str, labels: &std::collections::HashMap<String, String>) 
     out
 }
 
-/// Each device's filesystem label, from /dev/disk/by-label.
+/// A mount point as /proc/self/mounts writes it, with a space, tab, newline
+/// or backslash as \NNN (octal).
+fn unescape_octal(p: &str) -> String {
+    let b = p.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'\\' && i + 3 < b.len() && b[i + 1..i + 4].iter().all(|c| (b'0'..=b'7').contains(c)) {
+            out.push(((b[i + 1] - b'0') << 6) | ((b[i + 2] - b'0') << 3) | (b[i + 3] - b'0'));
+            i += 4;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// A label as /dev/disk/by-label names it, with what can't be in a file
+/// name as \xHH.
+fn unescape_hex(name: &str) -> String {
+    let b = name.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        let hex = b.get(i + 2..i + 4).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok());
+        match hex {
+            Some(byte) if b[i] == b'\\' && b[i + 1] == b'x' => {
+                out.push(byte);
+                i += 4;
+            }
+            _ => {
+                out.push(b[i]);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Each device's filesystem label, from /dev/disk/by-label, by the device's
+/// real name (/dev/dm-0 for an LVM volume).
 fn labels() -> std::collections::HashMap<String, String> {
     let mut out = std::collections::HashMap::new();
     for entry in std::fs::read_dir("/dev/disk/by-label").into_iter().flatten().flatten() {
-        // Labels with spaces and slashes are escaped there ("\x20").
-        let name = entry.file_name().to_string_lossy().replace("\\x20", " ").replace("\\x2f", "/");
+        let name = unescape_hex(&entry.file_name().to_string_lossy());
         if let Ok(device) = std::fs::canonicalize(entry.path()) {
             out.insert(device.to_string_lossy().into_owned(), name);
         }
@@ -283,14 +340,14 @@ tmpfs /tmp tmpfs rw 0 0
         .into_iter()
         .map(|(d, l)| (d.to_owned(), l.to_owned()))
         .collect();
-        let got = real_disks(mounts, &labels);
+        let got = real_disks(mounts, &labels, str::to_owned);
         assert_eq!(
             got,
             vec![
-                Disk { mount: "/".into(), label: Some("ArchLinux".into()), system: true },
-                Disk { mount: "/media/sam/USB Stick".into(), label: None, system: false },
-                Disk { mount: "/mnt/Storage".into(), label: Some("Storage".into()), system: false },
-                Disk { mount: "/mnt/Virtual_Machines".into(), label: Some("Virtual_Machines".into()), system: false },
+                disk("/", Some("ArchLinux"), true),
+                disk("/media/sam/USB Stick", None, false),
+                disk("/mnt/Storage", Some("Storage"), false),
+                disk("/mnt/Virtual_Machines", Some("Virtual_Machines"), false),
             ]
         );
     }
@@ -305,7 +362,74 @@ tmpfs /tmp tmpfs rw 0 0
     #[test]
     fn a_separate_home_partition_is_its_own_disk() {
         let mounts = "/dev/sda2 / ext4 rw 0 0\n/dev/sda3 /home ext4 rw 0 0\n";
-        let got = real_disks(mounts, &Default::default());
+        let got = real_disks(mounts, &Default::default(), str::to_owned);
         assert_eq!(got.iter().map(|d| (d.mount.as_str(), d.system)).collect::<Vec<_>>(), vec![("/", true), ("/home", false)]);
+    }
+
+    fn disk(mount: &str, label: Option<&str>, system: bool) -> Disk {
+        Disk { mount: mount.into(), at: mount.into(), label: label.map(str::to_owned), system }
+    }
+
+    fn shown(got: &[Disk]) -> Vec<(&str, bool)> {
+        got.iter().map(|d| (d.mount.as_str(), d.system)).collect()
+    }
+
+    #[test]
+    fn a_zfs_root_is_one_disk_per_pool() {
+        // Ubuntu on ZFS: the system and home are datasets of rpool; a second
+        // pool holds the media.
+        let mounts = "\
+rpool/ROOT/ubuntu_abc / zfs rw 0 0
+rpool/USERDATA/home_abc /home zfs rw 0 0
+rpool/ROOT/ubuntu_abc/var/log /var/log zfs rw 0 0
+bpool/BOOT/ubuntu_abc /boot zfs rw 0 0
+tank/media /tank/media zfs rw 0 0
+";
+        assert_eq!(shown(&real_disks(mounts, &Default::default(), str::to_owned)), vec![("/", true), ("/tank/media", false)]);
+    }
+
+    #[test]
+    fn drives_a_file_manager_mounted_under_run_media_are_listed() {
+        let mounts = "/dev/sda2 / ext4 rw 0 0\nrun /run tmpfs rw 0 0\n/dev/sdb1 /run/media/sam/Backup\\040Drive ext4 rw 0 0\n/dev/sdc1 /run/user/1000/doc fuseblk rw 0 0\n";
+        assert_eq!(shown(&real_disks(mounts, &Default::default(), str::to_owned)), vec![("/", true), ("/run/media/sam/Backup Drive", false)]);
+    }
+
+    #[test]
+    fn an_lvm_volume_gets_its_label_by_its_real_device() {
+        let mounts = "/dev/mapper/vg-root / ext4 rw 0 0\n/dev/mapper/vg-data /srv/data xfs rw 0 0\n";
+        let labels = [("/dev/dm-0", "System"), ("/dev/dm-1", "Data")].into_iter().map(|(d, l)| (d.to_owned(), l.to_owned())).collect();
+        let real = |d: &str| match d {
+            "/dev/mapper/vg-root" => "/dev/dm-0".to_owned(),
+            "/dev/mapper/vg-data" => "/dev/dm-1".to_owned(),
+            other => other.to_owned(),
+        };
+        assert_eq!(real_disks(mounts, &labels, real), vec![disk("/", Some("System"), true), disk("/srv/data", Some("Data"), false)]);
+    }
+
+    #[test]
+    fn a_system_image_over_sysroot_and_a_containers_files_arent_disks_of_their_own() {
+        // Fedora Atomic: "/" is composefs over the real disk at /sysroot,
+        // with /etc and /var bound from it.
+        let mounts = "\
+composefs / overlay ro 0 0
+/dev/nvme0n1p3 /sysroot btrfs ro,subvol=/root 0 0
+/dev/nvme0n1p3 /etc btrfs rw,subvol=/root 0 0
+/dev/nvme0n1p3 /var btrfs rw,subvol=/root 0 0
+/dev/nvme0n1p3 /var/home btrfs rw,subvol=/home 0 0
+/dev/nvme0n1p2 /boot ext4 rw 0 0
+";
+        let got = real_disks(mounts, &Default::default(), str::to_owned);
+        assert_eq!(got, vec![Disk { mount: "/".into(), at: "/sysroot".into(), label: None, system: true }]);
+        // The agent in a container: its files bound in one by one.
+        let mounts = "overlay / overlay rw 0 0\n/dev/sda2 /etc/hosts ext4 rw 0 0\n/dev/sda2 /etc/resolv.conf ext4 rw 0 0\n";
+        assert_eq!(real_disks(mounts, &Default::default(), str::to_owned), vec![]);
+    }
+
+    #[test]
+    fn escaped_names_are_read_back() {
+        assert_eq!(unescape_octal("/mnt/My\\040Disk\\011x\\012y\\134z"), "/mnt/My Disk\tx\ny\\z");
+        assert_eq!(unescape_octal("/mnt/plain\\9"), "/mnt/plain\\9");
+        assert_eq!(unescape_hex("My\\x20Disk\\x2fOld\\x28A\\x29"), "My Disk/Old(A)");
+        assert_eq!(unescape_hex("Odd\\x"), "Odd\\x");
     }
 }

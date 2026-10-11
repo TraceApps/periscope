@@ -4,6 +4,7 @@
      settings (admins) under Server. -->
 <script>
   import AppearanceCard from '../lib/AppearanceCard.svelte';
+  import { balanced } from '../lib/balanced.js';
   import { t } from '../lib/i18n.js';
   import Icon from '../lib/Icon.svelte';
   import LicensesDialog from '../lib/LicensesDialog.svelte';
@@ -26,7 +27,8 @@
   <h1>Settings</h1>
   <p class="muted">How Periscope looks and works in this browser.</p>
 </div>
-<div class="cards">
+<!-- Side by side on a wide window, as the app's Settings (BalancedColumns). -->
+<div class="cards" use:balanced={{ gap: 20 }}>
   <AppearanceCard />
 
   <section class="card" aria-labelledby="about">
@@ -79,7 +81,7 @@
 
 <style>
   .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
-  .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 720px; }
+  .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
   .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--surface); }
   .card h2 { font-size: 17px; }

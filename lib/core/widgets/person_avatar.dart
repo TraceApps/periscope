@@ -49,6 +49,10 @@ class PersonAvatar extends StatelessWidget {
                 headers: server!.pictureHeaders,
                 width: radius * 2,
                 height: radius * 2,
+                // Decoded at the size it shows, whatever size it came in.
+                cacheWidth:
+                    (radius * 2 * MediaQuery.devicePixelRatioOf(context))
+                        .ceil(),
                 fit: BoxFit.cover,
                 gaplessPlayback: true,
                 errorBuilder: (_, _, _) => initial,

@@ -1,5 +1,6 @@
 // A small picture of a desktop for its card, as the browser viewer takes a
-// computer's (viewer.html sendPicture): 320 pixels wide, a JPEG, never a
+// computer's (viewer.html sendPicture) and the app its own (pngFromRgba):
+// within 320 by 200 pixels, a JPEG, never a
 // blank frame (nearly every pixel black isn't a screen), kept by the server
 // for whoever may open it.
 
@@ -8,8 +9,9 @@
 export function smallPicture(source, width, height) {
   if (!width || !height) return null;
   const canvas = document.createElement('canvas');
-  canvas.width = 320;
-  canvas.height = Math.max(1, Math.round(320 * height / width));
+  const { w, h } = pictureSize(width, height);
+  canvas.width = w;
+  canvas.height = h;
   try {
     const g = canvas.getContext('2d');
     g.drawImage(source, 0, 0, canvas.width, canvas.height);
@@ -26,10 +28,18 @@ export function smallPicture(source, width, height) {
   }
 }
 
-/** Sends [bytes] to [url] (PUT), as the page closes too. */
+/** The size a [width] by [height] screen's picture is made at: within 320
+ *  by 200 (a tall or stacked screen held to the height), as the app's. */
+export function pictureSize(width, height) {
+  const w = Math.max(1, Math.min(320, Math.floor(200 * width / height)));
+  return { w, h: Math.max(1, Math.round(w * height / width)) };
+}
+
+/** Sends [bytes] to [url] (PUT), as the page closes too (where it's small
+ *  enough: a browser carries no more than 64 KB past a page's closing). */
 export function sendPicture(url, bytes) {
   if (!bytes) return;
-  fetch(url, { method: 'PUT', body: bytes, credentials: 'same-origin', keepalive: true }).catch(() => {});
+  fetch(url, { method: 'PUT', body: bytes, credentials: 'same-origin', keepalive: bytes.length < 60000 }).catch(() => {});
 }
 
 /** [file] (an image someone picked) as a 256-pixel square JPEG's bytes,
@@ -45,5 +55,6 @@ export async function squarePhoto(file) {
   g.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 256, 256);
   bitmap.close?.();
   const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.88));
+  if (!blob) throw new Error('unreadable');
   return new Uint8Array(await blob.arrayBuffer());
 }

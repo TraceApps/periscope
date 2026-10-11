@@ -2,6 +2,7 @@
      routers your machines wake through. -->
 <script>
   import Avatar from '../lib/Avatar.svelte';
+  import { balanced } from '../lib/balanced.js';
   import { t } from '../lib/i18n.js';
   import { squarePhoto } from '../lib/picture.js';
   import { api } from '../lib/api.js';
@@ -189,7 +190,8 @@
   <p class="muted">You on this server: signed in as {user.username} ({user.role === 'admin' ? 'admin' : 'member'}). How Periscope looks is under Settings.</p>
 </div>
 
-<div class="cards">
+<!-- Side by side on a wide window, as the app's Account (AdaptivePage). -->
+<div class="cards" use:balanced={{ gap: 20 }}>
   <section class="card" aria-labelledby="photo">
     <h2 id="photo">{t('accountPhoto')}</h2>
     <div class="photo">
@@ -336,7 +338,7 @@
 
 <style>
   .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
-  .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; max-width: 720px; }
+  .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
   .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--surface); }
   .card h2 { font-size: 17px; }

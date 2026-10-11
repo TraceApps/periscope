@@ -119,7 +119,7 @@ fn visible_hosts(db: &rusqlite::Connection, user: &User, only: Option<i64>) -> r
     let hosts = db
         .prepare(
             "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp, h.auth, h.options, h.updated, h.client_id, h.last_used, h.host_key, h.temp,
-                (SELECT p.at FROM host_pictures p WHERE p.host_id = h.id)
+                (SELECT p.at FROM host_pictures p WHERE p.host_id = h.id AND p.user_id = ?1)
              FROM saved_hosts h JOIN users u ON u.id = h.user_id
              WHERE (h.temp = 0 OR h.id = ?2) AND (?2 < 0 OR h.id = ?2) AND (h.user_id = ?1 OR h.shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id AND s.user_id = ?1)
                 OR (h.grp != '' AND EXISTS (SELECT 1 FROM saved_folders f WHERE f.user_id = h.user_id AND f.name = h.grp AND (f.shared = 1 OR EXISTS (

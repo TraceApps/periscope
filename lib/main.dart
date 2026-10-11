@@ -199,13 +199,15 @@ Future<void> main(List<String> args) async {
       tunnels: tunnels,
       sessions: sessions,
       // A host this device has no picture of: the server's, from its web
-      // desktop, while its hosts are kept in step with the web console.
+      // desktop, for one shared with this person or, while its hosts are
+      // kept in step with the web console, one of their own.
       previews: PreviewStore()
         ..fromServer = (id) async =>
             server.signedIn &&
-                settings.syncWeb &&
-                !id.startsWith(PeriscopeServer.hostPrefix) &&
-                !id.startsWith('quick:')
+                (id.startsWith(Host.sharedPrefix) ||
+                    (settings.syncWeb &&
+                        !id.startsWith(PeriscopeServer.hostPrefix) &&
+                        !id.startsWith('quick:')))
             ? server.hostPicture(id)
             : null,
       updates: updates,

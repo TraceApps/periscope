@@ -278,6 +278,24 @@ const STEPS: &[&str] = &[
         at INTEGER NOT NULL,
         image BLOB NOT NULL
     );",
+    // 35: a saved host's picture is each person's own (a shared host opens
+    // with each person's own sign-in, so their desktops differ). The ones
+    // kept so far go: some may be one person's desktop on another's card.
+    "DROP TABLE host_pictures;
+    CREATE TABLE host_pictures (
+        host_id INTEGER NOT NULL REFERENCES saved_hosts(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        at INTEGER NOT NULL,
+        image BLOB NOT NULL,
+        PRIMARY KEY (host_id, user_id)
+    );
+    -- A host pointed at another machine (its address, port or kind changed,
+    -- from the web or an app) shows no one the last one's desktop.
+    CREATE TRIGGER host_pictures_moved AFTER UPDATE OF address, port, protocol ON saved_hosts
+    WHEN OLD.address IS NOT NEW.address OR OLD.port IS NOT NEW.port OR OLD.protocol IS NOT NEW.protocol
+    BEGIN
+        DELETE FROM host_pictures WHERE host_id = NEW.id;
+    END;",
 ];
 
 /// How many steps there are: the newest layout this server knows.
@@ -328,6 +346,37 @@ mod tests {
         let conn = open(&dir).unwrap();
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
         assert_eq!(version as usize, STEPS.len());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn each_person_keeps_their_own_picture_of_a_host_until_it_points_elsewhere() {
+        let dir = std::env::temp_dir().join(format!("periscope-db-pictures-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = open(&dir).unwrap();
+        for (id, name) in [(1, "alex"), (2, "blair")] {
+            db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (?1, ?2, ?2, 'x', 'member', 0)", rusqlite::params![id, name]).unwrap();
+        }
+        db.execute("INSERT INTO saved_hosts (id, user_id, label, protocol, address, port, username, grp, created, shared) VALUES (7, 1, 'Studio', 'rdp', '192.0.2.10', 3389, '', '', 0, 1)", []).unwrap();
+        for user in [1, 2] {
+            db.execute("INSERT INTO host_pictures (host_id, user_id, at, image) VALUES (7, ?1, 1, x'00')", [user]).unwrap();
+        }
+        let count = |db: &Connection| db.query_row("SELECT COUNT(*) FROM host_pictures WHERE host_id = 7", [], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!(count(&db), 2);
+        // A new name or group keeps them.
+        db.execute("UPDATE saved_hosts SET label = 'Studio PC', address = '192.0.2.10' WHERE id = 7", []).unwrap();
+        assert_eq!(count(&db), 2);
+        // Another machine: everyone's go.
+        db.execute("UPDATE saved_hosts SET address = '192.0.2.11' WHERE id = 7", []).unwrap();
+        assert_eq!(count(&db), 0);
+        db.execute("INSERT INTO host_pictures (host_id, user_id, at, image) VALUES (7, 2, 1, x'00')", []).unwrap();
+        db.execute("UPDATE saved_hosts SET port = 3390 WHERE id = 7", []).unwrap();
+        assert_eq!(count(&db), 0);
+        // And with the person, or the host.
+        db.execute("INSERT INTO host_pictures (host_id, user_id, at, image) VALUES (7, 2, 1, x'00')", []).unwrap();
+        db.execute("DELETE FROM users WHERE id = 2", []).unwrap();
+        assert_eq!(count(&db), 0);
+        drop(db);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

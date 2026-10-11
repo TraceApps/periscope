@@ -834,6 +834,8 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     _token = null;
     _name = null;
     _role = null;
+    _accountId = null;
+    _accountPicture = null;
     _devices = const <ServerDevice>[];
     _error = null;
     _loaded = false;
@@ -1124,28 +1126,32 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     if (base == null) return;
     await _client
         .put(
-          Uri.parse(
-            '$base/api/hosts/client/${Uri.encodeComponent(client)}/picture',
-          ),
+          _hostPictureUri(base, client),
           headers: <String, String>{..._auth, 'Content-Type': 'image/png'},
           body: png,
         )
         .timeout(const Duration(seconds: 20));
   }
 
-  /// The server's picture of one of this person's own hosts ([client]), from
+  /// Where this person's picture of a host is kept: one shared with them by
+  /// the server's id for it, one of their own by the app's.
+  Uri _hostPictureUri(String base, String client) =>
+      client.startsWith(Host.sharedPrefix)
+      ? Uri.parse(
+          '$base/api/hosts/${Uri.encodeComponent(client.substring(Host.sharedPrefix.length))}/picture',
+        )
+      : Uri.parse(
+          '$base/api/hosts/client/${Uri.encodeComponent(client)}/picture',
+        );
+
+  /// This person's picture of a host ([client]) as the server keeps it, from
   /// its web desktop; null when it has none.
   Future<Uint8List?> hostPicture(String client) async {
     final base = url;
     if (base == null) return null;
     try {
       final r = await _client
-          .get(
-            Uri.parse(
-              '$base/api/hosts/client/${Uri.encodeComponent(client)}/picture',
-            ),
-            headers: _auth,
-          )
+          .get(_hostPictureUri(base, client), headers: _auth)
           .timeout(const Duration(seconds: 20));
       return r.statusCode == 200 ? r.bodyBytes : null;
     } on Object {
