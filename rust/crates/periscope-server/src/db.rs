@@ -261,6 +261,9 @@ const STEPS: &[&str] = &[
         via TEXT NOT NULL,
         PRIMARY KEY (user_id, device_id)
     );",
+    // 32: finding a person's latest connection to each computer (the
+    // computers list's last_used, for "Recent") without reading every event.
+    "CREATE INDEX events_connects ON events(actor_id, kind, device_id, at);",
 ];
 
 /// How many steps there are: the newest layout this server knows.

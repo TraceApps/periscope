@@ -457,6 +457,9 @@ struct Listed {
     manage: bool,
     /// How many people it's shared with.
     shared_with: i64,
+    /// When the person asking last connected to it (Unix seconds), from the
+    /// activity log (90 days of it), for the command bar's Recent.
+    last_used: Option<i64>,
     /// A help session's, gone when it ends.
     temporary: bool,
     /// Its agent against the server's build (see deploy.rs): "current",
@@ -517,6 +520,14 @@ fn listed_in(
     user: &User,
     only: Option<i64>,
 ) -> ApiResult<Vec<Listed>> {
+    // Each computer's latest connection by this person, in one pass.
+    let used: std::collections::HashMap<i64, i64> = db
+        .prepare(
+            "SELECT device_id, MAX(at) FROM events WHERE actor_id = ?1 AND kind = 'connect' AND device_id IS NOT NULL
+             GROUP BY device_id",
+        )?
+        .query_map(params![user.id], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
     let mut stmt = db.prepare(&format!(
         "SELECT d.id, d.name, u.name, d.grp, d.access, d.about, d.last_seen, d.fingerprint, d.owner_id,
             (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id), d.temporary, d.agent, d.tags, d.machine, d.watch,
@@ -547,6 +558,7 @@ fn listed_in(
                 mine: r.get::<_, i64>(8)? == user.id,
                 manage: user.admin() || r.get::<_, i64>(8)? == user.id,
                 shared_with: r.get(9)?,
+                last_used: used.get(&id).copied(),
                 temporary,
                 agent: (!temporary).then(|| crate::deploy::agent_state(build, running)),
                 agent_version: agent["version"].as_str().map(str::to_owned),
@@ -2242,6 +2254,34 @@ pub async fn download(State(app): State<Arc<App>>, Path(file): Path<String>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_person_sees_when_they_last_connected_to_each_computer() {
+        let dir = std::env::temp_dir().join(format!("periscope-last-used-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        for (id, name) in [(1, "alice"), (2, "bob")] {
+            db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (?1, ?2, ?2, 'x', 'admin', 0)", params![id, name]).unwrap();
+        }
+        for (id, name) in [(10, "Desk"), (11, "Laptop")] {
+            db.execute(
+                "INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen)
+                 VALUES (?1, ?2, 1, '', 'unattended', ?2, 's', 0, 0)",
+                params![id, name],
+            )
+            .unwrap();
+        }
+        for (actor, kind, device, at) in [(1, "connect", 10, 100), (1, "connect", 10, 300), (2, "connect", 11, 500), (1, "connect_failed", 11, 900)] {
+            db.execute("INSERT INTO events (at, actor_id, kind, device_id, detail) VALUES (?1, ?2, ?3, ?4, '{}')", params![at, actor, kind, device]).unwrap();
+        }
+        let alice = User { id: 1, name: "alice".into(), username: "alice".into(), role: "admin".into(), two_step: false };
+        let listed = listed_in(&db, &Default::default(), &Default::default(), &Default::default(), &alice, None).ok().unwrap();
+        let used = |name: &str| listed.iter().find(|d| d.name == name).unwrap().last_used;
+        // Her latest connection; a failed one, or someone else's, doesn't count.
+        assert_eq!(used("Desk"), Some(300));
+        assert_eq!(used("Laptop"), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_link_is_usable_unused_and_in_time() {

@@ -240,14 +240,7 @@ pub(crate) fn check_password(password: &str, mine: &[&str], strong: bool) -> Api
         ));
     }
     if strong {
-        // Each word of a name counts on its own ("Jodie Rivera" is
-        // "jodie" and "rivera"), as zxcvbn matches whole words.
-        let words: Vec<String> = mine
-            .iter()
-            .flat_map(|m| m.split(|c: char| !c.is_alphanumeric()))
-            .filter(|w| w.chars().count() >= 3)
-            .map(str::to_lowercase)
-            .collect();
+        let words = own_words(mine);
         let words: Vec<&str> = words.iter().map(String::as_str).collect();
         let entropy = zxcvbn::zxcvbn(password, &words);
         if u8::from(entropy.score()) < STRONG_SCORE {
@@ -263,6 +256,60 @@ pub(crate) fn check_password(password: &str, mine: &[&str], strong: bool) -> Api
         }
     }
     Ok(())
+}
+
+/// Each word of a person's name or username on its own ("Jodie Rivera" is
+/// "jodie" and "rivera"), as zxcvbn matches whole words.
+fn own_words(mine: &[&str]) -> Vec<String> {
+    mine.iter()
+        .flat_map(|m| m.split(|c: char| !c.is_alphanumeric()))
+        .filter(|w| w.chars().count() >= 3)
+        .map(str::to_lowercase)
+        .collect()
+}
+
+#[derive(Deserialize)]
+pub struct StrengthAsk {
+    password: String,
+    /// The name and username beside it, which a password shouldn't echo.
+    #[serde(default)]
+    mine: Vec<String>,
+}
+
+/// How hard a password being typed is to guess, judged as the Strong policy
+/// judges it ([check_password]), for the app's meter (the web console's
+/// estimates in the browser with the same zxcvbn): the score (0 to 4), what
+/// to do about it, and whether this server asks for Strong. Anyone may ask,
+/// as setting up, accepting an invite and resetting come before signing in;
+/// nothing is kept or logged, and the input is capped so it stays cheap.
+pub async fn password_strength(State(app): State<Arc<App>>, Json(a): Json<StrengthAsk>) -> ApiResult<Json<Value>> {
+    let password: String = a.password.chars().take(128).collect();
+    let mine: Vec<String> = a.mine.iter().take(6).map(|m| m.chars().take(80).collect()).collect();
+    let mine: Vec<&str> = mine.iter().map(String::as_str).collect();
+    let required = {
+        let db = app.db.lock().unwrap();
+        // The first account has no policy over it yet (see setup).
+        let users: i64 = db.query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
+        users > 0 && crate::settings::strong_passwords(&db)
+    };
+    Ok(Json(strength(&password, &mine, required)))
+}
+
+fn strength(password: &str, mine: &[&str], required: bool) -> Value {
+    if password.is_empty() {
+        return json!({ "score": 0, "warning": "", "suggestions": [], "required": required, "strong": STRONG_SCORE });
+    }
+    let words = own_words(mine);
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let entropy = zxcvbn::zxcvbn(password, &words);
+    let feedback = entropy.feedback();
+    json!({
+        "score": u8::from(entropy.score()),
+        "warning": feedback.and_then(|f| f.warning()).map(|w| w.to_string()).unwrap_or_default(),
+        "suggestions": feedback.map(|f| f.suggestions().iter().map(|s| s.to_string()).collect::<Vec<_>>()).unwrap_or_default(),
+        "required": required,
+        "strong": STRONG_SCORE,
+    })
 }
 
 /// The first account, an admin; refused once there is one.
@@ -479,5 +526,26 @@ mod tests {
         let mut h = HeaderMap::new();
         h.insert(header::COOKIE, HeaderValue::from_static("theme=dark; periscope_session=abc123; x=1"));
         assert_eq!(cookie_token(&h).as_deref(), Some("abc123"));
+    }
+}
+
+#[cfg(test)]
+mod strength_tests {
+    use super::*;
+
+    #[test]
+    fn the_meter_judges_as_the_policy_does() {
+        let weak = strength("password123", &[], true);
+        assert!(weak["score"].as_u64().unwrap() < u64::from(STRONG_SCORE));
+        assert!(check_password("password123", &[], true).is_err());
+        let good = strength("copper harbor lantern ninety", &[], true);
+        assert!(good["score"].as_u64().unwrap() >= u64::from(STRONG_SCORE));
+        assert!(check_password("copper harbor lantern ninety", &[], true).is_ok());
+        assert_eq!(good["required"], true);
+        // One's own name counts against it, as on the server.
+        let mine = strength("rivera-jodie-2026", &["Jodie Rivera", "jay"], false);
+        let other = strength("rivera-jodie-2026", &[], false);
+        assert!(mine["score"].as_u64().unwrap() <= other["score"].as_u64().unwrap());
+        assert_eq!(strength("", &[], false)["score"], 0);
     }
 }

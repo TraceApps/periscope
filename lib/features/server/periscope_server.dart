@@ -36,6 +36,7 @@ class ServerDevice {
     this.agentVersion,
     this.lastSeen,
     this.access = 'unattended',
+    this.lastUsed,
   });
 
   factory ServerDevice.fromJson(Map<String, Object?> j) => ServerDevice(
@@ -50,6 +51,7 @@ class ServerDevice {
     temporary: j['temporary'] == true,
     canWake: j['can_wake'] == true,
     access: j['access'] as String? ?? 'unattended',
+    lastUsed: (j['last_used'] as num?)?.toInt(),
     lan: <String>[...?(j['lan'] as List?)?.whereType<String>()],
     macs: <String>[...?(j['macs'] as List?)?.whereType<String>()],
     wakeVia: j['wake_via'] as String?,
@@ -108,6 +110,10 @@ class ServerDevice {
   /// How it's reached: unattended (connects right away) or ask (its
   /// person says yes each time).
   final String access;
+
+  /// When this person last connected to it, from any app or browser (Unix
+  /// seconds; the server's activity log, 90 days of it).
+  final int? lastUsed;
 
   /// Its files can be opened from here, as its page offers them: on,
   /// unattended, an agent that serves files, and not a help session's.
@@ -241,6 +247,27 @@ class SignInOptions {
   final List<SsoProvider> providers;
   final bool passwordLogin;
   final bool canReset;
+}
+
+/// How hard a password is to guess, as a server judges it (zxcvbn's 0 to
+/// 4), what would make it better, and whether the server asks for [strong]
+/// or better ([required]).
+class PasswordStrength {
+  const PasswordStrength({
+    required this.score,
+    required this.warning,
+    required this.suggestions,
+    required this.required,
+    required this.strong,
+  });
+  final int score;
+  final String warning;
+  final List<String> suggestions;
+  final bool required;
+  final int strong;
+
+  /// Strong enough for the server to take it.
+  bool get ok => !required || score >= strong;
 }
 
 /// Something the server said no to, in words for a person.
@@ -593,6 +620,45 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     return body is Map && body['message'] is String
         ? body['message'] as String
         : tr.serverResetSent;
+  }
+
+  /// How hard [password] is to guess, as the server at [address] judges it
+  /// for its Strong policy (the meter under a new password): null when it
+  /// can't say (unreachable, or a server from before it could).
+  Future<PasswordStrength?> passwordStrength(
+    String address,
+    String password, {
+    List<String> mine = const <String>[],
+  }) async {
+    final uri = Uri.tryParse('${normalize(address)}/api/password-strength');
+    if (uri == null || uri.host.isEmpty) return null;
+    try {
+      final r = await _client
+          .post(
+            uri,
+            headers: const <String, String>{'Content-Type': 'application/json'},
+            body: jsonEncode(<String, Object>{
+              'password': password,
+              'mine': mine,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (r.statusCode != 200) return null;
+      final body = jsonDecode(r.body);
+      if (body is! Map || body['score'] is! num) return null;
+      return PasswordStrength(
+        score: (body['score'] as num).toInt(),
+        warning: body['warning'] as String? ?? '',
+        suggestions: <String>[
+          for (final s in (body['suggestions'] as List? ?? const <Object?>[]))
+            if (s is String) s,
+        ],
+        required: body['required'] == true,
+        strong: (body['strong'] as num?)?.toInt() ?? 3,
+      );
+    } on Object {
+      return null;
+    }
   }
 
   /// Whether the server at [address] is new and still needs its first

@@ -150,7 +150,9 @@ Undo.
 **Password policy** (Server): **Standard** needs at least 10 characters;
 **Strong** also turns down passwords that are easy to guess (common words,
 patterns, the person's own name). A meter shows how strong a password is as
-it's typed.
+it's typed, in the web console and in the app (setting up, accepting an
+invite, a reset link, Change Password); the app's asks the server, so it
+judges exactly as the policy does.
 
 ### Appearance
 

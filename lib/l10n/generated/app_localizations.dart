@@ -7750,6 +7750,48 @@ abstract class AppLocalizations {
   /// **'New Password'**
   String get accountPasswordNew;
 
+  /// No description provided for @strengthVeryWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Very Weak'**
+  String get strengthVeryWeak;
+
+  /// No description provided for @strengthWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak'**
+  String get strengthWeak;
+
+  /// No description provided for @strengthFair.
+  ///
+  /// In en, this message translates to:
+  /// **'Fair'**
+  String get strengthFair;
+
+  /// No description provided for @strengthStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong'**
+  String get strengthStrong;
+
+  /// No description provided for @strengthVeryStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Very Strong'**
+  String get strengthVeryStrong;
+
+  /// No description provided for @strengthChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get strengthChecking;
+
+  /// No description provided for @strengthRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'This server asks for Strong or better.'**
+  String get strengthRequired;
+
   /// No description provided for @accountPasswordChanged.
   ///
   /// In en, this message translates to:

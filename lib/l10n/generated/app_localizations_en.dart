@@ -4623,6 +4623,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountPasswordNew => 'New Password';
 
   @override
+  String get strengthVeryWeak => 'Very Weak';
+
+  @override
+  String get strengthWeak => 'Weak';
+
+  @override
+  String get strengthFair => 'Fair';
+
+  @override
+  String get strengthStrong => 'Strong';
+
+  @override
+  String get strengthVeryStrong => 'Very Strong';
+
+  @override
+  String get strengthChecking => 'Checking…';
+
+  @override
+  String get strengthRequired => 'This server asks for Strong or better.';
+
+  @override
   String get accountPasswordChanged =>
       'Password changed. Other devices were signed out.';
 

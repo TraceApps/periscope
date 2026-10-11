@@ -43,7 +43,7 @@
       id: `d:${d.id}`, name: d.name, address: '', tags: d.tags ?? [], group: d.group ?? '',
       canConnect: d.online || (d.can_wake && d.manage), canWake: !d.online && d.can_wake && d.manage,
       canFiles: d.online && !!d.about?.files && d.access === 'unattended' && !d.temporary,
-      hasPage: true, canShare: d.manage && !d.temporary, lastUsed: 0,
+      hasPage: true, canShare: d.manage && !d.temporary, lastUsed: d.last_used ?? 0,
       sub: d.about?.name ?? '', icon: 'periscope-mark',
     })),
     ...hosts.map((h) => {

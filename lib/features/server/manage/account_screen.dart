@@ -15,6 +15,7 @@ import '../../../core/widgets/settings_widgets.dart';
 import '../../backup/backup_settings.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
+import '../strength_meter.dart';
 import '../provider_logo.dart';
 import '../sso_flow.dart';
 import '../server_settings.dart';
@@ -379,6 +380,9 @@ class _ChangePassword extends StatefulWidget {
 
 class _ChangePasswordState extends State<_ChangePassword> {
   final TextEditingController _current = TextEditingController();
+
+  /// Strong enough for this server (StrengthMeter), where it asks.
+  bool _strongOk = true;
   final TextEditingController _next = TextEditingController();
   bool _busy = false;
   String? _error;
@@ -398,7 +402,9 @@ class _ChangePasswordState extends State<_ChangePassword> {
   }
 
   Future<void> _go() async {
-    if (_busy || _current.text.isEmpty || _next.text.isEmpty) return;
+    if (_busy || _current.text.isEmpty || _next.text.isEmpty || !_strongOk) {
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -442,6 +448,18 @@ class _ChangePasswordState extends State<_ChangePassword> {
               labelText: l.accountPasswordNew,
               onSubmitted: (_) => unawaited(_go()),
             ),
+            StrengthMeter(
+              password: _next,
+              judge: (pw) => widget.server.passwordStrength(
+                widget.server.url ?? '',
+                pw,
+                mine: <String>[
+                  ?widget.server.settings.serverAccountName,
+                  ?widget.server.settings.serverUsername,
+                ],
+              ),
+              onOk: (ok) => setState(() => _strongOk = ok),
+            ),
             if (_error != null) ...<Widget>[
               const SizedBox(height: Tk.s3),
               Text(
@@ -458,7 +476,8 @@ class _ChangePasswordState extends State<_ChangePassword> {
           child: Text(l.commonCancel),
         ),
         FilledButton(
-          onPressed: _busy || _current.text.isEmpty || _next.text.isEmpty
+          onPressed:
+              _busy || _current.text.isEmpty || _next.text.isEmpty || !_strongOk
               ? null
               : () => unawaited(_go()),
           child: Text(l.manageSave),

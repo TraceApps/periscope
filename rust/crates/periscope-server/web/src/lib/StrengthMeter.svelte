@@ -2,7 +2,11 @@
      make it better. [strong] is whether the server asks for Strong; then a
      weaker one says so, and [ok] tells the form it can't go yet. -->
 <script>
-  import { estimate, LABELS, STRONG } from './password-strength.js';
+  import { estimate, STRONG } from './password-strength.js';
+  import { t } from './i18n.js';
+
+  // The app's words for each score (its meter says the same).
+  const LABELS = [t('strengthVeryWeak'), t('strengthWeak'), t('strengthFair'), t('strengthStrong'), t('strengthVeryStrong')];
 
   let { password, mine = [], strong = false, ok = $bindable(true) } = $props();
   let result = $state(null);
@@ -40,9 +44,9 @@
     <div class="line">
       {#if result}
         <span class="label" style="color: {colors[score]}">{LABELS[score]}</span>
-        {#if strong && score < STRONG}<span class="need">This server asks for Strong or better.</span>{/if}
+        {#if strong && score < STRONG}<span class="need">{t('strengthRequired')}</span>{/if}
       {:else}
-        <span class="label muted">Checking…</span>
+        <span class="label muted">{t('strengthChecking')}</span>
       {/if}
     </div>
     {#if result && (result.warning || result.suggestions.length) && score < 4}

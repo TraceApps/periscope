@@ -171,6 +171,7 @@ async fn main() -> Result<()> {
 
     let api = Router::new()
         .route("/setup", get(auth::setup_needed).post(auth::setup))
+        .route("/password-strength", axum::routing::post(auth::password_strength))
         .route("/login", post(auth::login))
         .route("/logout", post(auth::logout))
         .route("/me", get(auth::me))

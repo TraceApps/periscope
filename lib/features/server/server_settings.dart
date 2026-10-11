@@ -12,6 +12,7 @@ import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import 'help_someone.dart';
 import 'periscope_server.dart';
+import 'strength_meter.dart';
 import 'server_addresses.dart';
 import 'provider_logo.dart';
 import '../backup/backup_settings.dart';
@@ -627,8 +628,12 @@ class _JoinDialogState extends State<_JoinDialog> {
     super.dispose();
   }
 
+  /// Strong enough for this server (StrengthMeter), where it asks.
+  bool _strongOk = true;
+
   bool get _formReady =>
       _password.text.length >= 10 &&
+      _strongOk &&
       (_reset ||
           (_name.text.trim().isNotEmpty && _username.text.trim().isNotEmpty)) &&
       (!_setup || _code.text.trim().isNotEmpty);
@@ -771,6 +776,19 @@ class _JoinDialogState extends State<_JoinDialog> {
                   _password,
                   _reset ? l.serverNewPassword : l.serverPasswordLabel,
                   secret: true,
+                ),
+                StrengthMeter(
+                  password: _password,
+                  judge: (pw) => widget.server.passwordStrength(
+                    widget.address ?? _found!.base,
+                    pw,
+                    mine: <String>[
+                      _name.text,
+                      _username.text,
+                      if (_reset) _found!.person,
+                    ],
+                  ),
+                  onOk: (ok) => setState(() => _strongOk = ok),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: Tk.s2),

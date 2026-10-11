@@ -252,7 +252,11 @@ class _HostsScreenState extends State<HostsScreen> {
       canShare: h.fromServer
           ? manage && !(d?.temporary ?? true)
           : canShareHost(context, h),
-      lastUsed: (h.lastConnected?.millisecondsSinceEpoch ?? 0) ~/ 1000,
+      // Here, or (a server's computer) from anywhere, the web console too.
+      lastUsed: math.max(
+        (h.lastConnected?.millisecondsSinceEpoch ?? 0) ~/ 1000,
+        d?.lastUsed ?? 0,
+      ),
     );
   }
 
