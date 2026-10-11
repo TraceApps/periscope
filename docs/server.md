@@ -129,7 +129,8 @@ icons.
 
 ### Server Overview
 
-**Server** opens on **Overview** (admins): the server's version, how many
+**Server** opens on **Overview** in the web console (admins; in the app,
+it's the first of Server's sections and says how many things need you): the server's version, how many
 people and how many computers are online, and a line for each thing worth
 checking, what needs you first, each opening where it's fixed:
 
@@ -865,7 +866,7 @@ phone, **You** lists the ones its four tabs leave out:
   off someone's two-step, remove), **Deploy** (agent builds, which computers
   are behind, update them, deploy keys), **Activity** (the same entries and
   wording as the web page, by day, searchable and filtered) and **Server**,
-  in the web console's sections: General, Sign-In, Notifications, Features,
+  in the web console's sections: Overview, General, Sign-In, Notifications, Features,
   Connection, Server Backups and Diagnostics (with the
   [Server Log](#server-log) and where the server keeps its files).
 

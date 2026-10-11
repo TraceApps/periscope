@@ -163,6 +163,7 @@ abstract final class PsIcons {
   static const IconData hash = IconData(0xe2a2, fontFamily: 'PhosphorRegular');
   static const IconData headset = IconData(0xe584, fontFamily: 'PhosphorRegular');
   static const IconData heartFill = IconData(0xe2a8, fontFamily: 'PhosphorFill');
+  static const IconData heartbeat = IconData(0xe2ac, fontFamily: 'PhosphorRegular');
   static const IconData highDefinition = IconData(0xea8e, fontFamily: 'PhosphorRegular');
   static const IconData hourglass = IconData(0xe2b2, fontFamily: 'PhosphorRegular');
   static const IconData house = IconData(0xe2c2, fontFamily: 'PhosphorRegular');

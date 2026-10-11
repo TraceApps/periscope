@@ -15,15 +15,21 @@ import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
 import '../provider_logo.dart';
 import 'backups_screen.dart';
+import 'deploy_screen.dart';
 import 'manage_common.dart';
+import 'overview.dart';
+import 'people_screen.dart';
 import 'server_log_screen.dart';
 
 class _Admin {
-  const _Admin(this.settings, this.email, this.sso, this.alerts);
+  const _Admin(this.settings, this.email, this.sso, this.alerts, this.health);
   final Map<String, Object?> settings;
   final Map<String, Object?> email;
   final Map<String, Object?> sso;
   final Map<String, Object?> alerts;
+
+  /// How it's doing (Overview); null from a server too old to say.
+  final Map<String, Object?>? health;
 }
 
 /// The server's own settings: its name, the password policy, email for
@@ -48,7 +54,31 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     await _get('/email'),
     await _get('/oidc/providers'),
     await _get('/alerts'),
+    await _health(),
   );
+
+  Future<Map<String, Object?>?> _health() async {
+    try {
+      return await _get('/health');
+    } on ServerException catch (e) {
+      if (e.missing) return null;
+      rethrow;
+    }
+  }
+
+  /// Where an Overview line is fixed: a section here, or another place.
+  void _fix(String to) {
+    Widget? page = switch (to) {
+      '/deploy' => const DeployScreen(),
+      '/people' => const PeopleScreen(),
+      'backups' => const BackupsScreen(),
+      _ => null,
+    };
+    if (page == null) return _open(to);
+    unawaited(
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)),
+    );
+  }
 
   Future<void> _put(Map<String, Object> change, {String? done}) async {
     if (await attempt(
@@ -263,6 +293,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
   }
 
   static String _title(AppLocalizations l, String section) => switch (section) {
+    'overview' => l.serverSectionOverview,
     'general' => l.serverSectionGeneral,
     'sign-in' => l.serverSectionSignIn,
     'notifications' => l.serverSectionNotifications,
@@ -283,24 +314,46 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     final loginLocked = a.sso['password_login_locked'] == true;
     if (section == null) {
       // Its sections, as the web console's tabs, each a page further in.
-      Widget link(String key, IconData icon, String title, String summary) =>
-          SettingsLink(
-            icon: icon,
-            title: title,
-            subtitle: summary,
-            onTap: () => key == 'backups'
-                ? unawaited(
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const BackupsScreen(),
-                      ),
-                    ),
-                  )
-                : _open(key),
-          );
+      Widget link(
+        String key,
+        IconData icon,
+        String title,
+        String summary, {
+        Widget? badge,
+      }) => SettingsLink(
+        icon: icon,
+        title: title,
+        subtitle: summary,
+        badge: badge,
+        onTap: () => key == 'backups'
+            ? unawaited(
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const BackupsScreen(),
+                  ),
+                ),
+              )
+            : _open(key),
+      );
+      final health = a.health;
+      final needs = health == null ? 0 : healthNeeds(health, l);
       return <Widget>[
         SettingsGroup(
           children: <Widget>[
+            if (health != null)
+              link(
+                'overview',
+                PsIcons.heartbeat,
+                l.serverSectionOverview,
+                needs > 0 ? l.healthNeedsYou(needs) : l.healthAllSet,
+                badge: needs > 0
+                    ? Icon(
+                        PsIcons.warning,
+                        size: 18,
+                        color: PsColors.of(context).accent,
+                      )
+                    : null,
+              ),
             link(
               'general',
               PsIcons.hardDrives,
@@ -348,6 +401,10 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
       ];
     }
     return switch (section) {
+      'overview' => <Widget>[
+        if (a.health case final health?)
+          ServerOverview(health: health, onOpen: _fix),
+      ],
       'general' => <Widget>[
         SettingsGroup(
           children: <Widget>[
@@ -359,26 +416,28 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
             ),
           ],
         ),
-        SettingsGroup(
-          title: l.adminAbout,
-          children: <Widget>[
-            SettingsRow(
-              icon: PsIcons.hash,
-              title: l.adminAboutVersion,
-              subtitle: '${s['version']}',
-            ),
-            SettingsRow(
-              icon: PsIcons.users,
-              title: l.adminAboutPeople,
-              subtitle: '${s['people']}',
-            ),
-            SettingsRow(
-              icon: PsIcons.monitor,
-              title: l.adminAboutComputers,
-              subtitle: '${s['devices']}',
-            ),
-          ],
-        ),
+        // From a server too old for the Overview, what it said here before.
+        if (a.health == null)
+          SettingsGroup(
+            title: l.adminAbout,
+            children: <Widget>[
+              SettingsRow(
+                icon: PsIcons.hash,
+                title: l.adminAboutVersion,
+                subtitle: '${s['version']}',
+              ),
+              SettingsRow(
+                icon: PsIcons.users,
+                title: l.adminAboutPeople,
+                subtitle: '${s['people']}',
+              ),
+              SettingsRow(
+                icon: PsIcons.monitor,
+                title: l.adminAboutComputers,
+                subtitle: '${s['devices']}',
+              ),
+            ],
+          ),
       ],
       'sign-in' => <Widget>[
         SettingsGroup(

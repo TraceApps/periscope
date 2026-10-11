@@ -7646,8 +7646,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverSectionGeneral => 'General';
 
   @override
-  String get serverSectionGeneralBody =>
-      'Its name, version, people and computers';
+  String get serverSectionGeneralBody => 'Its name';
 
   @override
   String get serverSectionSignIn => 'Sign-In';

@@ -825,6 +825,10 @@
    "glyph": "info"
   },
   {
+   "meaning": "Server overview (how it's doing)",
+   "glyph": "heartbeat"
+  },
+  {
    "meaning": "Appearance",
    "glyph": "palette"
   },

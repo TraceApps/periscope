@@ -472,6 +472,30 @@ class _Fake {
           'people': 2,
           'devices': 2,
         });
+      case ('GET', '/api/health'):
+        return ok({
+          'version': '0.1.0',
+          'people': 2,
+          'computers': 2,
+          'online': 1,
+          'in_use': 0,
+          'address': {'url': null, 'state': 'info'},
+          'relay': {'on': true, 'last': null, 'state': 'ok'},
+          'email': {'on': true, 'state': 'ok'},
+          'alerts': {'on': false, 'watched': 1, 'state': 'attention'},
+          'backups': {
+            'schedule': 'daily',
+            'last': null,
+            'overdue': false,
+            'error': null,
+            'state': 'ok',
+          },
+          'agents': {'computers': 2, 'behind': 1, 'state': 'attention'},
+          'two_step': {'passwords': true, 'without': <String>[], 'state': 'ok'},
+          'passwords': {'strong': false, 'state': 'info'},
+          'builds': {'missing': <String>[], 'state': 'ok'},
+          'disk': {'free': 42949672960, 'total': 214748364800, 'state': 'ok'},
+        });
       case ('GET', '/api/email'):
         return ok({
           'host': 'smtp.example.com',
@@ -1199,6 +1223,48 @@ void main() {
       '/api/settings',
       '{"web_terminal":true}',
     ));
+  });
+
+  testWidgets('Server Overview says what needs you first and opens where '
+      "it's fixed", (tester) async {
+    await open(tester, const ServerAdminScreen());
+    expect(find.text('Overview'), findsOneWidget);
+    expect(find.text('2 things need you'), findsOneWidget);
+    await tester.tap(find.text('Overview'));
+    await settle(tester);
+    expect(find.text('Version 0.1.0'), findsOneWidget);
+    expect(find.text('1 of 2 computers online'), findsOneWidget);
+    expect(find.text("1 computer's agent is behind."), findsOneWidget);
+    expect(find.text('Daily. None made yet.'), findsOneWidget);
+    expect(find.text('40.0 GB free of 200 GB.'), findsOneWidget);
+    // What needs you, first.
+    final agents = tester.getTopLeft(find.text('Agents')).dy;
+    final alerts = tester.getTopLeft(find.text('Offline Alerts')).dy;
+    final email = tester.getTopLeft(find.text('Email')).dy;
+    expect(agents < alerts && alerts < email, isTrue);
+    // A line opens its section here, or its place.
+    await tester.tap(find.text('Offline Alerts'));
+    await settle(tester);
+    expect(find.text('…ab12cd'), findsOneWidget);
+    await tester.pageBack();
+    await settle(tester);
+    await tester.tap(find.text('Agents'));
+    await settle(tester);
+    expect(find.byType(DeployScreen), findsOneWidget);
+  });
+
+  testWidgets('an older server without the Overview keeps About in General', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      const ServerAdminScreen(),
+      missing: const <String>{'/api/health'},
+    );
+    expect(find.text('Overview'), findsNothing);
+    await tester.tap(find.text('General'));
+    await settle(tester);
+    expect(find.text('0.1.0'), findsOneWidget);
   });
 
   testWidgets('one thing gone (a computer removed) says so, not that the '

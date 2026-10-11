@@ -12594,7 +12594,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverSectionGeneralBody.
   ///
   /// In en, this message translates to:
-  /// **'Its name, version, people and computers'**
+  /// **'Its name'**
   String get serverSectionGeneralBody;
 
   /// No description provided for @serverSectionSignIn.

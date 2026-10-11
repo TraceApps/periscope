@@ -377,6 +377,37 @@ class _Fake {
           'locked': false,
           'enabled': true,
         });
+      case ('GET', '/api/health'):
+        return ok({
+          'version': '1.0.0',
+          'people': 3,
+          'computers': 4,
+          'online': 3,
+          'in_use': 1,
+          'address': {'url': 'https://periscope.example.com', 'state': 'ok'},
+          'relay': {'on': true, 'last': null, 'state': 'ok'},
+          'email': {'on': false, 'state': 'info'},
+          'alerts': {'on': false, 'watched': 2, 'state': 'attention'},
+          'backups': {
+            'schedule': 'off',
+            'last': null,
+            'overdue': false,
+            'error': null,
+            'state': 'attention',
+          },
+          'agents': {'computers': 4, 'behind': 0, 'state': 'ok'},
+          'two_step': {
+            'passwords': true,
+            'without': ['Jay'],
+            'state': 'attention',
+          },
+          'passwords': {'strong': true, 'state': 'ok'},
+          'builds': {
+            'missing': ['aarch64'],
+            'state': 'info',
+          },
+          'disk': {'free': 42949672960, 'total': 214748364800, 'state': 'ok'},
+        });
       case ('GET', '/api/alerts'):
         return ok({
           'webhook_set': true,
@@ -507,6 +538,19 @@ void main() {
     testWidgets(
       'hub ${b.name}',
       (t) => shoot(t, 'hub', const ServerAdminScreen(), brightness: b),
+    );
+    testWidgets(
+      'overview ${b.name}',
+      (t) => shoot(
+        t,
+        'overview',
+        const ServerAdminScreen(),
+        brightness: b,
+        then: (t) async {
+          await t.tap(find.text('Overview'));
+          await t.pumpAndSettle();
+        },
+      ),
     );
     testWidgets(
       'people ${b.name}',
