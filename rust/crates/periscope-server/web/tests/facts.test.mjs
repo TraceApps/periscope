@@ -13,6 +13,7 @@ const GB = 2 ** 30;
 // A Windows desktop with a service agent, as the server sends it.
 const desktop = {
   online: true,
+  manage: true,
   address: '203.0.113.98',
   last_seen: at(new Date(2026, 9, 11, 6, 34)),
   about: {
@@ -122,6 +123,9 @@ test('an offline computer can be checked from its network, at its wired address'
   ] } };
   const rt = aboutSections(offline, noon)[3].facts.find((f) => f.label === 'Response Time');
   assert.deepEqual([rt.value, rt.probe], ['Not connected', '192.0.2.106']);
+  // Someone it's only shared with sees it isn't connected, without Check.
+  const shared = aboutSections({ ...offline, manage: false }, noon)[3].facts.find((f) => f.label === 'Response Time');
+  assert.deepEqual([shared.value, shared.probe], ['Not connected', undefined]);
   const noAddress = { ...offline, machine: { ...offline.machine, addresses: [] } };
   assert.ok(!aboutSections(noAddress, noon)[3].facts.some((f) => f.label === 'Response Time'));
 });

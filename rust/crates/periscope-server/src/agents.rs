@@ -362,6 +362,15 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
                 }
             }
             _ = ping.tick() => {
+                // An answer already waiting (after a stall) is read before the
+                // last ping is counted lost.
+                use futures_util::FutureExt;
+                if let Some(Some(Ok(message))) = stream.next().now_or_never() {
+                    heard = tokio::time::Instant::now();
+                    if !arrived(message, &mut out) {
+                        break;
+                    }
+                }
                 if out.take().is_some() {
                     timed(&app, id, connection, None);
                 }

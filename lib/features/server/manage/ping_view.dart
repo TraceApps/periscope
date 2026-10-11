@@ -269,7 +269,7 @@ class _PingDialogState extends State<_PingDialog> {
 
 /// Check From the Network, for a computer that's offline here: something on
 /// its network pings [address] (its Wake Through, a computer there, or a
-/// Wake Router, as a wake would go). A router whose sign-in the server
+/// Wake Router, in a wake's order, your own computers only). A router whose sign-in the server
 /// doesn't have is used from this device, signed in as it's saved here, as
 /// a wake through it is. The web console's check is the same.
 Future<void> showProbe(

@@ -368,14 +368,15 @@ List<AboutSection> aboutSections(
       ),
     );
   }
-  // Offline here: something on its network can check whether it's there.
+  // Offline here: something on its network can check whether it's there,
+  // for whoever may wake it (the others just see it isn't connected).
   if (!online) {
     if (wakeAddress(m) case final address?) {
       network.add(
         AboutFact(
           l.deviceResponseTime,
           l.deviceResponseOffline,
-          probe: address,
+          probe: d['manage'] == true ? address : null,
         ),
       );
     }

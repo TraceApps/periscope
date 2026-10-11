@@ -241,8 +241,8 @@ class _PsSelectState<T> extends State<PsSelect<T>> {
                           decoration:
                               (widget.decoration ?? const InputDecoration())
                                   .copyWith(
+                                    // Faded below, once, as the web's.
                                     suffixIcon: caret,
-                                    enabled: enabled,
                                   ),
                           child: text,
                         ),

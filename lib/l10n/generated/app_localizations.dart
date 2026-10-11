@@ -9349,7 +9349,7 @@ abstract class AppLocalizations {
   /// No description provided for @probeBody.
   ///
   /// In en, this message translates to:
-  /// **'Something on its network pings its address ({address}): its Wake Through, a computer there, or a Wake Router, as a wake would go.'**
+  /// **'Something on its network pings its address ({address}): its Wake Through, one of your computers there, or your Wake Router.'**
   String probeBody(String address);
 
   /// No description provided for @probeRunning.

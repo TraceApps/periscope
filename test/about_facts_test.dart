@@ -16,6 +16,7 @@ void main() {
   // A Windows desktop with a service agent, as the server sends it.
   final desktop = <String, Object?>{
     'online': true,
+    'manage': true,
     'address': '203.0.113.98',
     'last_seen': at(DateTime(2026, 10, 11, 6, 34)),
     'about': {
@@ -290,6 +291,16 @@ void main() {
       expect(
         <Object?>[rt.value, rt.probe],
         <Object?>['Not connected', '192.0.2.106'],
+      );
+      // Someone it's only shared with sees it isn't connected, without Check.
+      final shared = aboutSections(
+        <String, Object?>{...offline, 'manage': false},
+        l,
+        now: noon,
+      )[3].facts.firstWhere((f) => f.label == 'Response Time');
+      expect(
+        <Object?>[shared.value, shared.probe],
+        <Object?>['Not connected', null],
       );
       final noAddress = <String, Object?>{
         ...offline,

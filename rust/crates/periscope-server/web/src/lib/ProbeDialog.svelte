@@ -1,6 +1,6 @@
 <!-- Check From the Network, for a computer that's offline here: something on
      its network pings its address (its Wake Through, a computer there, or a
-     Wake Router, as a wake would go), to tell asleep or off from on with its
+     Wake Router, in a wake's order, your own computers only), to tell asleep or off from on with its
      agent not connected. A router's sign-in is asked for as a wake asks it
      (typed, kept in this tab only). The app's check is the same. -->
 <script>

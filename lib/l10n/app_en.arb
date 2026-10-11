@@ -2461,7 +2461,7 @@
   "probeAction": "Check From the Network",
   "probeTitle": "Check {name} From Its Network",
   "@probeTitle": {"placeholders": {"name": {"type": "String"}}},
-  "probeBody": "Something on its network pings its address ({address}): its Wake Through, a computer there, or a Wake Router, as a wake would go.",
+  "probeBody": "Something on its network pings its address ({address}): its Wake Through, one of your computers there, or your Wake Router.",
   "@probeBody": {"placeholders": {"address": {"type": "String"}}},
   "probeRunning": "Checking",
   "probeAnswered": "{via} reached it at {address}.",

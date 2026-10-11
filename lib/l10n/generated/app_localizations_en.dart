@@ -5665,7 +5665,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String probeBody(String address) {
-    return 'Something on its network pings its address ($address): its Wake Through, a computer there, or a Wake Router, as a wake would go.';
+    return 'Something on its network pings its address ($address): its Wake Through, one of your computers there, or your Wake Router.';
   }
 
   @override

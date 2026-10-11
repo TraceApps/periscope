@@ -456,9 +456,9 @@ Network, in the app and the web console): an online computer shows how long it t
 answer the server, with a line of the last hour (a lost ping marked in red), and **Ping**
 sends ten through its connection and gives each one's time, the lowest, average and
 highest, and how many were lost. An offline or asleep one has **Check From the
-Network** instead: something on its network pings its address, going the way a wake
-would, for whoever may wake it (its Wake Through, then one of your own computers there
-whose agent is up to date, never someone else's, then your Wake Router for its network). An answer means it's on but its agent isn't
+Network** instead, for whoever may wake it: something on its network pings its address
+(its Wake Through, then one of your own computers there whose agent is up to date,
+never someone else's, then your Wake Router for its network). An answer means it's on but its agent isn't
 connected; none means it's asleep, off, or not at that address. A router's sign-in is
 asked for as a wake asks it, and never saved on the server (the server would have to
 keep the key to read it back, so anyone with the server or a backup of it would have

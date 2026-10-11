@@ -187,9 +187,10 @@ export function aboutSections(d, now = new Date()) {
     const latest = [...latency].reverse().find(([, ms]) => ms != null);
     network.push(fact(t('deviceResponseTime'), msText(latest ? latest[1] : null), { chart: latency, ping: true }));
   }
-  // Offline here: something on its network can check whether it's there.
+  // Offline here: something on its network can check whether it's there,
+  // for whoever may wake it (the others just see it isn't connected).
   const address = wakeAddress(m);
-  if (!d.online && address) network.push(fact(t('deviceResponseTime'), t('deviceResponseOffline'), { probe: address }));
+  if (!d.online && address) network.push(fact(t('deviceResponseTime'), t('deviceResponseOffline'), d.manage ? { probe: address } : {}));
   if (d.address) network.push(fact(isPublic(d.address) ? t('devicePublicAddress') : t('deviceConnectsFrom'), d.address, { mono: true }));
   network.push(fact(t('deviceLastSeen'), d.online ? t('computerNow') : d.last_seen ? momentText(d.last_seen, now) : t('manageNever')));
 

@@ -313,7 +313,7 @@ export const STRINGS = {
   "probeAgain": "Check Again",
   "probeAnswered": "{via} reached it at {address}.",
   "probeAnsweredHint": "It's on, but its agent isn't connected to the server. Restart the agent, or check the computer's network.",
-  "probeBody": "Something on its network pings its address ({address}): its Wake Through, a computer there, or a Wake Router, as a wake would go.",
+  "probeBody": "Something on its network pings its address ({address}): its Wake Through, one of your computers there, or your Wake Router.",
   "probeCheck": "Check",
   "probeRunning": "Checking",
   "probeSignInFirst": "Sign in to check it.",

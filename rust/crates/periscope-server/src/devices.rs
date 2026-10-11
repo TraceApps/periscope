@@ -668,10 +668,11 @@ impl Drop for Busy {
 
 /// Check From the Network, for a computer that's offline here: something on
 /// its network pings its address, to tell asleep or off from on with its
-/// agent not connected. For whoever may wake it, and the way a wake goes, in
-/// the same order: their Wake Through for it, the same machine saved as a
-/// host with one, one of their own computers on its network whose agent can
-/// (never someone else's, as a wake), or their Wake Router for its network
+/// agent not connected. For whoever may wake it, in a wake's order: their
+/// Wake Through for it, the same machine saved as a host with one, one of
+/// their own computers on its network whose agent can (only theirs, unlike
+/// a wake's broadcast: a check runs a command on the computer, and its
+/// answer is about someone's network), or their Wake Router for its network
 /// (whose sign-in is typed each time, `ask` in the answer, as for a wake).
 pub async fn probe(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>, login: Option<Json<crate::gateway::WakeLogin>>) -> ApiResult<Json<Value>> {
     let (name, machine): (String, String) = {
