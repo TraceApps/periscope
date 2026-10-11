@@ -13,6 +13,11 @@ class PreviewStore extends ChangeNotifier {
   final Directory? directoryOverride;
 
   final Map<String, Uint8List?> _cache = <String, Uint8List?>{};
+
+  /// A host's picture as the Periscope Server keeps it (from its web
+  /// desktop), for a host this device has none of yet; null when this
+  /// device isn't keeping its hosts in step with a server.
+  Future<Uint8List?> Function(String hostId)? fromServer;
   final Map<String, String?> _text = <String, String?>{};
   Directory? _dir;
 
@@ -40,9 +45,17 @@ class PreviewStore extends ChangeNotifier {
   Future<void> _load(String hostId) async {
     try {
       final f = _file(await _directory(), hostId);
-      if (!f.existsSync()) return;
-      _cache[hostId] = await f.readAsBytes();
-      notifyListeners();
+      if (f.existsSync()) {
+        _cache[hostId] = await f.readAsBytes();
+        notifyListeners();
+        return;
+      }
+      // None here: the server's, from the web desktop, if it has one.
+      final remote = await fromServer?.call(hostId);
+      if (remote != null && _cache[hostId] == null) {
+        _cache[hostId] = remote;
+        notifyListeners();
+      }
     } catch (_) {}
   }
 

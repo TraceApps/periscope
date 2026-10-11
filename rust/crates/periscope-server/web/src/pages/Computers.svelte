@@ -174,7 +174,10 @@
       key: `h:${h.id}`, kind: h.protocol, name: h.label, favorite: h.options?.favorite === true, status: hostStatus(h),
       waking: !!watching[h.id], viewer: null, address: `${h.username ? `${h.username}@` : ''}${h.address}${port}`,
       system: h.options?.os?.name ?? '', os: h.options?.os ? { id: h.options.os.id, kernel: h.options.os.kernel } : null,
-      picture: null, owner, tags: h.options?.tags ?? [], lastSeen: null, host: h, recent: h.last_used ?? -1,
+      // A desktop's last picture, from its web desktop or the app's session (a
+      // terminal has none).
+      picture: h.picture && h.protocol !== 'ssh' ? `/api/hosts/${h.id}/picture?t=${h.picture}` : null,
+      owner, tags: h.options?.tags ?? [], lastSeen: null, host: h, recent: h.last_used ?? -1,
     };
   }
 

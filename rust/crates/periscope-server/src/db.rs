@@ -264,6 +264,13 @@ const STEPS: &[&str] = &[
     // 32: finding a person's latest connection to each computer (the
     // computers list's last_used, for "Recent") without reading every event.
     "CREATE INDEX events_connects ON events(actor_id, kind, device_id, at);",
+    // 33: a saved host's last picture (pictures.rs), as a computer's: from
+    // its web desktop or the app's session, gone with the host.
+    "CREATE TABLE host_pictures (
+        host_id INTEGER PRIMARY KEY REFERENCES saved_hosts(id) ON DELETE CASCADE,
+        at INTEGER NOT NULL,
+        image BLOB NOT NULL
+    );",
 ];
 
 /// How many steps there are: the newest layout this server knows.

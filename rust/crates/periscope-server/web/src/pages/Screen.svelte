@@ -23,6 +23,7 @@
   import { keyPacer } from '../lib/key-pacer.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
   import { filesHostFor } from '../lib/power.js';
+  import { sendPicture, smallPicture } from '../lib/picture.js';
   import { toast } from '../lib/toast.svelte.js';
 
   let { id, onBack } = $props();
@@ -55,6 +56,26 @@
   let clipboardText = $state('');
   let canvas = $state(null);
   let holder = $state(null);
+
+  // A small picture of the desktop for its card, as a computer's (the app's
+  // sessions send theirs too): soon after it shows, every minute while it's
+  // in view, and as this closes.
+  function keepPicture(closing) {
+    if (!canvas || !canvas.width || (!closing && document.hidden)) return;
+    sendPicture(`/api/hosts/${id}/picture`, smallPicture(canvas, canvas.width, canvas.height));
+  }
+  $effect(() => {
+    const first = setTimeout(() => keepPicture(false), 8000);
+    const every = setInterval(() => keepPicture(false), 60000);
+    const closing = () => keepPicture(true);
+    addEventListener('pagehide', closing);
+    return () => {
+      clearTimeout(first);
+      clearInterval(every);
+      removeEventListener('pagehide', closing);
+      keepPicture(true);
+    };
+  });
   // Sound (RDP): played as it arrives, a little behind so it doesn't stutter.
   let audio = null;
   let playAt = 0;

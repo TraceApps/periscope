@@ -11,6 +11,7 @@
 
 ### Changed
 
+- **Saved desktops get a picture on both sides,** as computers do: an RDP or VNC host's card shows its desktop as last seen, from its web desktop or the app's session (for a host the app keeps in step with the web console), kept by the server for whoever may open it and under the same Computer Pictures switch.
 - **Settings is one click away again,** in the app and the web console: a gear beside you at the foot of the sidebar (still in your menu too, and Ctrl+, opens it on both). An app update waiting shows as a dot on it.
 - **The sidebar's highlight slides** from one place to the next, in the app and the web console, as the selector pills do (not with Reduce Motion).
 - **No Group** names the hosts in no group, where it said "Other" (which read as if they came from another device).

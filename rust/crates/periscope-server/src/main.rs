@@ -237,6 +237,8 @@ async fn main() -> Result<()> {
         .route("/share-links/{token}", axum::routing::delete(share::revoke))
         .route("/share/{token}/connect", post(share::connect))
         .route("/devices/{id}/picture", get(pictures::get).put(pictures::put))
+        .route("/hosts/{id}/picture", get(pictures::host_get).put(pictures::host_put))
+        .route("/hosts/client/{client}/picture", get(pictures::client_get).put(pictures::client_put))
         .route("/devices/{id}/disconnect", post(devices::disconnect))
         .route("/devices/{id}/controller-support", post(devices::controller_support))
         .route("/devices/{id}/display-support", post(devices::display_support))

@@ -41,6 +41,7 @@ pub fn set_enabled(db: &Connection, on: bool) -> rusqlite::Result<()> {
             [],
         )?;
         db.execute("DELETE FROM device_pictures", [])?;
+        db.execute("DELETE FROM host_pictures", [])?;
     }
     Ok(())
 }
@@ -93,6 +94,78 @@ pub async fn get(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -
         jpeg,
     )
         .into_response())
+}
+
+/// Saved host [id], if [user] may open it (their own, or shared with them).
+fn open_host(app: &App, user: &User, id: i64) -> ApiResult<()> {
+    let db = app.db.lock().unwrap();
+    if crate::gateway::may_open_host(&db, user, id)? {
+        Ok(())
+    } else {
+        Err(ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."))
+    }
+}
+
+/// [user]'s own saved host with the app's id [client] (a host the app keeps
+/// in step with the server): its id here.
+fn own_host_by_client(app: &App, user: &User, client: &str) -> ApiResult<i64> {
+    app.db
+        .lock()
+        .unwrap()
+        .query_row("SELECT id FROM saved_hosts WHERE user_id = ?1 AND client_id = ?2", params![user.id, client], |r| r.get(0))
+        .optional()?
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That host isn't on this server."))
+}
+
+fn keep_host_picture(app: &App, id: i64, body: &Bytes) -> ApiResult<Json<Value>> {
+    if !is_picture(body) {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "That isn't a picture this server keeps."));
+    }
+    let db = app.db.lock().unwrap();
+    if !enabled(&db) {
+        return Ok(Json(json!({ "kept": false })));
+    }
+    db.execute(
+        "INSERT INTO host_pictures (host_id, at, image) VALUES (?1, ?2, ?3)
+         ON CONFLICT (host_id) DO UPDATE SET at = excluded.at, image = excluded.image",
+        params![id, now(), body.to_vec()],
+    )?;
+    Ok(Json(json!({ "kept": true })))
+}
+
+fn host_picture(app: &App, id: i64) -> ApiResult<Response> {
+    let image: Option<Vec<u8>> =
+        app.db.lock().unwrap().query_row("SELECT image FROM host_pictures WHERE host_id = ?1", params![id], |r| r.get(0)).optional()?;
+    let Some(image) = image else {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "No picture yet."));
+    };
+    let kind = if image.starts_with(&PNG) { "image/png" } else { "image/jpeg" };
+    Ok(([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "private, max-age=60")], image).into_response())
+}
+
+/// A saved host's desktop as it was last seen, from its web desktop.
+pub async fn host_put(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>, body: Bytes) -> ApiResult<Json<Value>> {
+    open_host(&app, &user, id)?;
+    keep_host_picture(&app, id, &body)
+}
+
+/// A saved host's latest picture, for whoever may open it.
+pub async fn host_get(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Response> {
+    open_host(&app, &user, id)?;
+    host_picture(&app, id)
+}
+
+/// The same from the app, for one of its own hosts kept in step with the
+/// server, by the app's id for it: the app's sessions and the web desktop
+/// share one picture of it.
+pub async fn client_put(State(app): State<Arc<App>>, user: User, Path(client): Path<String>, body: Bytes) -> ApiResult<Json<Value>> {
+    let id = own_host_by_client(&app, &user, &client)?;
+    keep_host_picture(&app, id, &body)
+}
+
+pub async fn client_get(State(app): State<Arc<App>>, user: User, Path(client): Path<String>) -> ApiResult<Response> {
+    let id = own_host_by_client(&app, &user, &client)?;
+    host_picture(&app, id)
 }
 
 #[cfg(test)]

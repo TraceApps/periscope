@@ -198,7 +198,16 @@ Future<void> main(List<String> args) async {
       keys: keys,
       tunnels: tunnels,
       sessions: sessions,
-      previews: PreviewStore(),
+      // A host this device has no picture of: the server's, from its web
+      // desktop, while its hosts are kept in step with the web console.
+      previews: PreviewStore()
+        ..fromServer = (id) async =>
+            server.signedIn &&
+                settings.syncWeb &&
+                !id.startsWith(PeriscopeServer.hostPrefix) &&
+                !id.startsWith('quick:')
+            ? server.hostPicture(id)
+            : null,
       updates: updates,
       lock: lock,
       snippets: snippets,

@@ -106,13 +106,20 @@ pub(crate) fn same_origin(headers: &HeaderMap) -> ApiResult<()> {
     Ok(())
 }
 
+/// Whether [user] may open saved host [id] (their own, or shared with them,
+/// alone or in a folder), as [visible_hosts] decides it.
+pub(crate) fn may_open_host(db: &rusqlite::Connection, user: &User, id: i64) -> rusqlite::Result<bool> {
+    Ok(!visible_hosts(db, user, Some(id))?.is_empty())
+}
+
 /// The hosts this person may open: their own, and those shared with them.
 /// The hosts [user] may open, as the pages see them; with [only], just that
 /// one (a host opened once, which the list leaves out, is found this way).
 fn visible_hosts(db: &rusqlite::Connection, user: &User, only: Option<i64>) -> rusqlite::Result<Vec<Value>> {
     let hosts = db
         .prepare(
-            "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp, h.auth, h.options, h.updated, h.client_id, h.last_used, h.host_key, h.temp
+            "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp, h.auth, h.options, h.updated, h.client_id, h.last_used, h.host_key, h.temp,
+                (SELECT p.at FROM host_pictures p WHERE p.host_id = h.id)
              FROM saved_hosts h JOIN users u ON u.id = h.user_id
              WHERE (h.temp = 0 OR h.id = ?2) AND (?2 < 0 OR h.id = ?2) AND (h.user_id = ?1 OR h.shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id AND s.user_id = ?1)
                 OR (h.grp != '' AND EXISTS (SELECT 1 FROM saved_folders f WHERE f.user_id = h.user_id AND f.name = h.grp AND (f.shared = 1 OR EXISTS (
@@ -131,6 +138,8 @@ fn visible_hosts(db: &rusqlite::Connection, user: &User, only: Option<i64>) -> r
                 "modified": r.get::<_, i64>(13)?,
                 "client": r.get::<_, Option<String>>(14)?,
                 "last_used": r.get::<_, Option<i64>>(15)?,
+                // When its latest picture was made (pictures.rs), if it has one.
+                "picture": r.get::<_, Option<i64>>(18)?,
             })))
         })?
         .collect::<Result<Vec<_>, _>>()?;

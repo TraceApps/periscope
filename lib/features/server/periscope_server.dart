@@ -1065,6 +1065,44 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
         .timeout(const Duration(seconds: 20));
   }
 
+  /// Gives the server a small picture (PNG) of one of this person's own
+  /// hosts kept in step with it ([client], the app's id for it), so the web
+  /// console's card shows it too. One the server doesn't have, or a server
+  /// that doesn't keep pictures, isn't an error.
+  Future<void> uploadHostPicture(String client, Uint8List png) async {
+    final base = url;
+    if (base == null) return;
+    await _client
+        .put(
+          Uri.parse(
+            '$base/api/hosts/client/${Uri.encodeComponent(client)}/picture',
+          ),
+          headers: <String, String>{..._auth, 'Content-Type': 'image/png'},
+          body: png,
+        )
+        .timeout(const Duration(seconds: 20));
+  }
+
+  /// The server's picture of one of this person's own hosts ([client]), from
+  /// its web desktop; null when it has none.
+  Future<Uint8List?> hostPicture(String client) async {
+    final base = url;
+    if (base == null) return null;
+    try {
+      final r = await _client
+          .get(
+            Uri.parse(
+              '$base/api/hosts/client/${Uri.encodeComponent(client)}/picture',
+            ),
+            headers: _auth,
+          )
+          .timeout(const Duration(seconds: 20));
+      return r.statusCode == 200 ? r.bodyBytes : null;
+    } on Object {
+      return null;
+    }
+  }
+
   /// Forgets everything the server keeps of this person's connections.
   Future<void> syncDelete() => api('DELETE', '/me/sync');
 
