@@ -383,5 +383,9 @@
   "computerSectionStreaming",
   "deviceUptimeDays",
   "deviceUptimeHours",
-  "deviceUptimeMinutes"
+  "deviceUptimeMinutes",
+  "agentCurrent",
+  "agentBehind",
+  "agentUnknown",
+  "agentNoBuild"
 ]

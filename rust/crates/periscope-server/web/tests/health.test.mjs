@@ -48,7 +48,7 @@ test('what needs you comes first, in words', () => {
   assert.deepEqual(lines.slice(0, 3).map((l) => l.key), ['agents', 'two_step', 'alerts']);
   const l = byKey(lines);
   assert.equal(l.two_step.detail, 'Sam Rivera and Alex Chen sign in without it.');
-  assert.equal(l.agents.detail, "1 computer's agent is behind.");
+  assert.equal(l.agents.detail, "1 computer has an out-of-date agent.");
   assert.equal(l.alerts.detail, '2 computers are watched, but alerts go nowhere.');
 });
 

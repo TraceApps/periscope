@@ -657,7 +657,7 @@
     {:else if admin && d.online}
       <button class="badge" type="button" title="Update Periscope Agent{d.agent_version ? ` (now ${d.agent_version})` : ''}" onclick={() => update(d)}><Icon name="arrow-circle-up" size={14} />Update Agent</button>
     {:else}
-      <span class="badge" title={d.online ? 'An admin can update it' : "It can be updated when it's online"}>Update available</span>
+      <span class="badge" title={d.online ? 'An admin can update it' : "It can be updated when it's online"}>{t('agentBehind')}</span>
     {/if}
   {/if}
 {/snippet}

@@ -97,7 +97,7 @@ void main() {
       x['two_step']!.detail,
       'Sam Rivera and Alex Chen sign in without it.',
     );
-    expect(x['agents']!.detail, "1 computer's agent is behind.");
+    expect(x['agents']!.detail, "1 computer has an out-of-date agent.");
     expect(
       x['alerts']!.detail,
       '2 computers are watched, but alerts go nowhere.',

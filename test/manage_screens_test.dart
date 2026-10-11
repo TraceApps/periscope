@@ -740,7 +740,7 @@ void main() {
     await settle(tester);
     expect(find.text('Under the desk'), findsOneWidget);
     expect(find.text('Ryzen 9, 16 cores'), findsOneWidget);
-    expect(find.text('Update available'), findsOneWidget);
+    expect(find.text('Out of Date'), findsOneWidget);
     expect(find.text('Update Agent'), findsOneWidget);
     expect(find.text('Runs As'), findsOneWidget);
     expect(find.textContaining('This Person: limited'), findsOneWidget);
@@ -1249,7 +1249,7 @@ void main() {
     await settle(tester);
     expect(find.text('Version 0.1.0'), findsOneWidget);
     expect(find.text('1 of 2 computers online'), findsOneWidget);
-    expect(find.text("1 computer's agent is behind."), findsOneWidget);
+    expect(find.text("1 computer has an out-of-date agent."), findsOneWidget);
     expect(find.text('Daily. None made yet.'), findsOneWidget);
     expect(find.text('40.0 GB free of 200 GB.'), findsOneWidget);
     // What needs you, first.

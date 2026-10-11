@@ -296,10 +296,10 @@
     return `${min} min`;
   };
   const agentLabel = {
-    current: 'Up to date',
-    behind: 'Update available',
-    unknown: 'Not known yet',
-    'no-build': 'No build on this server',
+    current: t('agentCurrent'),
+    behind: t('agentBehind'),
+    unknown: t('agentUnknown'),
+    'no-build': t('agentNoBuild'),
   };
   const when = (t) =>
     new Date(t * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });

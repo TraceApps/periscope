@@ -9307,25 +9307,25 @@ abstract class AppLocalizations {
   /// No description provided for @agentCurrent.
   ///
   /// In en, this message translates to:
-  /// **'Up to date'**
+  /// **'Up to Date'**
   String get agentCurrent;
 
   /// No description provided for @agentBehind.
   ///
   /// In en, this message translates to:
-  /// **'Update available'**
+  /// **'Out of Date'**
   String get agentBehind;
 
   /// No description provided for @agentUnknown.
   ///
   /// In en, this message translates to:
-  /// **'Not known yet'**
+  /// **'Not Known Yet'**
   String get agentUnknown;
 
   /// No description provided for @agentNoBuild.
   ///
   /// In en, this message translates to:
-  /// **'No build on this server'**
+  /// **'No Build on This Server'**
   String get agentNoBuild;
 
   /// No description provided for @deviceUpdateAgent.
@@ -13500,7 +13500,7 @@ abstract class AppLocalizations {
   /// No description provided for @healthAgentsBehind.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 computer\'s agent is behind.} other{{count} computers\' agents are behind.}}'**
+  /// **'{count, plural, =1{1 computer has an out-of-date agent.} other{{count} computers have an out-of-date agent.}}'**
   String healthAgentsBehind(int count);
 
   /// No description provided for @healthAgentsNone.

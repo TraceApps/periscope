@@ -5640,16 +5640,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'This Person: limited, only while someone is signed in, with no sign-in screen, lock screen or admin prompts.';
 
   @override
-  String get agentCurrent => 'Up to date';
+  String get agentCurrent => 'Up to Date';
 
   @override
-  String get agentBehind => 'Update available';
+  String get agentBehind => 'Out of Date';
 
   @override
-  String get agentUnknown => 'Not known yet';
+  String get agentUnknown => 'Not Known Yet';
 
   @override
-  String get agentNoBuild => 'No build on this server';
+  String get agentNoBuild => 'No Build on This Server';
 
   @override
   String get deviceUpdateAgent => 'Update Agent';
@@ -8245,8 +8245,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count computers\' agents are behind.',
-      one: '1 computer\'s agent is behind.',
+      other: '$count computers have an out-of-date agent.',
+      one: '1 computer has an out-of-date agent.',
     );
     return '$_temp0';
   }

@@ -1,6 +1,7 @@
 <!-- Deploying (admins): deploy keys that add many computers from one
      command, and every computer's agent kept on this server's build. -->
 <script>
+  import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
   import { until } from '../lib/time.js';
   import InstallCommand from '../lib/InstallCommand.svelte';
@@ -111,12 +112,12 @@
   }
 
   const stateLabel = {
-    current: 'Up to date',
-    behind: 'Update available',
+    current: t('agentCurrent'),
+    behind: t('agentBehind'),
     // It hasn't said which build it runs: not connected since joining, or
     // an agent from before builds were reported.
-    unknown: 'Not known yet',
-    'no-build': 'No build on this server',
+    unknown: t('agentUnknown'),
+    'no-build': t('agentNoBuild'),
   };
 
   /** After the state, what's worth knowing: when an update happens. */

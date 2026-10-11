@@ -138,7 +138,7 @@ checking, what needs you first, each opening where it's fixed:
   schedule, a backup that was due and wasn't made, or one that failed
   needs you.
 - **Agents:** whether every computer's agent is up to date (Deploy updates
-  the ones behind), or can't be checked (no download for its system on the
+  the out-of-date ones), or can't be checked (no download for its system on the
   server, or an agent that hasn't said which build it runs).
 - **Two-Step for Admins:** any admin who signs in with a password and has
   no second step needs you.
@@ -396,7 +396,7 @@ search box takes more than words:
 | `os:windows` | running that system |
 | `owner:jay` | that person's |
 | `status:offline` | `online`, `asleep`, `offline` (off and nothing can wake it), `in-use`, `shared`, `mine` or `help` |
-| `agent:old` | an agent behind the server's build (`current`, or part of a version) |
+| `agent:old` | an out-of-date agent (also `agent:outdated`; `current`, or part of a version) |
 
 Put `-` before a term to turn it around (`-tag:office`). Terms combine, so
 `tag:office os:windows status:offline` is the offline Windows computers in
@@ -865,7 +865,7 @@ phone, **You** lists the ones its four tabs leave out:
 - **Admins also:** **People** (invite, with an email if the server can send
   one, and each person's page: make admin or member, reset a password, turn
   off someone's two-step, remove), **Deploy** (agent builds, which computers
-  are behind, update them, deploy keys), **Activity** (the same entries and
+  are out of date, update them, deploy keys), **Activity** (the same entries and
   wording as the web page, by day, searchable and filtered) and **Server**,
   in the web console's sections: Overview, General, Sign-In, Notifications, Features,
   Connection, Server Backups and Diagnostics (with the
