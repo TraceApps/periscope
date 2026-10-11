@@ -306,6 +306,16 @@
   #ended .actions button[hidden] { display: none; }
   #ended .actions svg { width: 18px; height: 18px; }
   #ended .lens { position: relative; width: min(280px, 100%); aspect-ratio: 16 / 10; }
+  /* The card's lens, grown into this one across the page load, when the
+     console opened the viewer in place (its lens.svelte.js). */
+  @view-transition { navigation: auto; }
+  #stateLens { view-transition-name: lens; }
+  ::view-transition-group(lens) { animation-duration: 0.42s; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+  ::view-transition-old(lens), ::view-transition-new(lens) { animation-duration: 0.42s; height: 100%; object-fit: cover; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.2s; }
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  }
   #ended .lens img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: var(--r-lg); display: block; }
   #ended .sweep { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   #ended .sweep rect { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke;

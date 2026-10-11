@@ -10,6 +10,8 @@
   import OsBadge from './OsBadge.svelte';
   import StatusDot from './StatusDot.svelte';
   import MenuButton from './MenuButton.svelte';
+  import { untrack } from 'svelte';
+  import { lensFrom } from './lens.svelte.js';
 
   // item: { key, kind, name, favorite, status, waking, viewer, address,
   //   system, os, picture, owner, tags, lastSeen, page }
@@ -18,7 +20,8 @@
   // onConnect: the card's action; onWake: asleep, Wake beside it.
   // onTag(t)/tagOn(t): a tag pill narrows the list to it.
   // slot: keep a checkbox's room though this one has none, so rows line up.
-  let { item, view = 'grid', menu = [], picked = false, selecting = false, slot = false, onPick = null, onConnect, onWake = null, onTag, tagOn, onPage = null, extra = null } = $props();
+  // fresh: it joined while the list was open (it lights up once).
+  let { item, view = 'grid', menu = [], picked = false, selecting = false, slot = false, onPick = null, onConnect, onWake = null, onTag, tagOn, onPage = null, extra = null, fresh = false } = $props();
 
   const KINDS = { agent: 'Agent', ssh: 'SSH', sftp: 'SFTP', rdp: 'RDP', vnc: 'VNC' };
   const KIND_ICONS = { agent: 'cast-connected', ssh: 'terminal', sftp: 'folder-copy', rdp: 'desktop', vnc: 'screen-share' };
@@ -37,6 +40,22 @@
   const action = $derived(toPage ? 'Open Its Page' : asleep && onWake ? 'Wake and Connect' : t('commonConnect'));
   const can = $derived(!item.waking);
   const meta = $derived(item.address || item.system);
+
+  // One sonar ping when it comes on from asleep (woken) or joins: the
+  // signature's light, once, never on every poll.
+  let ping = $state(false);
+  $effect(() => { if (fresh) ping = true; });
+  let was = untrack(() => (item.waking ? 'waking' : item.status));
+  $effect(() => {
+    const now = item.waking ? 'waking' : item.status;
+    if (now === 'online' && (was === 'asleep' || was === 'waking')) ping = true;
+    was = now;
+  });
+  $effect(() => {
+    if (!ping) return;
+    const done = setTimeout(() => (ping = false), 1400);
+    return () => clearTimeout(done);
+  });
 </script>
 
 {#snippet mark(size)}
@@ -78,7 +97,7 @@
 
 {#if view === 'grid'}
   <article class="card" class:picked class:selecting aria-label={item.name}>
-    <button type="button" class="lens" class:asleep class:off class:blank={!item.picture || off} aria-label="{action} {item.name}" disabled={!can} onclick={onConnect}>
+    <button type="button" class="lens" class:ping class:asleep class:off class:blank={!item.picture || off} aria-label="{action} {item.name}" disabled={!can} onclick={(e) => { lensFrom(e.currentTarget); onConnect(); }}>
       {#if item.picture && !off}
         <img src={item.picture} alt="" loading="lazy" decoding="async">
       {:else}
@@ -103,7 +122,7 @@
 {:else if view === 'list'}
   <div class="row" class:picked role="listitem">
     {@render pick()}
-    <button type="button" class="thumb" class:asleep class:off class:blank={!item.picture || off} aria-label="{action} {item.name}" disabled={!can} onclick={onConnect}>
+    <button type="button" class="thumb" class:ping class:asleep class:off class:blank={!item.picture || off} aria-label="{action} {item.name}" disabled={!can} onclick={(e) => { lensFrom(e.currentTarget); onConnect(); }}>
       {#if item.picture && !off}<img src={item.picture} alt="" loading="lazy" decoding="async">{:else}{@render mark(28)}{/if}
     </button>
     <div class="text">
@@ -164,7 +183,13 @@
   .hint span { padding: 6px 12px; border-radius: var(--r-md); background: var(--accent-fill); color: var(--on-accent); font-weight: 700; font-size: 13px; }
   .lens.asleep .hint span { background: var(--asleep); color: var(--canvas); }
   .lens:not(:disabled):hover .hint, .lens:focus-visible .hint { opacity: 1; }
-  @media (prefers-reduced-motion: reduce) { .hint { transition: none; } }
+  /* Woken or just joined: one ring of light, in the status's green. */
+  .lens.ping, .thumb.ping { animation: ping 1.2s ease-out 1; }
+  @keyframes ping {
+    from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--online) 55%, transparent); border-color: var(--online); }
+    to { box-shadow: 0 0 0 18px transparent; }
+  }
+  @media (prefers-reduced-motion: reduce) { .hint { transition: none; } .lens.ping, .thumb.ping { animation: none; } }
   /* Ticked from a corner: there on hover or focus, and while choosing. */
   .card .pick { position: absolute; top: 8px; left: 8px; opacity: 0; }
   .card:hover .pick, .card:focus-within .pick, .card.selecting .pick, .card.picked .pick { opacity: 1; }

@@ -21,6 +21,7 @@
   let { kind, name, endpoint = '', status = '', detail = '', technical = '', picture = null, os = null,
     onCancel = null, onRetry = null, onWake = null, onBack = null, backLabel = t('commonClose'),
     onEdit = null, editLabel = '', inline = false } = $props();
+
   // inline: in its own place on a page (a terminal tab) rather than over
   // the whole window.
 

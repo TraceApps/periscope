@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/core/widgets/launch_reveal.dart';
 import 'package:periscope/features/hosts/data/host_store.dart';
 import 'package:periscope/features/hosts/data/reachability_probe.dart';
 import 'package:periscope/features/hosts/model/host.dart';
@@ -39,7 +40,11 @@ void main() {
     macAddress: mac,
   );
 
-  Future<void> pump(WidgetTester tester, Widget child) async {
+  Future<void> pump(
+    WidgetTester tester,
+    Widget child, {
+    bool reduceMotion = false,
+  }) async {
     final settings = SettingsStore(directoryOverride: dir);
     await tester.runAsync(settings.load);
     final vault = Vault();
@@ -62,6 +67,11 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: buildTheme(Brightness.dark),
+          builder: (context, app) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(disableAnimations: reduceMotion),
+            child: app!,
+          ),
           home: Scaffold(
             body: Center(
               child: SizedBox(
@@ -147,5 +157,54 @@ void main() {
     );
     expect(find.byType(Image), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  /// The lens's ring of light, if it's lit.
+  List<BoxShadow> ring(WidgetTester tester) {
+    final lens = tester.widget<AnimatedContainer>(
+      find
+          .descendant(
+            of: find.byType(AspectRatio),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first,
+    );
+    return (lens.decoration! as BoxDecoration).boxShadow ?? const <BoxShadow>[];
+  }
+
+  testWidgets('woken: the lens pings once, then rests', (tester) async {
+    await pump(tester, card(host(), Reachability.sleeping));
+    expect(ring(tester), isEmpty);
+    await pump(tester, card(host(), Reachability.reachable));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(ring(tester), isNotEmpty);
+    await tester.pump(const Duration(seconds: 2));
+    expect(ring(tester), isEmpty);
+    // Still on: no more pings at the next check.
+    await pump(tester, card(host(), Reachability.reachable));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(ring(tester), isEmpty);
+  });
+
+  testWidgets('reduced motion: no ping', (tester) async {
+    await pump(tester, card(host(), Reachability.sleeping), reduceMotion: true);
+    await pump(
+      tester,
+      card(host(), Reachability.reachable),
+      reduceMotion: true,
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(ring(tester), isEmpty);
+  });
+
+  testWidgets('a session grows out of the lens, not the whole card', (
+    tester,
+  ) async {
+    await pump(tester, card(host(), Reachability.reachable));
+    // The name too: the card connects, and the lens is still the origin.
+    await tester.tap(find.text('Office Workstation'));
+    final origin = LaunchOrigin.take()!;
+    expect(origin.width, closeTo(320, 0.5));
+    expect(origin.height, closeTo(200, 0.5));
   });
 }

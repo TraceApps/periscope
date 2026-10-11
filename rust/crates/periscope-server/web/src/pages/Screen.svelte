@@ -12,6 +12,7 @@
   import DisplayOptions from '../lib/DisplayOptions.svelte';
   import WakeFlow from '../lib/WakeFlow.svelte';
   import SessionState from '../lib/SessionState.svelte';
+  import { claimArrival, arrival } from '../lib/lens.svelte.js';
   import Reconnecting from '../lib/Reconnecting.svelte';
   import HostKeyAsk from '../lib/HostKeyAsk.svelte';
   import { DesktopView } from '../lib/desktop-view.js';
@@ -1123,6 +1124,9 @@
     for (const [code, sym] of [[0x1d, 0xffe3], [0x38, 0xffe9], [0xe053, 0xffff]]) send({ t: 'k', sym, code, down: true });
     for (const [code, sym] of [[0xe053, 0xffff], [0x38, 0xffe9], [0x1d, 0xffe3]]) send({ t: 'k', sym, code, down: false });
   }
+  // Opened from its card: the form, or the screen, is where the lens grows to.
+  const arriving = claimArrival();
+  const lensHere = $derived(arriving && arrival.live);
 </script>
 
 {#if stage === 'form'}
@@ -1134,7 +1138,8 @@
 {/if}
 
 {#if stage === 'form' && host}
-  <form class="card" onsubmit={(e) => { e.preventDefault(); connect(null); }}>
+  <form class="card" onsubmit={(e) => { e.preventDefault(); connect(null); }}
+    data-lens={lensHere ? '' : undefined} style:view-transition-name={lensHere ? 'lens' : null}>
     {#if ask}
       <HostKeyAsk certificate ask={{ ...ask, changed: ask.changed ?? host.trusted }} endpoint={`${host.address}:${host.port}`}
         onTrust={(fp) => connect(fp)} onDistrust={() => (ask = null)} />
@@ -1172,6 +1177,7 @@
 {/if}
 
 <div class="viewer" class:on={stage === 'screen' || stage === 'connecting'} bind:this={viewerEl} role="presentation"
+  data-lens={lensHere && stage !== 'form' ? '' : undefined} style:view-transition-name={lensHere && stage !== 'form' ? 'lens' : null}
   style:top={kbTop ? `${kbTop}px` : null} style:bottom={kbOverlay ? `${kbOverlay}px` : null}>
   <!-- Takes the phone's keyboard: in the viewer, but not seen or touched. -->
   <input type="file" multiple hidden bind:this={sendInput} onchange={(e) => { sendFiles(e.currentTarget.files); e.currentTarget.value = ''; }}>

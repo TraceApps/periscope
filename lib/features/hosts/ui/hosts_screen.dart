@@ -101,6 +101,25 @@ class _HostsScreenState extends State<HostsScreen> {
   /// Everything listed, as last built: what the command bar finds.
   List<Host> _everything = const <Host>[];
 
+  /// The server's computers already seen (null until its list is in), and
+  /// those that joined since, lit once on their cards.
+  Set<String>? _seenComputers;
+  final Set<String> _joined = <String>{};
+
+  void _noteJoined(PeriscopeServer? server, List<Host> computers) {
+    if (server == null || !server.loaded) return;
+    final ids = <String>{for (final h in computers) h.id};
+    final seen = _seenComputers;
+    _seenComputers = ids;
+    if (seen == null) return;
+    final fresh = ids.difference(seen);
+    if (fresh.isEmpty) return;
+    _joined.addAll(fresh);
+    Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _joined.removeAll(fresh));
+    });
+  }
+
   /// The command bar's computers for [query] (see matchCommand): what can
   /// be done to each, as its card and menu can; recently used ones with
   /// nothing typed; and an address to connect to as typed.
@@ -1391,6 +1410,7 @@ class _HostsScreenState extends State<HostsScreen> {
             // The Periscope Server's computers, on or off as it says.
             final server = scope.server;
             final serverAll = server?.hosts ?? const <Host>[];
+            _noteJoined(server, serverAll);
             _devices = <String, ServerDevice>{
               for (final d in server?.devices ?? const <ServerDevice>[])
                 '${PeriscopeServer.hostPrefix}${d.id}': d,
@@ -1531,6 +1551,7 @@ class _HostsScreenState extends State<HostsScreen> {
                     compact: !grid,
                     dense: dense,
                     waking: _waking.contains(host.id),
+                    fresh: _joined.contains(host.id),
                     activeTunnels: scope.tunnels.activeCount(host),
                     via: host.jumpHostId == null ? null : byId[host.jumpHostId],
                     connected: scope.sessions.sessions.any(

@@ -30,6 +30,7 @@
   import ShortcutsDialog from '../lib/ShortcutsDialog.svelte';
   import CommandBar from '../lib/CommandBar.svelte';
   import { commandIntent } from '../lib/command-intent.svelte.js';
+  import { withLens } from '../lib/lens.svelte.js';
   import { notForShortcuts } from '../lib/shortcuts.js';
   import { server } from '../lib/server.svelte.js';
   import { syncPrefs } from '../lib/appearance.svelte.js';
@@ -134,10 +135,16 @@
   function go(e, to, from) {
     e?.preventDefault();
     menuOpen = false;
-    scrollTo(0, 0);
-    if (from) filesFrom = from;
-    history.pushState(from ? { from } : null, '', to);
-    path = to;
+    const change = () => {
+      scrollTo(0, 0);
+      if (from) filesFrom = from;
+      history.pushState(from ? { from } : null, '', to);
+      path = to;
+    };
+    // A saved host's desktop or terminal, from its card: the lens grows
+    // into it.
+    if (/^\/hosts\/\d+\/(screen|terminal)$/.test(to)) withLens(change);
+    else change();
   }
 
   $effect(() => {

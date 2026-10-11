@@ -1,5 +1,6 @@
 // The web console as an installed app (public/manifest.webmanifest and
 // public/sw.js): its service worker, and where sessions open.
+import { lensAcrossPages } from './lens.svelte.js';
 
 /** Starts the service worker, where the browser allows one (a secure page). */
 export function register() {
@@ -27,6 +28,8 @@ export function sessionTarget() {
 
 /** Opens a session at [url] (see sessionTarget). */
 export function openSession(url) {
-  if (sessionTarget() === '_self') location.assign(url);
-  else window.open(url, '_blank', 'noopener');
+  if (sessionTarget() === '_self') {
+    lensAcrossPages();
+    location.assign(url);
+  } else window.open(url, '_blank', 'noopener');
 }

@@ -138,6 +138,21 @@
   const system = (d) => systemName(d.about) || 'Unknown system';
   const people = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
 
+  // Computers that join while the list is open light up once.
+  let knownDevices = null;
+  let joined = $state({});
+  $effect(() => {
+    if (!devices) return;
+    const ids = devices.map((d) => d.id);
+    untrack(() => {
+      const fresh = knownDevices ? ids.filter((id) => !knownDevices.has(id)) : [];
+      knownDevices = new Set(ids);
+      if (!fresh.length) return;
+      joined = { ...joined, ...Object.fromEntries(fresh.map((id) => [id, true])) };
+      setTimeout(() => { joined = Object.fromEntries(Object.entries(joined).filter(([id]) => !fresh.includes(Number(id)))); }, 2000);
+    });
+  });
+
   // ---- One shape for every card ----
   function deviceItem(d) {
     const owner = d.temporary ? `Help session for ${d.owner}`
@@ -750,7 +765,7 @@
               onConnect={() => connect(it)}
               onWake={d ? (d.can_wake && d.manage ? () => wakeDevice(d) : null) : it.host.mine && it.host.options?.mac ? () => wakeHost(it.host) : null}
               onPage={d ? () => onOpen(d.id) : null}
-              onTag={flipTag} {tagOn} extra={agentBadge} />
+              onTag={flipTag} {tagOn} extra={agentBadge} fresh={!!(d && joined[d.id])} />
           {/each}
         </div>
       {/if}

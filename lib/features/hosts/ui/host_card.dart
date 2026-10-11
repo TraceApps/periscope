@@ -212,8 +212,12 @@ class HostCard extends StatefulWidget {
     this.belongsTo,
     this.selecting = false,
     this.selected = false,
+    this.fresh = false,
     super.key,
   });
+
+  /// It joined while the list was open: it lights up once.
+  final bool fresh;
 
   /// Picking machines to act on together: a tap (or long-press) picks this
   /// one ([onConnect] is the pick), and [selected] marks it picked.
@@ -270,7 +274,57 @@ class HostCard extends StatefulWidget {
   State<HostCard> createState() => _HostCardState();
 }
 
-class _HostCardState extends State<HostCard> {
+class _HostCardState extends State<HostCard>
+    with SingleTickerProviderStateMixin {
+  /// The lens (or a row's thumbnail): where a session grows out of.
+  final GlobalKey _lens = GlobalKey();
+
+  /// One sonar ping when it comes on from asleep (woken) or joins: the
+  /// signature's light, once, never on every check.
+  late final AnimationController _ping = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
+
+  void _pingOnce() {
+    if (!mounted || MediaQuery.disableAnimationsOf(context)) return;
+    _ping.forward(from: 0);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.fresh) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _pingOnce());
+    }
+  }
+
+  @override
+  void didUpdateWidget(HostCard old) {
+    super.didUpdateWidget(old);
+    final wasAsleep = old.waking || old.status == Reachability.sleeping;
+    final on = !widget.waking && widget.status == Reachability.reachable;
+    if ((wasAsleep && on) || (widget.fresh && !old.fresh)) _pingOnce();
+  }
+
+  @override
+  void dispose() {
+    _ping.dispose();
+    super.dispose();
+  }
+
+  /// The ping's ring, as a shadow around the lens: out and gone.
+  List<BoxShadow> _ring(PsColors c) {
+    if (!_ping.isAnimating) return const <BoxShadow>[];
+    final t = Curves.easeOut.transform(_ping.value);
+    return <BoxShadow>[
+      BoxShadow(
+        color: c.reachable.withValues(alpha: 0.55 * (1 - t)),
+        spreadRadius: 18 * t,
+      ),
+    ];
+  }
+
   /// Asleep and wakeable: by its MAC here, or (a server's computer, asleep
   /// only when it can be) by the server, for someone who manages it.
   bool get _wakes =>
@@ -284,7 +338,7 @@ class _HostCardState extends State<HostCard> {
   /// Connecting from this card opens the session out of it; see
   /// [LaunchReveal].
   void _connect() {
-    if (!widget.selecting) LaunchOrigin.from(context);
+    if (!widget.selecting) LaunchOrigin.from(_lens.currentContext ?? context);
     widget.onConnect();
   }
 
@@ -292,7 +346,7 @@ class _HostCardState extends State<HostCard> {
   void _act(HostAction a) {
     if (a
         case HostAction.connect || HostAction.goToSession || HostAction.files) {
-      LaunchOrigin.from(context);
+      LaunchOrigin.from(_lens.currentContext ?? context);
     }
     widget.onAction(a);
   }
@@ -518,18 +572,24 @@ class _HostCardState extends State<HostCard> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         AspectRatio(
+          key: _lens,
           aspectRatio: 16 / 10,
-          child: AnimatedContainer(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : Tk.quick,
-            curve: Tk.ease,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(Tk.radius),
-              border: Border.all(
-                color: lensBorder,
-                width: widget.selected ? 2 : 1,
+          child: AnimatedBuilder(
+            animation: _ping,
+            builder: (context, child) => AnimatedContainer(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : Tk.quick,
+              curve: Tk.ease,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(Tk.radius),
+                border: Border.all(
+                  color: _ping.isAnimating ? c.reachable : lensBorder,
+                  width: widget.selected ? 2 : 1,
+                ),
+                boxShadow: _ring(c),
               ),
+              child: child,
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(Tk.radius - 1),
@@ -792,12 +852,23 @@ class _HostCardState extends State<HostCard> {
         children: <Widget>[
           // The lens, small: the same lighting as the grid's, and its
           // system's mark with previews off (never an icon tile).
-          Container(
-            width: 92,
-            height: 58,
-            foregroundDecoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(Tk.radiusSm),
-              border: Border.all(color: c.border),
+          AnimatedBuilder(
+            key: _lens,
+            animation: _ping,
+            builder: (context, child) => Container(
+              width: 92,
+              height: 58,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(Tk.radiusSm),
+                boxShadow: _ring(c),
+              ),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(Tk.radiusSm),
+                border: Border.all(
+                  color: _ping.isAnimating ? c.reachable : c.border,
+                ),
+              ),
+              child: child,
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(Tk.radiusSm),

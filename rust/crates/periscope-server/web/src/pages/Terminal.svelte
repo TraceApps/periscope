@@ -4,6 +4,7 @@
      opens without asking again. -->
 <script>
   import { untrack } from 'svelte';
+  import { claimArrival, arrival } from '../lib/lens.svelte.js';
   import { api } from '../lib/api.js';
   import Icon from '../lib/Icon.svelte';
   import TerminalSession from './TerminalSession.svelte';
@@ -57,6 +58,8 @@
   const labelOf = (hostId) => hosts.find((h) => h.id === hostId)?.label ?? 'Terminal';
   const dot = (stage) => (stage === 'terminal' ? 'on' : stage === 'connecting' ? 'wait' : stage === 'ended' || stage === 'failed' ? 'off' : '');
   const here = $derived(tabs.find((t) => t.key === active));
+  // Opened from its card: the first pane is where the lens grows to.
+  const arriving = claimArrival();
 </script>
 
 <header class="head">
@@ -91,7 +94,8 @@
 </div>
 
 {#each tabs as t (t.key)}
-  <div class="pane" class:hidden={t.key !== active}>
+  <div class="pane" class:hidden={t.key !== active} data-lens={arriving && arrival.live && t.key === active ? '' : undefined}
+    style:view-transition-name={arriving && arrival.live && t.key === active ? 'lens' : null}>
     <TerminalSession
       hostId={t.hostId}
       active={t.key === active}

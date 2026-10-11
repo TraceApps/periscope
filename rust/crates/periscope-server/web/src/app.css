@@ -162,3 +162,14 @@ summary::before { content: ''; width: 7px; height: 7px; border-right: 2px solid 
   transform: rotate(-45deg); transition: transform var(--quick) var(--ease); flex: none; }
 details[open] > summary::before { transform: rotate(45deg); }
 @media (prefers-reduced-motion: reduce) { summary::before { transition: none; } }
+
+/* The signature motion (lib/lens.svelte.js): a card's lens grows into the
+   session it opens, here and across into the computer viewer opened in
+   place; everything else only cross-fades, quickly. */
+@view-transition { navigation: auto; }
+::view-transition-group(lens) { animation-duration: 0.42s; animation-timing-function: var(--ease); }
+::view-transition-old(lens), ::view-transition-new(lens) { animation-duration: 0.42s; height: 100%; object-fit: cover; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.2s; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
