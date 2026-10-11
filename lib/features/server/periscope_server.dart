@@ -1133,6 +1133,22 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
         .timeout(const Duration(seconds: 20));
   }
 
+  /// Tells the server this app no longer keeps this person's hosts in step
+  /// (Show My Hosts in the Web Console off), so the web console stops
+  /// marking them synced. Best effort: an older server, or none reached,
+  /// lets it lapse after a month.
+  Future<void> stopHostSync() async {
+    final base = url;
+    if (base == null || !signedIn) return;
+    try {
+      await _client
+          .delete(Uri.parse('$base/api/hosts/sync'), headers: _auth)
+          .timeout(const Duration(seconds: 10));
+    } on Object {
+      // Nothing to do about it here.
+    }
+  }
+
   /// Where this person's picture of a host is kept: one shared with them by
   /// the server's id for it, one of their own by the app's.
   Uri _hostPictureUri(String base, String client) =>

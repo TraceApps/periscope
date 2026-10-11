@@ -46,12 +46,12 @@
    "glyph": "user-circle"
   },
   {
-   "meaning": "Menu (drawer)",
+   "meaning": "Menu (drawer), and opening the slim sidebar out (as Fathom's)",
    "glyph": "list"
   },
   {
-   "meaning": "Sidebar (collapse/expand)",
-   "glyph": "sidebar-simple"
+   "meaning": "Collapse the sidebar to its icons, and the sidebar setting (as Fathom's)",
+   "glyph": "text-outdent"
   },
   {
    "meaning": "Open (row chevron)",
@@ -865,7 +865,7 @@
    "glyph": "cloud-arrow-up"
   },
   {
-   "meaning": "Auto sync",
+   "meaning": "Auto sync, and a saved host kept in step with the other side",
    "glyph": "arrows-clockwise"
   },
   {

@@ -237,7 +237,7 @@
       <div class="brand-text"><span>Periscope</span>{#if server.name}<span class="server">{server.name}</span>{/if}</div>
       <button class="toggle" type="button" aria-expanded={wide} aria-label={wide ? t('navCollapse') : t('navExpand')}
         title="{wide ? t('navCollapse') : t('navExpand')} (Ctrl+B)" onclick={toggle}>
-        <Icon name="sidebar-simple" />
+        <Icon name={wide ? 'text-outdent' : 'list'} />
       </button>
     </div>
     <div class="items" bind:this={itemsEl}>

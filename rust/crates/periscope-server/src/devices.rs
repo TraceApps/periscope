@@ -1829,7 +1829,7 @@ pub struct Change {
 
 /// Tags as stored: lowercase letters, digits, dashes and dots, each up to 24
 /// characters, at most 12 a computer; the rest dropped.
-fn clean_tags(tags: &[String]) -> Vec<String> {
+pub(crate) fn clean_tags(tags: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for t in tags {
         let t: String = t

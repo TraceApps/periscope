@@ -276,6 +276,7 @@ class _HostActions extends StatelessWidget {
                 PsIcons.squaresFour,
                 l.hostMoveToGroup,
               ),
+              row(HostAction.select, PsIcons.checkSquare, l.hostsSelect),
               row(HostAction.edit, PsIcons.pencilSimple, l.commonEdit),
               row(HostAction.duplicate, PsIcons.copySimple, l.commonDuplicate),
               if (canShareHost(context, host))

@@ -72,6 +72,8 @@ List<(HostAction, IconData, String)> serverComputerActions(
   if (d == null || !d.manage) return const <(HostAction, IconData, String)>[];
   final l = context.l10n;
   return <(HostAction, IconData, String)>[
+    if (!d.temporary)
+      (HostAction.moveToGroup, PsIcons.squaresFour, l.hostMoveToGroup),
     if (!d.temporary) (HostAction.share, PsIcons.shareNetwork, l.commonShare),
     if (server!.role == 'admin' && d.agent == 'behind' && d.online)
       (HostAction.updateAgent, PsIcons.arrowCircleUp, l.bulkUpdate),
@@ -214,11 +216,16 @@ class HostCard extends StatefulWidget {
     this.selecting = false,
     this.selected = false,
     this.fresh = false,
+    this.synced = false,
     super.key,
   });
 
   /// It joined while the list was open: it lights up once.
   final bool fresh;
+
+  /// Kept in step with the web console (a mark by its protocol), as the web
+  /// console marks the hosts the app keeps in step.
+  final bool synced;
 
   /// Picking machines to act on together: a tap (or long-press) picks this
   /// one ([onConnect] is the pick), and [selected] marks it picked.
@@ -623,6 +630,7 @@ class _HostCardState extends State<HostCard>
                     child: _ProtocolBadge(
                       protocol: host.protocol,
                       onImage: shown,
+                      synced: widget.synced,
                     ),
                   ),
                   if (shown && host.os != null)
@@ -830,7 +838,7 @@ class _HostCardState extends State<HostCard>
                   ),
                 ),
               ],
-              _ProtocolBadge(protocol: host.protocol),
+              _ProtocolBadge(protocol: host.protocol, synced: widget.synced),
               // One fixed slot, so every line's columns stay where they are:
               // waking a sleeping machine, or that it's connected.
               SizedBox(
@@ -948,6 +956,18 @@ class _HostCardState extends State<HostCard>
                       ),
                     ),
                     const SizedBox(width: Tk.s2),
+                    if (widget.synced) ...<Widget>[
+                      Tooltip(
+                        message: context.l10n.hostSyncedTipApp,
+                        child: Icon(
+                          PsIcons.arrowsClockwise,
+                          size: 12,
+                          color: c.textFaint,
+                          semanticLabel: context.l10n.hostSyncedTipApp,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
                     Text(
                       host.protocol.label,
                       style: TypeRoles.caption.style(
@@ -1168,6 +1188,9 @@ List<PopupMenuEntry<HostAction>> _menuItems(
         PsIcons.squaresFour,
         context.l10n.hostMoveToGroup,
       ),
+      // Picked with others, to move, tag or delete together, as the web
+      // console's.
+      item(HostAction.select, PsIcons.checkSquare, context.l10n.hostsSelect),
     ],
     <PopupMenuEntry<HostAction>>[
       item(HostAction.edit, PsIcons.pencilSimple, context.l10n.commonEdit),
@@ -1407,10 +1430,17 @@ class _Tag extends StatelessWidget {
 }
 
 class _ProtocolBadge extends StatelessWidget {
-  const _ProtocolBadge({required this.protocol, this.onImage = false});
+  const _ProtocolBadge({
+    required this.protocol,
+    this.onImage = false,
+    this.synced = false,
+  });
 
   final Protocol protocol;
   final bool onImage;
+
+  /// Kept in step with the web console: a sync mark before the protocol.
+  final bool synced;
 
   @override
   Widget build(BuildContext context) {
@@ -1428,13 +1458,32 @@ class _ProtocolBadge extends StatelessWidget {
               : c.borderStrong,
         ),
       ),
-      child: Text(
-        protocol.label,
-        // A label, not something to copy: the UI's caption, not monospace.
-        style: TypeRoles.caption.style(
-          onImage ? Colors.white.withValues(alpha: 0.88) : c.textSecondary,
-          family: uiFont,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (synced) ...<Widget>[
+            Tooltip(
+              message: context.l10n.hostSyncedTipApp,
+              child: Icon(
+                PsIcons.arrowsClockwise,
+                size: 11,
+                color: onImage
+                    ? Colors.white.withValues(alpha: 0.88)
+                    : c.textSecondary,
+                semanticLabel: context.l10n.hostSyncedTipApp,
+              ),
+            ),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            protocol.label,
+            // A label, not something to copy: the UI's caption, not monospace.
+            style: TypeRoles.caption.style(
+              onImage ? Colors.white.withValues(alpha: 0.88) : c.textSecondary,
+              family: uiFont,
+            ),
+          ),
+        ],
       ),
     );
   }

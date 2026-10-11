@@ -257,7 +257,6 @@ abstract final class PsIcons {
   static const IconData shieldSlash = IconData(0xe410, fontFamily: 'PhosphorRegular');
   static const IconData shieldStar = IconData(0xec34, fontFamily: 'PhosphorRegular');
   static const IconData shieldWarning = IconData(0xe412, fontFamily: 'PhosphorRegular');
-  static const IconData sidebarSimple = IconData(0xec24, fontFamily: 'PhosphorRegular');
   static const IconData signIn = IconData(0xe428, fontFamily: 'PhosphorRegular');
   static const IconData signOut = IconData(0xe42a, fontFamily: 'PhosphorRegular');
   static const IconData slidersHorizontal = IconData(0xe434, fontFamily: 'PhosphorRegular');
@@ -284,6 +283,7 @@ abstract final class PsIcons {
   static const IconData textAa = IconData(0xe6ee, fontFamily: 'PhosphorRegular');
   static const IconData textAlignLeft = IconData(0xe484, fontFamily: 'PhosphorRegular');
   static const IconData textH = IconData(0xe6ba, fontFamily: 'PhosphorRegular');
+  static const IconData textOutdent = IconData(0xea1c, fontFamily: 'PhosphorRegular');
   static const IconData ticket = IconData(0xe490, fontFamily: 'PhosphorRegular');
   static const IconData timer = IconData(0xe492, fontFamily: 'PhosphorRegular');
   static const IconData toggleLeft = IconData(0xe674, fontFamily: 'PhosphorRegular');

@@ -179,7 +179,7 @@ class _NavSidebarState extends State<NavSidebar> {
                             ),
                             IconButton(
                               tooltip: l.navCollapse,
-                              icon: const Icon(PsIcons.sidebarSimple),
+                              icon: const Icon(PsIcons.textOutdent),
                               onPressed: onToggle,
                             ),
                           ],
@@ -188,7 +188,7 @@ class _NavSidebarState extends State<NavSidebar> {
                     : Center(
                         child: IconButton(
                           tooltip: l.navExpand,
-                          icon: const Icon(PsIcons.sidebarSimple),
+                          icon: const Icon(PsIcons.list),
                           onPressed: onToggle,
                         ),
                       ),

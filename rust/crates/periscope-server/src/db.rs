@@ -296,6 +296,13 @@ const STEPS: &[&str] = &[
     BEGIN
         DELETE FROM host_pictures WHERE host_id = NEW.id;
     END;",
+    // 36: when a person's Periscope app last kept their saved hosts in step
+    // with the server (Show My Hosts in the Web Console), so the web console
+    // can say which of its hosts the app has too.
+    "CREATE TABLE host_sync (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        at INTEGER NOT NULL
+    );",
 ];
 
 /// How many steps there are: the newest layout this server knows.

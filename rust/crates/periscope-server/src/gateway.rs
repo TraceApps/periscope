@@ -198,8 +198,31 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
             .collect::<Result<_, _>>()?;
         folders.push(json!({ "name": name, "shared": shared, "shared_with": with }));
     }
+    // When this person's app last kept their hosts in step: then every saved
+    // host of theirs is the app's too, whichever side it was added on. Not
+    // after a month without (an app gone, or one that stopped and couldn't
+    // say).
+    let synced: Option<i64> = db
+        .query_row("SELECT at FROM host_sync WHERE user_id = ?1 AND at > ?2", params![user.id, now() - 30 * 86_400], |r| r.get(0))
+        .optional()?;
     drop(db);
-    Ok(Json(json!({ "enabled": enabled(&app), "hosts": out, "folders": folders })))
+    Ok(Json(json!({ "enabled": enabled(&app), "hosts": out, "folders": folders, "synced": synced })))
+}
+
+/// The app stopped keeping this person's hosts in step (Show My Hosts in the
+/// Web Console turned off): the web console stops saying it does.
+pub async fn sync_off(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    app.db.lock().unwrap().execute("DELETE FROM host_sync WHERE user_id = ?1", params![user.id])?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// Notes that [user]'s app has just kept their hosts in step.
+fn note_synced(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<()> {
+    db.execute(
+        "INSERT INTO host_sync (user_id, at) VALUES (?1, ?2) ON CONFLICT (user_id) DO UPDATE SET at = excluded.at",
+        params![user, now()],
+    )?;
+    Ok(())
 }
 
 /// The first IPv4 address [host] is (an address, or a name that resolves), if
@@ -811,6 +834,106 @@ pub async fn change(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
     }
     prune_folders(&db, user.id)?;
     Ok(Json(json!({ "ok": true })))
+}
+
+#[derive(Deserialize)]
+pub struct HostsBulk {
+    ids: Vec<i64>,
+    action: String,
+    #[serde(default)]
+    group: String,
+    #[serde(default)]
+    tag: String,
+}
+
+/// One action on several of this person's own saved hosts (the Computers
+/// page's selection, beside the computers' /devices/bulk): move to a group
+/// ("" for none), add or remove a tag, or delete. Each is answered on its
+/// own, as the computers' are. Changed hosts go to the app at its next sync.
+pub async fn bulk(State(app): State<Arc<App>>, user: User, Json(b): Json<HostsBulk>) -> ApiResult<Json<Value>> {
+    require(&app)?;
+    if b.ids.is_empty() || b.ids.len() > 500 {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Select between 1 and 500 hosts."));
+    }
+    let group = b.group.trim();
+    // A tag as a computer's is kept (lowercase, letters, digits, dashes and
+    // dots), so one picked with computers is tagged the same.
+    let cleaned = crate::devices::clean_tags(std::slice::from_ref(&b.tag));
+    let tag = cleaned.first().map(String::as_str).unwrap_or("");
+    let bad = |m: &str| Err(ApiError::new(StatusCode::BAD_REQUEST, m.to_owned()));
+    match b.action.as_str() {
+        "move" if group.chars().count() > 60 || group.chars().any(char::is_control) => return bad("A group name up to 60 characters."),
+        "tag_add" | "tag_remove" if tag.is_empty() => return bad("A tag of letters, digits, dashes and dots."),
+        "move" | "tag_add" | "tag_remove" | "delete" => {}
+        _ => return bad("That isn't something to do to hosts."),
+    }
+    let db = app.db.lock().unwrap();
+    // All of them or none, if the database fails partway.
+    let tx = db.unchecked_transaction()?;
+    let results = hosts_bulk(&tx, user.id, &b.action, group, tag, &b.ids)?;
+    tx.commit()?;
+    let ok = results.iter().filter(|r| r["ok"] == true).count();
+    Ok(Json(json!({ "ok": ok, "failed": results.len() - ok, "results": results })))
+}
+
+/// [bulk]'s work on [user]'s hosts [ids], checked already: what happened to each.
+fn hosts_bulk(db: &rusqlite::Connection, user: i64, action: &str, group: &str, tag: &str, ids: &[i64]) -> rusqlite::Result<Vec<Value>> {
+    let mut results = Vec::new();
+    for &id in ids {
+        let row: Option<(String, String, String)> = db
+            .query_row("SELECT label, options, grp FROM saved_hosts WHERE id = ?1 AND user_id = ?2 AND temp = 0", params![id, user], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional()?;
+        let Some((label, options, was)) = row else {
+            results.push(json!({ "id": id, "name": "", "ok": false, "message": "That host isn't there." }));
+            continue;
+        };
+        let outcome: Result<String, String> = match action {
+            "move" => {
+                // Already there: not written, so it doesn't look like an edit
+                // newer than one the app made since.
+                if was != group {
+                    db.execute("UPDATE saved_hosts SET grp = ?1, updated = ?2 WHERE id = ?3", params![group, now(), id])?;
+                }
+                Ok(if group.is_empty() { "Moved out of its group.".to_owned() } else { format!("Moved to {group}.") })
+            }
+            "delete" => {
+                db.execute("DELETE FROM saved_hosts WHERE id = ?1", params![id])?;
+                Ok("Deleted.".to_owned())
+            }
+            add_or_remove => {
+                let mut options: Value = serde_json::from_str(&options).unwrap_or_else(|_| json!({}));
+                let mut tags: Vec<String> = options["tags"].as_array().map(|t| t.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_default();
+                let had = tags.iter().any(|t| t.eq_ignore_ascii_case(tag));
+                // Worded as a computer's are.
+                if (add_or_remove == "tag_add") == had {
+                    Ok(if add_or_remove == "tag_add" { format!("Tag {tag} added.") } else { format!("Tag {tag} removed.") })
+                } else if add_or_remove == "tag_add" && tags.len() >= 20 {
+                    Err("It has as many tags as a host can have.".to_owned())
+                } else {
+                    if add_or_remove == "tag_add" {
+                        tags.push(tag.to_owned());
+                    } else {
+                        tags.retain(|t| !t.eq_ignore_ascii_case(tag));
+                    }
+                    if let Some(o) = options.as_object_mut() {
+                        if tags.is_empty() {
+                            o.remove("tags");
+                        } else {
+                            o.insert("tags".into(), json!(tags));
+                        }
+                    }
+                    db.execute("UPDATE saved_hosts SET options = ?1, updated = ?2 WHERE id = ?3", params![options.to_string(), now(), id])?;
+                    Ok(if add_or_remove == "tag_add" { format!("Tag {tag} added.") } else { format!("Tag {tag} removed.") })
+                }
+            }
+        };
+        results.push(match outcome {
+            Ok(message) => json!({ "id": id, "name": label, "ok": true, "message": message }),
+            Err(message) => json!({ "id": id, "name": label, "ok": false, "message": message }),
+        });
+    }
+    prune_folders(db, user)?;
+    Ok(results)
 }
 
 /// Removes a host.
@@ -1467,7 +1590,9 @@ fn mirrored_list(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<Vec<M
 /// This person's saved hosts for an app to match against its own.
 pub async fn mirror_get(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
     require(&app)?;
-    let list = mirrored_list(&app.db.lock().unwrap(), user.id)?;
+    let db = app.db.lock().unwrap();
+    note_synced(&db, user.id)?;
+    let list = mirrored_list(&db, user.id)?;
     Ok(Json(json!({ "hosts": list })))
 }
 
@@ -1541,6 +1666,7 @@ pub async fn mirror_put(State(app): State<Arc<App>>, user: User, Json(m): Json<M
     }
     tx.commit()?;
     prune_folders(&db, user.id)?;
+    note_synced(&db, user.id)?;
     let list = mirrored_list(&db, user.id)?;
     Ok(Json(json!({ "hosts": list })))
 }
@@ -2023,5 +2149,73 @@ mod wake_router_tests {
         routers(&db, json!([{ "id": "home", "networks": ["192.168.1.0/24"] }, { "id": "office", "networks": ["10.0.5.0/24"] }]));
         assert_eq!(chosen(&db, None, Some("172.20.0.9")), (None, true));
         assert_eq!(chosen(&db, None, Some("100.100.1.2")), (None, true));
+    }
+}
+
+#[cfg(test)]
+mod hosts_bulk_tests {
+    use super::*;
+
+    fn db() -> (std::path::PathBuf, rusqlite::Connection) {
+        let dir = std::env::temp_dir().join(format!("periscope-hosts-bulk-{}-{:?}", std::process::id(), std::thread::current().id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        for (id, name) in [(1, "alex"), (2, "blair")] {
+            db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (?1, ?2, ?2, 'x', 'member', 0)", params![id, name]).unwrap();
+        }
+        for (id, user, label, grp) in [(1, 1, "Studio", ""), (2, 1, "Den", "Home"), (3, 2, "Blair's", "")] {
+            db.execute("INSERT INTO saved_hosts (id, user_id, label, protocol, address, port, username, grp, created, options) VALUES (?1, ?2, ?3, 'ssh', '192.0.2.9', 22, '', ?4, 0, '{\"tags\":[\"lab\"]}')", params![id, user, label, grp]).unwrap();
+        }
+        (dir, db)
+    }
+
+    fn group(db: &rusqlite::Connection, id: i64) -> String {
+        db.query_row("SELECT grp FROM saved_hosts WHERE id = ?1", [id], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn a_hosts_tag_is_kept_as_a_computers_is() {
+        // The same cases as the app's test/clean_tag_test.dart.
+        let one = |t: &str| crate::devices::clean_tags(&[t.to_owned()]).first().cloned().unwrap_or_default();
+        assert_eq!(one("Web Server"), "web-server");
+        assert_eq!(one("#lab"), "lab");
+        assert_eq!(one("  v1.2_beta "), "v1.2-beta");
+        assert_eq!(one("--edge--"), "edge");
+        assert_eq!(one("Café"), "café");
+        assert_eq!(one(&"a".repeat(30)), "a".repeat(24));
+        assert_eq!(one("!!!"), "");
+    }
+
+    #[test]
+    fn several_of_your_own_hosts_move_tag_and_go_together() {
+        let (dir, db) = db();
+        let r = hosts_bulk(&db, 1, "move", "Office", "", &[1, 2, 3]).unwrap();
+        assert_eq!((group(&db, 1), group(&db, 2)), ("Office".into(), "Office".into()));
+        // Someone else's isn't touched, and says why.
+        assert_eq!(group(&db, 3), "");
+        assert_eq!((r[2]["ok"].as_bool(), r[2]["message"].as_str()), (Some(false), Some("That host isn't there.")));
+        assert_eq!(r[0]["message"], "Moved to Office.");
+        hosts_bulk(&db, 1, "move", "", "", &[2]).unwrap();
+        assert_eq!(group(&db, 2), "");
+        // Moved where it is: not written (its edit time stays).
+        let at = |db: &rusqlite::Connection| db.query_row("SELECT updated FROM saved_hosts WHERE id = 2", [], |r| r.get::<_, i64>(0)).unwrap();
+        db.execute("UPDATE saved_hosts SET updated = 7 WHERE id = 2", []).unwrap();
+        hosts_bulk(&db, 1, "move", "", "", &[2]).unwrap();
+        assert_eq!(at(&db), 7);
+        let r = hosts_bulk(&db, 1, "tag_add", "", "work", &[1]).unwrap();
+        assert_eq!(r[0]["message"], "Tag work added.");
+        let tags: String = db.query_row("SELECT options FROM saved_hosts WHERE id = 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&tags).unwrap()["tags"], json!(["lab", "work"]));
+        // Already: said as a computer's, and not doubled.
+        assert_eq!(hosts_bulk(&db, 1, "tag_add", "", "lab", &[1]).unwrap()[0]["message"], "Tag lab added.");
+        hosts_bulk(&db, 1, "tag_remove", "", "lab", &[1]).unwrap();
+        hosts_bulk(&db, 1, "tag_remove", "", "work", &[1]).unwrap();
+        let tags: String = db.query_row("SELECT options FROM saved_hosts WHERE id = 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&tags).unwrap().get("tags"), None);
+        hosts_bulk(&db, 1, "delete", "", "", &[1, 3]).unwrap();
+        let left: i64 = db.query_row("SELECT COUNT(*) FROM saved_hosts", [], |r| r.get(0)).unwrap();
+        assert_eq!(left, 2);
+        drop(db);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

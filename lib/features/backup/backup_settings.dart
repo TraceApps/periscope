@@ -276,7 +276,12 @@ class BackupSettings extends StatelessWidget {
               value: scope.settings.syncWeb,
               onChanged: (on) async {
                 await scope.settings.setSyncWeb(on);
-                if (on) unawaited(sync.syncNow());
+                if (on) {
+                  unawaited(sync.syncNow());
+                } else {
+                  // The web console stops saying its hosts are this app's.
+                  unawaited(scope.server?.stopHostSync());
+                }
               },
             ),
           ),

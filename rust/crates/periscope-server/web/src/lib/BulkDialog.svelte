@@ -1,36 +1,57 @@
-<!-- One action on the computers selected on the Computers page: asks for what
-     it needs (a group, a tag), does it, and lists what happened to each
-     computer, so none fails without a word. onClose(true) if anything was
-     done. -->
+<!-- One action on what's selected on the Computers page (computers, saved
+     hosts, or both), or on one card from its menu: asks for what it needs (a
+     group, a tag, a yes), does it, and says so. When everything went, a
+     notice and it's gone, as the app's; when anything didn't, each one is
+     listed with why. onClose(true) if anything was done. -->
 <script>
+  import { untrack } from 'svelte';
   import { api } from './api.js';
+  import { t } from './i18n.js';
   import Icon from './Icon.svelte';
   import Modal from './Modal.svelte';
   import Spinner from './Spinner.svelte';
+  import { toast } from './toast.svelte.js';
 
-  let { action, devices, groups = [], tags = [], onClose } = $props();
+  // synced: the person's saved hosts are kept in step with the app (a
+  // deletion goes there too). current: the group the one thing moved is in.
+  let { action, devices = [], hosts = [], groups = [], tags = [], synced = false, current = undefined, onClose } = $props();
+
+  // What it acts on, as it was when it opened: what's picked can change under
+  // it (a refresh, a filter), and only what was listed is acted on. Wake and
+  // Update are the computers' alone.
+  // svelte-ignore state_referenced_locally
+  const forComputers = ['wake', 'update', 'remove'].includes(action);
+  // svelte-ignore state_referenced_locally
+  const ds = [...devices];
+  // svelte-ignore state_referenced_locally
+  const hs = forComputers ? [] : [...hosts];
 
   // Each action's glyph, as on the Computers page's bar.
-  const icons = { wake: 'lightning', update: 'arrow-circle-up', move: 'squares-four', tag_add: 'plus', tag_remove: 'minus-circle', remove: 'minus-circle' };
+  const icons = { wake: 'lightning', update: 'arrow-circle-up', move: 'squares-four', tag_add: 'plus', tag_remove: 'minus-circle', remove: 'minus-circle', delete: 'trash' };
+  const names = [...ds.map((d) => d.name), ...hs.map((h) => h.label)];
+  const what = ds.length && hs.length
+    ? t('pickedBoth', { computers: t('pickedComputers', { count: ds.length }), hosts: t('pickedHosts', { count: hs.length }) })
+    : ds.length ? t('pickedComputers', { count: ds.length }) : t('pickedHosts', { count: hs.length });
   const titles = {
-    wake: 'Wake',
-    update: 'Update Agent On',
-    move: 'Move to a Group',
-    tag_add: 'Add a Tag to',
-    tag_remove: 'Remove a Tag from',
-    remove: 'Remove',
+    wake: `Wake ${what}`,
+    update: `Update Agent On ${what}`,
+    tag_add: `Add a Tag to ${what}`,
+    tag_remove: `Remove a Tag from ${what}`,
+    remove: `Remove ${what}`,
+    delete: t('bulkDeleteTitle', { what }),
   };
-  // The dialog is made afresh for each action, so these are read once.
   // svelte-ignore state_referenced_locally
-  const n = devices.length;
-  const noun = `${n} Computer${n === 1 ? '' : 's'}`;
-  // svelte-ignore state_referenced_locally
-  const title = action === 'move' ? `Move ${noun} to a Group` : `${titles[action]} ${noun}`;
+  const title = action === 'move'
+    ? (names.length === 1 ? t('hostMoveToGroupTitle', { host: names[0] }) : t('bulkMovePickedTitle', { what }))
+    : titles[action];
   // What each action needs asked first; wake and update just go.
   // svelte-ignore state_referenced_locally
-  const asks = ['move', 'tag_add', 'tag_remove', 'remove'].includes(action);
+  const asks = ['move', 'tag_add', 'tag_remove', 'remove', 'delete'].includes(action);
+  // A computer is always in a group; a saved host needn't be.
+  const noneAllowed = ds.length === 0;
 
   let group = $state('');
+  let naming = $state(false);
   let tag = $state('');
   let uninstall = $state(true);
   // svelte-ignore state_referenced_locally
@@ -38,27 +59,51 @@
   let results = $state([]);
   let error = $state('');
   let changed = false;
+  let newName = $state();
 
   const ready = $derived(
-    action === 'move' ? group.trim() !== '' : action === 'tag_add' || action === 'tag_remove' ? tag.trim() !== '' : true,
+    action === 'move' ? naming && group.trim() !== '' : action === 'tag_add' || action === 'tag_remove' ? tag.trim() !== '' : true,
   );
 
   async function run() {
     phase = 'run';
     error = '';
-    try {
-      const r = await api('POST', '/devices/bulk', { ids: devices.map((d) => d.id), action, group, tag, uninstall });
-      results = r.results;
-      changed = r.ok > 0;
-      phase = 'done';
-    } catch (e) {
-      error = e.message;
-      phase = asks ? 'ask' : 'done';
+    const g = group.trim();
+    const asked = [];
+    if (ds.length && action !== 'delete') {
+      asked.push(api('POST', '/devices/bulk', { ids: ds.map((d) => d.id), action, group: g, tag, uninstall })
+        .then((r) => r.results.map((x) => ({ ...x, key: `d${x.id}` }))));
     }
+    if (hs.length) {
+      asked.push(api('POST', '/hosts/bulk', { ids: hs.map((h) => h.id), action, group: g, tag })
+        .then((r) => r.results.map((x) => ({ ...x, key: `h${x.id}` }))));
+    }
+    // Each half on its own: one failing doesn't hide what the other did.
+    const settled = await Promise.allSettled(asked);
+    results = settled.filter((x) => x.status === 'fulfilled').flatMap((x) => x.value);
+    const failed = settled.find((x) => x.status === 'rejected');
+    changed = results.some((r) => r.ok);
+    if (!failed && results.every((r) => r.ok)) {
+      toast(action === 'move' ? (g ? t('bulkMovedTo', { group: g }) : t('bulkMovedOut')) : t('bulkAllDone', { count: results.length }));
+      onClose(true);
+      return;
+    }
+    if (failed) error = failed.reason?.message ?? String(failed.reason);
+    phase = results.length || !asks ? 'done' : 'ask';
   }
 
+  function pickGroup(g) {
+    group = g;
+    run();
+  }
+
+  // Wake and Update ask nothing first: they go as it opens.
   $effect(() => {
-    if (!asks) run();
+    if (!asks) untrack(run);
+  });
+
+  $effect(() => {
+    if (naming) newName?.focus();
   });
 
   const ok = $derived(results.filter((r) => r.ok).length);
@@ -73,17 +118,38 @@
   {#snippet children()}
     {#if phase === 'ask'}
       {#if action === 'move'}
-        <label class="field">
-          <span>Group</span>
-          <input list="bulk-groups" bind:value={group} maxlength="40" autocomplete="off" placeholder="Home, Office, Family">
-          <datalist id="bulk-groups">{#each groups as g (g)}<option value={g}></option>{/each}</datalist>
-        </label>
+        <!-- As the app's: a group is one tap; a new one is named first. -->
+        <div class="groups" role="group" aria-label={t('deviceGroup')}>
+          {#each groups as g (g)}
+            <button type="button" class="choice" class:on={current === g} aria-current={current === g ? 'true' : undefined} onclick={() => pickGroup(g)}>
+              <Icon name="squares-four" size={20} /><span>{g}</span>{#if current === g}<Icon name="check" size={18} />{/if}
+            </button>
+          {/each}
+          {#if noneAllowed}
+            <button type="button" class="choice" class:on={current === null} aria-current={current === null ? 'true' : undefined} onclick={() => pickGroup('')}>
+              <Icon name="selection-slash" size={20} /><span>{t('hostNoGroup')}</span>{#if current === null}<Icon name="check" size={18} />{/if}
+            </button>
+          {/if}
+          <hr>
+          {#if naming}
+            <form class="new" onsubmit={(e) => { e.preventDefault(); if (ready) run(); }}>
+              <label class="field">
+                <span>{t('hostNewGroup')}</span>
+                <input bind:this={newName} bind:value={group} maxlength="40" autocomplete="off" placeholder="Home, Office, Family">
+              </label>
+            </form>
+          {:else}
+            <button type="button" class="choice" onclick={() => { group = ''; naming = true; }}>
+              <Icon name="plus" size={20} /><span>{t('hostNewGroup')}</span>
+            </button>
+          {/if}
+        </div>
       {:else if action === 'tag_add' || action === 'tag_remove'}
         <label class="field">
           <span>Tag</span>
           <input list="bulk-tags" bind:value={tag} maxlength="24" autocomplete="off" placeholder="office, laptop, kiosk">
-          <datalist id="bulk-tags">{#each tags as t (t)}<option value={t}></option>{/each}</datalist>
-          <span class="hint">Letters, digits, dashes and dots. Tags help you find computers and act on them together.</span>
+          <datalist id="bulk-tags">{#each tags as tg (tg)}<option value={tg}></option>{/each}</datalist>
+          <span class="hint">Letters, digits, dashes and dots. Tags help you find computers and hosts and act on them together.</span>
         </label>
       {:else if action === 'remove'}
         <p class="muted">They leave the server and everyone they're shared with. Their agents stop connecting to this server. To add one again, make a new install link.</p>
@@ -92,16 +158,20 @@
           <span>Also uninstall Periscope Agent from them
             <span class="hint">An offline one uninstalls itself when it's next on.</span></span>
         </label>
+      {:else if action === 'delete'}
+        <p class="muted">{synced ? t('bulkDeleteBodySynced') : t('bulkDeleteBody')}</p>
       {/if}
-      <ul class="names">{#each devices.slice(0, 6) as d (d.id)}<li>{d.name}</li>{/each}{#if n > 6}<li class="more">and {n - 6} more</li>{/if}</ul>
+      {#if action !== 'move' || names.length > 1}
+        <ul class="names">{#each names.slice(0, 6) as name, i (i)}<li>{name}</li>{/each}{#if names.length > 6}<li class="more">{t('bulkAndMore', { count: names.length - 6 })}</li>{/if}</ul>
+      {/if}
     {:else if phase === 'run'}
-      <Spinner label="Working on {noun.toLowerCase()}…" />
+      <Spinner label="Working on {what.toLowerCase()}…" />
     {:else}
       <p class="summary" class:bad={ok < results.length}>
-        <Icon name={icons[action]} size={18} />Done: {ok} of {results.length}.{#if ok < results.length} {results.length - ok} failed.{/if}
+        <Icon name={icons[action]} size={18} />{t('bulkResultTitle', { ok, total: results.length, failed: results.length - ok })}
       </p>
       <ul class="results">
-        {#each results as r (r.id)}
+        {#each results as r (r.key)}
           <li class:fail={!r.ok}>
             <span class="mark"><Icon name={r.ok ? 'check-circle' : 'warning-circle'} size={16} /></span>
             <span class="who">{r.name || `#${r.id}`}</span>
@@ -114,10 +184,12 @@
   {/snippet}
   {#snippet footer(close)}
     {#if phase === 'ask'}
-      <button class="button text" type="button" onclick={close}>Cancel</button>
-      <button class="button" class:danger={action === 'remove'} class:primary={action !== 'remove'} type="button" disabled={!ready} onclick={run}>
-        <Icon name={icons[action]} size={18} />{action === 'remove' ? 'Remove' : action === 'move' ? 'Move' : action === 'tag_add' ? 'Add Tag' : 'Remove Tag'}
-      </button>
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      {#if action !== 'move' || naming}
+        <button class="button" class:danger={action === 'remove' || action === 'delete'} class:primary={action !== 'remove' && action !== 'delete'} type="button" disabled={!ready} onclick={run}>
+          <Icon name={icons[action]} size={18} />{action === 'remove' ? 'Remove' : action === 'delete' ? t('bulkDelete') : action === 'move' ? t('commonMove') : action === 'tag_add' ? 'Add Tag' : 'Remove Tag'}
+        </button>
+      {/if}
     {:else if phase === 'done'}
       <button class="button primary" type="button" onclick={close}>Done</button>
     {/if}
@@ -129,6 +201,16 @@
   .hint { font-size: 13px; font-weight: 400; color: var(--text-3); }
   .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
   .check .hint { display: block; }
+  .groups { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; max-height: min(50vh, 420px); overflow: auto; }
+  .choice { display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--r-sm);
+    background: none; color: var(--text); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+  .choice > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .choice :global(svg) { flex: none; color: var(--text-2); }
+  .choice.on, .choice.on :global(svg) { color: var(--accent); }
+  .choice:hover { background: var(--high); }
+  .choice:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .groups hr { width: calc(100% - 24px); margin: 6px 12px; border: 0; border-top: 1px solid var(--border); }
+  .new { padding: 4px 12px 0; }
   .names { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
   .names li { padding: 3px 10px; border-radius: var(--r-sm); background: var(--raised); font-size: 13px; }
   .names .more { background: transparent; color: var(--text-3); }

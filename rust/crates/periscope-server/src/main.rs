@@ -205,6 +205,8 @@ async fn main() -> Result<()> {
         .route("/devices/{id}/wake-via", axum::routing::put(devices::set_wake_via))
         .route("/devices/{id}/share-links", get(share::list).post(share::make))
         .route("/hosts/mirror", get(gateway::mirror_get).put(gateway::mirror_put))
+        .route("/hosts/bulk", post(gateway::bulk))
+        .route("/hosts/sync", axum::routing::delete(gateway::sync_off))
         .route("/hosts/mirror/{client_id}/shares", get(gateway::mirror_shares_get).put(gateway::mirror_shares_put))
         .route("/hosts/shared", get(gateway::shared_get))
         .route("/hosts", get(gateway::list).post(gateway::add))

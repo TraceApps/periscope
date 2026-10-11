@@ -15,6 +15,31 @@ import 'manage_common.dart';
 Future<void> showAddComputer(BuildContext context, PeriscopeServer server) =>
     showDialog<void>(context: context, builder: (_) => _AddComputer(server));
 
+/// [typed] as a tag is kept, a computer's and a saved host's alike, as the
+/// server keeps a computer's (devices.rs clean_tags): lowercase, without a
+/// leading #, anything but letters, digits, dashes and dots made a dash, at
+/// most 24, no dash at either end. Empty if nothing's left.
+String cleanTag(String typed) {
+  var t = typed.trim();
+  while (t.startsWith('#')) {
+    t = t.substring(1);
+  }
+  final kept = t
+      .toLowerCase()
+      .runes
+      .map((r) {
+        final c = String.fromCharCode(r);
+        final letterOrDigit = RegExp(
+          r'^[\p{L}\p{N}]$',
+          unicode: true,
+        ).hasMatch(c);
+        return letterOrDigit || c == '-' || c == '.' ? c : '-';
+      })
+      .take(24)
+      .join();
+  return kept.replaceAll(RegExp(r'^-+|-+$'), '');
+}
+
 /// One action for several computers ([ids]); each is answered on its own,
 /// and anything that didn't work is listed with why. Resolves to whether it
 /// was sent.
@@ -26,6 +51,7 @@ Future<bool> runBulk(
   String? group,
   String? tag,
   bool uninstall = false,
+  String? done,
 }) async {
   final l = context.l10n;
   Map? result;
@@ -46,7 +72,9 @@ Future<bool> runBulk(
   final failed = (result!['failed'] as num?)?.toInt() ?? 0;
   if (failed == 0) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l.bulkAllDone((result!['ok'] as num).toInt()))),
+      SnackBar(
+        content: Text(done ?? l.bulkAllDone((result!['ok'] as num).toInt())),
+      ),
     );
     return true;
   }

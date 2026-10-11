@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -393,6 +394,49 @@ void main() {
     await settle(tester);
     put = fake.sent.last;
     expect(put.$3, <String, Object?>{'everyone': true, 'users': <int>[]});
+    await close(tester);
+  });
+
+  testWidgets('your hosts kept in step say so, and move together', (
+    tester,
+  ) async {
+    final (_, hosts, _) = await open(tester);
+    // In no group: a heading that says what they are, as the web console's.
+    expect(find.text('Synced Hosts'), findsOneWidget);
+    expect(
+      find.textContaining('kept in step with the web console on srv'),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Kept in step with the web console'), findsOneWidget);
+    // Picked from its menu: the bar has what applies to a host.
+    await tester.tap(menuOf('Desk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Delete'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Wake'), findsNothing);
+    expect(find.widgetWithText(TextButton, 'Remove'), findsNothing);
+    await tester.tap(find.widgetWithText(TextButton, 'Move'));
+    await tester.pumpAndSettle();
+    expect(find.text('Move 1 Host to a Group'), findsOneWidget);
+    expect(find.text('No Group'), findsOneWidget);
+    await tester.tap(find.text('New Group'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Lab');
+    await tester.tap(find.widgetWithText(FilledButton, 'Move'));
+    await settle(tester);
+    expect(hosts.hosts.single.group, 'Lab');
+    // Once it's written (each step of it real file work), what was picked
+    // is let go.
+    for (
+      var i = 0;
+      i < 10 && find.text('1 selected').evaluate().isNotEmpty;
+      i++
+    ) {
+      await settle(tester);
+    }
+    expect(find.text('1 selected'), findsNothing);
     await close(tester);
   });
 

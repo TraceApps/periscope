@@ -5334,6 +5334,100 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String bulkMovePickedTitle(String what) {
+    return 'Move $what to a Group';
+  }
+
+  @override
+  String bulkMovedTo(String group) {
+    return 'Moved to $group.';
+  }
+
+  @override
+  String get bulkMovedOut => 'Moved out of their group.';
+
+  @override
+  String get bulkDelete => 'Delete';
+
+  @override
+  String bulkDeleteTitle(String what) {
+    return 'Delete $what?';
+  }
+
+  @override
+  String get bulkDeleteBody => 'This can\'t be undone.';
+
+  @override
+  String get bulkDeleteBodySynced =>
+      'They\'re deleted from the Periscope app too, the next time it syncs. This can\'t be undone.';
+
+  @override
+  String get bulkDeleteBodyApp =>
+      'Their saved passwords, previews and port forwards go with them, and they\'re deleted from the web console too. This can\'t be undone.';
+
+  @override
+  String get bulkDeleteBodyLocal =>
+      'Their saved passwords, previews and port forwards go with them. This can\'t be undone.';
+
+  @override
+  String get bulkMixedRemove =>
+      'Select only computers, or only hosts, to remove them.';
+
+  @override
+  String bulkAndMore(int count) {
+    return 'and $count more';
+  }
+
+  @override
+  String pickedComputers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Computers',
+      one: '1 Computer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pickedHosts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Hosts',
+      one: '1 Host',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pickedBoth(String computers, String hosts) {
+    return '$computers and $hosts';
+  }
+
+  @override
+  String get hostsSynced => 'Synced Hosts';
+
+  @override
+  String hostsSyncedBody(String when) {
+    return 'Your saved hosts are kept in step with the Periscope app (last synced $when), so changes made here go back to it. Change this in the app, under Account > Sync.';
+  }
+
+  @override
+  String hostsSyncedBodyApp(String server) {
+    return 'Hosts with the sync mark are kept in step with the web console on $server, so changes made there come back here. Change this in Account > Sync.';
+  }
+
+  @override
+  String get hostSyncedTip => 'Kept in step with the Periscope app';
+
+  @override
+  String get hostSyncedTipApp => 'Kept in step with the web console';
+
+  @override
+  String get hostsMoveAll => 'Move All to a Group';
+
+  @override
   String get addComputerBody =>
       'Run the command on the computer, and it joins your list.';
 

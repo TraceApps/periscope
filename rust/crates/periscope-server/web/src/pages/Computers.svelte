@@ -52,6 +52,9 @@
   let devices = $state(null);
   let hosts = $state(null);
   let folders = $state([]);
+  // When this person's app last kept their saved hosts in step (Show My
+  // Hosts in the Web Console): then every one of them is the app's too.
+  let synced = $state(null);
   let error = $state('');
   let hostError = $state('');
   // Whether each saved host answers the server, by id (the status dots).
@@ -76,6 +79,13 @@
       const r = await api('GET', '/hosts');
       hosts = r.enabled ? r.hosts : [];
       folders = r.folders ?? [];
+      synced = r.enabled ? r.synced ?? null : null;
+      // A picked host that's gone (deleted elsewhere) isn't picked; its id
+      // could be a new host's later.
+      const still = new Set(hosts.map((h) => h.id));
+      if (Object.keys(pickedHosts).some((id) => !still.has(Number(id)))) {
+        pickedHosts = Object.fromEntries(Object.entries(pickedHosts).filter(([id]) => still.has(Number(id))));
+      }
       hostError = '';
       if (r.enabled) {
         api('GET', '/hosts-reachable').then((x) => (reach = { ...x })).catch(() => {});
@@ -99,7 +109,7 @@
   });
   $effect(() => {
     loadHosts();
-    const refresh = () => { if (!document.hidden && !editing && !sharingFolder && !renamingGroup && !importing) loadHosts(); };
+    const refresh = () => { if (!document.hidden && !editing && !sharingFolder && !renamingGroup && !importing && !bulk) loadHosts(); };
     const every = setInterval(refresh, 60000);
     document.addEventListener('visibilitychange', refresh);
     return () => { clearInterval(every); document.removeEventListener('visibilitychange', refresh); };
@@ -178,6 +188,7 @@
       // terminal has none).
       picture: h.picture && h.protocol !== 'ssh' ? `/api/hosts/${h.id}/picture?t=${h.picture}` : null,
       owner, tags: h.options?.tags ?? [], lastSeen: null, host: h, recent: h.last_used ?? -1,
+      synced: !!synced && h.mine,
     };
   }
 
@@ -223,13 +234,21 @@
     const out = [];
     if (help.length) out.push({ key: 'help', title: t('hostsHelpSessions'), items: sorted(help) });
     for (const name of [...byGroup.keys()].sort((a, b) => a.localeCompare(b))) out.push({ key: `g:${name}`, title: name, group: name, items: sorted(byGroup.get(name)) });
-    if (loose.length) out.push({ key: 'loose', title: t('hostsUngrouped'), items: sorted(loose) });
+    // Your saved hosts in no group: when the app keeps them in step, said so,
+    // so nobody wonders where they came from.
+    if (loose.length) {
+      const when = synced ? ago(synced) : '';
+      out.push(synced
+        ? { key: 'loose', title: t('hostsSynced'), sub: t('hostsSyncedBody', { when: when.charAt(0).toLowerCase() + when.slice(1) }), loose: true, items: sorted(loose) }
+        : { key: 'loose', title: t('hostsUngrouped'), loose: true, items: sorted(loose) });
+    }
     for (const owner of [...others.keys()].sort((a, b) => a.localeCompare(b))) {
       out.push({ key: `o:${owner}`, title: t('hostsOwnersComputers', { owner }), items: sorted(others.get(owner)) });
     }
     if (shared.length) out.push({ key: 'shared', title: t('hostsSharedWithYou'), items: sorted(shared) });
     // One section of everything: no heading.
-    if (out.length === 1 && out[0].key !== 'help' && out[0].key !== 'shared') out[0].title = '';
+    // (The synced hosts keep theirs: it says what they are.)
+    if (out.length === 1 && out[0].key !== 'help' && out[0].key !== 'shared' && !out[0].sub) out[0].title = '';
     return out;
   });
   const count = $derived(sections.reduce((n, s) => n + s.items.length, 0));
@@ -248,8 +267,6 @@
   // there are many.
   const allTags = $derived([...new Set([...(devices ?? []).flatMap((d) => d.tags ?? []), ...(hosts ?? []).filter((h) => h.mine).flatMap((h) => h.options?.tags ?? [])])]
     .sort((a, b) => a.localeCompare(b)));
-  const deviceTags = $derived([...new Set((devices ?? []).flatMap((d) => d.tags ?? []))].sort());
-  const deviceGroups = $derived([...new Set((devices ?? []).map((d) => d.group))].sort((a, b) => a.localeCompare(b)));
   const tagOn = (t) => has(query, tagToken(t));
   const flipTag = (t) => (query = toggle(query, tagToken(t)));
   const tagsOn = $derived(allTags.filter(tagOn).length);
@@ -473,16 +490,62 @@
   let sharing = $state(null);
   let removing = $state(null);
   let picked = $state({});
+  // Your own saved hosts picked too, by id (theirs, not the computers').
+  let pickedHosts = $state({});
   let bulk = $state(null);
-  const tickable = $derived(shownDevices.filter((d) => d.manage && !d.temporary));
+  // One card's (its menu, Move All): what the dialog acts on, in place of
+  // what's picked.
+  let bulkFor = $state(null);
+  // What Select All takes: what can be seen, not what's folded away.
+  const unfolded = $derived(sections.filter((sec) => !shut(sec)).flatMap((sec) => sec.items));
+  const tickable = $derived(unfolded.map((it) => it.device).filter((d) => d && d.manage && !d.temporary));
+  const tickableHosts = $derived(unfolded.map((it) => it.host).filter((h) => h?.mine));
   // Only what's shown: a filter hides the rest, and acting on what can't be
   // seen would surprise.
   const chosen = $derived(shownDevices.filter((d) => picked[d.id] && d.manage));
-  const selecting = $derived(chosen.length > 0);
+  const chosenHosts = $derived(shownHosts.filter((h) => pickedHosts[h.id] && h.mine));
+  const pickedCount = $derived(chosen.length + chosenHosts.length);
+  const selecting = $derived(pickedCount > 0);
   function pickAll() {
     const next = { ...picked };
     for (const d of tickable) next[d.id] = true;
     picked = next;
+    const hostsNext = { ...pickedHosts };
+    for (const h of tickableHosts) hostsNext[h.id] = true;
+    pickedHosts = hostsNext;
+  }
+  function clearPicks() {
+    picked = {};
+    pickedHosts = {};
+  }
+  // Every group a thing can move to: the computers' and your hosts'.
+  const allGroups = $derived([...new Set([...(devices ?? []).filter((d) => d.mine && !d.temporary).map((d) => d.group),
+    ...(hosts ?? []).filter((h) => h.mine && h.group).map((h) => h.group)])].filter(Boolean).sort((a, b) => a.localeCompare(b)));
+  function moveOne({ devices: ds = [], hosts: hs = [] }) {
+    const one = ds[0] ?? hs[0];
+    bulkFor = { devices: ds, hosts: hs, current: ds.length + hs.length === 1 ? (ds[0] ? ds[0].group : one.group || null) : undefined };
+    bulk = 'move';
+  }
+
+  // A saved host dragged onto a group's heading moves there, as in the app
+  // (the menus and the selection do the same without a mouse).
+  const fine = matchMedia('(pointer: fine)').matches;
+  let dragged = $state(null);
+  let dropOn = $state(null);
+  const takes = (sec) => !!dragged && (sec.group !== undefined || sec.loose) && (sec.group ?? '') !== (dragged.group ?? '');
+  async function dropIn(sec) {
+    const h = dragged;
+    dragged = dropOn = null;
+    if (!h) return;
+    const group = sec.group ?? '';
+    try {
+      const r = await api('POST', '/hosts/bulk', { ids: [h.id], action: 'move', group });
+      if (!r.results[0]?.ok) throw new Error(r.results[0]?.message ?? 'Not moved.');
+      toast(group ? t('bulkMovedTo', { group }) : t('bulkMovedOut'));
+      loadHosts();
+    } catch (e) {
+      toast(e.message, { error: true });
+    }
   }
 
   // ---- Groups: rename (computers and hosts alike), ungroup, share ----
@@ -525,6 +588,10 @@
   }
   // One saved host, from its menu, as the app's Share.
   let sharingHost = $state(null);
+  function looseMenu(sec) {
+    const mine = sec.items.map((i) => i.host).filter((h) => h?.mine);
+    return mine.length ? [{ label: t('hostsMoveAll'), icon: 'squares-four', run: () => moveOne({ hosts: mine }) }] : [];
+  }
   function groupMenu(sec) {
     const items = [{ label: 'Rename Group', icon: 'pencil-simple', run: () => { groupError = ''; renamingGroup = { from: sec.group, to: sec.group }; } }];
     if (hostsIn(sec.group).length) {
@@ -545,7 +612,10 @@
       if (!d.online && d.can_wake && d.manage) items.push({ label: t('commonWake'), icon: 'lightning', run: () => wakeDevice(d) });
       if (items.length) items.push('-');
       items.push({ label: t('hostComputerPage'), icon: 'identification-card', run: () => onOpen(d.id) });
-      if (d.manage && !d.temporary) items.push({ label: t('commonShare'), icon: 'share-network', run: () => (sharing = d) });
+      if (d.manage && !d.temporary) {
+        items.push({ label: t('hostMoveToGroup'), icon: 'squares-four', run: () => moveOne({ devices: [d] }) });
+        items.push({ label: t('commonShare'), icon: 'share-network', run: () => (sharing = d) });
+      }
       if (admin && d.agent === 'behind' && d.online && !updating[d.id]) items.push({ label: t('bulkUpdate'), icon: 'arrow-circle-up', run: () => update(d) });
       if (d.manage) items.push('-', { label: d.temporary ? 'End Help Session' : t('bulkRemove'), icon: d.temporary ? 'phone-disconnect' : 'minus-circle', danger: true, run: () => (removing = d) });
       return items;
@@ -557,6 +627,7 @@
     if (!h.mine) return items;
     items.push('-',
       { label: h.options?.favorite ? t('hostUnfavorite') : t('hostFavorite'), icon: h.options?.favorite ? 'star-fill' : 'star', run: () => toggleFavorite(h) },
+      { label: t('hostMoveToGroup'), icon: 'squares-four', run: () => moveOne({ hosts: [h] }) },
       { label: t('commonEdit'), icon: 'pencil-simple', run: () => (editing = h) },
       { label: t('commonDuplicate'), icon: 'copy-simple', run: () => duplicate(h) },
       { label: t('commonShare'), icon: 'share-network', run: () => (sharingHost = h) },
@@ -746,7 +817,11 @@
       {#if sec.title}
         <!-- As the app's group heading: folds away on a click, its count,
              and (for your own) Rename, Ungroup and Share behind the "…". -->
-        <div class="folder">
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="folder" class:drop={dropOn === sec.key}
+          ondragover={(e) => { if (takes(sec)) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; dropOn = sec.key; } }}
+          ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget) && dropOn === sec.key) dropOn = null; }}
+          ondrop={(e) => { if (takes(sec)) { e.preventDefault(); dropIn(sec); } }}>
           <h2>
             <button class="fold" type="button" aria-expanded={!shut(sec)} disabled={searching}
               title={searching ? undefined : shut(sec) ? `Show ${sec.title}` : `Hide ${sec.title}`} onclick={() => fold(sec.key, !shut(sec))}>
@@ -759,16 +834,20 @@
             <span class="pill">{folderOf(sec.group).shared ? 'Hosts Shared With Everyone' : `Hosts Shared With ${folderOf(sec.group).shared_with.length}`}</span>
           {/if}
           <span class="rule" aria-hidden="true"></span>
-          {#if sec.group}<MenuButton label="{sec.group} Group Actions" icon="dots-three-vertical" items={groupMenu(sec)} />{/if}
+          {#if sec.group}<MenuButton label="{sec.group} Group Actions" icon="dots-three-vertical" items={groupMenu(sec)} />
+          {:else if sec.loose && looseMenu(sec).length}<MenuButton label="{sec.title} Actions" icon="dots-three-vertical" items={looseMenu(sec)} />{/if}
         </div>
+        {#if sec.sub && !shut(sec)}<p class="folder-sub"><Icon name="arrows-clockwise" size={14} /><span>{sec.sub}</span></p>{/if}
       {/if}
       {#if !shut(sec)}
         <div class={view} role={view === 'compact' ? 'table' : view === 'list' ? 'list' : undefined} aria-label={sec.title || 'Computers'}>
           {#each sec.items as it (it.key)}
             {@const d = it.device}
-            <ComputerCard item={it} {view} menu={menuFor(it)} {selecting} slot={tickable.length > 0}
-              picked={!!(d && picked[d.id])}
-              onPick={d && d.manage && !d.temporary ? (on) => (picked = { ...picked, [d.id]: on }) : null}
+            <ComputerCard item={it} {view} menu={menuFor(it)} {selecting} slot={tickable.length + tickableHosts.length > 0}
+              picked={d ? !!picked[d.id] : !!pickedHosts[it.host.id]}
+              onPick={d ? (d.manage && !d.temporary ? (on) => (picked = { ...picked, [d.id]: on }) : null)
+                : it.host.mine ? (on) => (pickedHosts = { ...pickedHosts, [it.host.id]: on }) : null}
+              drag={fine && !selecting && !d && it.host.mine ? { start: () => (dragged = it.host), end: () => (dragged = dropOn = null) } : null}
               onConnect={() => connect(it)}
               onWake={d ? (d.can_wake && d.manage ? () => wakeDevice(d) : null) : it.host.mine && it.host.options?.mac ? () => wakeHost(it.host) : null}
               onPage={d ? () => onOpen(d.id) : null}
@@ -780,17 +859,28 @@
   {/if}
 {/if}
 
-{#if chosen.length}
-  <div class="bar" role="toolbar" aria-label="Actions for the {chosen.length} selected">
-    <span class="sel">{t('computersSelected', { count: chosen.length })}</span>
-    {#if chosen.length < tickable.length}<button class="button small" type="button" onclick={pickAll}>{t('hostsSelectAll')}</button>{/if}
-    <button class="button small" type="button" onclick={() => (bulk = 'wake')}><Icon name="lightning" size={16} />{t('bulkWake')}</button>
+{#if selecting}
+  <div class="bar" role="toolbar" aria-label="Actions for the {pickedCount} selected">
+    <span class="sel">{t('computersSelected', { count: pickedCount })}</span>
+    {#if pickedCount < tickable.length + tickableHosts.length}<button class="button small" type="button" onclick={pickAll}>{t('hostsSelectAll')}</button>{/if}
+    <!-- What only computers do shows when computers are picked. -->
+    {#if chosen.length}<button class="button small" type="button" onclick={() => (bulk = 'wake')}><Icon name="lightning" size={16} />{t('bulkWake')}</button>{/if}
     <button class="button small" type="button" onclick={() => (bulk = 'move')}><Icon name="squares-four" size={16} />{t('bulkMove')}</button>
     <button class="button small" type="button" onclick={() => (bulk = 'tag_add')}><Icon name="plus" size={16} />{t('bulkTag')}</button>
     <button class="button small" type="button" onclick={() => (bulk = 'tag_remove')}>{t('bulkUntag')}</button>
-    {#if admin}<button class="button small" type="button" onclick={() => (bulk = 'update')}><Icon name="arrow-circle-up" size={16} />{t('bulkUpdate')}</button>{/if}
-    <button class="button small danger-text" type="button" onclick={() => (bulk = 'remove')}><Icon name="minus-circle" size={16} />{t('bulkRemove')}</button>
-    <button class="icon clear" type="button" aria-label={t('computersClearSelection')} title={t('computersClearSelection')} onclick={() => (picked = {})}><Icon name="x-circle" size={18} /></button>
+    {#if admin && chosen.length}<button class="button small" type="button" onclick={() => (bulk = 'update')}><Icon name="arrow-circle-up" size={16} />{t('bulkUpdate')}</button>{/if}
+    {#if chosen.length && chosenHosts.length}
+      <!-- Removing a computer and deleting a host are different things,
+           each asked about on its own. -->
+      <!-- Says why on a click, which keyboard and touch reach too. -->
+      <button class="button small danger-text muted-action" type="button" aria-disabled="true" title={t('bulkMixedRemove')}
+        onclick={() => toast(t('bulkMixedRemove'))}><Icon name="minus-circle" size={16} />{t('bulkRemove')}</button>
+    {:else if chosen.length}
+      <button class="button small danger-text" type="button" onclick={() => (bulk = 'remove')}><Icon name="minus-circle" size={16} />{t('bulkRemove')}</button>
+    {:else}
+      <button class="button small danger-text" type="button" onclick={() => (bulk = 'delete')}><Icon name="trash" size={16} />{t('bulkDelete')}</button>
+    {/if}
+    <button class="icon clear" type="button" aria-label={t('computersClearSelection')} title={t('computersClearSelection')} onclick={clearPicks}><Icon name="x-circle" size={18} /></button>
   </div>
 {/if}
 
@@ -820,8 +910,10 @@
 {/if}
 
 {#if bulk}
-  <BulkDialog action={bulk} devices={chosen} groups={deviceGroups} tags={bulk === 'tag_remove' ? [...new Set(chosen.flatMap((d) => d.tags ?? []))].sort() : deviceTags}
-    onClose={(done) => { bulk = null; if (done) { picked = {}; loadDevices(); } }} />
+  <BulkDialog action={bulk} devices={bulkFor?.devices ?? chosen} hosts={bulkFor?.hosts ?? chosenHosts} groups={allGroups} current={bulkFor?.current}
+    synced={!!synced}
+    tags={bulk === 'tag_remove' ? [...new Set([...chosen.flatMap((d) => d.tags ?? []), ...chosenHosts.flatMap((h) => h.options?.tags ?? [])])].sort() : allTags}
+    onClose={(done) => { const one = !!bulkFor; bulk = null; bulkFor = null; if (done) { if (!one) clearPicks(); loadDevices(); loadHosts(); } }} />
 {/if}
 
 {#if flow}
@@ -932,6 +1024,13 @@
   .count { flex: none; padding: 1px 7px; border-radius: 99px; background: var(--high); color: var(--text-2); font-size: 12px; font-weight: 500; }
   .pill { flex: none; padding: 1px 8px; border-radius: var(--r-sm); background: var(--high); color: var(--text-2); font-size: 12px; font-weight: 600; }
   .rule { flex: 1; min-width: 12px; height: 1px; background: var(--border); }
+  /* A saved host dragged over a heading it can move to: the app's drop look. */
+  .folder { border: 1px solid transparent; border-radius: var(--r-md); padding: 2px 6px; margin-inline: -7px;
+    transition: background var(--quick) var(--ease), border-color var(--quick) var(--ease); }
+  .folder.drop { background: var(--accent-muted, color-mix(in srgb, var(--accent) 14%, transparent)); border-color: var(--accent); }
+  .muted-action { opacity: 0.5; }
+  .folder-sub { display: flex; align-items: flex-start; gap: 8px; max-width: 72ch; margin: -4px 0 14px; color: var(--text-2); font-size: 13px; line-height: 1.45; }
+  .folder-sub :global(svg) { flex: none; margin-top: 2px; color: var(--accent); }
 
   /* The three views. */
   .grid { display: grid; gap: 22px 18px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }

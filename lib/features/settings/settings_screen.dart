@@ -935,7 +935,7 @@ class _SectionBody extends StatelessWidget {
       title: context.l10n.settingsNavigation,
       children: <Widget>[
         SettingsChoice<bool>(
-          icon: PsIcons.sidebarSimple,
+          icon: PsIcons.textOutdent,
           title: context.l10n.settingsSidebar,
           subtitle: context.l10n.settingsSidebarBody,
           value: s.sidebarExpanded,

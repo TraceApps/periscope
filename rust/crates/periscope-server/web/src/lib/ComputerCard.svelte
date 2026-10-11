@@ -17,11 +17,13 @@
   //   system, os, picture, owner, tags, lastSeen, page }
   // extra(item): what else it shows under its name (an agent's update).
   // view: grid, list or compact. picked/onPick: selection, where it can be.
+  // drag: { start, end } for a saved host that can be dragged onto a group's
+  // heading. item.synced: kept in step with the Periscope app (a mark by its kind).
   // onConnect: the card's action; onWake: asleep, Wake beside it.
   // onTag(t)/tagOn(t): a tag pill narrows the list to it.
   // slot: keep a checkbox's room though this one has none, so rows line up.
   // fresh: it joined while the list was open (it lights up once).
-  let { item, view = 'grid', menu = [], picked = false, selecting = false, slot = false, onPick = null, onConnect, onWake = null, onTag, tagOn, onPage = null, extra = null, fresh = false } = $props();
+  let { item, view = 'grid', menu = [], picked = false, selecting = false, slot = false, onPick = null, onConnect, onWake = null, onTag, tagOn, onPage = null, extra = null, fresh = false, drag = null } = $props();
 
   const KINDS = { agent: 'Agent', ssh: 'SSH', sftp: 'SFTP', rdp: 'RDP', vnc: 'VNC' };
   const KIND_ICONS = { agent: 'periscope-mark', ssh: 'terminal-window', sftp: 'folders', rdp: 'desktop-tower', vnc: 'monitor-play' };
@@ -87,6 +89,10 @@
   </span>
 {/snippet}
 
+{#snippet syncMark(size)}
+  {#if item.synced}<span class="synced" title={t('hostSyncedTip')}><Icon name="arrows-clockwise" {size} /><span class="visually-hidden">{t('hostSyncedTip')}.</span></span>{/if}
+{/snippet}
+
 {#snippet pick()}
   {#if onPick}
     <input class="pick" type="checkbox" aria-label="Select {item.name}" checked={picked} onchange={(e) => onPick(e.currentTarget.checked)}>
@@ -96,14 +102,16 @@
 {/snippet}
 
 {#if view === 'grid'}
-  <article class="card" class:picked class:selecting aria-label={item.name}>
-    <button type="button" class="lens" class:ping class:asleep class:off class:blank={!item.picture || off} aria-label="{action} {item.name}" disabled={!can} onclick={(e) => { lensFrom(e.currentTarget); onConnect(); }}>
+  <article class="card" class:picked class:selecting aria-label={item.name} draggable={drag ? 'true' : undefined}
+    ondragstart={drag ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.name); drag.start(); } : undefined}
+    ondragend={drag ? () => drag.end() : undefined}>
+    <button type="button" class="lens" class:ping class:asleep class:off class:blank={!item.picture || off} aria-label="{action} {item.name}{item.synced ? `, ${t('hostSyncedTip').toLowerCase()}` : ''}" disabled={!can} onclick={(e) => { lensFrom(e.currentTarget); onConnect(); }}>
       {#if item.picture && !off}
         <img src={item.picture} alt="" loading="lazy" decoding="async">
       {:else}
         <span class="mark">{@render mark(48)}</span>
       {/if}
-      <span class="kind">{KINDS[item.kind] ?? item.kind}</span>
+      <span class="kind">{@render syncMark(12)}{KINDS[item.kind] ?? item.kind}</span>
       {#if item.picture && !off}<span class="corner">{@render mark(22)}</span>{/if}
       {#if can}<span class="hint"><span>{action}</span></span>{/if}
     </button>
@@ -120,13 +128,15 @@
     {#if extra}{@render extra(item)}{/if}
   </article>
 {:else if view === 'list'}
-  <div class="row" class:picked role="listitem">
+  <div class="row" class:picked role="listitem" draggable={drag ? 'true' : undefined}
+    ondragstart={drag ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.name); drag.start(); } : undefined}
+    ondragend={drag ? () => drag.end() : undefined}>
     {@render pick()}
     <button type="button" class="thumb" class:ping class:asleep class:off class:blank={!item.picture || off} aria-label="{action} {item.name}" disabled={!can} onclick={(e) => { lensFrom(e.currentTarget); onConnect(); }}>
       {#if item.picture && !off}<img src={item.picture} alt="" loading="lazy" decoding="async">{:else}{@render mark(28)}{/if}
     </button>
     <div class="text">
-      <div class="nm">{@render name()}<span class="kind-word">{KINDS[item.kind] ?? item.kind}</span></div>
+      <div class="nm">{@render name()}<span class="kind-word">{@render syncMark(12)}{KINDS[item.kind] ?? item.kind}</span></div>
       <div class="line">{@render status()}{#if meta}<span class="meta">{meta}</span>{/if}</div>
       {#if item.owner}<span class="owner">{item.owner}</span>{/if}
       {@render tags()}
@@ -140,10 +150,15 @@
     </div>
   </div>
 {:else}
-  <div class="compact" class:picked role="row">
+  <!-- Dragging is the mouse's shortcut; the keyboard has Move to Group in
+       its menu and the selection. -->
+  <!-- svelte-ignore a11y_interactive_supports_focus -->
+  <div class="compact" class:picked role="row" draggable={drag ? 'true' : undefined}
+    ondragstart={drag ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.name); drag.start(); } : undefined}
+    ondragend={drag ? () => drag.end() : undefined}>
     <span class="c-pick" role="cell">{@render pick()}</span>
     <span class="c-name" role="cell">{@render mark(22)}<span class="c-stack">{@render name()}{#if item.owner}<span class="owner">{item.owner}</span>{/if}</span></span>
-    <span class="kind-word" role="cell">{KINDS[item.kind] ?? item.kind}</span>
+    <span class="kind-word" role="cell">{@render syncMark(12)}{KINDS[item.kind] ?? item.kind}</span>
     <span class="meta" role="cell">{meta}</span>
     <span role="cell">{@render status()}</span>
     <span class="meta" role="cell">{item.lastSeen ?? ''}</span>
@@ -178,6 +193,8 @@
   .kind { position: absolute; top: 8px; right: 8px; padding: 1px 7px; border-radius: var(--r-sm); background: rgb(0 0 0 / 0.55);
     color: #ECEAE4; font-size: 12px; font-weight: 600; }
   .corner { position: absolute; right: 8px; bottom: 8px; display: inline-flex; }
+  .kind, .kind-word { display: inline-flex; align-items: center; gap: 4px; }
+  .synced { display: inline-flex; }
   .hint { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.35); opacity: 0;
     transition: opacity var(--quick) var(--ease); }
   .hint span { padding: 6px 12px; border-radius: var(--r-md); background: var(--accent-fill); color: var(--on-accent); font-weight: 700; font-size: 13px; }

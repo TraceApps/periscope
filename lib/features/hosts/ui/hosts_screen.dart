@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../../server/server_settings.dart' show showServerSignIn;
 import '../../server/help_someone.dart';
 import '../../server/manage/computer_bulk.dart';
+import '../../server/manage/manage_common.dart';
 import '../../server/manage/computer_screen.dart';
 import '../../server/manage/share_folder.dart';
 import '../../server/same_computer.dart';
@@ -574,7 +575,24 @@ class _HostsScreenState extends State<HostsScreen> {
 
   /// The server's computers picked to act on together, by id.
   final Set<int> _picked = <int>{};
-  bool get _selecting => _picked.isNotEmpty;
+
+  /// This device's own hosts picked, by id.
+  final Set<String> _pickedHosts = <String>{};
+
+  /// The sections as last drawn: Select All takes what isn't folded away.
+  List<_Section> _drawn = const <_Section>[];
+
+  /// Picking, of anything still there and shown (a picked host deleted, or
+  /// hidden by a filter, doesn't hold the bar open at "0 selected").
+  bool get _selecting {
+    final scope = AppScope.of(context);
+    final server = scope.server;
+    if (server != null &&
+        _filtered(server.hosts).any((h) => _picked.contains(_device(h)?.id))) {
+      return true;
+    }
+    return _filtered(scope.hosts.hosts).any((h) => _pickedHosts.contains(h.id));
+  }
 
   bool get _filtering =>
       _search.text.trim().isNotEmpty ||
@@ -712,7 +730,16 @@ class _HostsScreenState extends State<HostsScreen> {
     for (final owner in owners) {
       final list = others.where((h) => _device(h)?.owner == owner).toList();
       final name = tr.hostsOwnersComputers(owner);
-      more.add(_Section(null, name, list, collapsed.contains(name), start));
+      more.add(
+        _Section(
+          null,
+          name,
+          list,
+          collapsed.contains(name),
+          start,
+          others: true,
+        ),
+      );
       start += list.length;
     }
     // Others' hosts last, in their own section, by who shared them.
@@ -769,24 +796,67 @@ class _HostsScreenState extends State<HostsScreen> {
     int first = 0,
   ]) {
     final groups = _allGroups();
+    final scope = AppScope.of(context);
+    // This device's hosts in no group, kept in step with the web console:
+    // said so, so nobody wonders why the web console has them too.
+    final syncOn = scope.settings.syncWeb && (scope.server?.signedIn ?? false);
+    bool mirrored(Host h) =>
+        _ownHost(h) && (scope.shared?.isMirrored(h.id) ?? false);
+    final ungrouped = hosts.where((h) => h.group == null && _ownHost(h));
+    // Named Synced Hosts only when every one of them is; the note (and the
+    // mark on each) where any is, as some can be kept off the web console.
+    final note = syncOn && ungrouped.any(mirrored)
+        ? tr.hostsSyncedBodyApp(_serverName())
+        : null;
+    final loose = note != null && ungrouped.every(mirrored)
+        ? tr.hostsSynced
+        : tr.hostsUngrouped;
     // Kept while searching, as the web console keeps them: where a match
     // sits is part of what it is.
-    if (groups.isEmpty || !AppScope.of(context).settings.showGroups) {
+    if (groups.isEmpty || !scope.settings.showGroups) {
+      if (note != null && scope.settings.showGroups) {
+        return <_Section>[
+          _Section(
+            null,
+            loose,
+            hosts,
+            collapsed.contains(loose),
+            first,
+            note: note,
+          ),
+        ];
+      }
       return <_Section>[_Section(null, null, hosts, false, first)];
     }
     final out = <_Section>[];
     var start = first;
-    void add(String? group, String name, List<Host> list) {
+    void add(String? group, String name, List<Host> list, [String? note]) {
       if (list.isEmpty) return;
-      out.add(_Section(group, name, list, collapsed.contains(name), start));
+      out.add(
+        _Section(
+          group,
+          name,
+          list,
+          collapsed.contains(name),
+          start,
+          note: note,
+        ),
+      );
       start += list.length;
     }
 
     for (final g in groups) {
       add(g, g, hosts.where((h) => h.group == g).toList());
     }
-    add(null, tr.hostsUngrouped, hosts.where((h) => h.group == null).toList());
+    add(null, loose, hosts.where((h) => h.group == null).toList(), note);
     return out;
+  }
+
+  /// The server this device keeps its hosts in step with, as its address.
+  String _serverName() {
+    final url = AppScope.of(context).settings.serverUrl ?? '';
+    final host = Uri.tryParse(url)?.host ?? '';
+    return host.isEmpty ? url : host;
   }
 
   Future<void> _renameGroup(String group) async {
@@ -820,26 +890,58 @@ class _HostsScreenState extends State<HostsScreen> {
   }
 
   Future<void> _moveToGroup(Host host) async {
-    final hosts = AppScope.of(context).hosts;
+    final l = context.l10n;
+    final d = AppScope.of(context).server?.deviceFor(host);
+    if (d != null) {
+      await _moveMany(
+        l.hostMoveToGroupTitle(host.label),
+        <int>[d.id],
+        const <Host>[],
+        current: d.group,
+        hasCurrent: true,
+      );
+      return;
+    }
+    await _moveMany(
+      l.hostMoveToGroupTitle(host.label),
+      const <int>[],
+      <Host>[host],
+      current: host.group,
+      hasCurrent: true,
+    );
+  }
+
+  /// A group to move things to, as the web console asks it: each group one
+  /// tap, No Group where everything moved can be in none ([allowNone]: a
+  /// server's computer is always in one), and a new one named. [current]
+  /// (with [hasCurrent]) is ticked. Null when it's left; else the group
+  /// (null in it for none).
+  Future<(String?,)?> _pickGroup(
+    String title, {
+    String? current,
+    bool hasCurrent = false,
+    required bool allowNone,
+  }) async {
     final l = context.l10n;
     final choice = await showDialog<(bool, String?)>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: Text(l.hostMoveToGroupTitle(host.label)),
+        title: Text(title),
         children: <Widget>[
-          for (final g in hosts.allGroups)
+          for (final g in _allGroups())
             _GroupOption(
               icon: PsIcons.squaresFour,
               label: g,
-              selected: host.group == g,
+              selected: hasCurrent && current == g,
               onTap: () => Navigator.of(ctx).pop((true, g)),
             ),
-          _GroupOption(
-            icon: PsIcons.selectionSlash,
-            label: l.hostNoGroup,
-            selected: host.group == null,
-            onTap: () => Navigator.of(ctx).pop((true, null)),
-          ),
+          if (allowNone)
+            _GroupOption(
+              icon: PsIcons.selectionSlash,
+              label: l.hostNoGroup,
+              selected: hasCurrent && current == null,
+              onTap: () => Navigator.of(ctx).pop((true, null)),
+            ),
           const Divider(),
           _GroupOption(
             icon: PsIcons.plus,
@@ -850,7 +952,7 @@ class _HostsScreenState extends State<HostsScreen> {
         ],
       ),
     );
-    if (choice == null || !mounted) return;
+    if (choice == null || !mounted) return null;
     var (picked, group) = choice;
     if (!picked) {
       group = await _askGroupName(
@@ -858,9 +960,9 @@ class _HostsScreenState extends State<HostsScreen> {
         title: l.hostNewGroup,
         action: l.commonMove,
       );
-      if (group == null || !mounted) return;
+      if (group == null || !mounted) return null;
     }
-    await hosts.update(host.copyWith(group: group, clearGroup: group == null));
+    return (group,);
   }
 
   /// [child], picked up by a drag on a computer to drop on a group's
@@ -1119,39 +1221,230 @@ class _HostsScreenState extends State<HostsScreen> {
     unawaited(server.refresh());
   }
 
-  /// Picks or unpicks a server's computer, to act on with others.
+  /// Picks or unpicks a server's computer, or one of this device's own
+  /// hosts, to act on with others.
   void _toggle(Host host) {
     final d = AppScope.of(context).server?.deviceFor(host);
-    if (d == null || !d.manage || d.temporary) return;
+    if (d != null) {
+      if (!d.manage || d.temporary) return;
+      setState(() {
+        if (!_picked.remove(d.id)) _picked.add(d.id);
+      });
+      return;
+    }
+    if (!_ownHost(host)) return;
     setState(() {
-      if (!_picked.remove(d.id)) _picked.add(d.id);
+      if (!_pickedHosts.remove(host.id)) _pickedHosts.add(host.id);
     });
   }
 
-  /// The bar for the picked computers: the same actions as the web's.
-  Widget _selectionBar(BuildContext context, PeriscopeServer server) {
+  /// One of this device's own saved hosts (not a server's computer, one
+  /// shared with this person, or a quick connection).
+  bool _ownHost(Host host) =>
+      !host.fromServer && !host.sharedWithMe && !host.id.startsWith('quick:');
+
+  void _clearPicks() => setState(() {
+    _picked.clear();
+    _pickedHosts.clear();
+  });
+
+  /// "2 Computers and 3 Hosts", for a dialog's title.
+  String _what(int computers, int hosts) {
+    final l = context.l10n;
+    if (computers > 0 && hosts > 0) {
+      return l.pickedBoth(l.pickedComputers(computers), l.pickedHosts(hosts));
+    }
+    return computers > 0 ? l.pickedComputers(computers) : l.pickedHosts(hosts);
+  }
+
+  /// Moves [ids] (server computers) and [own] (this device's hosts) to a
+  /// group picked as one host's is ([title]; [current] for one thing).
+  /// Whether anything moved.
+  Future<bool> _moveMany(
+    String title,
+    List<int> ids,
+    List<Host> own, {
+    String? current,
+    bool hasCurrent = false,
+  }) async {
+    final scope = AppScope.of(context);
+    final server = scope.server;
+    final hosts = scope.hosts;
+    final group = await _pickGroup(
+      title,
+      current: current,
+      hasCurrent: hasCurrent,
+      allowNone: ids.isEmpty,
+    );
+    if (group == null || !mounted) return false;
+    final name = group.$1;
+    final l = context.l10n;
+    final moved = name == null ? l.bulkMovedOut : l.bulkMovedTo(name);
+    // This device's first (they can't fail), then the server's computers,
+    // whose answer (or what didn't move, and why) says it for both.
+    for (final h in own) {
+      final latest = hosts.hosts.where((x) => x.id == h.id).firstOrNull;
+      if (latest == null || latest.group == name) continue;
+      await hosts.update(
+        latest.copyWith(group: name, clearGroup: name == null),
+      );
+    }
+    if (!mounted) return true;
+    if (ids.isNotEmpty && server != null) {
+      await runBulk(context, server, ids, 'move', group: name, done: moved);
+      unawaited(server.refresh());
+    } else {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(moved)));
+    }
+    return true;
+  }
+
+  /// Tags or untags [ids] and [own] with a tag asked for once, kept as a
+  /// computer's tag is (lowercase, letters, digits, dashes and dots) on
+  /// both, so they match.
+  Future<bool> _tagMany(
+    List<int> ids,
+    List<Host> own, {
+    required bool add,
+  }) async {
+    final l = context.l10n;
+    final scope = AppScope.of(context);
+    final server = scope.server;
+    final hosts = scope.hosts;
+    final typed = await askText(
+      context,
+      title: add ? l.bulkTagTitle : l.bulkUntagTitle,
+      label: l.deviceTagLabel,
+      maxLength: 24,
+    );
+    if (typed == null || !mounted) return false;
+    final tag = cleanTag(typed);
+    if (tag.isEmpty) return false;
+    for (final h in own) {
+      final latest = hosts.hosts.where((x) => x.id == h.id).firstOrNull;
+      if (latest == null) continue;
+      final has = latest.tags.any((x) => x.toLowerCase() == tag);
+      // A host holds up to 20 (what the web console keeps).
+      if (add == has || (add && latest.tags.length >= 20)) continue;
+      await hosts.update(
+        latest.copyWith(
+          tags: add
+              ? <String>[...latest.tags, tag]
+              : latest.tags.where((x) => x.toLowerCase() != tag).toList(),
+        ),
+      );
+    }
+    if (!mounted) return true;
+    final done = l.bulkAllDone(ids.length + own.length);
+    if (ids.isNotEmpty && server != null) {
+      await runBulk(
+        context,
+        server,
+        ids,
+        add ? 'tag_add' : 'tag_remove',
+        tag: tag,
+        done: done,
+      );
+      unawaited(server.refresh());
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+    }
+    return true;
+  }
+
+  /// Deletes [own] after asking once, as one host's Delete does.
+  Future<bool> _deleteMany(List<Host> own) async {
+    final l = context.l10n;
+    final scope = AppScope.of(context);
+    // Said to go from the web console only where one of them is there.
+    final synced =
+        scope.settings.syncWeb &&
+        (scope.server?.signedIn ?? false) &&
+        own.any((h) => scope.shared?.isMirrored(h.id) ?? false);
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.bulkDeleteTitle(_what(0, own.length))),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(synced ? l.bulkDeleteBodyApp : l.bulkDeleteBodyLocal),
+            const SizedBox(height: Tk.s3),
+            // Which, as the web console lists them.
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: <Widget>[
+                for (final h in own.take(6)) Chip(label: Text(h.label)),
+                if (own.length > 6)
+                  Chip(label: Text(l.bulkAndMore(own.length - 6))),
+              ],
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l.commonCancel),
+          ),
+          FilledButton(
+            style: dangerButtonStyle(ctx),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l.bulkDelete),
+          ),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return false;
+    for (final host in own) {
+      await scope.tunnels.stopAll(host);
+      await scope.vault.forget(host.id);
+      await scope.previews.forget(host.id);
+      await scope.hosts.remove(host.id);
+    }
+    if (mounted) setState(() => _pickedHosts.removeAll(own.map((h) => h.id)));
+    return true;
+  }
+
+  /// The bar for what's picked (server computers, this device's hosts or
+  /// both): the same actions as the web's, each where it applies.
+  Widget _selectionBar(BuildContext context, PeriscopeServer? server) {
     final l = context.l10n;
     final c = PsColors.of(context);
-    // The server's computers the filters show now (not the last frame's).
-    final shown = _filtered(server.hosts);
+    // What the filters show now (not the last frame's).
+    final shownComputers = server == null
+        ? const <Host>[]
+        : _filtered(server.hosts);
     final ids = <int>[
-      for (final h in shown)
+      for (final h in shownComputers)
         if (_device(h) case final d? when _picked.contains(d.id)) d.id,
     ];
-    final admin = server.role == 'admin';
+    final allOwn = _filtered(AppScope.of(context).hosts.hosts)
+        .where(_ownHost)
+        .toList();
+    final own = allOwn.where((h) => _pickedHosts.contains(h.id)).toList();
+    // Select All takes what can be seen, not what's folded away.
+    final unfolded = <String>{
+      for (final sec in _drawn)
+        if (!sec.collapsed) ...sec.hosts.map((h) => h.id),
+    };
+    final shownOwn = allOwn.where((h) => unfolded.contains(h.id)).toList();
+    final admin = server?.role == 'admin';
     Future<void> after(Future<bool> run) async {
-      if (await run && mounted) {
-        setState(_picked.clear);
-        unawaited(server.refresh());
-      }
+      if (await run && mounted) _clearPicks();
     }
 
     // Only what's shown: a filter hides the rest, and acting on what
     // can't be seen would surprise.
     final manageable = <int>[
-      for (final h in shown)
-        if (_device(h) case final d? when d.manage && !d.temporary) d.id,
+      for (final h in shownComputers)
+        if (_device(h) case final d?
+            when d.manage && !d.temporary && unfolded.contains(h.id))
+          d.id,
     ];
+    final count = ids.length + own.length;
     return Material(
       color: c.surfaceRaised,
       elevation: 6,
@@ -1169,54 +1462,82 @@ class _HostsScreenState extends State<HostsScreen> {
               IconButton(
                 tooltip: l.computersClearSelection,
                 icon: const Icon(PsIcons.xCircle),
-                onPressed: () => setState(_picked.clear),
+                onPressed: _clearPicks,
               ),
               Padding(
                 padding: const EdgeInsets.only(right: Tk.s2),
                 child: Text(
-                  l.computersSelected(ids.length),
+                  l.computersSelected(count),
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
-              if (ids.length < manageable.length)
+              if (count < manageable.length + shownOwn.length)
                 TextButton(
-                  onPressed: () => setState(() => _picked.addAll(manageable)),
+                  onPressed: () => setState(() {
+                    _picked.addAll(manageable);
+                    _pickedHosts.addAll(shownOwn.map((h) => h.id));
+                  }),
                   child: Text(l.hostsSelectAll),
                 ),
+              // What only computers do shows when computers are picked.
+              if (ids.isNotEmpty && server != null)
+                TextButton.icon(
+                  onPressed: () => after(runBulk(context, server, ids, 'wake')),
+                  icon: const Icon(PsIcons.lightning, size: 18),
+                  label: Text(l.bulkWake),
+                ),
               TextButton.icon(
-                onPressed: () => after(runBulk(context, server, ids, 'wake')),
-                icon: const Icon(PsIcons.lightning, size: 18),
-                label: Text(l.bulkWake),
-              ),
-              TextButton.icon(
-                onPressed: () => after(bulkMove(context, server, ids)),
+                onPressed: () => after(
+                  _moveMany(
+                    l.bulkMovePickedTitle(_what(ids.length, own.length)),
+                    ids,
+                    own,
+                  ),
+                ),
                 icon: const Icon(PsIcons.squaresFour, size: 18),
                 label: Text(l.bulkMove),
               ),
               TextButton.icon(
-                onPressed: () =>
-                    after(bulkTag(context, server, ids, add: true)),
+                onPressed: () => after(_tagMany(ids, own, add: true)),
                 icon: const Icon(PsIcons.plus, size: 18),
                 label: Text(l.bulkTag),
               ),
               TextButton(
-                onPressed: () =>
-                    after(bulkTag(context, server, ids, add: false)),
+                onPressed: () => after(_tagMany(ids, own, add: false)),
                 child: Text(l.bulkUntag),
               ),
-              if (admin)
+              if (admin && ids.isNotEmpty && server != null)
                 TextButton.icon(
                   onPressed: () =>
                       after(runBulk(context, server, ids, 'update')),
                   icon: const Icon(PsIcons.arrowCircleUp, size: 18),
                   label: Text(l.bulkUpdate),
                 ),
-              TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: c.danger),
-                onPressed: () => after(bulkRemove(context, server, ids)),
-                icon: const Icon(PsIcons.minusCircle, size: 18),
-                label: Text(l.bulkRemove),
-              ),
+              // Removing a computer and deleting a host are different
+              // things, each asked about on its own.
+              if (ids.isNotEmpty && own.isNotEmpty)
+                // Says why on a tap, as the web console's does.
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: c.textFaint),
+                  onPressed: () => ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(l.bulkMixedRemove))),
+                  icon: const Icon(PsIcons.minusCircle, size: 18),
+                  label: Text(l.bulkRemove),
+                )
+              else if (ids.isNotEmpty && server != null)
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: c.danger),
+                  onPressed: () => after(bulkRemove(context, server, ids)),
+                  icon: const Icon(PsIcons.minusCircle, size: 18),
+                  label: Text(l.bulkRemove),
+                )
+              else
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: c.danger),
+                  onPressed: () => after(_deleteMany(own)),
+                  icon: const Icon(PsIcons.trash, size: 18),
+                  label: Text(l.bulkDelete),
+                ),
             ],
           ),
         ),
@@ -1410,6 +1731,7 @@ class _HostsScreenState extends State<HostsScreen> {
         await scope.vault.forget(host.id);
         await scope.previews.forget(host.id);
         await scope.hosts.remove(host.id);
+        if (mounted) setState(() => _pickedHosts.remove(host.id));
     }
   }
 
@@ -1506,6 +1828,7 @@ class _HostsScreenState extends State<HostsScreen> {
             );
             final everything = <Host>[...all, ...serverAll, ...sharedAll];
             _everything = everything;
+            _drawn = sections;
             // The Shared tag on this person's own hosts, as on the web.
             final sharesOut = _sharingOn ? scope.shared : null;
 
@@ -1562,6 +1885,8 @@ class _HostsScreenState extends State<HostsScreen> {
                   return (left, right);
                 }();
 
+                final syncOn =
+                    scope.settings.syncWeb && (server?.signedIn ?? false);
                 Widget card(Host host) => _draggableHost(
                   host,
                   enabled:
@@ -1577,8 +1902,15 @@ class _HostsScreenState extends State<HostsScreen> {
                       final d? when !d.mine && d.manage => d.owner,
                       _ => null,
                     },
+                    synced:
+                        syncOn &&
+                        _ownHost(host) &&
+                        (scope.shared?.isMirrored(host.id) ?? false),
                     selecting: _selecting,
-                    selected: _picked.contains(device(host)?.id),
+                    selected: switch (device(host)) {
+                      final d? => _picked.contains(d.id),
+                      null => _pickedHosts.contains(host.id),
+                    },
                     sharedOut: sharesOut?.isSharedOut(host.id) ?? false,
                     status: _status[host.id] ?? Reachability.unknown,
                     preview: showPreviews && !host.protocol.overSsh
@@ -1727,7 +2059,8 @@ class _HostsScreenState extends State<HostsScreen> {
                                         onDrop:
                                             draggable &&
                                                 !section.help &&
-                                                !section.shared
+                                                !section.shared &&
+                                                !section.others
                                             ? (host) => _dropInGroup(
                                                 host,
                                                 section.group,
@@ -1740,6 +2073,29 @@ class _HostsScreenState extends State<HostsScreen> {
                                               name,
                                               !section.collapsed,
                                             ),
+                                        note: section.note,
+                                        onMoveAll:
+                                            section.group == null &&
+                                                !section.help &&
+                                                !section.shared &&
+                                                !section.others &&
+                                                section.hosts.any(_ownHost)
+                                            ? () {
+                                                final own = section.hosts
+                                                    .where(_ownHost)
+                                                    .toList();
+                                                unawaited(
+                                                  _moveMany(
+                                                    context.l10n
+                                                        .bulkMovePickedTitle(
+                                                          _what(0, own.length),
+                                                        ),
+                                                    const <int>[],
+                                                    own,
+                                                  ),
+                                                );
+                                              }
+                                            : null,
                                         onRename: section.group == null
                                             ? null
                                             : () =>
@@ -1907,12 +2263,12 @@ class _HostsScreenState extends State<HostsScreen> {
     return PopScope(
       canPop: !_selecting,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(_picked.clear);
+        if (!didPop) _clearPicks();
       },
       child: Stack(
         children: <Widget>[
           body,
-          if (_selecting && server != null)
+          if (_selecting)
             Positioned(
               left: Tk.s4,
               right: Tk.s4,
@@ -2618,7 +2974,17 @@ class _Section {
     this.start, {
     this.help = false,
     this.shared = false,
+    this.others = false,
+    this.note,
   });
+
+  /// Another person's computers (an admin's view): not a place to move
+  /// this device's hosts to.
+  final bool others;
+
+  /// Under the heading: what these are (the hosts kept in step with the
+  /// web console).
+  final String? note;
 
   /// Help sessions: computers someone brought in to be helped, first.
   final bool help;
@@ -2651,10 +3017,19 @@ class _GroupHeader extends StatelessWidget {
     this.onShare,
     this.onDrop,
     this.icon,
+    this.note,
+    this.onMoveAll,
   });
 
   final String name;
   final String? group;
+
+  /// A line under the heading saying what these are.
+  final String? note;
+
+  /// Moves every one of this device's hosts here to a group (the hosts in
+  /// no group's heading).
+  final VoidCallback? onMoveAll;
 
   /// Before the name: help sessions and what's shared have their own.
   final IconData? icon;
@@ -2678,7 +3053,43 @@ class _GroupHeader extends StatelessWidget {
     final l = context.l10n;
     final motion = !MediaQuery.disableAnimationsOf(context);
     final drop = onDrop;
-    final heading = _heading(context, c, t, l, motion);
+    final row = _heading(context, c, t, l, motion);
+    final note = this.note;
+    final heading = note == null || collapsed
+        ? row
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              row,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Tk.s1, Tk.s1, Tk.s2, Tk.s1),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Icon(
+                          PsIcons.arrowsClockwise,
+                          size: 14,
+                          color: c.accent,
+                        ),
+                      ),
+                      const SizedBox(width: Tk.s2),
+                      Expanded(
+                        child: Text(
+                          note,
+                          style: t.bodySmall?.copyWith(color: c.textSecondary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
     if (drop == null) return heading;
     return DragTarget<Host>(
       onWillAcceptWithDetails: (d) => d.data.group != group,
@@ -2761,7 +3172,7 @@ class _GroupHeader extends StatelessWidget {
                 ),
                 const SizedBox(width: Tk.s3),
                 Expanded(child: Divider(color: c.border, height: 1)),
-                if (onRename != null)
+                if (onRename != null || onMoveAll != null)
                   PopupMenuButton<VoidCallback>(
                     tooltip: l.commonMore,
                     icon: Icon(
@@ -2771,11 +3182,18 @@ class _GroupHeader extends StatelessWidget {
                     ),
                     onSelected: (a) => a(),
                     itemBuilder: (_) => <PopupMenuEntry<VoidCallback>>[
-                      _headerItem(
-                        onRename!,
-                        PsIcons.pencilSimple,
-                        l.hostsGroupRename,
-                      ),
+                      if (onRename != null)
+                        _headerItem(
+                          onRename!,
+                          PsIcons.pencilSimple,
+                          l.hostsGroupRename,
+                        ),
+                      if (onMoveAll != null)
+                        _headerItem(
+                          onMoveAll!,
+                          PsIcons.squaresFour,
+                          l.hostsMoveAll,
+                        ),
                       if (onUngroup != null)
                         _headerItem(
                           onUngroup!,
@@ -2847,34 +3265,70 @@ Future<String?> _askGroupName(
   required String action,
   String initial = '',
 }) async {
-  final controller = TextEditingController(text: initial);
-  final l = context.l10n;
   final name = await showDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
+    builder: (_) =>
+        _GroupNameDialog(title: title, action: action, initial: initial),
+  );
+  final trimmed = name?.trim();
+  return trimmed == null || trimmed.isEmpty ? null : trimmed;
+}
+
+/// Asks a group's name. Its own widget, so the field's controller lives as
+/// long as the dialog does (through its closing fade), not just until it
+/// answers.
+class _GroupNameDialog extends StatefulWidget {
+  const _GroupNameDialog({
+    required this.title,
+    required this.action,
+    required this.initial,
+  });
+
+  final String title;
+  final String action;
+  final String initial;
+
+  @override
+  State<_GroupNameDialog> createState() => _GroupNameDialogState();
+}
+
+class _GroupNameDialogState extends State<_GroupNameDialog> {
+  late final TextEditingController _name = TextEditingController(
+    text: widget.initial,
+  );
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return AlertDialog(
+      title: Text(widget.title),
       content: TextField(
-        controller: controller,
+        controller: _name,
         autofocus: true,
         textCapitalization: TextCapitalization.words,
+        // As a computer's group (the web console's field too).
+        maxLength: 40,
         decoration: InputDecoration(labelText: l.hostsGroupName),
-        onSubmitted: (v) => Navigator.of(ctx).pop(v),
+        onSubmitted: (v) => Navigator.of(context).pop(v),
       ),
       actions: <Widget>[
         TextButton(
-          onPressed: () => Navigator.of(ctx).pop(),
+          onPressed: () => Navigator.of(context).pop(),
           child: Text(l.commonCancel),
         ),
         FilledButton(
-          onPressed: () => Navigator.of(ctx).pop(controller.text),
-          child: Text(action),
+          onPressed: () => Navigator.of(context).pop(_name.text),
+          child: Text(widget.action),
         ),
       ],
-    ),
-  );
-  controller.dispose();
-  final trimmed = name?.trim();
-  return trimmed == null || trimmed.isEmpty ? null : trimmed;
+    );
+  }
 }
 
 /// The kinds (Agent, RDP, VNC, SSH, SFTP) as one menu, as the web's Kind.

@@ -8800,6 +8800,126 @@ abstract class AppLocalizations {
   /// **'Done: {count} of {count}.'**
   String bulkAllDone(int count);
 
+  /// No description provided for @bulkMovePickedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move {what} to a Group'**
+  String bulkMovePickedTitle(String what);
+
+  /// No description provided for @bulkMovedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to {group}.'**
+  String bulkMovedTo(String group);
+
+  /// No description provided for @bulkMovedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved out of their group.'**
+  String get bulkMovedOut;
+
+  /// No description provided for @bulkDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get bulkDelete;
+
+  /// No description provided for @bulkDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {what}?'**
+  String bulkDeleteTitle(String what);
+
+  /// No description provided for @bulkDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This can\'t be undone.'**
+  String get bulkDeleteBody;
+
+  /// No description provided for @bulkDeleteBodySynced.
+  ///
+  /// In en, this message translates to:
+  /// **'They\'re deleted from the Periscope app too, the next time it syncs. This can\'t be undone.'**
+  String get bulkDeleteBodySynced;
+
+  /// No description provided for @bulkDeleteBodyApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Their saved passwords, previews and port forwards go with them, and they\'re deleted from the web console too. This can\'t be undone.'**
+  String get bulkDeleteBodyApp;
+
+  /// No description provided for @bulkDeleteBodyLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Their saved passwords, previews and port forwards go with them. This can\'t be undone.'**
+  String get bulkDeleteBodyLocal;
+
+  /// No description provided for @bulkMixedRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Select only computers, or only hosts, to remove them.'**
+  String get bulkMixedRemove;
+
+  /// No description provided for @bulkAndMore.
+  ///
+  /// In en, this message translates to:
+  /// **'and {count} more'**
+  String bulkAndMore(int count);
+
+  /// No description provided for @pickedComputers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 Computer} other{{count} Computers}}'**
+  String pickedComputers(int count);
+
+  /// No description provided for @pickedHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 Host} other{{count} Hosts}}'**
+  String pickedHosts(int count);
+
+  /// No description provided for @pickedBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'{computers} and {hosts}'**
+  String pickedBoth(String computers, String hosts);
+
+  /// No description provided for @hostsSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced Hosts'**
+  String get hostsSynced;
+
+  /// No description provided for @hostsSyncedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your saved hosts are kept in step with the Periscope app (last synced {when}), so changes made here go back to it. Change this in the app, under Account > Sync.'**
+  String hostsSyncedBody(String when);
+
+  /// No description provided for @hostsSyncedBodyApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosts with the sync mark are kept in step with the web console on {server}, so changes made there come back here. Change this in Account > Sync.'**
+  String hostsSyncedBodyApp(String server);
+
+  /// No description provided for @hostSyncedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept in step with the Periscope app'**
+  String get hostSyncedTip;
+
+  /// No description provided for @hostSyncedTipApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept in step with the web console'**
+  String get hostSyncedTipApp;
+
+  /// No description provided for @hostsMoveAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Move All to a Group'**
+  String get hostsMoveAll;
+
   /// No description provided for @addComputerBody.
   ///
   /// In en, this message translates to:
