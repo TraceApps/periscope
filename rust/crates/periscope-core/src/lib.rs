@@ -6,6 +6,7 @@
 
 mod link;
 mod liveness;
+pub mod ping;
 pub mod tls;
 pub use link::{LinkStats, tcp_rtt};
 pub use liveness::keep_alive;

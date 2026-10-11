@@ -4685,6 +4685,7 @@ dependencies = [
  "ksni",
  "libc",
  "opus2",
+ "periscope-core",
  "periscope-stream",
  "pipewire",
  "png",

@@ -80,6 +80,26 @@ pub struct Live {
     /// answer, by its number.
     pub pings: mpsc::UnboundedSender<u64>,
     pub waiting: Arc<std::sync::Mutex<std::collections::HashMap<u64, tokio::sync::oneshot::Sender<()>>>>,
+    /// It can ping another computer on its network for the server (Check
+    /// From the Network); agents before that can't.
+    pub probe: bool,
+}
+
+/// Checks asked of agents (Check From the Network), waiting for their
+/// answers, by number.
+static PROBES: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<u64, tokio::sync::oneshot::Sender<Value>>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// Asks the agent behind [tx] to ping [address] on its network, and waits
+/// (up to 15 s) for its answer: `{replies}` or `{error}`.
+pub async fn probe_through(tx: &mpsc::UnboundedSender<String>, address: std::net::Ipv4Addr) -> Option<Value> {
+    let n = PING_NUMBER.fetch_add(1, Ordering::Relaxed);
+    let (done, answer) = tokio::sync::oneshot::channel();
+    PROBES.lock().unwrap().insert(n, done);
+    let asked = serde_json::json!({ "type": "probe", "id": n, "address": address.to_string() }).to_string();
+    let got = if tx.send(asked).is_ok() { tokio::time::timeout(Duration::from_secs(15), answer).await.ok().and_then(Result::ok) } else { None };
+    PROBES.lock().unwrap().remove(&n);
+    got
 }
 
 /// An hour of the server's pings, one every PING_EVERY.
@@ -264,6 +284,7 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
             latency: std::collections::VecDeque::new(),
             pings,
             waiting: waiting.clone(),
+            probe: false,
         },
     );
     crate::log_line!("device #{id} online");
@@ -354,6 +375,12 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
 fn handle(app: &App, id: i64, text: &str) {
     let Ok(message) = serde_json::from_str::<Value>(text) else { return };
     match message["type"].as_str() {
+        Some("probe_result") => {
+            let n = message["id"].as_u64().unwrap_or(0);
+            if let Some(done) = PROBES.lock().unwrap().remove(&n) {
+                let _ = done.send(message);
+            }
+        }
         Some("hello") => {
             let about = message["about"].to_string();
             // Which build it runs (agents before this didn't say).
@@ -361,6 +388,7 @@ fn handle(app: &App, id: i64, text: &str) {
             let machine = message.get("machine").map_or_else(|| "{}".to_owned(), Value::to_string);
             if let Some(live) = app.agents.lock().unwrap().get_mut(&id) {
                 live.reports_update = message["agent"]["reports_update"].as_bool() == Some(true);
+                live.probe = message["agent"]["probe"].as_bool() == Some(true);
             }
             // Back as the service after an upgrade was asked for: done.
             // A failed one is forgotten once it's back: Try Again isn't

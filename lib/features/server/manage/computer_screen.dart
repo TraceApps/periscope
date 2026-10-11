@@ -688,6 +688,16 @@ class _ComputerScreenState extends State<ComputerScreen>
                 d['name'] as String,
               ),
             ),
+            onProbe: (address) => unawaited(
+              showProbe(
+                context,
+                AppScope.of(context).server!,
+                widget.id,
+                d['name'] as String,
+                address,
+                () => AppScope.of(context).hosts.hosts,
+              ),
+            ),
           ),
         ],
       ),
@@ -1556,12 +1566,20 @@ class _LinkDialogState extends State<_LinkDialog> {
 /// several lines where a network has them, and a bar that turns brass when
 /// it's nearly full (the web's page draws the same).
 class AboutSheet extends StatelessWidget {
-  const AboutSheet({required this.sections, this.onPing, super.key});
+  const AboutSheet({
+    required this.sections,
+    this.onPing,
+    this.onProbe,
+    super.key,
+  });
 
   final List<AboutSection> sections;
 
   /// Ping, beside the response time.
   final VoidCallback? onPing;
+
+  /// Check From the Network, for an offline computer's address.
+  final ValueChanged<String>? onProbe;
 
   @override
   Widget build(BuildContext context) {
@@ -1581,7 +1599,7 @@ class AboutSheet extends StatelessWidget {
               ),
             ),
           ),
-          FactSheet.of(s.facts, onPing: onPing),
+          FactSheet.of(s.facts, onPing: onPing, onProbe: onProbe),
         ],
       ],
     );
@@ -1597,12 +1615,14 @@ class FactSheet extends StatelessWidget {
     : facts = <AboutFact>[
         for (final f in facts) AboutFact(f.$1, f.$2, share: f.$3),
       ],
-      onPing = null;
+      onPing = null,
+      onProbe = null;
 
-  const FactSheet.of(this.facts, {this.onPing, super.key});
+  const FactSheet.of(this.facts, {this.onPing, this.onProbe, super.key});
 
   final List<AboutFact> facts;
   final VoidCallback? onPing;
+  final ValueChanged<String>? onProbe;
 
   @override
   Widget build(BuildContext context) {
@@ -1648,6 +1668,16 @@ class FactSheet extends StatelessWidget {
                             color: text.startsWith('MAC ') ? c.textFaint : null,
                           )
                         : t.bodyMedium,
+                  ),
+                if ((f.probe, onProbe) case (final address?, final probe?))
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: Tk.s2),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => probe(address),
+                    icon: const Icon(PsIcons.speedometer, size: 16),
+                    label: Text(context.l10n.probeAction),
                   ),
                 if (f.ping && onPing != null)
                   TextButton.icon(

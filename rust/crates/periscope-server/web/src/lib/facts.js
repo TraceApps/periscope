@@ -114,6 +114,14 @@ export function pingSummary(replies) {
   };
 }
 
+/** The address a computer is checked and woken at, as the server picks it:
+ *  its first wired IPv4 address, else its first Wi-Fi one. */
+export function wakeAddress(machine) {
+  const v4 = (x) => /^\d+\.\d+\.\d+\.\d+$/.test(x.address ?? '');
+  const nets = (machine?.addresses ?? []).filter((x) => (x.kind === 'wired' || x.kind === 'wifi') && v4(x));
+  return (nets.find((x) => x.kind === 'wired') ?? nets[0])?.address ?? null;
+}
+
 /** [d] (a computer from /api/devices/{id}) as titled groups of facts. */
 export function aboutSections(d, now = new Date()) {
   const a = d.about ?? {};
@@ -176,6 +184,9 @@ export function aboutSections(d, now = new Date()) {
     const latest = [...latency].reverse().find(([, ms]) => ms != null);
     network.push(fact(t('deviceResponseTime'), msText(latest ? latest[1] : null), { chart: latency, ping: true }));
   }
+  // Offline here: something on its network can check whether it's there.
+  const address = wakeAddress(m);
+  if (!d.online && address) network.push(fact(t('deviceResponseTime'), t('deviceResponseOffline'), { probe: address }));
   if (d.address) network.push(fact(isPublic(d.address) ? t('devicePublicAddress') : t('deviceConnectsFrom'), d.address, { mono: true }));
   network.push(fact(t('deviceLastSeen'), d.online ? t('computerNow') : d.last_seen ? momentText(d.last_seen, now) : t('manageNever')));
 

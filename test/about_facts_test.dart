@@ -252,13 +252,57 @@ void main() {
     )[3].facts.firstWhere((f) => f.label == 'Response Time');
     expect(rt.value, '31 ms');
     expect(rt.chart, hasLength(3));
+    // Offline: no times, Check From the Network instead.
+    final off = aboutSections(
+      <String, Object?>{...online, 'online': false},
+      l,
+      now: noon,
+    )[3].facts.firstWhere((f) => f.label == 'Response Time');
     expect(
-      aboutSections(
-        <String, Object?>{...online, 'online': false},
-        l,
-        now: noon,
-      )[3].facts.any((f) => f.label == 'Response Time'),
-      isFalse,
+      <Object?>[off.value, off.chart, off.probe],
+      <Object?>['Not connected', null, '192.0.2.106'],
     );
   });
+
+  test(
+    'an offline computer can be checked from its network, at its wired address',
+    () {
+      final offline = <String, Object?>{
+        ...desktop,
+        'online': false,
+        'machine': <String, Object?>{
+          ...(desktop['machine']! as Map<String, Object?>),
+          'addresses': [
+            {'network': 'Wi-Fi', 'kind': 'wifi', 'address': '192.0.2.7'},
+            {'network': 'Ethernet', 'kind': 'wired', 'address': '192.0.2.106'},
+            {'network': 'Ethernet', 'kind': 'wired', 'address': 'fe80::1'},
+          ],
+        },
+      };
+      final rt = aboutSections(
+        offline,
+        l,
+        now: noon,
+      )[3].facts.firstWhere((f) => f.label == 'Response Time');
+      expect(
+        <Object?>[rt.value, rt.probe],
+        <Object?>['Not connected', '192.0.2.106'],
+      );
+      final noAddress = <String, Object?>{
+        ...offline,
+        'machine': <String, Object?>{
+          ...(offline['machine']! as Map<String, Object?>),
+          'addresses': <Object?>[],
+        },
+      };
+      expect(
+        aboutSections(
+          noAddress,
+          l,
+          now: noon,
+        )[3].facts.any((f) => f.label == 'Response Time'),
+        isFalse,
+      );
+    },
+  );
 }

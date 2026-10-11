@@ -491,6 +491,31 @@ class _Fake {
           'people': 2,
           'devices': 2,
         });
+      case ('GET', '/api/devices/2'):
+        return ok({
+          ...laptop,
+          'machine': {
+            'addresses': [
+              {
+                'network': 'eno1',
+                'address': '192.0.2.6',
+                'kind': 'wired',
+                'mac': 'aa:bb:cc:dd:ee:01',
+              },
+            ],
+          },
+          'address': '192.0.2.2',
+          'notes': '',
+          'shared_names': <String>[],
+          'history': <Object?>[],
+        });
+      case ('POST', '/api/devices/2/probe'):
+        return ok({
+          'via': 'Desk',
+          'through': 'computer',
+          'address': '192.0.2.6',
+          'replies': [1.2, 1.0, null, 1.1],
+        });
       case ('POST', '/api/devices/1/ping'):
         return ok({
           'replies': [21, 24, null, 30, 22, 23, 25, 24, 26, 22],
@@ -1292,6 +1317,22 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('1 of 10 lost'), findsOneWidget);
+  });
+
+  testWidgets('an offline computer is checked from its network', (
+    tester,
+  ) async {
+    await open(tester, const ComputerScreen(2));
+    expect(find.text('Not connected'), findsOneWidget);
+    await tester.ensureVisible(find.text('Check From the Network'));
+    await tester.tap(find.text('Check From the Network'));
+    await settle(tester);
+    expect(find.text('Check Laptop From Its Network'), findsOneWidget);
+    expect(find.text('Desk reached it at 192.0.2.6.'), findsOneWidget);
+    expect(
+      find.text('Lowest 1.0 ms, average 1.1 ms, highest 1.2 ms, 1 of 4 lost'),
+      findsOneWidget,
+    );
   });
 
   testWidgets("a health check that fails doesn't keep Server shut", (

@@ -374,7 +374,7 @@ impl std::fmt::Display for Failure {
 
 /// Runs [cmd] and reads its output and exit status (None if it gave none), up
 /// to [limit].
-async fn exec(session: &Handle<Client>, cmd: &str, limit: Duration) -> Result<(Option<u32>, String, String), String> {
+pub(crate) async fn exec(session: &Handle<Client>, cmd: &str, limit: Duration) -> Result<(Option<u32>, String, String), String> {
     let mut channel = session.channel_open_session().await.map_err(|_| "the connection is gone".to_owned())?;
     channel.exec(true, cmd).await.map_err(|_| "it wouldn't run the command".to_owned())?;
     let (mut out, mut err, mut status) = (String::new(), String::new(), None);

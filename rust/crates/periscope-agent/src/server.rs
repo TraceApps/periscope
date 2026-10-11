@@ -186,7 +186,7 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
     }
     let _dropped = Dropped(status);
     read_timeout(&mut ws, Duration::from_secs(1));
-    let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": crate::update::build(), "reports_update": true, "runs_as": runs_as(help) });
+    let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": crate::update::build(), "reports_update": true, "probe": true, "runs_as": runs_as(help) });
     // What can be done here, as it is now: a controller driver installed
     // since this started shows on the computer's page from the next hello.
     ws.send(Message::text(
@@ -296,6 +296,10 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
             }
         } else {
             read_timeout(&mut ws, Duration::from_secs(1));
+        }
+        // Checks of another computer that have finished (Check From the Network).
+        for answer in crate::probe::drain() {
+            ws.send(Message::text(answer))?;
         }
         let read = ws.read();
         if read.is_ok() {
@@ -490,6 +494,12 @@ fn handle(
         // Wake a sleeping computer on this one's network: the server asks an
         // online agent that shares the LAN to send the magic packet, since
         // the server itself usually can't reach that network.
+        // Check From the Network: ping another computer here, answered on a
+        // later turn (probe.rs).
+        "probe" => {
+            crate::probe::start(m["id"].clone(), m["address"].as_str().unwrap_or(""));
+            None
+        }
         "wake" => {
             if let Some(mac) = m["mac"].as_str() {
                 match crate::wol::wake(mac) {

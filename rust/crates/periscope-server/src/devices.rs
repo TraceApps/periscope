@@ -645,6 +645,78 @@ pub async fn detail(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
     Ok(Json(out))
 }
 
+/// Check From the Network, for a computer that's offline here: something on
+/// its network pings its address, to tell asleep or off from on with its
+/// agent not connected. Through what a wake would go through, in the same
+/// order: the person's Wake Through for it, an online computer on its
+/// network whose agent can, or their Wake Router for its network (whose
+/// sign-in is typed each time, `ask` in the answer, as for a wake).
+pub async fn probe(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>, login: Option<Json<crate::gateway::WakeLogin>>) -> ApiResult<Json<Value>> {
+    listed(&app, &user, Some(id))?
+        .pop()
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That computer isn't there."))?;
+    let (name, machine): (String, String) =
+        app.db.lock().unwrap().query_row("SELECT name, machine FROM devices WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    if app.agents.lock().unwrap().contains_key(&id) {
+        return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} is online.")));
+    }
+    let nets = networks(&machine);
+    let Some(target) = wake_address(&nets).0 else {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, format!("{name} hasn't reported an address on its network. Connect to it once while it's on.")));
+    };
+    let login = login.map(|l| l.0).unwrap_or_default();
+    let via = wake_via_of(&app.db.lock().unwrap(), user.id, id)?;
+    if let Some(relay) = match via {
+        Some(via) => crate::gateway::relay_host(&app, user.id, &via)?,
+        None => None,
+    } {
+        return probe_through_router(&app, relay, target, login).await;
+    }
+    // An online computer on the network it's woken on, whose agent can.
+    let wake_nets = wake_networks(&nets, Some(target));
+    let helper = {
+        let agents = app.agents.lock().unwrap();
+        let db = app.db.lock().unwrap();
+        agents.iter().filter(|(aid, live)| **aid != id && live.probe).find_map(|(aid, live)| {
+            let (helper, m): (String, String) = db.query_row("SELECT name, machine FROM devices WHERE id = ?1", params![aid], |r| Ok((r.get(0)?, r.get(1)?))).ok()?;
+            networks(&m).iter().any(|a| shares_lan(a, &wake_nets)).then(|| (helper, live.tx.clone()))
+        })
+    };
+    if let Some((helper, tx)) = helper {
+        let answer = crate::agents::probe_through(&tx, target).await
+            .ok_or_else(|| ApiError::new(StatusCode::GATEWAY_TIMEOUT, format!("{helper} didn't answer.")))?;
+        if let Some(why) = answer["error"].as_str() {
+            return Err(ApiError::new(StatusCode::BAD_GATEWAY, format!("{helper}: {why}")));
+        }
+        return Ok(Json(json!({ "via": helper, "through": "computer", "address": target.to_string(), "replies": answer["replies"] })));
+    }
+    let mut trace = crate::server_log::WakeTrace::new(&name);
+    if let (Some(relay), _) = crate::gateway::wake_router_for(&app, user.id, None, Some(target), &mut trace)? {
+        return probe_through_router(&app, relay, target, login).await;
+    }
+    Err(ApiError::new(
+        StatusCode::CONFLICT,
+        format!("Nothing on {name}'s network can check it: no computer there with an up-to-date agent is online, and no Wake Router of yours serves it."),
+    ))
+}
+
+/// Pings [target] from [relay] over SSH (a router has ping, BusyBox's
+/// included), signed in as [login] says, or asks for its sign-in.
+async fn probe_through_router(app: &Arc<App>, relay: crate::gateway::Relay, target: std::net::Ipv4Addr, login: crate::gateway::WakeLogin) -> ApiResult<Json<Value>> {
+    let session = match crate::gateway::sign_in_relay(app, &relay, login).await? {
+        Ok(session) => session,
+        Err(ask) => return Ok(Json(ask)),
+    };
+    let ran = crate::wake_router::exec(&session, &format!("ping -c 4 -W 1 {target}"), std::time::Duration::from_secs(15)).await;
+    let _ = session.disconnect(russh::Disconnect::ByApplication, "", "en").await;
+    let (status, out, _) = ran.map_err(|why| ApiError::new(StatusCode::BAD_GATEWAY, format!("Couldn't check through {}: {why}.", relay.label)))?;
+    if status == Some(127) {
+        return Err(ApiError::new(StatusCode::BAD_GATEWAY, format!("{} has no ping command.", relay.label)));
+    }
+    let replies = periscope_core::ping::replies(&out, 4);
+    Ok(Json(json!({ "via": relay.label, "through": "router", "router": relay.client, "address": target.to_string(), "replies": replies })))
+}
+
 /// Ping on a computer's page: ten pings through its connection to the
 /// server, each answer's time in milliseconds (null for one that didn't
 /// come). For anyone who can see it; one at a time per computer.

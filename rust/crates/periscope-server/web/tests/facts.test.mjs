@@ -109,5 +109,19 @@ test('response times, and Ping in words', () => {
   const rt = aboutSections(online, noon)[3].facts.find((f) => f.label === 'Response Time');
   assert.equal(rt.value, '31 ms');
   assert.equal(rt.chart.length, 3);
-  assert.ok(!aboutSections({ ...online, online: false }, noon)[3].facts.some((f) => f.label === 'Response Time'));
+  // Offline: no times, Check From the Network instead.
+  const off = aboutSections({ ...online, online: false }, noon)[3].facts.find((f) => f.label === 'Response Time');
+  assert.deepEqual([off.value, off.chart, off.probe], ['Not connected', undefined, '192.0.2.106']);
+});
+
+test('an offline computer can be checked from its network, at its wired address', () => {
+  const offline = { ...desktop, online: false, machine: { ...desktop.machine, addresses: [
+    { network: 'Wi-Fi', kind: 'wifi', address: '192.0.2.7' },
+    { network: 'Ethernet', kind: 'wired', address: '192.0.2.106' },
+    { network: 'Ethernet', kind: 'wired', address: 'fe80::1' },
+  ] } };
+  const rt = aboutSections(offline, noon)[3].facts.find((f) => f.label === 'Response Time');
+  assert.deepEqual([rt.value, rt.probe], ['Not connected', '192.0.2.106']);
+  const noAddress = { ...offline, machine: { ...offline.machine, addresses: [] } };
+  assert.ok(!aboutSections(noAddress, noon)[3].facts.some((f) => f.label === 'Response Time'));
 });

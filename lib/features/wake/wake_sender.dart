@@ -143,6 +143,23 @@ String addressText(String name, int? resolved) {
 /// What a wake through a router needs from its SSH connection: a command's
 /// output (its interfaces), and a command's exit status and errors (the
 /// wake itself). An SSH client in the app, a stand-in in tests.
+/// Runs [command] on [router] from this device, signed in as the app keeps
+/// that host (Check From the Network through a Wake Router the server can't
+/// sign in to); null when it couldn't sign in.
+Future<String?> routerOutput(
+  BuildContext context,
+  Host router,
+  String command,
+) async {
+  final client = await openSshClient(context, router);
+  if (client == null) return null;
+  try {
+    return await _SshShell(client).output(command);
+  } finally {
+    client.close();
+  }
+}
+
 abstract class RouterShell {
   Future<String> output(String command);
 

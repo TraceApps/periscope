@@ -9268,6 +9268,96 @@ abstract class AppLocalizations {
   /// **'Ping Again'**
   String get pingAgain;
 
+  /// No description provided for @deviceResponseOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected'**
+  String get deviceResponseOffline;
+
+  /// No description provided for @probeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Check From the Network'**
+  String get probeAction;
+
+  /// No description provided for @probeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check {name} From Its Network'**
+  String probeTitle(String name);
+
+  /// No description provided for @probeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Something on its network pings its address ({address}): its Wake Through, a computer there, or a Wake Router, as a wake would go.'**
+  String probeBody(String address);
+
+  /// No description provided for @probeRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking'**
+  String get probeRunning;
+
+  /// No description provided for @probeAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'{via} reached it at {address}.'**
+  String probeAnswered(String via, String address);
+
+  /// No description provided for @probeAnsweredHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s on, but its agent isn\'t connected to the server. Restart the agent, or check the computer\'s network.'**
+  String get probeAnsweredHint;
+
+  /// No description provided for @probeSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'{via} got no answer from {address}.'**
+  String probeSilent(String via, String address);
+
+  /// No description provided for @probeSilentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s asleep, turned off, or not at that address any more.'**
+  String get probeSilentHint;
+
+  /// No description provided for @probeSignInNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{via} checks it from its own network. Sign in to it; this isn\'t saved.'**
+  String probeSignInNote(String via);
+
+  /// No description provided for @probeCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get probeCheck;
+
+  /// No description provided for @probeTrust.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust and Check'**
+  String get probeTrust;
+
+  /// No description provided for @probeAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Check Again'**
+  String get probeAgain;
+
+  /// No description provided for @probeRouterNotHere.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s checked through {router}, which isn\'t saved on this device. Check it from the web console, or save {router} here too.'**
+  String probeRouterNotHere(String router);
+
+  /// No description provided for @probeRouterUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t sign in to {router} to check it.'**
+  String probeRouterUnreachable(String router);
+
   /// No description provided for @deviceAddress.
   ///
   /// In en, this message translates to:

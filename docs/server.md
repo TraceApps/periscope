@@ -451,6 +451,19 @@ computer keeps their own, and it goes when the computer is removed. Automatic (n
 picked) is the usual order below. Bulk Wake skips a computer with one, as its sign-in is
 typed for one computer at a time.
 
+**Response Time, Ping and Check From the Network** (a computer's page, under
+Network, in the app and the web console): an online computer shows how long it takes to
+answer the server, with a line of the last hour (a lost ping marked in red), and **Ping**
+sends ten through its connection and gives each one's time, the lowest, average and
+highest, and how many were lost. An offline or asleep one has **Check From the
+Network** instead: something on its network pings its address, going the way a wake
+would (its Wake Through, then an online computer there whose agent is up to date, then
+your Wake Router for its network). An answer means it's on but its agent isn't
+connected; none means it's asleep, off, or not at that address. A router's sign-in is
+asked for as a wake asks it, and never saved on the server (the server would have to
+keep the key to read it back, so anyone with the server or a backup of it would have
+your router's password). The app uses a router as it's saved on the device instead.
+
 **Wake Routers** (Account > Wake Routers; the app's Settings > Wake > Wake Routers, and the
 same list, kept with your account so the two follow each other): your routers, or any
 SSH hosts on the networks your machines are on, each with the networks it serves, the

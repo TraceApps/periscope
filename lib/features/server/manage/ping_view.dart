@@ -6,8 +6,11 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/ps_icons.g.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../l10n/l10n.dart';
+import '../../hosts/model/host.dart';
+import '../../wake/wake_sender.dart' show routerOutput;
 import '../periscope_server.dart';
 import 'about_facts.dart';
+import 'ping_output.dart';
 
 /// A computer's response times, the last hour (one per server ping), as a
 /// line; a ping never answered is a mark in the danger color at the foot.
@@ -258,6 +261,202 @@ class _PingDialogState extends State<_PingDialog> {
           onPressed: _running ? null : () => unawaited(_run()),
           icon: const Icon(PsIcons.arrowCounterClockwise, size: 18),
           label: Text(l.pingAgain),
+        ),
+      ],
+    );
+  }
+}
+
+/// Check From the Network, for a computer that's offline here: something on
+/// its network pings [address] (its Wake Through, a computer there, or a
+/// Wake Router, as a wake would go). A router whose sign-in the server
+/// doesn't have is used from this device, signed in as it's saved here, as
+/// a wake through it is. The web console's check is the same.
+Future<void> showProbe(
+  BuildContext context,
+  PeriscopeServer server,
+  int id,
+  String name,
+  String address,
+  List<Host> Function() hosts,
+) => showDialog<void>(
+  context: context,
+  builder: (_) => _ProbeDialog(
+    server: server,
+    id: id,
+    name: name,
+    address: address,
+    hosts: hosts,
+  ),
+);
+
+class _ProbeDialog extends StatefulWidget {
+  const _ProbeDialog({
+    required this.server,
+    required this.id,
+    required this.name,
+    required this.address,
+    required this.hosts,
+  });
+
+  final PeriscopeServer server;
+  final int id;
+  final String name;
+  final String address;
+  final List<Host> Function() hosts;
+
+  @override
+  State<_ProbeDialog> createState() => _ProbeDialogState();
+}
+
+class _ProbeDialogState extends State<_ProbeDialog> {
+  /// (via, address, replies) once checked.
+  (String, String, List<double?>)? _result;
+  String? _error;
+  bool _running = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_run());
+  }
+
+  Future<void> _run() async {
+    setState(() {
+      _running = true;
+      _error = null;
+      _result = null;
+    });
+    List<double?> read(Object? x) => <double?>[
+      for (final r in (x as List? ?? const <Object?>[]))
+        (r as num?)?.toDouble(),
+    ];
+    try {
+      final r = await widget.server.api(
+        'POST',
+        '/devices/${widget.id}/probe',
+        body: const <String, Object>{},
+      ) as Map;
+      if (r['ask'] != null) {
+        // The server can't sign in to the router: this device can, as
+        // it's saved here.
+        if (!mounted) return;
+        final l = context.l10n;
+        final via = '${r['via'] ?? ''}';
+        final router = widget
+            .hosts()
+            .where((h) => h.id == r['router'])
+            .firstOrNull;
+        if (router == null) throw ServerException(l.probeRouterNotHere(via));
+        if (!mounted) return;
+        final out = await routerOutput(
+          context,
+          router,
+          'ping -c 4 -W 1 ${widget.address}',
+        );
+        if (out == null) {
+          throw ServerException(l.probeRouterUnreachable(router.label));
+        }
+        _result = (router.label, widget.address, pingReplies(out, 4));
+      } else {
+        _result = ('${r['via']}', '${r['address']}', read(r['replies']));
+      }
+    } on ServerException catch (e) {
+      _error = e.message;
+    } catch (e) {
+      _error = '$e';
+    }
+    if (mounted) setState(() => _running = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final result = _result;
+    final answered = result != null && result.$3.any((r) => r != null);
+    final (summary, lost) = result == null
+        ? (null, '')
+        : pingSummary(result.$3, l);
+    return AlertDialog(
+      title: Text(l.probeTitle(widget.name)),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              l.probeBody(widget.address),
+              style: t.bodyMedium?.copyWith(color: c.textSecondary),
+            ),
+            const SizedBox(height: Tk.s4),
+            if (_running)
+              Row(
+                children: <Widget>[
+                  const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: Tk.s2),
+                  Text(l.probeRunning),
+                ],
+              )
+            else if (_error case final error?)
+              Text(error, style: t.bodyMedium?.copyWith(color: c.danger))
+            else if (result != null)
+              Semantics(
+                liveRegion: true,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Icon(
+                      answered ? PsIcons.checkCircle : PsIcons.warning,
+                      color: answered ? c.reachable : c.accent,
+                    ),
+                    const SizedBox(width: Tk.s3),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            answered
+                                ? l.probeAnswered(result.$1, result.$2)
+                                : l.probeSilent(result.$1, result.$2),
+                            style: t.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (answered && summary != null)
+                            Text(
+                              '$summary, ${lost.toLowerCase()}',
+                              style: t.bodyMedium,
+                            ),
+                          Text(
+                            answered ? l.probeAnsweredHint : l.probeSilentHint,
+                            style: t.bodyMedium?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l.commonClose),
+        ),
+        FilledButton.icon(
+          onPressed: _running ? null : () => unawaited(_run()),
+          icon: const Icon(PsIcons.arrowCounterClockwise, size: 18),
+          label: Text(l.probeAgain),
         ),
       ],
     );

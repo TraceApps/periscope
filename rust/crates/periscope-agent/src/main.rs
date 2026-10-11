@@ -20,6 +20,7 @@ mod files;
 mod hostd;
 mod joining;
 mod os;
+mod probe;
 mod serve;
 mod server;
 mod settings;

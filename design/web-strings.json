@@ -399,5 +399,18 @@
   "pingSummary",
   "pingLost",
   "pingNoAnswers",
-  "pingAgain"
+  "pingAgain",
+  "deviceResponseOffline",
+  "probeAction",
+  "probeTitle",
+  "probeBody",
+  "probeRunning",
+  "probeAnswered",
+  "probeAnsweredHint",
+  "probeSilent",
+  "probeSilentHint",
+  "probeSignInNote",
+  "probeCheck",
+  "probeTrust",
+  "probeAgain"
 ]

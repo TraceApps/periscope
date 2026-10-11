@@ -18,6 +18,7 @@ class AboutFact {
     this.path,
     this.chart,
     this.ping = false,
+    this.probe,
   });
 
   final String label;
@@ -35,6 +36,25 @@ class AboutFact {
 
   /// Ping goes with it.
   final bool ping;
+
+  /// Check From the Network goes with it, for this address.
+  final String? probe;
+}
+
+/// The address a computer is checked and woken at, as the server picks it:
+/// its first wired IPv4 address, else its first Wi-Fi one (the web's
+/// wakeAddress).
+String? wakeAddress(Map<String, Object?> machine) {
+  final v4 = RegExp(r'^\d+\.\d+\.\d+\.\d+$');
+  final nets = <Map<Object?, Object?>>[
+    for (final x in (machine['addresses'] as List? ?? const <Object?>[]))
+      if (x is Map &&
+          (x['kind'] == 'wired' || x['kind'] == 'wifi') &&
+          v4.hasMatch('${x['address'] ?? ''}'))
+        x,
+  ];
+  final wired = nets.where((x) => x['kind'] == 'wired').firstOrNull;
+  return (wired ?? nets.firstOrNull)?['address'] as String?;
 }
 
 /// A response time's number: tenths under 10 ("0.3", "3.3"), whole above
@@ -347,6 +367,18 @@ List<AboutSection> aboutSections(
         ping: true,
       ),
     );
+  }
+  // Offline here: something on its network can check whether it's there.
+  if (!online) {
+    if (wakeAddress(m) case final address?) {
+      network.add(
+        AboutFact(
+          l.deviceResponseTime,
+          l.deviceResponseOffline,
+          probe: address,
+        ),
+      );
+    }
   }
   if (text(d, 'address') case final address?) {
     network.add(

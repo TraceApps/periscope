@@ -243,6 +243,7 @@ async fn main() -> Result<()> {
         .route("/devices/{id}/connection-notices", post(devices::connection_notices))
         .route("/devices/{id}/upgrade", post(devices::upgrade))
         .route("/devices/{id}/ping", post(devices::ping))
+        .route("/devices/{id}/probe", post(devices::probe))
         .route("/sessions", get(devices::sessions))
         .route("/devices/bulk", post(devices::bulk))
         .route("/devices/{id}/logs", get(devices::logs))

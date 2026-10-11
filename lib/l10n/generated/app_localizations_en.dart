@@ -5623,6 +5623,67 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pingAgain => 'Ping Again';
 
   @override
+  String get deviceResponseOffline => 'Not connected';
+
+  @override
+  String get probeAction => 'Check From the Network';
+
+  @override
+  String probeTitle(String name) {
+    return 'Check $name From Its Network';
+  }
+
+  @override
+  String probeBody(String address) {
+    return 'Something on its network pings its address ($address): its Wake Through, a computer there, or a Wake Router, as a wake would go.';
+  }
+
+  @override
+  String get probeRunning => 'Checking';
+
+  @override
+  String probeAnswered(String via, String address) {
+    return '$via reached it at $address.';
+  }
+
+  @override
+  String get probeAnsweredHint =>
+      'It\'s on, but its agent isn\'t connected to the server. Restart the agent, or check the computer\'s network.';
+
+  @override
+  String probeSilent(String via, String address) {
+    return '$via got no answer from $address.';
+  }
+
+  @override
+  String get probeSilentHint =>
+      'It\'s asleep, turned off, or not at that address any more.';
+
+  @override
+  String probeSignInNote(String via) {
+    return '$via checks it from its own network. Sign in to it; this isn\'t saved.';
+  }
+
+  @override
+  String get probeCheck => 'Check';
+
+  @override
+  String get probeTrust => 'Trust and Check';
+
+  @override
+  String get probeAgain => 'Check Again';
+
+  @override
+  String probeRouterNotHere(String router) {
+    return 'It\'s checked through $router, which isn\'t saved on this device. Check it from the web console, or save $router here too.';
+  }
+
+  @override
+  String probeRouterUnreachable(String router) {
+    return 'Couldn\'t sign in to $router to check it.';
+  }
+
+  @override
   String get deviceAddress => 'Connects From';
 
   @override
