@@ -176,6 +176,9 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         other => anyhow::anyhow!("couldn't connect to {}: {other}", e.url),
     })?;
     logln!("connected to {}", e.url);
+    // Small messages (pings, status, input) go out at once, not held by Nagle:
+    // a round trip over this connection stays the network's own.
+    no_delay(&mut ws);
     status.lock().unwrap().server = Some(true);
     // Not connected once this returns, however it does.
     struct Dropped<'a>(&'a Arc<Mutex<Status>>);
@@ -540,6 +543,15 @@ fn read_timeout(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>, t: Duration) {
         _ => return,
     };
     let _ = tcp.set_read_timeout(Some(t));
+}
+
+fn no_delay(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>) {
+    let tcp = match ws.get_mut() {
+        MaybeTlsStream::Plain(s) => s,
+        MaybeTlsStream::Rustls(s) => s.get_mut(),
+        _ => return,
+    };
+    let _ = tcp.set_nodelay(true);
 }
 
 #[cfg(test)]

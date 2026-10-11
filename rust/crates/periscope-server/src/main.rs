@@ -325,6 +325,13 @@ async fn main() -> Result<()> {
         data.display(),
         relay.map(|r| format!(", relaying on UDP port {}", r.port)).unwrap_or_default()
     );
+    // Small control messages (the agent's pings, status, input) go out at
+    // once rather than waiting on Nagle, so a round trip over this connection
+    // is the network's, not tens of milliseconds more, even on a fast network.
+    use axum::serve::ListenerExt;
+    let listener = listener.tap_io(|tcp| {
+        let _ = tcp.set_nodelay(true);
+    });
     // The address each request comes from, for the activity log.
     axum::serve(listener, router.into_make_service_with_connect_info::<std::net::SocketAddr>())
         .with_graceful_shutdown(async {
