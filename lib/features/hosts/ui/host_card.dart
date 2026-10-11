@@ -1447,7 +1447,7 @@ class _ProtocolBadge extends StatelessWidget {
 IconData protocolIcon(Protocol p) => switch (p) {
   Protocol.ssh => PsIcons.terminalWindow,
   Protocol.sftp => PsIcons.folders,
-  Protocol.rdp => PsIcons.desktop,
+  Protocol.rdp => PsIcons.desktopTower,
   Protocol.vnc => PsIcons.monitorPlay,
   Protocol.agent => PsIcons.monitor,
 };
@@ -1456,7 +1456,14 @@ IconData protocolIcon(Protocol p) => switch (p) {
 /// Periscope's mark in the same size and color.
 Widget kindIcon(Protocol p, {double size = 24, Color? color}) =>
     p == Protocol.agent
-    ? PeriscopeMark(size: size, color: color)
+    // Without a color, the icons' around it (a menu's text color), as an
+    // Icon takes, not the mark's own brass.
+    ? Builder(
+        builder: (context) => PeriscopeMark(
+          size: size,
+          color: color ?? IconTheme.of(context).color,
+        ),
+      )
     : Icon(protocolIcon(p), size: size, color: color);
 
 /// The lens: the desktop (or terminal) as last seen, lit when the machine

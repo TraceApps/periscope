@@ -34,13 +34,13 @@ const ID_CODE: usize = 12;
 const ID_UNINSTALL: usize = 13;
 const ID_QUIT: usize = 14;
 
-/// The icons, as on Linux (icons/pixmaps, ARGB): idle, someone's
-/// connected, at the size Windows scales best from.
-const IDLE: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-64.argb");
-const ACTIVE: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-active-64.argb");
-const RECORDING: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-recording-64.argb");
-const ASKING: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-asking-64.argb");
-const OFFLINE: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-offline-64.argb");
+/// The icons, as on Linux (icons/pixmaps, ARGB) but in the taskbar's own
+/// color: light here, at the size Windows scales best from.
+const IDLE: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-64-light.argb");
+const ACTIVE: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-active-64-light.argb");
+const RECORDING: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-recording-64-light.argb");
+const ASKING: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-asking-64-light.argb");
+const OFFLINE: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-offline-64-light.argb");
 /// The same in graphite, for a light taskbar, where the light mark wouldn't show.
 const IDLE_DARK: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-64-dark.argb");
 const ACTIVE_DARK: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-active-64-dark.argb");

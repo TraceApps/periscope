@@ -110,7 +110,7 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
                 ),
                 _group(
                   context.l10n.trustedRdpCerts,
-                  PsIcons.desktop,
+                  PsIcons.desktopTower,
                   _rdp,
                   hex: true,
                 ),

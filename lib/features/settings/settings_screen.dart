@@ -77,7 +77,7 @@ enum _Section {
     connections => PsIcons.network,
     wake => PsIcons.lightning,
     desktop => PsIcons.screencast,
-    input => PsIcons.handTap,
+    input => PsIcons.handPointing,
     terminal => PsIcons.terminal,
     thisComputer => PsIcons.laptop,
     security => PsIcons.shield,
@@ -1064,7 +1064,7 @@ class _SectionBody extends StatelessWidget {
         FutureBuilder<bool>(
           future: LauncherShortcuts.canAddTile(),
           builder: (context, snap) => SettingsLink(
-            icon: PsIcons.gridNine,
+            icon: PsIcons.plus,
             title: l.settingsTileAdd,
             subtitle: snap.data == true ? null : l.settingsTileAddBody,
             onTap: () async {

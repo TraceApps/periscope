@@ -1,5 +1,6 @@
 {
   "_doc": "The web console's icons, named as Phosphor names them (@phosphor-icons/core assets), so a name means the same picture here, in the app (PsIcons) and in the browser viewer. A name ending in -fill is that icon's Fill style (a selected or on state). One picture per meaning: see the icon review's meanings table. periscope-mark is the brand mark (Logo.svelte), drawn by tool/icons.py.",
+  "app-window": "app-window",
   "archive": "archive",
   "arrow-circle-up": "arrow-circle-up",
   "arrow-clockwise": "arrow-clockwise",
@@ -12,7 +13,6 @@
   "arrow-left": "arrow-left",
   "arrow-u-up-left": "arrow-u-up-left",
   "arrows-in": "arrows-in",
-  "arrows-out": "arrows-out",
   "arrows-out-simple": "arrows-out-simple",
   "article": "article",
   "asterisk": "asterisk",
@@ -25,9 +25,9 @@
   "camera": "camera",
   "caret-down": "caret-down",
   "caret-right": "caret-right",
-  "caret-up": "caret-up",
   "chart-line": "chart-line",
   "chart-line-up": "chart-line-up",
+  "chart-line-up-fill": "!chart-line-up",
   "check": "check",
   "check-circle": "check-circle",
   "circle-dashed": "circle-dashed",
@@ -40,7 +40,7 @@
   "corners-in": "corners-in",
   "corners-out": "corners-out",
   "crosshair": "crosshair",
-  "desktop": "desktop",
+  "desktop-tower": "desktop-tower",
   "dots-three-vertical": "dots-three-vertical",
   "download-simple": "download-simple",
   "envelope-simple": "envelope-simple",
@@ -145,6 +145,7 @@
   "warning": "warning",
   "warning-circle": "warning-circle",
   "wifi-high": "wifi-high",
+  "wifi-high-fill": "!wifi-high",
   "x": "x",
   "x-circle": "x-circle"
 }

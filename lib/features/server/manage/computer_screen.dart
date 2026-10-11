@@ -3,6 +3,9 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../../core/widgets/periscope_mark.dart';
+
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
@@ -593,7 +596,8 @@ class _ComputerScreenState extends State<ComputerScreen>
             if (host?.os case final os?)
               OsBadge(os: os, size: 56)
             else
-              Icon(PsIcons.monitor, size: 40, color: colors.textSecondary),
+              // A computer with the agent, of no known system: its kind.
+              PeriscopeMark(size: 40, color: colors.textSecondary),
             const SizedBox(width: Tk.s4),
             Expanded(
               child: Column(

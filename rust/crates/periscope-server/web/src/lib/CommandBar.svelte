@@ -53,7 +53,7 @@
         tags: h.options?.tags ?? [], group: h.group ?? '',
         canConnect: true, canWake: h.mine && !!h.options?.mac && reach[h.id] !== true,
         canFiles: h.protocol === 'ssh', hasPage: false, canShare: h.mine, lastUsed: h.last_used ?? 0,
-        sub: `${h.username ? `${h.username}@` : ''}${h.address}${port}`, icon: h.protocol === 'ssh' ? 'terminal-window' : h.protocol === 'vnc' ? 'monitor-play' : 'desktop',
+        sub: `${h.username ? `${h.username}@` : ''}${h.address}${port}`, icon: h.protocol === 'ssh' ? 'terminal-window' : h.protocol === 'vnc' ? 'monitor-play' : 'desktop-tower',
       };
     }),
   ]);

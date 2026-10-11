@@ -2,6 +2,7 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
+import '../hosts/ui/host_card.dart' show kindIcon;
 import '../../core/widgets/adaptive.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
@@ -161,7 +162,7 @@ class _MachineTile extends StatelessWidget {
           : CircleAvatar(
               radius: 18,
               backgroundColor: c.surface,
-              child: Icon(PsIcons.monitor, color: c.accent, size: 20),
+              child: kindIcon(host.protocol, color: c.accent, size: 20),
             ),
       title: Text(host.label, overflow: TextOverflow.ellipsis),
       subtitle: Text(

@@ -24,7 +24,7 @@
   let { item, view = 'grid', menu = [], picked = false, selecting = false, slot = false, onPick = null, onConnect, onWake = null, onTag, tagOn, onPage = null, extra = null, fresh = false } = $props();
 
   const KINDS = { agent: 'Agent', ssh: 'SSH', sftp: 'SFTP', rdp: 'RDP', vnc: 'VNC' };
-  const KIND_ICONS = { agent: 'periscope-mark', ssh: 'terminal-window', sftp: 'folders', rdp: 'desktop', vnc: 'monitor-play' };
+  const KIND_ICONS = { agent: 'periscope-mark', ssh: 'terminal-window', sftp: 'folders', rdp: 'desktop-tower', vnc: 'monitor-play' };
   const asleep = $derived(item.status === 'asleep');
   const off = $derived(item.status === 'offline');
   const dot = $derived(item.waking ? 'asleep' : item.viewer ? 'in-use' : item.status);

@@ -67,7 +67,7 @@
   },
   {
    "meaning": "RDP (kind)",
-   "glyph": "desktop"
+   "glyph": "desktop-tower"
   },
   {
    "meaning": "VNC (kind)",
@@ -1180,6 +1180,10 @@
     "stop"
    ],
    "fill": true
+  },
+  {
+   "meaning": "Touch and Input (settings section)",
+   "glyph": "hand-pointing"
   }
  ]
 }

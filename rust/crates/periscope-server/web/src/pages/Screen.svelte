@@ -1329,8 +1329,8 @@
               <Icon name={muted ? 'speaker-high' : 'speaker-slash'} size={20} />{muted ? 'Unmute' : 'Mute'}</button>
           {/if}
           <button class="item" role="menuitem" type="button" onclick={() => { screenshot(); menuOpen = false; }}><Icon name="camera" size={20} />Save Screenshot</button>
-          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; recording ? stopRecording() : startRecording(); }}><Icon name={recording ? 'video-camera' : 'video-camera'} size={20} />{recording ? 'Stop Recording' : 'Record Session'}</button>
-          <button class="item" role="menuitem" type="button" onclick={() => { showStats(!statsOn); menuOpen = false; }}><Icon name="chart-line-up" size={20} />{statsOn ? 'Hide Performance' : 'Show Performance'}</button>
+          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; recording ? stopRecording() : startRecording(); }}><Icon name={recording ? 'video-camera-slash' : 'video-camera'} size={20} />{recording ? 'Stop Recording' : 'Record Session'}</button>
+          <button class="item" role="menuitem" type="button" onclick={() => { showStats(!statsOn); menuOpen = false; }}><Icon name={statsOn ? 'chart-line-up-fill' : 'chart-line-up'} size={20} />{statsOn ? 'Hide Performance' : 'Show Performance'}</button>
           <button class="item" role="menuitem" type="button" onclick={() => { info = true; menuOpen = false; }}><Icon name="article" size={20} />Session Info</button>
           <hr>
           {#if !host?.temporary}

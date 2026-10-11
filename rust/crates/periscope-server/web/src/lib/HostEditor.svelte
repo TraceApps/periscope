@@ -133,7 +133,7 @@
   const fingerprintText = (fp) => (/^[0-9a-f]+$/i.test(fp ?? '') && fp.length % 2 === 0 ? fp.toUpperCase().match(/../g).join(':') : (fp ?? ''));
 
   // The protocol tiles, and arrow keys between them as a radio group has.
-  const PROTOCOLS = [['ssh', 'SSH', 'terminal-window', t('editorProtocolSshBody')], ['rdp', 'RDP', 'desktop', t('editorProtocolRdpBody')], ['vnc', 'VNC', 'monitor-play', t('editorProtocolVncBody')]];
+  const PROTOCOLS = [['ssh', 'SSH', 'terminal-window', t('editorProtocolSshBody')], ['rdp', 'RDP', 'desktop-tower', t('editorProtocolRdpBody')], ['vnc', 'VNC', 'monitor-play', t('editorProtocolVncBody')]];
   function pickProtocol(value) {
     editing.protocol = value;
     protocolChanged();

@@ -197,7 +197,7 @@ xterm.TerminalTheme terminalColors(
   TerminalTheme.paper => _theme(
     bg: const Color(0xFFFAFAF7),
     fg: const Color(0xFF2B2B2B),
-    cursor: const Color(0xFF0B9484),
+    cursor: const Color(0xFF7C5A0C),
     ansi: const <int>[
       0xFF2B2B2B,
       0xFFC0392B,

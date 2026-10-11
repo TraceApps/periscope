@@ -4192,7 +4192,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             ),
             item(
               _SessionAction.record,
-              _recording ? PsIcons.videoCamera : PsIcons.videoCamera,
+              _recording ? PsIcons.videoCameraSlash : PsIcons.videoCamera,
               _recording ? l.sessionStopRecording : l.sessionRecordSession,
             ),
             item(
@@ -4227,11 +4227,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               item(_SessionAction.power, PsIcons.plugCharging, l.powerMenu),
             ],
           <PopupMenuEntry<_SessionAction>>[
-            item(
-              _SessionAction.disconnect,
-              PsIcons.plugs,
-              l.commonDisconnect,
-            ),
+            item(_SessionAction.disconnect, PsIcons.plugs, l.commonDisconnect),
           ],
         ];
         return <PopupMenuEntry<_SessionAction>>[

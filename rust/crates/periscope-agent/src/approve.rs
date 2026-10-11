@@ -10,10 +10,10 @@ use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
-/// Periscope's own mark (tray::install_icons puts it in the person's icon
-/// theme), the same picture as the tray's, where it named a theme icon
-/// that most desktops (KDE's Breeze among them) don't have.
-const ICON: &str = "periscope-agent";
+/// Periscope's own mark in brass (tray::install_icons puts it in the
+/// person's icon theme), where it named a theme icon that most desktops
+/// (KDE's Breeze among them) don't have.
+const ICON: &str = "periscope-agent-notify";
 
 use anyhow::{Context, Result};
 use futures_util::StreamExt as _;

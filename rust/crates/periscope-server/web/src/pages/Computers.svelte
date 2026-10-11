@@ -548,7 +548,7 @@
       return items;
     }
     const h = it.host;
-    const items = [{ label: t('commonConnect'), icon: h.protocol === 'ssh' ? 'plugs-connected' : 'plugs-connected', run: () => openHost(h) }];
+    const items = [{ label: t('commonConnect'), icon: 'plugs-connected', run: () => openHost(h) }];
     if (h.protocol === 'ssh') items.push({ label: t('navFiles'), icon: 'folder-open', run: () => openHost(h, 'files') });
     if (h.mine && h.options?.mac && reach[h.id] !== true) items.push({ label: t('commonWake'), icon: 'lightning', run: () => wakeHost(h) });
     if (!h.mine) return items;

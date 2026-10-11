@@ -249,10 +249,10 @@ device taking over, a new password or unpairing the device ends that.
 
 ## The tray icon and settings
 
-The agent's tray icon is Periscope's mark in the panel's own color (KDE
-matches it to the panel; elsewhere it's light, and dark on a light Windows
-taskbar). A dot at its bottom right shows what's going on, and it says it in
-words when you point at it:
+The agent's tray icon is Periscope's mark: in the panel's own color on KDE,
+light or dark to match the taskbar on Windows, and brass elsewhere. A dot at
+its bottom right shows what's going on, and it says it in words when you
+point at it:
 
 | Icon | Means |
 |---|---|

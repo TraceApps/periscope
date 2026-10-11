@@ -96,7 +96,7 @@ class _HostActions extends StatelessWidget {
       // its session: nothing about it is kept here.
       if (mineOnly && !(host.canWake && status == Reachability.reachable))
         _Big(
-          icon: PsIcons.lightning,
+          icon: host.canWake ? PsIcons.lightning : PsIcons.wrench,
           label: host.canWake ? l.commonWake : l.hostSetUpWake,
           onTap: () =>
               pick(host.canWake ? HostAction.wake : HostAction.setUpWake),

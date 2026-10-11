@@ -75,4 +75,22 @@ void main() {
         .toSet();
     expect(viewerNames.difference(pictures()), isEmpty);
   });
+
+  test('a meaning with two pictures uses both in the app', () {
+    // A toggle drawn the same either way (Stop Recording as Record) has
+    // lost its second picture.
+    final dart = File('lib/core/theme/ps_icons.g.dart').readAsStringSync();
+    final used = RegExp(r'static const IconData (\w+) =')
+        .allMatches(dart)
+        .map((m) => m[1]!)
+        .map((n) => n.endsWith('Fill') ? n.substring(0, n.length - 4) : n)
+        .map(kebab)
+        .toSet();
+    for (final m in meanings) {
+      for (final g
+          in ((m['states'] as List?) ?? const <Object?>[]).cast<String>()) {
+        expect(used, contains(g), reason: '${m['meaning']}: $g');
+      }
+    }
+  });
 }

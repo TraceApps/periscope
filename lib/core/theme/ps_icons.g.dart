@@ -100,7 +100,7 @@ abstract final class PsIcons {
   static const IconData cursor = IconData(0xe1dc, fontFamily: 'PhosphorRegular');
   static const IconData cursorText = IconData(0xe7d8, fontFamily: 'PhosphorRegular');
   static const IconData database = IconData(0xe1de, fontFamily: 'PhosphorRegular');
-  static const IconData desktop = IconData(0xe560, fontFamily: 'PhosphorRegular');
+  static const IconData desktopTower = IconData(0xe562, fontFamily: 'PhosphorRegular');
   static const IconData deviceMobile = IconData(0xe1e0, fontFamily: 'PhosphorRegular');
   static const IconData devices = IconData(0xeba4, fontFamily: 'PhosphorRegular');
   static const IconData doorOpen = IconData(0xe7e6, fontFamily: 'PhosphorRegular');
@@ -156,6 +156,7 @@ abstract final class PsIcons {
   static const IconData handArrowDown = IconData(0xea4e, fontFamily: 'PhosphorRegular');
   static const IconData handGrabbing = IconData(0xe57c, fontFamily: 'PhosphorRegular');
   static const IconData handHeart = IconData(0xe810, fontFamily: 'PhosphorRegular');
+  static const IconData handPointing = IconData(0xe29a, fontFamily: 'PhosphorRegular');
   static const IconData handTap = IconData(0xec90, fontFamily: 'PhosphorRegular');
   static const IconData handshake = IconData(0xe582, fontFamily: 'PhosphorRegular');
   static const IconData hardDrives = IconData(0xe2a0, fontFamily: 'PhosphorRegular');
@@ -299,6 +300,7 @@ abstract final class PsIcons {
   static const IconData usersThree = IconData(0xe68e, fontFamily: 'PhosphorRegular');
   static const IconData vault = IconData(0xe76e, fontFamily: 'PhosphorRegular');
   static const IconData videoCamera = IconData(0xe4da, fontFamily: 'PhosphorRegular');
+  static const IconData videoCameraSlash = IconData(0xe4dc, fontFamily: 'PhosphorRegular');
   static const IconData warning = IconData(0xe4e0, fontFamily: 'PhosphorRegular');
   static const IconData warningCircle = IconData(0xe4e2, fontFamily: 'PhosphorRegular');
   static const IconData waveSine = IconData(0xea9a, fontFamily: 'PhosphorRegular');
