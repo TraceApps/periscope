@@ -15,6 +15,14 @@
 //!
 //! To the agent, the viewer seems to be at the relay's address, and so
 //! does the agent to the viewer: to each, a plain peer.
+//!
+//! Where UDP doesn't get through (a network that lets only web traffic
+//! out, a server reached through a Cloudflare Tunnel), an end can reach the
+//! relay over a WebSocket at /api/relay instead, one packet to a message
+//! (the same packets, the same hello and checks): an [End] is either. An
+//! agent can have both, and is sent to over UDP while it's heard from
+//! there; the relay answers each hello ([ACK]), so it knows whether its UDP
+//! gets through.
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -27,6 +35,47 @@ use tokio::net::UdpSocket;
 /// How an agent's hello starts (periscope_stream::peer::RELAY_HELLO): no
 /// WebRTC packet starts with 0xFF.
 const HELLO: &[u8] = b"\xffPSR";
+
+/// The relay's answer to a hello, on the way it came (an older relay sends
+/// none, and its agents don't wait for one).
+pub const ACK: &[u8] = b"\xffPSA";
+
+/// An agent heard from over UDP this recently is sent to there; else over
+/// its WebSocket, if it has one. Its hellos come every 10 s.
+const AGENT_UDP_FRESH: Duration = Duration::from_secs(25);
+
+/// The most WebSocket ends at once, and how long one may stay without
+/// joining a session.
+const MOST_STREAMS: usize = 512;
+const STREAM_UNUSED: Duration = Duration::from_secs(30);
+
+/// One end of a session, as the relay reaches it: a UDP address, or a
+/// WebSocket (by its number).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum End {
+    Udp(SocketAddr),
+    Stream(u64),
+}
+
+impl std::fmt::Display for End {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            End::Udp(a) => write!(f, "{a}"),
+            End::Stream(n) => write!(f, "a WebSocket (#{n})"),
+        }
+    }
+}
+
+/// What to do with a packet that came in.
+#[derive(PartialEq, Debug)]
+enum Route {
+    /// Nowhere (not for any session, or turned away).
+    Drop,
+    /// To the session's other end.
+    To(End),
+    /// An agent's hello: answered with [ACK], on the way it came.
+    Ack,
+}
 
 /// A session nobody used, or that has gone quiet, is let go.
 const UNUSED: Duration = Duration::from_secs(30);
@@ -47,8 +96,10 @@ enum Side {
 }
 
 struct Session {
-    agent: Option<SocketAddr>,
-    viewer: Option<SocketAddr>,
+    /// The agent over UDP, and when last heard there; over a WebSocket.
+    agent_udp: Option<(SocketAddr, Instant)>,
+    agent_stream: Option<u64>,
+    viewer: Option<End>,
     viewer_heard: Instant,
     viewer_ufrag: String,
     agent_ufrag: Option<String>,
@@ -63,10 +114,45 @@ struct Session {
     turned_away: u64,
 }
 
+impl Session {
+    fn new(viewer_ufrag: &str) -> Self {
+        let now = Instant::now();
+        Session {
+            agent_udp: None,
+            agent_stream: None,
+            viewer: None,
+            viewer_heard: now,
+            viewer_ufrag: viewer_ufrag.to_owned(),
+            agent_ufrag: None,
+            created: now,
+            last: now,
+            bytes: 0,
+            to_agent: 0,
+            to_viewer: 0,
+            turned_away: 0,
+        }
+    }
+
+    /// Where the agent is sent to: over UDP while it's heard there, else
+    /// its WebSocket, else the UDP address it had.
+    fn agent(&self) -> Option<End> {
+        match (self.agent_udp, self.agent_stream) {
+            (Some((a, at)), _) if at.elapsed() < AGENT_UDP_FRESH => Some(End::Udp(a)),
+            (_, Some(n)) => Some(End::Stream(n)),
+            (Some((a, _)), None) => Some(End::Udp(a)),
+            (None, None) => None,
+        }
+    }
+
+    fn agent_heard(&self) -> bool {
+        self.agent_udp.is_some() || self.agent_stream.is_some()
+    }
+}
+
 #[derive(Default)]
 struct Table {
     sessions: HashMap<String, Session>,
-    by_addr: HashMap<SocketAddr, (String, Side)>,
+    by_addr: HashMap<End, (String, Side)>,
     /// Sessions by the agent's ufrag, for a viewer's first check.
     by_ufrag: HashMap<String, String>,
     /// The server's own address each end sends to: what's passed on to it
@@ -82,8 +168,9 @@ struct Table {
 impl Table {
     fn remove(&mut self, token: &str) {
         if let Some(s) = self.sessions.remove(token) {
-            for addr in [s.agent, s.viewer].into_iter().flatten() {
-                self.forget(addr);
+            let agents = [s.agent_udp.map(|(a, _)| End::Udp(a)), s.agent_stream.map(End::Stream)];
+            for end in agents.into_iter().chain([s.viewer]).flatten() {
+                self.forget(end);
             }
             if let Some(u) = s.agent_ufrag {
                 self.by_ufrag.remove(&u);
@@ -94,57 +181,86 @@ impl Table {
                 s.bytes as f64 / 1e6,
                 s.to_agent,
                 s.to_viewer,
-                if s.agent.is_some() { "the computer said hello" } else { "never heard from the computer" },
+                match (s.agent_udp.is_some(), s.agent_stream.is_some()) {
+                    (true, true) => "the computer said hello over UDP and a WebSocket",
+                    (true, false) => "the computer said hello",
+                    (false, true) => "the computer said hello over a WebSocket",
+                    (false, false) => "never heard from the computer",
+                },
                 if s.viewer.is_some() { ", the viewer checked in" } else { ", never heard from the viewer" },
                 if s.turned_away > 0 { format!(", {} checks from its other addresses unanswered", s.turned_away) } else { String::new() },
             );
         }
     }
 
-    fn forget(&mut self, addr: SocketAddr) {
-        self.by_addr.remove(&addr);
-        self.reached_at.remove(&addr);
+    fn forget(&mut self, end: End) {
+        self.by_addr.remove(&end);
+        if let End::Udp(a) = end {
+            self.reached_at.remove(&a);
+        }
+    }
+
+    /// A WebSocket end gone: out of whatever session it was in.
+    fn stream_closed(&mut self, n: u64) {
+        let end = End::Stream(n);
+        if let Some((token, side)) = self.by_addr.remove(&end)
+            && let Some(s) = self.sessions.get_mut(&token)
+        {
+            match side {
+                Side::Agent if s.agent_stream == Some(n) => s.agent_stream = None,
+                Side::Viewer if s.viewer == Some(end) => s.viewer = None,
+                _ => {}
+            }
+        }
     }
 
     /// [from], an end of a session, sent to the server's address [to]: what
     /// goes to it goes out from there.
     fn reached(&mut self, from: SocketAddr, to: Option<std::net::Ipv4Addr>) {
         if let Some(to) = to
-            && self.by_addr.contains_key(&from)
+            && self.by_addr.contains_key(&End::Udp(from))
         {
             self.reached_at.insert(from, to);
         }
     }
 
     /// Where a packet from [from] goes, if anywhere.
-    fn route(&mut self, packet: &[u8], from: SocketAddr) -> Option<SocketAddr> {
+    fn route(&mut self, packet: &[u8], from: End) -> Route {
         let now = Instant::now();
         if let Some(token) = packet.strip_prefix(HELLO) {
-            let token = std::str::from_utf8(token).ok()?;
-            let s = self.sessions.get_mut(token)?;
-            if s.agent != Some(from) {
-                if let Some(old) = s.agent.replace(from) {
-                    self.by_addr.remove(&old);
-                    self.reached_at.remove(&old);
+            let Ok(token) = std::str::from_utf8(token) else { return Route::Drop };
+            let Some(s) = self.sessions.get_mut(token) else { return Route::Drop };
+            // One UDP address and one WebSocket at a time: a new one takes
+            // the old one's place.
+            let old = match from {
+                End::Udp(a) => s.agent_udp.replace((a, now)).map(|(o, _)| End::Udp(o)),
+                End::Stream(n) => s.agent_stream.replace(n).map(End::Stream),
+            };
+            s.last = now;
+            if old != Some(from) {
+                if let Some(old) = old {
+                    self.forget(old);
                 }
                 self.by_addr.insert(from, (token.to_owned(), Side::Agent));
             }
-            s.last = now;
-            return None;
+            return Route::Ack;
         }
         if let Some((token, side)) = self.by_addr.get(&from) {
-            let s = self.sessions.get_mut(token)?;
+            let side = *side;
+            let Some(s) = self.sessions.get_mut(token) else { return Route::Drop };
             s.last = now;
             s.bytes += packet.len() as u64;
-            if s.bytes >= CARRIED && s.agent.is_some() && s.viewer.is_some() {
-                self.carried = Some(crate::auth::now());
+            if let (Side::Agent, End::Udp(a)) = (side, from)
+                && s.agent_udp.is_some_and(|(u, _)| u == a)
+            {
+                s.agent_udp = Some((a, now));
             }
-            let s = self.sessions.get_mut(token)?;
+            let carried = s.bytes >= CARRIED && s.agent_heard() && s.viewer.is_some();
             let to = match side {
                 Side::Agent => s.viewer,
                 Side::Viewer => {
                     s.viewer_heard = now;
-                    s.agent
+                    s.agent()
                 }
             };
             if to.is_some() {
@@ -153,32 +269,36 @@ impl Table {
                     Side::Viewer => s.to_agent += 1,
                 }
             }
-            return to;
+            if carried {
+                self.carried = Some(crate::auth::now());
+            }
+            return to.map_or(Route::Drop, Route::To);
         }
-        // A viewer's first check, from an address not seen yet.
-        let (agent_ufrag, viewer_ufrag) = stun_username(packet)?.split_once(':')?;
-        let token = self.by_ufrag.get(agent_ufrag)?.clone();
-        let s = self.sessions.get_mut(&token)?;
+        // A viewer's first check, from an end not seen yet.
+        let Some((agent_ufrag, viewer_ufrag)) = stun_username(packet).and_then(|u| u.split_once(':')) else { return Route::Drop };
+        let Some(token) = self.by_ufrag.get(agent_ufrag).cloned() else { return Route::Drop };
+        let Some(s) = self.sessions.get_mut(&token) else { return Route::Drop };
         if s.viewer_ufrag != viewer_ufrag {
-            return None;
+            return Route::Drop;
         }
         if s.viewer.is_some() && s.viewer_heard.elapsed() < MOVED {
-            // One viewer address at a time; its other addresses' checks go
-            // unanswered, and the one that works is the one it uses.
+            // One viewer end at a time; its other ends' checks go unanswered,
+            // and the one that works is the one it uses.
             s.turned_away += 1;
-            return None;
+            return Route::Drop;
         }
-        if let Some(old) = s.viewer.replace(from) {
-            self.by_addr.remove(&old);
-            self.reached_at.remove(&old);
-        }
+        let old = s.viewer.replace(from);
         s.viewer_heard = now;
         s.last = now;
-        self.by_addr.insert(from, (token, Side::Viewer));
-        if s.agent.is_some() {
+        let agent = s.agent();
+        if agent.is_some() {
             s.to_agent += 1;
         }
-        s.agent
+        if let Some(old) = old {
+            self.forget(old);
+        }
+        self.by_addr.insert(from, (token, Side::Viewer));
+        agent.map_or(Route::Drop, Route::To)
     }
 }
 
@@ -186,6 +306,10 @@ pub struct Relay {
     table: Mutex<Table>,
     /// The UDP port it's on.
     pub port: u16,
+    socket: std::sync::OnceLock<Arc<UdpSocket>>,
+    /// The WebSocket ends, by number: where what's passed to each goes.
+    streams: Mutex<HashMap<u64, tokio::sync::mpsc::Sender<Vec<u8>>>>,
+    next_stream: std::sync::atomic::AtomicU64,
 }
 
 impl Relay {
@@ -214,8 +338,12 @@ impl Relay {
         let relay = Arc::new(Self {
             table: Mutex::default(),
             port,
+            socket: std::sync::OnceLock::new(),
+            streams: Mutex::default(),
+            next_stream: std::sync::atomic::AtomicU64::new(1),
         });
         let socket = Arc::new(socket);
+        let _ = relay.socket.set(socket.clone());
         let mut narrow = Narrow::from_env();
         let r = relay.clone();
         tokio::spawn(async move {
@@ -224,19 +352,29 @@ impl Relay {
                 let Ok((n, from, arrived_at)) = recv(&socket, &mut buf).await else {
                     continue;
                 };
-                let (to, from_agent, out_from) = {
+                let (route, from_agent, out_from) = {
                     let mut table = r.table.lock().unwrap();
-                    let to = table.route(&buf[..n], from);
+                    let route = table.route(&buf[..n], End::Udp(from));
                     table.reached(from, arrived_at);
-                    let out_from = to.and_then(|t| table.reached_at.get(&t).copied());
-                    (to, table.by_addr.get(&from).is_some_and(|(_, s)| *s == Side::Agent), out_from)
+                    let out_from = match route {
+                        Route::To(End::Udp(t)) => table.reached_at.get(&t).copied(),
+                        Route::Ack => arrived_at,
+                        _ => None,
+                    };
+                    (route, table.by_addr.get(&End::Udp(from)).is_some_and(|(_, s)| *s == Side::Agent), out_from)
                 };
-                let Some(to) = to else { continue };
-                match narrow.as_mut().filter(|_| from_agent) {
-                    Some(narrow) => narrow.pass(&socket, buf[..n].to_vec(), to, out_from),
-                    None => {
-                        let _ = send(&socket, &buf[..n], to, out_from).await;
+                match route {
+                    Route::Drop => {}
+                    Route::Ack => {
+                        let _ = send(&socket, ACK, from, out_from).await;
                     }
+                    Route::To(End::Stream(id)) => r.to_stream(id, &buf[..n]),
+                    Route::To(End::Udp(to)) => match narrow.as_mut().filter(|_| from_agent) {
+                        Some(narrow) => narrow.pass(&socket, buf[..n].to_vec(), to, out_from),
+                        None => {
+                            let _ = send(&socket, &buf[..n], to, out_from).await;
+                        }
+                    },
                 }
             }
         });
@@ -265,23 +403,7 @@ impl Relay {
     /// A new session for a viewer whose offer has [viewer_ufrag]: its token.
     pub fn open(&self, viewer_ufrag: &str) -> String {
         let token = crate::auth::token(16);
-        let now = Instant::now();
-        self.table.lock().unwrap().sessions.insert(
-            token.clone(),
-            Session {
-                agent: None,
-                viewer: None,
-                viewer_heard: now,
-                viewer_ufrag: viewer_ufrag.to_owned(),
-                agent_ufrag: None,
-                created: now,
-                last: now,
-                bytes: 0,
-                to_agent: 0,
-                to_viewer: 0,
-                turned_away: 0,
-            },
-        );
+        self.table.lock().unwrap().sessions.insert(token.clone(), Session::new(viewer_ufrag));
         token
     }
 
@@ -297,6 +419,106 @@ impl Relay {
     pub fn close(&self, token: &str) {
         self.table.lock().unwrap().remove(token);
     }
+
+    /// [data] to WebSocket end [n], if it's still there and has room (a
+    /// packet it can't take is lost, as over UDP).
+    fn to_stream(&self, n: u64, data: &[u8]) {
+        if let Some(tx) = self.streams.lock().unwrap().get(&n) {
+            let _ = tx.try_send(data.to_vec());
+        }
+    }
+
+    /// A new WebSocket end: its number, and what's passed to it. None when
+    /// there are too many already.
+    fn stream_open(&self) -> Option<(u64, tokio::sync::mpsc::Receiver<Vec<u8>>)> {
+        let mut streams = self.streams.lock().unwrap();
+        if streams.len() >= MOST_STREAMS {
+            return None;
+        }
+        let n = self.next_stream.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        // A second or so of a picture, then packets are dropped.
+        let (tx, rx) = tokio::sync::mpsc::channel(1024);
+        streams.insert(n, tx);
+        Some((n, rx))
+    }
+
+    /// A packet from WebSocket end [n].
+    async fn stream_packet(&self, n: u64, packet: &[u8]) {
+        let (route, out_from) = {
+            let mut table = self.table.lock().unwrap();
+            let route = table.route(packet, End::Stream(n));
+            let out_from = match route {
+                Route::To(End::Udp(t)) => table.reached_at.get(&t).copied(),
+                _ => None,
+            };
+            (route, out_from)
+        };
+        match route {
+            Route::Drop => {}
+            Route::Ack => self.to_stream(n, ACK),
+            Route::To(End::Stream(to)) => self.to_stream(to, packet),
+            Route::To(End::Udp(to)) => {
+                if let Some(socket) = self.socket.get() {
+                    let _ = send(socket, packet, to, out_from).await;
+                }
+            }
+        }
+    }
+
+    fn stream_closed(&self, n: u64) {
+        self.streams.lock().unwrap().remove(&n);
+        self.table.lock().unwrap().stream_closed(n);
+    }
+
+    /// Whether WebSocket end [n] is in a session.
+    fn stream_joined(&self, n: u64) -> bool {
+        self.table.lock().unwrap().by_addr.contains_key(&End::Stream(n))
+    }
+}
+
+/// The relay over a WebSocket (/api/relay), for an end UDP doesn't get
+/// through for: each binary message one packet, each way. Nothing is asked
+/// of it but what UDP asks (a hello's token, a check's ufrags); one that
+/// joins no session in a while is let go.
+pub async fn tunnel(axum::extract::State(app): axum::extract::State<Arc<crate::App>>, ws: axum::extract::WebSocketUpgrade) -> axum::response::Response {
+    use axum::response::IntoResponse as _;
+    let Some(relay) = app.relay.clone() else {
+        return (axum::http::StatusCode::NOT_FOUND, "This server has no relay.").into_response();
+    };
+    ws.max_message_size(4096).on_upgrade(move |socket| run_tunnel(relay, socket))
+}
+
+async fn run_tunnel(relay: Arc<Relay>, mut socket: axum::extract::ws::WebSocket) {
+    use axum::extract::ws::Message;
+    let Some((n, mut rx)) = relay.stream_open() else {
+        let _ = socket.send(Message::Close(None)).await;
+        return;
+    };
+    let opened = Instant::now();
+    let mut check = tokio::time::interval(Duration::from_secs(5));
+    loop {
+        tokio::select! {
+            got = socket.recv() => match got {
+                Some(Ok(Message::Binary(packet))) if packet.len() <= 2048 => relay.stream_packet(n, &packet).await,
+                Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
+                Some(Ok(_)) => {}
+            },
+            out = rx.recv() => match out {
+                Some(packet) => {
+                    if socket.send(Message::Binary(packet.into())).await.is_err() {
+                        break;
+                    }
+                }
+                None => break,
+            },
+            _ = check.tick() => {
+                if opened.elapsed() > STREAM_UNUSED && !relay.stream_joined(n) {
+                    break;
+                }
+            }
+        }
+    }
+    relay.stream_closed(n);
 }
 
 /// A datagram: its length, who sent it, and (where the system says) which of
@@ -585,33 +807,23 @@ mod tests {
         let agent: SocketAddr = "203.0.113.5:40000".parse().unwrap();
         let viewer: SocketAddr = "198.51.100.9:50000".parse().unwrap();
         let stranger: SocketAddr = "192.0.2.1:1234".parse().unwrap();
-        let now = Instant::now();
         t.sessions.insert(
             "tok".into(),
-            Session {
-                agent: None,
-                viewer: None,
-                viewer_heard: now,
-                viewer_ufrag: "vwr".into(),
-                agent_ufrag: Some("agt".into()),
-                created: now,
-                last: now,
-                bytes: 0,
-                to_agent: 0,
-                to_viewer: 0,
-                turned_away: 0,
-            },
+            Session { agent_ufrag: Some("agt".into()), ..Session::new("vwr") },
         );
         t.by_ufrag.insert("agt".into(), "tok".into());
 
-        assert_eq!(t.route(b"\xffPSRtok", agent), None);
+        let (agent, viewer, stranger) = (End::Udp(agent), End::Udp(viewer), End::Udp(stranger));
+        // A hello is answered.
+        assert_eq!(t.route(b"\xffPSRtok", agent), Route::Ack);
+        assert_eq!(t.route(b"\xffPSRnobody", stranger), Route::Drop);
         // Wrong ufrags, or none, go nowhere.
-        assert_eq!(t.route(&binding("agt:someone"), stranger), None);
-        assert_eq!(t.route(b"\x16\xfe\xfd junk", stranger), None);
+        assert_eq!(t.route(&binding("agt:someone"), stranger), Route::Drop);
+        assert_eq!(t.route(b"\x16\xfe\xfd junk", stranger), Route::Drop);
         // The viewer's check reaches the agent, and the answer comes back.
-        assert_eq!(t.route(&binding("agt:vwr"), viewer), Some(agent));
-        assert_eq!(t.route(b"anything", agent), Some(viewer));
-        assert_eq!(t.route(b"anything", viewer), Some(agent));
+        assert_eq!(t.route(&binding("agt:vwr"), viewer), Route::To(agent));
+        assert_eq!(t.route(b"anything", agent), Route::To(viewer));
+        assert_eq!(t.route(b"anything", viewer), Route::To(agent));
         // Checks alone aren't a connection carried; a picture's worth is.
         assert_eq!(t.carried, None);
         let frame = vec![0u8; 1200];
@@ -620,9 +832,43 @@ mod tests {
         }
         assert!(t.carried.is_some());
         // A second address with the right ufrags waits while the first is heard.
-        assert_eq!(t.route(&binding("agt:vwr"), stranger), None);
+        assert_eq!(t.route(&binding("agt:vwr"), stranger), Route::Drop);
         t.remove("tok");
-        assert_eq!(t.route(b"anything", viewer), None);
+        assert_eq!(t.route(b"anything", viewer), Route::Drop);
+    }
+
+    /// An end over a WebSocket is an end like any: a viewer on one reaches
+    /// an agent on UDP, and an agent with both is sent to over UDP while
+    /// it's heard there, over its WebSocket once it isn't.
+    #[test]
+    fn websocket_ends_join_udp_ones() {
+        let mut t = Table::default();
+        t.sessions.insert("tok".into(), Session { agent_ufrag: Some("agt".into()), ..Session::new("vwr") });
+        t.by_ufrag.insert("agt".into(), "tok".into());
+        let agent_udp = End::Udp("203.0.113.5:40000".parse().unwrap());
+        let (agent_ws, viewer_ws) = (End::Stream(1), End::Stream(2));
+        assert_eq!(t.route(b"\xffPSRtok", agent_udp), Route::Ack);
+        assert_eq!(t.route(b"\xffPSRtok", agent_ws), Route::Ack);
+        assert_eq!(t.route(&binding("agt:vwr"), viewer_ws), Route::To(agent_udp));
+        assert_eq!(t.route(b"frame", agent_ws), Route::To(viewer_ws));
+        assert_eq!(t.route(b"input", viewer_ws), Route::To(agent_udp));
+        // UDP gone quiet: the agent's WebSocket.
+        t.sessions.get_mut("tok").unwrap().agent_udp = Some(("203.0.113.5:40000".parse().unwrap(), Instant::now() - AGENT_UDP_FRESH));
+        assert_eq!(t.route(b"input", viewer_ws), Route::To(agent_ws));
+        // Heard over UDP again: back to it.
+        assert_eq!(t.route(b"rtcp", agent_udp), Route::To(viewer_ws));
+        assert_eq!(t.route(b"input", viewer_ws), Route::To(agent_udp));
+        // The viewer's WebSocket closed: nothing goes to it.
+        t.stream_closed(2);
+        assert_eq!(t.route(b"frame", agent_udp), Route::Drop);
+        // An agent only ever on a WebSocket.
+        t.stream_closed(1);
+        t.sessions.get_mut("tok").unwrap().agent_udp = None;
+        t.forget(agent_udp);
+        assert_eq!(t.route(b"\xffPSRtok", End::Stream(3)), Route::Ack);
+        assert_eq!(t.route(&binding("agt:vwr"), End::Udp("198.51.100.9:50000".parse().unwrap())), Route::To(End::Stream(3)));
+        t.remove("tok");
+        assert!(t.by_addr.is_empty());
     }
 
     /// What's passed on goes out from the address the other end sent to,
@@ -658,24 +904,11 @@ mod tests {
         let mut t = Table::default();
         let agent: SocketAddr = "192.168.122.119:40000".parse().unwrap();
         let stranger: SocketAddr = "192.0.2.1:1234".parse().unwrap();
-        let now = Instant::now();
         t.sessions.insert(
             "tok".into(),
-            Session {
-                agent: None,
-                viewer: None,
-                viewer_heard: now,
-                viewer_ufrag: "vwr".into(),
-                agent_ufrag: Some("agt".into()),
-                created: now,
-                last: now,
-                bytes: 0,
-                to_agent: 0,
-                to_viewer: 0,
-                turned_away: 0,
-            },
+            Session { agent_ufrag: Some("agt".into()), ..Session::new("vwr") },
         );
-        t.route(b"\xffPSRtok", agent);
+        t.route(b"\xffPSRtok", End::Udp(agent));
         t.reached(agent, Some("198.51.100.159".parse().unwrap()));
         t.reached(stranger, Some("198.51.100.159".parse().unwrap()));
         assert_eq!(t.reached_at.get(&agent), Some(&"198.51.100.159".parse().unwrap()));
