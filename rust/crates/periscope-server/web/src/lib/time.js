@@ -9,6 +9,19 @@ export function ago(t, online) {
   return d === 1 ? 'Yesterday' : `${d} days ago`;
 }
 
+/** A day's heading in a log, from seconds since 1970: words.today,
+ *  words.yesterday, or "Friday, October 9" (by calendar day, here). */
+export function dayHeading(at, words, now = Date.now()) {
+  const date = new Date(at * 1000);
+  const today = new Date(now);
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const same = (a, b) => a.toDateString() === b.toDateString();
+  if (same(date, today)) return words.today;
+  if (same(date, yesterday)) return words.yesterday;
+  return date.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+}
+
 /** "until 7:44 PM", "until tomorrow at 7:44 PM", "until Friday at 7:44 PM". */
 export function until(t) {
   const when = new Date(t * 1000);

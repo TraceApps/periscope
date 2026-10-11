@@ -3,7 +3,7 @@
 <script>
   import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
-  import { clock, span } from '../lib/time.js';
+  import { clock, span, dayHeading } from '../lib/time.js';
   import Icon from '../lib/Icon.svelte';
   import Segmented from '../lib/Segmented.svelte';
   import Modal from '../lib/Modal.svelte';
@@ -86,15 +86,8 @@
     return () => clearTimeout(typing);
   });
 
-  const day = (t) => {
-    const date = new Date(t * 1000);
-    const today = new Date();
-    const yesterday = new Date(Date.now() - 86400000);
-    const same = (a, b) => a.toDateString() === b.toDateString();
-    if (same(date, today)) return t('timeToday');
-    if (same(date, yesterday)) return t('timeYesterday');
-    return date.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
-  };
+  // (Not a parameter named t: that hid the words' t() and broke the page.)
+  const day = (at) => dayHeading(at, { today: t('timeToday'), yesterday: t('timeYesterday') });
   const time = clock;
 
   const days = $derived.by(() => {
