@@ -24,6 +24,8 @@
   import { deviceUp } from '../lib/wake.js';
   import { openSession, sessionTarget } from '../lib/pwa.js';
   import { aboutSections } from '../lib/facts.js';
+  import PingDialog from '../lib/PingDialog.svelte';
+  import ResponseChart from '../lib/ResponseChart.svelte';
   import { systemName } from '../lib/os.js';
 
   let { id, user, onBack, onOpenFiles } = $props();
@@ -286,6 +288,7 @@
 
   const m = $derived(d?.machine ?? {});
   const sections = $derived(d ? aboutSections(d) : []);
+  let pinging = $state(false);
   const uptime = (boot) => {
     const s = Math.max(0, Math.floor(Date.now() / 1000) - boot);
     const days = Math.floor(s / 86400);
@@ -380,6 +383,8 @@
                 <span class:mono={f.mono}>{f.value}</span>
               {/if}
               {#if f.share != null}<span class="bar" class:full={f.share >= 0.9} aria-hidden="true"><span style="width: {Math.round(f.share * 100)}%"></span></span>{/if}
+              {#if f.ping}<button class="button small text" type="button" onclick={() => (pinging = true)}><Icon name="speedometer" size={16} />{t('pingAction')}</button>{/if}
+              {#if f.chart}<span class="chart" title={t('deviceResponseHint')}><ResponseChart samples={f.chart} /></span>{/if}
             </dd>
           </div>
         {/each}
@@ -659,6 +664,10 @@
   <RemoveDialog device={d} onClose={(gone) => { removing = false; if (gone) onBack(); }} />
 {/if}
 
+{#if pinging && d}
+  <PingDialog device={d} onClose={() => (pinging = false)} />
+{/if}
+
 <style>
   .back { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); text-decoration: none; font-weight: 500;
     margin-bottom: 20px; }
@@ -691,6 +700,7 @@
   .bar.full > span { background: var(--accent); }
   .group { margin: 20px 0 2px; font-size: 13px; font-weight: 600; color: var(--text-2); }
   .group:first-of-type { margin-top: 4px; }
+  .chart { flex-basis: 100%; max-width: 220px; }
   .upd { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 6px; }
   /* In a column the 100% basis of the row layout would be a height. */
   .upd > .bar { flex: none; }

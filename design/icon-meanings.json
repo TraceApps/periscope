@@ -829,6 +829,10 @@
    "glyph": "heartbeat"
   },
   {
+   "meaning": "Ping (response time)",
+   "glyph": "speedometer"
+  },
+  {
    "meaning": "Appearance",
    "glyph": "palette"
   },

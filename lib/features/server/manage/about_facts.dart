@@ -16,6 +16,8 @@ class AboutFact {
     this.tag,
     this.mono = false,
     this.path,
+    this.chart,
+    this.ping = false,
   });
 
   final String label;
@@ -27,6 +29,36 @@ class AboutFact {
 
   /// A disk's own path, shown on hover.
   final String? path;
+
+  /// Response times, the last hour: (when, milliseconds or null).
+  final List<(int, double?)>? chart;
+
+  /// Ping goes with it.
+  final bool ping;
+}
+
+/// A response time's number: tenths under 10 ("0.3", "3.3"), whole above
+/// ("24"), as the web's msNumber.
+String msNumber(double ms) => ms < 10 ? ms.toStringAsFixed(1) : '${ms.round()}';
+
+/// A response time in words: "0.3 ms", "24 ms", "No answer" (the web's
+/// msText says the same).
+String msText(double? ms, AppLocalizations l) =>
+    ms == null ? l.deviceResponseNone : l.deviceResponseMs(msNumber(ms));
+
+/// Ping's result in words: (summary, lost) ("Lowest 21 ms, average 24 ms,
+/// highest 30 ms", "None lost"); a null summary when none came.
+(String?, String) pingSummary(List<double?> replies, AppLocalizations l) {
+  final got = replies.whereType<double>().toList();
+  final lost = l.pingLost(replies.length - got.length, replies.length);
+  if (got.isEmpty) return (null, lost);
+  final average = got.reduce((a, b) => a + b) / got.length;
+  final low = got.reduce((a, b) => a < b ? a : b);
+  final high = got.reduce((a, b) => a > b ? a : b);
+  return (
+    l.pingSummary(msText(low, l), msText(average, l), msText(high, l)),
+    lost,
+  );
 }
 
 /// A titled group of facts: Software, Hardware, Storage, Network, Streaming.
@@ -296,6 +328,23 @@ List<AboutSection> aboutSections(
         lines: <String>[...net.$4, if (net.$3 != null) 'MAC ${net.$3}'],
         tag: kind(net.$2),
         mono: true,
+      ),
+    );
+  }
+  // How quickly it answers the server: the latest, and the last hour.
+  final latency = <(int, double?)>[
+    if (online)
+      for (final x in (d['latency'] as List? ?? const <Object?>[]))
+        ((((x as List)[0]) as num).toInt(), (x[1] as num?)?.toDouble()),
+  ];
+  if (latency.isNotEmpty) {
+    final latest = latency.reversed.where((x) => x.$2 != null).firstOrNull;
+    network.add(
+      AboutFact(
+        l.deviceResponseTime,
+        msText(latest?.$2, l),
+        chart: latency,
+        ping: true,
       ),
     );
   }

@@ -637,7 +637,35 @@ pub async fn detail(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
     out["diagnostics_keep"] = json!(diagnostics == Some(DIAGNOSTICS_KEEP));
     out["shared_names"] = json!(shared_with);
     out["history"] = json!(history);
+    drop(db);
+    // How quickly it's been answering the server, the last hour.
+    if let Some(live) = app.agents.lock().unwrap().get(&id) {
+        out["latency"] = json!(live.latency.iter().map(|(at, ms)| json!([at, ms])).collect::<Vec<_>>());
+    }
     Ok(Json(out))
+}
+
+/// Ping on a computer's page: ten pings through its connection to the
+/// server, each answer's time in milliseconds (null for one that didn't
+/// come). For anyone who can see it; one at a time per computer.
+pub async fn ping(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    listed(&app, &user, Some(id))?
+        .pop()
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That computer isn't there."))?;
+    static PINGING: std::sync::Mutex<Vec<i64>> = std::sync::Mutex::new(Vec::new());
+    {
+        let mut busy = PINGING.lock().unwrap();
+        if busy.contains(&id) {
+            return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "It's being pinged already."));
+        }
+        busy.push(id);
+    }
+    let replies = crate::agents::ping_now(&app, id, 10).await;
+    PINGING.lock().unwrap().retain(|d| *d != id);
+    match replies {
+        Some(replies) => Ok(Json(json!({ "replies": replies }))),
+        None => Err(ApiError::new(StatusCode::CONFLICT, "It's offline.")),
+    }
 }
 
 /// How long diagnostics stay on when turned on from a computer's page for

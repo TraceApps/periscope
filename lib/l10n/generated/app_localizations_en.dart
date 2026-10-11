@@ -5571,6 +5571,58 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get deviceResponseTime => 'Response Time';
+
+  @override
+  String deviceResponseMs(String ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get deviceResponseNone => 'No answer';
+
+  @override
+  String get deviceResponseHint =>
+      'How long it takes to answer the server, the last hour';
+
+  @override
+  String get pingAction => 'Ping';
+
+  @override
+  String pingTitle(String name) {
+    return 'Ping $name';
+  }
+
+  @override
+  String get pingBody =>
+      'Ten pings through its connection to the server, a moment apart.';
+
+  @override
+  String get pingRunning => 'Pinging';
+
+  @override
+  String pingSummary(String low, String average, String high) {
+    return 'Lowest $low, average $average, highest $high';
+  }
+
+  @override
+  String pingLost(int count, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count of $total lost',
+      zero: 'None lost',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pingNoAnswers => 'None of them were answered.';
+
+  @override
+  String get pingAgain => 'Ping Again';
+
+  @override
   String get deviceAddress => 'Connects From';
 
   @override

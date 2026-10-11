@@ -2,7 +2,7 @@
 // test/about_facts_test.dart, expects the same).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aboutSections, encoderText, isPublic, momentText, uptimeText } from '../src/lib/facts.js';
+import { aboutSections, encoderText, isPublic, momentText, msNumber, msText, pingSummary, uptimeText } from '../src/lib/facts.js';
 
 // Noon on October 11, 2026, here (the app's test uses the same moment).
 const noon = new Date(2026, 9, 11, 12);
@@ -93,4 +93,21 @@ test('the encoder in use, in words', () => {
 test('public addresses, and the ones only a network itself uses', () => {
   for (const ip of ['203.0.113.98', '172.59.64.98', '2001:db8::1']) assert.ok(isPublic(ip), ip);
   for (const ip of ['192.0.2.106', '192.168.1.2', '172.16.0.1', '100.64.0.1', '127.0.0.1', 'fe80::1', 'fd00::1']) assert.ok(!isPublic(ip), ip);
+});
+
+test('response times, and Ping in words', () => {
+  assert.equal(msText(null), 'No answer');
+  assert.equal(msText(0.4), '0.4 ms');
+  assert.equal(msText(3.25), '3.3 ms');
+  assert.equal(msText(4), '4.0 ms');
+  assert.equal(msNumber(0.3), '0.3');
+  assert.equal(msText(23.6), '24 ms');
+  assert.deepEqual(pingSummary([21, 24, null, 30]), { summary: 'Lowest 21 ms, average 25 ms, highest 30 ms', lost: '1 of 4 lost' });
+  assert.deepEqual(pingSummary([0.2, 0.3]), { summary: 'Lowest 0.2 ms, average 0.3 ms, highest 0.3 ms', lost: 'None lost' });
+  assert.deepEqual(pingSummary([null, null]), { summary: null, lost: '2 of 2 lost' });
+  const online = { ...desktop, latency: [[1, 20], [2, null], [3, 31]] };
+  const rt = aboutSections(online, noon)[3].facts.find((f) => f.label === 'Response Time');
+  assert.equal(rt.value, '31 ms');
+  assert.equal(rt.chart.length, 3);
+  assert.ok(!aboutSections({ ...online, online: false }, noon)[3].facts.some((f) => f.label === 'Response Time'));
 });

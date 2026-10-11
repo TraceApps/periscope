@@ -28,6 +28,7 @@ import '../periscope_server.dart';
 import 'events.dart';
 import 'agent_logs.dart';
 import 'about_facts.dart';
+import 'ping_view.dart';
 import 'manage_common.dart';
 import 'computer_bulk.dart';
 import 'share_folder.dart';
@@ -676,7 +677,19 @@ class _ComputerScreenState extends State<ComputerScreen>
       // the web's page (about_facts.dart and web/src/lib/facts.js).
       SettingsGroup(
         title: l.computerAbout,
-        children: <Widget>[AboutSheet(sections: aboutSections(d, l))],
+        children: <Widget>[
+          AboutSheet(
+            sections: aboutSections(d, l),
+            onPing: () => unawaited(
+              showPing(
+                context,
+                AppScope.of(context).server!,
+                widget.id,
+                d['name'] as String,
+              ),
+            ),
+          ),
+        ],
       ),
       // How it's reached and kept: one list.
       if (!temporary)
@@ -1543,9 +1556,12 @@ class _LinkDialogState extends State<_LinkDialog> {
 /// several lines where a network has them, and a bar that turns brass when
 /// it's nearly full (the web's page draws the same).
 class AboutSheet extends StatelessWidget {
-  const AboutSheet({required this.sections, super.key});
+  const AboutSheet({required this.sections, this.onPing, super.key});
 
   final List<AboutSection> sections;
+
+  /// Ping, beside the response time.
+  final VoidCallback? onPing;
 
   @override
   Widget build(BuildContext context) {
@@ -1565,7 +1581,7 @@ class AboutSheet extends StatelessWidget {
               ),
             ),
           ),
-          FactSheet.of(s.facts),
+          FactSheet.of(s.facts, onPing: onPing),
         ],
       ],
     );
@@ -1580,11 +1596,13 @@ class FactSheet extends StatelessWidget {
   FactSheet({required List<(String, String, double?)> facts, super.key})
     : facts = <AboutFact>[
         for (final f in facts) AboutFact(f.$1, f.$2, share: f.$3),
-      ];
+      ],
+      onPing = null;
 
-  const FactSheet.of(this.facts, {super.key});
+  const FactSheet.of(this.facts, {this.onPing, super.key});
 
   final List<AboutFact> facts;
+  final VoidCallback? onPing;
 
   @override
   Widget build(BuildContext context) {
@@ -1631,6 +1649,23 @@ class FactSheet extends StatelessWidget {
                           )
                         : t.bodyMedium,
                   ),
+                if (f.ping && onPing != null)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: Tk.s2),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: onPing,
+                    icon: const Icon(PsIcons.speedometer, size: 16),
+                    label: Text(context.l10n.pingAction),
+                  ),
+                if (f.chart case final chart?) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Tooltip(
+                    message: context.l10n.deviceResponseHint,
+                    child: ResponseChart(samples: chart),
+                  ),
+                ],
                 if (f.share case final share?) ...<Widget>[
                   const SizedBox(height: 6),
                   ConstrainedBox(

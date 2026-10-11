@@ -89,6 +89,31 @@ export function momentText(at, now = new Date()) {
   return `${day}, ${time}`;
 }
 
+/** A response time's number: tenths under 10 ("0.3", "3.3"), whole
+ *  above ("24"). */
+export function msNumber(ms) {
+  return ms < 10 ? ms.toFixed(1) : `${Math.round(ms)}`;
+}
+
+/** A response time in words: "0.3 ms", "24 ms", "No answer". */
+export function msText(ms) {
+  if (ms == null) return t('deviceResponseNone');
+  return t('deviceResponseMs', { ms: msNumber(ms) });
+}
+
+/** Ping's result in words: { summary, lost } ("Lowest 21 ms, average 24
+ *  ms, highest 30 ms", "None lost"), or { summary: null } when none came. */
+export function pingSummary(replies) {
+  const got = replies.filter((r) => r != null);
+  const lost = t('pingLost', { count: replies.length - got.length, total: replies.length });
+  if (!got.length) return { summary: null, lost };
+  const average = got.reduce((a, b) => a + b, 0) / got.length;
+  return {
+    summary: t('pingSummary', { low: msText(Math.min(...got)), average: msText(average), high: msText(Math.max(...got)) }),
+    lost,
+  };
+}
+
 /** [d] (a computer from /api/devices/{id}) as titled groups of facts. */
 export function aboutSections(d, now = new Date()) {
   const a = d.about ?? {};
@@ -144,6 +169,12 @@ export function aboutSections(d, now = new Date()) {
       tag: netKind(n.kind),
       mono: true,
     }));
+  }
+  // How quickly it answers the server: the latest, and the last hour.
+  const latency = d.online ? (d.latency ?? []) : [];
+  if (latency.length) {
+    const latest = [...latency].reverse().find(([, ms]) => ms != null);
+    network.push(fact(t('deviceResponseTime'), msText(latest ? latest[1] : null), { chart: latency, ping: true }));
   }
   if (d.address) network.push(fact(isPublic(d.address) ? t('devicePublicAddress') : t('deviceConnectsFrom'), d.address, { mono: true }));
   network.push(fact(t('deviceLastSeen'), d.online ? t('computerNow') : d.last_seen ? momentText(d.last_seen, now) : t('manageNever')));

@@ -73,6 +73,67 @@ pub struct Live {
     pub display_support: Option<serde_json::Value>,
     /// Messages for it.
     pub tx: mpsc::UnboundedSender<String>,
+    /// How long its answers to the server's pings took, the last hour of
+    /// them: (when, milliseconds, or None for one never answered).
+    pub latency: std::collections::VecDeque<(i64, Option<f64>)>,
+    /// Pings sent on demand (Ping on its page), and who waits for each one's
+    /// answer, by its number.
+    pub pings: mpsc::UnboundedSender<u64>,
+    pub waiting: Arc<std::sync::Mutex<std::collections::HashMap<u64, tokio::sync::oneshot::Sender<()>>>>,
+}
+
+/// An hour of the server's pings, one every PING_EVERY.
+const LATENCY_KEPT: usize = 240;
+
+/// [d] in milliseconds, to a tenth.
+fn tenths(d: Duration) -> f64 {
+    (d.as_secs_f64() * 10_000.0).round() / 10.0
+}
+
+/// Each ping's number, carried in it and back in its answer.
+static PING_NUMBER: AtomicU64 = AtomicU64::new(1);
+
+/// Adds a timed ping to [id]'s last hour, if [connection] is still its.
+fn timed(app: &App, id: i64, connection: u64, ms: Option<f64>) {
+    if let Some(live) = app.agents.lock().unwrap().get_mut(&id).filter(|l| l.connection == connection) {
+        live.latency.push_back((now(), ms));
+        while live.latency.len() > LATENCY_KEPT {
+            live.latency.pop_front();
+        }
+    }
+}
+
+/// Pings [id] [count] times a moment apart, through its connection to the
+/// server, and says how long each answer took (None: none came within two
+/// seconds). None when it isn't connected.
+pub async fn ping_now(app: &App, id: i64, count: usize) -> Option<Vec<Option<f64>>> {
+    let mut out = Vec::with_capacity(count);
+    for i in 0..count {
+        if i > 0 {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+        let (pings, waiting) = {
+            let agents = app.agents.lock().unwrap();
+            let live = agents.get(&id)?;
+            (live.pings.clone(), live.waiting.clone())
+        };
+        let n = PING_NUMBER.fetch_add(1, Ordering::Relaxed);
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        waiting.lock().unwrap().insert(n, tx);
+        let sent = tokio::time::Instant::now();
+        if pings.send(n).is_err() {
+            waiting.lock().unwrap().remove(&n);
+            return None;
+        }
+        match tokio::time::timeout(Duration::from_secs(2), rx).await {
+            Ok(Ok(())) => out.push(Some(tenths(sent.elapsed()))),
+            _ => {
+                waiting.lock().unwrap().remove(&n);
+                out.push(None);
+            }
+        }
+    }
+    Some(out)
 }
 
 impl Live {
@@ -186,6 +247,8 @@ const SILENT_FOR: Duration = Duration::from_secs(45);
 async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
     let (mut sink, mut stream) = socket.split();
     let (tx, mut rx) = mpsc::unbounded_channel::<String>();
+    let (pings, mut asked) = mpsc::unbounded_channel::<u64>();
+    let waiting = Arc::new(std::sync::Mutex::new(std::collections::HashMap::new()));
     let connection = CONNECTIONS.fetch_add(1, Ordering::Relaxed);
     app.agents.lock().unwrap().insert(
         id,
@@ -198,6 +261,9 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
             display_support: None,
             since: now(),
             tx,
+            latency: std::collections::VecDeque::new(),
+            pings,
+            waiting: waiting.clone(),
         },
     );
     crate::log_line!("device #{id} online");
@@ -210,6 +276,9 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
     // sign: it's offline once it's been quiet for SILENT_FOR. A send that
     // can't get out in that time (the link's buffers full) ends it too.
     let mut heard = tokio::time::Instant::now();
+    // The last regular ping, by number, and when it went: timed when its
+    // answer comes, counted lost if the next goes first.
+    let mut out: Option<(u64, tokio::time::Instant)> = None;
     loop {
         tokio::select! {
             // What's arrived is read before silence is judged (after a stall,
@@ -219,6 +288,15 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
                 let Some(Ok(message)) = incoming else { break };
                 heard = tokio::time::Instant::now();
                 match message {
+                    Message::Pong(payload) => {
+                        let n = <[u8; 8]>::try_from(payload.as_ref()).map(u64::from_be_bytes).unwrap_or(0);
+                        if let Some((_, sent)) = out.filter(|(sent_n, _)| *sent_n == n) {
+                            timed(&app, id, connection, Some(tenths(sent.elapsed())));
+                            out = None;
+                        } else if let Some(waiter) = waiting.lock().unwrap().remove(&n) {
+                            let _ = waiter.send(());
+                        }
+                    }
                     Message::Text(text) => handle(&app, id, text.as_str()),
                     Message::Close(_) => break,
                     _ => {}
@@ -230,8 +308,18 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
                     break;
                 }
             }
+            Some(n) = asked.recv() => {
+                if !send(&mut sink, Message::Ping(n.to_be_bytes().to_vec().into())).await {
+                    break;
+                }
+            }
             _ = ping.tick() => {
-                if !send(&mut sink, Message::Ping(Vec::new().into())).await {
+                if out.take().is_some() {
+                    timed(&app, id, connection, None);
+                }
+                let n = PING_NUMBER.fetch_add(1, Ordering::Relaxed);
+                out = Some((n, tokio::time::Instant::now()));
+                if !send(&mut sink, Message::Ping(n.to_be_bytes().to_vec().into())).await {
                     break;
                 }
             }

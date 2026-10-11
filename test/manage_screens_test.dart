@@ -187,6 +187,11 @@ class _Fake {
             ],
           },
           'address': '192.0.2.2',
+          'latency': [
+            [1790000000, 24],
+            [1790000015, null],
+            [1790000030, 31],
+          ],
           'notes': 'Under the desk',
           'diagnostics_until': diagnosticsKeep ? 32503680000 : null,
           'diagnostics_keep': diagnosticsKeep,
@@ -485,6 +490,10 @@ class _Fake {
           'agents_folder': '/opt/periscope/agents',
           'people': 2,
           'devices': 2,
+        });
+      case ('POST', '/api/devices/1/ping'):
+        return ok({
+          'replies': [21, 24, null, 30, 22, 23, 25, 24, 26, 22],
         });
       case ('GET', '/api/health'):
         return ok({
@@ -1266,6 +1275,23 @@ void main() {
     await tester.tap(find.text('Agents'));
     await settle(tester);
     expect(find.byType(DeployScreen), findsOneWidget);
+  });
+
+  testWidgets("a computer's response time, and Ping in a dialog", (
+    tester,
+  ) async {
+    await open(tester, const ComputerScreen(1));
+    expect(find.text('Response Time'), findsOneWidget);
+    expect(find.text('31 ms'), findsOneWidget);
+    await tester.ensureVisible(find.text('Ping'));
+    await tester.tap(find.text('Ping'));
+    await settle(tester);
+    expect(find.text('Ping Desk'), findsOneWidget);
+    expect(
+      find.text('Lowest 21 ms, average 24 ms, highest 30 ms'),
+      findsOneWidget,
+    );
+    expect(find.text('1 of 10 lost'), findsOneWidget);
   });
 
   testWidgets("a health check that fails doesn't keep Server shut", (

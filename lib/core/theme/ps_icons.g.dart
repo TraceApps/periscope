@@ -264,6 +264,7 @@ abstract final class PsIcons {
   static const IconData sparkle = IconData(0xe6a2, fontFamily: 'PhosphorRegular');
   static const IconData speakerHigh = IconData(0xe44a, fontFamily: 'PhosphorRegular');
   static const IconData speakerSlash = IconData(0xe45a, fontFamily: 'PhosphorRegular');
+  static const IconData speedometer = IconData(0xee74, fontFamily: 'PhosphorRegular');
   static const IconData square = IconData(0xe45e, fontFamily: 'PhosphorRegular');
   static const IconData squareSplitHorizontal = IconData(0xe870, fontFamily: 'PhosphorRegular');
   static const IconData squaresFour = IconData(0xe464, fontFamily: 'PhosphorRegular');

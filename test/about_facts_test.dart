@@ -220,4 +220,45 @@ void main() {
       expect(isPublicAddress(ip), isFalse, reason: ip);
     }
   });
+
+  test('response times, and Ping in words', () {
+    expect(msText(null, l), 'No answer');
+    expect(msText(0.4, l), '0.4 ms');
+    expect(msText(3.25, l), '3.3 ms');
+    expect(msText(4, l), '4.0 ms');
+    expect(msNumber(0.3), '0.3');
+    expect(msText(23.6, l), '24 ms');
+    expect(pingSummary(<double?>[21, 24, null, 30], l), (
+      'Lowest 21 ms, average 25 ms, highest 30 ms',
+      '1 of 4 lost',
+    ));
+    expect(pingSummary(<double?>[0.2, 0.3], l), (
+      'Lowest 0.2 ms, average 0.3 ms, highest 0.3 ms',
+      'None lost',
+    ));
+    expect(pingSummary(<double?>[null, null], l), (null, '2 of 2 lost'));
+    final online = <String, Object?>{
+      ...desktop,
+      'latency': [
+        [1, 20],
+        [2, null],
+        [3, 31],
+      ],
+    };
+    final rt = aboutSections(
+      online,
+      l,
+      now: noon,
+    )[3].facts.firstWhere((f) => f.label == 'Response Time');
+    expect(rt.value, '31 ms');
+    expect(rt.chart, hasLength(3));
+    expect(
+      aboutSections(
+        <String, Object?>{...online, 'online': false},
+        l,
+        now: noon,
+      )[3].facts.any((f) => f.label == 'Response Time'),
+      isFalse,
+    );
+  });
 }

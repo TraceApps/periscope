@@ -9196,6 +9196,78 @@ abstract class AppLocalizations {
   /// **'{minutes} min'**
   String deviceUptimeMinutes(int minutes);
 
+  /// No description provided for @deviceResponseTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Response Time'**
+  String get deviceResponseTime;
+
+  /// No description provided for @deviceResponseMs.
+  ///
+  /// In en, this message translates to:
+  /// **'{ms} ms'**
+  String deviceResponseMs(String ms);
+
+  /// No description provided for @deviceResponseNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer'**
+  String get deviceResponseNone;
+
+  /// No description provided for @deviceResponseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'How long it takes to answer the server, the last hour'**
+  String get deviceResponseHint;
+
+  /// No description provided for @pingAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Ping'**
+  String get pingAction;
+
+  /// No description provided for @pingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ping {name}'**
+  String pingTitle(String name);
+
+  /// No description provided for @pingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Ten pings through its connection to the server, a moment apart.'**
+  String get pingBody;
+
+  /// No description provided for @pingRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinging'**
+  String get pingRunning;
+
+  /// No description provided for @pingSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest {low}, average {average}, highest {high}'**
+  String pingSummary(String low, String average, String high);
+
+  /// No description provided for @pingLost.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{None lost} other{{count} of {total} lost}}'**
+  String pingLost(int count, int total);
+
+  /// No description provided for @pingNoAnswers.
+  ///
+  /// In en, this message translates to:
+  /// **'None of them were answered.'**
+  String get pingNoAnswers;
+
+  /// No description provided for @pingAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Ping Again'**
+  String get pingAgain;
+
   /// No description provided for @deviceAddress.
   ///
   /// In en, this message translates to:
