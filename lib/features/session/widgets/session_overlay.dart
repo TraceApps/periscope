@@ -346,11 +346,7 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
             ),
           )
         else
-          AnimatedBuilder(
-            animation: _pulse,
-            builder: (context, _) =>
-                PeriscopeMark(size: 84, pulse: _pulse.value),
-          ),
+          const PeriscopeMark(size: 84, animate: true),
         const SizedBox(height: Tk.s5),
         Text(
           widget.hostLabel,

@@ -10,7 +10,7 @@
   import { onDestroy } from 'svelte';
   import { t } from './i18n.js';
   import Icon from './Icon.svelte';
-  import Logo from './Logo.svelte';
+  import ConnectingMark from './ConnectingMark.svelte';
   import OsBadge from './OsBadge.svelte';
 
   // kind: 'connecting', 'failed' (never got in) or 'ended' (was in).
@@ -54,7 +54,7 @@
       {:else if os}
         <span class="sonar"><OsBadge id={os.id} name={os.name} size={64} /></span>
       {:else}
-        <span class="sonar"><Logo size={64} /></span>
+        <ConnectingMark />
       {/if}
       <h2>{name}</h2>
       {#if endpoint}<span class="endpoint">{endpoint}</span>{/if}

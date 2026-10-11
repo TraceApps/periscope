@@ -10,6 +10,10 @@
 
 - **The person at the computer can open chat and reply,** even when the agent runs as a service: chat used to live only on the agent's settings page, which a standard user can't open, so they had no way to answer. It now has its own page that anyone on the computer can open from the tray icon or a message notice, separate from the administrator settings.
 
+### Changed
+
+- **A livelier connecting screen:** while a session connects with nothing to show yet, the periscope now sends its sonar out in a steady train of waves over water drifting past, in place of the old static mark with rings. The same in the app, the web console and the browser viewer; it holds still for anyone who prefers reduced motion. The last picture with its sweep is unchanged.
+
 ## [1.0.0-dev11] - 2026-10-11
 
 ### Added

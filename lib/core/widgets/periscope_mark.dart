@@ -10,11 +10,14 @@ import '../theme/tokens.dart';
 /// app's icon on the system (tool/icons/render_icons_test.dart).
 ///
 /// Drawn rather than bundled so it stays sharp at any size, follows the
-/// user's accent, and can animate (the arcs pulse while connecting).
-class PeriscopeMark extends StatelessWidget {
+/// user's accent, and can animate. Still by default; with [animate] (while a
+/// session connects) the sonar pings travel outward and the water drifts
+/// left, the same as the web console's ConnectingMark and the browser
+/// viewer's. Everywhere else it stays still.
+class PeriscopeMark extends StatefulWidget {
   const PeriscopeMark({
     this.size = 32,
-    this.pulse,
+    this.animate = false,
     this.tile = false,
     this.color,
     super.key,
@@ -26,26 +29,69 @@ class PeriscopeMark extends StatelessWidget {
   /// a machine, drawn as the icons beside it are).
   final Color? color;
 
-  /// 0 to 1: the sonar arcs travel outward with it. Null draws them still.
-  final double? pulse;
+  /// The sonar pings travel out and the water drifts while true (connecting).
+  final bool animate;
 
   /// Without the tile, the glyph is drawn in the accent on transparency.
   final bool tile;
 
   @override
+  State<PeriscopeMark> createState() => _PeriscopeMarkState();
+}
+
+class _PeriscopeMarkState extends State<PeriscopeMark>
+    with SingleTickerProviderStateMixin {
+  // A long run so every part's own period (3 s pings, 8 s and 11 s water)
+  // divides it, and the loop wraps with no jump. 264 = lcm(3, 8, 11).
+  static const Duration _cycle = Duration(seconds: 264);
+  AnimationController? _clock;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.animate) _start();
+  }
+
+  void _start() => _clock = AnimationController(vsync: this, duration: _cycle)..repeat();
+
+  @override
+  void didUpdateWidget(PeriscopeMark old) {
+    super.didUpdateWidget(old);
+    if (widget.animate && _clock == null) {
+      _start();
+    } else if (!widget.animate && _clock != null) {
+      _clock!.dispose();
+      _clock = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
+    MarkPainter painter(double? time) => MarkPainter(
+      from: c.accent,
+      to: c.accentAlt,
+      glyph: widget.tile ? Colors.white : (widget.color ?? c.accent),
+      tile: widget.tile,
+      time: time,
+    );
+    final clock = _clock;
     return SizedBox.square(
-      dimension: size,
-      child: CustomPaint(
-        painter: MarkPainter(
-          from: c.accent,
-          to: c.accentAlt,
-          glyph: tile ? Colors.white : (color ?? c.accent),
-          tile: tile,
-          pulse: pulse,
-        ),
-      ),
+      dimension: widget.size,
+      child: clock == null
+          ? CustomPaint(painter: painter(null))
+          : AnimatedBuilder(
+              animation: clock,
+              builder: (context, _) => CustomPaint(
+                painter: painter(clock.value * _cycle.inSeconds),
+              ),
+            ),
     );
   }
 }
@@ -56,14 +102,16 @@ class MarkPainter extends CustomPainter {
     required this.to,
     required this.glyph,
     this.tile = true,
-    this.pulse,
+    this.time,
   });
 
   final Color from;
   final Color to;
   final Color glyph;
   final bool tile;
-  final double? pulse;
+
+  /// Seconds since the animation began, or null for a still mark.
+  final double? time;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -96,6 +144,11 @@ class MarkPainter extends CustomPainter {
           ).createShader(box),
       );
     }
+
+    final t = time;
+    // Connecting: the water drifts left, behind the glyph, in the plain frame
+    // (the same geometry the web console and browser viewer use).
+    if (t != null) _driftWater(canvas, box, t);
 
     // Without a tile the lens window is a hole, so the glyph gets its own
     // layer for the hole to be cut from.
@@ -132,17 +185,17 @@ class MarkPainter extends CustomPainter {
           : (Paint()..blendMode = BlendMode.clear),
     );
 
-    // Sonar arcs from the lens. Still, the inner one is stronger; pulsing,
-    // each travels outward and fades.
+    // Sonar arcs from the lens. Still, the inner one is stronger; connecting,
+    // three travel outward together and fade.
     const center = Offset(62, 30);
     const sweep = math.pi / 2.4;
-    final arcs = pulse == null
+    final arcs = t == null
         ? const <(double, double)>[(15, 0.95), (24, 0.55)]
         : <(double, double)>[
-            for (final phase in <double>[0, 0.5])
+            for (var i = 0; i < 3; i++)
               () {
-                final t = (pulse! + phase) % 1.0;
-                return (12 + t * 18, (1 - t) * 0.95);
+                final p = ((t / 3) + i / 3) % 1.0;
+                return (7.5 + p * 37.5, _ping(p));
               }(),
           ];
     for (final (r, a) in arcs) {
@@ -159,20 +212,94 @@ class MarkPainter extends CustomPainter {
       );
     }
 
-    // The waterline the mast rises from.
-    final water = Path()..moveTo(20, 78);
-    for (var x = 20.0; x <= 80; x += 1) {
-      water.lineTo(x, 78 + math.sin((x - 20) / 60 * math.pi * 3) * 2.2);
+    // The still waterline the mast rises from (the drifting one, above, takes
+    // its place while connecting).
+    if (t == null) {
+      final water = Path()..moveTo(20, 78);
+      for (var x = 20.0; x <= 80; x += 1) {
+        water.lineTo(x, 78 + math.sin((x - 20) / 60 * math.pi * 3) * 2.2);
+      }
+      canvas.drawPath(
+        water,
+        Paint()
+          ..color = glyph.withValues(alpha: 0.75)
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 5,
+      );
+    }
+    if (!tile) canvas.restore();
+  }
+
+  /// A ping's opacity over its life (0 to 1): quick in, held, then out, the
+  /// same shape the web uses.
+  double _ping(double t) {
+    if (t < 0.1) return t / 0.1 * 0.95;
+    if (t < 0.7) return 0.95 - (t - 0.1) / 0.6 * 0.45;
+    return 0.5 * (1 - (t - 0.7) / 0.3);
+  }
+
+  /// Rounded cartoon waves drifting left, two layers with a light body under
+  /// the front one. Each shifts by exactly one of its wavelengths per loop, so
+  /// there is no seam, and is clipped to the frame so the ends never show.
+  void _driftWater(Canvas canvas, Rect box, double t) {
+    canvas.save();
+    canvas.clipRect(box);
+    // back, then front (with a filled body)
+    _waterLayer(canvas, base: 83, w: 18, amp: 7, strokeWidth: 3.8, opacity: 0.4, seconds: 11, time: t, fill: false);
+    _waterLayer(canvas, base: 80, w: 14, amp: 9, strokeWidth: 5, opacity: 0.9, seconds: 8, time: t, fill: true);
+    canvas.restore();
+  }
+
+  void _waterLayer(
+    Canvas canvas, {
+    required double base,
+    required double w,
+    required double amp,
+    required double strokeWidth,
+    required double opacity,
+    required double seconds,
+    required double time,
+    required bool fill,
+  }) {
+    final period = 2 * w;
+    final from = -2 * period, to = 100 + 2 * period;
+    final dx = -((time / seconds) % 1.0) * period; // leftward
+    canvas.save();
+    canvas.translate(dx, 0);
+
+    final surface = Path()..moveTo(from, base);
+    var up = true;
+    for (var x = from; x < to - 0.001; x += w) {
+      surface.quadraticBezierTo(x + w / 2, base + (up ? -amp : amp), x + w, base);
+      up = !up;
+    }
+
+    if (fill) {
+      final body = Path.from(surface)
+        ..lineTo(to, 118)
+        ..lineTo(from, 118)
+        ..close();
+      canvas.drawPath(
+        body,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[glyph.withValues(alpha: 0.18), glyph.withValues(alpha: 0)],
+          ).createShader(Rect.fromLTRB(from, base - amp, to, 118)),
+      );
     }
     canvas.drawPath(
-      water,
+      surface,
       Paint()
-        ..color = glyph.withValues(alpha: 0.75)
+        ..color = glyph.withValues(alpha: opacity)
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
-        ..strokeWidth = 5,
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = strokeWidth,
     );
-    if (!tile) canvas.restore();
+    canvas.restore();
   }
 
   @override
@@ -180,6 +307,6 @@ class MarkPainter extends CustomPainter {
       old.from != from ||
       old.to != to ||
       old.glyph != glyph ||
-      old.pulse != pulse ||
+      old.time != time ||
       old.tile != tile;
 }
