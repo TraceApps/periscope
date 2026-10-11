@@ -171,7 +171,11 @@ async fn main() -> Result<()> {
 
     let api = Router::new()
         .route("/setup", get(auth::setup_needed).post(auth::setup))
-        .route("/password-strength", axum::routing::post(auth::password_strength))
+        // Small bodies only: a password and a few names.
+        .route(
+            "/password-strength",
+            axum::routing::post(auth::password_strength).layer(axum::extract::DefaultBodyLimit::max(4096)),
+        )
         .route("/login", post(auth::login))
         .route("/logout", post(auth::logout))
         .route("/me", get(auth::me))

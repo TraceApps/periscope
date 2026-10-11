@@ -782,12 +782,11 @@ class _JoinDialogState extends State<_JoinDialog> {
                   judge: (pw) => widget.server.passwordStrength(
                     widget.address ?? _found!.base,
                     pw,
-                    mine: <String>[
-                      _name.text,
-                      _username.text,
-                      if (_reset) _found!.person,
-                    ],
+                    mine: <String>[_name.text, _username.text],
+                    // A reset: the server counts its person's own.
+                    token: _reset ? _found!.token : null,
                   ),
+                  also: <Listenable>[_name, _username],
                   onOk: (ok) => setState(() => _strongOk = ok),
                 ),
                 Padding(

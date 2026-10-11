@@ -25,6 +25,8 @@ pub enum Guess {
     SignIn,
     Code,
     HelpCode,
+    /// Asking how strong a password is (every ask counts, see [Limits::spend]).
+    Strength,
 }
 
 /// Help codes tried across every address, in [Guess::HelpCode]'s window:
@@ -38,6 +40,8 @@ impl Guess {
             Guess::SignIn => (20, Duration::from_secs(600)),
             Guess::Code => (20, Duration::from_secs(600)),
             Guess::HelpCode => (20, Duration::from_secs(600)),
+            // Plenty for typing (the app asks a moment after each pause).
+            Guess::Strength => (120, Duration::from_secs(60)),
         }
     }
 }
@@ -92,10 +96,22 @@ impl Limits {
         match map.get(&Self::key(ip, what)) {
             Some((n, since)) if *n >= most && since.elapsed() < window => Err(ApiError::new(
                 StatusCode::TOO_MANY_REQUESTS,
-                "Too many wrong tries from here. Wait a few minutes, then try again.",
+                if what == Guess::Strength {
+                    "Too many checks from here. Wait a minute."
+                } else {
+                    "Too many wrong tries from here. Wait a few minutes, then try again."
+                },
             )),
             _ => Ok(()),
         }
+    }
+
+    /// One ask of something that costs the server (every one counts, not
+    /// only wrong ones): refused past the limit.
+    pub fn spend(&self, ip: &ClientIp, what: Guess) -> Result<(), ApiError> {
+        self.check(ip, what)?;
+        self.failed(ip, what);
+        Ok(())
     }
 
     /// One more wrong try.

@@ -259,6 +259,7 @@ class PasswordStrength {
     required this.suggestions,
     required this.required,
     required this.strong,
+    this.serverOk,
   });
   final int score;
   final String warning;
@@ -266,8 +267,12 @@ class PasswordStrength {
   final bool required;
   final int strong;
 
-  /// Strong enough for the server to take it.
-  bool get ok => !required || score >= strong;
+  /// The server's own check (its length rule and policy, as setting the
+  /// password checks), from a server that says it.
+  final bool? serverOk;
+
+  /// The server would take it.
+  bool get ok => serverOk ?? (!required || score >= strong);
 }
 
 /// Something the server said no to, in words for a person.
@@ -625,10 +630,16 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
   /// How hard [password] is to guess, as the server at [address] judges it
   /// for its Strong policy (the meter under a new password): null when it
   /// can't say (unreachable, or a server from before it could).
+  ///
+  /// [token]: a reset link's, so the server counts its person's name and
+  /// username. [asMe]: signed in to this server, changing one's own, so it
+  /// counts one's name and username as it has them now.
   Future<PasswordStrength?> passwordStrength(
     String address,
     String password, {
     List<String> mine = const <String>[],
+    String? token,
+    bool asMe = false,
   }) async {
     final uri = Uri.tryParse('${normalize(address)}/api/password-strength');
     if (uri == null || uri.host.isEmpty) return null;
@@ -636,10 +647,14 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       final r = await _client
           .post(
             uri,
-            headers: const <String, String>{'Content-Type': 'application/json'},
+            headers: <String, String>{
+              'Content-Type': 'application/json',
+              if (asMe && _token != null) 'Authorization': 'Bearer $_token',
+            },
             body: jsonEncode(<String, Object>{
               'password': password,
               'mine': mine,
+              'token': ?token,
             }),
           )
           .timeout(const Duration(seconds: 8));
@@ -655,6 +670,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
         ],
         required: body['required'] == true,
         strong: (body['strong'] as num?)?.toInt() ?? 3,
+        serverOk: body['ok'] as bool?,
       );
     } on Object {
       return null;

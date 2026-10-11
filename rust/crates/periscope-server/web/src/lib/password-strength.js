@@ -34,6 +34,5 @@ export async function estimate(password, mine = []) {
   return { score: result.score, warning: result.feedback.warning ?? '', suggestions: result.feedback.suggestions ?? [] };
 }
 
-
 /** What a Strong policy asks for (the server's STRONG_SCORE). */
 export const STRONG = 3;

@@ -120,6 +120,7 @@ void main() {
             'suggestions': <String>['Add another word or two.'],
             'required': true,
             'strong': 3,
+            'ok': false,
           }),
           200,
           headers: const <String, String>{'content-type': 'application/json'},
@@ -132,11 +133,77 @@ void main() {
       mine: const <String>['Jodie Rivera'],
     );
     expect(s!.score, 2);
+    expect(s.serverOk, isFalse);
     expect(s.ok, isFalse);
     expect(s.suggestions, <String>['Add another word or two.']);
     expect(jsonDecode(asked.body), <String, Object>{
       'password': 'jodie2026',
       'mine': <String>['Jodie Rivera'],
     });
+    // A reset link's token goes along, for the server to find its person.
+    await server.passwordStrength(
+      'http://192.0.2.10:28740',
+      'jodie2026',
+      token: 'RESET-TOKEN',
+    );
+    expect((jsonDecode(asked.body) as Map)['token'], 'RESET-TOKEN');
+  });
+
+  test('the server\'s verdict wins over the score (its length rule)', () {
+    const short = PasswordStrength(
+      score: 4,
+      warning: '',
+      suggestions: <String>[],
+      required: false,
+      strong: 3,
+      serverOk: false,
+    );
+    expect(short.ok, isFalse);
+  });
+
+  testWidgets('a name typed after the password asks again, and a pending '
+      'check holds the button on a Strong server', (tester) async {
+    final password = TextEditingController();
+    final name = TextEditingController();
+    final said = <bool>[];
+    final asked = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: buildTheme(Brightness.dark),
+        home: Scaffold(
+          body: StrengthMeter(
+            password: password,
+            also: <Listenable>[name],
+            judge: (pw) async {
+              asked.add('${name.text}:$pw');
+              return PasswordStrength(
+                score: name.text.isEmpty ? 4 : 1,
+                warning: '',
+                suggestions: const <String>[],
+                required: true,
+                strong: 3,
+                serverOk: name.text.isEmpty,
+              );
+            },
+            onOk: said.add,
+          ),
+        ),
+      ),
+    );
+    password.text = 'quornbury12';
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+    expect(said.last, isTrue);
+    name.text = 'Quornbury';
+    // At once, before the answer: not ready.
+    await tester.pump();
+    expect(said.last, isFalse);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+    expect(asked.last, 'Quornbury:quornbury12');
+    expect(find.text('Weak'), findsOneWidget);
+    expect(said.last, isFalse);
   });
 }

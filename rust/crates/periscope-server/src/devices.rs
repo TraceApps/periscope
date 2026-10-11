@@ -520,11 +520,15 @@ fn listed_in(
     user: &User,
     only: Option<i64>,
 ) -> ApiResult<Vec<Listed>> {
-    // Each computer's latest connection by this person, in one pass.
+    // Each computer's latest connection by this person, in one pass. Only
+    // since both were made: an id is used again after a person or computer
+    // is removed, and their old events stay (as activity.rs guards too).
     let used: std::collections::HashMap<i64, i64> = db
         .prepare(
-            "SELECT device_id, MAX(at) FROM events WHERE actor_id = ?1 AND kind = 'connect' AND device_id IS NOT NULL
-             GROUP BY device_id",
+            "SELECT e.device_id, MAX(e.at) FROM events e JOIN devices d ON d.id = e.device_id
+             WHERE e.actor_id = ?1 AND e.kind = 'connect' AND e.at >= d.created
+               AND e.at >= (SELECT created FROM users WHERE id = ?1)
+             GROUP BY e.device_id",
         )?
         .query_map(params![user.id], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
@@ -2260,18 +2264,24 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("periscope-last-used-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let db = crate::db::open(&dir).unwrap();
-        for (id, name) in [(1, "alice"), (2, "bob")] {
-            db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (?1, ?2, ?2, 'x', 'admin', 0)", params![id, name]).unwrap();
+        // Alice since 50; Carol (3) took a removed person's id at 1000.
+        for (id, name, created) in [(1, "alice", 50), (2, "bob", 0), (3, "carol", 1000)] {
+            db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (?1, ?2, ?2, 'x', 'admin', ?3)", params![id, name, created]).unwrap();
         }
-        for (id, name) in [(10, "Desk"), (11, "Laptop")] {
+        // The Shed took a removed computer's id at 700.
+        for (id, name, created) in [(10, "Desk", 0), (11, "Laptop", 0), (12, "Shed", 700)] {
             db.execute(
                 "INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen)
-                 VALUES (?1, ?2, 1, '', 'unattended', ?2, 's', 0, 0)",
-                params![id, name],
+                 VALUES (?1, ?2, 1, '', 'unattended', ?2, 's', ?3, 0)",
+                params![id, name, created],
             )
             .unwrap();
         }
-        for (actor, kind, device, at) in [(1, "connect", 10, 100), (1, "connect", 10, 300), (2, "connect", 11, 500), (1, "connect_failed", 11, 900)] {
+        for (actor, kind, device, at) in [
+            (1, "connect", 10, 100), (1, "connect", 10, 300), (2, "connect", 11, 500), (1, "connect_failed", 11, 900),
+            // The old computer under the Shed's id, and the old person under Carol's.
+            (1, "connect", 12, 600), (3, "connect", 10, 400),
+        ] {
             db.execute("INSERT INTO events (at, actor_id, kind, device_id, detail) VALUES (?1, ?2, ?3, ?4, '{}')", params![at, actor, kind, device]).unwrap();
         }
         let alice = User { id: 1, name: "alice".into(), username: "alice".into(), role: "admin".into(), two_step: false };
@@ -2280,6 +2290,12 @@ mod tests {
         // Her latest connection; a failed one, or someone else's, doesn't count.
         assert_eq!(used("Desk"), Some(300));
         assert_eq!(used("Laptop"), None);
+        // Before the Shed was the Shed: not its.
+        assert_eq!(used("Shed"), None);
+        // Carol doesn't inherit whoever had her id before.
+        let carol = User { id: 3, name: "carol".into(), username: "carol".into(), role: "admin".into(), two_step: false };
+        let hers = listed_in(&db, &Default::default(), &Default::default(), &Default::default(), &carol, None).ok().unwrap();
+        assert!(hers.iter().all(|d| d.last_used.is_none()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

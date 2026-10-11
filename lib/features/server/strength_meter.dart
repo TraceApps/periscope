@@ -17,10 +17,15 @@ class StrengthMeter extends StatefulWidget {
     required this.password,
     required this.judge,
     this.onOk,
+    this.also = const <Listenable>[],
     super.key,
   });
 
   final TextEditingController password;
+
+  /// What else the judgment depends on (the name and username fields): it's
+  /// asked again when they change.
+  final List<Listenable> also;
   final Future<PasswordStrength?> Function(String password) judge;
   final ValueChanged<bool>? onOk;
 
@@ -43,20 +48,30 @@ class _StrengthMeterState extends State<StrengthMeter> {
   void initState() {
     super.initState();
     widget.password.addListener(_typed);
+    for (final l in widget.also) {
+      l.addListener(_typed);
+    }
   }
 
   @override
   void didUpdateWidget(StrengthMeter old) {
     super.didUpdateWidget(old);
-    if (old.password != widget.password) {
-      old.password.removeListener(_typed);
-      widget.password.addListener(_typed);
+    old.password.removeListener(_typed);
+    for (final l in old.also) {
+      l.removeListener(_typed);
+    }
+    widget.password.addListener(_typed);
+    for (final l in widget.also) {
+      l.addListener(_typed);
     }
   }
 
   @override
   void dispose() {
     widget.password.removeListener(_typed);
+    for (final l in widget.also) {
+      l.removeListener(_typed);
+    }
     _wait?.cancel();
     super.dispose();
   }
@@ -80,6 +95,9 @@ class _StrengthMeterState extends State<StrengthMeter> {
       return;
     }
     setState(() => _checking = true);
+    // On a server that holds out for Strong, not ready until it's answered
+    // for what's typed now (Enter at once doesn't send a weak one).
+    if (_result?.required ?? false) _say(false);
     // A moment after typing stops, and only the latest answer counts.
     _wait = Timer(const Duration(milliseconds: 150), () async {
       final r = await widget.judge(pw);
@@ -128,7 +146,6 @@ class _StrengthMeterState extends State<StrengthMeter> {
     return Padding(
       padding: const EdgeInsets.only(top: Tk.s2),
       child: Semantics(
-        liveRegion: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -163,11 +180,14 @@ class _StrengthMeterState extends State<StrengthMeter> {
                     style: t.bodySmall?.copyWith(color: c.textFaint),
                   )
                 else
-                  Text(
-                    words[score],
-                    style: t.bodySmall?.copyWith(
-                      color: colors[score],
-                      fontWeight: FontWeight.w600,
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      words[score],
+                      style: t.bodySmall?.copyWith(
+                        color: colors[score],
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 if (r != null && !r.ok)

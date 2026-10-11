@@ -274,6 +274,10 @@ pub struct StrengthAsk {
     /// The name and username beside it, which a password shouldn't echo.
     #[serde(default)]
     mine: Vec<String>,
+    /// A reset link's token: its person's name and username count too, as
+    /// they do when the link is used.
+    #[serde(default)]
+    token: Option<String>,
 }
 
 /// How hard a password being typed is to guess, judged as the Strong policy
@@ -282,22 +286,59 @@ pub struct StrengthAsk {
 /// to do about it, and whether this server asks for Strong. Anyone may ask,
 /// as setting up, accepting an invite and resetting come before signing in;
 /// nothing is kept or logged, and the input is capped so it stays cheap.
-pub async fn password_strength(State(app): State<Arc<App>>, Json(a): Json<StrengthAsk>) -> ApiResult<Json<Value>> {
+pub async fn password_strength(
+    State(app): State<Arc<App>>,
+    ip: ClientIp,
+    user: Result<User, ApiError>,
+    Json(a): Json<StrengthAsk>,
+) -> ApiResult<Json<Value>> {
+    app.limits.spend(&ip, Guess::Strength)?;
+    // zxcvbn reads only the first 100 characters anyway.
     let password: String = a.password.chars().take(128).collect();
-    let mine: Vec<String> = a.mine.iter().take(6).map(|m| m.chars().take(80).collect()).collect();
-    let mine: Vec<&str> = mine.iter().map(String::as_str).collect();
+    let mut mine: Vec<String> = a.mine.iter().take(6).map(|m| m.chars().take(80).collect()).collect();
     let required = {
         let db = app.db.lock().unwrap();
+        // Signed in (changing one's own): one's own name and username, as
+        // the server has them now.
+        if let Ok(u) = &user {
+            mine.push(u.name.clone());
+            mine.push(u.username.clone());
+        }
+        // A reset link's person, as using the link checks.
+        if let Some(t) = a.token.as_deref().filter(|t| !t.is_empty()) {
+            let person: Option<(String, String)> = db
+                .query_row(
+                    "SELECT u.name, u.username FROM invites i JOIN users u ON u.id = i.user_id WHERE i.token = ?1",
+                    params![t],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            if let Some((name, username)) = person {
+                mine.push(name);
+                mine.push(username);
+            }
+        }
         // The first account has no policy over it yet (see setup).
-        let users: i64 = db.query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
-        users > 0 && crate::settings::strong_passwords(&db)
+        let any: bool = db.query_row("SELECT EXISTS (SELECT 1 FROM users)", [], |r| r.get(0))?;
+        any && crate::settings::strong_passwords(&db)
     };
-    Ok(Json(strength(&password, &mine, required)))
+    // Off the async threads: a long, patterned password takes zxcvbn a few
+    // milliseconds.
+    let judged = tokio::task::spawn_blocking(move || {
+        let mine: Vec<&str> = mine.iter().map(String::as_str).collect();
+        strength(&password, &mine, required)
+    })
+    .await
+    .map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't judge that password."))?;
+    Ok(Json(judged))
 }
 
+/// The meter's answer for [password]: zxcvbn's score and advice, and `ok`,
+/// whether the server would take it ([check_password], length included).
 fn strength(password: &str, mine: &[&str], required: bool) -> Value {
+    let ok = check_password(password, mine, required).is_ok();
     if password.is_empty() {
-        return json!({ "score": 0, "warning": "", "suggestions": [], "required": required, "strong": STRONG_SCORE });
+        return json!({ "score": 0, "warning": "", "suggestions": [], "required": required, "strong": STRONG_SCORE, "ok": ok });
     }
     let words = own_words(mine);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
@@ -309,6 +350,7 @@ fn strength(password: &str, mine: &[&str], required: bool) -> Value {
         "suggestions": feedback.map(|f| f.suggestions().iter().map(|s| s.to_string()).collect::<Vec<_>>()).unwrap_or_default(),
         "required": required,
         "strong": STRONG_SCORE,
+        "ok": ok,
     })
 }
 
@@ -543,9 +585,14 @@ mod strength_tests {
         assert!(check_password("copper harbor lantern ninety", &[], true).is_ok());
         assert_eq!(good["required"], true);
         // One's own name counts against it, as on the server.
-        let mine = strength("rivera-jodie-2026", &["Jodie Rivera", "jay"], false);
-        let other = strength("rivera-jodie-2026", &[], false);
-        assert!(mine["score"].as_u64().unwrap() <= other["score"].as_u64().unwrap());
+        let mine = strength("quornbury12", &["Zaphkiel Quornbury", "zaph"], true);
+        let other = strength("quornbury12", &[], true);
+        assert!(mine["score"].as_u64().unwrap() < other["score"].as_u64().unwrap());
+        assert_eq!(mine["ok"], false);
         assert_eq!(strength("", &[], false)["score"], 0);
+        // ok is the server's whole check: a strong 9 characters is still short.
+        let short = strength("Zq8#vLp2!", &[], false);
+        assert_eq!(short["ok"], false);
+        assert_eq!(strength("copper harbor lantern ninety", &[], true)["ok"], true);
     }
 }

@@ -380,10 +380,10 @@ class _ChangePassword extends StatefulWidget {
 
 class _ChangePasswordState extends State<_ChangePassword> {
   final TextEditingController _current = TextEditingController();
+  final TextEditingController _next = TextEditingController();
 
   /// Strong enough for this server (StrengthMeter), where it asks.
   bool _strongOk = true;
-  final TextEditingController _next = TextEditingController();
   bool _busy = false;
   String? _error;
 
@@ -450,13 +450,12 @@ class _ChangePasswordState extends State<_ChangePassword> {
             ),
             StrengthMeter(
               password: _next,
+              // Signed in: the server counts one's name and username as
+              // it has them now.
               judge: (pw) => widget.server.passwordStrength(
                 widget.server.url ?? '',
                 pw,
-                mine: <String>[
-                  ?widget.server.settings.serverAccountName,
-                  ?widget.server.settings.serverUsername,
-                ],
+                asMe: true,
               ),
               onOk: (ok) => setState(() => _strongOk = ok),
             ),
