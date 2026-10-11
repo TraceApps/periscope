@@ -5950,29 +5950,89 @@ abstract class AppLocalizations {
   /// **'Decode video on this device\'s hardware for less battery and heat, falling back if it misbehaves.'**
   String get settingsHardwareDecodeBody;
 
-  /// No description provided for @settingsAccentCopper.
-  ///
-  /// In en, this message translates to:
-  /// **'Copper'**
-  String get settingsAccentCopper;
-
-  /// No description provided for @settingsAccentAzure.
-  ///
-  /// In en, this message translates to:
-  /// **'Azure'**
-  String get settingsAccentAzure;
-
   /// No description provided for @settingsAccentIndigo.
   ///
   /// In en, this message translates to:
   /// **'Indigo'**
   String get settingsAccentIndigo;
 
-  /// No description provided for @settingsAccentOrchid.
+  /// No description provided for @settingsAccentMint.
   ///
   /// In en, this message translates to:
-  /// **'Orchid'**
-  String get settingsAccentOrchid;
+  /// **'Mint'**
+  String get settingsAccentMint;
+
+  /// No description provided for @settingsAccentBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue'**
+  String get settingsAccentBlue;
+
+  /// No description provided for @settingsAccentRed.
+  ///
+  /// In en, this message translates to:
+  /// **'Red'**
+  String get settingsAccentRed;
+
+  /// No description provided for @settingsAccentPurple.
+  ///
+  /// In en, this message translates to:
+  /// **'Purple'**
+  String get settingsAccentPurple;
+
+  /// No description provided for @settingsAccentOrange.
+  ///
+  /// In en, this message translates to:
+  /// **'Orange'**
+  String get settingsAccentOrange;
+
+  /// No description provided for @settingsAccentTeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Teal'**
+  String get settingsAccentTeal;
+
+  /// No description provided for @settingsAccentPink.
+  ///
+  /// In en, this message translates to:
+  /// **'Pink'**
+  String get settingsAccentPink;
+
+  /// No description provided for @settingsAccentYellow.
+  ///
+  /// In en, this message translates to:
+  /// **'Yellow'**
+  String get settingsAccentYellow;
+
+  /// No description provided for @settingsAccentLime.
+  ///
+  /// In en, this message translates to:
+  /// **'Lime'**
+  String get settingsAccentLime;
+
+  /// No description provided for @settingsAccentRose.
+  ///
+  /// In en, this message translates to:
+  /// **'Rose'**
+  String get settingsAccentRose;
+
+  /// No description provided for @settingsAccentCyan.
+  ///
+  /// In en, this message translates to:
+  /// **'Cyan'**
+  String get settingsAccentCyan;
+
+  /// No description provided for @settingsHex.
+  ///
+  /// In en, this message translates to:
+  /// **'Hex'**
+  String get settingsHex;
+
+  /// No description provided for @settingsRgb.
+  ///
+  /// In en, this message translates to:
+  /// **'RGB'**
+  String get settingsRgb;
 
   /// No description provided for @settingsAccentGraphite.
   ///

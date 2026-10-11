@@ -412,5 +412,12 @@
   "probeSignInNote",
   "probeCheck",
   "probeTrust",
-  "probeAgain"
+  "probeAgain",
+  "settingsAccentCustomTitle",
+  "settingsHue",
+  "settingsSaturation",
+  "settingsBrightness",
+  "settingsHex",
+  "settingsRgb",
+  "settingsUseColor"
 ]

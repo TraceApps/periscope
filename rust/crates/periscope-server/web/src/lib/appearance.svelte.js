@@ -14,17 +14,11 @@ import { api } from './api.js';
 
 const KEY = 'periscope-appearance';
 
-/** The accents offered, the first Periscope's own, as the app's
- *  (design/tokens.json accentPresets): each well away from the status
- *  colors, so a dot never looks like a button. */
-export const ACCENTS = [
-  ['#e2b451', 'Brass'],
-  ['#e08a4f', 'Copper'],
-  ['#d98be8', 'Orchid'],
-  ['#5aa9f0', 'Azure'],
-  ['#8c9bff', 'Indigo'],
-  ['#b6bcc6', 'Graphite'],
-];
+/** The accents offered, the first Periscope's own, then the Trace apps'
+ *  and Graphite, as the app's (design/tokens.json accentPresets). Status
+ *  dots keep their own shapes, so a green or red accent doesn't pass for
+ *  one. */
+export { ACCENTS } from './accents.g.js';
 
 const DEFAULTS = { theme: 'system', accent: null, black: false, scale: 1, compact: false, calm: false, confirmWake: false };
 

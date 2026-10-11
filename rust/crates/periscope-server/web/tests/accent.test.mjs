@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { accentColors } from '../src/lib/accent.js';
+import { ACCENTS } from '../src/lib/accents.g.js';
 
 const surfaces = {
   dark: ['#16181C', '#1D2025', '#262A30', '#2B2F36'],
@@ -22,7 +23,8 @@ const hsl = (h, s, l) => {
 };
 
 test('any accent reads in both themes', () => {
-  const picks = ['#000000', '#808080', '#ffffff', '#66ff66', '#ffe066'];
+  // Every preset, then a sweep of what someone might pick.
+  const picks = [...ACCENTS.map(([hex]) => hex), '#000000', '#808080', '#ffffff', '#66ff66', '#ffe066'];
   for (let h = 0; h < 360; h += 30) for (const s of [1, 0.5]) for (const l of [0.2, 0.4, 0.5, 0.6, 0.75, 0.9]) picks.push(hsl(h, s, l));
   for (const theme of ['dark', 'light']) {
     for (const pick of picks) {
@@ -33,4 +35,8 @@ test('any accent reads in both themes', () => {
       assert.ok(contrast(c['--on-accent'], c['--accent-fill']) >= 4.5, `${theme} ${pick}: label on fill`);
     }
   }
+});
+
+test("the presets: Periscope's own first, then the Trace apps' and Graphite", () => {
+  assert.deepEqual(ACCENTS.map(([, name]) => name), ['Brass', 'Mint', 'Blue', 'Red', 'Purple', 'Orange', 'Teal', 'Pink', 'Yellow', 'Indigo', 'Lime', 'Rose', 'Cyan', 'Graphite']);
 });

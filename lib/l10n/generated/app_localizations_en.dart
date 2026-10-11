@@ -3559,16 +3559,46 @@ class AppLocalizationsEn extends AppLocalizations {
       'Decode video on this device\'s hardware for less battery and heat, falling back if it misbehaves.';
 
   @override
-  String get settingsAccentCopper => 'Copper';
-
-  @override
-  String get settingsAccentAzure => 'Azure';
-
-  @override
   String get settingsAccentIndigo => 'Indigo';
 
   @override
-  String get settingsAccentOrchid => 'Orchid';
+  String get settingsAccentMint => 'Mint';
+
+  @override
+  String get settingsAccentBlue => 'Blue';
+
+  @override
+  String get settingsAccentRed => 'Red';
+
+  @override
+  String get settingsAccentPurple => 'Purple';
+
+  @override
+  String get settingsAccentOrange => 'Orange';
+
+  @override
+  String get settingsAccentTeal => 'Teal';
+
+  @override
+  String get settingsAccentPink => 'Pink';
+
+  @override
+  String get settingsAccentYellow => 'Yellow';
+
+  @override
+  String get settingsAccentLime => 'Lime';
+
+  @override
+  String get settingsAccentRose => 'Rose';
+
+  @override
+  String get settingsAccentCyan => 'Cyan';
+
+  @override
+  String get settingsHex => 'Hex';
+
+  @override
+  String get settingsRgb => 'RGB';
 
   @override
   String get settingsAccentGraphite => 'Graphite';

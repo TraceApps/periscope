@@ -825,9 +825,8 @@ class _SectionBody extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: Tk.s3),
         child: Text(
           context.l10n.settingsAppearanceFollows,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: PsColors.of(context).textSecondary,
-          ),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: PsColors.of(context).textSecondary),
         ),
       ),
     SettingsGroup(
@@ -1788,6 +1787,26 @@ class _Diagonal extends CustomClipper<Path> {
   bool shouldReclip(_Diagonal oldClipper) => false;
 }
 
+/// A preset accent's name in [l]'s language, from its name in
+/// design/tokens.json (the web console shows that one).
+String accentName(AppLocalizations l, String name) => switch (name) {
+  'Brass' => l.settingsAccentDefault,
+  'Mint' => l.settingsAccentMint,
+  'Blue' => l.settingsAccentBlue,
+  'Red' => l.settingsAccentRed,
+  'Purple' => l.settingsAccentPurple,
+  'Orange' => l.settingsAccentOrange,
+  'Teal' => l.settingsAccentTeal,
+  'Pink' => l.settingsAccentPink,
+  'Yellow' => l.settingsAccentYellow,
+  'Indigo' => l.settingsAccentIndigo,
+  'Lime' => l.settingsAccentLime,
+  'Rose' => l.settingsAccentRose,
+  'Cyan' => l.settingsAccentCyan,
+  'Graphite' => l.settingsAccentGraphite,
+  _ => name,
+};
+
 class _AccentPicker extends StatelessWidget {
   const _AccentPicker({required this.settings});
 
@@ -1800,14 +1819,8 @@ class _AccentPicker extends StatelessWidget {
       (p) => p.toARGB32() == current.toARGB32(),
     );
     final l = context.l10n;
-    // In the order of PsColors.accentPresets.
     final names = <String>[
-      l.settingsAccentDefault,
-      l.settingsAccentCopper,
-      l.settingsAccentOrchid,
-      l.settingsAccentAzure,
-      l.settingsAccentIndigo,
-      l.settingsAccentGraphite,
+      for (final (name, _) in PsColors.accentPresetNames) accentName(l, name),
     ];
     return Wrap(
       spacing: Tk.s3,
@@ -1834,7 +1847,7 @@ class _AccentPicker extends StatelessWidget {
           onTap: () async {
             final picked = await showDialog<Color>(
               context: context,
-              builder: (_) => _CustomColorDialog(initial: current),
+              builder: (_) => CustomColorDialog(initial: current),
             );
             if (picked != null) await settings.setAccent(picked);
           },
@@ -1923,18 +1936,79 @@ class _Swatch extends StatelessWidget {
   }
 }
 
-/// Picks any color by hue, saturation and brightness.
-class _CustomColorDialog extends StatefulWidget {
-  const _CustomColorDialog({required this.initial});
+/// Picks any color by hue, saturation and brightness, or typed as a hex
+/// code or red, green and blue, each kept in step with the others (the web
+/// console's Custom Accent, and the Trace apps', are the same).
+class CustomColorDialog extends StatefulWidget {
+  const CustomColorDialog({required this.initial, super.key});
 
   final Color initial;
 
   @override
-  State<_CustomColorDialog> createState() => _CustomColorDialogState();
+  State<CustomColorDialog> createState() => _CustomColorDialogState();
 }
 
-class _CustomColorDialogState extends State<_CustomColorDialog> {
+class _CustomColorDialogState extends State<CustomColorDialog> {
   late HSVColor _hsv = HSVColor.fromColor(widget.initial);
+  final TextEditingController _hex = TextEditingController();
+  final List<TextEditingController> _rgb = <TextEditingController>[
+    TextEditingController(),
+    TextEditingController(),
+    TextEditingController(),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _show(_hsv.toColor());
+  }
+
+  @override
+  void dispose() {
+    _hex.dispose();
+    for (final c in _rgb) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  static String _hexOf(Color c) =>
+      '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+
+  static List<int> _channels(Color c) {
+    final v = c.toARGB32();
+    return <int>[(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  }
+
+  /// The typed fields show [c], leaving [except] (being typed in) alone.
+  void _show(Color c, {TextEditingController? except}) {
+    if (!identical(except, _hex)) _hex.text = _hexOf(c);
+    for (final (i, v) in _channels(c).indexed) {
+      if (!identical(except, _rgb[i])) _rgb[i].text = '$v';
+    }
+  }
+
+  void _slid(HSVColor hsv) {
+    setState(() => _hsv = hsv);
+    _show(hsv.toColor());
+  }
+
+  void _typedHex(String text) {
+    final m = RegExp(r'^#?([0-9a-fA-F]{6})$').firstMatch(text.trim());
+    if (m == null) return;
+    final c = Color(0xFF000000 | int.parse(m[1]!, radix: 16));
+    setState(() => _hsv = HSVColor.fromColor(c));
+    _show(c, except: _hex);
+  }
+
+  void _typedChannel(int i, String text) {
+    final n = int.tryParse(text.trim());
+    if (n == null) return;
+    final rgb = _channels(_hsv.toColor())..[i] = n.clamp(0, 255);
+    final c = Color.fromARGB(255, rgb[0], rgb[1], rgb[2]);
+    setState(() => _hsv = HSVColor.fromColor(c));
+    _show(c, except: _rgb[i]);
+  }
 
   Widget _track(
     String label,
@@ -1981,8 +2055,8 @@ class _CustomColorDialogState extends State<_CustomColorDialog> {
   @override
   Widget build(BuildContext context) {
     final color = _hsv.toColor();
-    final hex =
-        '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+    final hex = _hexOf(color);
+    final l = context.l10n;
     return AlertDialog(
       title: Text(context.l10n.settingsAccentCustomTitle),
       content: SizedBox(
@@ -2012,15 +2086,57 @@ class _CustomColorDialogState extends State<_CustomColorDialog> {
             _track(context.l10n.settingsHue, _hsv.hue, 360, <Color>[
               for (var h = 0; h <= 360; h += 60)
                 HSVColor.fromAHSV(1, h.toDouble(), 1, 1).toColor(),
-            ], (v) => setState(() => _hsv = _hsv.withHue(v))),
+            ], (v) => _slid(_hsv.withHue(v))),
             _track(context.l10n.settingsSaturation, _hsv.saturation, 1, <Color>[
               _hsv.withSaturation(0).toColor(),
               _hsv.withSaturation(1).toColor(),
-            ], (v) => setState(() => _hsv = _hsv.withSaturation(v))),
+            ], (v) => _slid(_hsv.withSaturation(v))),
             _track(context.l10n.settingsBrightness, _hsv.value, 1, <Color>[
               Colors.black,
               _hsv.withValue(1).toColor(),
-            ], (v) => setState(() => _hsv = _hsv.withValue(v.clamp(0.25, 1)))),
+            ], (v) => _slid(_hsv.withValue(v.clamp(0.25, 1)))),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(
+                  flex: 5,
+                  child: TextField(
+                    controller: _hex,
+                    maxLength: 7,
+                    autocorrect: false,
+                    style: monoStyle(context, size: 14),
+                    decoration: InputDecoration(
+                      labelText: l.settingsHex,
+                      counterText: '',
+                      hintText: '#RRGGBB',
+                    ),
+                    onChanged: _typedHex,
+                  ),
+                ),
+                const SizedBox(width: Tk.s3),
+                for (final (i, name) in const <String>[
+                  'R',
+                  'G',
+                  'B',
+                ].indexed) ...<Widget>[
+                  if (i > 0) const SizedBox(width: Tk.s2),
+                  Expanded(
+                    flex: 3,
+                    child: TextField(
+                      controller: _rgb[i],
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      maxLength: 3,
+                      decoration: InputDecoration(
+                        labelText: i == 0 ? '${l.settingsRgb} $name' : name,
+                        counterText: '',
+                      ),
+                      onChanged: (v) => _typedChannel(i, v),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ],
         ),
       ),

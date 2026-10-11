@@ -69,10 +69,18 @@ const Map<String, Color> _pureBlack = <String, Color>{
 
 const List<(String, Color)> _accentPresets = <(String, Color)>[
   ('Brass', Color(0xFFE2B451)),
-  ('Copper', Color(0xFFE08A4F)),
-  ('Orchid', Color(0xFFD98BE8)),
-  ('Azure', Color(0xFF5AA9F0)),
-  ('Indigo', Color(0xFF8C9BFF)),
+  ('Mint', Color(0xFF4FFFB0)),
+  ('Blue', Color(0xFF4FC3F7)),
+  ('Red', Color(0xFFFF7070)),
+  ('Purple', Color(0xFFCE93D8)),
+  ('Orange', Color(0xFFFF9447)),
+  ('Teal', Color(0xFF4DD0E1)),
+  ('Pink', Color(0xFFF48FB1)),
+  ('Yellow', Color(0xFFFFF176)),
+  ('Indigo', Color(0xFF9FA8DA)),
+  ('Lime', Color(0xFFC5E1A5)),
+  ('Rose', Color(0xFFFF80AB)),
+  ('Cyan', Color(0xFF80DEEA)),
   ('Graphite', Color(0xFFB6BCC6)),
 ];
 

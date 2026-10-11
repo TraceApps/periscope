@@ -181,8 +181,8 @@ judges exactly as the policy does.
 **Settings > Appearance** (in the menu under your name, or under **You** on
 a phone) sets how the web page looks in your browser, as the app's
 Appearance settings do: **System**, **Light** or **Dark**, an
-accent color (Brass, five others, or any color, picked by hue,
-saturation and brightness as in the app), **Pure Black**
+accent color (Brass, the Trace apps' twelve and Graphite, or any color,
+picked by hue, saturation and brightness or typed as hex or RGB, as in the app), **Pure Black**
 for the dark theme on OLED screens, **Text Size**, **Tight Spacing**, and
 **Reduce Motion**. Each browser keeps its own.
 
