@@ -84,7 +84,8 @@ fn run(
     let _ = tcp.set_nodelay(true);
     tcp.set_read_timeout(Some(CONNECT_WITHIN))?;
     let raw = tcp.try_clone()?;
-    let (mut ws, _) = tungstenite::client_tls(url, tcp).map_err(|e| anyhow::anyhow!("{e}"))?;
+    let (mut ws, _) = tungstenite::client_tls_with_config(url, tcp, None, Some(connector(parsed.scheme() == "wss")))
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
     raw.set_read_timeout(Some(POLL))?;
     if let Some(first) = first {
         ws.send(Message::Binary(first.into()))?;
@@ -122,6 +123,30 @@ fn run(
     }
 }
 
+/// The TLS to the relay's WebSocket, or none for a plain one (ws://, tests).
+/// A provider is named outright (ring, in this crate): rustls's implicit
+/// builder panics in a process that also links aws-lc-rs (the app does) with
+/// no default installed.
+fn connector(secure: bool) -> tungstenite::Connector {
+    use std::sync::{Arc, OnceLock};
+    if !secure {
+        return tungstenite::Connector::Plain;
+    }
+    static CONFIG: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
+    let config = CONFIG.get_or_init(|| {
+        let mut roots = rustls::RootCertStore::empty();
+        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        Arc::new(
+            rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+                .with_safe_default_protocol_versions()
+                .expect("ring supports the default TLS versions")
+                .with_root_certificates(roots)
+                .with_no_client_auth(),
+        )
+    });
+    tungstenite::Connector::Rustls(config.clone())
+}
+
 /// The server's relay WebSocket for its address [base] (http(s)://host,
 /// what the agent joined or the viewer reached it at).
 pub fn url_for(base: &str) -> Option<String> {
@@ -148,6 +173,15 @@ pub fn named_in(answer: &str) -> Option<(String, std::net::SocketAddr)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_secure_connector_builds_without_a_process_default_provider() {
+        // What panicked before the fix: in a build that also links aws-lc-rs
+        // (the app's), rustls's implicit builder needs an installed default.
+        // builder_with_provider(ring) doesn't, so this never panics.
+        assert!(matches!(connector(true), tungstenite::Connector::Rustls(_)));
+        assert!(matches!(connector(false), tungstenite::Connector::Plain));
+    }
 
     #[test]
     fn the_relay_websocket_is_beside_the_server() {

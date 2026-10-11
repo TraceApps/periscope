@@ -331,8 +331,9 @@ pub(crate) fn viewer_page(app: &App, offer: &str, name: &str, picture: String, d
     let config = json!({
         "offer": offer,
         // The picture over HTTPS beside it, where the browser's own
-        // connection can't get through (bridge.rs).
-        "bridge": offer.strip_suffix("/connect").map(|b| format!("{b}/bridge")),
+        // connection can't get through (bridge.rs); only when there's a relay
+        // for the server to reach the computer through.
+        "bridge": (app.relay.is_some() && !relay_off(app)).then(|| offer.strip_suffix("/connect").map(|b| format!("{b}/bridge"))).flatten(),
         "name": name,
         "picture": picture,
         "device": device,

@@ -3342,6 +3342,16 @@ async function hevcDecodes() {
   try { return !!(await VideoDecoder.isConfigSupported({ codec: HEVC_CODEC })).supported; } catch { return false; }
 }
 
+// A stable id for this browser, so reconnects keep one certificate at the
+// server and the computer sees one device (its own value, kept per browser).
+function bridgeClientId() {
+  try {
+    let id = localStorage.getItem('periscope-bridge-id');
+    if (!id) { id = ([1e7] + -1e3).replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)); localStorage.setItem('periscope-bridge-id', id); }
+    return id;
+  } catch { return null; }
+}
+
 class BridgePeer extends EventTarget {
   constructor(url) {
     super();
@@ -3380,7 +3390,7 @@ class BridgePeer extends EventTarget {
       this.state('connecting');
       ws.onopen = async () => {
         const channels = [...this.channels.values()].map(c => ({ id: c.id, label: c.label, ordered: c.ordered, maxRetransmits: c.maxRetransmits }));
-        ws.send(JSON.stringify({ t: 'start', viewer, h265: await hevcDecodes(), channels }));
+        ws.send(JSON.stringify({ t: 'start', viewer, client: bridgeClientId(), h265: await hevcDecodes(), channels }));
         this.started = true;
       };
       ws.onmessage = e => {
@@ -4460,7 +4470,14 @@ async function connect() {
   });
   stateParts('stateText').textContent = 'Waiting for the first picture';
   attach(conn);
-  video.addEventListener('playing', () => { everLive = true; say(''); hideState(); }, { once: true });
+  video.addEventListener('playing', () => {
+    everLive = true;
+    say('');
+    hideState();
+    // Through the server (not the usual connection straight to the computer):
+    // say so once, since the server can see what goes over it.
+    if (useBridge) notice('This connection runs through your server over HTTPS, which can see it. A direct connection wasn\'t possible from this network.');
+  }, { once: true });
 }
 
 // Turned away (the computer went offline, the server said no): said with a

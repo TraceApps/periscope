@@ -26,7 +26,8 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use tokio::sync::mpsc::Receiver;
+use tokio::sync::mpsc::error::TryRecvError;
 use std::time::{Duration, Instant};
 
 use axum::extract::ws::{Message, WebSocket};
@@ -49,6 +50,45 @@ const MEDIA_QUEUE: usize = 48;
 /// The fewest frames a second asked of the computer for a slow link.
 const SLOWEST: u32 = 10;
 
+/// Messages queued toward the browser (data channels and state) before the
+/// server stops reading more from the computer: backpressure, so a download
+/// to a slow browser doesn't pile up in the server's memory.
+const TO_BROWSER: usize = 1024;
+
+/// Browser messages held before the server stops reading the WebSocket, so a
+/// browser sending faster than the computer takes (an upload) feels it in its
+/// own send buffer rather than the server's memory.
+const FROM_BROWSER: usize = 256;
+
+/// No ping from the browser for this long: it's gone (a tab closed without a
+/// clean close, a network dropped), and the session with it.
+const BROWSER_SILENT: Duration = Duration::from_secs(30);
+
+/// The computer gone (ICE disconnected) this long with nothing back: over.
+const COMPUTER_GONE: Duration = Duration::from_secs(60);
+
+/// A browser keeps one server-side certificate for a while, by the id it
+/// sends ([run]'s `client`): reconnects are the same device to the computer,
+/// so quick re-entry and Remember This Browser work. Pruned on use.
+static IDENTITIES: std::sync::Mutex<Option<HashMap<String, (String, Instant)>>> = std::sync::Mutex::new(None);
+const IDENTITY_KEPT: Duration = Duration::from_secs(3600);
+
+fn cached_identity(key: &str) -> periscope_stream::identity::Identity {
+    use periscope_stream::identity::Identity;
+    let mut guard = IDENTITIES.lock().unwrap();
+    let map = guard.get_or_insert_with(HashMap::new);
+    map.retain(|_, (_, at)| at.elapsed() < IDENTITY_KEPT);
+    if let Some((text, at)) = map.get_mut(key)
+        && let Some(id) = Identity::from_text(text)
+    {
+        *at = Instant::now();
+        return id;
+    }
+    let id = Identity::generate().expect("a certificate");
+    map.insert(key.to_owned(), (id.to_text(), Instant::now()));
+    id
+}
+
 /// A browser's message to the session, in order.
 enum In {
     Data { id: u16, binary: bool, data: Vec<u8> },
@@ -66,12 +106,15 @@ pub async fn device(
     ip: ClientIp,
     ws: WebSocketUpgrade,
 ) -> Response {
+    if let Err(e) = crate::gateway::same_origin(&headers) {
+        return e.into_response();
+    }
     let (name, access, rights) = match crate::connect::reachable(&app, &user, id) {
         Ok(found) => found,
         Err(e) => return e.into_response(),
     };
     let a = app.clone();
-    upgrade(ws, app, move |offer, viewer| async move {
+    upgrade(ws, app, format!("d{id}"), move |offer, viewer| async move {
         let by = crate::connect::label_with(viewer.as_deref(), &user.name);
         crate::connect::open_session(&a, &headers, &ip, id, &name, Actor::User(&user), by, access == "ask", rights, offer, || {}).await
     })
@@ -79,27 +122,31 @@ pub async fn device(
 
 /// A share link's guest.
 pub async fn share(State(app): State<Arc<App>>, headers: HeaderMap, ip: ClientIp, Path(token): Path<String>, ws: WebSocketUpgrade) -> Response {
+    if let Err(e) = crate::gateway::same_origin(&headers) {
+        return e.into_response();
+    }
     if let Err(e) = app.limits.check(&ip, crate::guard::Guess::Code) {
         return e.into_response();
     }
     let a = app.clone();
-    upgrade(ws, app, move |offer, viewer| async move { crate::share::bridged(&a, &headers, &ip, &token, offer, viewer).await })
+    let scope = format!("s{token}");
+    upgrade(ws, app, scope, move |offer, viewer| async move { crate::share::bridged(&a, &headers, &ip, &token, offer, viewer).await })
 }
 
-fn upgrade<F, Fut>(ws: WebSocketUpgrade, app: Arc<App>, start: F) -> Response
+fn upgrade<F, Fut>(ws: WebSocketUpgrade, app: Arc<App>, scope: String, start: F) -> Response
 where
     F: FnOnce(String, Option<String>) -> Fut + Send + 'static,
     Fut: std::future::Future<Output = Result<String, ApiError>> + Send,
 {
     // Room for a file's chunk on a data channel.
     ws.max_message_size(1 << 20).on_upgrade(move |socket| async move {
-        if let Err(e) = run(app, socket, start).await {
+        if let Err(e) = run(app, socket, scope, start).await {
             crate::log_line!("bridge: {e:#}");
         }
     })
 }
 
-async fn run<F, Fut>(app: Arc<App>, mut ws: WebSocket, start: F) -> anyhow::Result<()>
+async fn run<F, Fut>(app: Arc<App>, mut ws: WebSocket, scope: String, start: F) -> anyhow::Result<()>
 where
     F: FnOnce(String, Option<String>) -> Fut,
     Fut: std::future::Future<Output = Result<String, ApiError>>,
@@ -116,11 +163,15 @@ where
     };
     let viewer = hello["viewer"].as_str().map(str::to_owned);
     let h265 = hello["h265"].as_bool().unwrap_or(false);
+    // The same certificate for this browser across reconnects, so the
+    // computer sees one device (its id is its own, not a secret).
+    let client = hello["client"].as_str().filter(|c| c.len() <= 64 && c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-'));
+    let identity = client.map(|c| cached_identity(&format!("{scope}:{c}")));
 
     // The session's own end, on this machine: it reaches the computer
     // through the relay on loopback, whichever way the computer reaches the
     // relay (UDP, or its own WebSocket).
-    let mut peer = periscope_stream::peer::Peer::viewer("127.0.0.1", None, h265)?;
+    let mut peer = periscope_stream::peer::Peer::viewer("127.0.0.1", identity.as_ref(), h265)?;
     let mut api = peer.rtc.sdp_api();
     let video = api.add_media(MediaKind::Video, Direction::RecvOnly, None, None, None);
     let sound = api.add_media(MediaKind::Audio, Direction::RecvOnly, None, None, None);
@@ -148,18 +199,24 @@ where
     say(&mut ws, json!({ "t": "sdp", "offer": offer, "answer": answer })).await;
 
     let waker = peer.waker()?;
-    let (to_session, from_ws) = std::sync::mpsc::channel::<In>();
-    let (control, mut control_rx) = tokio::sync::mpsc::unbounded_channel::<Message>();
+    // Bounded both ways: the server never holds more than this for a browser
+    // that's fallen behind (what it can't take is lost for media, waited on
+    // for the reliable channels).
+    let (to_session, from_ws) = tokio::sync::mpsc::channel::<In>(FROM_BROWSER);
+    let (control, mut control_rx) = tokio::sync::mpsc::channel::<Message>(TO_BROWSER);
     let (media, mut media_rx) = tokio::sync::mpsc::channel::<Message>(MEDIA_QUEUE);
     let session = tokio::task::spawn_blocking(move || {
         let said = control.clone();
+        let mut from_ws = from_ws;
         let mut s = Session { peer: Some(peer), video: Some(video), sound: Some(sound), channels, control: Some(control), media: Some(media) };
-        if let Err(e) = s.run(&from_ws) {
+        if let Err(e) = s.run(&mut from_ws) {
             crate::log_line!("bridge: the session ended: {e:#}");
         }
-        let _ = said.send(Message::Text(json!({ "t": "state", "state": "failed" }).to_string().into()));
+        let _ = said.try_send(Message::Text(json!({ "t": "state", "state": "failed" }).to_string().into()));
     });
 
+    let mut last_ping = Instant::now();
+    let mut idle = tokio::time::interval(Duration::from_secs(5));
     loop {
         tokio::select! {
             biased;
@@ -167,11 +224,13 @@ where
                 Some(m) => { if ws.send(m).await.is_err() { break; } }
                 None => break,
             },
-            got = ws.recv() => match got {
+            // Only read the browser while there's room to hand it on, so its
+            // own send buffer fills first (its upload feels the backpressure).
+            got = ws.recv(), if to_session.capacity() > 0 => match got {
                 Some(Ok(m)) => {
                     match parse(m) {
-                        Some(Parsed::In(i)) => { if to_session.send(i).is_err() { break; } waker.wake(); }
-                        Some(Parsed::Ping(at)) => { let _ = ws.send(Message::Text(json!({ "t": "pong", "at": at }).to_string().into())).await; }
+                        Some(Parsed::In(i)) => { if to_session.try_send(i).is_err() { break; } waker.wake(); }
+                        Some(Parsed::Ping(at)) => { last_ping = Instant::now(); let _ = ws.send(Message::Text(json!({ "t": "pong", "at": at }).to_string().into())).await; }
                         Some(Parsed::Closed) => break,
                         None => {}
                     }
@@ -181,6 +240,11 @@ where
             out = media_rx.recv() => match out {
                 Some(m) => { if ws.send(m).await.is_err() { break; } }
                 None => break,
+            },
+            _ = idle.tick() => {
+                if last_ping.elapsed() > BROWSER_SILENT {
+                    break;
+                }
             },
         }
     }
@@ -239,21 +303,27 @@ struct Session {
     video: Option<Mid>,
     sound: Option<Mid>,
     channels: HashMap<u16, ChannelId>,
-    control: Option<tokio::sync::mpsc::UnboundedSender<Message>>,
+    control: Option<tokio::sync::mpsc::Sender<Message>>,
     media: Option<tokio::sync::mpsc::Sender<Message>>,
 }
 
 impl Session {
-    fn run(&mut self, from_ws: &Receiver<In>) -> anyhow::Result<()> {
+    fn run(&mut self, from_ws: &mut Receiver<In>) -> anyhow::Result<()> {
         let mut peer = self.peer.take().ok_or_else(|| anyhow::anyhow!("no peer"))?;
         let control = self.control.clone().ok_or_else(|| anyhow::anyhow!("no way out"))?;
         let media = self.media.clone().ok_or_else(|| anyhow::anyhow!("no way out"))?;
         let (video, sound) = (self.video, self.sound);
-        let text = |v: Value| control.send(Message::Text(v.to_string().into())).is_ok();
+        // Waits for room toward the browser (backpressure); false once the
+        // browser is gone, which ends the session.
+        let text = |v: Value| control.blocking_send(Message::Text(v.to_string().into())).is_ok();
         let mut by_cid: HashMap<ChannelId, u16> = self.channels.iter().map(|(b, c)| (*c, *b)).collect();
+        // An upload the computer's channel had no room for yet: held, and
+        // nothing more is read from the browser until it goes.
+        let mut pending: Option<(ChannelId, bool, Vec<u8>)> = None;
         let mut owe_key = true;
         let mut asked_key: Option<Instant> = None;
         let mut dropping = false;
+        let mut gone_since: Option<Instant> = None;
         // Frames a second: what the browser wants, and the most its link
         // takes (raised again while nothing's dropped).
         let mut wanted: Option<u32> = None;
@@ -264,7 +334,16 @@ impl Session {
         let started = Instant::now();
         let mut connected = false;
         loop {
-            loop {
+            // An upload that didn't fit the computer's channel last time: tried
+            // again first; while it waits, no more is taken from the browser,
+            // so nothing is lost and the browser's own buffer fills.
+            if let Some((cid, binary, data)) = pending.take()
+                && let Some(mut ch) = peer.rtc.channel(cid)
+                && !matches!(ch.write(binary, &data), Ok(true))
+            {
+                pending = Some((cid, binary, data));
+            }
+            while pending.is_none() {
                 match from_ws.try_recv() {
                     Ok(In::Data { id, binary, data }) => {
                         let Some(&cid) = self.channels.get(&id) else { continue };
@@ -277,7 +356,10 @@ impl Session {
                             _ => data,
                         };
                         if let Some(mut ch) = peer.rtc.channel(cid) {
-                            let _ = ch.write(binary, &data);
+                            // No room in its send buffer: held, tried again next round.
+                            if matches!(ch.write(binary, &data), Ok(false)) {
+                                pending = Some((cid, binary, data));
+                            }
                         }
                     }
                     Ok(In::Open { id, config }) => {
@@ -299,16 +381,22 @@ impl Session {
             if !connected && started.elapsed() > Duration::from_secs(30) {
                 anyhow::bail!("the computer was never reached");
             }
+            if gone_since.is_some_and(|t| t.elapsed() > COMPUTER_GONE) {
+                anyhow::bail!("the computer dropped off");
+            }
             for e in peer.step(Instant::now() + Duration::from_millis(20))? {
                 match e {
                     Event::Connected => {
                         connected = true;
+                        gone_since = None;
                         text(json!({ "t": "state", "state": "connected" }));
                     }
                     Event::IceConnectionStateChange(IceConnectionState::Disconnected) if connected => {
+                        gone_since = Some(Instant::now());
                         text(json!({ "t": "state", "state": "disconnected" }));
                     }
                     Event::IceConnectionStateChange(IceConnectionState::Connected | IceConnectionState::Completed) if connected => {
+                        gone_since = None;
                         text(json!({ "t": "state", "state": "connected" }));
                     }
                     Event::ChannelOpen(cid, label) => {
@@ -333,7 +421,9 @@ impl Session {
                         out.extend_from_slice(&id.to_be_bytes());
                         out.push(u8::from(d.binary));
                         out.extend_from_slice(&data);
-                        if control.send(Message::Binary(out.into())).is_err() {
+                        // Waits for room toward the browser: the computer's
+                        // reliable channels (files, clipboard) are never dropped.
+                        if control.blocking_send(Message::Binary(out.into())).is_err() {
                             return Ok(());
                         }
                     }
@@ -437,6 +527,16 @@ fn relabel_path(data: &[u8]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_browser_keeps_one_certificate() {
+        // The same id (one browser) gets the same cert across reconnects, so
+        // the computer sees one device; a different id (or scope) a new one.
+        let a = cached_identity("d5:browserA").fingerprint();
+        assert_eq!(a, cached_identity("d5:browserA").fingerprint());
+        assert_ne!(a, cached_identity("d5:browserB").fingerprint());
+        assert_ne!(a, cached_identity("d9:browserA").fingerprint());
+    }
 
     #[test]
     fn the_way_through_is_the_browsers() {

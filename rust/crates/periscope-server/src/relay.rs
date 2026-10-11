@@ -44,10 +44,11 @@ pub const ACK: &[u8] = b"\xffPSA";
 /// its WebSocket, if it has one. Its hellos come every 10 s.
 const AGENT_UDP_FRESH: Duration = Duration::from_secs(25);
 
-/// The most WebSocket ends at once, and how long one may stay without
-/// joining a session.
+/// The most WebSocket ends at once, how many may be waiting to join a session
+/// (so joined ones can't be starved), and how long one may wait.
 const MOST_STREAMS: usize = 512;
-const STREAM_UNUSED: Duration = Duration::from_secs(30);
+const MOST_UNJOINED: usize = 128;
+const STREAM_UNUSED: Duration = Duration::from_secs(15);
 
 /// One end of a session, as the relay reaches it: a UDP address, or a
 /// WebSocket (by its number).
@@ -435,6 +436,15 @@ impl Relay {
     fn stream_open(&self) -> Option<(u64, tokio::sync::mpsc::Receiver<Vec<u8>>)> {
         let mut streams = self.streams.lock().unwrap();
         if streams.len() >= MOST_STREAMS {
+            return None;
+        }
+        // Not so many waiting to join that a real session can't get a slot:
+        // one abuser cycling sockets can't take them all.
+        let joined = {
+            let table = self.table.lock().unwrap();
+            streams.keys().filter(|n| table.by_addr.contains_key(&End::Stream(**n))).count()
+        };
+        if streams.len() - joined >= MOST_UNJOINED {
             return None;
         }
         let n = self.next_stream.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
