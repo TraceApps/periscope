@@ -172,6 +172,17 @@ pub async fn leave(State(app): State<Arc<App>>, headers: HeaderMap, ip: crate::a
     (StatusCode::OK, "Gone.").into_response()
 }
 
+/// Sends [m], or says it couldn't within SILENT_FOR (the link's buffers
+/// full: a computer gone quiet, behind a proxy that holds on).
+async fn send(sink: &mut futures_util::stream::SplitSink<WebSocket, Message>, m: Message) -> bool {
+    matches!(tokio::time::timeout(SILENT_FOR, sink.send(m)).await, Ok(Ok(())))
+}
+
+/// How often the server pings each agent, and how long one may say nothing
+/// at all before it counts as offline: three of its pings unanswered.
+const PING_EVERY: Duration = Duration::from_secs(15);
+const SILENT_FOR: Duration = Duration::from_secs(45);
+
 async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
     let (mut sink, mut stream) = socket.split();
     let (tx, mut rx) = mpsc::unbounded_channel::<String>();
@@ -190,11 +201,23 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
         },
     );
     crate::log_line!("device #{id} online");
-    let mut ping = tokio::time::interval(Duration::from_secs(30));
+    let mut ping = tokio::time::interval(PING_EVERY);
+    // When anything last came from it: its messages, its own pings (every
+    // 30 s) or its answers to ours. A computer that sleeps or loses its
+    // network says nothing and closes nothing, and what's sent to it is
+    // still taken (by the system, retrying for many minutes, or by a proxy
+    // or tunnel in between, for as long as it likes), so silence is the only
+    // sign: it's offline once it's been quiet for SILENT_FOR. A send that
+    // can't get out in that time (the link's buffers full) ends it too.
+    let mut heard = tokio::time::Instant::now();
     loop {
         tokio::select! {
+            // What's arrived is read before silence is judged (after a stall,
+            // its answers may be waiting).
+            biased;
             incoming = stream.next() => {
                 let Some(Ok(message)) = incoming else { break };
+                heard = tokio::time::Instant::now();
                 match message {
                     Message::Text(text) => handle(&app, id, text.as_str()),
                     Message::Close(_) => break,
@@ -203,17 +226,23 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
             }
             outgoing = rx.recv() => {
                 let Some(text) = outgoing else { break };
-                if sink.send(Message::Text(text.into())).await.is_err() {
+                if !send(&mut sink, Message::Text(text.into())).await {
                     break;
                 }
             }
             _ = ping.tick() => {
-                if sink.send(Message::Ping(Vec::new().into())).await.is_err() {
+                if !send(&mut sink, Message::Ping(Vec::new().into())).await {
                     break;
                 }
             }
+            _ = tokio::time::sleep_until(heard + SILENT_FOR) => {
+                crate::log_line!("device #{id} hasn't answered for {} s", SILENT_FOR.as_secs());
+                break;
+            }
         }
     }
+    // When it was last heard from, not when that was given up on.
+    let last = now() - heard.elapsed().as_secs() as i64;
     let gone = {
         let mut agents = app.agents.lock().unwrap();
         if agents.get(&id).is_some_and(|a| a.connection == connection) {
@@ -224,13 +253,13 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
     };
     // Off while someone was on it: that's when they stopped.
     if let Some(Live { viewer: Some(viewer), since, .. }) = gone {
-        in_use(&app, id, "session_end", &viewer, now() - since);
+        in_use(&app, id, "session_end", &viewer, (last - since).max(0));
     }
     let _ = app
         .db
         .lock()
         .unwrap()
-        .execute("UPDATE devices SET last_seen = ?1 WHERE id = ?2", params![now(), id]);
+        .execute("UPDATE devices SET last_seen = ?1 WHERE id = ?2", params![last, id]);
     crate::log_line!("device #{id} offline");
 }
 

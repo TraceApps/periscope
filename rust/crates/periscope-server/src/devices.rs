@@ -27,8 +27,9 @@ const LINK_HOURS: i64 = 24;
 const HELP_HOURS: i64 = 1;
 
 /// How long a help session's computer stays listed once its agent is gone
-/// (a moment's network trouble shouldn't end it).
-const HELP_GRACE: i64 = 120;
+/// (network trouble, or a laptop's lid closed for a few minutes, shouldn't
+/// end it; the server notices it's gone within a minute).
+const HELP_GRACE: i64 = 600;
 
 /// A link's token: ten letters and digits in two fives, easy to read out,
 /// with none that look alike (Crockford's base 32).

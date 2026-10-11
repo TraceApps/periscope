@@ -54,6 +54,7 @@
 
 ### Fixed
 
+- **A computer that sleeps or drops off the network shows offline within a minute,** in the web console and the app. The server waited for a message to it to fail, which a sleeping computer never makes happen (and a tunnel in between, such as Cloudflare Tunnel, never lets happen), so it could show online for many minutes, then asleep. Now one that hasn't answered for 45 seconds is offline, with Last Seen when it was last heard from. A help session now waits 10 minutes for its computer to come back (a lid closed for a moment), where it waited 2.
 - **The web console's Activity page no longer breaks on today's events:** grouping by day named its time "t", which hid the page's words, so any event from today or yesterday stopped the page from showing.
 - **Sharing a computer in the web console keeps your choices:** its page refreshing behind the Share dialog every few seconds put back who had it, undoing what you'd just picked.
 - **A server's computer that's off but can be woken shows as Asleep,** in the app and the web console, with Wake beside it, where it showed Offline (the web console's Asleep was never reached). Search finds them with `status:asleep`.
