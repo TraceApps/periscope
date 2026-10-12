@@ -1,5 +1,10 @@
 # Syncing saved connections to the server
 
+Status: built (see BACKLOG.md, "Sync saved connections to the server"). This
+is the plan as written; where it differs, the code is right: conflicts are a
+three-way merge against the last synced copy (`lib/features/backup/sync_merge.dart`),
+and the labels are Synced Connections and Sync Now.
+
 Requested 2026-10-02: every person should be able to sync their locally saved
 connections (the host list) to the server, for backup and restore as well as
 for staying in step across devices. Local stays an option, and the default.

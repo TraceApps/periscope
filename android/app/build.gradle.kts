@@ -27,10 +27,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "app.periscope.remote"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         // Android 8.0. Remote audio plays through AAudio, which the NDK only
         // provides from API 26; the Rust library will not link below it.
         minSdk = 26

@@ -301,15 +301,21 @@ frame separately from connection state.
 
 ## Test fixtures
 
-Three throwaway Docker servers back the end-to-end tests that need a real
+Throwaway Docker servers back the end-to-end tests that need a real
 peer. Nothing in the normal test run needs Docker; these tests skip unless
 their environment variable is set.
 
 | Fixture | Used by | Run |
 |---|---|---|
 | `test/fixtures/sshd` | SSH keys, SFTP, port forwarding | `PERISCOPE_SSHD=127.0.0.1:2222` |
-| `rust/crates/periscope-vnc/tests/fixtures/vnc-color` | VNC color order, clipboard | `cargo test -p periscope-vnc -- --ignored` |
+| `rust/crates/periscope-vnc/tests/fixtures/vnc-color` | VNC color order, clipboard | `cargo test -p periscope-vnc --test color_order -- --ignored` |
+| `rust/crates/periscope-vnc/tests/fixtures/vnc-tiger` | VNC decoders, CPU use | `cargo test --release -p periscope-vnc --test live_tiger -- --ignored --test-threads=1` (port 5910) |
+| A libvncserver of your own on port 5905 | Tight with JPEG | `cargo test -p periscope-vnc --test tight_jpeg -- --ignored` |
 | IronRDP's own server, in process | RDP everything | `cargo test -p periscope-rdp` |
+
+For an RDP server Periscope won't talk to, `cargo run -p periscope-rdp
+--example probe` connects and reports what happens (see its header for the
+settings).
 
 The SSH fixture enables `AllowTcpForwarding`, which Alpine's default
 `sshd_config` turns off. For the Connect Through test, put both containers on
@@ -421,6 +427,13 @@ and icon:
 ```bash
 flutter build linux --release
 linux/packaging/install.sh
+```
+
+A release APK is built and stamped with its version (the in-app updater
+compares it with release tags) by:
+
+```bash
+tool/build_android.sh 1.0.0-devNN
 ```
 
 Before publishing an APK, check that every native library it needs is in the
