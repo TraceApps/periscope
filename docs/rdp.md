@@ -84,6 +84,8 @@ password prompts that won't take a paste), **Send Files**, **Browse Files**,
 - **Play Remote Audio** brings the remote's sound to this device.
 - **Send Microphone** lets the remote hear this device's microphone, for
   calls on the remote machine. Android asks for permission the first time.
+  Its button says whether it's on, muted, waiting for the computer to ask,
+  or that no microphone could be opened here (none, or another app has it).
 - **Share Clipboard** keeps text in step both ways: copy on one side, paste
   on the other.
 

@@ -369,6 +369,9 @@ pub enum BridgeEvent {
     /// The remote's microphone channel is taking audio (it asked for the
     /// microphone and a program there is listening), or stopped.
     Microphone { open: bool },
+    /// This device's microphone couldn't be opened when the remote asked
+    /// for it.
+    MicrophoneFailed,
     /// A picture copied on the agent's computer, as PNG, for this clipboard.
     AgentClipboardImage { png: Vec<u8> },
     /// Files and folders copied on the agent's computer, to paste or save

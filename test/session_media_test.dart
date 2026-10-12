@@ -65,6 +65,16 @@ void main() {
       microphoneTooltip(l, muted: false, open: false),
       'Send Microphone (Waiting for the Computer to Ask)',
     );
+    // Asked for, and this device's couldn't be opened: as the web says it.
+    expect(
+      microphoneTooltip(l, muted: false, open: false, failed: true),
+      'No microphone could be opened.',
+    );
+    // Open after all (another try worked): on.
+    expect(
+      microphoneTooltip(l, muted: false, open: true, failed: true),
+      'Send Microphone (On)',
+    );
   });
 
   test('the menu items carry the web\'s labels', () {

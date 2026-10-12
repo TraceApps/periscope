@@ -91,10 +91,14 @@ String microphoneTooltip(
   AppLocalizations l, {
   required bool muted,
   required bool open,
+  bool failed = false,
 }) => muted
     ? l.sessionMicMuted
     : open
     ? l.sessionMicOn
+    // Asked for, and this device's couldn't be opened (as the web's says).
+    : failed
+    ? l.sessionMicUnavailable
     : l.sessionMicWaiting;
 
 /// The badge in the corner while a session is being recorded: "● REC 1:05".

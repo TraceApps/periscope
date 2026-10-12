@@ -879,6 +879,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   bool _micMuted = false;
   bool _micOpen = false;
 
+  /// The computer asked for the microphone and this device's couldn't be
+  /// opened.
+  bool _micFailed = false;
+
   late final ClipboardSync _clip = ClipboardSync(
     read: () async => (await Clipboard.getData(Clipboard.kTextPlain))?.text,
     send: (text) => _input?.clipboard(text),
@@ -2110,7 +2114,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         setState(() => _transfer = progress.finished ? null : progress);
         if (progress.finished) unawaited(_onTransferFinished(progress));
       case rust.BridgeEvent_Microphone(:final open):
-        setState(() => _micOpen = open);
+        setState(() {
+          _micOpen = open;
+          if (open) _micFailed = false;
+        });
+      case rust.BridgeEvent_MicrophoneFailed():
+        setState(() => _micFailed = true);
       case rust.BridgeEvent_Disconnected(:final reason):
         // Why it ended, for the log: what decides whether it reconnects.
         debugPrint('SESSIONEND $reason');
@@ -4187,7 +4196,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     // here, as the web desktop page's.
     final micBtn = !_isVnc && _micSent
         ? IconButton(
-            tooltip: microphoneTooltip(l, muted: _micMuted, open: _micOpen),
+            tooltip: microphoneTooltip(l, muted: _micMuted, open: _micOpen, failed: _micFailed),
             isSelected: _micOpen && !_micMuted,
             icon: Icon(
               _micMuted || !_micOpen
@@ -4279,7 +4288,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   _micMuted || !_micOpen
                       ? PsIcons.microphoneSlash
                       : PsIcons.microphone,
-                  microphoneTooltip(l, muted: _micMuted, open: _micOpen),
+                  microphoneTooltip(l, muted: _micMuted, open: _micOpen, failed: _micFailed),
                 ),
             ],
           // A phone's own buttons, being helped (Back, Home and Recent

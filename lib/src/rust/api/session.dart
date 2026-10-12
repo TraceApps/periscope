@@ -344,6 +344,10 @@ sealed class BridgeEvent with _$BridgeEvent {
   const factory BridgeEvent.microphone({required bool open}) =
       BridgeEvent_Microphone;
 
+  /// This device's microphone couldn't be opened when the remote asked
+  /// for it.
+  const factory BridgeEvent.microphoneFailed() = BridgeEvent_MicrophoneFailed;
+
   /// A picture copied on the agent's computer, as PNG, for this clipboard.
   const factory BridgeEvent.agentClipboardImage({required Uint8List png}) =
       BridgeEvent_AgentClipboardImage;

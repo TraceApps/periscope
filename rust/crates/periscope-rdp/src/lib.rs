@@ -104,6 +104,9 @@ pub enum RdpUpdate {
     /// The microphone channel is taking audio (the remote asked for it and
     /// a program there is listening), or stopped.
     Microphone(bool),
+    /// This machine's microphone couldn't be opened when the remote asked
+    /// for it (none, or in use, or not allowed).
+    MicrophoneFailed,
 }
 
 /// Input traveling from the UI to the server.
@@ -339,7 +342,49 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
 /// Dynamic channel traffic a channel produces on its own time, rather than
 /// in answer to the server: the microphone's audio. Sent to the session
 /// loop, which is the only thing allowed to write to the connection.
-type DvcOutbox = std::sync::mpsc::Sender<Vec<ironrdp_svc::SvcMessage>>;
+type DvcOutbox = std::sync::mpsc::Sender<MicOut>;
+
+/// What the microphone channel hands the session loop: audio for the
+/// remote, or word that this machine's microphone couldn't be opened.
+enum MicOut {
+    Messages(Vec<ironrdp_svc::SvcMessage>),
+    Failed,
+}
+
+/// This machine's microphone (IronRDP's capture backend), with a failed
+/// open said to the session, so the app can say so rather than wait.
+struct WatchedCapture {
+    inner: ironrdp_rdpsnd_native::capture::RdpeaiCaptureBackend,
+    outbox: DvcOutbox,
+}
+
+impl ironrdp_rdpeai::client::RdpeaiCaptureHandler for WatchedCapture {
+    fn supported_formats(&self) -> &[ironrdp_rdpsnd::pdu::AudioFormat] {
+        self.inner.supported_formats()
+    }
+
+    fn open(
+        &mut self,
+        capture_format: &ironrdp_rdpsnd::pdu::AudioFormat,
+        encode_format: &ironrdp_rdpsnd::pdu::AudioFormat,
+        packet_size: usize,
+        sink: ironrdp_rdpeai::client::AudioPacketSink,
+    ) -> i32 {
+        let result = self.inner.open(capture_format, encode_format, packet_size, sink);
+        if result != ironrdp_rdpeai::pdu::OpenReplyPdu::S_OK {
+            let _ = self.outbox.send(MicOut::Failed);
+        }
+        result
+    }
+
+    fn set_format(&mut self, encode_format: &ironrdp_rdpsnd::pdu::AudioFormat, packet_size: usize) -> bool {
+        self.inner.set_format(encode_format, packet_size)
+    }
+
+    fn close(&mut self) {
+        self.inner.close();
+    }
+}
 
 /// Creates the microphone channel each time the server opens it. Windows
 /// opens and closes AUDIO_INPUT as programs start and stop listening, so a
@@ -362,13 +407,16 @@ impl ironrdp_dvc::DvcChannelListener for MicListener {
         let outbox = self.outbox.clone();
         let backend: Box<dyn ironrdp_rdpeai::client::RdpeaiCaptureHandler> = match &self.feed {
             Some(feed) => Box::new(FeedMic::new(feed.clone())),
-            None => Box::new(ironrdp_rdpsnd_native::capture::RdpeaiCaptureBackend::new()),
+            None => Box::new(WatchedCapture {
+                inner: ironrdp_rdpsnd_native::capture::RdpeaiCaptureBackend::new(),
+                outbox: outbox.clone(),
+            }),
         };
         Some(Box::new(ironrdp_rdpeai::client::RdpeaiClient::new(
             backend,
             Box::new(move |_channel_id, messages| {
                 outbox
-                    .send(messages)
+                    .send(MicOut::Messages(messages))
                     .map_err(|_| ironrdp_pdu::pdu_other_err!("the session has ended"))
             }),
         )))
@@ -903,7 +951,7 @@ fn pump<F>(
     input: std::sync::mpsc::Receiver<RdpInput>,
     clip: &Arc<Mutex<ClipShared>>,
     monitors: &Arc<Mutex<MonitorTracker>>,
-    outgoing: std::sync::mpsc::Receiver<Vec<ironrdp_svc::SvcMessage>>,
+    outgoing: std::sync::mpsc::Receiver<MicOut>,
     counters: &Arc<LinkCounters>,
     measure_rtt: bool,
 ) -> Result<(), String>
@@ -1229,7 +1277,16 @@ where
         }
 
         // Microphone audio, captured on its own thread since the last pass.
-        while let Ok(messages) = outgoing.try_recv() {
+        while let Ok(out) = outgoing.try_recv() {
+            let messages = match out {
+                MicOut::Messages(m) => m,
+                // This machine's microphone couldn't be opened: said, so the
+                // app doesn't wait for it.
+                MicOut::Failed => {
+                    on_update(RdpUpdate::MicrophoneFailed);
+                    continue;
+                }
+            };
             mic_heard = Some(std::time::Instant::now());
             if !mic_open {
                 mic_open = true;
@@ -1727,6 +1784,27 @@ fn extract_public_key(cert: &rustls::pki_types::CertificateDer<'_>) -> Result<Ve
 
 #[cfg(test)]
 mod tests {
+
+    /// A microphone that can't be opened (here: a format the capture won't
+    /// take, the same failure as no device) is said to the session.
+    #[test]
+    fn a_microphone_that_cant_be_opened_is_said() {
+        use ironrdp_rdpeai::client::RdpeaiCaptureHandler as _;
+        let (outbox, outgoing) = std::sync::mpsc::channel();
+        let mut capture = WatchedCapture { inner: ironrdp_rdpsnd_native::capture::RdpeaiCaptureBackend::new(), outbox };
+        let not_pcm = ironrdp_rdpsnd::pdu::AudioFormat {
+            format: ironrdp_rdpsnd::pdu::WaveFormat::ADPCM,
+            n_channels: 1,
+            n_samples_per_sec: 44_100,
+            n_avg_bytes_per_sec: 22_050,
+            n_block_align: 1024,
+            bits_per_sample: 4,
+            data: None,
+        };
+        let result = capture.open(&not_pcm, &not_pcm, 4096, Box::new(|_| {}));
+        assert_ne!(result, ironrdp_rdpeai::pdu::OpenReplyPdu::S_OK);
+        assert!(matches!(outgoing.try_recv(), Ok(MicOut::Failed)));
+    }
 
     #[test]
     fn a_captured_mouse_goes_as_relative_events_within_what_each_carries() {

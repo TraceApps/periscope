@@ -89,6 +89,7 @@ fn to_bridge(update: RdpUpdate) -> BridgeEvent {
         },
         RdpUpdate::Stats(stats) => stats.into(),
         RdpUpdate::Microphone(open) => BridgeEvent::Microphone { open },
+        RdpUpdate::MicrophoneFailed => BridgeEvent::MicrophoneFailed,
         RdpUpdate::Files(FileClipEvent::Supported(supported)) => {
             BridgeEvent::FilesSupported { supported }
         }
