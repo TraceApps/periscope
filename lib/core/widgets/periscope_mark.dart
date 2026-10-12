@@ -47,19 +47,24 @@ class _PeriscopeMarkState extends State<PeriscopeMark>
   AnimationController? _clock;
 
   @override
-  void initState() {
-    super.initState();
-    if (widget.animate) _start();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _retune();
   }
-
-  void _start() => _clock = AnimationController(vsync: this, duration: _cycle)..repeat();
 
   @override
   void didUpdateWidget(PeriscopeMark old) {
     super.didUpdateWidget(old);
-    if (widget.animate && _clock == null) {
-      _start();
-    } else if (!widget.animate && _clock != null) {
+    _retune();
+  }
+
+  /// Runs the clock only while asked to animate and the viewer allows
+  /// motion; with motion turned down the mark stays a still frame.
+  void _retune() {
+    final run = widget.animate && !MediaQuery.disableAnimationsOf(context);
+    if (run && _clock == null) {
+      _clock = AnimationController(vsync: this, duration: _cycle)..repeat();
+    } else if (!run && _clock != null) {
       _clock!.dispose();
       _clock = null;
     }

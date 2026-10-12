@@ -100,9 +100,22 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
     duration: const Duration(milliseconds: 1600),
   );
 
+  bool _motion = true;
+
   @override
   void initState() {
     super.initState();
+    _sync();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final motion = !MediaQuery.disableAnimationsOf(context);
+    if (motion != _motion) {
+      _motion = motion;
+      if (!_motion) _pulse.value = 0;
+    }
     _sync();
   }
 
@@ -125,7 +138,7 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
         });
       }
     }
-    final animate = widget.stage != SessionStage.ended;
+    final animate = widget.stage != SessionStage.ended && _motion;
     if (animate && !_pulse.isAnimating) {
       _pulse.repeat();
     } else if (!animate && _pulse.isAnimating) {

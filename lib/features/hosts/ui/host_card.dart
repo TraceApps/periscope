@@ -379,101 +379,111 @@ class _HostCardState extends State<HostCard>
     // takes a wash (in a long list, movement would be restless).
     final grid = !widget.dense && !widget.compact;
     if (grid) {
-      return MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(Tk.radius),
-            // The lens's border and hint say it's under the pointer; a
-            // wash over the words as well would be noise.
-            hoverColor: Colors.transparent,
-            onTap: _connect,
-            onLongPress: widget.selecting
-                ? widget.onConnect
-                : () async {
-                    final a = await showHostActions(
-                      context,
-                      host: host,
-                      status: widget.status,
-                      connected: widget.connected,
-                    );
-                    if (a != null) _act(a);
-                  },
-            onSecondaryTapUp: (d) => _menuAt(context, d.globalPosition),
-            child: widget.selected
-                ? Stack(
-                    children: <Widget>[
-                      body,
-                      Positioned(
-                        top: Tk.s2,
-                        left: Tk.s2,
-                        child: Icon(
-                          PsIcons.checkSquareFill,
-                          color: c.accentFill,
-                          size: 22,
+      return Semantics(
+        button: true,
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(Tk.radius),
+              // The lens's border and hint say it's under the pointer; a
+              // wash over the words as well would be noise.
+              hoverColor: Colors.transparent,
+              // Keyboard focus takes the accent wash, so tabbing through the
+              // grid shows where you are.
+              focusColor: c.accentMuted,
+              onTap: _connect,
+              onLongPress: widget.selecting
+                  ? widget.onConnect
+                  : () async {
+                      final a = await showHostActions(
+                        context,
+                        host: host,
+                        status: widget.status,
+                        connected: widget.connected,
+                      );
+                      if (a != null) _act(a);
+                    },
+              onSecondaryTapUp: (d) => _menuAt(context, d.globalPosition),
+              child: widget.selected
+                  ? Stack(
+                      children: <Widget>[
+                        body,
+                        Positioned(
+                          top: Tk.s2,
+                          left: Tk.s2,
+                          child: Icon(
+                            PsIcons.checkSquareFill,
+                            color: c.accentFill,
+                            size: 22,
+                          ),
                         ),
-                      ),
-                    ],
-                  )
-                : body,
+                      ],
+                    )
+                  : body,
+            ),
           ),
         ),
       );
     }
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: motion ? Tk.move : Duration.zero,
-        curve: Tk.ease,
-        // A row has no box (the list draws a hairline between rows, as
-        // the web console's): a wash under the pointer, and the accent's
-        // when it's picked.
-        decoration: BoxDecoration(
-          color: widget.selected
-              ? c.accentMuted
-              : _hovered
-              ? c.surfaceRaised
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(Tk.radiusSm),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
+    return Semantics(
+      button: true,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: AnimatedContainer(
+          duration: motion ? Tk.move : Duration.zero,
+          curve: Tk.ease,
+          // A row has no box (the list draws a hairline between rows, as
+          // the web console's): a wash under the pointer, and the accent's
+          // when it's picked.
+          decoration: BoxDecoration(
+            color: widget.selected
+                ? c.accentMuted
+                : _hovered
+                ? c.surfaceRaised
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(Tk.radiusSm),
-            onTap: _connect,
-            // Long-press is where people look for more on a touch screen;
-            // it opens the actions, never an editor by accident.
-            onLongPress: widget.selecting
-                ? widget.onConnect
-                : () async {
-                    final a = await showHostActions(
-                      context,
-                      host: host,
-                      status: widget.status,
-                      connected: widget.connected,
-                    );
-                    if (a != null) _act(a);
-                  },
-            onSecondaryTapUp: (d) => _menuAt(context, d.globalPosition),
-            child: widget.selected
-                ? Stack(
-                    children: <Widget>[
-                      body,
-                      Positioned(
-                        top: Tk.s2,
-                        left: Tk.s2,
-                        child: Icon(
-                          PsIcons.checkSquareFill,
-                          color: c.accentFill,
-                          size: 22,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(Tk.radiusSm),
+              focusColor: c.accentMuted,
+              onTap: _connect,
+              // Long-press is where people look for more on a touch screen;
+              // it opens the actions, never an editor by accident.
+              onLongPress: widget.selecting
+                  ? widget.onConnect
+                  : () async {
+                      final a = await showHostActions(
+                        context,
+                        host: host,
+                        status: widget.status,
+                        connected: widget.connected,
+                      );
+                      if (a != null) _act(a);
+                    },
+              onSecondaryTapUp: (d) => _menuAt(context, d.globalPosition),
+              child: widget.selected
+                  ? Stack(
+                      children: <Widget>[
+                        body,
+                        Positioned(
+                          top: Tk.s2,
+                          left: Tk.s2,
+                          child: Icon(
+                            PsIcons.checkSquareFill,
+                            color: c.accentFill,
+                            size: 22,
+                          ),
                         ),
-                      ),
-                    ],
-                  )
-                : body,
+                      ],
+                    )
+                  : body,
+            ),
           ),
         ),
       ),
