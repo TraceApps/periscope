@@ -5,6 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#16181C">
+  <!-- Theme before the first frame, so a light (or pure-black) choice never
+       flashes dark. Mirrors appearance.svelte.js apply(); the module then
+       adds the accent and the matching bar color. -->
+  <script>
+    (function () {
+      try {
+        var a = JSON.parse(localStorage.getItem('periscope-appearance') || '{}');
+        var t = a.theme === 'light' || a.theme === 'dark' ? a.theme
+          : (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        var r = document.documentElement;
+        r.dataset.theme = t;
+        if (t === 'dark' && a.black) r.setAttribute('data-black', '');
+        if (a.compact) r.setAttribute('data-compact', '');
+        if (a.calm) r.setAttribute('data-calm', '');
+        if (a.scale && a.scale !== 1) { r.style.zoom = String(a.scale); r.style.setProperty('--zoom', String(a.scale)); }
+        var m = document.querySelector('meta[name="color-scheme"]');
+        if (m) m.setAttribute('content', t);
+      } catch (e) {}
+    })();
+  </script>
   <title>Periscope</title>
   <!-- Installable as an app (see src/lib/pwa.js). -->
   <link rel="manifest" href="/manifest.webmanifest">

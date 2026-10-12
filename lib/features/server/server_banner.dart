@@ -27,22 +27,21 @@ class ServerStatusBanner extends StatelessWidget {
         }
         final l = context.l10n;
         final c = PsColors.of(context);
-        final scheme = Theme.of(context).colorScheme;
         final signedOut = server.needsSignIn;
         return Container(
           margin: const EdgeInsets.only(bottom: Tk.s3),
           padding: const EdgeInsets.fromLTRB(Tk.s3, Tk.s2, Tk.s2, Tk.s2),
           decoration: BoxDecoration(
-            color: scheme.errorContainer.withValues(alpha: 0.35),
+            color: c.dangerMuted.withValues(alpha: 0.35),
             borderRadius: BorderRadius.circular(Tk.radius),
-            border: Border.all(color: scheme.error.withValues(alpha: 0.5)),
+            border: Border.all(color: c.danger.withValues(alpha: 0.5)),
           ),
           child: Row(
             children: <Widget>[
               Icon(
                 signedOut ? PsIcons.clockCountdown : PsIcons.cloudSlash,
                 size: 20,
-                color: scheme.error,
+                color: c.danger,
               ),
               const SizedBox(width: Tk.s3),
               Expanded(

@@ -191,7 +191,7 @@
   .lens.blank, .thumb.blank { background: var(--high); }
   .lens.blank .kind { background: var(--raised); color: var(--text-2); }
   .kind { position: absolute; top: 8px; right: 8px; padding: 1px 7px; border-radius: var(--r-sm); background: rgb(0 0 0 / 0.55);
-    color: #ECEAE4; font-size: 12px; font-weight: 600; }
+    color: #fff; font-size: 12px; font-weight: 600; }
   .corner { position: absolute; right: 8px; bottom: 8px; display: inline-flex; }
   .kind, .kind-word { display: inline-flex; align-items: center; gap: 4px; }
   .synced { display: inline-flex; }

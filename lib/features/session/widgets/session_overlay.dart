@@ -225,7 +225,7 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        const ColoredBox(color: Colors.black),
+        ColoredBox(color: c.surround),
         // The picture as it was, held still, grayed and softened, so it
         // reads as not live (the web console and the browser viewer do the
         // same).

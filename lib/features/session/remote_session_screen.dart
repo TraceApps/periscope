@@ -3049,7 +3049,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     TouchMode touchMode,
   ) {
     final picture = ColoredBox(
-      color: Colors.black,
+      color: PsColors.of(context).surround,
       child: id == null
           ? const SizedBox.expand()
           : IgnorePointer(child: _desktop(context, id, touchMode)),
@@ -4374,7 +4374,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (_inPip) return _pictureInPictureView(context, id, touchMode);
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: PsColors.of(context).surround,
       body: Column(
         children: <Widget>[
           Expanded(

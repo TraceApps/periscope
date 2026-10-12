@@ -111,7 +111,7 @@ class RecordingBadge extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: PsColors.dark.surfaceRaised.withValues(alpha: 0.94),
+          color: c.surfaceRaised.withValues(alpha: 0.94),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(color: c.danger.withValues(alpha: 0.45)),
         ),
