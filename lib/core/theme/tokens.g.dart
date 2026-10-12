@@ -97,6 +97,12 @@ abstract final class _Gen {
   static const double radius = 12;
   static const double radiusLg = 20;
   static const double minTap = 44;
+  static const (double, double, double) shadowSmDark = (1.0, 4.0, 0.35);
+  static const (double, double, double) shadowMdDark = (8.0, 24.0, 0.3);
+  static const (double, double, double) shadowLgDark = (14.0, 40.0, 0.45);
+  static const (double, double, double) shadowSmLight = (1.0, 3.0, 0.12);
+  static const (double, double, double) shadowMdLight = (8.0, 24.0, 0.14);
+  static const (double, double, double) shadowLgLight = (14.0, 40.0, 0.2);
   static const Duration tap = Duration(milliseconds: 90);
   static const Duration quick = Duration(milliseconds: 160);
   static const Duration move = Duration(milliseconds: 240);

@@ -56,13 +56,7 @@ class DesktopMinimap extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(Tk.radiusSm),
             border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.45),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
+            boxShadow: Tk.shadowFor(Brightness.dark, Elevation.md),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(Tk.radiusSm - 1),

@@ -1022,13 +1022,7 @@ class _HostsScreenState extends State<HostsScreen> {
             color: c.surfaceRaised,
             borderRadius: BorderRadius.circular(Tk.radius),
             border: Border.all(color: c.accent),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.3),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
+            boxShadow: Tk.shadow(context, Elevation.md),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

@@ -58,13 +58,7 @@ class MagnifierLoupe extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.5),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
+            boxShadow: Tk.shadowFor(Brightness.dark, Elevation.lg),
           ),
           child: ClipOval(
             child: CustomPaint(

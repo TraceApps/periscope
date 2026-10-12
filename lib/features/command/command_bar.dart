@@ -127,13 +127,7 @@ class _CommandBarState extends State<_CommandBar> {
               color: c.surfaceRaised,
               borderRadius: BorderRadius.circular(Tk.radiusLg),
               border: Border.all(color: c.borderStrong),
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  blurRadius: 32,
-                  offset: const Offset(0, 16),
-                ),
-              ],
+              boxShadow: Tk.shadow(context, Elevation.lg),
             ),
             child: Material(
               type: MaterialType.transparency,

@@ -2,6 +2,7 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../../core/theme/tokens.dart';
 import '../model/host_os.dart';
 
 /// A logo for an os-release `ID` (or `windows`, `macos`...): the Simple
@@ -120,13 +121,7 @@ class OsBadge extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           shape: BoxShape.circle,
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
-            ),
-          ],
+          boxShadow: Tk.shadow(context, Elevation.sm),
         ),
         child: logo,
       ),

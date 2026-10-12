@@ -167,6 +167,10 @@ def dart(t):
     lines.append(f"  static const double radius = {t['radius']['md']};")
     lines.append(f"  static const double radiusLg = {t['radius']['lg']};")
     lines.append(f"  static const double minTap = {t['minTap']};")
+    for theme in ('dark', 'light'):
+        for level, (y, blur, alpha) in t['shadow'][theme].items():
+            name = 'shadow' + level.capitalize() + theme.capitalize()
+            lines.append(f'  static const (double, double, double) {name} = ({float(y)}, {float(blur)}, {float(alpha)});')
     for key in ('tap', 'quick', 'move', 'reveal', 'ping'):
         lines.append(f"  static const Duration {key} = Duration(milliseconds: {t['motion'][key]});")
     e, x = t['motion']['ease'], t['motion']['exit']
@@ -196,6 +200,10 @@ def css_vars(colors, indent='  '):
     return '\n'.join(f'{indent}--{CSS_NAMES[k]}: {v.lower()};' for k, v in colors.items())
 
 
+def css_shadows(levels, indent='  '):
+    return '\n'.join(f'{indent}--shadow-{k}: 0 {y}px {b}px rgb(0 0 0 / {a});' for k, (y, b, a) in levels.items())
+
+
 def css_block(t, scope_dark=':root', scope_light=":root[data-theme='light']", scope_black=':root[data-black]',
               system_light=False):
     c = t['color']
@@ -214,11 +222,12 @@ def css_block(t, scope_dark=':root', scope_light=":root[data-theme='light']", sc
         *[f'  --t-{r}: {w} {s}px/{l}px var(--{"mono" if r == "code" else "font"});' for r, (s, l, w, _) in roles.items()],
         *[f'  --t-{r}-track: {tr}px;' for r, (_, _, _, tr) in roles.items()],
     ]
-    out = [f'{scope_dark} {{', css_vars(c['dark']), *common, '  color-scheme: dark;', '}', '']
+    sh = t['shadow']
+    out = [f'{scope_dark} {{', css_vars(c['dark']), css_shadows(sh['dark']), *common, '  color-scheme: dark;', '}', '']
     if system_light:
         out += ['@media (prefers-color-scheme: light) {', "  :root:not([data-theme='dark']) {",
-                css_vars(c['light'], '    '), '    color-scheme: light;', '  }', '}', '']
-    out += [f'{scope_light} {{', css_vars(c['light']), '  color-scheme: light;', '}', '']
+                css_vars(c['light'], '    '), css_shadows(sh['light'], '    '), '    color-scheme: light;', '  }', '}', '']
+    out += [f'{scope_light} {{', css_vars(c['light']), css_shadows(sh['light']), '  color-scheme: light;', '}', '']
     out += [f'{scope_black} {{', '\n'.join(f'  --{CSS_NAMES[k]}: {v.lower()};' for k, v in c['pureBlack'].items()), '}', '']
     return '\n'.join(out)
 

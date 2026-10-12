@@ -36,13 +36,7 @@ class UpdateBanner extends StatelessWidget {
             ),
             border: Border.all(color: c.accent.withValues(alpha: 0.30)),
             borderRadius: BorderRadius.circular(Tk.radius),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.25),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
+            boxShadow: Tk.shadow(context, Elevation.md),
           ),
           child: Row(
             children: <Widget>[

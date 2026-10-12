@@ -50,7 +50,34 @@ abstract final class Tk {
   // Typefaces (see theme.dart's uiFont and monoFont).
   static const String uiFont = _Gen.uiFont;
   static const String monoFont = _Gen.monoFont;
+
+  /// Elevation, three steps by height, the same as the web console's
+  /// --shadow-sm/md/lg: [Elevation.sm] rests on a surface (a thumb, a
+  /// badge), [Elevation.md] floats (menus, popovers, toasts),
+  /// [Elevation.lg] sits above the page (dialogs, sheets, floating panels).
+  /// Lighter in the light theme.
+  static List<BoxShadow> shadow(BuildContext context, Elevation level) =>
+      shadowFor(Theme.of(context).brightness, level);
+
+  static List<BoxShadow> shadowFor(Brightness brightness, Elevation level) {
+    final dark = brightness == Brightness.dark;
+    final (y, blur, alpha) = switch (level) {
+      Elevation.sm => dark ? _Gen.shadowSmDark : _Gen.shadowSmLight,
+      Elevation.md => dark ? _Gen.shadowMdDark : _Gen.shadowMdLight,
+      Elevation.lg => dark ? _Gen.shadowLgDark : _Gen.shadowLgLight,
+    };
+    return <BoxShadow>[
+      BoxShadow(
+        color: Colors.black.withValues(alpha: alpha),
+        offset: Offset(0, y),
+        blurRadius: blur,
+      ),
+    ];
+  }
 }
+
+/// How high something sits above the page, for [Tk.shadow].
+enum Elevation { sm, md, lg }
 
 /// One step of the type scale: its size, line height (as a multiple of the
 /// size), weight and tracking.

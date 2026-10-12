@@ -26,6 +26,9 @@
   --on-danger: #1c0a07;
   --field: #121417;
   --surround: #000000;
+  --shadow-sm: 0 1px 4px rgb(0 0 0 / 0.35);
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 14px 40px rgb(0 0 0 / 0.45);
   --r-sm: 6px;
   --r-md: 12px;
   --r-lg: 20px;
@@ -91,6 +94,9 @@
   --on-danger: #ffffff;
   --field: #f2f3f5;
   --surround: #000000;
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.12);
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 0.14);
+  --shadow-lg: 0 14px 40px rgb(0 0 0 / 0.2);
   color-scheme: light;
 }
 
