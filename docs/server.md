@@ -762,7 +762,8 @@ in Activity.
 
 A computer's page (and the app's) has **Share Link**: a link for someone with
 no account to watch that computer for a while (15 minutes to 7 days, and
-optionally a number of opens). They get a watch-only viewer: no pointer,
+optionally a number of opens; an open is one visit to the link, however its
+viewer ends up connecting). They get a watch-only viewer: no pointer,
 keyboard, files or clipboard, and its bar says whose computer it is and how
 long is left ("Shared by Alex · 30 min left"), with **Leave**. A link that has
 run out or been turned off opens a page that says so. By default someone at the computer has to allow

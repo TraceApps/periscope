@@ -5,11 +5,12 @@
 //! computer first unless the link says otherwise. A link works until it runs
 //! out or is turned off; a session made through it ends with it.
 
-use std::sync::Arc;
-use std::time::Duration;
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
 use axum::Json;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use rusqlite::{OptionalExtension, params};
@@ -144,18 +145,71 @@ pub fn resume(app: &Arc<App>) {
     }
 }
 
+/// Visits (a page load of the link: its token and the visit's own key) that
+/// have used a use of it, lately: the page's direct connection and its
+/// fallback through the server (bridge.rs) are one use, not two.
+static VISITS: LazyLock<Mutex<HashMap<(String, String), Instant>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// How long a visit's use covers its fallback.
+const VISIT_LASTS: Duration = Duration::from_secs(600);
+
+/// The visit's key, as the page sends it with its offers.
+#[derive(Deserialize, Default)]
+pub struct Visit {
+    #[serde(default)]
+    pub visit: String,
+}
+
+/// Whether [visit] of [token] used a use of it lately.
+fn visited(token: &str, visit: &str) -> bool {
+    let mut visits = VISITS.lock().unwrap();
+    visits.retain(|_, at| at.elapsed() < VISIT_LASTS);
+    !visit.is_empty() && visits.contains_key(&(token.to_owned(), visit.to_owned()))
+}
+
+/// One use of the link, once a visit's session opened: none more for the
+/// same visit's second try.
+fn use_once(app: &App, token: &str, visit: &str) {
+    spend(&app.db.lock().unwrap(), token, visit);
+}
+
+fn spend(db: &rusqlite::Connection, token: &str, visit: &str) {
+    if visited(token, visit) {
+        return;
+    }
+    if !visit.is_empty() {
+        VISITS.lock().unwrap().insert((token.to_owned(), visit.to_owned()), Instant::now());
+    }
+    let _ = db.execute(
+        "UPDATE share_links SET uses_left = uses_left - 1 WHERE token = ?1 AND uses_left IS NOT NULL",
+        params![token],
+    );
+}
+
 /// The link, if it still works: its device, that device's name, and whether
 /// to ask at the computer.
 fn usable(app: &App, token: &str) -> Option<(i64, String, bool)> {
-    app.db
-        .lock()
-        .unwrap()
-        .query_row(
-            "SELECT l.device_id, d.name, l.ask FROM share_links l JOIN devices d ON d.id = l.device_id
-             WHERE l.token = ?1 AND l.expires > ?2 AND (l.uses_left IS NULL OR l.uses_left > 0)",
-            params![token, now()],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        )
+    usable_in(&app.db.lock().unwrap(), token, true)
+}
+
+/// As [usable] for [visit], which may try again on the use it took.
+fn usable_for(app: &App, token: &str, visit: &str) -> Option<(i64, String, bool)> {
+    usable_for_in(&app.db.lock().unwrap(), token, visit)
+}
+
+fn usable_for_in(db: &rusqlite::Connection, token: &str, visit: &str) -> Option<(i64, String, bool)> {
+    usable_in(db, token, true).or_else(|| if visited(token, visit) { usable_in(db, token, false) } else { None })
+}
+
+fn usable_in(db: &rusqlite::Connection, token: &str, uses: bool) -> Option<(i64, String, bool)> {
+    let sql = if uses {
+        "SELECT l.device_id, d.name, l.ask FROM share_links l JOIN devices d ON d.id = l.device_id
+         WHERE l.token = ?1 AND l.expires > ?2 AND (l.uses_left IS NULL OR l.uses_left > 0)"
+    } else {
+        "SELECT l.device_id, d.name, l.ask FROM share_links l JOIN devices d ON d.id = l.device_id
+         WHERE l.token = ?1 AND l.expires > ?2"
+    };
+    db.query_row(sql, params![token, now()], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
         .optional()
         .ok()
         .flatten()
@@ -186,24 +240,21 @@ pub async fn page(State(app): State<Arc<App>>, ip: ClientIp, Path(token): Path<S
             |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)),
         )
         .unwrap_or_default();
-    crate::connect::viewer_page(&app, &format!("/api/share/{token}/connect"), &name, String::new(), None, json!({ "by": by, "expires": expires }))
+    // This visit's own key, sent with its offers (see VISITS).
+    let visit = token_of_visit();
+    crate::connect::viewer_page(&app, &format!("/api/share/{token}/connect?visit={visit}"), &name, String::new(), None, json!({ "by": by, "expires": expires }))
 }
 
 /// A guest's offer through a link, for the server's own session with the
 /// computer (bridge.rs): the answer, as [connect] gives it.
-pub(crate) async fn bridged(app: &Arc<App>, headers: &HeaderMap, ip: &ClientIp, token: &str, offer: String, viewer: Option<String>) -> ApiResult<String> {
-    let Some((id, name, ask)) = usable(app, token) else {
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn bridged(app: &Arc<App>, headers: &HeaderMap, ip: &ClientIp, token: &str, visit: &str, offer: String, viewer: Option<String>) -> ApiResult<String> {
+    let Some((id, name, ask)) = usable_for(app, token, visit) else {
         app.limits.failed(ip, crate::guard::Guess::Code);
         return Err(ApiError::new(StatusCode::GONE, "This link has run out or been turned off."));
     };
     let by = crate::connect::label_with(viewer.as_deref(), &format!("Guest ({})", marker(token)));
-    crate::connect::open_session(app, headers, ip, id, &name, Actor::Nobody, by, ask, 0, offer, || {
-        let _ = app.db.lock().unwrap().execute(
-            "UPDATE share_links SET uses_left = uses_left - 1 WHERE token = ?1 AND uses_left IS NOT NULL",
-            params![token],
-        );
-    })
-    .await
+    crate::connect::open_session(app, headers, ip, id, &name, Actor::Nobody, by, ask, 0, offer, || use_once(app, token, visit)).await
 }
 
 /// A guest's offer, through a link.
@@ -212,21 +263,71 @@ pub async fn connect(
     headers: HeaderMap,
     ip: ClientIp,
     Path(token): Path<String>,
+    Query(visit): Query<Visit>,
     offer: String,
 ) -> ApiResult<Response> {
     app.limits.check(&ip, crate::guard::Guess::Code)?;
-    let Some((id, name, ask)) = usable(&app, &token) else {
+    let Some((id, name, ask)) = usable_for(&app, &token, &visit.visit) else {
         app.limits.failed(&ip, crate::guard::Guess::Code);
         return Err(ApiError::new(StatusCode::GONE, "This link has run out or been turned off."));
     };
     let by = crate::connect::viewer_label(&headers, &format!("Guest ({})", marker(&token)));
-    crate::connect::open_session(&app, &headers, &ip, id, &name, Actor::Nobody, by, ask, 0, offer, || {
-        // Opened: one use of it.
-        let _ = app.db.lock().unwrap().execute(
-            "UPDATE share_links SET uses_left = uses_left - 1 WHERE token = ?1 AND uses_left IS NOT NULL",
-            params![token],
-        );
-    })
-    .await
-    .map(crate::connect::sdp_response)
+    // Opened: one use of it (one for the visit, whichever way it came).
+    crate::connect::open_session(&app, &headers, &ip, id, &name, Actor::Nobody, by, ask, 0, offer, || use_once(&app, &token, &visit.visit))
+        .await
+        .map(crate::connect::sdp_response)
+}
+
+/// A visit's key: random, so no one can borrow another visit's use.
+fn token_of_visit() -> String {
+    token(16)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_visits_direct_try_and_its_fallback_are_one_use() {
+        let dir = std::env::temp_dir().join(format!("periscope-share-visits-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'jo', 'jo', 'x', 'admin', 0)", []).unwrap();
+        db.execute(
+            "INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen) VALUES (7, 'pc', 1, 'g', 'ask', 'f', 's', 0, 0)",
+            [],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO share_links (token, device_id, created_by, created, expires, uses_left, ask) VALUES ('T', 7, 1, 0, ?1, 1, 1)",
+            params![now() + 3600],
+        )
+        .unwrap();
+        let uses = |db: &rusqlite::Connection| -> i64 { db.query_row("SELECT uses_left FROM share_links", [], |r| r.get(0)).unwrap() };
+
+        // The page's direct connection opens: its one use.
+        assert!(usable_for_in(&db, "T", "visit-a").is_some());
+        spend(&db, "T", "visit-a");
+        assert_eq!(uses(&db), 0);
+        // Its fallback through the server is the same visit: still let in,
+        // and nothing more is taken.
+        assert_eq!(usable_for_in(&db, "T", "visit-a"), Some((7, "pc".to_owned(), true)));
+        spend(&db, "T", "visit-a");
+        assert_eq!(uses(&db), 0);
+        // Anyone else (another page load, or no visit at all) finds it used.
+        assert_eq!(usable_for_in(&db, "T", "visit-b"), None);
+        assert_eq!(usable_for_in(&db, "T", ""), None);
+        assert_eq!(usable_in(&db, "T", true), None);
+        // Run out by time, not even the visit gets in.
+        db.execute("UPDATE share_links SET expires = 1", []).unwrap();
+        assert_eq!(usable_for_in(&db, "T", "visit-a"), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_bridge_keeps_the_offers_visit() {
+        assert_eq!(crate::connect::bridge_url("/api/share/T/connect?visit=ab"), Some("/api/share/T/bridge?visit=ab".to_owned()));
+        assert_eq!(crate::connect::bridge_url("/api/devices/3/connect"), Some("/api/devices/3/bridge".to_owned()));
+        assert_eq!(crate::connect::bridge_url("/elsewhere"), None);
+    }
 }

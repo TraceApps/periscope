@@ -31,7 +31,7 @@ use tokio::sync::mpsc::error::TryRecvError;
 use std::time::{Duration, Instant};
 
 use axum::extract::ws::{Message, WebSocket};
-use axum::extract::{Path, State, WebSocketUpgrade};
+use axum::extract::{Path, Query, State, WebSocketUpgrade};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
@@ -121,7 +121,14 @@ pub async fn device(
 }
 
 /// A share link's guest.
-pub async fn share(State(app): State<Arc<App>>, headers: HeaderMap, ip: ClientIp, Path(token): Path<String>, ws: WebSocketUpgrade) -> Response {
+pub async fn share(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    ip: ClientIp,
+    Path(token): Path<String>,
+    Query(visit): Query<crate::share::Visit>,
+    ws: WebSocketUpgrade,
+) -> Response {
     if let Err(e) = crate::gateway::same_origin(&headers) {
         return e.into_response();
     }
@@ -130,7 +137,8 @@ pub async fn share(State(app): State<Arc<App>>, headers: HeaderMap, ip: ClientIp
     }
     let a = app.clone();
     let scope = format!("s{token}");
-    upgrade(ws, app, scope, move |offer, viewer| async move { crate::share::bridged(&a, &headers, &ip, &token, offer, viewer).await })
+    let visit = visit.visit;
+    upgrade(ws, app, scope, move |offer, viewer| async move { crate::share::bridged(&a, &headers, &ip, &token, &visit, offer, viewer).await })
 }
 
 fn upgrade<F, Fut>(ws: WebSocketUpgrade, app: Arc<App>, scope: String, start: F) -> Response

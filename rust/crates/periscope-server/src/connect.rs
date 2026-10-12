@@ -319,6 +319,17 @@ fn picture_for(app: &App, id: i64) -> String {
     if crate::pictures::enabled(&app.db.lock().unwrap()) { format!("/api/devices/{id}/picture") } else { String::new() }
 }
 
+/// The bridge beside an offer's address (".../connect" to ".../bridge"),
+/// keeping its query.
+pub(crate) fn bridge_url(offer: &str) -> Option<String> {
+    let (path, query) = offer.split_once('?').map_or((offer, None), |(p, q)| (p, Some(q)));
+    let base = path.strip_suffix("/connect")?;
+    Some(match query {
+        Some(q) => format!("{base}/bridge?{q}"),
+        None => format!("{base}/bridge"),
+    })
+}
+
 /// The viewer page, told where to send its offer, the computer's name,
 /// where its picture goes ("" for nowhere) and, signed in, the computer's id,
 /// so the web console's Sessions can list the tab under Yours. [guest]: for a
@@ -333,7 +344,8 @@ pub(crate) fn viewer_page(app: &App, offer: &str, name: &str, picture: String, d
         // The picture over HTTPS beside it, where the browser's own
         // connection can't get through (bridge.rs); only when there's a relay
         // for the server to reach the computer through.
-        "bridge": (app.relay.is_some() && !relay_off(app)).then(|| offer.strip_suffix("/connect").map(|b| format!("{b}/bridge"))).flatten(),
+        // (A share link's carries its visit's key: see share::VISITS.)
+        "bridge": (app.relay.is_some() && !relay_off(app)).then(|| bridge_url(offer)).flatten(),
         "name": name,
         "picture": picture,
         "device": device,

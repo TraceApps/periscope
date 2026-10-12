@@ -664,6 +664,9 @@
 // right here.
 const CONFIG = window.PERISCOPE || {};
 const OFFER = CONFIG.offer || '/offer';
+// The offer's address without a share visit's key (new each page load), for
+// what's remembered per computer.
+const OFFER_KEY = OFFER.split('?')[0];
 const COMPUTER = CONFIG.name || location.hostname;
 if (CONFIG.name) document.title = CONFIG.name;
 const video = document.getElementById('video');
@@ -947,7 +950,7 @@ function pickScreen(n) {
 // open). The computer does most of it ("f 1"); here, each frame plays as
 // soon as it comes, rather than held a moment to smooth out a jittery
 // network. Remembered for this computer, in this browser.
-const GAME_KEY = `periscope-game-mode:${OFFER}`;
+const GAME_KEY = `periscope-game-mode:${OFFER_KEY}`;
 let gameMode = false;
 try { gameMode = localStorage.getItem(GAME_KEY) === '1'; } catch {}
 // Frame pacing: how long a frame may wait before it's shown, to even out a
@@ -2743,7 +2746,7 @@ function wireFiles() {
   const asksWhere = () => choice('periscope-save-to') === 'ask';
   // Where Send Files goes on this computer, when a folder was chosen there
   // (Send Files Here by Default); its Downloads otherwise.
-  const sendKey = `periscope-send-folder:${OFFER}`;
+  const sendKey = `periscope-send-folder:${OFFER_KEY}`;
   const sendFolder = value => {
     try {
       if (value === null) localStorage.removeItem(sendKey);
