@@ -154,7 +154,7 @@ class _DeployScreenState extends State<DeployScreen>
               icon: PsIcons.arrowCircleUp,
               title: l.deployUpdateAll(behind),
               subtitle: behind == 0 ? l.deployUpdateNone : null,
-              onTap: behind == 0 ? () {} : () => unawaited(_updateAll()),
+              onTap: behind == 0 ? null : () => unawaited(_updateAll()),
             ),
         ],
       ),

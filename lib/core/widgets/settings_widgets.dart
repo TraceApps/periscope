@@ -427,7 +427,7 @@ class SettingsLink extends StatelessWidget {
   const SettingsLink({
     required this.icon,
     required this.title,
-    required this.onTap,
+    this.onTap,
     this.subtitle,
     this.value,
     this.badge,
@@ -445,7 +445,7 @@ class SettingsLink extends StatelessWidget {
 
   /// A short current value shown before the chevron.
   final String? value;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -466,7 +466,7 @@ class SettingsLink extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: c.textFaint),
             ),
-          Icon(PsIcons.caretRight, color: c.textFaint),
+          if (onTap != null) Icon(PsIcons.caretRight, color: c.textFaint),
         ],
       ),
     );

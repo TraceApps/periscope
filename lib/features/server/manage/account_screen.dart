@@ -467,12 +467,12 @@ class _AccountScreenState extends State<AccountScreen>
             SettingsLink(
               icon: PsIcons.lifebuoy,
               title: l.accountRecoveryNew,
-              onTap: hasPassword ? () => unawaited(_newCodes()) : () {},
+              onTap: hasPassword ? () => unawaited(_newCodes()) : null,
             ),
             SettingsLink(
               icon: PsIcons.shieldCheck,
               title: l.manageTurnOff,
-              onTap: hasPassword ? () => unawaited(_twoStepOff()) : () {},
+              onTap: hasPassword ? () => unawaited(_twoStepOff()) : null,
             ),
           ],
         ],

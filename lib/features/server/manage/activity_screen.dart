@@ -298,7 +298,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                           icon: PsIcons.caretDoubleDown,
                           title: l.activityMore,
                           onTap: _loading
-                              ? () {}
+                              ? null
                               : () => unawaited(_load(append: true)),
                         ),
                       ],

@@ -548,7 +548,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
                   ? '${a.alerts['webhook_hint']}'
                   : l.adminAlertsWebhookNone,
               onTap: a.alerts['locked'] == true
-                  ? () {}
+                  ? null
                   : () => unawaited(_alertWebhook(a.alerts['format'])),
             ),
             SettingsRow(
@@ -583,7 +583,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
                     : l.adminAlertsTag,
                 value: '${a.alerts['topic'] ?? ''}',
                 onTap: a.alerts['locked'] == true
-                    ? () {}
+                    ? null
                     : () =>
                           unawaited(_alertTopic(a.alerts['format'] == 'ntfy')),
               ),
@@ -597,7 +597,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
                     ? '\u2022\u2022\u2022\u2022\u2022\u2022'
                     : l.adminAlertsWebhookNone,
                 onTap: a.alerts['locked'] == true
-                    ? () {}
+                    ? null
                     : () => unawaited(_alertToken()),
               ),
             SettingsRow(
@@ -620,7 +620,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
               title: l.adminAlertsGrace,
               value: '${a.alerts['grace_minutes']}',
               onTap: a.alerts['locked'] == true
-                  ? () {}
+                  ? null
                   : () => unawaited(_alertGrace()),
             ),
             SettingsLink(

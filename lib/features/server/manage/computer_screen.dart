@@ -741,7 +741,7 @@ class _ComputerScreenState extends State<ComputerScreen>
               icon: PsIcons.squaresFour,
               title: l.deviceGroup,
               value: d['group'] as String? ?? '',
-              onTap: manage ? () => unawaited(_regroup()) : () {},
+              onTap: manage ? () => unawaited(_regroup()) : null,
             ),
             SettingsRow(
               icon: PsIcons.tag,
@@ -866,7 +866,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                 icon: PsIcons.scroll,
                 title: l.deviceLog,
                 subtitle: online ? l.deviceLogBody : l.deviceLogOffline,
-                onTap: online && !_busy ? () => unawaited(_log()) : () {},
+                onTap: online && !_busy ? () => unawaited(_log()) : null,
               ),
             ],
             SettingsLink(
@@ -875,7 +875,7 @@ class _ComputerScreenState extends State<ComputerScreen>
               subtitle: (d['notes'] as String?)?.isNotEmpty == true
                   ? d['notes'] as String
                   : (manage ? l.deviceNotesNone : null),
-              onTap: manage ? () => unawaited(_notes()) : () {},
+              onTap: manage ? () => unawaited(_notes()) : null,
             ),
           ],
         ),
@@ -1025,7 +1025,7 @@ class _ComputerScreenState extends State<ComputerScreen>
               icon: PsIcons.shareNetwork,
               title: l.deviceSharedWith,
               subtitle: shared.isEmpty ? l.deviceNobody : shared.join(', '),
-              onTap: manage ? () => unawaited(_share()) : () {},
+              onTap: manage ? () => unawaited(_share()) : null,
             ),
           ],
         ),
