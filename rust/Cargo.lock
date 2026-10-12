@@ -4864,6 +4864,7 @@ dependencies = [
  "ndk",
  "ndk-context",
  "openh264",
+ "opus2",
  "periscope-core",
  "periscope-rdp",
  "periscope-stream",

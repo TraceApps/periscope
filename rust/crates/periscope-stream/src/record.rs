@@ -8,7 +8,9 @@
 //! (periscope-api). Either way the access units come here in Annex B form,
 //! and [Recorder] writes them to a plain MP4: `ftyp`, one `mdat` written as
 //! the pictures come, and the `moov` that indexes them written at the end.
-//! Pictures only; the sound isn't recorded.
+//! An agent's sound goes in too, as the Opus it comes in ([Recorder::push_sound]):
+//! a second track, its start placed by when it came against the first
+//! picture and its packets spaced by their own clock.
 
 use std::fs::File;
 use std::io::{BufWriter, Seek, SeekFrom, Write};
@@ -25,6 +27,17 @@ pub enum Codec {
 
 /// MP4 time units a second (the RTP video clock).
 const TIMESCALE: u64 = 90_000;
+
+/// The sound's: Opus is 48 kHz.
+const SOUND_RATE: u64 = 48_000;
+
+/// What an Opus packet from the agent lasts (10 ms), and the most a gap
+/// between two is allowed to say.
+const SOUND_PACKET: u64 = 480;
+
+/// The agent's encoder's lookahead (Opus restricted low delay: 2.5 ms),
+/// which a player skips at the start.
+const SOUND_PRE_SKIP: u16 = 120;
 
 /// The NAL units of an Annex B access unit, without their start codes.
 pub fn nal_units(data: &[u8]) -> Vec<&[u8]> {
@@ -108,20 +121,27 @@ fn unescape(nal: &[u8]) -> Vec<u8> {
     out
 }
 
-/// One picture in the file.
+/// One picture or sound packet in the file.
 struct Sample {
     size: u32,
-    /// In [TIMESCALE] units from the first.
+    /// In its track's units ([TIMESCALE] or [SOUND_RATE]) from its first.
     time: u64,
     key: bool,
+    /// Where it is in the file: each is a chunk of its own, so the two
+    /// tracks can lie interleaved as they came.
+    offset: u64,
 }
 
-/// Writes the pictures to a file as they come, and the index at the end.
+/// Writes the pictures (and sound) to a file as they come, and the index
+/// at the end.
 struct Mp4Writer {
     out: BufWriter<File>,
     /// Where the `mdat` box starts.
     mdat_at: u64,
+    /// How far into the file it's written.
+    at: u64,
     samples: Vec<Sample>,
+    sound: Vec<Sample>,
 }
 
 impl Mp4Writer {
@@ -134,7 +154,7 @@ impl Mp4Writer {
         out.write_all(&1u32.to_be_bytes())?;
         out.write_all(b"mdat")?;
         out.write_all(&0u64.to_be_bytes())?;
-        Ok(Self { out, mdat_at, samples: Vec::new() })
+        Ok(Self { out, mdat_at, at: mdat_at + 16, samples: Vec::new(), sound: Vec::new() })
     }
 
     /// One picture: its NAL units, each with a four-byte length.
@@ -145,15 +165,25 @@ impl Mp4Writer {
             self.out.write_all(nal)?;
             size += 4 + nal.len() as u32;
         }
-        self.samples.push(Sample { size, time, key });
+        self.samples.push(Sample { size, time, key, offset: self.at });
+        self.at += u64::from(size);
+        Ok(())
+    }
+
+    /// One Opus packet, at [time] in [SOUND_RATE] units from the first
+    /// picture.
+    fn push_sound(&mut self, packet: &[u8], time: u64) -> std::io::Result<()> {
+        self.out.write_all(packet)?;
+        self.sound.push(Sample { size: packet.len() as u32, time, key: true, offset: self.at });
+        self.at += packet.len() as u64;
         Ok(())
     }
 
     /// The `mdat` size filled in and the index written after it. [last]
     /// is how long the last picture is shown.
     fn finish(mut self, config: &Config, last: u64) -> std::io::Result<()> {
-        let data: u64 = self.samples.iter().map(|s| u64::from(s.size)).sum();
-        let moov = moov(config, &self.samples, last, self.mdat_at + 16);
+        let data = self.at - (self.mdat_at + 16);
+        let moov = moov(config, &self.samples, &self.sound, last);
         self.out.write_all(&moov)?;
         self.out.flush()?;
         let mut file = self.out.into_inner().map_err(|e| e.into_error())?;
@@ -192,7 +222,7 @@ fn full(kind: &[u8; 4], version: u8, flags: u32, body: &[u8]) -> Vec<u8> {
 /// The identity matrix, as movie and track headers carry it.
 const MATRIX: [u32; 9] = [0x0001_0000, 0, 0, 0, 0x0001_0000, 0, 0, 0, 0x4000_0000];
 
-fn moov(c: &Config, samples: &[Sample], last: u64, data_at: u64) -> Vec<u8> {
+fn moov(c: &Config, samples: &[Sample], sound: &[Sample], last: u64) -> Vec<u8> {
     // Each picture lasts until the next; the last as long as it was shown.
     let mut deltas: Vec<u32> = samples.windows(2).map(|w| (w[1].time - w[0].time).max(1) as u32).collect();
     if !samples.is_empty() {
@@ -200,57 +230,143 @@ fn moov(c: &Config, samples: &[Sample], last: u64, data_at: u64) -> Vec<u8> {
     }
     let duration: u64 = deltas.iter().map(|d| u64::from(*d)).sum();
     let millis = duration * 1000 / TIMESCALE;
+    // The sound: each packet until the next (a gap, while the sound was
+    // off, says so), the last its own length.
+    let mut sound_deltas: Vec<u32> = sound
+        .windows(2)
+        .map(|w| (w[1].time.saturating_sub(w[0].time)).clamp(1, u64::from(u32::MAX)) as u32)
+        .collect();
+    if !sound.is_empty() {
+        sound_deltas.push(SOUND_PACKET as u32);
+    }
+    let sound_duration: u64 = sound_deltas.iter().map(|d| u64::from(*d)).sum();
+    let sound_start_ms = sound.first().map_or(0, |s| s.time * 1000 / SOUND_RATE);
+    let sound_ms = sound_duration * 1000 / SOUND_RATE;
+    let movie_ms = millis.max(sound_start_ms + sound_ms);
 
     let mut mvhd = Vec::new();
     mvhd.extend_from_slice(&[0u8; 8]); // created, modified
     mvhd.extend_from_slice(&1000u32.to_be_bytes());
-    mvhd.extend_from_slice(&(millis.min(u64::from(u32::MAX)) as u32).to_be_bytes());
+    mvhd.extend_from_slice(&(movie_ms.min(u64::from(u32::MAX)) as u32).to_be_bytes());
     mvhd.extend_from_slice(&0x0001_0000u32.to_be_bytes()); // rate 1.0
     mvhd.extend_from_slice(&0x0100u16.to_be_bytes()); // volume 1.0
     mvhd.extend_from_slice(&[0u8; 10]);
     MATRIX.iter().for_each(|m| mvhd.extend_from_slice(&m.to_be_bytes()));
     mvhd.extend_from_slice(&[0u8; 24]);
-    mvhd.extend_from_slice(&2u32.to_be_bytes()); // next track
+    mvhd.extend_from_slice(&(if sound.is_empty() { 2u32 } else { 3 }).to_be_bytes()); // next track
     let mvhd = full(b"mvhd", 0, 0, &mvhd);
 
+    let mut stsd = 1u32.to_be_bytes().to_vec();
+    stsd.extend_from_slice(&sample_entry(c));
+    let video = track(Track {
+        id: 1,
+        millis,
+        size: Some((c.width, c.height)),
+        timescale: TIMESCALE as u32,
+        duration,
+        handler: b"vide",
+        header: full(b"vmhd", 0, 1, &[0u8; 8]),
+        stsd: full(b"stsd", 0, 0, &stsd),
+        deltas: &deltas,
+        samples,
+        keys: true,
+        start_ms: 0,
+    });
+    let mut traks = vec![mvhd, video];
+    if !sound.is_empty() {
+        let mut stsd = 1u32.to_be_bytes().to_vec();
+        stsd.extend_from_slice(&opus_entry());
+        traks.push(track(Track {
+            id: 2,
+            millis: sound_ms,
+            size: None,
+            timescale: SOUND_RATE as u32,
+            duration: sound_duration,
+            handler: b"soun",
+            // Balance in the middle.
+            header: full(b"smhd", 0, 0, &[0u8; 4]),
+            stsd: full(b"stsd", 0, 0, &stsd),
+            deltas: &sound_deltas,
+            samples: sound,
+            keys: false,
+            start_ms: sound_start_ms,
+        }));
+    }
+    boxed(b"moov", &traks.concat())
+}
+
+/// What a track's boxes are made of.
+struct Track<'a> {
+    id: u32,
+    /// Its length, in the movie's milliseconds.
+    millis: u64,
+    /// A picture's size; none for sound.
+    size: Option<(u32, u32)>,
+    timescale: u32,
+    duration: u64,
+    handler: &'a [u8; 4],
+    /// vmhd or smhd.
+    header: Vec<u8>,
+    stsd: Vec<u8>,
+    deltas: &'a [u32],
+    samples: &'a [Sample],
+    /// Whether it says which samples are keyframes (pictures; every sound
+    /// packet is one).
+    keys: bool,
+    /// Where it starts in the movie, after the first picture.
+    start_ms: u64,
+}
+
+fn track(t: Track) -> Vec<u8> {
     let mut tkhd = Vec::new();
     tkhd.extend_from_slice(&[0u8; 8]);
-    tkhd.extend_from_slice(&1u32.to_be_bytes()); // track 1
+    tkhd.extend_from_slice(&t.id.to_be_bytes());
     tkhd.extend_from_slice(&[0u8; 4]);
-    tkhd.extend_from_slice(&(millis.min(u64::from(u32::MAX)) as u32).to_be_bytes());
+    tkhd.extend_from_slice(&((t.start_ms + t.millis).min(u64::from(u32::MAX)) as u32).to_be_bytes());
     tkhd.extend_from_slice(&[0u8; 8]);
-    tkhd.extend_from_slice(&[0u8; 8]); // layer, group, volume, reserved
+    // Layer, alternate group, volume (full for sound), reserved.
+    tkhd.extend_from_slice(&[0u8; 4]);
+    tkhd.extend_from_slice(&(if t.size.is_none() { 0x0100u16 } else { 0 }).to_be_bytes());
+    tkhd.extend_from_slice(&[0u8; 2]);
     MATRIX.iter().for_each(|m| tkhd.extend_from_slice(&m.to_be_bytes()));
-    tkhd.extend_from_slice(&(c.width << 16).to_be_bytes());
-    tkhd.extend_from_slice(&(c.height << 16).to_be_bytes());
+    let (w, h) = t.size.unwrap_or((0, 0));
+    tkhd.extend_from_slice(&(w << 16).to_be_bytes());
+    tkhd.extend_from_slice(&(h << 16).to_be_bytes());
     // Enabled, in the movie.
     let tkhd = full(b"tkhd", 0, 3, &tkhd);
 
+    // Starting after the first picture: that long empty first.
+    let edts = (t.start_ms > 0).then(|| {
+        let mut elst = 2u32.to_be_bytes().to_vec();
+        elst.extend_from_slice(&(t.start_ms.min(u64::from(u32::MAX)) as u32).to_be_bytes());
+        elst.extend_from_slice(&(-1i32).to_be_bytes());
+        elst.extend_from_slice(&0x0001_0000u32.to_be_bytes());
+        elst.extend_from_slice(&(t.millis.min(u64::from(u32::MAX)) as u32).to_be_bytes());
+        elst.extend_from_slice(&0i32.to_be_bytes());
+        elst.extend_from_slice(&0x0001_0000u32.to_be_bytes());
+        boxed(b"edts", &full(b"elst", 0, 0, &elst))
+    });
+
     let mut mdhd = Vec::new();
     mdhd.extend_from_slice(&[0u8; 16]); // created, modified (64-bit)
-    mdhd.extend_from_slice(&(TIMESCALE as u32).to_be_bytes());
-    mdhd.extend_from_slice(&duration.to_be_bytes());
+    mdhd.extend_from_slice(&t.timescale.to_be_bytes());
+    mdhd.extend_from_slice(&t.duration.to_be_bytes());
     mdhd.extend_from_slice(&0x55c4u16.to_be_bytes()); // "und"
     mdhd.extend_from_slice(&[0u8; 2]);
     let mdhd = full(b"mdhd", 1, 0, &mdhd);
 
     let mut hdlr = Vec::new();
     hdlr.extend_from_slice(&[0u8; 4]);
-    hdlr.extend_from_slice(b"vide");
+    hdlr.extend_from_slice(t.handler);
     hdlr.extend_from_slice(&[0u8; 12]);
     hdlr.extend_from_slice(b"Periscope\0");
     let hdlr = full(b"hdlr", 0, 0, &hdlr);
 
-    let vmhd = full(b"vmhd", 0, 1, &[0u8; 8]);
     let dinf = boxed(b"dinf", &full(b"dref", 0, 0, &[1u32.to_be_bytes().as_slice(), &full(b"url ", 0, 1, &[])].concat()));
-
-    let mut stsd = 1u32.to_be_bytes().to_vec();
-    stsd.extend_from_slice(&sample_entry(c));
-    let stsd = full(b"stsd", 0, 0, &stsd);
 
     // Runs of equal durations.
     let mut runs: Vec<(u32, u32)> = Vec::new();
-    for d in &deltas {
+    for d in t.deltas {
         match runs.last_mut() {
             Some((n, delta)) if delta == d => *n += 1,
             _ => runs.push((1, *d)),
@@ -263,25 +379,48 @@ fn moov(c: &Config, samples: &[Sample], last: u64, data_at: u64) -> Vec<u8> {
     }
     let stts = full(b"stts", 0, 0, &stts);
 
-    let keys: Vec<u32> = samples.iter().enumerate().filter(|(_, s)| s.key).map(|(i, _)| i as u32 + 1).collect();
-    let mut stss = (keys.len() as u32).to_be_bytes().to_vec();
-    keys.iter().for_each(|k| stss.extend_from_slice(&k.to_be_bytes()));
-    let stss = full(b"stss", 0, 0, &stss);
+    let stss = t.keys.then(|| {
+        let keys: Vec<u32> = t.samples.iter().enumerate().filter(|(_, s)| s.key).map(|(i, _)| i as u32 + 1).collect();
+        let mut stss = (keys.len() as u32).to_be_bytes().to_vec();
+        keys.iter().for_each(|k| stss.extend_from_slice(&k.to_be_bytes()));
+        full(b"stss", 0, 0, &stss)
+    });
 
     let mut stsz = 0u32.to_be_bytes().to_vec();
-    stsz.extend_from_slice(&(samples.len() as u32).to_be_bytes());
-    samples.iter().for_each(|s| stsz.extend_from_slice(&s.size.to_be_bytes()));
+    stsz.extend_from_slice(&(t.samples.len() as u32).to_be_bytes());
+    t.samples.iter().for_each(|s| stsz.extend_from_slice(&s.size.to_be_bytes()));
     let stsz = full(b"stsz", 0, 0, &stsz);
 
-    // Every picture in one chunk, right after the mdat header.
-    let stsc = full(b"stsc", 0, 0, &[1u32, 1, samples.len() as u32, 1].iter().flat_map(|v| v.to_be_bytes()).collect::<Vec<u8>>());
-    let co64 = full(b"co64", 0, 0, &[1u32.to_be_bytes().as_slice(), &data_at.to_be_bytes()].concat());
+    // Each sample a chunk of its own, wherever it lies.
+    let stsc = full(b"stsc", 0, 0, &[1u32, 1, 1, 1].iter().flat_map(|v| v.to_be_bytes()).collect::<Vec<u8>>());
+    let mut co64 = (t.samples.len() as u32).to_be_bytes().to_vec();
+    t.samples.iter().for_each(|s| co64.extend_from_slice(&s.offset.to_be_bytes()));
+    let co64 = full(b"co64", 0, 0, &co64);
 
-    let stbl = boxed(b"stbl", &[stsd, stts, stss, stsz, stsc, co64].concat());
-    let minf = boxed(b"minf", &[vmhd, dinf, stbl].concat());
+    let stbl = boxed(b"stbl", &[t.stsd, stts, stss.unwrap_or_default(), stsz, stsc, co64].concat());
+    let minf = boxed(b"minf", &[t.header, dinf, stbl].concat());
     let mdia = boxed(b"mdia", &[mdhd, hdlr, minf].concat());
-    let trak = boxed(b"trak", &[tkhd, mdia].concat());
-    boxed(b"moov", &[mvhd, trak].concat())
+    boxed(b"trak", &[tkhd, edts.unwrap_or_default(), mdia].concat())
+}
+
+/// The sound's sample entry: Opus, stereo at 48 kHz, with its dOps (the
+/// Opus in ISOBMFF encapsulation).
+fn opus_entry() -> Vec<u8> {
+    let mut b = Vec::new();
+    b.extend_from_slice(&[0u8; 6]);
+    b.extend_from_slice(&1u16.to_be_bytes()); // data reference
+    b.extend_from_slice(&[0u8; 8]);
+    b.extend_from_slice(&2u16.to_be_bytes()); // channels
+    b.extend_from_slice(&16u16.to_be_bytes()); // sample size
+    b.extend_from_slice(&[0u8; 4]);
+    b.extend_from_slice(&((SOUND_RATE as u32) << 16).to_be_bytes());
+    let mut dops = vec![0u8, 2]; // version, output channels
+    dops.extend_from_slice(&SOUND_PRE_SKIP.to_be_bytes());
+    dops.extend_from_slice(&(SOUND_RATE as u32).to_be_bytes()); // input rate
+    dops.extend_from_slice(&0i16.to_be_bytes()); // output gain
+    dops.push(0); // channel mapping family: mono or stereo
+    b.extend_from_slice(&boxed(b"dOps", &dops));
+    boxed(b"Opus", &b)
 }
 
 /// The visual sample entry: avc1 with its avcC, or hev1 (parameter sets
@@ -379,6 +518,12 @@ pub struct Recorder {
     /// The picture changed codec or size partway (the H.265 fallback, a
     /// remote desktop resized): the file, which has one of each, ends there.
     cut: bool,
+    /// When the first picture came, which the sound's start is placed by.
+    first_arrived: Option<Instant>,
+    /// The first sound packet's own clock, and where it starts after the
+    /// first picture (both in [SOUND_RATE] units); and the last one's time.
+    sound_base: Option<(u64, u64)>,
+    sound_last: Option<u64>,
 }
 
 impl Recorder {
@@ -386,7 +531,20 @@ impl Recorder {
     pub fn create(path: impl Into<PathBuf>) -> Result<Self, String> {
         let path = path.into();
         let writer = Mp4Writer::create(&path).map_err(|e| format!("couldn't create {}: {e}", path.display()))?;
-        Ok(Self { path, writer: Some(writer), config: None, first: None, last: 0, started: None, frames: 0, error: None, cut: false })
+        Ok(Self {
+            path,
+            writer: Some(writer),
+            config: None,
+            first: None,
+            last: 0,
+            started: None,
+            frames: 0,
+            error: None,
+            cut: false,
+            first_arrived: None,
+            sound_base: None,
+            sound_last: None,
+        })
     }
 
     /// Whether a keyframe is still needed to start from.
@@ -397,6 +555,12 @@ impl Recorder {
     /// One access unit (Annex B) at [micros] on the caller's clock, shown
     /// at [size] when known.
     pub fn push(&mut self, data: &[u8], codec: Codec, micros: u64, size: Option<(u32, u32)>) {
+        self.push_arrived(data, codec, micros, size, Instant::now());
+    }
+
+    /// As [push], for a picture that came off the network at [arrived] (an
+    /// agent's), which the sound's start is placed against.
+    pub fn push_arrived(&mut self, data: &[u8], codec: Codec, micros: u64, size: Option<(u32, u32)>, arrived: Instant) {
         if self.error.is_some() || self.cut {
             return;
         }
@@ -418,6 +582,7 @@ impl Recorder {
         let micros = if self.frames > 0 { micros.max(self.last + 12) } else { micros };
         self.last = micros;
         self.started.get_or_insert_with(Instant::now);
+        self.first_arrived.get_or_insert(arrived);
         let kept: Vec<&[u8]> = nals.into_iter().filter(|n| kind(n, codec) != Nal::Delimiter).collect();
         let time = (micros - first) * TIMESCALE / 1_000_000;
         if let Some(w) = self.writer.as_mut()
@@ -427,6 +592,32 @@ impl Recorder {
             return;
         }
         self.frames += 1;
+    }
+
+    /// One Opus packet of the computer's sound, at [clock] (its own, in
+    /// [SOUND_RATE] units), off the network at [arrived]: placed after the
+    /// first picture by when it came,
+    /// and after the packet before it by its clock. Before the first
+    /// picture, or once the pictures end, there's nothing to go with.
+    pub fn push_sound(&mut self, packet: &[u8], clock: u64, arrived: Instant) {
+        if self.error.is_some() || self.cut || packet.is_empty() {
+            return;
+        }
+        let Some(first) = self.first_arrived else { return };
+        let (base, start) = *self
+            .sound_base
+            .get_or_insert_with(|| (clock, arrived.saturating_duration_since(first).as_micros() as u64 * SOUND_RATE / 1_000_000));
+        let mut time = start + clock.saturating_sub(base);
+        // Always forward, by a packet at least.
+        if let Some(last) = self.sound_last {
+            time = time.max(last + SOUND_PACKET);
+        }
+        self.sound_last = Some(time);
+        if let Some(w) = self.writer.as_mut()
+            && let Err(e) = w.push_sound(packet, time)
+        {
+            self.error = Some(format!("couldn't write the recording: {e}"));
+        }
     }
 
     /// Writes the index and closes the file. With no pictures at all, the
@@ -469,10 +660,18 @@ impl RecordTap {
         Self(Arc::new(Mutex::new(Some(recorder))))
     }
 
-    /// Feeds it one access unit.
-    pub fn push(&self, data: &[u8], codec: Codec, micros: u64, size: Option<(u32, u32)>) {
+    /// Feeds it one access unit, off the network at [arrived].
+    pub fn push(&self, data: &[u8], codec: Codec, micros: u64, size: Option<(u32, u32)>, arrived: Instant) {
         if let Some(r) = self.0.lock().unwrap().as_mut() {
-            r.push(data, codec, micros, size);
+            r.push_arrived(data, codec, micros, size, arrived);
+        }
+    }
+
+    /// Feeds it one packet of the computer's sound, off the network at
+    /// [arrived].
+    pub fn push_sound(&self, packet: &[u8], clock: u64, arrived: Instant) {
+        if let Some(r) = self.0.lock().unwrap().as_mut() {
+            r.push_sound(packet, clock, arrived);
         }
     }
 
@@ -597,12 +796,12 @@ mod tests {
         let path = temp("tap.mp4");
         let tap = RecordTap::new(Recorder::create(&path).unwrap());
         assert_eq!(tap, tap.clone());
-        tap.push(&annexb(&[&SPS, &PPS, &[0x65, 1]]), Codec::H264, 5, Some((16, 16)));
+        tap.push(&annexb(&[&SPS, &PPS, &[0x65, 1]]), Codec::H264, 5, Some((16, 16)), Instant::now());
         assert!(!tap.waiting());
         assert!(tap.finish().is_ok());
         assert!(tap.finish().is_err());
         // Pushes after it's finished go nowhere.
-        tap.push(&annexb(&[&[0x41, 1]]), Codec::H264, 50, Some((16, 16)));
+        tap.push(&annexb(&[&[0x41, 1]]), Codec::H264, 50, Some((16, 16)), Instant::now());
         let _ = std::fs::remove_file(&path);
     }
 

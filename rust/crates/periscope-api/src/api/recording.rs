@@ -159,7 +159,7 @@ fn encode_pictures(texture_id: i64, tap: &RecordTap, stop: &AtomicBool) {
                     let at = started.elapsed();
                     match enc.encode_at(&yuv, Timestamp::from_millis(at.as_millis() as u64)) {
                         Ok(bits) if !matches!(bits.frame_type(), FrameType::Skip | FrameType::Invalid) => {
-                            tap.push(&bits.to_vec(), Codec::H264, at.as_micros() as u64, Some((ew, eh)));
+                            tap.push(&bits.to_vec(), Codec::H264, at.as_micros() as u64, Some((ew, eh)), std::time::Instant::now());
                         }
                         Ok(_) => {}
                         Err(e) => tracing::warn!("recording: a picture wouldn't encode: {e}"),
@@ -210,7 +210,7 @@ mod tests {
             let rgba: Vec<u8> = (0..w * h).flat_map(|p| [((p % w + i * 8) % 256) as u8, (p / w) as u8, 128, 255]).collect();
             let yuv = YUVBuffer::from_rgb_source(RgbaSliceU8::new(&rgba, (w as usize, h as usize)));
             let bits = enc.encode_at(&yuv, Timestamp::from_millis(u64::from(i) * 33)).unwrap();
-            tap.push(&bits.to_vec(), Codec::H264, u64::from(i) * 33_333, Some((w, h)));
+            tap.push(&bits.to_vec(), Codec::H264, u64::from(i) * 33_333, Some((w, h)), std::time::Instant::now());
         }
         let summary = tap.finish().unwrap();
         assert_eq!(summary.frames, 30);
@@ -222,6 +222,80 @@ mod tests {
             let text = String::from_utf8_lossy(&out.stdout);
             assert!(out.status.success(), "ffprobe: {}", String::from_utf8_lossy(&out.stderr));
             assert_eq!(text.trim(), "h264,320,240,30");
+        }
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// An agent's pictures and sound (real H.264 and real Opus) into a file
+    /// that ffprobe reads both tracks of and ffmpeg decodes without a
+    /// complaint, with the sound starting where it came: half a second in.
+    #[test]
+    fn an_agents_sound_goes_into_the_recording() {
+        let path = std::env::temp_dir().join(format!("periscope-recording-sound-{}.mp4", std::process::id()));
+        let tap = RecordTap::new(Recorder::create(&path).unwrap());
+        let (w, h) = (320u32, 240u32);
+        let config = EncoderConfig::new()
+            .bitrate(BitRate::from_bps(bitrate(w, h)))
+            .usage_type(UsageType::ScreenContentRealTime)
+            .skip_frames(false)
+            .adaptive_quantization(false)
+            .background_detection(false);
+        let mut enc = Encoder::with_api_config(OpenH264API::from_source(), config).unwrap();
+        let mut opus = opus2::Encoder::new(48_000, opus2::Channels::Stereo, opus2::Application::LowDelay).unwrap();
+        let start = std::time::Instant::now();
+        let at = |ms: u64| start + std::time::Duration::from_millis(ms);
+        // Two seconds of pictures at 30 a second; the sound (a tone, 10 ms
+        // packets) from half a second in, its clock starting anywhere.
+        let mut out = vec![0u8; 4000];
+        let clock0 = 1_234_567u64;
+        for i in 0..60u32 {
+            let rgba: Vec<u8> = (0..w * h).flat_map(|p| [((p % w + i * 8) % 256) as u8, (p / w) as u8, 128, 255]).collect();
+            let yuv = YUVBuffer::from_rgb_source(RgbaSliceU8::new(&rgba, (w as usize, h as usize)));
+            let bits = enc.encode_at(&yuv, Timestamp::from_millis(u64::from(i) * 33)).unwrap();
+            let ms = u64::from(i) * 33;
+            tap.push(&bits.to_vec(), Codec::H264, ms * 1000, Some((w, h)), at(ms));
+            for p in 0..3u64 {
+                let sound_ms = ms + p * 10;
+                if sound_ms < 500 {
+                    continue;
+                }
+                let n = (sound_ms - 500) / 10;
+                let pcm: Vec<f32> = (0..480)
+                    .flat_map(|s| {
+                        let v = ((n * 480 + s) as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin() * 0.3;
+                        [v, v]
+                    })
+                    .collect();
+                let len = opus.encode_float(&pcm, &mut out).unwrap();
+                tap.push_sound(&out[..len], clock0 + n * 480, at(sound_ms));
+            }
+        }
+        tap.finish().unwrap();
+        let probe = std::process::Command::new("ffprobe")
+            .args(["-v", "error", "-show_entries", "stream=codec_type,codec_name,sample_rate,channels:stream_tags=:format=duration", "-of", "compact=p=0"])
+            .arg(&path)
+            .output();
+        if let Ok(out) = probe {
+            let text = String::from_utf8_lossy(&out.stdout).to_string();
+            assert!(out.status.success(), "ffprobe: {}", String::from_utf8_lossy(&out.stderr));
+            assert!(text.contains("codec_name=h264|codec_type=video"), "{text}");
+            assert!(text.contains("codec_name=opus|codec_type=audio|sample_rate=48000|channels=2"), "{text}");
+            // Decodes clean, both tracks.
+            let decode = std::process::Command::new("ffmpeg")
+                .args(["-v", "error", "-i"])
+                .arg(&path)
+                .args(["-f", "null", "-"])
+                .output()
+                .unwrap();
+            assert!(decode.status.success() && decode.stderr.is_empty(), "ffmpeg: {}", String::from_utf8_lossy(&decode.stderr));
+            // The sound starts half a second in.
+            let start = std::process::Command::new("ffprobe")
+                .args(["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=start_time", "-of", "csv=p=0"])
+                .arg(&path)
+                .output()
+                .unwrap();
+            let start: f64 = String::from_utf8_lossy(&start.stdout).trim().parse().unwrap_or(-1.0);
+            assert!((0.45..=0.56).contains(&start), "sound starts at {start}");
         }
         let _ = std::fs::remove_file(&path);
     }

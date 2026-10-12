@@ -199,7 +199,8 @@ the agent and server are newer, working daily, and changing fast.
 | Game Mode: smooth motion and the least delay first | Working |
 | Chat between the viewer and whoever's at the computer | Working |
 | HEVC where both ends support it | Planned |
-| Recording, fleets | Planned |
+| Recording a session (the app: MP4 with the agent's sound; the browser: WebM) | Working |
+| Fleets | Planned |
 
 ## Install
 

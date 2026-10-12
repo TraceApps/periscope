@@ -791,6 +791,11 @@ fn session(
                 }
                 Event::MediaData(m) if Some(m.mid) == sound => {
                     bytes += m.data.len() as u64;
+                    // Into a recording too, as it came (Opus), whatever's
+                    // heard here.
+                    if let Some(tap) = &recording {
+                        tap.push_sound(&m.data, m.time.rebase(str0m::media::Frequency::FORTY_EIGHT_KHZ).numer(), m.network_time);
+                    }
                     if paused || !sound_on {
                         continue;
                     }
@@ -870,7 +875,7 @@ fn session(
                             Video::H264 => record::Codec::H264,
                             Video::H265 => record::Codec::H265,
                         };
-                        tap.push(&data, codec, captured, shared.shown());
+                        tap.push(&data, codec, captured, shared.shown(), arrived);
                     }
                 }
                 // The decoder is behind: skip ahead to a keyframe rather

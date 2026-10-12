@@ -323,6 +323,10 @@ In a session:
   time you press a button on one, the app says whether it plays there, or
   why not (on Windows, until Controller Support is installed), and the
   computer's log notes it.
+- **Record Session** (the session menu) saves the session to an MP4 file on
+  your device when you stop it: the pictures as the computer sent them,
+  and its sound. The computer shows a notice while it's recorded. (A remote
+  desktop's recording, RDP or VNC, has the pictures only.)
 - **Capture Mouse** (the session menu: on Android with a mouse plugged in,
   on Windows, and on Linux) keeps the mouse in the session and sends its
   own movement as it comes, before the system's acceleration, for games
