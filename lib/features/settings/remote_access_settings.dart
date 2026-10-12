@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/theme/tokens.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 
@@ -184,24 +185,40 @@ class _RemoteAccessSettingsState extends State<RemoteAccessSettings> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
     final on = _enabled ?? false;
     final bundled =
         RemoteAccess.bundledPath != null ||
         File(RemoteAccess.installedPath).existsSync();
+    // Still checking what the agent is doing, or in the middle of starting or
+    // stopping it (seconds): a spinner instead of a switch that would flicker
+    // off then on, or look idle while it works.
+    final working = _busy || (_enabled == null && _error == null);
     return Column(
       children: <Widget>[
         SettingsGroup(
           children: <Widget>[
-            SettingsSwitch(
-              icon: PsIcons.broadcast,
-              title: l.remoteAccessAllow,
-              subtitle: l.remoteAccessAllowBody,
-              value: on,
-              onChanged: (v) {
-                if (_enabled != null && !_busy && bundled) unawaited(_set(v));
-              },
-            ),
-            if (on)
+            if (working)
+              SettingsRow(
+                icon: PsIcons.broadcast,
+                title: l.remoteAccessAllow,
+                subtitle: l.remoteAccessAllowBody,
+                trailing: const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            else
+              SettingsSwitch(
+                icon: PsIcons.broadcast,
+                title: l.remoteAccessAllow,
+                subtitle: l.remoteAccessAllowBody,
+                value: on,
+                onChanged: bundled ? (v) => unawaited(_set(v)) : null,
+              ),
+            if (on && !working)
               SettingsRow(
                 icon: _running ? PsIcons.checkCircle : PsIcons.pauseCircle,
                 title: _running ? l.remoteAccessRunning : l.remoteAccessStopped,
@@ -209,7 +226,7 @@ class _RemoteAccessSettingsState extends State<RemoteAccessSettings> {
                     ? l.remoteAccessRunningBody
                     : l.remoteAccessStoppedBody,
               ),
-            if (on && _running)
+            if (on && _running && !working)
               SettingsLink(
                 icon: PsIcons.devices,
                 title: l.remoteAccessManage,
@@ -225,12 +242,30 @@ class _RemoteAccessSettingsState extends State<RemoteAccessSettings> {
         ),
         if (!bundled || _error != null)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Text(
-              !bundled || _error == 'noAgent'
-                  ? l.remoteAccessMissing
-                  : l.remoteAccessFailed(_error!),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            padding: const EdgeInsets.symmetric(
+              horizontal: Tk.s4,
+              vertical: Tk.s2,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    !bundled || _error == 'noAgent'
+                        ? l.remoteAccessMissing
+                        : l.remoteAccessFailed(_error!),
+                    style: t.bodySmall?.copyWith(color: c.danger),
+                  ),
+                ),
+                if (_error != null && bundled)
+                  TextButton(
+                    onPressed: () {
+                      setState(() => _error = null);
+                      unawaited(_load());
+                    },
+                    child: Text(l.manageTryAgain),
+                  ),
+              ],
             ),
           ),
       ],
