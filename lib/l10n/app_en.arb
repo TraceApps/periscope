@@ -309,6 +309,8 @@
   "settingsThemeSystem": "System",
   "settingsThemeLight": "Light",
   "settingsThemeDark": "Dark",
+  "settingsThemeChoice": "{name} theme",
+  "@settingsThemeChoice": {"placeholders": {"name": {"type": "String"}}},
   "settingsAccentDefault": "Brass",
   "settingsAccentCustom": "Custom Color",
   "settingsAccentCustomTitle": "Custom Accent",
@@ -1273,6 +1275,7 @@
     }
   },
   "wakeNoMac": "This host has no MAC address to wake it with.",
+  "wakeSendFailed": "Couldn't send the wake packet from this device.",
   "wakeRelayUnreachable": "Couldn't sign in to {host} to wake it.",
   "@wakeRelayUnreachable": {
     "placeholders": {
@@ -2516,6 +2519,7 @@
   "accountPhotoSaved": "Photo saved.",
   "accountPhotoRemoved": "Photo removed.",
   "accountPhotoUnreadable": "That file isn't a picture this can read.",
+  "accountPhotoFileType": "Images",
   "probeSignInFirst": "Sign in to check it.",
   "probeRouterNoPing": "{router} couldn't run ping.",
   "@probeRouterNoPing": {"placeholders": {"router": {"type": "String"}}},

@@ -1330,6 +1330,12 @@ abstract class AppLocalizations {
   /// **'Dark'**
   String get settingsThemeDark;
 
+  /// No description provided for @settingsThemeChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} theme'**
+  String settingsThemeChoice(String name);
+
   /// No description provided for @settingsAccentDefault.
   ///
   /// In en, this message translates to:
@@ -3795,6 +3801,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This host has no MAC address to wake it with.'**
   String get wakeNoMac;
+
+  /// No description provided for @wakeSendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the wake packet from this device.'**
+  String get wakeSendFailed;
 
   /// No description provided for @wakeRelayUnreachable.
   ///
@@ -9591,6 +9603,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That file isn\'t a picture this can read.'**
   String get accountPhotoUnreadable;
+
+  /// No description provided for @accountPhotoFileType.
+  ///
+  /// In en, this message translates to:
+  /// **'Images'**
+  String get accountPhotoFileType;
 
   /// No description provided for @probeSignInFirst.
   ///

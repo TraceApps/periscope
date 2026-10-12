@@ -730,6 +730,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsThemeDark => 'Dark';
 
   @override
+  String settingsThemeChoice(String name) {
+    return '$name theme';
+  }
+
+  @override
   String get settingsAccentDefault => 'Brass';
 
   @override
@@ -2191,6 +2196,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wakeNoMac => 'This host has no MAC address to wake it with.';
+
+  @override
+  String get wakeSendFailed =>
+      'Couldn\'t send the wake packet from this device.';
 
   @override
   String wakeRelayUnreachable(String host) {
@@ -5834,6 +5843,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get accountPhotoUnreadable =>
       'That file isn\'t a picture this can read.';
+
+  @override
+  String get accountPhotoFileType => 'Images';
 
   @override
   String get probeSignInFirst => 'Sign in to check it.';

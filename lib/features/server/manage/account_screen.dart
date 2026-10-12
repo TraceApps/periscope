@@ -67,12 +67,12 @@ class _AccountScreenState extends State<AccountScreen>
   Future<void> _pickPhoto() async {
     final l = context.l10n;
     final file = await openFile(
-      acceptedTypeGroups: const <XTypeGroup>[
+      acceptedTypeGroups: <XTypeGroup>[
         XTypeGroup(
-          label: 'Images',
-          extensions: <String>['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic'],
-          mimeTypes: <String>['image/*'],
-          uniformTypeIdentifiers: <String>['public.image'],
+          label: l.accountPhotoFileType,
+          extensions: const <String>['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic'],
+          mimeTypes: const <String>['image/*'],
+          uniformTypeIdentifiers: const <String>['public.image'],
         ),
       ],
     );

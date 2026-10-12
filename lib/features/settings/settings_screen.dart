@@ -1741,7 +1741,7 @@ class _ThemeTile extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: '$label theme',
+      label: context.l10n.settingsThemeChoice(label),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(Tk.radius),

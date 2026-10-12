@@ -89,6 +89,15 @@ class WakeSender {
             ? 'sent from this device to ${r.targets.join(', ')}'
             : 'not sent from this device: ${r.error}',
       );
+      // The service's error is a raw socket exception, kept for the log
+      // above; the user sees a plain sentence instead.
+      if (!r.sent) {
+        return WakeResult(
+          targets: const <String>[],
+          arpCaveat: false,
+          error: tr.wakeSendFailed,
+        );
+      }
       return r;
     }
     return _sendThrough(relay, mac, target);
@@ -260,7 +269,11 @@ Future<WakeResult> wakeThroughShell(
     );
   } catch (e) {
     log.add('through ${relay.label} failed: $e');
-    return WakeResult(targets: const <String>[], arpCaveat: false, error: '$e');
+    return WakeResult(
+      targets: const <String>[],
+      arpCaveat: false,
+      error: tr.wakeRelayFailed(relay.label),
+    );
   }
 }
 

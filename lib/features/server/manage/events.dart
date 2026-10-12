@@ -453,23 +453,41 @@ EventLine describeEvent(
 List<String> diffLines(Map<String, Object?> e) {
   final d = (e['detail'] as Map?)?.cast<String, Object?>() ?? const {};
   final from = d['from'];
+  const arrow = ' \u2192 ';
   String show(Object? v) => v is List
-      ? (v.isEmpty ? '-' : v.join(', '))
-      : (v == null || v == '' ? '-' : '$v');
+      ? (v.isEmpty ? 'none' : v.join(', '))
+      : (v == null || v == '' ? 'none' : '$v');
   final kind = e['kind'];
   if (kind == 'device_changed' && from is Map) {
+    // The same friendly labels and words the web console's diffLines uses,
+    // never the raw detail keys.
+    const labels = <String, String>{
+      'name': 'Name',
+      'group': 'Group',
+      'access': 'Connecting',
+      'tags': 'Tags',
+      'watch': 'Offline Alerts',
+    };
+    String word(String k, Object? v) => switch (k) {
+      'access' => v == 'ask' ? 'Ask Every Time' : 'Connect Right Away',
+      'watch' => v == true ? 'On' : 'Off',
+      _ => show(v),
+    };
     return <String>[
-      for (final k in from.keys) '$k: ${show(from[k])} \u2192 ${show(d[k])}',
+      for (final k in from.keys.cast<String>())
+        '${labels[k] ?? k}: ${word(k, from[k])}$arrow${word(k, d[k])}',
     ];
   }
   if (kind == 'role_changed' && from is String) {
-    return <String>['role: $from \u2192 ${d['role']}'];
+    String role(Object? v) => v == 'admin' ? 'Admin' : 'Member';
+    return <String>['Role: ${role(from)}$arrow${role(d['role'])}'];
   }
   if (kind == 'server_renamed' && from != null) {
-    return <String>['name: ${show(from)} \u2192 ${show(d['to'])}'];
+    return <String>['Name: ${show(from)}$arrow${show(d['to'])}'];
   }
   if (kind == 'password_policy' && from != null) {
-    return <String>['policy: $from \u2192 ${d['policy']}'];
+    String policy(Object? p) => p == 'strong' ? 'Strong' : 'Standard';
+    return <String>['Password Policy: ${policy(from)}$arrow${policy(d['policy'])}'];
   }
   return const <String>[];
 }
