@@ -1964,13 +1964,22 @@ function wireInput(send, backlog, files) {
 // so Esc, Alt+Tab and the like reach the computer; holding Esc gives them
 // back.
 const captured = () => document.pointerLockElement === video;
+// Said once it's captured (or that it wasn't), as the web console's.
+let captureAsked = false;
+const notCaptured = () => { if (captureAsked) notice("The browser didn't capture the mouse."); captureAsked = false; };
 function captureMouse() {
-  const ask = video.requestPointerLock({ unadjustedMovement: true });
-  // Raw movement isn't everywhere; the plain kind is.
-  if (ask && ask.catch) ask.catch(() => video.requestPointerLock());
-  notice('Mouse captured. Press Esc to let it go.');
+  captureAsked = true;
+  try {
+    const ask = video.requestPointerLock({ unadjustedMovement: true });
+    // Raw movement isn't everywhere; the plain kind is.
+    if (ask && ask.catch) ask.catch(() => { try { video.requestPointerLock()?.catch?.(notCaptured); } catch { notCaptured(); } });
+  } catch { notCaptured(); }
 }
 document.addEventListener('pointerlockchange', () => {
+  if (captured() && captureAsked) {
+    captureAsked = false;
+    notice('Mouse captured. Press Esc to let it go.');
+  }
   // Captured, the pointer's drawn where the computer has it; let go, the
   // mouse points for itself again.
   pointerShown = captured() && !!placed;
