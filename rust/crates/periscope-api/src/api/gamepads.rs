@@ -44,14 +44,28 @@ pub(crate) fn watch(controls: super::agent::ControlLine, on: std::sync::Arc<std:
             }
         };
         let mut sent: HashMap<u8, Control> = HashMap::new();
+        // Controllers said to the app already (touched once this session).
+        let mut seen = std::collections::HashSet::new();
         loop {
             if controls.is_closed() {
                 return;
             }
             // Woken by the first change, or every so often to notice the
             // session's gone.
-            let _ = gilrs.next_event_blocking(Some(Duration::from_millis(200)));
-            while gilrs.next_event().is_some() {}
+            let first = gilrs.next_event_blocking(Some(Duration::from_millis(200)));
+            let mut touched: Vec<gilrs::GamepadId> = first.into_iter().map(|e| e.id).collect();
+            while let Some(e) = gilrs.next_event() {
+                touched.push(e.id);
+            }
+            // The first time each is touched, as a browser finds them: the
+            // app says whether it plays there, whatever [on] is.
+            for id in touched {
+                if seen.insert(id) {
+                    let pad = gilrs.gamepad(id);
+                    let layout = if matches!(pad.mapping_source(), gilrs::MappingSource::None) { "own" } else { "standard" };
+                    let _ = controls.send(Control::ControllerSeen(format!("{} ({layout} layout)", pad.name())));
+                }
+            }
             if !on.load(std::sync::atomic::Ordering::Relaxed) {
                 for (pad, _) in sent.drain() {
                     let _ = controls.send(Control::GamepadGone(pad));

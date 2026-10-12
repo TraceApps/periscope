@@ -122,7 +122,8 @@ computer's own monitors are all you need.
   Alt+Tab go to the computer too.
 - **Game controllers** plugged into your device (USB or Bluetooth) play as
   Xbox controllers plugged into the computer: press a button on one and
-  it's there, for games, Steam and the desktop.
+  it's there, for games, Steam and the desktop. The viewer says so, or why
+  not (on Windows, until Controller Support is installed), as the app does.
 - **Game Mode** (More) puts smooth motion first: on a slow network the
   picture gets smaller rather than choppier (never under 30 frames a
   second), each frame is sent and shown with the least delay, and a

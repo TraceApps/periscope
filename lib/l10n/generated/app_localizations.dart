@@ -6994,6 +6994,24 @@ abstract class AppLocalizations {
   /// **'Connect a mouse to capture it.'**
   String get sessionNoMouse;
 
+  /// No description provided for @sessionControllerConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Controller connected: it plays on {computer}'**
+  String sessionControllerConnected(String computer);
+
+  /// No description provided for @sessionControllerNeedsDriver.
+  ///
+  /// In en, this message translates to:
+  /// **'{computer} can\'t take controllers until controller support (the ViGEmBus driver) is installed there: its page on the server has Install Controller Support'**
+  String sessionControllerNeedsDriver(String computer);
+
+  /// No description provided for @sessionControllerUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'{computer} can\'t take controllers: its agent can\'t make them there'**
+  String sessionControllerUnsupported(String computer);
+
   /// No description provided for @sessionMouseWayland.
   ///
   /// In en, this message translates to:

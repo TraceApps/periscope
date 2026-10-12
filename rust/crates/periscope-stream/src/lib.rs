@@ -99,6 +99,9 @@ pub enum StreamUpdate {
     Reconnecting,
     /// Files copied on the computer.
     FilesCopied(Vec<files::Copied>),
+    /// A controller here was touched for the first time (its description):
+    /// the app says whether it plays on the computer.
+    ControllerSeen(String),
     /// A picture copied on the computer (PNG).
     ClipboardImage(Vec<u8>),
     /// Being let in: "ask" with the ways the agent offers, "wait" while
@@ -145,6 +148,12 @@ pub enum Control {
     Gamepad { pad: u8, buttons: u32, sticks: [i16; 4], triggers: [u8; 2] },
     /// A controller unplugged here.
     GamepadGone(u8),
+    /// A controller here was touched for the first time this session
+    /// (described: its name and layout): the app is told, to say so.
+    ControllerSeen(String),
+    /// A line for the computer's log (the viewer's "t" lines): what this
+    /// device found, as "controller seen: ...".
+    Note(String),
     /// Show this monitor alone (from 0), or every monitor when None.
     ShowMonitor(Option<u16>),
     /// A virtual display for this screen (its pixels and scale), shown
@@ -1099,6 +1108,12 @@ fn session(
                     pads.remove(&pad);
                     format!("G {pad}")
                 }
+                Control::ControllerSeen(what) => {
+                    on_update(StreamUpdate::ControllerSeen(what));
+                    continue;
+                }
+                // One line, whatever it holds.
+                Control::Note(text) => format!("t {}", text.replace(['\n', '\r'], " ")),
                 Control::Sound(on) => {
                     sound_on = on;
                     if !on {

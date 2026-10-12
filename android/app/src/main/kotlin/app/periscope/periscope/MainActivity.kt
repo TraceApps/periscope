@@ -112,6 +112,14 @@ class MainActivity : FlutterFragmentActivity() {
         )
         pads = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/gamepads")
         pads?.setMethodCallHandler { call, result ->
+            // Watched for any agent session in front, taken by it or not:
+            // the first touch of each controller is said ("seen").
+            if (call.method == "watch") {
+                padsWatch = call.arguments == true
+                if (!padsWatch) padsSeen.clear()
+                result.success(null)
+                return@setMethodCallHandler
+            }
             if (call.method != "enable") {
                 result.notImplemented()
                 return@setMethodCallHandler
@@ -577,11 +585,13 @@ class MainActivity : FlutterFragmentActivity() {
         ) {
             return true
         }
+        if (padsWatch) notePad(event.device, event.isFromSource(android.view.InputDevice.SOURCE_GAMEPAD) || event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK))
         if (padsOn && padKey(event)) return true
         return super.dispatchKeyEvent(event)
     }
 
     override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+        if (padsWatch) notePad(event.device, event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK))
         if (padsOn && padMotion(event)) return true
         return super.dispatchGenericMotionEvent(event)
     }
@@ -689,6 +699,16 @@ class MainActivity : FlutterFragmentActivity() {
     // controller plugged into it.
     private var padsOn = false
     private var pads: MethodChannel? = null
+    /** Whether a controller's first touch is said, and which were. */
+    private var padsWatch = false
+    private val padsSeen = HashSet<Int>()
+
+    /** A controller touched for the first time this session: Dart says
+     *  whether it plays on the computer. */
+    private fun notePad(device: android.view.InputDevice?, fromPad: Boolean) {
+        if (!fromPad || device == null || !padsSeen.add(device.id)) return
+        pads?.invokeMethod("seen", "${device.name} (${device.motionRanges.size} axes)")
+    }
 
     /** A controller disconnected (Bluetooth off, out of range): gone there
      * too, rather than left plugged in with what it last held. */

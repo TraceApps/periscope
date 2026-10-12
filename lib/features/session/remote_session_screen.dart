@@ -595,27 +595,69 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     'app.periscope/gamepads',
   );
   bool _padsOn = false;
+  bool _padsWatched = false;
 
-  void _updateGamepads(bool want) {
-    if (want == _padsOn) return;
-    // Linux's and Windows': the bridge reads them, and sends them only
-    // while this says (so one session at a time, and never View Only).
-    if (!Platform.isAndroid) {
-      final id = _textureId;
-      if (id == null) return;
-      _padsOn = want;
-      agent.agentGamepadsOn(textureId: id, enabled: want);
+  /// Whether the computer has said what it is (About), and so whether it
+  /// takes controllers.
+  bool _aboutHeard = false;
+
+  /// Controllers touched before the computer said whether it takes them
+  /// (a button pressed while connecting): said once it has.
+  final List<String> _padsToSay = <String>[];
+
+  /// Android's controllers' first touches, watched while the session's in
+  /// front (Linux's and Windows' are found in the bridge).
+  void _watchPads(bool want) {
+    if (!Platform.isAndroid || want == _padsWatched) return;
+    _padsWatched = want;
+    _listenToPads();
+    unawaited(_padsChannel.invokeMethod<void>('watch', want));
+  }
+
+  /// A controller touched for the first time this session: said (whether it
+  /// plays on the computer, as the browser viewer says it), and in the
+  /// computer's log what this device found.
+  void _controllerSeen(String description) {
+    final id = _textureId;
+    if (id == null || !mounted) return;
+    if (!_aboutHeard) {
+      _padsToSay.add(description);
       return;
     }
-    _padsOn = want;
-    unawaited(_padsChannel.invokeMethod<void>('enable', want));
-    if (!want) return;
+    final takes = _agentGamepads;
+    try {
+      agent.agentNote(textureId: id, text: 'controller seen: $description${takes ? '' : ', not offered by the computer'}');
+    } catch (_) {
+      // The session's over.
+    }
+    final l = context.l10n;
+    final name = _host.label;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            takes
+                ? l.sessionControllerConnected(name)
+                : _agentOsId == 'windows'
+                ? l.sessionControllerNeedsDriver(name)
+                : l.sessionControllerUnsupported(name),
+          ),
+        ),
+      );
+  }
+
+  void _listenToPads() {
     _padsChannel.setMethodCallHandler((call) async {
       final id = _textureId;
       if (id == null) return;
       final args = call.arguments;
       try {
-        if (call.method == 'pad' && args is Map) {
+        if (call.method == 'seen' && args is String) {
+          _controllerSeen(args);
+        } else if (!_padsOn) {
+          return;
+        } else if (call.method == 'pad' && args is Map) {
           agent.agentGamepad(
             textureId: id,
             pad: args['pad'] as int,
@@ -630,6 +672,22 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         // The session's over: nothing to play.
       }
     });
+  }
+
+  void _updateGamepads(bool want) {
+    if (want == _padsOn) return;
+    // Linux's and Windows': the bridge reads them, and sends them only
+    // while this says (so one session at a time, and never View Only).
+    if (!Platform.isAndroid) {
+      final id = _textureId;
+      if (id == null) return;
+      _padsOn = want;
+      agent.agentGamepadsOn(textureId: id, enabled: want);
+      return;
+    }
+    _padsOn = want;
+    unawaited(_padsChannel.invokeMethod<void>('enable', want));
+    if (want) _listenToPads();
   }
 
   /// The mouse captured for games (Android's pointer capture; on Windows its
@@ -1090,6 +1148,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       }
     }
     _updateGamepads(false);
+    _watchPads(false);
     _virtualResize?.cancel();
     _chat.dispose();
     if (_mouseCaptured) {
@@ -1917,7 +1976,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _agentChat = chat;
           _agentGameMode = gameMode;
           _agentOsId = osId;
+          _aboutHeard = true;
         });
+        // Controllers touched before it said whether it takes them.
+        if (_padsToSay.isNotEmpty) {
+          final waiting = List<String>.of(_padsToSay);
+          _padsToSay.clear();
+          waiting.forEach(_controllerSeen);
+        }
         _phonePoints = osId == 'android' && !limits.contains('point');
         // Only to watch there: view only, saying so; allowed again (control
         // turned on at a phone being helped), control is back.
@@ -2179,6 +2245,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         }
       case rust.BridgeEvent_AgentFilesCopied(:final files):
         unawaited(_agentCopiedThere(files));
+      case rust.BridgeEvent_AgentControllerSeen(:final description):
+        _controllerSeen(description);
       case rust.BridgeEvent_AgentPointer(:final x, :final y, :final shown):
         _agentPointer = shown ? Offset(x, y) : null;
         if (_mouseCaptured) _drawAgentPointer();
@@ -2924,8 +2992,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         agent.setAgentPaused(textureId: id, paused: hidden);
       }
       _agentTold = (id, rate, hidden, size);
-      // Controllers go there while it's in front and in control.
+      // Controllers go there while it's in front and in control; and
+      // their first touch is said while it's in front, taken or not.
       _updateGamepads(_agentGamepads && !hidden && !_viewOnly);
+      _watchPads(!hidden);
     } catch (_) {
       // Not started yet, or already over: the next build tries again.
     }

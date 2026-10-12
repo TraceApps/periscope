@@ -374,6 +374,9 @@ pub enum BridgeEvent {
     /// Files and folders copied on the agent's computer, to paste or save
     /// here: each one's full path there.
     AgentFilesCopied { files: Vec<AgentCopiedFile> },
+    /// A controller on this device was touched for the first time this
+    /// session (its name and layout): the app says whether it plays there.
+    AgentControllerSeen { description: String },
     /// What the agent's computer is. `os_id` picks the logo (an os-release
     /// ID such as "arch", or "windows", "macos").
     AgentAbout {

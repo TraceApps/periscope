@@ -319,7 +319,10 @@ In a session:
 - **Game controllers** held at your device (Android, Linux, Windows)
   play as Xbox controllers plugged into the computer, for games, Steam and
   the desktop: on the session in front only, and not in View Only. A
-  controller unplugged at your device is unplugged there too.
+  controller unplugged at your device is unplugged there too. The first
+  time you press a button on one, the app says whether it plays there, or
+  why not (on Windows, until Controller Support is installed), and the
+  computer's log notes it.
 - **Capture Mouse** (the session menu: on Android with a mouse plugged in,
   on Windows, and on Linux) keeps the mouse in the session and sends its
   own movement as it comes, before the system's acceleration, for games

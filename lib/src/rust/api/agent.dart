@@ -131,6 +131,14 @@ void agentNav({required PlatformInt64 textureId, required String button}) =>
       button: button,
     );
 
+/// A line for the computer's log, as the browser viewer sends them: what
+/// this device found ("controller seen: ...").
+void agentNote({required PlatformInt64 textureId, required String text}) =>
+    RustLib.instance.api.crateApiAgentAgentNote(
+      textureId: textureId,
+      text: text,
+    );
+
 /// Points at [x], [y] (fractions of the picture) on a phone being helped,
 /// while only watching: a circle shows there for a moment.
 void agentPoint({

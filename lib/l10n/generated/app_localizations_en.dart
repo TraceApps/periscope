@@ -4186,6 +4186,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionNoMouse => 'Connect a mouse to capture it.';
 
   @override
+  String sessionControllerConnected(String computer) {
+    return 'Controller connected: it plays on $computer';
+  }
+
+  @override
+  String sessionControllerNeedsDriver(String computer) {
+    return '$computer can\'t take controllers until controller support (the ViGEmBus driver) is installed there: its page on the server has Install Controller Support';
+  }
+
+  @override
+  String sessionControllerUnsupported(String computer) {
+    return '$computer can\'t take controllers: its agent can\'t make them there';
+  }
+
+  @override
   String get sessionMouseWayland =>
       'This desktop doesn\'t let apps capture the mouse (it has no Wayland pointer lock).';
 

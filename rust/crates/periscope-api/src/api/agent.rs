@@ -172,6 +172,13 @@ pub fn agent_nav(texture_id: i64, button: String) -> Result<(), String> {
     control(texture_id, Control::Nav(nav))
 }
 
+/// A line for the computer's log, as the browser viewer sends them: what
+/// this device found ("controller seen: ...").
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_note(texture_id: i64, text: String) -> Result<(), String> {
+    control(texture_id, Control::Note(text))
+}
+
 /// Points at [x], [y] (fractions of the picture) on a phone being helped,
 /// while only watching: a circle shows there for a moment.
 #[flutter_rust_bridge::frb(sync)]
@@ -413,6 +420,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
         StreamUpdate::Trusted(sha256) => BridgeEvent::AgentTrusted { sha256 },
         StreamUpdate::Offer(sdp) => BridgeEvent::AgentOffer { sdp },
         StreamUpdate::ClipboardImage(png) => BridgeEvent::AgentClipboardImage { png },
+        StreamUpdate::ControllerSeen(description) => BridgeEvent::AgentControllerSeen { description },
         StreamUpdate::FilesCopied(list) => BridgeEvent::AgentFilesCopied {
             files: list
                 .into_iter()

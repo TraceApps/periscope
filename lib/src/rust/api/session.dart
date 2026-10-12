@@ -354,6 +354,11 @@ sealed class BridgeEvent with _$BridgeEvent {
     required List<AgentCopiedFile> files,
   }) = BridgeEvent_AgentFilesCopied;
 
+  /// A controller on this device was touched for the first time this
+  /// session (its name and layout): the app says whether it plays there.
+  const factory BridgeEvent.agentControllerSeen({required String description}) =
+      BridgeEvent_AgentControllerSeen;
+
   /// What the agent's computer is. `os_id` picks the logo (an os-release
   /// ID such as "arch", or "windows", "macos").
   const factory BridgeEvent.agentAbout({
