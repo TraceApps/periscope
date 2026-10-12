@@ -1246,15 +1246,24 @@
       onclick={() => { barOpen = !barOpen; menuOpen = false; clearTimeout(barTimer); }}></button>
     {#if barOpen}
       <div class="bar" role="toolbar" aria-label="Remote desktop">
-        <!-- As the app's: the computer's name, then View Only, Touch Mode, Fit,
-             the keyboard, Full Screen, Picture-in-Picture, Special Keys, More;
-             on a phone, the name, View Only or the microphone, Special Keys
-             and More. -->
+        <!-- One order across the app, the viewer and the web console: the
+             computer's name, then the view (View Only, Actual Size, Full
+             Screen), then input (Touch Mode, the keyboard, Special Keys),
+             Picture-in-Picture, the microphone, then More. (This path has no
+             quality indicator or Monitors; those are the agent viewer's.) -->
         <span class="host"><i class:live={size.width > 0} aria-hidden="true"></i><span>{host?.label ?? ''}</span></span>
         <span class="divider" aria-hidden="true"></span>
         {#if viewOnly}
           <button class="icon" type="button" title="View Only (Select to Take Control)" aria-label="View Only (Select to Take Control)" aria-pressed="true"
             onclick={() => { viewOnly = false; say('Your mouse, keyboard and clipboard reach the computer again.'); }}><Icon name="eyeglasses" size={22} /></button>
+        {/if}
+        {#if wide}
+        <button class="icon" type="button" title={shown.fitted ? 'Actual Size' : 'Fit to Window'} aria-label={shown.fitted ? 'Actual Size' : 'Fit to Window'}
+          onclick={toggleZoom}><Icon name={shown.fitted ? 'arrows-in' : 'frame-corners'} size={22} /></button>
+        {/if}
+        {#if canFull && wide}
+          <button class="icon" type="button" title={isFull ? 'Exit Full Screen' : 'Full Screen'} aria-label={isFull ? 'Exit Full Screen' : 'Full Screen'} onclick={fullscreen}>
+            <Icon name={isFull ? 'corners-in' : 'corners-out'} size={22} /></button>
         {/if}
         {#if coarse && wide}
           <button class="icon" type="button" title={touchMode === 'trackpad' ? 'Touch Mode: Trackpad' : 'Touch Mode: Direct'}
@@ -1262,26 +1271,18 @@
             <Icon name={touchMode === 'trackpad' ? 'mouse' : 'hand-tap'} size={22} />
           </button>
         {/if}
-        {#if wide}
-        <button class="icon" type="button" title={shown.fitted ? 'Actual Size' : 'Fit to Window'} aria-label={shown.fitted ? 'Actual Size' : 'Fit to Window'}
-          onclick={toggleZoom}><Icon name={shown.fitted ? 'arrows-in' : 'frame-corners'} size={22} /></button>
-        {/if}
         {#if touchy && !keysOpen && wide}
           <!-- The key row has its own, by the keys. -->
           <button class="icon" type="button" title={kbUp ? 'Hide Keyboard' : 'Show Keyboard'} aria-label={kbUp ? 'Hide Keyboard' : 'Show Keyboard'}
             onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
             onclick={toggleKeyboard}><Icon name={kbUp ? 'keyboard-fill' : 'keyboard'} size={22} /></button>
         {/if}
-        {#if canFull && wide}
-          <button class="icon" type="button" title={isFull ? 'Exit Full Screen' : 'Full Screen'} aria-label={isFull ? 'Exit Full Screen' : 'Full Screen'} onclick={fullscreen}>
-            <Icon name={isFull ? 'corners-in' : 'corners-out'} size={22} /></button>
-        {/if}
-        {#if canPip && wide}
-          <button class="icon" type="button" title="Picture-in-Picture" aria-label="Picture-in-Picture" onclick={pip}><Icon name="picture-in-picture" size={22} /></button>
-        {/if}
         <button class="icon" type="button" title={keysOpen ? 'Hide Special Keys' : 'Show Special Keys'} aria-label={keysOpen ? 'Hide Special Keys' : 'Show Special Keys'} aria-pressed={keysOpen}
           onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
           onclick={() => { keysOpen = !keysOpen; refocus(); }}><Icon name="option" size={22} /></button>
+        {#if canPip && wide}
+          <button class="icon" type="button" title="Picture-in-Picture" aria-label="Picture-in-Picture" onclick={pip}><Icon name="picture-in-picture" size={22} /></button>
+        {/if}
         {#if micShown && (wide || !viewOnly)}
           <!-- The browser's own (the app sends it all session long): on and off here. -->
           <button class="icon" type="button" title={micError || `Send Microphone (${micMuted ? 'Muted' : micOn ? 'On' : 'Waiting for the Computer to Ask'})`} aria-label="Send Microphone" aria-pressed={micOn && !micMuted}

@@ -552,21 +552,24 @@
 <div id="bar" role="toolbar" aria-label="Session" hidden>
   <span class="host"><i id="hostDot" aria-hidden="true"></i><span id="hostName"></span><small id="guestLeft" hidden></small></span>
   <span class="divider" aria-hidden="true"></span>
+  <!-- Order (one across the app, the viewer and the web console): status, then
+       the view (Monitors first), then input, then Chat, then More, with Leave
+       set apart at the end. -->
   <button id="signalBtn" class="icon unknown" type="button" title="Checking the connection…" aria-label="Checking the connection…"></button>
-  <button id="chatBtn" class="icon" type="button" title="Chat" aria-label="Chat" hidden></button>
-  <button id="viewOnlyBtn" class="icon" type="button" title="View Only (Select to Take Control)"
-    aria-label="View Only (Select to Take Control)" aria-pressed="true" hidden></button>
-  <button id="touchBtn" class="icon" type="button" hidden></button>
   <button id="monitorsBtn" class="icon pending" type="button" aria-haspopup="menu" aria-expanded="false" title="Monitors"
     aria-label="Monitors"></button>
+  <button id="viewOnlyBtn" class="icon" type="button" title="View Only (Select to Take Control)"
+    aria-label="View Only (Select to Take Control)" aria-pressed="true" hidden></button>
   <button id="fitBtn" class="icon" type="button" title="Actual Size" aria-label="Actual Size"></button>
-  <button id="keyboardBtn" class="icon" type="button" hidden></button>
   <button id="full" class="icon" type="button" title="Full Screen" aria-label="Full Screen"></button>
-  <button id="pipBtn" class="icon" type="button" title="Picture-in-Picture" aria-label="Picture-in-Picture" hidden></button>
+  <button id="touchBtn" class="icon" type="button" hidden></button>
+  <button id="keyboardBtn" class="icon" type="button" hidden></button>
   <button id="keysBtn" class="icon" type="button" title="Show Special Keys" aria-label="Show Special Keys" aria-pressed="false"></button>
-  <button id="leaveBtn" class="icon" type="button" title="Leave" aria-label="Leave" hidden></button>
+  <button id="pipBtn" class="icon" type="button" title="Picture-in-Picture" aria-label="Picture-in-Picture" hidden></button>
+  <button id="chatBtn" class="icon" type="button" title="Chat" aria-label="Chat" hidden></button>
   <button id="moreBtn" class="icon" type="button" aria-haspopup="menu" aria-expanded="false" title="More"
     aria-label="More"></button>
+  <button id="leaveBtn" class="icon" type="button" title="Leave" aria-label="Leave" hidden></button>
 </div>
 <div id="monitorsMenu" class="menu" role="menu" aria-label="Monitors" hidden></div>
 <div id="moreMenu" class="menu" role="menu" aria-label="More" hidden></div>

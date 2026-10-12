@@ -4256,22 +4256,24 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       },
     );
     if (narrow) return <Widget>[?qualityBtn, ?contextual, keysBtn, more];
+    // One order across the app, the viewer and the web console: status, then
+    // the view (Monitors first), then input, then Chat, then More.
     return <Widget>[
       ?qualityBtn,
-      ?chatBtn,
-      ?viewOnlyBtn,
-      ?touchBtn,
       ?monitorsBtn,
+      ?viewOnlyBtn,
       fitBtn,
-      ?keyboardBtn,
       if (!_isTouchPlatform) const FullScreenButton(),
+      ?touchBtn,
+      ?keyboardBtn,
+      keysBtn,
       if (_pipSupported)
         IconButton(
           tooltip: l.sessionPictureInPicture,
           icon: const Icon(PsIcons.pictureInpicture),
           onPressed: _hasFrame ? _enterPictureInPicture : null,
         ),
-      keysBtn,
+      ?chatBtn,
       ?micBtn,
       more,
     ];
