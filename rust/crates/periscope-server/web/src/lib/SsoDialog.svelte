@@ -164,16 +164,16 @@
 </Modal>
 
 <style>
-  .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 600; }
-  .hint { display: block; font-size: 13px; font-weight: 400; color: var(--text-3); }
+  .field { display: flex; flex-direction: column; gap: var(--s2); font-size: var(--fs-meta); font-weight: 600; }
+  .hint { display: block; font-size: var(--fs-meta); font-weight: 400; color: var(--text-3); }
   /* The switch on the right, as everywhere (the app's too). */
-  .row { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 14px; align-items: flex-start; cursor: pointer; font-size: 14px; }
+  .row { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 14px; align-items: flex-start; cursor: pointer; font-size: var(--fs-body); }
   .row .toggle { margin-top: 2px; }
-  details { border-top: 1px solid var(--border); padding-top: 12px; }
-  summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--text-2); }
+  details { border-top: 1px solid var(--border); padding-top: var(--s3); }
+  summary { cursor: pointer; font-weight: 600; font-size: var(--fs-body); color: var(--text-2); }
   .more { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
-  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
   .left { margin-right: auto; }
-  .ask { font-size: 14px; font-weight: 600; }
+  .ask { font-size: var(--fs-body); font-weight: 600; }
   @media (max-width: 520px) { .two { grid-template-columns: minmax(0, 1fr); } }
 </style>

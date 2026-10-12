@@ -87,16 +87,16 @@
   .ended .backdrop { opacity: 0.25; }
   .scrim { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--accent) 8%, transparent), color-mix(in srgb, var(--canvas) 85%, transparent)); }
   .ended .scrim { background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--danger) 8%, transparent), color-mix(in srgb, var(--canvas) 85%, transparent)); }
-  .body { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 560px; width: 100%;
-    padding: 24px 16px; text-align: center; }
-  h2 { margin: 16px 0 0; font-size: 22px; overflow-wrap: anywhere; }
-  .endpoint { font-family: var(--mono); font-size: 12.5px; color: var(--text-3); overflow-wrap: anywhere; }
-  .line { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 15px; }
-  .hint, .detail { margin: 4px 0 0; font-size: 14px; color: var(--text-2); }
-  .detail { font-size: 15px; user-select: text; }
-  .technical { width: 100%; margin: 0; padding: 12px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--mono-bg, var(--surface));
-    font-family: var(--mono); font-size: 12px; color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; text-align: center; }
-  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
+  .body { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--s2); max-width: 560px; width: 100%;
+    padding: var(--s5) var(--s4); text-align: center; }
+  h2 { margin: var(--s4) 0 0; font-size: var(--fs-title); overflow-wrap: anywhere; }
+  .endpoint { font-family: var(--mono); font-size: var(--fs-meta); color: var(--text-3); overflow-wrap: anywhere; }
+  .line { display: flex; align-items: center; gap: var(--s2); margin: 10px 0 0; font-size: var(--fs-body); }
+  .hint, .detail { margin: var(--s1) 0 0; font-size: var(--fs-body); color: var(--text-2); }
+  .detail { font-size: var(--fs-body); user-select: text; }
+  .technical { width: 100%; margin: 0; padding: var(--s3); border-radius: var(--r-md); border: 1px solid var(--border); background: var(--mono-bg, var(--surface));
+    font-family: var(--mono); font-size: var(--fs-caption); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; text-align: center; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); margin-top: var(--s4); }
   .actions .button { justify-content: center; }
   .lens { position: relative; width: min(280px, 100%); aspect-ratio: 16 / 10; }
   .lens img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: var(--r-lg); display: block; }

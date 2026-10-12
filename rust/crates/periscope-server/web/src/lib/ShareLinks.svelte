@@ -96,19 +96,19 @@
 <style>
   /* A section of the computer's page, as its others are. */
   .card { display: flex; flex-direction: column; gap: 14px; max-width: 980px; margin-top: 28px; }
-  h2 { margin: 0; font-size: 17px; font-weight: 700; }
-  .link { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; min-width: 0; }
+  h2 { margin: 0; font-size: var(--fs-name); font-weight: 700; }
+  .link { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); align-items: baseline; min-width: 0; }
   form { display: flex; flex-direction: column; gap: 14px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
-  .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--s3); }
+  .field { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-meta); font-weight: 600; }
   /* The switch on the right, as everywhere (the app's too). */
-  .switch { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 12px; align-items: flex-start; cursor: pointer; }
+  .switch { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: var(--s3); align-items: flex-start; cursor: pointer; }
   .switch .toggle { margin-top: 3px; flex: none; }
-  .switch > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+  .switch > span { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-body); }
   .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); }
-  .list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .list li { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: 10px 14px; border-bottom: 1px solid var(--border); }
   .list li:last-child { border-bottom: 0; }
-  .mono { font-family: var(--mono); font-size: 13px; }
-  .small { font-size: 13px; }
-  .button.small { height: 34px; padding: 0 14px; font-size: 14px; white-space: nowrap; flex: none; }
+  .mono { font-family: var(--mono); font-size: var(--fs-meta); }
+  .small { font-size: var(--fs-meta); }
+  .button.small { height: 34px; padding: 0 14px; font-size: var(--fs-body); white-space: nowrap; flex: none; }
 </style>

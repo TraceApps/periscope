@@ -26,11 +26,11 @@
 </Modal>
 
 <style>
-  h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--text-3); }
+  h3 { margin: 0 0 var(--s2); font-size: var(--fs-caption); font-weight: 600; color: var(--text-3); }
   dl { margin: 0; display: flex; flex-direction: column; gap: 6px; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  dt { font-size: 14px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+  dt { font-size: var(--fs-body); }
   dd { margin: 0; flex: none; }
-  kbd { display: inline-block; padding: 2px 8px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--high);
-    font-size: 12px; font-weight: 600; color: var(--text); }
+  kbd { display: inline-block; padding: 2px var(--s2); border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--high);
+    font-size: var(--fs-caption); font-weight: 600; color: var(--text); }
 </style>

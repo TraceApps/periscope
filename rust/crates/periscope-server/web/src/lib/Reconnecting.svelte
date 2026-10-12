@@ -24,8 +24,8 @@
 
 <style>
   .reconnecting { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; width: min(400px, calc(100% - 32px));
-    display: flex; flex-direction: column; gap: 8px; padding: 16px 8px 8px 16px; border-radius: var(--r-lg);
+    display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4) var(--s2) var(--s2) var(--s4); border-radius: var(--r-lg);
     background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); }
-  p { display: flex; align-items: center; gap: 12px; margin: 0; padding-right: 8px; font-size: 14px; color: var(--text); }
-  .actions { display: flex; justify-content: flex-end; gap: 4px; }
+  p { display: flex; align-items: center; gap: var(--s3); margin: 0; padding-right: var(--s2); font-size: var(--fs-body); color: var(--text); }
+  .actions { display: flex; justify-content: flex-end; gap: var(--s1); }
 </style>

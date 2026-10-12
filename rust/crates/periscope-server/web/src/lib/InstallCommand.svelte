@@ -36,7 +36,7 @@
 </div>
 
 <style>
-  .install { display: flex; flex-direction: column; gap: 12px; }
+  .install { display: flex; flex-direction: column; gap: var(--s3); }
   .choices { display: flex; flex-wrap: wrap; gap: 10px; }
-  p { margin: 0; font-size: 14px; }
+  p { margin: 0; font-size: var(--fs-body); }
 </style>

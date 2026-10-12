@@ -74,21 +74,21 @@
   /* Across both of the page's columns: it's the whole tab. */
   .card { column-span: all; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .facts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--text-2); }
-  .version { font-family: var(--mono); font-size: 13px; color: var(--text); }
-  .verdict { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; color: var(--online); }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: var(--fs-body); color: var(--text-2); }
+  .version { font-family: var(--mono); font-size: var(--fs-meta); color: var(--text); }
+  .verdict { display: flex; align-items: center; gap: 10px; font-size: var(--fs-name); font-weight: 600; color: var(--online); }
   .verdict.needs { color: var(--accent); }
   ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); }
   li + li { border-top: 1px solid var(--border); }
-  a { display: flex; align-items: center; gap: 14px; padding: 12px 14px; color: var(--text); text-decoration: none; }
+  a { display: flex; align-items: center; gap: 14px; padding: var(--s3) 14px; color: var(--text); text-decoration: none; }
   a:hover { background: var(--high); }
   a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-sm); }
   .mark { display: inline-flex; align-items: center; justify-content: center; width: 20px; flex: none; }
   .ok .mark { color: var(--online); }
   .attention .mark { color: var(--accent); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
-  .what { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; font-size: 14px; }
-  .detail { color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
+  .what { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; font-size: var(--fs-body); }
+  .detail { color: var(--text-2); font-size: var(--fs-meta); overflow-wrap: anywhere; }
   .attention .detail { color: var(--text); }
   .info b { font-weight: 600; color: var(--text-2); }
   .go { display: inline-flex; color: var(--text-3); }

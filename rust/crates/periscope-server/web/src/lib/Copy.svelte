@@ -28,8 +28,8 @@
 </div>
 
 <style>
-  .row { display: flex; gap: 8px; }
+  .row { display: flex; gap: var(--s2); }
   .row input { flex-grow: 1; min-width: 0; }
-  .mono { font-family: var(--mono); font-size: 13.5px; }
+  .mono { font-family: var(--mono); font-size: var(--fs-meta); }
   .row .button { flex: none; min-width: 112px; }
 </style>

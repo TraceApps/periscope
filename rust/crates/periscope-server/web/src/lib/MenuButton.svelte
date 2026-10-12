@@ -62,18 +62,18 @@
 <style>
   .wrap { position: relative; display: inline-flex; }
   .menu.start { right: auto; left: 0; }
-  .menu hr { border: 0; border-top: 1px solid var(--border); margin: 6px 4px; }
+  .menu hr { border: 0; border-top: 1px solid var(--border); margin: 6px var(--s1); }
   .tick { display: inline-flex; width: 16px; color: var(--accent); }
   /* A filter that's narrowing the list: tinted, as the chips are. */
   .icon.on, .button.on { background: var(--accent-muted); border-color: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent); }
-  .icon { display: inline-flex; align-items: center; justify-content: center; padding: 8px; border: 0; border-radius: var(--r-sm);
+  .icon { display: inline-flex; align-items: center; justify-content: center; padding: var(--s2); border: 0; border-radius: var(--r-sm);
     background: transparent; color: var(--text-3); cursor: pointer; }
   .icon:hover, .icon[aria-expanded='true'] { background: var(--high); color: var(--text); }
   .icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 6; display: flex; flex-direction: column; min-width: 200px; padding: 6px;
     border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--raised); box-shadow: var(--shadow-md); }
   .menu button { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text);
-    font: inherit; font-size: 14px; text-align: left; cursor: pointer; white-space: nowrap; }
+    font: inherit; font-size: var(--fs-body); text-align: left; cursor: pointer; white-space: nowrap; }
   .menu button:hover, .menu button:focus-visible { background: var(--high); outline: 0; }
   .menu button :global(svg) { color: var(--text-3); flex: none; }
   .menu button.danger, .menu button.danger :global(svg) { color: var(--danger); }

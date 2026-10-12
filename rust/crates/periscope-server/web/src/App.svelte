@@ -90,5 +90,5 @@
 <Toast />
 
 <style>
-  .down { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 40px 16px; text-align: center; }
+  .down { display: flex; flex-direction: column; align-items: center; gap: var(--s4); padding: 40px var(--s4); text-align: center; }
 </style>

@@ -153,18 +153,18 @@
     color: var(--text); box-shadow: var(--shadow-lg); }
   .bar:not([open]) { display: none; }
   .bar::backdrop { background: rgb(3 5 8 / 0.45); }
-  .find { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--border); color: var(--text-3); }
+  .find { display: flex; flex-direction: row; align-items: center; gap: var(--s3); padding: 0 var(--s4); border-bottom: 1px solid var(--border); color: var(--text-3); }
   /* Not a form's field: no box of its own, the bar is the box. */
   .bar .find input { flex: 1; width: auto; min-width: 0; height: 56px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none;
-    box-shadow: none; color: var(--text); font: inherit; font-size: 17px; outline: none; }
-  .list { margin: 0; padding: 8px; list-style: none; overflow-y: auto; }
-  .head { padding: 10px 8px 4px; font-size: 13px; font-weight: 600; color: var(--text-3); }
-  .row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r-md); color: var(--text-2); cursor: pointer; }
+    box-shadow: none; color: var(--text); font: inherit; font-size: var(--fs-name); outline: none; }
+  .list { margin: 0; padding: var(--s2); list-style: none; overflow-y: auto; }
+  .head { padding: 10px var(--s2) var(--s1); font-size: var(--fs-meta); font-weight: 600; color: var(--text-3); }
+  .row { display: flex; align-items: center; gap: var(--s3); padding: 10px var(--s3); border-radius: var(--r-md); color: var(--text-2); cursor: pointer; }
   .row .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
-  .row .sub { max-width: min(260px, 45%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text-3);
+  .row .sub { max-width: min(260px, 45%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-meta); color: var(--text-3);
     font-variant-numeric: tabular-nums; }
   .row.lit { background: var(--accent-muted); color: var(--accent); }
   .row.lit .title { color: var(--accent); font-weight: 600; }
   .none { margin: 0; padding: 20px; color: var(--text-2); }
-  .keys { margin: 0; padding: 8px 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-3); }
+  .keys { margin: 0; padding: var(--s2) var(--s4); border-top: 1px solid var(--border); font-size: var(--fs-meta); color: var(--text-3); }
 </style>

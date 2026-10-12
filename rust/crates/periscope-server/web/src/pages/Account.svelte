@@ -328,14 +328,14 @@
 {/if}
 
 <style>
-  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
+  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s5); }
   .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
-  .card h2 { font-size: 17px; }
+  .card h2 { font-size: var(--fs-name); }
   .end { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
-  .hint { font-size: 13px; color: var(--text-3); }
-  .qr { align-self: center; width: 200px; height: 200px; padding: 8px; border-radius: var(--r-md); background: #fff; }
+  .hint { font-size: var(--fs-meta); color: var(--text-3); }
+  .qr { align-self: center; width: 200px; height: 200px; padding: var(--s2); border-radius: var(--r-md); background: #fff; }
   .qr :global(svg) { display: block; width: 100%; height: 100%; }
-  .codes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 24px; margin: 0; padding: 16px 16px 16px 40px;
+  .codes { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s2) var(--s5); margin: 0; padding: var(--s4) var(--s4) var(--s4) 40px;
     border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface);
     font: 15px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.5px; }
   a.button { align-self: center; text-decoration: none; }
@@ -347,7 +347,7 @@
   .badge { position: absolute; right: -2px; bottom: -2px; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
     border-radius: 50%; background: var(--accent-fill); color: var(--on-accent); border: 2px solid var(--surface); }
   .photo-what { display: flex; flex-direction: column; gap: 10px; flex: 1 1 220px; min-width: 0; }
-  .photo-do { display: flex; gap: 8px; flex-wrap: wrap; }
+  .photo-do { display: flex; gap: var(--s2); flex-wrap: wrap; }
   /* Red, as the app's: it takes something away. */
   .photo-do .remove, .photo-do .remove:hover { color: var(--danger); }
 </style>

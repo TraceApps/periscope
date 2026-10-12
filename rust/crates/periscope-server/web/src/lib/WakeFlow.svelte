@@ -355,9 +355,9 @@
 
 <style>
   .wake { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 380px; margin: -12px auto 0; }
-  .wake h3 { margin: 16px 0 8px; font-size: 17px; text-wrap: balance; }
-  .wake p { margin: 0; font-size: 14px; line-height: 1.5; }
-  .wake .where { margin-top: 12px; font-size: 13px; color: var(--text-3); overflow-wrap: anywhere; }
+  .wake h3 { margin: var(--s4) 0 var(--s2); font-size: var(--fs-name); text-wrap: balance; }
+  .wake p { margin: 0; font-size: var(--fs-body); line-height: 1.5; }
+  .wake .where { margin-top: var(--s3); font-size: var(--fs-meta); color: var(--text-3); overflow-wrap: anywhere; }
   .beacon { position: relative; width: 120px; height: 120px; color: var(--beacon); }
   .beacon > span { position: absolute; left: 50%; top: 50%; border-radius: 50%; transform: translate(-50%, -50%); }
   .core { width: 60px; height: 60px; background: color-mix(in srgb, var(--beacon) 14%, transparent); }
@@ -365,7 +365,7 @@
   .ring { width: 60px; height: 60px; border: 1.5px solid var(--beacon); opacity: 0; animation: ping 1.8s cubic-bezier(0, 0, 0.58, 1) infinite; }
   .r2 { animation-delay: -0.6s; }
   .r3 { animation-delay: -1.2s; }
-  .glyph { display: inline-flex; transition: color 250ms; }
+  .glyph { display: inline-flex; transition: color var(--move); }
   @keyframes ping {
     from { width: 60px; height: 60px; opacity: 0.55; }
     to { width: 120px; height: 120px; opacity: 0; }
@@ -380,14 +380,14 @@
     .r2, .r3, .burst { display: none; }
   }
   :global([data-calm]) .burst { display: none; }
-  .actions { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; width: 100%; }
+  .actions { display: flex; justify-content: center; gap: var(--s2); flex-wrap: wrap; width: 100%; }
   .details-block { display: flex; flex-direction: column; align-items: center; align-self: stretch; text-align: center; }
-  .details-toggle { margin-top: 12px; height: 36px; font-size: 13px; }
-  .chev { display: inline-flex; transition: transform 200ms; }
+  .details-toggle { margin-top: var(--s3); height: 36px; font-size: var(--fs-meta); }
+  .chev { display: inline-flex; transition: transform var(--quick); }
   .chev.open { transform: rotate(180deg); }
-  .details { align-self: stretch; margin: 4px 0 0; max-height: 200px; overflow: auto; padding: 10px 12px; text-align: left;
+  .details { align-self: stretch; margin: var(--s1) 0 0; max-height: 200px; overflow: auto; padding: 10px var(--s3); text-align: left;
     border: 1px solid var(--border); border-radius: var(--r-md); background: var(--raised); color: var(--text-2);
-    font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+    font-family: var(--mono); font-size: var(--fs-caption); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
   .details:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .copy { height: 32px; font-size: 13px; }
+  .copy { height: 32px; font-size: var(--fs-meta); }
 </style>

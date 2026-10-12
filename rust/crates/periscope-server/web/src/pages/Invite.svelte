@@ -87,5 +87,5 @@
 {/if}
 
 <style>
-  .hint { font-size: 13px; color: var(--text-3); }
+  .hint { font-size: var(--fs-meta); color: var(--text-3); }
 </style>

@@ -19,7 +19,7 @@
 <style>
   .wrap { position: relative; display: flex; }
   .wrap { width: 100%; }
-  .wrap input { flex-grow: 1; min-width: 0; width: 100%; padding-right: 48px; }
+  .wrap input { flex-grow: 1; min-width: 0; width: 100%; padding-right: var(--s7); }
   .eye { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); display: inline-flex; padding: 9px;
     border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; }
   .eye:hover { color: var(--text); }

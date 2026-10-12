@@ -63,16 +63,16 @@
 </form>
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 14px; max-width: 520px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+  .card { display: flex; flex-direction: column; gap: 14px; max-width: 520px; padding: var(--s5); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
   .card.plain { max-width: none; padding: 0; border: 0; border-radius: 0; background: none; }
-  .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
-  .field textarea { font-family: var(--mono); font-size: 12.5px; }
+  .field { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-meta); font-weight: 600; }
+  .field textarea { font-family: var(--mono); font-size: var(--fs-meta); }
   .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--r-md); overflow: hidden; align-self: flex-start; }
-  .seg button { padding: 8px 14px; border: 0; background: transparent; color: var(--text-2); font: inherit; cursor: pointer; }
+  .seg button { padding: var(--s2) 14px; border: 0; background: transparent; color: var(--text-2); font: inherit; cursor: pointer; }
   .seg button.on { background: var(--accent-soft, var(--high)); color: var(--accent); font-weight: 600; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row { display: flex; gap: var(--s2); flex-wrap: wrap; }
   .row.end { justify-content: flex-end; }
-  .small { font-size: 13px; }
+  .small { font-size: var(--fs-meta); }
   .key-file { align-self: flex-start; }
   .hidden-file { display: none; }
 </style>

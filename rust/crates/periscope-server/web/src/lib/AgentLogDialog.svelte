@@ -170,21 +170,21 @@
 <style>
   .search { display: flex; align-items: center; gap: 10px; max-width: 420px; height: 44px; padding: 0 14px;
     border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
-  .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
-  .log { margin: 0; height: min(460px, 55vh); overflow: auto; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md);
-    background: var(--surface); font-family: var(--mono); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: var(--fs-body); }
+  .log { margin: 0; height: min(460px, 55vh); overflow: auto; padding: var(--s3) 14px; border: 1px solid var(--border); border-radius: var(--r-md);
+    background: var(--surface); font-family: var(--mono); font-size: var(--fs-caption); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
   .log:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .none { color: var(--text-3); }
-  .hint { font-size: 13px; color: var(--text-3); margin-top: -8px; }
+  .hint { font-size: var(--fs-meta); color: var(--text-3); margin-top: -8px; }
   .logs { list-style: none; margin: 0; padding: 0; max-height: min(460px, 55vh); overflow: auto; border: 1px solid var(--border); border-radius: var(--r-md); }
   .logs li + li { border-top: 1px solid var(--border); }
-  .logs button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 8px 14px; border: 0; background: transparent;
+  .logs button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: var(--s2) 14px; border: 0; background: transparent;
     color: var(--text-2); font: inherit; text-align: left; cursor: pointer; }
   .logs button:hover { background: var(--high); }
   .logs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-grow: 1; }
-  .what b { color: var(--text); font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .what span { font-size: 13px; color: var(--text-3); }
-  .now { font-size: 12px; font-weight: 600; color: var(--online); }
+  .what b { color: var(--text); font-weight: 600; font-size: var(--fs-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .what span { font-size: var(--fs-meta); color: var(--text-3); }
+  .now { font-size: var(--fs-caption); font-weight: 600; color: var(--online); }
   .back { margin-right: auto; }
 </style>

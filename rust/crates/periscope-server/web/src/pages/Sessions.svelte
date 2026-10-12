@@ -167,17 +167,17 @@
 {/if}
 
 <style>
-  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
+  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s5); }
   section { display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; max-width: 760px; }
-  h2 { font-size: 15px; font-weight: 700; margin: 0 2px; }
+  h2 { font-size: var(--fs-body); font-weight: 700; margin: 0 2px; }
   .list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
-  li { display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--border); }
+  li { display: flex; align-items: center; gap: 14px; padding: var(--s3) 18px; border-bottom: 1px solid var(--border); }
   li:last-child { border-bottom: 0; }
   .tile { width: 40px; height: 40px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; color: var(--text-2); flex: none; }
   .what { display: flex; flex-direction: column; min-width: 0; flex-grow: 1; gap: 2px; }
   .name { font-weight: 600; overflow-wrap: anywhere; }
-  .sub { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
-  .time { font-variant-numeric: tabular-nums; color: var(--text-2); font-size: 14px; white-space: nowrap; }
-  .none { margin: 0; padding: 16px 18px; border: 1px dashed var(--border); border-radius: var(--r-md); color: var(--text-2); font-size: 14px; }
+  .sub { font-size: var(--fs-meta); color: var(--text-2); overflow-wrap: anywhere; }
+  .time { font-variant-numeric: tabular-nums; color: var(--text-2); font-size: var(--fs-body); white-space: nowrap; }
+  .none { margin: 0; padding: var(--s4) 18px; border: 1px dashed var(--border); border-radius: var(--r-md); color: var(--text-2); font-size: var(--fs-body); }
   @media (max-width: 520px) { li { flex-wrap: wrap; } .time { margin-left: auto; } }
 </style>

@@ -104,8 +104,8 @@
 </AuthCard>
 
 <style>
-  .hint { font-size: 13px; color: var(--text-3); }
-  code { font-family: var(--mono); font-size: 12.5px; }
+  .hint { font-size: var(--fs-meta); color: var(--text-3); }
+  code { font-family: var(--mono); font-size: var(--fs-meta); }
   .link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
-  .quiet { align-self: center; font-size: 14px; }
+  .quiet { align-self: center; font-size: var(--fs-body); }
 </style>

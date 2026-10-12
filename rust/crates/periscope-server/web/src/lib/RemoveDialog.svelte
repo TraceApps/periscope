@@ -48,7 +48,7 @@
 </Modal>
 
 <style>
-  .uninstall { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 4px; cursor: pointer; }
-  .uninstall input { margin-top: 4px; accent-color: var(--accent); }
-  .uninstall .sub { display: block; font-size: 13px; color: var(--text-3); }
+  .uninstall { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 var(--s1); cursor: pointer; }
+  .uninstall input { margin-top: var(--s1); accent-color: var(--accent); }
+  .uninstall .sub { display: block; font-size: var(--fs-meta); color: var(--text-3); }
 </style>

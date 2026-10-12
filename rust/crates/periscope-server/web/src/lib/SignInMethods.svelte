@@ -111,10 +111,10 @@
 <style>
   .mail { display: flex; gap: 10px; align-items: flex-end; }
   .mail input { min-width: 0; }
-  .field { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; font-size: 13px; font-weight: 600; }
+  .field { display: flex; flex-direction: column; gap: var(--s2); flex: 1; min-width: 0; font-size: var(--fs-meta); font-weight: 600; }
   .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); }
-  .list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .list li { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: 10px 14px; border-bottom: 1px solid var(--border); }
   .list li:last-child { border-bottom: 0; }
-  .sub { color: var(--text-2); font-size: 13px; }
-  .add { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sub { color: var(--text-2); font-size: var(--fs-meta); }
+  .add { display: flex; gap: var(--s2); flex-wrap: wrap; }
 </style>

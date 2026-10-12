@@ -37,11 +37,11 @@
     background: var(--raised); color: var(--text); }
   dialog.wide { width: min(1000px, calc(100vw / var(--zoom, 1) - 32px)); }
   dialog::backdrop { background: rgb(3 5 8 / 0.7); }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px 0; }
-  .x { display: inline-flex; align-items: center; justify-content: center; padding: 8px; margin-right: -8px; border: 0; border-radius: var(--r-sm); background: transparent;
+  header { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: 20px var(--s5) 0; }
+  .x { display: inline-flex; align-items: center; justify-content: center; padding: var(--s2); margin-right: -8px; border: 0; border-radius: var(--r-sm); background: transparent;
     color: var(--text-2); cursor: pointer; }
   .x:hover { background: var(--high); color: var(--text); }
-  .body { display: flex; flex-direction: column; gap: 16px; padding: 16px 24px 0; }
-  footer { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; padding: 24px; }
-  .body:last-child { padding-bottom: 24px; }
+  .body { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s4) var(--s5) 0; }
+  footer { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; padding: var(--s5); }
+  .body:last-child { padding-bottom: var(--s5); }
 </style>

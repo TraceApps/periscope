@@ -60,11 +60,11 @@
 
 <style>
   .meter { display: flex; flex-direction: column; gap: 6px; }
-  .bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-  .bars span { height: 5px; border-radius: 3px; transition: background 0.2s ease; }
-  .line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+  .bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s1); }
+  .bars span { height: 5px; border-radius: 3px; transition: background var(--quick) ease; }
+  .line { display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; font-size: var(--fs-meta); }
   .label { font-weight: 600; }
   .need { color: var(--danger); }
-  .tips { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text-2); display: flex; flex-direction: column; gap: 2px; }
+  .tips { margin: 0; padding-left: 18px; font-size: var(--fs-meta); color: var(--text-2); display: flex; flex-direction: column; gap: 2px; }
   @media (prefers-reduced-motion: reduce) { .bars span { transition: none; } }
 </style>

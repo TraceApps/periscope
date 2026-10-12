@@ -101,10 +101,10 @@
 </Modal>
 
 <style>
-  .preview { display: flex; align-items: center; gap: 12px; }
+  .preview { display: flex; align-items: center; gap: var(--s3); }
   .sample { width: 44px; height: 44px; border-radius: var(--r-md); border: 1px solid var(--border); }
-  .hex { font-family: var(--mono); font-size: 15px; font-weight: 600; }
-  .track { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+  .hex { font-family: var(--mono); font-size: var(--fs-body); font-weight: 600; }
+  .track { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-meta); font-weight: 600; }
   .track input { appearance: none; width: 100%; height: 28px; margin: 0; background: transparent; cursor: pointer; }
   .track input::-webkit-slider-runnable-track { height: 12px; border-radius: var(--r-sm); background: var(--track); }
   .track input::-moz-range-track { height: 12px; border-radius: var(--r-sm); background: var(--track); }
@@ -113,17 +113,17 @@
   .track input::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 0;
     box-shadow: var(--shadow-sm); }
   .track input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
-  .typed { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; }
-  .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; font-size: 13px; font-weight: 600; }
+  .typed { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--s3); }
+  .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; font-size: var(--fs-meta); font-weight: 600; }
   .field legend { padding: 0; margin-bottom: 6px; }
   .field input { width: 100%; min-width: 0; height: 40px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--r-md);
     background: var(--field); color: var(--text); font: inherit; font-weight: 400; box-sizing: border-box; }
   .field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .hexfield input { font-family: var(--mono); letter-spacing: 0.04em; text-transform: uppercase; }
-  .channels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .channel { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .channels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+  .channel { display: flex; flex-direction: column; align-items: center; gap: var(--s1); }
   .channel input { text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
   .channel input::-webkit-inner-spin-button { display: none; }
-  .channel span { font-size: 12px; color: var(--text-3); }
+  .channel span { font-size: var(--fs-caption); color: var(--text-3); }
   @media (max-width: 420px) { .typed { grid-template-columns: minmax(0, 1fr); } }
 </style>

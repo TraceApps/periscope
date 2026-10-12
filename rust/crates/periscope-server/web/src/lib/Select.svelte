@@ -105,28 +105,28 @@
 {/if}
 
 <style>
-  .trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; max-width: 100%;
-    font: inherit; font-size: 14px; color: var(--text); cursor: pointer; text-align: left; }
+  .trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: var(--s2); min-width: 0; max-width: 100%;
+    font: inherit; font-size: var(--fs-body); color: var(--text); cursor: pointer; text-align: left; }
   .trigger .text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .trigger :global(svg) { flex: none; color: var(--text-3); }
   /* A form field: the same box as the console's text fields. */
-  .trigger.as-field { width: 100%; height: 40px; padding: 0 10px 0 12px; border: 1px solid var(--border-strong); border-radius: var(--r-md);
+  .trigger.as-field { width: 100%; height: 40px; padding: 0 10px 0 var(--s3); border: 1px solid var(--border-strong); border-radius: var(--r-md);
     background: var(--field); }
   .trigger.as-field:hover:not(:disabled) { border-color: var(--border-hover); }
   /* In a setting's row: the value in the accent and a caret, as the app shows it. */
-  .trigger.as-inline { height: 36px; padding: 0 8px 0 10px; border: 1px solid transparent; border-radius: var(--r-sm); background: transparent;
+  .trigger.as-inline { height: 36px; padding: 0 var(--s2) 0 10px; border: 1px solid transparent; border-radius: var(--r-sm); background: transparent;
     color: var(--accent); font-weight: 600; }
   .trigger.as-inline :global(svg) { color: var(--accent); }
   .trigger.as-inline:hover:not(:disabled) { background: var(--high); }
   .trigger[aria-expanded='true'].as-field { border-color: var(--accent); }
   .trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .trigger:disabled { opacity: 0.55; cursor: default; }
-  .list { position: fixed; z-index: 1000; display: flex; flex-direction: column; margin-top: 4px; padding: 4px; overflow-y: auto;
+  .list { position: fixed; z-index: 1000; display: flex; flex-direction: column; margin-top: var(--s1); padding: var(--s1); overflow-y: auto;
     border: 1px solid var(--border); border-radius: var(--r-md); background: var(--raised); box-shadow: var(--shadow-md);
     max-width: min(420px, calc(100vw - 32px)); box-sizing: border-box; }
   .list.up { transform: translateY(calc(-100% - 8px)); }
-  .list button { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 10px 6px 6px; border: 0; border-radius: var(--r-sm);
-    background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  .list button { display: flex; align-items: center; gap: var(--s2); min-height: 36px; padding: 6px 10px 6px 6px; border: 0; border-radius: var(--r-sm);
+    background: transparent; color: var(--text); font: inherit; font-size: var(--fs-body); text-align: left; cursor: pointer; }
   .list button:hover, .list button:focus-visible { background: var(--high); outline: none; }
   .list button[aria-selected='true'] { color: var(--accent); font-weight: 600; }
   .tick { display: inline-flex; width: 16px; flex: none; }

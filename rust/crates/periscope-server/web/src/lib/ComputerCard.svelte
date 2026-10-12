@@ -211,9 +211,9 @@
   /* The last terminal screen: bottom-aligned lines on the field color,
      fading out toward the top (clear under the kind tag). */
   .term { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden;
-    padding: 36px 12px 12px; background: var(--field); font: 10.5px/1.3 var(--mono); color: var(--text-2); text-align: left; white-space: pre;
+    padding: 36px var(--s3) var(--s3); background: var(--field); font: 10.5px/1.3 var(--mono); color: var(--text-2); text-align: left; white-space: pre;
     mask-image: linear-gradient(180deg, transparent 0, transparent 12%, #000 50%); -webkit-mask-image: linear-gradient(180deg, transparent 0, transparent 12%, #000 50%); }
-  .term.small { padding: 4px 6px 5px; font-size: 6.5px; }
+  .term.small { padding: var(--s1) 6px 5px; font-size: 6.5px; }
   .term .line { overflow: hidden; text-overflow: clip; flex: none; }
   .term .who { color: var(--online); }
   .term .where { color: var(--text-3); }
@@ -221,13 +221,13 @@
   .term .cur { color: var(--text-2); }
   .lens.blank .kind { background: var(--raised); color: var(--text-2); }
   .kind { position: absolute; top: 8px; right: 8px; padding: 1px 7px; border-radius: var(--r-sm); background: rgb(0 0 0 / 0.55);
-    color: #fff; font-size: 12px; font-weight: 600; }
+    color: #fff; font-size: var(--fs-caption); font-weight: 600; }
   .corner { position: absolute; right: 8px; bottom: 8px; display: inline-flex; }
-  .kind, .kind-word { display: inline-flex; align-items: center; gap: 4px; }
+  .kind, .kind-word { display: inline-flex; align-items: center; gap: var(--s1); }
   .synced { display: inline-flex; }
   .hint { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.35); opacity: 0;
     transition: opacity var(--quick) var(--ease); }
-  .hint span { padding: 6px 12px; border-radius: var(--r-md); background: var(--accent-fill); color: var(--on-accent); font-weight: 700; font-size: 13px; }
+  .hint span { padding: 6px var(--s3); border-radius: var(--r-md); background: var(--accent-fill); color: var(--on-accent); font-weight: 700; font-size: var(--fs-meta); }
   .lens.asleep .hint span { background: var(--asleep); color: var(--canvas); }
   .lens:not(:disabled):hover .hint, .lens:focus-visible .hint { opacity: 1; }
   /* Woken or just joined: one ring of light, in the status's green. */
@@ -245,21 +245,21 @@
   .nm { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .nmrow { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
   .nm .end { margin-left: auto; }
-  .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 15px; color: inherit; text-decoration: none; }
+  .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: var(--fs-body); color: inherit; text-decoration: none; }
   a.name:hover { color: var(--accent); }
   .star { display: inline-flex; color: var(--accent); flex: none; }
-  .line { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
+  .line { display: flex; align-items: center; gap: var(--s2); min-width: 0; font-size: var(--fs-meta); }
   .st { display: inline-flex; align-items: center; gap: 7px; color: var(--text-2); font-weight: 600; white-space: nowrap; }
   .st.on { color: var(--online); }
   .st.sleep { color: var(--asleep); }
   .meta { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3);
     font-variant-numeric: tabular-nums; }
-  .wake { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; border: 0; border-radius: var(--r-sm);
-    background: none; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .wake { margin-left: auto; display: inline-flex; align-items: center; gap: var(--s1); padding: 0 var(--s1); border: 0; border-radius: var(--r-sm);
+    background: none; color: var(--accent); font: inherit; font-size: var(--fs-meta); font-weight: 600; cursor: pointer; }
   .wake:hover { text-decoration: underline; }
-  .owner { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
-  .tags { display: flex; flex-wrap: wrap; gap: 4px; }
-  .tag { padding: 1px 7px; border: 0; border-radius: var(--r-sm); background: var(--high); color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; }
+  .owner { font-size: var(--fs-meta); color: var(--text-2); overflow-wrap: anywhere; }
+  .tags { display: flex; flex-wrap: wrap; gap: var(--s1); }
+  .tag { padding: 1px 7px; border: 0; border-radius: var(--r-sm); background: var(--high); color: var(--text-2); font: inherit; font-size: var(--fs-caption); cursor: pointer; }
   .tag:hover { color: var(--text); }
   .tag.on { background: var(--accent-muted); color: var(--accent); }
   .pick { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent-fill); cursor: pointer; }
@@ -267,7 +267,7 @@
   .glyph { display: inline-grid; place-items: center; color: var(--text-3); }
 
   /* List: the app's phone row. */
-  .row { display: flex; align-items: center; gap: 12px; padding: 10px 6px; border-bottom: 1px solid var(--border); min-width: 0; }
+  .row { display: flex; align-items: center; gap: var(--s3); padding: 10px 6px; border-bottom: 1px solid var(--border); min-width: 0; }
   .row.picked { background: var(--accent-muted); }
   .thumb { position: relative; flex: none; display: grid; place-items: center; width: 92px; aspect-ratio: 16 / 10; padding: 0; overflow: hidden;
     border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surround); cursor: pointer; }
@@ -276,16 +276,16 @@
   .thumb:not(:disabled):hover, .thumb:focus-visible { border-color: var(--accent); outline: 0; }
   .text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
   .text .meta { margin-left: 0; }
-  .kind-word { flex: none; font-size: 12px; font-weight: 600; color: var(--text-3); }
+  .kind-word { flex: none; font-size: var(--fs-caption); font-weight: 600; color: var(--text-3); }
   .nm .kind-word { margin-left: auto; }
   .acts { display: flex; align-items: center; gap: 2px; flex: none; }
-  .icon { display: inline-flex; align-items: center; justify-content: center; padding: 8px; border: 0; border-radius: var(--r-sm);
+  .icon { display: inline-flex; align-items: center; justify-content: center; padding: var(--s2); border: 0; border-radius: var(--r-sm);
     background: transparent; color: var(--accent); cursor: pointer; }
   .icon:hover { background: var(--high); }
 
   /* Compact: one line, the columns the old table had. */
   .compact { display: grid; grid-template-columns: 26px minmax(200px, 2.4fr) 64px minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(80px, 0.8fr) 140px;
-    align-items: center; gap: 14px; min-height: 52px; padding: 0 14px; border-bottom: 1px solid var(--border); font-size: 14px; }
+    align-items: center; gap: 14px; min-height: 52px; padding: 0 14px; border-bottom: 1px solid var(--border); font-size: var(--fs-body); }
   .compact.picked { background: var(--accent-muted); }
   .compact .meta { margin-left: 0; }
   .c-name { display: flex; align-items: center; gap: 10px; min-width: 0; }

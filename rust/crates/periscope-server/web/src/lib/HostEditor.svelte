@@ -244,26 +244,26 @@
 </Modal>
 
 <style>
-  .trusted { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md); }
-  .trusted .label { font-size: 13px; font-weight: 600; }
-  .trusted code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; color: var(--text-2); }
-  .row-end { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  .trusted { display: flex; flex-direction: column; gap: 6px; padding: var(--s3) 14px; border: 1px solid var(--border); border-radius: var(--r-md); }
+  .trusted .label { font-size: var(--fs-meta); font-weight: 600; }
+  .trusted code { font-family: var(--mono); font-size: var(--fs-caption); overflow-wrap: anywhere; color: var(--text-2); }
+  .row-end { display: flex; justify-content: flex-end; gap: var(--s2); flex-wrap: wrap; }
   .form { display: flex; flex-direction: column; gap: 14px; }
-  .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
-  .check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 400; }
-  .two { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-meta); font-weight: 600; }
+  .check { display: flex; gap: var(--s2); align-items: center; font-size: var(--fs-body); font-weight: 400; }
+  .two { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: var(--s3); }
   .two > .field, .two input { min-width: 0; }
-  .end { display: flex; justify-content: flex-end; gap: 8px; }
-  .field-hint { font-size: 12.5px; font-weight: 400; color: var(--text-3); }
-  .small { font-size: 13px; }
-  h3 { margin: 10px 0 0; font-size: 13px; font-weight: 700; color: var(--text-2); }
+  .end { display: flex; justify-content: flex-end; gap: var(--s2); }
+  .field-hint { font-size: var(--fs-meta); font-weight: 400; color: var(--text-3); }
+  .small { font-size: var(--fs-meta); }
+  h3 { margin: 10px 0 0; font-size: var(--fs-meta); font-weight: 700; color: var(--text-2); }
   h3:first-child { margin-top: 0; }
   /* The protocols as the app's tiles: a choice you see whole. */
-  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border: 1px solid var(--border);
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+  .tile { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); padding: var(--s3); border: 1px solid var(--border);
     border-radius: var(--r-md); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
   .tile :global(svg) { color: var(--text-2); }
-  .tile span { font-size: 12.5px; color: var(--text-2); }
+  .tile span { font-size: var(--fs-meta); color: var(--text-2); }
   .tile[aria-checked='true'] { border-color: var(--accent); background: var(--accent-muted); }
   .tile[aria-checked='true'] :global(svg) { color: var(--accent); }
   .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

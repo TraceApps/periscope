@@ -39,7 +39,7 @@
 {/if}
 
 <style>
-  .head { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
+  .head { display: flex; flex-direction: column; gap: var(--s2); margin-bottom: var(--s5); }
   .link { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; background: none; border: 0;
     color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; padding: 0; }
 </style>

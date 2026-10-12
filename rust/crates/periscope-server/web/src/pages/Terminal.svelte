@@ -111,37 +111,37 @@
 {/each}
 
 <style>
-  .head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
-  h1 { margin: 0; font-size: 22px; }
+  .head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: var(--s3); }
+  h1 { margin: 0; font-size: var(--fs-title); }
   .link { background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; padding: 0; }
-  .strip { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 14px; border-bottom: 1px solid var(--border); position: relative; }
-  .tabs { display: flex; align-items: stretch; gap: 4px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
+  .strip { display: flex; align-items: flex-end; gap: var(--s2); margin-bottom: 14px; border-bottom: 1px solid var(--border); position: relative; }
+  .tabs { display: flex; align-items: stretch; gap: var(--s1); overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
   .tab { display: inline-flex; align-items: center; flex: none; border-radius: var(--r-sm) 8px 0 0; border: 1px solid transparent; border-bottom: 0; }
   .tab.on { background: var(--surface); border-color: var(--border); }
-  .tab > button { background: none; border: 0; color: var(--text-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-  .tab > button:first-child { display: inline-flex; align-items: center; gap: 8px; padding: 9px 4px 9px 12px; max-width: 220px; }
+  .tab > button { background: none; border: 0; color: var(--text-2); font: inherit; font-size: var(--fs-body); font-weight: 600; cursor: pointer; }
+  .tab > button:first-child { display: inline-flex; align-items: center; gap: var(--s2); padding: 9px var(--s1) 9px var(--s3); max-width: 220px; }
   .tab.on > button:first-child { color: var(--text); }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .x { display: inline-flex; padding: 6px; margin-right: 4px; border-radius: var(--r-sm); }
+  .x { display: inline-flex; padding: 6px; margin-right: var(--s1); border-radius: var(--r-sm); }
   .x:hover { background: var(--high); color: var(--text); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex: none; }
   .dot.on { background: var(--online); }
   .dot.wait { background: var(--asleep, #d9a400); }
   .dot.off { background: var(--danger); }
-  .add { display: inline-flex; align-items: center; padding-bottom: 4px; }
+  .add { display: inline-flex; align-items: center; padding-bottom: var(--s1); }
   .plus { display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--raised); color: var(--text); cursor: pointer; }
   .menu { position: absolute; top: 100%; right: 0; z-index: 5; display: flex; flex-direction: column; min-width: 240px; max-height: 320px; overflow: auto; padding: 6px; border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--raised); box-shadow: var(--shadow-md); }
-  .menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
+  .menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--s2) 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; font-size: var(--fs-body); cursor: pointer; text-align: left; }
   .menu button:hover { background: var(--high); }
-  .small { font-size: 12.5px; }
+  .small { font-size: var(--fs-meta); }
   .pane.hidden { display: none; }
   .back { display: none; }
   @media (max-width: 760px) {
     .head { display: none; }
-    .strip { position: sticky; top: 0; z-index: 3; min-height: 48px; align-items: center; margin: 0 0 8px; padding: 0 8px; background: var(--canvas); }
+    .strip { position: sticky; top: 0; z-index: 3; min-height: 48px; align-items: center; margin: 0 0 var(--s2); padding: 0 var(--s2); background: var(--canvas); }
     .back { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: var(--r-sm);
       background: transparent; color: var(--text); cursor: pointer; }
     .add { padding-bottom: 0; }
-    .pane { padding: 0 8px; }
+    .pane { padding: 0 var(--s2); }
   }
 </style>

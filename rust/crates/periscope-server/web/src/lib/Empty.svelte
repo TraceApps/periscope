@@ -19,8 +19,8 @@
     border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); margin-top: var(--s2); }
   .empty.compact { padding: var(--s5) var(--s4); }
   .icon { display: inline-flex; color: var(--text-3); }
-  h2 { margin: var(--s1) 0 0; font-size: 17px; font-weight: 600; letter-spacing: -0.1px; }
-  .compact h2 { font-size: 15px; }
-  p { margin: 0; max-width: 46ch; color: var(--text-2); font-size: 14px; }
+  h2 { margin: var(--s1) 0 0; font-size: var(--fs-name); font-weight: 600; letter-spacing: -0.1px; }
+  .compact h2 { font-size: var(--fs-body); }
+  p { margin: 0; max-width: 46ch; color: var(--text-2); font-size: var(--fs-body); }
   .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s3); margin-top: var(--s2); }
 </style>

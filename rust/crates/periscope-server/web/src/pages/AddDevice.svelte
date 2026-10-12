@@ -163,28 +163,28 @@
   dialog { width: min(560px, calc(100vw / var(--zoom, 1) - 32px)); padding: 0; border: 1px solid var(--border-strong); border-radius: var(--r-md);
     background: var(--raised); color: var(--text); }
   dialog::backdrop { background: rgb(3 5 8 / 0.7); }
-  header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px 0; }
-  .close { display: inline-flex; padding: 8px; margin-right: -8px; border: 0; border-radius: var(--r-sm); background: transparent;
+  header { display: flex; align-items: center; justify-content: space-between; padding: 20px var(--s5) 0; }
+  .close { display: inline-flex; padding: var(--s2); margin-right: -8px; border: 0; border-radius: var(--r-sm); background: transparent;
     color: var(--text-2); cursor: pointer; }
   .close:hover { background: var(--high); color: var(--text); }
-  .body { display: flex; flex-direction: column; gap: 20px; padding: 20px 24px 0; }
-  footer { display: flex; justify-content: flex-end; gap: 10px; padding: 24px; }
-  form footer { padding: 4px 0 24px; }
+  .body { display: flex; flex-direction: column; gap: 20px; padding: 20px var(--s5) 0; }
+  footer { display: flex; justify-content: flex-end; gap: 10px; padding: var(--s5); }
+  form footer { padding: var(--s1) 0 var(--s5); }
   .choice input { position: absolute; opacity: 0; pointer-events: none; }
-  fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
-  legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
-  .choice { position: relative; display: flex; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--border-strong);
+  fieldset { display: flex; flex-direction: column; gap: var(--s2); margin: 0; padding: 0; border: 0; }
+  legend { margin-bottom: var(--s2); font-size: var(--fs-meta); font-weight: 600; }
+  .choice { position: relative; display: flex; padding: var(--s3) 14px; border-radius: var(--r-md); border: 1px solid var(--border-strong);
     background: var(--surface); cursor: pointer; }
-  .choice > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+  .choice > span { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-body); }
   .choice.on { border-color: var(--accent); background: var(--accent-muted); }
   .choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .hint { font-size: 13px; color: var(--text-3); }
-  .waiting { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--r-md);
-    background: var(--surface); color: var(--text-2); font-size: 14px; }
+  .hint { font-size: var(--fs-meta); color: var(--text-3); }
+  .waiting { display: flex; align-items: center; gap: 10px; padding: var(--s3) 14px; border-radius: var(--r-md);
+    background: var(--surface); color: var(--text-2); font-size: var(--fs-body); }
   .waiting.spent { color: var(--danger); }
   .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-fill); animation: pulse 1.4s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: 0.25; } }
   @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
-  .done { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 24px 0; text-align: center; }
-  .tick { display: inline-flex; padding: 12px; border-radius: 50%; background: var(--accent-muted); color: var(--accent); }
+  .done { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px var(--s5) 0; text-align: center; }
+  .tick { display: inline-flex; padding: var(--s3); border-radius: 50%; background: var(--accent-muted); color: var(--accent); }
 </style>

@@ -280,32 +280,32 @@
 {/if}
 
 <style>
-  .setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .setting { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); flex-wrap: wrap; }
   .what { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
   .label { font-weight: 600; }
-  .hint { font-size: 13px; color: var(--text-3); }
-  .switch { appearance: none; position: relative; width: 44px; height: 26px; flex: none; margin: 0; border-radius: var(--r-md); background: var(--border-strong); cursor: pointer; transition: background 150ms; }
-  .switch::before { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--text); transition: transform 150ms; }
+  .hint { font-size: var(--fs-meta); color: var(--text-3); }
+  .switch { appearance: none; position: relative; width: 44px; height: 26px; flex: none; margin: 0; border-radius: var(--r-md); background: var(--border-strong); cursor: pointer; transition: background var(--quick); }
+  .switch::before { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--text); transition: transform var(--quick); }
   .switch:checked { background: var(--accent-fill); }
   .switch:checked::before { transform: translateX(18px); background: var(--on-accent); }
-  .notice { margin: 0; padding: 12px 14px; border: 1px solid var(--accent); border-radius: var(--r-md); font-size: 13.5px; }
-  .card { display: flex; flex-direction: column; gap: 14px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
-  h2 { margin: 0; font-size: 17px; }
+  .notice { margin: 0; padding: var(--s3) 14px; border: 1px solid var(--accent); border-radius: var(--r-md); font-size: var(--fs-meta); }
+  .card { display: flex; flex-direction: column; gap: 14px; padding: var(--s5); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+  h2 { margin: 0; font-size: var(--fs-name); }
   p { margin: 0; }
   .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); }
-  .list li { display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 12px; border-bottom: 1px solid var(--border); }
+  .list li { display: flex; align-items: center; gap: var(--s3); padding: 10px var(--s2) 10px var(--s3); border-bottom: 1px solid var(--border); }
   .list li:last-child { border-bottom: 0; }
   .tile { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border-radius: var(--r-sm);
     background: var(--accent-muted); color: var(--accent); }
   .stack { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
   .stack b { overflow-wrap: anywhere; }
-  .small { font-size: 13px; overflow-wrap: anywhere; }
-  .hint { font-size: 13px; color: var(--text-3); }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .small { font-size: var(--fs-meta); overflow-wrap: anywhere; }
+  .hint { font-size: var(--fs-meta); color: var(--text-3); }
+  .row { display: flex; gap: var(--s2); flex-wrap: wrap; }
   .field { display: flex; flex-direction: column; gap: 6px; }
-  .field textarea { height: auto; min-height: 120px; font-family: var(--mono); font-size: 13px; }
-  .choices { display: flex; flex-direction: column; gap: 4px; }
-  .choice { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 0; border-radius: var(--r-md); background: none; color: var(--text);
+  .field textarea { height: auto; min-height: 120px; font-family: var(--mono); font-size: var(--fs-meta); }
+  .choices { display: flex; flex-direction: column; gap: var(--s1); }
+  .choice { display: flex; align-items: center; gap: var(--s3); padding: 10px var(--s3); border: 0; border-radius: var(--r-md); background: none; color: var(--text);
     font: inherit; text-align: left; cursor: pointer; }
   .choice:hover, .choice:focus-visible { background: var(--high); outline: 0; }
   .choice :global(svg) { color: var(--accent); flex: none; }

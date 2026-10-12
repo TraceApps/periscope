@@ -196,37 +196,37 @@
 {/if}
 
 <style>
-  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
-  .refetch { height: 2px; margin: -16px 0 16px; border-radius: 2px; overflow: hidden;
+  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s5); }
+  .refetch { height: 2px; margin: -16px 0 var(--s4); border-radius: 2px; overflow: hidden;
     background: color-mix(in srgb, var(--accent) 20%, transparent); }
   .refetch::after { content: ''; display: block; height: 100%; width: 40%; border-radius: 2px;
     background: var(--accent); animation: refetch 1.1s ease-in-out infinite; }
   @keyframes refetch { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
   :global([data-calm]) .refetch::after { animation: none; width: 100%; opacity: 0.6; }
   .only { margin: -12px 0 20px; }
-  .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 6px 0 12px; border-radius: 999px;
-    border: 1px solid var(--border-strong); background: var(--surface); font-size: 14px; }
+  .chip { display: inline-flex; align-items: center; gap: var(--s2); min-height: 36px; padding: 0 6px 0 var(--s3); border-radius: 999px;
+    border: 1px solid var(--border-strong); background: var(--surface); font-size: var(--fs-body); }
   .chip .x { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 50%;
     background: transparent; color: var(--text-2); cursor: pointer; }
   .chip .x:hover { background: var(--high); color: var(--text); }
-  .tools { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
+  .tools { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s5); flex-wrap: wrap; }
   .search { display: flex; align-items: center; gap: 10px; width: 340px; max-width: 100%; height: 44px; padding: 0 14px;
     border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
-  .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
-  .diff { display: block; font-size: 12.5px; color: var(--text-3); }
-  .day { margin-bottom: 24px; }
-  .day h2 { font-size: 13px; font-weight: 600; color: var(--text-3); margin-bottom: 8px; }
+  .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: var(--fs-body); }
+  .diff { display: block; font-size: var(--fs-meta); color: var(--text-3); }
+  .day { margin-bottom: var(--s5); }
+  .day h2 { font-size: var(--fs-meta); font-weight: 600; color: var(--text-3); margin-bottom: var(--s2); }
   ol { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
-  li { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 10px 18px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  li { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 10px 18px; border-bottom: 1px solid var(--border); font-size: var(--fs-body); }
   li:last-child { border-bottom: 0; }
-  .icon { display: inline-flex; padding: 8px; border-radius: var(--r-sm); background: var(--raised); color: var(--text-2); flex-shrink: 0; }
+  .icon { display: inline-flex; padding: var(--s2); border-radius: var(--r-sm); background: var(--raised); color: var(--text-2); flex-shrink: 0; }
   li.warn .icon { background: var(--danger-muted); color: var(--danger); }
   .text { flex-grow: 1; min-width: 0; }
-  .meta { display: flex; align-items: center; gap: 14px; flex-shrink: 0; font-size: 13px; color: var(--text-2);
+  .meta { display: flex; align-items: center; gap: 14px; flex-shrink: 0; font-size: var(--fs-meta); color: var(--text-2);
     font-variant-numeric: tabular-nums; }
-  .ip { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text-3); }
+  .ip { font-size: var(--fs-meta); font-variant-numeric: tabular-nums; color: var(--text-3); }
   .times { color: var(--text-3); margin-left: 6px; }
-  .more { display: flex; justify-content: center; margin: 8px 0 24px; }
+  .more { display: flex; justify-content: center; margin: var(--s2) 0 var(--s5); }
 
   @media (max-width: 700px) {
     li { flex-wrap: wrap; align-items: flex-start; }

@@ -113,17 +113,17 @@
 </section>
 
 <style>
-  .first { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 620px; margin: 0 auto; padding: 32px 0; text-align: center; }
-  h2 { margin: 6px 0 0; font-size: 24px; text-wrap: balance; }
-  .first > p { margin: 0 0 8px; max-width: 520px; }
-  .steps { display: flex; flex-direction: column; gap: 12px; width: 100%; text-align: left; }
-  .waiting { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border); color: var(--text-2); font-size: 14px; }
+  .first { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 620px; margin: 0 auto; padding: var(--s6) 0; text-align: center; }
+  h2 { margin: 6px 0 0; font-size: var(--fs-page); text-wrap: balance; }
+  .first > p { margin: 0 0 var(--s2); max-width: 520px; }
+  .steps { display: flex; flex-direction: column; gap: var(--s3); width: 100%; text-align: left; }
+  .waiting { display: flex; align-items: center; gap: 10px; padding: var(--s3) 14px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border); color: var(--text-2); font-size: var(--fs-body); }
   .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-fill); animation: pulse 1.4s ease-in-out infinite; flex: none; }
   @keyframes pulse { 50% { opacity: 0.25; } }
-  .other { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin-top: 12px; }
+  .other { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s1) var(--s3); margin-top: var(--s3); }
   .lit { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--online) 18%, transparent); color: var(--online);
     animation: ping 1.2s ease-out 1; }
   @keyframes ping { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--online) 50%, transparent); } to { box-shadow: 0 0 0 24px transparent; } }
-  .actions { display: flex; gap: 8px; margin-top: 8px; }
+  .actions { display: flex; gap: var(--s2); margin-top: var(--s2); }
   @media (prefers-reduced-motion: reduce) { .pulse, .lit { animation: none; } }
 </style>

@@ -111,19 +111,19 @@
 </main>
 
 <style>
-  main { min-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 56px 16px; }
-  .brand { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 700; flex-wrap: wrap; justify-content: center; }
-  .server { padding-left: 12px; border-left: 1px solid var(--border-strong); font-weight: 500; color: var(--text-2); }
-  .card { width: min(580px, 100%); display: flex; flex-direction: column; gap: 18px; padding: 32px;
+  main { min-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 56px var(--s4); }
+  .brand { display: flex; align-items: center; gap: var(--s3); font-size: var(--fs-title); font-weight: 700; flex-wrap: wrap; justify-content: center; }
+  .server { padding-left: var(--s3); border-left: 1px solid var(--border-strong); font-weight: 500; color: var(--text-2); }
+  .card { width: min(580px, 100%); display: flex; flex-direction: column; gap: 18px; padding: var(--s6);
     border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
-  .step { display: flex; gap: 12px; align-items: flex-start; }
+  .step { display: flex; gap: var(--s3); align-items: flex-start; }
   .n { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;
-    border-radius: 50%; background: var(--accent-muted); color: var(--accent); font-size: 13px; font-weight: 700; }
-  .note { display: flex; gap: 12px; padding: 14px; border-radius: var(--r-md); background: var(--raised); color: var(--text-2); }
+    border-radius: 50%; background: var(--accent-muted); color: var(--accent); font-size: var(--fs-meta); font-weight: 700; }
+  .note { display: flex; gap: var(--s3); padding: 14px; border-radius: var(--r-md); background: var(--raised); color: var(--text-2); }
   .note :global(svg) { flex-shrink: 0; color: var(--accent); }
-  .hint { font-size: 13px; color: var(--text-3); }
-  .code { display: flex; gap: 12px; flex-wrap: wrap; }
-  .code input { flex: 1 1 180px; min-width: 0; height: 56px; padding: 0 16px; border-radius: var(--r-md); border: 1px solid var(--border);
+  .hint { font-size: var(--fs-meta); color: var(--text-3); }
+  .code { display: flex; gap: var(--s3); flex-wrap: wrap; }
+  .code input { flex: 1 1 180px; min-width: 0; height: 56px; padding: 0 var(--s4); border-radius: var(--r-md); border: 1px solid var(--border);
     background: var(--field); color: var(--text); font-family: var(--mono); font-size: clamp(20px, 6vw, 28px); letter-spacing: 3px; text-align: center; }
   .code input:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
   .code .button { height: 56px; }

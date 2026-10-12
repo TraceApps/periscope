@@ -41,8 +41,8 @@
 </Modal>
 
 <style>
-  .label { display: block; margin-top: 12px; font-size: 13px; color: var(--text-2); }
-  .fp { display: block; margin-top: 4px; padding: 8px 12px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface);
-    font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+  .label { display: block; margin-top: var(--s3); font-size: var(--fs-meta); color: var(--text-2); }
+  .fp { display: block; margin-top: var(--s1); padding: var(--s2) var(--s3); border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface);
+    font-family: var(--mono); font-size: var(--fs-meta); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
   .danger-text { color: var(--danger); }
 </style>

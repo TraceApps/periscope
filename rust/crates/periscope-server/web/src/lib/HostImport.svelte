@@ -124,14 +124,14 @@
 <style>
   .hidden-file { display: none; }
   .found { margin: 0; padding: 0; list-style: none; max-height: min(50vh, 420px); overflow: auto; border: 1px solid var(--border); border-radius: var(--r-md); }
-  .found li { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .found li { padding: 10px var(--s3); border-bottom: 1px solid var(--border); }
   .found li:last-child { border-bottom: 0; }
   .found li.off { opacity: 0.7; }
-  .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; cursor: pointer; }
+  .check { display: flex; gap: 10px; align-items: flex-start; font-size: var(--fs-body); cursor: pointer; }
   .check input { margin-top: 3px; accent-color: var(--accent); }
   .all { align-items: center; }
   .all input { margin-top: 0; }
   .stack { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
-  .small { font-size: 13px; }
+  .small { font-size: var(--fs-meta); }
   .error.small { margin: 0; }
 </style>

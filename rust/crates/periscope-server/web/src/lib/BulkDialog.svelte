@@ -197,33 +197,33 @@
 </Modal>
 
 <style>
-  .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 600; }
-  .hint { font-size: 13px; font-weight: 400; color: var(--text-3); }
+  .field { display: flex; flex-direction: column; gap: var(--s2); font-size: var(--fs-meta); font-weight: 600; }
+  .hint { font-size: var(--fs-meta); font-weight: 400; color: var(--text-3); }
   .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
   .check .hint { display: block; }
   .groups { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; max-height: min(50vh, 420px); overflow: auto; }
-  .choice { display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--r-sm);
+  .choice { display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 var(--s3); border: 0; border-radius: var(--r-sm);
     background: none; color: var(--text); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
   .choice > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .choice :global(svg) { flex: none; color: var(--text-2); }
   .choice.on, .choice.on :global(svg) { color: var(--accent); }
   .choice:hover { background: var(--high); }
   .choice:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .groups hr { width: calc(100% - 24px); margin: 6px 12px; border: 0; border-top: 1px solid var(--border); }
-  .new { padding: 4px 12px 0; }
-  .names { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
-  .names li { padding: 3px 10px; border-radius: var(--r-sm); background: var(--raised); font-size: 13px; }
+  .groups hr { width: calc(100% - 24px); margin: 6px var(--s3); border: 0; border-top: 1px solid var(--border); }
+  .new { padding: var(--s1) var(--s3) 0; }
+  .names { margin: var(--s1) 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+  .names li { padding: 3px 10px; border-radius: var(--r-sm); background: var(--raised); font-size: var(--fs-meta); }
   .names .more { background: transparent; color: var(--text-3); }
-  .summary { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
+  .summary { display: flex; align-items: center; gap: var(--s2); margin: 0; font-weight: 600; }
   .summary.bad { color: var(--danger); }
   .results { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; max-height: 320px; overflow: auto;
     border: 1px solid var(--border); border-radius: var(--r-md); }
   .results li { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1.6fr); gap: 10px; align-items: baseline;
-    padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 14px; }
+    padding: 9px var(--s3); border-bottom: 1px solid var(--border); font-size: var(--fs-body); }
   .results li:last-child { border-bottom: 0; }
   .mark { color: var(--online); align-self: center; }
   .fail .mark { color: var(--danger); }
   .who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
-  .say { color: var(--text-2); font-size: 13px; }
+  .say { color: var(--text-2); font-size: var(--fs-meta); }
   .fail .say { color: var(--danger); }
 </style>

@@ -110,18 +110,18 @@
 {/if}
 
 <style>
-  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
-  .group { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--text-3); }
+  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s5); }
+  .group { margin: 0 0 var(--s2); font-size: var(--fs-meta); font-weight: 600; color: var(--text-3); }
   .list { list-style: none; margin: 0 0 28px; padding: 0; max-width: 760px; border-top: 1px solid var(--border); }
-  .row { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 8px; border: 0;
+  .row { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px var(--s2); border: 0;
     border-bottom: 1px solid var(--border); background: transparent; color: var(--text); text-align: left; cursor: pointer; }
   .row:hover:not(:disabled) { background: var(--raised); }
   .row:disabled { cursor: default; }
   .row:disabled .name { color: var(--text-2); }
   .row > :global(svg) { color: var(--text-3); }
   .text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-grow: 1; }
-  .name { font-weight: 600; font-size: 16px; }
-  .sub { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums;
+  .name { font-weight: 600; font-size: var(--fs-name); }
+  .sub { display: flex; align-items: center; gap: 7px; font-size: var(--fs-meta); color: var(--text-2); font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere; }
   .tile { width: 36px; height: 36px; border-radius: 50%; background: var(--raised); display: grid; place-items: center;
     color: var(--text-2); flex: none; }

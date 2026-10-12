@@ -85,20 +85,20 @@
 </Modal>
 
 <style>
-  .hint { font-size: 13px; color: var(--text-3); }
+  .hint { font-size: var(--fs-meta); color: var(--text-3); }
   .page { color: var(--text); overflow-wrap: anywhere; }
   .code { display: flex; justify-content: center; align-items: center; gap: 0; padding: 18px; border-radius: var(--r-md);
     background: var(--surface); border: 1px solid var(--border); font-family: var(--mono); font-size: clamp(26px, 7vw, 38px); font-weight: 700;
     letter-spacing: 4px; color: var(--accent); }
   .code span { width: 14px; }
-  details { display: flex; flex-direction: column; gap: 12px; }
-  details[open] { padding-bottom: 4px; }
-  summary { cursor: pointer; color: var(--text-2); font-weight: 500; font-size: 14px; margin-bottom: 10px; }
-  .waiting { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--r-md);
-    background: var(--surface); color: var(--text-2); font-size: 14px; }
+  details { display: flex; flex-direction: column; gap: var(--s3); }
+  details[open] { padding-bottom: var(--s1); }
+  summary { cursor: pointer; color: var(--text-2); font-weight: 500; font-size: var(--fs-body); margin-bottom: 10px; }
+  .waiting { display: flex; align-items: center; gap: 10px; padding: var(--s3) 14px; border-radius: var(--r-md);
+    background: var(--surface); color: var(--text-2); font-size: var(--fs-body); }
   .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-fill); animation: pulse 1.4s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: 0.25; } }
   @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
-  .done { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 8px 0; text-align: center; }
-  .tick { display: inline-flex; padding: 12px; border-radius: 50%; background: var(--accent-muted); color: var(--accent); }
+  .done { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: var(--s2) 0; text-align: center; }
+  .tick { display: inline-flex; padding: var(--s3); border-radius: 50%; background: var(--accent-muted); color: var(--accent); }
 </style>

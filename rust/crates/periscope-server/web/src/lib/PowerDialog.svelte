@@ -267,21 +267,21 @@
 </Modal>
 
 <style>
-  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row { display: flex; gap: var(--s2); flex-wrap: wrap; }
   .row.end { justify-content: flex-end; }
-  .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+  .field { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-meta); font-weight: 600; }
   p { margin: 0; }
-  .via { margin-top: -8px; font-size: 13px; }
-  .notice { display: flex; flex-direction: column; gap: 16px; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--high); }
-  .notice .line { display: flex; gap: 12px; align-items: flex-start; color: var(--text); }
+  .via { margin-top: -8px; font-size: var(--fs-meta); }
+  .notice { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s4); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--high); }
+  .notice .line { display: flex; gap: var(--s3); align-items: flex-start; color: var(--text); }
   .notice .line :global(svg) { flex: none; color: var(--text-2); }
-  .tiles { display: flex; flex-direction: column; gap: 12px; }
+  .tiles { display: flex; flex-direction: column; gap: var(--s3); }
   /* Side by side where there is room, as the app's. */
   @media (min-width: 600px) {
     .tiles.across { flex-direction: row; }
     .tiles.across .tile { flex: 1 1 0; flex-direction: column; }
   }
-  .tile { display: flex; gap: 12px; align-items: flex-start; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-md);
+  .tile { display: flex; gap: var(--s3); align-items: flex-start; padding: var(--s4); border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--high); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
   .tile:hover { border-color: var(--border-hover); }
   .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -290,8 +290,8 @@
   .dot.accent { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
   .dot.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
   .words { display: flex; flex-direction: column; gap: 2px; }
-  .words b { font-size: 15px; font-weight: 600; }
-  .words .muted { font-size: 13px; }
-  .closes { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-  .sudo { display: flex; flex-direction: column; gap: 16px; }
+  .words b { font-size: var(--fs-body); font-weight: 600; }
+  .words .muted { font-size: var(--fs-meta); }
+  .closes { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-meta); }
+  .sudo { display: flex; flex-direction: column; gap: var(--s4); }
 </style>

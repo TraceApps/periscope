@@ -16,12 +16,12 @@
 /* Compact: tighter spacing, more on screen (the phone layout keeps room
    for its tab bar). */
 :root[data-compact] .row:not(.header) { min-height: 56px; }
-:root[data-compact] .card { padding: 16px 18px; gap: 12px; }
-:root[data-compact] .head { margin-bottom: 16px; }
+:root[data-compact] .card { padding: var(--s4) 18px; gap: var(--s3); }
+:root[data-compact] .head { margin-bottom: var(--s4); }
 :root[data-compact] .button { height: 38px; }
 :root[data-compact] nav .items a { height: 36px; }
 @media (min-width: 761px) {
-  :root[data-compact] main { padding: 24px 28px; }
+  :root[data-compact] main { padding: var(--s5) 28px; }
 }
 
 /* Less motion: nothing slides, fades or pulses. */
@@ -44,26 +44,26 @@ body {
 a { color: var(--accent); }
 a:hover { color: var(--accent-hover); }
 
-h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.4px; line-height: 1.2; }
-h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
+h1 { margin: 0; font-size: var(--fs-page); font-weight: 700; letter-spacing: -0.4px; line-height: 1.2; }
+h2 { margin: 0; font-size: var(--fs-title); font-weight: 700; letter-spacing: -0.2px; }
 /* A card's heading, the same whichever page or component it's on. */
-.card h2 { font-size: 17px; }
+.card h2 { font-size: var(--fs-name); }
 /* A settings card: the one panel style the pages share (a page's own .card
    may mean something else, so this is its own class). */
-.panel { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
+.panel { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s5); border: 1px solid var(--border); border-radius: var(--r-md);
   background: var(--surface); }
 /* The smaller button beside a row's text; full height where it's tapped. */
-.button.small { height: 36px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
+.button.small { height: 36px; padding: 0 14px; font-size: var(--fs-body); white-space: nowrap; }
 @media (pointer: coarse) { .button.small { height: var(--min-tap); } }
 p { margin: 0; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
 
 .button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
   height: 44px; padding: 0 18px; border-radius: var(--r-md);
   border: 1px solid var(--border-strong); background: var(--raised);
-  color: var(--text); font-weight: 600; font-size: 15px; text-decoration: none; cursor: pointer;
+  color: var(--text); font-weight: 600; font-size: var(--fs-body); text-decoration: none; cursor: pointer;
 }
 .button:hover { border-color: var(--border-hover); color: var(--text); }
 .button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
@@ -78,7 +78,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .button.danger-text:hover { color: var(--danger); border-color: var(--danger); }
 /* A quiet choice beside the main one (Cancel in a dialog): the app's
    TextButton, accent words with no border. */
-.button.text { background: transparent; border-color: transparent; color: var(--accent); padding: 0 12px; }
+.button.text { background: transparent; border-color: transparent; color: var(--accent); padding: 0 var(--s3); }
 .button.text:hover { background: var(--high); border-color: transparent; color: var(--accent); }
 .button:disabled { opacity: 0.5; cursor: default; }
 .button:disabled:hover { filter: none; }
@@ -89,16 +89,16 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.field { display: flex; flex-direction: column; gap: 8px; }
-.field label { font-size: 13px; font-weight: 600; }
+.field { display: flex; flex-direction: column; gap: var(--s2); }
+.field label { font-size: var(--fs-meta); font-weight: 600; }
 /* Text fields as the app's: filled, a hairline border, and 1.5px of accent
    on the one being typed in. */
 .field :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea) {
   height: 44px; padding: 0 14px; border-radius: var(--r-md);
   border: 1px solid var(--border); background: var(--field); color: var(--text);
-  font-size: 15px; font-weight: 400;
+  font-size: var(--fs-body); font-weight: 400;
 }
-.field textarea { height: auto; padding: 10px 14px; resize: vertical; font: inherit; font-size: 15px; font-weight: 400; }
+.field textarea { height: auto; padding: 10px 14px; resize: vertical; font: inherit; font-size: var(--fs-body); font-weight: 400; }
 .field :is(input, select, textarea):hover:not(:focus, :disabled) { border-color: var(--border-strong); }
 .field :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea):focus {
   outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent);
@@ -107,9 +107,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* A search box (an icon and a field in one frame) lights up the same way. */
 :root .search:focus-within { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
 :root .search { background: var(--field); border-color: var(--border); }
-.field .hint { font-size: 13px; color: var(--text-3); }
+.field .hint { font-size: var(--fs-meta); color: var(--text-3); }
 
-.error { color: var(--danger); font-size: 14px; overflow-wrap: anywhere; }
+.error { color: var(--danger); font-size: var(--fs-body); overflow-wrap: anywhere; }
 .muted { color: var(--text-2); }
 
 .visually-hidden {
@@ -118,9 +118,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* A switch, for the settings that are on or off. */
 input.toggle { appearance: none; position: relative; width: 44px; height: 26px; flex: none; margin: 0; border-radius: var(--r-md);
-  background: var(--border-strong); cursor: pointer; transition: background 0.15s; }
+  background: var(--border-strong); cursor: pointer; transition: background var(--quick); }
 input.toggle::before { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
-  background: #fff; transition: transform 0.15s; }
+  background: #fff; transition: transform var(--quick); }
 input.toggle:checked { background: var(--accent-fill); }
 input.toggle:checked::before { transform: translateX(18px); background: var(--on-accent); }
 input.toggle:disabled { opacity: 0.4; cursor: default; }
@@ -128,7 +128,7 @@ input.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 
 /* Tags on a computer or host: small and square-ish, as the app's. Filter
    chips (pick one to narrow a list) are a little larger. */
-.tag-pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: var(--r-sm); font-size: 12px; font-weight: 500;
+.tag-pill { display: inline-flex; align-items: center; gap: var(--s1); padding: 1px 7px; border-radius: var(--r-sm); font-size: var(--fs-caption); font-weight: 500;
   line-height: 1.5; background: var(--high); color: var(--text-2); white-space: nowrap; }
 .tag-pill.accent { background: var(--accent-muted); color: var(--accent); }
 /* Needs you (an update, a warning): brass, the accent's "your move". */
@@ -165,7 +165,7 @@ input.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 
 /* Disclosures: a caret that turns, as the app's sections have it, not the
    browser's triangle. */
-summary { list-style: none; display: flex; align-items: center; gap: 8px; }
+summary { list-style: none; display: flex; align-items: center; gap: var(--s2); }
 summary::-webkit-details-marker { display: none; }
 summary::before { content: ''; width: 7px; height: 7px; border-right: 2px solid var(--text-2); border-bottom: 2px solid var(--text-2);
   transform: rotate(-45deg); transition: transform var(--quick) var(--ease); flex: none; }
@@ -176,9 +176,9 @@ details[open] > summary::before { transform: rotate(45deg); }
    session it opens, here and across into the computer viewer opened in
    place; everything else only cross-fades, quickly. */
 @view-transition { navigation: auto; }
-::view-transition-group(lens) { animation-duration: 0.42s; animation-timing-function: var(--ease); }
-::view-transition-old(lens), ::view-transition-new(lens) { animation-duration: 0.42s; height: 100%; object-fit: cover; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.2s; }
+::view-transition-group(lens) { animation-duration: var(--reveal); animation-timing-function: var(--ease); }
+::view-transition-old(lens), ::view-transition-new(lens) { animation-duration: var(--reveal); height: 100%; object-fit: cover; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--quick); }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

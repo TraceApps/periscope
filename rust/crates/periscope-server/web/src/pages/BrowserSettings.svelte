@@ -80,23 +80,23 @@
 {#if licenses}<LicensesDialog onClose={() => (licenses = false)} />{/if}
 
 <style>
-  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
+  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s5); }
   .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
-  .card h2 { font-size: 17px; }
-  .who, .lead { display: flex; align-items: flex-start; gap: 16px; }
+  .card h2 { font-size: var(--fs-name); }
+  .who, .lead { display: flex; align-items: flex-start; gap: var(--s4); }
   .who { align-items: center; }
   .what { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
-  .name { font-size: 20px; font-weight: 700; }
-  .version { font-family: var(--mono); font-size: 13px; color: var(--text-2); }
-  .hint { font-size: 13px; color: var(--text-3); }
+  .name { font-size: var(--fs-title); font-weight: 700; }
+  .version { font-family: var(--mono); font-size: var(--fs-meta); color: var(--text-2); }
+  .hint { font-size: var(--fs-meta); color: var(--text-3); }
   .heart { display: inline-flex; flex: none; color: var(--accent); }
-  .lead p { font-size: 15px; }
-  .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .lead p { font-size: var(--fs-body); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: var(--s3); }
   .buttons a { text-decoration: none; }
-  h3 { margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+  h3 { margin-bottom: var(--s2); font-size: var(--fs-meta); font-weight: 600; color: var(--text-2); }
   ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); }
   li + li { border-top: 1px solid var(--border); }
-  ul a { display: flex; align-items: center; gap: 14px; padding: 12px 14px; color: var(--text); text-decoration: none; }
+  ul a { display: flex; align-items: center; gap: 14px; padding: var(--s3) 14px; color: var(--text); text-decoration: none; }
   ul a:hover { background: var(--high); }
   ul a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-sm); }
   .out { display: inline-flex; color: var(--text-3); }

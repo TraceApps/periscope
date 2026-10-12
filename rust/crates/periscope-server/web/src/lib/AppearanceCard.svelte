@@ -118,27 +118,27 @@
 {/if}
 
 <style>
-  .setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .setting { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); flex-wrap: wrap; }
   .setting.column { flex-direction: column; align-items: flex-start; gap: 10px; }
   .what { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
   .label { font-weight: 600; }
-  .hint { font-size: 13px; color: var(--text-3); }
-  .swatches { display: flex; flex-wrap: wrap; gap: 12px; }
+  .hint { font-size: var(--fs-meta); color: var(--text-3); }
+  .swatches { display: flex; flex-wrap: wrap; gap: var(--s3); }
   /* Full height where it's tapped, as the app's swatches. */
   @media (pointer: coarse) { .swatch { width: var(--min-tap); height: var(--min-tap); padding: 6px; } }
   .swatch { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 3px;
     border-radius: 50%; border: 2px solid transparent; background: var(--swatch) content-box; color: var(--mark);
-    cursor: pointer; transition: border-color 0.15s; }
+    cursor: pointer; transition: border-color var(--quick); }
   .swatch.on { border-color: var(--text); }
   .swatch :global(svg) { stroke-width: 2.4; }
   .rainbow { color: #fff; background: conic-gradient(from 90deg, #ff5e5e, #ffd447, #5ee07a, #45d6c6, #5a8cff, #d55eff, #ff5e5e) content-box; }
-  .slider { display: flex; align-items: center; gap: 12px; }
+  .slider { display: flex; align-items: center; gap: var(--s3); }
   .slider input { width: 180px; accent-color: var(--accent); }
   .value { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); }
   .switch { appearance: none; position: relative; width: 44px; height: 26px; flex: none; margin: 0; border-radius: var(--r-md);
-    background: var(--border-strong); cursor: pointer; transition: background 0.15s; }
+    background: var(--border-strong); cursor: pointer; transition: background var(--quick); }
   .switch::before { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
-    background: #fff; transition: transform 0.15s; }
+    background: #fff; transition: transform var(--quick); }
   .switch:checked { background: var(--accent-fill); }
   .switch:checked::before { transform: translateX(18px); background: var(--on-accent); }
   .switch:disabled { opacity: 0.4; cursor: default; }

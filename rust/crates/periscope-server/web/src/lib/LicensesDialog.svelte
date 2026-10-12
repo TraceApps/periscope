@@ -73,17 +73,17 @@
 </Modal>
 
 <style>
-  .search { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--r-md);
+  .search { display: flex; align-items: center; gap: var(--s2); height: 40px; padding: 0 var(--s3); border: 1px solid var(--border-strong); border-radius: var(--r-md);
     background: var(--surface); color: var(--text-3); }
   .search:focus-within { border-color: var(--accent); }
-  .search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; }
-  ul { display: flex; flex-direction: column; margin: 0 0 24px; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); }
+  .search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-body); }
+  ul { display: flex; flex-direction: column; margin: 0 0 var(--s5); padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); }
   li + li { border-top: 1px solid var(--border); }
-  summary { display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; font-size: 14px; }
+  summary { display: flex; align-items: center; gap: var(--s3); padding: 10px 14px; cursor: pointer; font-size: var(--fs-body); }
   summary:hover { background: var(--high); }
   summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-sm); }
   .names { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
-  .license { flex: none; max-width: 40%; color: var(--text-3); font-size: 13px; text-align: right; overflow-wrap: anywhere; }
-  pre { margin: 0; padding: 12px 14px 16px; max-height: 320px; overflow: auto; border-top: 1px solid var(--border); background: var(--surface);
-    font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
+  .license { flex: none; max-width: 40%; color: var(--text-3); font-size: var(--fs-meta); text-align: right; overflow-wrap: anywhere; }
+  pre { margin: 0; padding: var(--s3) 14px var(--s4); max-height: 320px; overflow: auto; border-top: 1px solid var(--border); background: var(--surface);
+    font-family: var(--mono); font-size: var(--fs-caption); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
 </style>

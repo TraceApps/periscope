@@ -123,8 +123,8 @@
 </Modal>
 
 <style>
-  .verdict { display: flex; gap: 12px; align-items: flex-start; color: var(--accent); }
+  .verdict { display: flex; gap: var(--s3); align-items: flex-start; color: var(--accent); }
   .verdict.on { color: var(--online); }
-  .verdict > div { display: flex; flex-direction: column; gap: 4px; color: var(--text); font-size: 14px; min-width: 0; }
+  .verdict > div { display: flex; flex-direction: column; gap: var(--s1); color: var(--text); font-size: var(--fs-body); min-width: 0; }
   .error { color: var(--danger); }
 </style>

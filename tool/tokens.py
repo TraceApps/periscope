@@ -221,6 +221,8 @@ def css_block(t, scope_dark=':root', scope_light=":root[data-theme='light']", sc
         f"  --mono: '{t['type']['mono']}', ui-monospace, monospace;",
         *[f'  --t-{r}: {w} {s}px/{l}px var(--{"mono" if r == "code" else "font"});' for r, (s, l, w, _) in roles.items()],
         *[f'  --t-{r}-track: {tr}px;' for r, (_, _, _, tr) in roles.items()],
+        # The size alone, for text that keeps its own weight and line.
+        *[f'  --fs-{r}: {s}px;' for r, (s, _, _, _) in roles.items()],
     ]
     sh = t['shadow']
     out = [f'{scope_dark} {{', css_vars(c['dark']), css_shadows(sh['dark']), *common, '  color-scheme: dark;', '}', '']

@@ -155,16 +155,16 @@
 </section>
 
 <style>
-  form { display: flex; flex-direction: column; gap: 16px; }
-  .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 600; min-width: 0; }
+  form { display: flex; flex-direction: column; gap: var(--s4); }
+  .field { display: flex; flex-direction: column; gap: var(--s2); font-size: var(--fs-meta); font-weight: 600; min-width: 0; }
   .field.narrow { max-width: 260px; }
-  .held { display: flex; gap: 8px; }
+  .held { display: flex; gap: var(--s2); }
   .held input { flex: 1; min-width: 0; }
   /* The switch on the right, as everywhere (the app's too). */
-  .row { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 14px; align-items: flex-start; cursor: pointer; font-size: 14px; }
+  .row { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 14px; align-items: flex-start; cursor: pointer; font-size: var(--fs-body); }
   .row .toggle { margin-top: 2px; flex: none; }
-  .hint { display: block; font-size: 13px; font-weight: 400; color: var(--text-3); }
-  .lock { margin: 0; padding: 10px 14px; border-radius: var(--r-md); background: var(--raised); color: var(--text-2); font-size: 14px; }
+  .hint { display: block; font-size: var(--fs-meta); font-weight: 400; color: var(--text-3); }
+  .lock { margin: 0; padding: 10px 14px; border-radius: var(--r-md); background: var(--raised); color: var(--text-2); font-size: var(--fs-body); }
   .end { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .button.small { height: 44px; padding: 0 16px; font-size: 14px; }
+  .button.small { height: 44px; padding: 0 var(--s4); font-size: var(--fs-body); }
 </style>

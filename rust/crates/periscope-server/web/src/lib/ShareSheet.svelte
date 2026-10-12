@@ -126,21 +126,21 @@
 </Modal>
 
 <style>
-  .people { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow-y: auto; }
+  .people { display: flex; flex-direction: column; gap: var(--s1); max-height: 320px; overflow-y: auto; }
   .person.on { background: var(--surface); border-radius: var(--r-md); }
   /* What they may do, in words: not the online green, which is a status. */
-  .level { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
-  .kinds { display: flex; gap: 6px; padding: 0 12px 10px 56px; flex-wrap: wrap; }
+  .level { margin-left: auto; font-size: var(--fs-meta); font-weight: 600; color: var(--text-2); }
+  .kinds { display: flex; gap: 6px; padding: 0 var(--s3) 10px 56px; flex-wrap: wrap; }
   .kind { min-height: 32px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: transparent; color: var(--text-3);
-    font: inherit; font-size: 13px; cursor: pointer; text-decoration: line-through; }
+    font: inherit; font-size: var(--fs-meta); cursor: pointer; text-decoration: line-through; }
   .kind.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); font-weight: 600; text-decoration: none; }
-  .person-pick { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r-md); cursor: pointer; font-size: 14px; }
+  .person-pick { display: flex; align-items: center; gap: var(--s3); padding: 10px var(--s3); border-radius: var(--r-md); cursor: pointer; font-size: var(--fs-body); }
   .person-pick:hover { background: var(--surface); }
   .person-pick input { width: 18px; height: 18px; accent-color: var(--accent-fill); }
-  .everyone { border-bottom: 1px solid var(--border); border-radius: 0; margin-bottom: 4px; }
+  .everyone { border-bottom: 1px solid var(--border); border-radius: 0; margin-bottom: var(--s1); }
   .stack { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .sub { font-size: 13px; color: var(--text-2); }
-  .search { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; margin-bottom: 6px; border-radius: var(--r-md);
+  .sub { font-size: var(--fs-meta); color: var(--text-2); }
+  .search { display: flex; align-items: center; gap: var(--s2); height: 38px; padding: 0 var(--s3); margin-bottom: 6px; border-radius: var(--r-md);
     border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-3); }
-  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; }
+  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-body); }
 </style>

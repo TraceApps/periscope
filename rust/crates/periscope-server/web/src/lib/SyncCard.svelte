@@ -65,11 +65,11 @@
 {/if}
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 14px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
-  h2 { margin: 0; font-size: 17px; }
-  dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; font-size: 14px; }
+  .card { display: flex; flex-direction: column; gap: 14px; padding: var(--s5); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+  h2 { margin: 0; font-size: var(--fs-name); }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--s2) var(--s4); margin: 0; font-size: var(--fs-body); }
   dt { color: var(--text-3); }
   dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; }
-  .warn { margin: 0; color: var(--danger); font-size: 14px; }
+  .row { display: flex; gap: var(--s2); flex-wrap: wrap; }
+  .warn { margin: 0; color: var(--danger); font-size: var(--fs-body); }
 </style>

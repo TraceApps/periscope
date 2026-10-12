@@ -39,12 +39,12 @@
 </ul>
 
 <style>
-  .head { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
-  h2 { font-size: 13px; font-weight: 600; color: var(--text-3); margin: 20px 4px 8px; }
-  .list { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md);
+  .head { display: flex; align-items: center; gap: 14px; margin-bottom: var(--s5); }
+  h2 { font-size: var(--fs-meta); font-weight: 600; color: var(--text-3); margin: 20px var(--s1) var(--s2); }
+  .list { list-style: none; margin: 0 0 var(--s3); padding: 0; border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--surface); overflow: hidden; max-width: 560px; }
   .list li + li { border-top: 1px solid var(--border); }
-  .list a, .list button { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 16px; border: 0;
+  .list a, .list button { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 var(--s4); border: 0;
     background: none; color: var(--text); font: inherit; font-weight: 500; text-decoration: none; text-align: left; cursor: pointer; }
   .list a:hover, .list button:hover { background: var(--raised); color: var(--text); }
   .list span { flex-grow: 1; }

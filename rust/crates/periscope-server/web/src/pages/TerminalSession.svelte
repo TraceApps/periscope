@@ -637,18 +637,18 @@
 <style>
   /* The host on its way, or why it isn't: centered in the page's width. */
   .host-load { max-width: 520px; padding-block: 40px; }
-  .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; }
-  .where { margin: 0 0 12px; font-size: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-meta); font-weight: 600; }
+  .row { display: flex; gap: var(--s2); flex-wrap: wrap; }
+  .where { margin: 0 0 var(--s3); font-size: var(--fs-body); }
   .files { min-width: 0; }
-  .power { display: flex; gap: 8px; flex-wrap: wrap; }
+  .power { display: flex; gap: var(--s2); flex-wrap: wrap; }
   .tool.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); }
-  .wrap { position: relative; display: flex; flex-direction: column; gap: 8px; border-radius: var(--r-md); }
-  .wrap:fullscreen { padding: 8px; background: var(--term-bg); height: 100%; }
+  .wrap { position: relative; display: flex; flex-direction: column; gap: var(--s2); border-radius: var(--r-md); }
+  .wrap:fullscreen { padding: var(--s2); background: var(--term-bg); height: 100%; }
   .wrap.hidden { display: none; }
   .tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .tool { height: 34px; min-width: 34px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r-sm); border: 1px solid var(--border-strong);
-    background: var(--raised); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+    background: var(--raised); color: var(--text); font: inherit; font-size: var(--fs-meta); font-weight: 600; cursor: pointer; }
   .tool:hover { border-color: var(--border-hover); }
   /* The app's title bar buttons, at the end of the row as there. */
   .end { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
@@ -657,13 +657,13 @@
   @media (max-width: 599px) { .wide { display: none; } .more { display: inline-flex; } }
   .menu { position: absolute; top: 40px; right: 0; z-index: 5; min-width: 220px; padding: 6px 0; border-radius: var(--r-md); border: 1px solid var(--border-strong);
     background: var(--raised); box-shadow: var(--shadow-md); }
-  .item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 16px; border: 0; background: transparent; color: var(--text);
-    font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  .item { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 44px; padding: 0 var(--s4); border: 0; background: transparent; color: var(--text);
+    font: inherit; font-size: var(--fs-body); text-align: left; cursor: pointer; }
   .item:hover { background: var(--accent-muted); }
   .menu hr { margin: 6px 0; border: 0; border-top: 1px solid var(--border-strong); }
-  .note { font-size: 13px; color: var(--text-2); margin-left: 6px; }
+  .note { font-size: var(--fs-meta); color: var(--text-2); margin-left: 6px; }
   .find { display: flex; gap: 6px; }
-  .find input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
+  .find input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-body); }
   .screen { height: min(70vh, 640px); padding: 10px; border-radius: var(--r-md); background: var(--term-bg); overflow: hidden; }
   .wrap:fullscreen .screen { flex: 1; height: auto; min-height: 0; }
   /* On a phone, all the room above the keyboard: the page is the terminal's
@@ -672,13 +672,13 @@
   .text-tools { display: contents; }
   .aa { position: relative; display: none; }
   .pop { position: absolute; top: 40px; left: 0; z-index: 5; display: flex; gap: 6px; flex-wrap: wrap; width: max-content; max-width: calc(100vw - 32px);
-    padding: 8px; border-radius: var(--r-md); border: 1px solid var(--border-strong); background: var(--raised); box-shadow: var(--shadow-md); }
+    padding: var(--s2); border-radius: var(--r-md); border: 1px solid var(--border-strong); background: var(--raised); box-shadow: var(--shadow-md); }
   @media (max-width: 599px) { .text-tools { display: none; } .aa { display: inline-flex; } }
-  .keys .sep { flex: none; width: 1px; margin: 4px 2px; background: var(--border-strong); }
-  .keys { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
-  .key { flex: none; min-width: 44px; height: 40px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--raised); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+  .keys .sep { flex: none; width: 1px; margin: var(--s1) 2px; background: var(--border-strong); }
+  .keys { display: flex; gap: 6px; overflow-x: auto; padding-bottom: var(--s1); scrollbar-width: none; }
+  .key { flex: none; min-width: 44px; height: 40px; padding: 0 var(--s3); border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--raised); color: var(--text); font: inherit; font-size: var(--fs-body); font-weight: 600; cursor: pointer; touch-action: manipulation; }
   .key.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); }
   .key.locked { background: var(--accent-fill); color: var(--on-accent); }
   /* The terminal as it was while it reconnects: grayed under the note. */
-  .wrap.stale .screen { filter: grayscale(1); opacity: 0.45; transition: opacity 0.3s; }
+  .wrap.stale .screen { filter: grayscale(1); opacity: 0.45; transition: opacity var(--move); }
 </style>

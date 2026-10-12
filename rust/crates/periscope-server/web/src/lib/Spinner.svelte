@@ -9,6 +9,6 @@
 </div>
 
 <style>
-  .loading { display: flex; align-items: center; gap: 10px; color: var(--text-2); font-size: 14px; }
-  .loading.center { justify-content: center; padding: 40px 16px; }
+  .loading { display: flex; align-items: center; gap: 10px; color: var(--text-2); font-size: var(--fs-body); }
+  .loading.center { justify-content: center; padding: 40px var(--s4); }
 </style>

@@ -263,36 +263,36 @@
 {/if}
 
 <style>
-  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
-  .tabs { display: flex; gap: 4px; margin-bottom: 20px; overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s4); }
+  .tabs { display: flex; gap: var(--s1); margin-bottom: 20px; overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
   .tabs.more { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
   .tab { flex: none; height: 42px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-2);
-    font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap; }
+    font: inherit; font-weight: 600; font-size: var(--fs-body); cursor: pointer; white-space: nowrap; }
   .tab:hover { color: var(--text); }
   .tab.on { color: var(--accent); border-bottom-color: var(--accent); }
   .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-sm); }
   .cards { columns: 440px 2; column-gap: 20px; max-width: 1100px; }
   /* Cards of different heights flow down their column, with no gaps between rows. */
   .cards > :global(*) { break-inside: avoid; margin-bottom: 20px; width: 100%; box-sizing: border-box; }
-  .card h2 { font-size: 17px; }
+  .card h2 { font-size: var(--fs-name); }
   .end { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
-  .hint { font-size: 13px; color: var(--text-3); }
-  dl { display: grid; grid-template-columns: 110px 1fr; gap: 14px 16px; margin: 0; font-size: 14px; }
+  .hint { font-size: var(--fs-meta); color: var(--text-3); }
+  dl { display: grid; grid-template-columns: 110px 1fr; gap: 14px var(--s4); margin: 0; font-size: var(--fs-body); }
   dt { color: var(--text-2); font-weight: 500; }
-  dd { display: flex; flex-direction: column; gap: 4px; margin: 0; min-width: 0; }
-  .mono { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
-  .warn { font-size: 13px; color: var(--accent); }
-  fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
-  legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+  dd { display: flex; flex-direction: column; gap: var(--s1); margin: 0; min-width: 0; }
+  .mono { font-family: var(--mono); font-size: var(--fs-meta); overflow-wrap: anywhere; }
+  .warn { font-size: var(--fs-meta); color: var(--accent); }
+  fieldset { display: flex; flex-direction: column; gap: var(--s2); margin: 0; padding: 0; border: 0; }
+  legend { margin-bottom: var(--s2); font-size: var(--fs-meta); font-weight: 600; }
   /* The switch on the right, as everywhere (the app's too). */
-  .switch { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 12px; align-items: flex-start; cursor: pointer; }
+  .switch { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: var(--s3); align-items: flex-start; cursor: pointer; }
   .switch + .switch { margin-top: 18px; }
   .switch .toggle { margin-top: 3px; flex: none; }
-  .switch > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
-  .choice { position: relative; display: flex; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--border-strong);
+  .switch > span { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-body); }
+  .choice { position: relative; display: flex; padding: var(--s3) 14px; border-radius: var(--r-md); border: 1px solid var(--border-strong);
     background: var(--raised); cursor: pointer; }
   .choice input { position: absolute; opacity: 0; pointer-events: none; }
-  .choice > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+  .choice > span { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-body); }
   .choice.on { border-color: var(--accent); background: var(--accent-muted); }
   .choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>

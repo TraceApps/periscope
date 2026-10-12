@@ -88,23 +88,23 @@
 {/if}
 
 <style>
-  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; }
   .head p { margin: 0; flex: 1 1 220px; }
-  .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 600; }
-  textarea { resize: vertical; min-height: 96px; font-family: var(--mono); font-size: 13px; }
-  .switch { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 12px; align-items: flex-start; cursor: pointer; }
-  .switch > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
-  .switch .muted { font-size: 13px; }
+  .field { display: flex; flex-direction: column; gap: var(--s2); font-size: var(--fs-meta); font-weight: 600; }
+  textarea { resize: vertical; min-height: 96px; font-family: var(--mono); font-size: var(--fs-meta); }
+  .switch { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: var(--s3); align-items: flex-start; cursor: pointer; }
+  .switch > span { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-body); }
+  .switch .muted { font-size: var(--fs-meta); }
   .switch .toggle { margin-top: 3px; }
   .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; }
-  .list li { display: flex; align-items: center; gap: 4px; padding-right: 6px; border-bottom: 1px solid var(--border); }
+  .list li { display: flex; align-items: center; gap: var(--s1); padding-right: 6px; border-bottom: 1px solid var(--border); }
   .list li:last-child { border-bottom: 0; }
-  .pick { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: var(--min-tap); padding: 10px 12px;
+  .pick { display: flex; align-items: center; gap: var(--s3); flex: 1; min-width: 0; min-height: var(--min-tap); padding: 10px var(--s3);
     border: 0; background: none; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
   .pick:hover { background: var(--high); }
   .glyph { display: inline-flex; color: var(--accent); flex: none; }
   .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .cmd { font-family: var(--mono); font-size: 12px; color: var(--text-2); overflow: hidden; display: -webkit-box;
+  .cmd { font-family: var(--mono); font-size: var(--fs-caption); color: var(--text-2); overflow: hidden; display: -webkit-box;
     -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .empty { margin: 0; padding: 14px 16px; border: 1px dashed var(--border); border-radius: var(--r-md); color: var(--text-2); font-size: 14px; }
+  .empty { margin: 0; padding: 14px var(--s4); border: 1px dashed var(--border); border-radius: var(--r-md); color: var(--text-2); font-size: var(--fs-body); }
 </style>

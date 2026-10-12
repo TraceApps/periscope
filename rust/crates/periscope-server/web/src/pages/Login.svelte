@@ -182,14 +182,14 @@
 </AuthCard>
 
 <style>
-  .links { display: flex; justify-content: space-between; gap: 12px; }
-  .link { padding: 4px 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; cursor: pointer; }
+  .links { display: flex; justify-content: space-between; gap: var(--s3); }
+  .link { padding: var(--s1) 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--fs-body); cursor: pointer; }
   .link:hover { text-decoration: underline; }
   .back { align-self: center; color: var(--text-2); }
   .muted { margin: 0; }
   .sso { display: flex; flex-direction: column; gap: 10px; }
   .provider { display: flex; align-items: center; justify-content: center; gap: 10px; }
   .provider img { flex: none; }
-  .or { display: flex; align-items: center; gap: 12px; color: var(--text-3); font-size: 13px; }
+  .or { display: flex; align-items: center; gap: var(--s3); color: var(--text-3); font-size: var(--fs-meta); }
   .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 </style>

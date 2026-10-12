@@ -379,24 +379,24 @@
 <style>
   .shell { display: flex; min-height: 100%; }
   /* Hidden until focused: the first Tab lands here, to jump the nav. */
-  .skip { position: fixed; top: 8px; left: 8px; z-index: 100; padding: 10px 16px; border-radius: var(--r-md);
-    background: var(--accent); color: var(--on-accent); font-weight: 600; transform: translateY(-150%); transition: transform 120ms ease; }
+  .skip { position: fixed; top: 8px; left: 8px; z-index: 100; padding: 10px var(--s4); border-radius: var(--r-md);
+    background: var(--accent); color: var(--on-accent); font-weight: 600; transform: translateY(-150%); transition: transform var(--tap) ease; }
   .skip:focus { transform: translateY(0); }
   main:focus { outline: none; }
   /* Its width eases between slim and opened out; names are clipped rather
      than wrapped, so they show as it widens. */
-  nav { width: 248px; flex-shrink: 0; padding: 24px 16px; background: var(--surface); border-right: 1px solid var(--border);
-    display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: calc(100vh / var(--zoom, 1)); box-sizing: border-box;
-    overflow: hidden; transition: width 240ms cubic-bezier(0.33, 1, 0.68, 1);
+  nav { width: 248px; flex-shrink: 0; padding: var(--s5) var(--s4); background: var(--surface); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: var(--s1); position: sticky; top: 0; height: calc(100vh / var(--zoom, 1)); box-sizing: border-box;
+    overflow: hidden; transition: width var(--move) cubic-bezier(0.33, 1, 0.68, 1);
     /* Above the page: sticky, it's a layer of its own, and the menu that
        opens beside it when it's slim would go under the cards. */
     z-index: 5; }
   @media (prefers-reduced-motion: reduce) { nav { transition: none; } }
   .brief { display: none; }
-  .admin-head { margin: 14px 0 2px; padding: 12px 10px 0; border-top: 1px solid var(--border); font-size: 12px; font-weight: 700; color: var(--text-3); white-space: nowrap; }
+  .admin-head { margin: 14px 0 2px; padding: var(--s3) 10px 0; border-top: 1px solid var(--border); font-size: var(--fs-caption); font-weight: 700; color: var(--text-3); white-space: nowrap; }
   nav.slim .admin-head { padding-left: 0; text-align: center; }
-  nav.slim .admin-head .label { width: auto; font-size: 12px; }
-  .brand { display: flex; align-items: center; gap: 10px; padding: 0 0 24px 10px; font-size: 18px; font-weight: 700; letter-spacing: -0.2px;
+  nav.slim .admin-head .label { width: auto; font-size: var(--fs-caption); }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 0 var(--s5) 10px; font-size: var(--fs-name); font-weight: 700; letter-spacing: -0.2px;
     white-space: nowrap; }
   .brand-text { display: flex; flex-direction: column; min-width: 0; }
   .toggle { width: 40px; height: 40px; flex-shrink: 0; margin-left: auto; border-radius: var(--r-md); border: 0; background: transparent; color: var(--text-2);
@@ -415,33 +415,33 @@
     nav.slim .toggle { margin-left: 0; }
     nav.slim .items a { gap: 0; }
     nav.slim .label { width: 0; }
-    nav.slim .me { flex-direction: column; padding: 8px 0; gap: 8px; background: none; border-color: transparent; }
+    nav.slim .me { flex-direction: column; padding: var(--s2) 0; gap: var(--s2); background: none; border-color: transparent; }
     nav.slim .me.current :global(.avatar) { outline: 2px solid var(--accent); }
     nav.slim .who { display: none; }
     /* Slim, the sidebar is too narrow for the menu, and cuts off what's
        past its edge: it opens beside it instead, along its foot. */
     nav.slim .menu { position: fixed; left: 84px; bottom: 16px; }
   }
-  .server { font-size: 12.5px; font-weight: 500; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .items { position: relative; display: flex; flex-direction: column; gap: 4px; flex-grow: 1; }
+  .server { font-size: var(--fs-meta); font-weight: 500; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .items { position: relative; display: flex; flex-direction: column; gap: var(--s1); flex-grow: 1; }
   .pill { position: absolute; left: 0; top: 0; border-radius: var(--r-md); background: var(--accent-muted); pointer-events: none; }
   .pill.ready { transition: transform var(--move) var(--ease), width var(--move) var(--ease), height var(--move) var(--ease); }
   @media (prefers-reduced-motion: reduce) { .pill.ready { transition: none; } }
   :global(:root[data-calm]) .pill.ready { transition: none; }
-  .items a { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: var(--r-md);
+  .items a { display: flex; align-items: center; gap: var(--s3); height: 44px; padding: 0 var(--s3); border-radius: var(--r-md);
     color: var(--text-2); text-decoration: none; font-weight: 500; }
   .items a:hover { background: var(--raised); color: var(--text); }
   .items a { position: relative; transition: color var(--quick) var(--ease); }
   .items a.current { color: var(--accent); font-weight: 600; }
   .items a.current:hover { background: transparent; }
-  .me { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--r-md); background: var(--raised); border: 1px solid var(--border); }
-  .mine { display: flex; align-items: center; gap: 12px; min-width: 0; flex-grow: 1; color: inherit; text-decoration: none;
+  .me { display: flex; align-items: center; gap: var(--s3); padding: var(--s3); border-radius: var(--r-md); background: var(--raised); border: 1px solid var(--border); }
+  .mine { display: flex; align-items: center; gap: var(--s3); min-width: 0; flex-grow: 1; color: inherit; text-decoration: none;
     border-radius: var(--r-sm); }
   .mine:hover .name { color: var(--accent); }
   .me.current { border-color: var(--accent); }
   .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-grow: 1; }
-  .name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .role { font-size: 12px; color: var(--text-2); }
+  .name { font-size: var(--fs-body); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .role { font-size: var(--fs-caption); color: var(--text-2); }
   .gear { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: none; border-radius: var(--r-sm);
     color: var(--text-2); }
   .gear:hover { background: var(--high); color: var(--text); }
@@ -453,15 +453,15 @@
   .menu { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 10; min-width: 216px; padding: 6px; display: flex; flex-direction: column;
     background: var(--raised); border: 1px solid var(--border-strong); border-radius: var(--r-md);
     box-shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, var(--shadow-md); }
-  .menu a, .menu button { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border: 0; border-radius: var(--r-sm);
+  .menu a, .menu button { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 var(--s3); border: 0; border-radius: var(--r-sm);
     background: none; color: var(--text); font: inherit; font-weight: 500; text-decoration: none; text-align: left; cursor: pointer; }
   .menu a:hover, .menu button:hover { background: var(--high); color: var(--text); }
   .menu :global(svg) { color: var(--text-2); }
-  .menu hr { border: 0; border-top: 1px solid var(--border); margin: 6px 4px; }
+  .menu hr { border: 0; border-top: 1px solid var(--border); margin: 6px var(--s1); }
   .you-tab { display: none !important; }
   main { flex-grow: 1; min-width: 0; padding: 36px 44px; }
   .to-you { display: none; align-items: center; gap: 6px; color: var(--text-2); text-decoration: none; font-weight: 500;
-    margin-bottom: 16px; }
+    margin-bottom: var(--s4); }
   .to-you:hover { color: var(--accent); }
 
   /* A phone: the brand and you along the top, the pages as tabs along the
@@ -469,16 +469,16 @@
   @media (max-width: 760px) {
     .shell { flex-direction: column; }
     nav { width: auto; height: auto; position: sticky; top: 0; z-index: 2; flex-direction: row; align-items: center;
-      justify-content: space-between; padding: 10px 16px; border-right: 0; border-bottom: 1px solid var(--border); }
+      justify-content: space-between; padding: 10px var(--s4); border-right: 0; border-bottom: 1px solid var(--border); }
     .brand { padding: 0; }
     .toggle { display: none; }
     .admin-head { display: none; }
     .long { display: none; }
     .brief { display: inline; }
     .items { position: fixed; left: 0; right: 0; bottom: 0; flex-direction: row; gap: 0; flex-grow: 0; height: auto;
-      padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
+      padding: 6px var(--s1) calc(6px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
     .items a { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; height: 56px; padding: 0 2px;
-      font-size: 12px; min-width: 0; }
+      font-size: var(--fs-caption); min-width: 0; }
     .items a.current { background: transparent; }
     .items a.current :global(svg) { background: var(--accent-muted); border-radius: var(--r-md); padding: 3px 14px; box-sizing: content-box; }
     /* Four tabs: the first three places and You; the admin places are on
@@ -487,7 +487,7 @@
     .you-tab { display: flex !important; }
     .to-you { display: inline-flex; }
     .me { display: none; }
-    main { padding: 24px 16px calc(96px + env(safe-area-inset-bottom)); }
+    main { padding: var(--s5) var(--s4) calc(96px + env(safe-area-inset-bottom)); }
     .shell.immersive nav { display: none; }
     .shell.immersive main { padding: 0 0 env(safe-area-inset-bottom); }
   }

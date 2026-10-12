@@ -80,13 +80,13 @@
 
 <style>
   .opts { border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px 14px; }
-  summary { cursor: pointer; font-size: 13px; font-weight: 600; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 14px; margin-top: 12px; }
-  .f { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+  summary { cursor: pointer; font-size: var(--fs-meta); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--s3) 14px; margin-top: var(--s3); }
+  .f { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-meta); font-weight: 600; }
   .f input:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
-  .f input { height: 40px; padding: 0 10px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--field); color: var(--text); font-size: 14px; font-weight: 400; }
-  .check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 400; }
-  .check .sub, .f .sub { color: var(--text-3); font-size: 12.5px; font-weight: 400; }
+  .f input { height: 40px; padding: 0 10px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--field); color: var(--text); font-size: var(--fs-body); font-weight: 400; }
+  .check { display: flex; gap: var(--s2); align-items: center; font-size: var(--fs-body); font-weight: 400; }
+  .check .sub, .f .sub { color: var(--text-3); font-size: var(--fs-meta); font-weight: 400; }
   .opts + .opts { margin-top: 10px; }
-  .hint { display: block; margin-top: 10px; font-size: 12.5px; font-weight: 400; color: var(--text-3); }
+  .hint { display: block; margin-top: 10px; font-size: var(--fs-meta); font-weight: 400; color: var(--text-3); }
 </style>

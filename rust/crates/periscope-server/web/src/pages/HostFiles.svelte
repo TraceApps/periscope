@@ -170,10 +170,10 @@
 {/if}
 
 <style>
-  .head { display: flex; align-items: baseline; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 12px; }
-  h1 { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
+  .head { display: flex; align-items: baseline; gap: 10px 14px; flex-wrap: wrap; margin-bottom: var(--s3); }
+  h1 { margin: 0; font-size: var(--fs-title); overflow-wrap: anywhere; }
   .link { background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; padding: 0; }
-  .end { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
-  .where { margin: 0 0 12px; font-size: 14px; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .end { display: flex; gap: var(--s2); flex-wrap: wrap; margin-left: auto; }
+  .where { margin: 0 0 var(--s3); font-size: var(--fs-body); }
+  .row { display: flex; gap: var(--s2); flex-wrap: wrap; }
 </style>

@@ -62,12 +62,12 @@
 
 <style>
   .bars { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; align-items: end; height: 120px; margin: 0; padding: 0; list-style: none; }
-  .bars li { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100%; min-width: 0; }
+  .bars li { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: var(--s1); height: 100%; min-width: 0; }
   .bar { width: 100%; max-width: 22px; border-radius: 3px 3px 0 0; background: var(--online); }
   /* A lost one: the whole height, faint, as the app draws it. */
   .lost .bar { background: var(--danger); opacity: 0.35; }
   .ms { font-size: 11px; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .summary { display: flex; flex-direction: column; gap: 4px; font-size: 14px; margin: 0; }
+  .summary { display: flex; flex-direction: column; gap: var(--s1); font-size: var(--fs-body); margin: 0; }
   .bad { color: var(--danger); }
   .error { color: var(--danger); }
 </style>

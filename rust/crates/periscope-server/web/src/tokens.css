@@ -66,6 +66,14 @@
   --t-meta-track: 0px;
   --t-caption-track: 0px;
   --t-code-track: 0px;
+  --fs-display: 36px;
+  --fs-page: 28px;
+  --fs-title: 20px;
+  --fs-name: 16px;
+  --fs-body: 15px;
+  --fs-meta: 13px;
+  --fs-caption: 12px;
+  --fs-code: 13px;
   color-scheme: dark;
 }
 
