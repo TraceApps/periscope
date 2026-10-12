@@ -947,6 +947,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'You can look at this computer, not control it.';
 
   @override
+  String get sessionPhoneLimited =>
+      'You can see this phone, not control it. Click or tap to point at something on it.';
+
+  @override
+  String get sessionPhoneLimitedNoPoint =>
+      'You can see this phone, not control it.';
+
+  @override
   String get sessionTypeClipboard => 'Type Clipboard Text';
 
   @override
@@ -10309,6 +10317,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get getHelpNoChat => 'Messages with your helper show here.';
+
+  @override
+  String getHelpPointTitle(String by) {
+    return 'Let $by Point';
+  }
+
+  @override
+  String getHelpPointBody(String by) {
+    return '$by can circle things on your screen to show you where to tap. Nothing is tapped for you.';
+  }
+
+  @override
+  String get getHelpPointOpen => 'Allow Display Over Other Apps';
+
+  @override
+  String get getHelpSoundTitle => 'Share Sound';
+
+  @override
+  String getHelpSoundBody(String by) {
+    return '$by hears what this phone plays. Never the microphone or calls.';
+  }
+
+  @override
+  String get getHelpSoundDenied =>
+      'Periscope wasn\'t allowed to share sound. You can allow it in Settings > Apps > Periscope > Permissions.';
+
+  @override
+  String get getHelpFilesTitle => 'Files';
+
+  @override
+  String getHelpFilesHint(String by) {
+    return 'Files $by sends you are saved in Downloads.';
+  }
+
+  @override
+  String getHelpFilesShare(String by) {
+    return 'Share Files With $by';
+  }
+
+  @override
+  String get getHelpFilesOpen => 'Open';
+
+  @override
+  String get getHelpFilesNotSaved => 'Couldn\'t save this one in Downloads.';
+
+  @override
+  String getHelpSharedFiles(String names) {
+    return 'I shared $names with you. It\'s in Browse Files, in Shared.';
+  }
 
   @override
   String activityOnlyPerson(String name) {

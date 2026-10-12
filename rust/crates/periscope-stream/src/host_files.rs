@@ -1,0 +1,437 @@
+//! Files for a Get Help session: the agent's protocol (see the agent's
+//! files.rs, which the viewers already speak), kept to one folder on the
+//! device. In it, [RECEIVED] holds what the helper sends (where files
+//! dropped on the picture go too) and [SHARED] what the person here chose
+//! to let them have. Nothing outside it can be named, read or written.
+//!
+//! The viewer asks in JSON with an id of its choosing, answered with the
+//! same id: home, list, mkdir, rename, delete, read (then the file in
+//! binary messages: the id, 4 bytes big-endian, and up to [CHUNK] bytes),
+//! write (then the viewer's binary messages and "end"), and cancel. A file
+//! is written beside its place and moved there once whole.
+
+use std::collections::{HashMap, VecDeque};
+use std::fs::File;
+use std::io::{Read, Write};
+use std::path::{Component, Path, PathBuf};
+use std::time::UNIX_EPOCH;
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+/// The most file bytes in one message, as the agent's.
+pub const CHUNK: usize = 60 * 1024;
+
+/// Where the helper's files land.
+pub const RECEIVED: &str = "Received";
+/// What the person here shares.
+pub const SHARED: &str = "Shared";
+
+/// What goes back to the viewer.
+#[derive(Debug, PartialEq)]
+pub enum Out {
+    Text(String),
+    Binary(Vec<u8>),
+}
+
+#[derive(Deserialize)]
+struct Request {
+    op: String,
+    id: u32,
+    path: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
+    size: Option<u64>,
+}
+
+struct Writing {
+    to: PathBuf,
+    part: PathBuf,
+    file: File,
+    written: u64,
+    size: Option<u64>,
+}
+
+/// One viewer's files: its reads and writes under way.
+pub struct Shelf {
+    root: PathBuf,
+    /// Reads under way, sent in turn as there's room.
+    reading: VecDeque<(u32, File)>,
+    writing: HashMap<u32, Writing>,
+    /// Files the helper finished sending, not yet told.
+    received: Vec<PathBuf>,
+}
+
+impl Shelf {
+    /// The folder [root], made with its two folders if need be.
+    pub fn new(root: PathBuf) -> std::io::Result<Self> {
+        std::fs::create_dir_all(root.join(RECEIVED))?;
+        std::fs::create_dir_all(root.join(SHARED))?;
+        let root = root.canonicalize()?;
+        Ok(Self { root, reading: VecDeque::new(), writing: HashMap::new(), received: Vec::new() })
+    }
+
+    /// A request from the viewer; what to answer (nothing for a cancel).
+    pub fn text(&mut self, text: &str) -> Option<Out> {
+        let r: Request = serde_json::from_str(text).ok()?;
+        let id = r.id;
+        let reply = match r.op.as_str() {
+            "home" => Ok(json!({
+                "path": self.root.display().to_string(),
+                "downloads": self.root.join(RECEIVED).display().to_string(),
+            })),
+            "list" => self.inside(&r.path).and_then(|p| list(&p)),
+            "mkdir" => self.inside(&r.path).and_then(|p| std::fs::create_dir(p).map_err(|e| said(&e))).map(ok),
+            "rename" => match (self.inside(&r.from), self.inside(&r.to)) {
+                (Ok(from), Ok(to)) if from != self.root => rename(&from, &to).map(ok),
+                (Err(e), _) | (_, Err(e)) => Err(e),
+                _ => Err("That can't be renamed".into()),
+            },
+            "delete" => match self.inside(&r.path) {
+                Ok(p) if p == self.root || p == self.root.join(RECEIVED) || p == self.root.join(SHARED) => {
+                    Err("That folder stays".into())
+                }
+                Ok(p) => delete(&p).map(ok),
+                Err(e) => Err(e),
+            },
+            "read" => match self.inside(&r.path).and_then(|p| open(&p)) {
+                Ok((file, size)) => {
+                    self.reading.push_back((id, file));
+                    Ok(json!({ "size": size }))
+                }
+                Err(e) => Err(e),
+            },
+            "write" => self.inside(&r.path).and_then(|p| start_writing(&p, r.size)).map(|w| {
+                self.writing.insert(id, w);
+                json!({ "ready": true })
+            }),
+            "end" => match self.writing.remove(&id) {
+                Some(w) => {
+                    let to = w.to.clone();
+                    finish(w).map(|()| {
+                        self.received.push(to);
+                        json!({ "done": true })
+                    })
+                }
+                None => Err("nothing is being written".into()),
+            },
+            "cancel" => {
+                self.reading.retain(|(r, _)| *r != id);
+                if let Some(w) = self.writing.remove(&id) {
+                    drop(w.file);
+                    let _ = std::fs::remove_file(&w.part);
+                }
+                return None;
+            }
+            // Asked of a computer's clipboard: a phone's isn't shared.
+            "clipboard-images" | "clipboard-files" => return None,
+            _ => Err("That isn't something a phone does".into()),
+        };
+        Some(answer(id, reply))
+    }
+
+    /// A piece of a file the viewer sends; an answer if it went wrong.
+    pub fn binary(&mut self, data: &[u8]) -> Option<Out> {
+        if data.len() < 4 {
+            return None;
+        }
+        let id = u32::from_be_bytes([data[0], data[1], data[2], data[3]]);
+        let w = self.writing.get_mut(&id)?;
+        let result = w.file.write_all(&data[4..]);
+        w.written += (data.len() - 4) as u64;
+        let failed = match result {
+            Err(e) => Some(said(&e)),
+            Ok(()) if w.size.is_some_and(|s| w.written > s) => Some("more than the size said".to_owned()),
+            Ok(()) => None,
+        };
+        let why = failed?;
+        let w = self.writing.remove(&id)?;
+        drop(w.file);
+        let _ = std::fs::remove_file(&w.part);
+        Some(answer(id, Err(why)))
+    }
+
+    /// The next piece of a file being read (each read in turn), its end,
+    /// or nothing while none is.
+    pub fn next_chunk(&mut self) -> Option<Out> {
+        let (id, mut file) = self.reading.pop_front()?;
+        let mut buf = vec![0u8; 4 + CHUNK];
+        buf[..4].copy_from_slice(&id.to_be_bytes());
+        match file.read(&mut buf[4..]) {
+            Ok(0) => Some(answer(id, Ok(json!({ "done": true })))),
+            Ok(n) => {
+                buf.truncate(4 + n);
+                // The next read gets the next turn.
+                self.reading.push_back((id, file));
+                Some(Out::Binary(buf))
+            }
+            Err(e) => Some(answer(id, Err(said(&e)))),
+        }
+    }
+
+    /// Whether a file is being read.
+    pub fn reading(&self) -> bool {
+        !self.reading.is_empty()
+    }
+
+    /// Files the helper finished sending since last asked.
+    pub fn take_received(&mut self) -> Vec<PathBuf> {
+        std::mem::take(&mut self.received)
+    }
+
+    /// [path] as one inside the folder: whole, with no way out of it.
+    fn inside(&self, path: &Option<String>) -> Result<PathBuf, String> {
+        let p = path.as_deref().map(Path::new).filter(|p| p.is_absolute()).ok_or("a full path is needed")?;
+        let mut clean = PathBuf::new();
+        for c in p.components() {
+            match c {
+                Component::RootDir | Component::Prefix(_) => clean.push(c.as_os_str()),
+                Component::Normal(n) => clean.push(n),
+                Component::CurDir => {}
+                Component::ParentDir => return Err("That isn't here".into()),
+            }
+        }
+        if !clean.starts_with(&self.root) {
+            return Err("That isn't here".into());
+        }
+        Ok(clean)
+    }
+}
+
+impl Drop for Shelf {
+    /// The viewer's gone: nothing's left half-written.
+    fn drop(&mut self) {
+        for (_, w) in self.writing.drain() {
+            drop(w.file);
+            let _ = std::fs::remove_file(&w.part);
+        }
+    }
+}
+
+fn answer(id: u32, reply: Result<Value, String>) -> Out {
+    let mut v = match reply {
+        Ok(v) => v,
+        Err(e) => json!({ "error": e }),
+    };
+    v["id"] = json!(id);
+    Out::Text(v.to_string())
+}
+
+fn ok(_: ()) -> Value {
+    json!({ "ok": true })
+}
+
+/// An error as someone reads it, without the "(os error 2)".
+fn said(e: &std::io::Error) -> String {
+    let s = e.to_string();
+    match s.find(" (os error") {
+        Some(i) => s[..i].to_owned(),
+        None => s,
+    }
+}
+
+fn list(path: &Path) -> Result<Value, String> {
+    let mut entries = Vec::new();
+    for e in std::fs::read_dir(path).map_err(|e| said(&e))?.flatten() {
+        let Ok(meta) = e.metadata() else { continue };
+        let name = e.file_name().to_string_lossy().into_owned();
+        // A file still coming in isn't one yet.
+        if name.ends_with(".periscope-part") {
+            continue;
+        }
+        let modified = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs());
+        entries.push(json!({
+            "name": name,
+            "dir": meta.is_dir(),
+            "link": meta.file_type().is_symlink(),
+            "size": if meta.is_dir() { None } else { Some(meta.len()) },
+            "modified": modified,
+        }));
+    }
+    Ok(json!({ "entries": entries }))
+}
+
+fn rename(from: &Path, to: &Path) -> Result<(), String> {
+    if to.symlink_metadata().is_ok() {
+        return Err("Something by that name is already there".into());
+    }
+    std::fs::rename(from, to).map_err(|e| said(&e))
+}
+
+fn delete(path: &Path) -> Result<(), String> {
+    let meta = std::fs::symlink_metadata(path).map_err(|e| said(&e))?;
+    if meta.is_dir() { std::fs::remove_dir_all(path) } else { std::fs::remove_file(path) }.map_err(|e| said(&e))
+}
+
+fn open(path: &Path) -> Result<(File, u64), String> {
+    let file = File::open(path).map_err(|e| said(&e))?;
+    let meta = file.metadata().map_err(|e| said(&e))?;
+    if meta.is_dir() {
+        return Err("That's a folder".into());
+    }
+    Ok((file, meta.len()))
+}
+
+fn start_writing(to: &Path, size: Option<u64>) -> Result<Writing, String> {
+    let dir = to.parent().ok_or("a full path is needed")?;
+    // A folder sent whole: its folders made as they come.
+    std::fs::create_dir_all(dir).map_err(|e| said(&e))?;
+    let name = to.file_name().ok_or("a file name is needed")?.to_string_lossy();
+    if to.is_dir() {
+        return Err("A folder by that name is already there".into());
+    }
+    let part = dir.join(format!(".{name}.periscope-part"));
+    let file = File::create(&part).map_err(|e| said(&e))?;
+    Ok(Writing { to: to.to_owned(), part, file, written: 0, size })
+}
+
+fn finish(mut w: Writing) -> Result<(), String> {
+    let result = match w.size.filter(|s| *s != w.written) {
+        Some(size) => Err(format!("Only {} of {size} bytes came", w.written)),
+        None => w.file.flush().and_then(|()| w.file.sync_all()).map_err(|e| said(&e)),
+    };
+    drop(w.file);
+    match result {
+        Ok(()) => std::fs::rename(&w.part, &w.to).map_err(|e| {
+            let _ = std::fs::remove_file(&w.part);
+            said(&e)
+        }),
+        Err(e) => {
+            let _ = std::fs::remove_file(&w.part);
+            Err(e)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shelf() -> (Shelf, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("periscope-shelf-{}-{}", std::process::id(), rand_suffix()));
+        let s = Shelf::new(dir.clone()).unwrap();
+        let root = dir.canonicalize().unwrap();
+        (s, root)
+    }
+
+    fn rand_suffix() -> u64 {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static N: AtomicU64 = AtomicU64::new(0);
+        N.fetch_add(1, Ordering::Relaxed)
+    }
+
+    fn reply(o: Option<Out>) -> Value {
+        match o {
+            Some(Out::Text(t)) => serde_json::from_str(&t).unwrap(),
+            other => panic!("not an answer: {other:?}"),
+        }
+    }
+
+    fn chunk(id: u32, bytes: &[u8]) -> Vec<u8> {
+        let mut m = id.to_be_bytes().to_vec();
+        m.extend_from_slice(bytes);
+        m
+    }
+
+    #[test]
+    fn home_is_the_folder_and_files_dropped_go_to_received() {
+        let (mut s, root) = shelf();
+        let r = reply(s.text(r#"{"op":"home","id":1}"#));
+        assert_eq!(r["id"], 1);
+        assert_eq!(r["path"], root.display().to_string());
+        assert_eq!(r["downloads"], root.join(RECEIVED).display().to_string());
+        let names: Vec<String> = reply(s.text(&format!(r#"{{"op":"list","id":2,"path":"{}"}}"#, root.display())))["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["name"].as_str().unwrap().to_owned())
+            .collect();
+        assert!(names.contains(&RECEIVED.to_owned()) && names.contains(&SHARED.to_owned()));
+    }
+
+    #[test]
+    fn a_file_sent_lands_whole_and_is_told() {
+        let (mut s, root) = shelf();
+        let to = root.join(RECEIVED).join("note.txt");
+        let r = reply(s.text(&format!(r#"{{"op":"write","id":7,"path":"{}","size":5}}"#, to.display())));
+        assert_eq!(r["ready"], true);
+        assert_eq!(s.binary(&chunk(7, b"hel")), None);
+        assert_eq!(s.binary(&chunk(7, b"lo")), None);
+        // Not there until it's whole.
+        assert!(!to.exists());
+        let r = reply(s.text(r#"{"op":"end","id":7}"#));
+        assert_eq!(r["done"], true);
+        assert_eq!(std::fs::read(&to).unwrap(), b"hello");
+        assert_eq!(s.take_received(), vec![to]);
+        assert!(s.take_received().is_empty());
+    }
+
+    #[test]
+    fn a_file_cut_short_or_too_long_leaves_nothing() {
+        let (mut s, root) = shelf();
+        let to = root.join(RECEIVED).join("a.bin");
+        reply(s.text(&format!(r#"{{"op":"write","id":1,"path":"{}","size":10}}"#, to.display())));
+        s.binary(&chunk(1, b"abc"));
+        let r = reply(s.text(r#"{"op":"end","id":1}"#));
+        assert!(r["error"].as_str().unwrap().contains("Only 3 of 10"));
+        reply(s.text(&format!(r#"{{"op":"write","id":2,"path":"{}","size":2}}"#, to.display())));
+        let r = reply(s.binary(&chunk(2, b"abc")));
+        assert!(r["error"].is_string());
+        assert!(!to.exists());
+        assert_eq!(std::fs::read_dir(root.join(RECEIVED)).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_shared_file_is_read_in_pieces_then_done() {
+        let (mut s, root) = shelf();
+        let from = root.join(SHARED).join("big.bin");
+        let data: Vec<u8> = (0..(CHUNK + 10)).map(|i| i as u8).collect();
+        std::fs::write(&from, &data).unwrap();
+        let r = reply(s.text(&format!(r#"{{"op":"read","id":3,"path":"{}"}}"#, from.display())));
+        assert_eq!(r["size"], CHUNK as u64 + 10);
+        let mut got = Vec::new();
+        while let Some(o) = s.next_chunk() {
+            match o {
+                Out::Binary(b) => {
+                    assert_eq!(&b[..4], &3u32.to_be_bytes());
+                    got.extend_from_slice(&b[4..]);
+                }
+                Out::Text(t) => {
+                    assert_eq!(serde_json::from_str::<Value>(&t).unwrap()["done"], true);
+                    break;
+                }
+            }
+        }
+        assert_eq!(got, data);
+        assert!(!s.reading());
+    }
+
+    #[test]
+    fn nothing_outside_the_folder_can_be_named() {
+        let (mut s, root) = shelf();
+        for path in ["/etc/passwd", &format!("{}/../outside", root.display()), "relative/path"] {
+            let r = reply(s.text(&format!(r#"{{"op":"read","id":1,"path":"{path}"}}"#)));
+            assert!(r["error"].is_string(), "{path}");
+            let r = reply(s.text(&format!(r#"{{"op":"write","id":2,"path":"{path}"}}"#)));
+            assert!(r["error"].is_string(), "{path}");
+        }
+        // Its own two folders stay.
+        let r = reply(s.text(&format!(r#"{{"op":"delete","id":4,"path":"{}"}}"#, root.join(SHARED).display())));
+        assert!(r["error"].is_string());
+        assert!(root.join(SHARED).is_dir());
+    }
+
+    #[test]
+    fn a_cancel_stops_a_read_and_a_write() {
+        let (mut s, root) = shelf();
+        std::fs::write(root.join(SHARED).join("x"), b"data").unwrap();
+        reply(s.text(&format!(r#"{{"op":"read","id":5,"path":"{}"}}"#, root.join(SHARED).join("x").display())));
+        assert_eq!(s.text(r#"{"op":"cancel","id":5}"#), None);
+        assert_eq!(s.next_chunk(), None);
+        let to = root.join(RECEIVED).join("y");
+        reply(s.text(&format!(r#"{{"op":"write","id":6,"path":"{}"}}"#, to.display())));
+        s.binary(&chunk(6, b"part"));
+        s.text(r#"{"op":"cancel","id":6}"#);
+        assert_eq!(std::fs::read_dir(root.join(RECEIVED)).unwrap().count(), 0);
+    }
+}

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -25,7 +26,7 @@ class _Bridge extends HelpBridge {
   Future<rust.HelpIdentity> newIdentity() async => const rust.HelpIdentity(text: 'identity', fingerprint: 'AA:BB:CC');
 
   @override
-  Stream<rust.HelpEvent> start(String identity, String about) {
+  Stream<rust.HelpEvent> start(String identity, String about, String filesDir) {
     calls.add('start $about');
     return events.stream;
   }
@@ -65,7 +66,14 @@ MockClient _server({bool used = false, List<String>? seen}) => MockClient((r) as
 
 /// A session joined and waiting, with [bridge] playing its Rust side.
 Future<HelpSession> _waiting(_Bridge bridge, {bool device = false}) async {
-  final s = HelpSession(client: _server(), bridge: bridge, deviceSupported: device, connect: (_, _) => Completer<WebSocket>().future);
+  final s = HelpSession(
+    client: _server(),
+    bridge: bridge,
+    deviceSupported: device,
+    // A phone's files folder, somewhere a test may write.
+    filesDir: device ? Directory.systemTemp.createTempSync('periscope-help').path : null,
+    connect: (_, _) => Completer<WebSocket>().future,
+  );
   await s.check(address: '192.0.2.4', code: '123456789');
   await s.begin();
   return s;
@@ -238,24 +246,117 @@ void main() {
     await s.end();
   });
 
+  test('with a files folder, the helper is told files work; what they send is listed; it all goes at the end', () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-help-files');
+    File('${dir.path}/stale').writeAsStringSync('from before');
+    final bridge = _Bridge();
+    final s = HelpSession(client: _server(), bridge: bridge, deviceSupported: false, filesDir: dir.path, connect: (_, _) => Completer<WebSocket>().future);
+    await s.check(address: '192.0.2.4', code: '123456789');
+    await s.begin();
+    // Cleared of what a session before left.
+    expect(File('${dir.path}/stale').existsSync(), isFalse);
+    final about = jsonDecode(bridge.calls.single.substring('start '.length)) as Map;
+    expect(about['files'], isTrue);
+    expect(about['limits'], isNot(contains('files')));
+    bridge.events.add(rust.HelpEvent.received(path: '${dir.path}/Received/report.pdf'));
+    await pumpEventQueue();
+    expect(s.received.single.name, 'report.pdf');
+    // Not shared until someone's watching, and never with a helper only watching.
+    expect(s.canShareFiles, isFalse);
+    bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '123 456'));
+    await pumpEventQueue();
+    await s.answer(allow: true, viewOnly: true);
+    bridge.events.add(const rust.HelpEvent.watching(by: 'Jo'));
+    await pumpEventQueue();
+    expect(s.canShareFiles, isFalse);
+    Directory('${dir.path}/Shared').createSync(recursive: true);
+    await s.end();
+    expect(dir.existsSync(), isFalse);
+  });
+
+  test('without one (not a phone), files are a limit', () async {
+    final bridge = _Bridge();
+    await _waiting(bridge);
+    final about = jsonDecode(bridge.calls.single.substring('start '.length)) as Map;
+    expect(about['files'], isFalse);
+    expect(about['limits'], contains('files'));
+  });
+
   group('on the phone', () {
     final calls = <String>[];
     var onCall = false;
+    var overlay = false;
     setUp(() {
       calls.clear();
       onCall = false;
+      overlay = false;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(HelpDevice.channel, (call) async {
         calls.add(call.method);
         return switch (call.method) {
-          'device' => <String, Object?>{'model': 'Pixel 9', 'manufacturer': 'Google', 'release': '16', 'width': 1080, 'height': 2400},
+          'device' => <String, Object?>{'model': 'Pixel 9', 'manufacturer': 'Google', 'release': '16', 'sdk': 36, 'width': 1080, 'height': 2400},
           'controlEnabled' => !onCall,
           'callBlocksControl' => onCall,
-          'startCapture' || 'gesture' => true,
+          'canPoint' => !onCall || overlay,
+          'startCapture' || 'gesture' || 'startSound' => true,
           _ => null,
         };
       });
     });
-    tearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(HelpDevice.channel, null));
+    var micAllowed = true;
+    const permissions = MethodChannel('app.periscope/permissions');
+    setUp(() {
+      micAllowed = true;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(permissions, (call) async => micAllowed);
+    });
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(HelpDevice.channel, null);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(permissions, null);
+    });
+
+    test("sound is off until the person shares it, asks for the permission, says so when it isn't given, and stops at the end", () async {
+      final bridge = _Bridge();
+      final s = await _waiting(bridge, device: true);
+      expect(s.canShareSound, isFalse);
+      bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '123 456'));
+      await pumpEventQueue();
+      await s.answer(allow: true);
+      bridge.events.add(const rust.HelpEvent.watching(by: 'Jo'));
+      await pumpEventQueue();
+      expect(s.canShareSound, isTrue);
+      expect(s.soundOn, isFalse);
+      micAllowed = false;
+      await s.setSound(true);
+      expect(s.soundOn, isFalse);
+      expect(s.soundDenied, isTrue);
+      expect(calls, isNot(contains('startSound')));
+      micAllowed = true;
+      await s.setSound(true);
+      expect(s.soundOn, isTrue);
+      expect(s.soundDenied, isFalse);
+      await s.end();
+      expect(calls, contains('stopSound'));
+      expect(s.soundOn, isFalse);
+    });
+
+    test("pointing shows only where it can; the helper is told when it can't", () async {
+      onCall = true; // control off, so no service to draw it
+      final bridge = _Bridge();
+      final s = await _waiting(bridge, device: true);
+      var about = jsonDecode(bridge.calls.first.substring('start '.length)) as Map;
+      expect(about['limits'], containsAll(<String>['control', 'point']));
+      bridge.events.add(const rust.HelpEvent.point(x: 0.5, y: 0.5));
+      await pumpEventQueue();
+      expect(calls, isNot(contains('point')));
+      // Display Over Other Apps allowed, back in the app: told, and shown.
+      overlay = true;
+      await s.refreshControl();
+      about = jsonDecode(bridge.calls.last.substring('about '.length)) as Map;
+      expect(about['limits'], isNot(contains('point')));
+      bridge.events.add(const rust.HelpEvent.point(x: 0.5, y: 0.5));
+      await pumpEventQueue();
+      expect(calls, contains('point'));
+      await s.end();
+    });
 
     test("on a call, control off says why; hung up, it's checked again", () async {
       onCall = true;

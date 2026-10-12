@@ -47,19 +47,26 @@ pub enum HelpEvent {
     /// Wheel notches: down and right positive.
     Scroll { x: f64, y: f64, dx: i32, dy: i32 },
     Text { text: String },
-    /// "backspace", "enter", "back", "home", "recents", "notifications".
+    /// "backspace", "enter", "back", "home", "recents", "notifications",
+    /// "quicksettings".
     Key { key: String },
     Chat { from: String, text: String },
+    /// A file the helper sent, whole, at [path].
+    Received { path: String },
+    /// The helper points at [x], [y] (fractions of the screen).
+    Point { x: f64, y: f64 },
 }
 
 /// Starts the session's connections, known by [identity] (from
-/// [help_new_identity]), telling helpers [about_json] (a wire::About).
-/// What happens comes out on [sink] until [help_stop].
-pub fn help_start(identity: String, about_json: String, sink: StreamSink<HelpEvent>) -> anyhow::Result<()> {
+/// [help_new_identity]), telling helpers [about_json] (a wire::About);
+/// [files_dir], the folder files go to and come from (empty: none). What
+/// happens comes out on [sink] until [help_stop].
+pub fn help_start(identity: String, about_json: String, files_dir: String, sink: StreamSink<HelpEvent>) -> anyhow::Result<()> {
     let identity = Identity::from_text(&identity).ok_or_else(|| anyhow::anyhow!("not a help identity"))?;
     let about: About = serde_json::from_str(&about_json)?;
     help_stop();
-    let host = Arc::new(Host::start(identity, about, lan_ip()));
+    let files = (!files_dir.is_empty()).then(|| std::path::PathBuf::from(files_dir));
+    let host = Arc::new(Host::start(identity, about, lan_ip(), files));
     *HOST.lock().unwrap() = Some(host.clone());
     std::thread::Builder::new().name("periscope-help-events".into()).spawn(move || {
         // Until the session is stopped (another holds it no longer).
@@ -150,6 +157,8 @@ fn event(e: HostEvent) -> HelpEvent {
         HostEvent::Asking { by, code } => HelpEvent::Asking { by, code },
         HostEvent::Watching(by) => HelpEvent::Watching { by },
         HostEvent::Chat { from, text } => HelpEvent::Chat { from, text },
+        HostEvent::Received { path } => HelpEvent::Received { path },
+        HostEvent::Point { x, y } => HelpEvent::Point { x, y },
         HostEvent::Gesture(g) => match g {
             Gesture::Tap { x, y } => HelpEvent::Tap { x, y },
             Gesture::LongPress { x, y, ms } => HelpEvent::LongPress { x, y, ms },

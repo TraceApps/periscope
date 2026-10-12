@@ -56,7 +56,7 @@ extension HelpEventPatterns on HelpEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( HelpEvent_Asking value)?  asking,TResult Function( HelpEvent_Watching value)?  watching,TResult Function( HelpEvent_Tap value)?  tap,TResult Function( HelpEvent_LongPress value)?  longPress,TResult Function( HelpEvent_Swipe value)?  swipe,TResult Function( HelpEvent_Scroll value)?  scroll,TResult Function( HelpEvent_Text value)?  text,TResult Function( HelpEvent_Key value)?  key,TResult Function( HelpEvent_Chat value)?  chat,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( HelpEvent_Asking value)?  asking,TResult Function( HelpEvent_Watching value)?  watching,TResult Function( HelpEvent_Tap value)?  tap,TResult Function( HelpEvent_LongPress value)?  longPress,TResult Function( HelpEvent_Swipe value)?  swipe,TResult Function( HelpEvent_Scroll value)?  scroll,TResult Function( HelpEvent_Text value)?  text,TResult Function( HelpEvent_Key value)?  key,TResult Function( HelpEvent_Chat value)?  chat,TResult Function( HelpEvent_Received value)?  received,TResult Function( HelpEvent_Point value)?  point,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case HelpEvent_Asking() when asking != null:
@@ -68,7 +68,9 @@ return swipe(_that);case HelpEvent_Scroll() when scroll != null:
 return scroll(_that);case HelpEvent_Text() when text != null:
 return text(_that);case HelpEvent_Key() when key != null:
 return key(_that);case HelpEvent_Chat() when chat != null:
-return chat(_that);case _:
+return chat(_that);case HelpEvent_Received() when received != null:
+return received(_that);case HelpEvent_Point() when point != null:
+return point(_that);case _:
   return orElse();
 
 }
@@ -86,7 +88,7 @@ return chat(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( HelpEvent_Asking value)  asking,required TResult Function( HelpEvent_Watching value)  watching,required TResult Function( HelpEvent_Tap value)  tap,required TResult Function( HelpEvent_LongPress value)  longPress,required TResult Function( HelpEvent_Swipe value)  swipe,required TResult Function( HelpEvent_Scroll value)  scroll,required TResult Function( HelpEvent_Text value)  text,required TResult Function( HelpEvent_Key value)  key,required TResult Function( HelpEvent_Chat value)  chat,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( HelpEvent_Asking value)  asking,required TResult Function( HelpEvent_Watching value)  watching,required TResult Function( HelpEvent_Tap value)  tap,required TResult Function( HelpEvent_LongPress value)  longPress,required TResult Function( HelpEvent_Swipe value)  swipe,required TResult Function( HelpEvent_Scroll value)  scroll,required TResult Function( HelpEvent_Text value)  text,required TResult Function( HelpEvent_Key value)  key,required TResult Function( HelpEvent_Chat value)  chat,required TResult Function( HelpEvent_Received value)  received,required TResult Function( HelpEvent_Point value)  point,}){
 final _that = this;
 switch (_that) {
 case HelpEvent_Asking():
@@ -98,7 +100,9 @@ return swipe(_that);case HelpEvent_Scroll():
 return scroll(_that);case HelpEvent_Text():
 return text(_that);case HelpEvent_Key():
 return key(_that);case HelpEvent_Chat():
-return chat(_that);}
+return chat(_that);case HelpEvent_Received():
+return received(_that);case HelpEvent_Point():
+return point(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -112,7 +116,7 @@ return chat(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( HelpEvent_Asking value)?  asking,TResult? Function( HelpEvent_Watching value)?  watching,TResult? Function( HelpEvent_Tap value)?  tap,TResult? Function( HelpEvent_LongPress value)?  longPress,TResult? Function( HelpEvent_Swipe value)?  swipe,TResult? Function( HelpEvent_Scroll value)?  scroll,TResult? Function( HelpEvent_Text value)?  text,TResult? Function( HelpEvent_Key value)?  key,TResult? Function( HelpEvent_Chat value)?  chat,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( HelpEvent_Asking value)?  asking,TResult? Function( HelpEvent_Watching value)?  watching,TResult? Function( HelpEvent_Tap value)?  tap,TResult? Function( HelpEvent_LongPress value)?  longPress,TResult? Function( HelpEvent_Swipe value)?  swipe,TResult? Function( HelpEvent_Scroll value)?  scroll,TResult? Function( HelpEvent_Text value)?  text,TResult? Function( HelpEvent_Key value)?  key,TResult? Function( HelpEvent_Chat value)?  chat,TResult? Function( HelpEvent_Received value)?  received,TResult? Function( HelpEvent_Point value)?  point,}){
 final _that = this;
 switch (_that) {
 case HelpEvent_Asking() when asking != null:
@@ -124,7 +128,9 @@ return swipe(_that);case HelpEvent_Scroll() when scroll != null:
 return scroll(_that);case HelpEvent_Text() when text != null:
 return text(_that);case HelpEvent_Key() when key != null:
 return key(_that);case HelpEvent_Chat() when chat != null:
-return chat(_that);case _:
+return chat(_that);case HelpEvent_Received() when received != null:
+return received(_that);case HelpEvent_Point() when point != null:
+return point(_that);case _:
   return null;
 
 }
@@ -141,7 +147,7 @@ return chat(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String by,  String code)?  asking,TResult Function( String? by)?  watching,TResult Function( double x,  double y)?  tap,TResult Function( double x,  double y,  int ms)?  longPress,TResult Function( Float64List xs,  Float64List ys,  int ms)?  swipe,TResult Function( double x,  double y,  int dx,  int dy)?  scroll,TResult Function( String text)?  text,TResult Function( String key)?  key,TResult Function( String from,  String text)?  chat,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String by,  String code)?  asking,TResult Function( String? by)?  watching,TResult Function( double x,  double y)?  tap,TResult Function( double x,  double y,  int ms)?  longPress,TResult Function( Float64List xs,  Float64List ys,  int ms)?  swipe,TResult Function( double x,  double y,  int dx,  int dy)?  scroll,TResult Function( String text)?  text,TResult Function( String key)?  key,TResult Function( String from,  String text)?  chat,TResult Function( String path)?  received,TResult Function( double x,  double y)?  point,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case HelpEvent_Asking() when asking != null:
 return asking(_that.by,_that.code);case HelpEvent_Watching() when watching != null:
@@ -152,7 +158,9 @@ return swipe(_that.xs,_that.ys,_that.ms);case HelpEvent_Scroll() when scroll != 
 return scroll(_that.x,_that.y,_that.dx,_that.dy);case HelpEvent_Text() when text != null:
 return text(_that.text);case HelpEvent_Key() when key != null:
 return key(_that.key);case HelpEvent_Chat() when chat != null:
-return chat(_that.from,_that.text);case _:
+return chat(_that.from,_that.text);case HelpEvent_Received() when received != null:
+return received(_that.path);case HelpEvent_Point() when point != null:
+return point(_that.x,_that.y);case _:
   return orElse();
 
 }
@@ -170,7 +178,7 @@ return chat(_that.from,_that.text);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String by,  String code)  asking,required TResult Function( String? by)  watching,required TResult Function( double x,  double y)  tap,required TResult Function( double x,  double y,  int ms)  longPress,required TResult Function( Float64List xs,  Float64List ys,  int ms)  swipe,required TResult Function( double x,  double y,  int dx,  int dy)  scroll,required TResult Function( String text)  text,required TResult Function( String key)  key,required TResult Function( String from,  String text)  chat,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String by,  String code)  asking,required TResult Function( String? by)  watching,required TResult Function( double x,  double y)  tap,required TResult Function( double x,  double y,  int ms)  longPress,required TResult Function( Float64List xs,  Float64List ys,  int ms)  swipe,required TResult Function( double x,  double y,  int dx,  int dy)  scroll,required TResult Function( String text)  text,required TResult Function( String key)  key,required TResult Function( String from,  String text)  chat,required TResult Function( String path)  received,required TResult Function( double x,  double y)  point,}) {final _that = this;
 switch (_that) {
 case HelpEvent_Asking():
 return asking(_that.by,_that.code);case HelpEvent_Watching():
@@ -181,7 +189,9 @@ return swipe(_that.xs,_that.ys,_that.ms);case HelpEvent_Scroll():
 return scroll(_that.x,_that.y,_that.dx,_that.dy);case HelpEvent_Text():
 return text(_that.text);case HelpEvent_Key():
 return key(_that.key);case HelpEvent_Chat():
-return chat(_that.from,_that.text);}
+return chat(_that.from,_that.text);case HelpEvent_Received():
+return received(_that.path);case HelpEvent_Point():
+return point(_that.x,_that.y);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -195,7 +205,7 @@ return chat(_that.from,_that.text);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String by,  String code)?  asking,TResult? Function( String? by)?  watching,TResult? Function( double x,  double y)?  tap,TResult? Function( double x,  double y,  int ms)?  longPress,TResult? Function( Float64List xs,  Float64List ys,  int ms)?  swipe,TResult? Function( double x,  double y,  int dx,  int dy)?  scroll,TResult? Function( String text)?  text,TResult? Function( String key)?  key,TResult? Function( String from,  String text)?  chat,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String by,  String code)?  asking,TResult? Function( String? by)?  watching,TResult? Function( double x,  double y)?  tap,TResult? Function( double x,  double y,  int ms)?  longPress,TResult? Function( Float64List xs,  Float64List ys,  int ms)?  swipe,TResult? Function( double x,  double y,  int dx,  int dy)?  scroll,TResult? Function( String text)?  text,TResult? Function( String key)?  key,TResult? Function( String from,  String text)?  chat,TResult? Function( String path)?  received,TResult? Function( double x,  double y)?  point,}) {final _that = this;
 switch (_that) {
 case HelpEvent_Asking() when asking != null:
 return asking(_that.by,_that.code);case HelpEvent_Watching() when watching != null:
@@ -206,7 +216,9 @@ return swipe(_that.xs,_that.ys,_that.ms);case HelpEvent_Scroll() when scroll != 
 return scroll(_that.x,_that.y,_that.dx,_that.dy);case HelpEvent_Text() when text != null:
 return text(_that.text);case HelpEvent_Key() when key != null:
 return key(_that.key);case HelpEvent_Chat() when chat != null:
-return chat(_that.from,_that.text);case _:
+return chat(_that.from,_that.text);case HelpEvent_Received() when received != null:
+return received(_that.path);case HelpEvent_Point() when point != null:
+return point(_that.x,_that.y);case _:
   return null;
 
 }
@@ -840,6 +852,144 @@ class _$HelpEvent_ChatCopyWithImpl<$Res>
 from: null == from ? _self.from : from // ignore: cast_nullable_to_non_nullable
 as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class HelpEvent_Received extends HelpEvent {
+  const HelpEvent_Received({required this.path}): super._();
+  
+
+ final  String path;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HelpEvent_ReceivedCopyWith<HelpEvent_Received> get copyWith => _$HelpEvent_ReceivedCopyWithImpl<HelpEvent_Received>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HelpEvent_Received&&(identical(other.path, path) || other.path == path));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,path);
+}
+
+@override
+String toString() {
+    return 'HelpEvent.received(path: $path)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HelpEvent_ReceivedCopyWith<$Res> implements $HelpEventCopyWith<$Res> {
+  factory $HelpEvent_ReceivedCopyWith(HelpEvent_Received value, $Res Function(HelpEvent_Received) _then) = _$HelpEvent_ReceivedCopyWithImpl;
+@useResult
+$Res call({
+ String path
+});
+
+
+
+
+}
+/// @nodoc
+class _$HelpEvent_ReceivedCopyWithImpl<$Res>
+    implements $HelpEvent_ReceivedCopyWith<$Res> {
+  _$HelpEvent_ReceivedCopyWithImpl(this._self, this._then);
+
+  final HelpEvent_Received _self;
+  final $Res Function(HelpEvent_Received) _then;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? path = null,}) {
+  return _then(HelpEvent_Received(
+path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class HelpEvent_Point extends HelpEvent {
+  const HelpEvent_Point({required this.x, required this.y}): super._();
+  
+
+ final  double x;
+ final  double y;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HelpEvent_PointCopyWith<HelpEvent_Point> get copyWith => _$HelpEvent_PointCopyWithImpl<HelpEvent_Point>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HelpEvent_Point&&(identical(other.x, x) || other.x == x)&&(identical(other.y, y) || other.y == y));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,x,y);
+}
+
+@override
+String toString() {
+    return 'HelpEvent.point(x: $x, y: $y)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HelpEvent_PointCopyWith<$Res> implements $HelpEventCopyWith<$Res> {
+  factory $HelpEvent_PointCopyWith(HelpEvent_Point value, $Res Function(HelpEvent_Point) _then) = _$HelpEvent_PointCopyWithImpl;
+@useResult
+$Res call({
+ double x, double y
+});
+
+
+
+
+}
+/// @nodoc
+class _$HelpEvent_PointCopyWithImpl<$Res>
+    implements $HelpEvent_PointCopyWith<$Res> {
+  _$HelpEvent_PointCopyWithImpl(this._self, this._then);
+
+  final HelpEvent_Point _self;
+  final $Res Function(HelpEvent_Point) _then;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? x = null,Object? y = null,}) {
+  return _then(HelpEvent_Point(
+x: null == x ? _self.x : x // ignore: cast_nullable_to_non_nullable
+as double,y: null == y ? _self.y : y // ignore: cast_nullable_to_non_nullable
+as double,
   ));
 }
 

@@ -574,19 +574,33 @@ shared (with **Stop** in the notification) for as long as it is. The
 whole screen is shared, not one app, and it stays on while it is. You see
 the phone in your session with **Back**, **Home** and **Recent Apps** on
 the toolbar (in More on a narrow screen), and **Notifications** and
-**Quick Settings** in More. To let you tap, swipe and type,
-they turn on **Periscope Get Help** in Android's Accessibility settings
-(the app opens them); if Android says the setting is restricted, they
-first open Periscope in Settings > Apps, tap the menu and choose **Allow
-restricted settings**. Android 16 won't let it be turned on during a
-phone call (the app says so): they hang up, turn it on, and call back.
-Installing the app is best done before the call too. Without it you can only watch, and your session
-says so. Back on the phone (theirs or yours) puts Periscope behind and
-the session carries on; **Cancel** or **Stop Sharing** ends it. If your
-connection drops for a moment, coming back doesn't ask them to share the
-screen again. A phone shares no sound or clipboard. Nothing stays behind:
-when either of you ends it, the phone forgets the server and leaves the
-list.
+**Quick Settings** in More.
+
+To let you tap, swipe and type, they turn on **Periscope Get Help** in
+Android's Accessibility settings (the app opens them). If Android says the
+setting is restricted, they first open Periscope in Settings > Apps, tap
+the menu and choose **Allow restricted settings**. Android 16 won't let it
+be turned on during a phone call (the app says so): they hang up, turn it
+on, and call back. Installing the app is best done before the call too.
+Without it you can only watch, and your session says so; then a click or
+tap on the picture **points**: a ring shows on their screen for a moment,
+where to tap, and nothing is pressed. Pointing needs control on, or
+**Display Over Other Apps** allowed (the app offers it).
+
+Back on the phone (theirs or yours) puts Periscope behind and the session
+carries on; **Cancel** or **Stop Sharing** ends it. If your connection
+drops for a moment, coming back doesn't ask them to share the screen
+again. Nothing stays behind but the files you sent (in their Downloads):
+when either of you ends it, the phone forgets the server, leaves the list,
+and what they shared is gone from Periscope.
+
+**Files and sound with a phone:** **Send Files** puts files on the phone
+(dropped on the picture too); they're saved in its Downloads, and the
+person can open each from Periscope. They can **Share Files With** you:
+the files they pick show in **Browse Files**, in Shared, for you to
+download. Only those, never the rest of the phone. **Share Sound** (off
+until they turn it on, Android 10 and later) lets you hear what the phone
+plays, never its microphone or a call. A phone's clipboard isn't shared.
 
 ## Hosts and the web terminal
 

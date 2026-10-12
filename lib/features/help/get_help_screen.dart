@@ -377,6 +377,8 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
       _heading(context, PsIcons.screencast, l.getHelpWatchingTitle(by), '${l.getHelpWatchingBody} ${_session.canControl ? l.getHelpWatchingControl : l.getHelpWatchingViewOnly}'),
       // Turning control on is no use to a helper let in only to watch.
       if (!_session.controlOn && !_session.viewOnly) ...<Widget>[_control(context), const SizedBox(height: Tk.s4)],
+      // Without control, pointing is how they show where to tap.
+      if (!_session.canControl && !_session.canPoint && HelpDevice.supported) ...<Widget>[_point(context, by), const SizedBox(height: Tk.s4)],
       // The conversation with the helper, as a session's chat.
       Container(
         constraints: const BoxConstraints(minHeight: 120),
@@ -423,9 +425,131 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
           IconButton(tooltip: l.sessionChatSend, onPressed: send, icon: const Icon(PsIcons.paperPlaneRight)),
         ],
       ),
+      if (_session.canShareSound) ...<Widget>[
+        const SizedBox(height: Tk.s4),
+        _sound(context, by),
+      ],
+      if (_session.canShareFiles || _session.received.isNotEmpty) ...<Widget>[
+        const SizedBox(height: Tk.s4),
+        _files(context, by),
+      ],
       const SizedBox(height: Tk.s5),
       FilledButton.icon(style: dangerButtonStyle(context), onPressed: () => unawaited(_leave()), icon: const Icon(PsIcons.stopFill, size: 18), label: Text(l.getHelpStopSharing)),
     ];
+  }
+
+  /// Letting the helper point (Display Over Other Apps), while they can't
+  /// tap.
+  Widget _point(BuildContext context, String by) {
+    final l = context.l10n;
+    final t = Theme.of(context).textTheme;
+    final c = PsColors.of(context);
+    return Container(
+      padding: const EdgeInsets.all(Tk.s4),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Tk.radius),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(PsIcons.cursorClick, color: c.textSecondary),
+              const SizedBox(width: Tk.s3),
+              Expanded(child: Text(l.getHelpPointTitle(by), style: t.titleSmall)),
+            ],
+          ),
+          const SizedBox(height: Tk.s2),
+          Text(l.getHelpPointBody(by), style: t.bodyMedium?.copyWith(color: c.textSecondary)),
+          const SizedBox(height: Tk.s3),
+          OutlinedButton.icon(onPressed: () => unawaited(HelpDevice.openPointSettings()), icon: const Icon(PsIcons.gear, size: 18), label: Text(l.getHelpPointOpen)),
+        ],
+      ),
+    );
+  }
+
+  /// The phone's sound, shared with the helper or not (off at first).
+  Widget _sound(BuildContext context, String by) {
+    final l = context.l10n;
+    final t = Theme.of(context).textTheme;
+    final c = PsColors.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Tk.radius),
+        border: Border.all(color: c.border),
+      ),
+      child: SwitchListTile(
+        value: _session.soundOn,
+        onChanged: (on) => unawaited(_session.setSound(on)),
+        secondary: Icon(_session.soundOn ? PsIcons.speakerHigh : PsIcons.speakerSlash, color: _session.soundOn ? c.accent : c.textSecondary),
+        title: Text(l.getHelpSoundTitle),
+        subtitle: Text(
+          _session.soundDenied ? l.getHelpSoundDenied : l.getHelpSoundBody(by),
+          style: t.bodySmall?.copyWith(color: _session.soundDenied ? c.danger : c.textSecondary),
+        ),
+      ),
+    );
+  }
+
+  /// Files the helper sent (saved in Downloads, each to open), and sharing
+  /// some back.
+  Widget _files(BuildContext context, String by) {
+    final l = context.l10n;
+    final t = Theme.of(context).textTheme;
+    final c = PsColors.of(context);
+    return Container(
+      padding: const EdgeInsets.all(Tk.s4),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Tk.radius),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(PsIcons.folderOpen, color: c.textSecondary),
+              const SizedBox(width: Tk.s3),
+              Expanded(child: Text(l.getHelpFilesTitle, style: t.titleSmall)),
+            ],
+          ),
+          const SizedBox(height: Tk.s2),
+          Text(l.getHelpFilesHint(by), style: t.bodyMedium?.copyWith(color: c.textSecondary)),
+          for (final f in _session.received)
+            Padding(
+              padding: const EdgeInsets.only(top: Tk.s2),
+              child: Row(
+                children: <Widget>[
+                  Icon(PsIcons.file, size: 18, color: c.textSecondary),
+                  const SizedBox(width: Tk.s2),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(f.name, overflow: TextOverflow.ellipsis),
+                        if (f.uri == null) Text(l.getHelpFilesNotSaved, style: t.bodySmall?.copyWith(color: c.textFaint)),
+                      ],
+                    ),
+                  ),
+                  if (f.uri != null) TextButton(onPressed: () => unawaited(_session.open(f)), child: Text(l.getHelpFilesOpen)),
+                ],
+              ),
+            ),
+          if (_session.canShareFiles) ...<Widget>[
+            const SizedBox(height: Tk.s3),
+            OutlinedButton.icon(
+              onPressed: () => unawaited(_session.shareFiles()),
+              icon: const Icon(PsIcons.uploadSimple, size: 18),
+              label: Text(l.getHelpFilesShare(by)),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   List<Widget> _ended(BuildContext context) {

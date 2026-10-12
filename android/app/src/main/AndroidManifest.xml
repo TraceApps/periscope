@@ -15,6 +15,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Get Help: the screen shared while the person helps (HelpCaptureService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- Get Help: the helper's pointing drawn over other apps, when the person
+         allows it (only while helping, and it takes no touches). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Sending the microphone to a remote desktop, when a host has it on.
          Asked for at that moment, never at install. -->

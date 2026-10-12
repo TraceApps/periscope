@@ -1714,6 +1714,18 @@ abstract class AppLocalizations {
   /// **'You can look at this computer, not control it.'**
   String get sessionControlLimited;
 
+  /// No description provided for @sessionPhoneLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'You can see this phone, not control it. Click or tap to point at something on it.'**
+  String get sessionPhoneLimited;
+
+  /// No description provided for @sessionPhoneLimitedNoPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can see this phone, not control it.'**
+  String get sessionPhoneLimitedNoPoint;
+
   /// No description provided for @sessionTypeClipboard.
   ///
   /// In en, this message translates to:
@@ -16598,6 +16610,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Messages with your helper show here.'**
   String get getHelpNoChat;
+
+  /// No description provided for @getHelpPointTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Let {by} Point'**
+  String getHelpPointTitle(String by);
+
+  /// No description provided for @getHelpPointBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{by} can circle things on your screen to show you where to tap. Nothing is tapped for you.'**
+  String getHelpPointBody(String by);
+
+  /// No description provided for @getHelpPointOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Display Over Other Apps'**
+  String get getHelpPointOpen;
+
+  /// No description provided for @getHelpSoundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Sound'**
+  String get getHelpSoundTitle;
+
+  /// No description provided for @getHelpSoundBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{by} hears what this phone plays. Never the microphone or calls.'**
+  String getHelpSoundBody(String by);
+
+  /// No description provided for @getHelpSoundDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope wasn\'t allowed to share sound. You can allow it in Settings > Apps > Periscope > Permissions.'**
+  String get getHelpSoundDenied;
+
+  /// No description provided for @getHelpFilesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get getHelpFilesTitle;
+
+  /// No description provided for @getHelpFilesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Files {by} sends you are saved in Downloads.'**
+  String getHelpFilesHint(String by);
+
+  /// No description provided for @getHelpFilesShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Files With {by}'**
+  String getHelpFilesShare(String by);
+
+  /// No description provided for @getHelpFilesOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get getHelpFilesOpen;
+
+  /// No description provided for @getHelpFilesNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save this one in Downloads.'**
+  String get getHelpFilesNotSaved;
+
+  /// No description provided for @getHelpSharedFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'I shared {names} with you. It\'s in Browse Files, in Shared.'**
+  String getHelpSharedFiles(String names);
 
   /// No description provided for @activityOnlyPerson.
   ///

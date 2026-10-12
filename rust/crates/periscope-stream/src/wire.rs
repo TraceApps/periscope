@@ -85,6 +85,10 @@ pub enum InputEvent {
     /// `n home`, `n recents`, `n notifications`): what its screen has no
     /// key for. A computer ignores it.
     Nav(Nav),
+    /// Points at a place on a phone being helped, by a helper only watching
+    /// (`u x y`, fractions of the picture): a circle shows there for a
+    /// moment. Nothing is pressed. A computer ignores it.
+    Point { x: f64, y: f64 },
     /// Asks to pair this device, by this name: someone at the computer
     /// allows it once, and it's let in on its own from then on.
     Pair(String),
@@ -136,6 +140,11 @@ impl Nav {
 /// The line a viewer sends for [nav].
 pub fn nav_message(nav: Nav) -> String {
     format!("n {}", nav.word())
+}
+
+/// The line a viewer sends to point at [x], [y] (fractions of the picture).
+pub fn point_message(x: f64, y: f64) -> String {
+    format!("u {:.4} {:.4}", x.clamp(0.0, 1.0), y.clamp(0.0, 1.0))
 }
 
 /// How the agent answers a viewer, before anything else flows: let in, the
@@ -244,6 +253,14 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     }
     if kind == "n" {
         return Some(InputEvent::Nav(Nav::from_word(a)?));
+    }
+    if kind == "u" {
+        let x: f64 = a.parse().ok()?;
+        let y: f64 = parts.next()?.parse().ok()?;
+        if !x.is_finite() || !y.is_finite() {
+            return None;
+        }
+        return Some(InputEvent::Point { x: x.clamp(0.0, 1.0), y: y.clamp(0.0, 1.0) });
     }
     if kind == "c" {
         #[derive(serde::Deserialize)]

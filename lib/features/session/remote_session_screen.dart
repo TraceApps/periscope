@@ -338,6 +338,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   bool _controlLimited = false;
 
   bool get _isPhone => _agentOsId == 'android';
+
+  /// A phone that shows where the helper points (About.limits has no
+  /// "point"): while only watching, a click or tap points there.
+  bool _phonePoints = false;
+
+  /// A press that may be a point: its pointer, where and when.
+  (int, Offset, DateTime)? _pointFrom;
   bool _gameMode = false;
 
   void _setGameMode(bool on, {bool quiet = false}) {
@@ -1889,6 +1896,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _agentGameMode = gameMode;
           _agentOsId = osId;
         });
+        _phonePoints = osId == 'android' && !limits.contains('point');
         // Only to watch there: view only, saying so; allowed again (control
         // turned on at a phone being helped), control is back.
         final limited = limits.contains('control');
@@ -1898,7 +1906,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             if (!_viewOnly) _setViewOnly(true);
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
-              ..showSnackBar(SnackBar(content: Text(context.l10n.sessionControlLimited)));
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(
+                    osId != 'android'
+                        ? context.l10n.sessionControlLimited
+                        : _phonePoints
+                        ? context.l10n.sessionPhoneLimited
+                        : context.l10n.sessionPhoneLimitedNoPoint,
+                  ),
+                ),
+              );
           } else if (_viewOnly) {
             _setViewOnly(false);
           }
@@ -4357,6 +4375,24 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     ];
   }
 
+  /// Only watching a phone: a click or tap (not a drag or a long press)
+  /// points there, a ring shown on the phone for a moment.
+  void _pointIfTapped(PointerUpEvent e) {
+    final from = _pointFrom;
+    _pointFrom = null;
+    final id = _textureId;
+    if (from == null || id == null || from.$1 != e.pointer || !_viewOnly || !_phonePoints) return;
+    if ((e.localPosition - from.$2).distance > 12 || DateTime.now().difference(from.$3) > const Duration(milliseconds: 600)) return;
+    final remote = _viewport.toRemote(e.localPosition);
+    final size = _viewport.remote;
+    if (size.isEmpty) return;
+    try {
+      agent.agentPoint(textureId: id, x: remote.dx / size.width, y: remote.dy / size.height);
+    } catch (_) {
+      // The session's over.
+    }
+  }
+
   /// A phone's own button (Back, Home, Recent Apps), for one being helped.
   void _phoneButton(String button) {
     final id = _textureId;
@@ -4823,6 +4859,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               behavior: HitTestBehavior.opaque,
               onPointerDown: (e) {
                 if (_overlayPointers.contains(e.pointer)) return;
+                _pointFrom = _viewOnly && _phonePoints ? (e.pointer, e.localPosition, DateTime.now()) : null;
                 if (!_imeFocus.hasFocus) _focus.requestFocus();
                 // A click on the remote takes the system keys again.
                 if (_keysGivenBack) {
@@ -4847,6 +4884,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               },
               onPointerUp: (e) {
                 if (_overlayPointers.remove(e.pointer)) return;
+                _pointIfTapped(e);
                 if (_isTouch(e)) {
                   _touch.up(e.pointer);
                   _loupeUp(e);

@@ -25,6 +25,7 @@ mod audio {
 }
 pub mod files;
 pub mod host;
+pub mod host_files;
 pub mod identity;
 mod pacing;
 pub mod pairing;
@@ -136,6 +137,9 @@ pub enum Control {
     /// A phone or tablet's own button (Back, Home, Recents), for one being
     /// helped (wire::InputEvent::Nav).
     Nav(wire::Nav),
+    /// Pointing at a place on a phone being helped, only watching
+    /// (wire::InputEvent::Point).
+    Point { x: f64, y: f64 },
     /// A game controller's whole state (see wire::InputEvent::Gamepad), for
     /// the computer to play as a controller plugged into it.
     Gamepad { pad: u8, buttons: u32, sticks: [i16; 4], triggers: [u8; 2] },
@@ -1078,6 +1082,7 @@ fn session(
                 Control::MoveBy(..) if paused => continue,
                 Control::MoveBy(dx, dy) => format!("d {dx:.1} {dy:.1}"),
                 Control::Nav(nav) => wire::nav_message(nav),
+                Control::Point { x, y } => wire::point_message(x, y),
                 // Kept while paused, and sent on coming back.
                 Control::Gamepad { pad, buttons, sticks, triggers } => {
                     let say = format!(

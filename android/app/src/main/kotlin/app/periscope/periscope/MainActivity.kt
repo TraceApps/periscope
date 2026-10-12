@@ -58,6 +58,8 @@ class MainActivity : FlutterFragmentActivity() {
      *  with the notification's words for when it's given. */
     private var help: MethodChannel? = null
     private var pendingCapture: Pair<MethodChannel.Result, Map<*, *>>? = null
+    /** Files the person is picking to share: the answer, and where they go. */
+    private var pendingPick: Pair<MethodChannel.Result, java.io.File>? = null
 
     /** A microphone permission request waiting on the user's answer. */
     private var pendingMicrophone: MethodChannel.Result? = null
@@ -994,12 +996,43 @@ class MainActivity : FlutterFragmentActivity() {
                 startActivityForResult(ask, HELP_CAPTURE_REQUEST)
             }
             "stopCapture" -> {
+                HelpPointer.remove()
                 HelpCaptureService.stop(this)
                 result.success(null)
             }
             "toBack" -> {
                 moveTaskToBack(true)
                 result.success(null)
+            }
+            // Copies off the main thread: a big file would freeze the app.
+            "saveDownload" -> {
+                val path = a["path"] as? String ?: ""
+                Thread { HelpFiles.saveToDownloads(this, path).also { saved -> runOnUiThread { result.success(saved) } } }.start()
+            }
+            "canPoint" -> result.success(HelpPointer.possible(this))
+            "openPointSettings" -> {
+                HelpPointer.openSettings(this)
+                result.success(null)
+            }
+            "point" -> {
+                HelpPointer.show(this, d("x"), d("y"))
+                result.success(null)
+            }
+            "startSound" -> result.success(HelpCapture.startSound())
+            "stopSound" -> {
+                HelpCapture.stopSound()
+                result.success(null)
+            }
+            "openFile" -> result.success(HelpFiles.open(this, a["uri"] as? String ?: "", a["name"] as? String ?: ""))
+            "pickFiles" -> {
+                pendingPick?.first?.success(emptyList<String>())
+                pendingPick = Pair(result, java.io.File(a["dest"] as? String ?: ""))
+                val pick = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("*/*")
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                @Suppress("DEPRECATION")
+                startActivityForResult(pick, HELP_PICK_REQUEST)
             }
             "gesture" -> {
                 val c = HelpControl.instance
@@ -1030,6 +1063,21 @@ class MainActivity : FlutterFragmentActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == HELP_PICK_REQUEST) {
+            val (result, dest) = pendingPick ?: return
+            pendingPick = null
+            val uris = mutableListOf<android.net.Uri>()
+            if (resultCode == RESULT_OK) {
+                data?.clipData?.let { c -> for (i in 0 until c.itemCount) uris.add(c.getItemAt(i).uri) }
+                if (uris.isEmpty()) data?.data?.let { uris.add(it) }
+            }
+            if (uris.isEmpty()) {
+                result.success(emptyList<String>())
+                return
+            }
+            Thread { HelpFiles.copyInto(this, uris, dest).also { names -> runOnUiThread { result.success(names) } } }.start()
+            return
+        }
         if (requestCode == HELP_CAPTURE_REQUEST) {
             val (result, words) = pendingCapture ?: return
             pendingCapture = null
@@ -1163,6 +1211,7 @@ class MainActivity : FlutterFragmentActivity() {
         private const val SAVE_REQUEST = 72
         private const val FOLDER_REQUEST = 74
         private const val HELP_CAPTURE_REQUEST = 75
+        private const val HELP_PICK_REQUEST = 76
         /** A launcher shortcut or the tile: connect to, or wake, a host. */
         const val ACTION_CONNECT = "app.periscope.CONNECT"
         const val ACTION_WAKE = "app.periscope.WAKE"

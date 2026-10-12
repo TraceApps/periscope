@@ -64,6 +64,44 @@ class HelpDevice {
 
   static Future<void> stopCapture() => channel.invokeMethod<void>('stopCapture');
 
+  /// [path] (a file the helper sent) put in Downloads: {uri, name} there,
+  /// or null if it couldn't be.
+  static Future<Map<String, String>?> saveDownload(String path) async {
+    final saved = await channel.invokeMapMethod<String, String>('saveDownload', <String, Object?>{'path': path});
+    return saved;
+  }
+
+  /// Opens a saved file ([uri] from [saveDownload]) with an app that takes
+  /// it; whether one did.
+  static Future<bool> openFile(String uri, String name) async =>
+      await channel.invokeMethod<bool>('openFile', <String, Object?>{'uri': uri, 'name': name}) ?? false;
+
+  /// Files the person picks, copied into [dest]: their names there.
+  static Future<List<String>> pickFiles(String dest) async =>
+      (await channel.invokeListMethod<String>('pickFiles', <String, Object?>{'dest': dest})) ?? const <String>[];
+
+  /// The device's sound shared with the helper (what apps play, never the
+  /// microphone or a call), Android 10 and later; asks for the permission
+  /// first. Whether it is.
+  static Future<bool> startSound() async {
+    final allowed = await const MethodChannel('app.periscope/permissions').invokeMethod<bool>('microphone') ?? false;
+    if (!allowed) return false;
+    return await channel.invokeMethod<bool>('startSound') ?? false;
+  }
+
+  static Future<void> stopSound() => channel.invokeMethod<void>('stopSound');
+
+  /// Whether the helper's pointing can be shown on the screen: control on
+  /// (its service draws it), or Display Over Other Apps allowed.
+  static Future<bool> canPoint() async => await channel.invokeMethod<bool>('canPoint') ?? false;
+
+  /// Android's Display Over Other Apps setting for Periscope.
+  static Future<void> openPointSettings() => channel.invokeMethod<void>('openPointSettings');
+
+  /// A circle shown at [x], [y] (fractions of the screen) for a moment.
+  static Future<void> point(double x, double y) =>
+      channel.invokeMethod<void>('point', <String, Object?>{'x': x, 'y': y});
+
   /// The app put behind (Back while helping), the session kept.
   static Future<void> toBack() => channel.invokeMethod<void>('toBack');
 

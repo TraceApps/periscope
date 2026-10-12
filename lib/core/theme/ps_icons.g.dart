@@ -102,6 +102,7 @@ abstract final class PsIcons {
   static const IconData crosshair = IconData(0xe1d6, fontFamily: 'PhosphorRegular');
   static const IconData crown = IconData(0xe614, fontFamily: 'PhosphorRegular');
   static const IconData cursor = IconData(0xe1dc, fontFamily: 'PhosphorRegular');
+  static const IconData cursorClick = IconData(0xe7c8, fontFamily: 'PhosphorRegular');
   static const IconData cursorText = IconData(0xe7d8, fontFamily: 'PhosphorRegular');
   static const IconData database = IconData(0xe1de, fontFamily: 'PhosphorRegular');
   static const IconData desktopTower = IconData(0xe562, fontFamily: 'PhosphorRegular');

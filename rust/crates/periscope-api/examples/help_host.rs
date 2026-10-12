@@ -8,6 +8,9 @@
 //!
 //! HELP_ANSWER=yes|view|no answers the Allow question (yes by default);
 //! never leaves it unanswered (the question then withdrawn when they go).
+//! HELP_FILES=<folder> shares files there (Received and Shared), as the
+//! phone does its own. HELP_TONE=1 sends a tone where the phone sends its
+//! sound.
 
 use std::io::Write;
 use std::net::UdpSocket;
@@ -48,6 +51,7 @@ fn main() -> Result<()> {
     let link = std::env::args().nth(1).context("usage: help_host <server>/join/<token>")?;
     let (base, token) = link.rsplit_once("/join/").context("not a /join/ link")?;
     let identity = Identity::generate()?;
+    let files = std::env::var("HELP_FILES").ok().map(std::path::PathBuf::from);
     let about = About {
         id: Some("android".into()),
         name: Some("Android 15".into()),
@@ -55,6 +59,7 @@ fn main() -> Result<()> {
         host: Some("Test Phone".into()),
         encoder: Some("OpenH264 (test)".into()),
         chat: true,
+        files: files.is_some(),
         ..About::default()
     };
     let enrolled: Value = ureq::post(format!("{base}/api/enroll"))
@@ -65,9 +70,13 @@ fn main() -> Result<()> {
     let secret = enrolled["secret"].as_str().context("no secret")?.to_owned();
     log(&format!("enrolled as device {device}, helper {}", enrolled["owner"]));
 
-    let host = Arc::new(Host::start(identity, about.clone(), lan_ip()?));
+    let host = Arc::new(Host::start(identity, about.clone(), lan_ip()?, files));
     let pictures = host.clone();
     std::thread::spawn(move || pattern(&pictures));
+    if std::env::var("HELP_TONE").is_ok() {
+        let sound = host.clone();
+        std::thread::spawn(move || tone(&sound));
+    }
 
     let mut request = format!("{}/api/agent", base.replacen("http", "ws", 1)).into_client_request()?;
     request.headers_mut().insert("Authorization", format!("Bearer {device}.{secret}").parse()?);
@@ -129,6 +138,8 @@ fn main() -> Result<()> {
                     ws.send(Message::text(json!({ "type": "status", "viewer": who }).to_string()))?;
                 }
                 HostEvent::Gesture(g) => log(&format!("gesture: {g:?}")),
+                HostEvent::Received { path } => log(&format!("received: {path}")),
+                HostEvent::Point { x, y } => log(&format!("point: {x:.2} {y:.2}")),
                 HostEvent::Chat { from, text } => {
                     log(&format!("chat from {from}: {text}"));
                     host.chat("Test Phone".into(), format!("got: {text}"));
@@ -173,5 +184,21 @@ fn pattern(host: &Host) {
         }
         let next = start + Duration::from_millis(66 * (n + 1));
         std::thread::sleep(next.saturating_duration_since(Instant::now()));
+    }
+}
+
+/// A 440 Hz tone, 20 ms at a time, as the phone's sound comes.
+fn tone(host: &Host) {
+    let mut t = 0u64;
+    loop {
+        let pcm: Vec<i16> = (0..960)
+            .flat_map(|i| {
+                let v = ((t + i) as f64 * 440.0 * std::f64::consts::TAU / 48_000.0).sin() * 8000.0;
+                [v as i16, v as i16]
+            })
+            .collect();
+        t += 960;
+        host.sound(&pcm);
+        std::thread::sleep(Duration::from_millis(20));
     }
 }

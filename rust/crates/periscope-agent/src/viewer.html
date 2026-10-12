@@ -3275,6 +3275,18 @@ const chat = wireChat();
 const files = wireFiles();
 // View Only holds the pointer and keys back.
 wireInput(m => { if (!viewOnly) send(m); }, () => conn?.dc.bufferedAmount ?? 0, files);
+// Only watching a phone: a click or tap points there (a ring on the phone
+// for a moment, as the app's); nothing is pressed.
+const pointable = () => viewOnly && about.id === 'android' && !limits.has('point');
+let pointFrom = null;
+video.addEventListener('pointerdown', e => { pointFrom = pointable() ? { x: e.clientX, y: e.clientY, at: Date.now() } : null; });
+video.addEventListener('pointerup', e => {
+  const from = pointFrom;
+  pointFrom = null;
+  if (!from || !pointable() || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 12 || Date.now() - from.at > 600) return;
+  const p = spot(e);
+  if (p) send(`u ${p}`);
+});
 clip.send = m => { if (!viewOnly) send(m); };
 wireMore(send, () => conn?.pc, files);
 // This screen's size in its own pixels (as zoomed): more isn't worth
@@ -3748,7 +3760,9 @@ async function open(ready, bridge = useBridge) {
         limits = new Set(about.limits || []);
         if (limits.has('control') && !wasLimited) {
           viewOnly = true;
-          notice('You can look at this computer, not control it.');
+          notice(about.id !== 'android' ? 'You can look at this computer, not control it.'
+            : limits.has('point') ? 'You can see this phone, not control it.'
+            : 'You can see this phone, not control it. Click or tap to point at something on it.');
         } else if (wasLimited && !limits.has('control')) viewOnly = false;
         if (!bar.hidden) refreshBar();
         showMonitorsBtn();

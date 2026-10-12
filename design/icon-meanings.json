@@ -102,6 +102,10 @@
    "glyph": "cards-three"
   },
   {
+   "meaning": "Pointing at a phone's screen (helping on a phone)",
+   "glyph": "cursor-click"
+  },
+  {
    "meaning": "Phone's notifications pulled down (helping on a phone)",
    "glyph": "bell-simple"
   },

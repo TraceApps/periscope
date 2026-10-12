@@ -16,6 +16,7 @@
 
 use std::collections::{HashSet, VecDeque};
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
@@ -26,9 +27,10 @@ use str0m::IceConnectionState;
 use str0m::change::SdpOffer;
 use str0m::channel::ChannelId;
 use str0m::format::Codec;
-use str0m::media::{MediaKind, MediaTime, Mid};
+use str0m::media::{Frequency, MediaKind, MediaTime, Mid};
 use str0m::{Event, Input};
 
+use crate::host_files::{self, Shelf};
 use crate::identity::{self, Identity};
 use crate::peer::{Bell, Peer};
 use crate::wire::{self, About, ChatMessage, Hello, InputEvent, MonitorRect, Nav, Quality};
@@ -36,6 +38,8 @@ use crate::wire::{self, About, ChatMessage, Hello, InputEvent, MonitorRect, Nav,
 /// What the helper may do: the agent's rights (joining.rs).
 pub mod rights {
     pub const CONTROL: u8 = 1;
+    /// Files sent to the device, and what's shared there fetched.
+    pub const FILES: u8 = 2;
 }
 
 /// A helper's offer, as the server passes it on (its `connect` message).
@@ -96,6 +100,12 @@ pub enum HostEvent {
     Watching(Option<String>),
     Gesture(Gesture),
     Chat { from: String, text: String },
+    /// A file the helper sent, whole, at [path] (in the files folder's
+    /// Received).
+    Received { path: String },
+    /// The helper points at [x], [y] (fractions of the screen): shown as a
+    /// circle there for a moment. Whatever they may do, nothing's pressed.
+    Point { x: f64, y: f64 },
 }
 
 /// The person here's answer to [HostEvent::Asking].
@@ -119,6 +129,10 @@ pub struct Frame {
 enum Command {
     Arrival(Box<Arrival>),
     Frame(Frame),
+    /// 10 ms of the device's sound in Opus, captured at [at], [samples]
+    /// (per channel, at 48 kHz) in.
+    #[cfg_attr(not(feature = "sound"), allow(dead_code))]
+    Sound { packet: Vec<u8>, at: Instant, samples: u64 },
     Answer(Allow),
     Chat { from: String, text: String },
     About(About),
@@ -141,6 +155,25 @@ const BACK_WITHIN: Duration = Duration::from_secs(120);
 const JOINING_WITHIN: Duration = Duration::from_secs(180);
 /// A viewer heard nothing from this long is gone (as the agent's).
 const SILENT: Duration = Duration::from_secs(30);
+/// Sound as the agent sends it: 48 kHz stereo Opus in 10 ms packets.
+#[cfg(feature = "sound")]
+const SOUND_RATE: u32 = 48_000;
+#[cfg(feature = "sound")]
+const SOUND_FRAME: usize = 480 * 2;
+/// Sound captured longer ago than this isn't worth sending (as the agent's).
+const SOUND_STALE: Duration = Duration::from_millis(100);
+
+/// The device's sound, encoded as it comes.
+#[cfg(feature = "sound")]
+struct SoundEncoder {
+    encoder: opus2::Encoder,
+    pending: Vec<i16>,
+    samples: u64,
+    out: Vec<u8>,
+}
+
+/// A files channel this full waits before more goes on it (as the agent's).
+const FILES_BUFFER: usize = 2 * 1024 * 1024;
 /// How often the viewer hears how the connection is doing; the app takes
 /// 3.5 s without as a lost connection.
 const QUALITY_EVERY: Duration = Duration::from_secs(2);
@@ -156,12 +189,15 @@ pub struct Host {
     identity: Identity,
     ip: String,
     thread: Mutex<Option<JoinHandle<()>>>,
+    #[cfg(feature = "sound")]
+    sound: Mutex<Option<SoundEncoder>>,
 }
 
 impl Host {
     /// Ready for a helper, known by [identity] (the one it enrolled with),
-    /// telling them [about] this device, reached at [ip] on its network.
-    pub fn start(identity: Identity, about: About, ip: String) -> Self {
+    /// telling them [about] this device, reached at [ip] on its network;
+    /// [files], the folder files go to and come from (see [host_files]).
+    pub fn start(identity: Identity, about: About, ip: String, files: Option<PathBuf>) -> Self {
         let (commands, rx) = mpsc::channel();
         let (events_tx, events) = mpsc::channel();
         let bell = Arc::new(Bell::new());
@@ -170,9 +206,19 @@ impl Host {
         let (loop_bell, loop_keyframe) = (bell.clone(), keyframe.clone());
         let thread = std::thread::Builder::new()
             .name("periscope-help".into())
-            .spawn(move || Session::new(rx, events_tx, loop_bell, loop_keyframe, about, own).run())
+            .spawn(move || Session::new(rx, events_tx, loop_bell, loop_keyframe, about, own, files).run())
             .expect("a thread");
-        Self { commands, events: Mutex::new(events), bell, keyframe, identity, ip, thread: Mutex::new(Some(thread)) }
+        Self {
+            commands,
+            events: Mutex::new(events),
+            bell,
+            keyframe,
+            identity,
+            ip,
+            thread: Mutex::new(Some(thread)),
+            #[cfg(feature = "sound")]
+            sound: Mutex::new(None),
+        }
     }
 
     /// Answers a helper's offer (the server's `connect`): the answer to send
@@ -217,6 +263,39 @@ impl Host {
     pub fn frame(&self, frame: Frame) {
         if self.commands.send(Command::Frame(frame)).is_ok() {
             self.bell.ring();
+        }
+    }
+
+    /// The device's sound: 16-bit stereo at 48 kHz, interleaved, as it's
+    /// captured (any amount), sent in 10 ms Opus packets.
+    #[cfg(feature = "sound")]
+    pub fn sound(&self, pcm: &[i16]) {
+        let mut guard = self.sound.lock().unwrap();
+        if guard.is_none() {
+            let made = opus2::Encoder::new(SOUND_RATE, opus2::Channels::Stereo, opus2::Application::LowDelay).and_then(|mut e| {
+                e.set_bitrate(opus2::Bitrate::Bits(128_000))?;
+                Ok(e)
+            });
+            match made {
+                Ok(encoder) => *guard = Some(SoundEncoder { encoder, pending: Vec::new(), samples: 0, out: vec![0; 4000] }),
+                Err(e) => {
+                    tracing::warn!("help: no sound encoder: {e}");
+                    return;
+                }
+            }
+        }
+        let Some(s) = guard.as_mut() else { return };
+        s.pending.extend_from_slice(pcm);
+        let now = Instant::now();
+        while s.pending.len() >= SOUND_FRAME {
+            let frame: Vec<i16> = s.pending.drain(..SOUND_FRAME).collect();
+            let samples = s.samples;
+            s.samples += (SOUND_FRAME / 2) as u64;
+            let Ok(n) = s.encoder.encode(&frame, &mut s.out) else { continue };
+            let packet = s.out[..n].to_vec();
+            if self.commands.send(Command::Sound { packet, at: now, samples }).is_ok() {
+                self.bell.ring();
+            }
         }
     }
 
@@ -300,6 +379,16 @@ struct Viewer {
     loss: u32,
     touches: Touches,
     chats: HashSet<String>,
+    /// Its files channel, and what's being sent on it.
+    files: Option<ChannelId>,
+    shelf: Option<Shelf>,
+    /// What the channel had no room for, sent first, in order, next time.
+    held: VecDeque<host_files::Out>,
+    /// Its sound track; whether it wants sound ("a"), and whether its
+    /// window's out of sight ("p").
+    sound: Option<Mid>,
+    hears: bool,
+    paused: bool,
 }
 
 struct Session {
@@ -310,6 +399,7 @@ struct Session {
     keyframe_at: Option<Instant>,
     about: About,
     own: String,
+    files: Option<PathBuf>,
     viewer: Option<Viewer>,
     /// Let in lately: (fingerprint, by, rights, when).
     lately: VecDeque<(String, String, u8, Instant)>,
@@ -325,8 +415,10 @@ impl Session {
         keyframe: Arc<AtomicBool>,
         about: About,
         own: String,
+        files: Option<PathBuf>,
     ) -> Self {
         Self {
+            files,
             commands,
             events,
             bell,
@@ -379,6 +471,7 @@ impl Session {
         match c {
             Command::Arrival(a) => self.arrive(*a),
             Command::Frame(f) => self.frame(f),
+            Command::Sound { packet, at, samples } => self.sound(packet, at, samples),
             Command::Answer(allow) => self.answered(allow),
             Command::Chat { from, text } => {
                 if let Some(v) = self.viewer.as_mut().filter(|v| v.stage == Stage::In) {
@@ -435,6 +528,12 @@ impl Session {
             loss: 0,
             touches: Touches::default(),
             chats: HashSet::new(),
+            files: None,
+            shelf: None,
+            held: VecDeque::new(),
+            sound: None,
+            hears: true,
+            paused: false,
         });
     }
 
@@ -483,6 +582,20 @@ impl Session {
         let by = v.by.clone();
         self.emit(HostEvent::Watching(Some(by)));
         self.wish_keyframe();
+    }
+
+    fn sound(&mut self, packet: Vec<u8>, at: Instant, samples: u64) {
+        let Some(v) = self.viewer.as_mut() else { return };
+        if v.stage != Stage::In || !v.connected || !v.hears || v.paused || at.elapsed() > SOUND_STALE {
+            return;
+        }
+        let Some(mid) = v.sound else { return };
+        let Some(writer) = v.peer.rtc.writer(mid) else { return };
+        let Some(pt) = writer.payload_params().find(|p| p.spec().codec == Codec::Opus).map(|p| p.pt()) else { return };
+        if let Err(e) = writer.write(pt, at, MediaTime::new(samples, Frequency::FORTY_EIGHT_KHZ), packet) {
+            tracing::debug!("help: sound not sent: {e}");
+        }
+        let _ = v.peer.rtc.handle_input(Input::Timeout(Instant::now()));
     }
 
     fn frame(&mut self, f: Frame) {
@@ -558,6 +671,7 @@ impl Session {
             let Some(v) = self.viewer.as_mut() else { return };
             match e {
                 Event::MediaAdded(m) if m.kind == MediaKind::Video => v.mid = Some(m.mid),
+                Event::MediaAdded(m) if m.kind == MediaKind::Audio => v.sound = Some(m.mid),
                 Event::Connected => v.connected = true,
                 Event::KeyframeRequest(_) => {
                     if v.stage == Stage::In {
@@ -568,8 +682,30 @@ impl Session {
                     v.rtt = s.rtt.map(|d| d.as_millis() as u32);
                     v.loss = (s.loss.unwrap_or(0.0) * 1000.0) as u32;
                 }
-                Event::ChannelOpen(_, label) if label == "files" || label == "moves" => {}
+                Event::ChannelOpen(id, label) if label == "files" => {
+                    v.files = Some(id);
+                    // Only for a helper let in with files, once let in.
+                    if v.rights & rights::FILES != 0 {
+                        v.shelf = self.files.clone().and_then(|root| {
+                            Shelf::new(root).map_err(|e| tracing::warn!("help: no files folder: {e}")).ok()
+                        });
+                    }
+                }
+                Event::ChannelOpen(_, label) if label == "moves" => {}
                 Event::ChannelOpen(id, _) => self.channel_open(id),
+                Event::ChannelData(d) if Some(d.id) == v.files => {
+                    // Checked every time: View Only (or a return with less)
+                    // takes files away after the channel opened.
+                    let allowed = v.stage == Stage::In && v.rights & rights::FILES != 0;
+                    let reply = match v.shelf.as_mut().filter(|_| allowed) {
+                        Some(shelf) if d.binary => shelf.binary(&d.data),
+                        Some(shelf) => std::str::from_utf8(&d.data).ok().and_then(|t| shelf.text(t)),
+                        None => None,
+                    };
+                    if let Some(out) = reply {
+                        send_file(v, out);
+                    }
+                }
                 Event::ChannelData(d) if !d.binary => {
                     if let Ok(text) = std::str::from_utf8(&d.data) {
                         leaving |= self.lines(text);
@@ -584,7 +720,37 @@ impl Session {
             return self.drop_viewer();
         }
         self.introduce();
+        self.files_out();
         self.tick(Instant::now());
+    }
+
+    /// Files being fetched sent on while there's room, and files that came
+    /// in told.
+    fn files_out(&mut self) {
+        let Some(v) = self.viewer.as_mut() else { return };
+        let mut received = Vec::new();
+        if v.rights & rights::FILES == 0 {
+            // Files taken away: nothing more goes out, nothing half-done stays.
+            v.shelf = None;
+            v.held.clear();
+        }
+        if let (Some(id), Some(shelf)) = (v.files, v.shelf.as_mut()) {
+            while !v.held.is_empty() || shelf.reading() {
+                let room = v.peer.rtc.channel(id).is_some_and(|mut ch| ch.buffered_amount() < FILES_BUFFER);
+                if !room {
+                    break;
+                }
+                let Some(out) = v.held.pop_front().or_else(|| shelf.next_chunk()) else { break };
+                if let Err(out) = write_file(&mut v.peer, id, out) {
+                    v.held.push_front(out);
+                    break;
+                }
+            }
+            received = shelf.take_received();
+        }
+        for path in received {
+            self.emit(HostEvent::Received { path: path.display().to_string() });
+        }
     }
 
     fn keyframe_owed(&mut self) {
@@ -605,7 +771,8 @@ impl Session {
         let now = Instant::now();
         self.lately.retain(|(.., at)| now.duration_since(*at) < BACK_WITHIN);
         if let Some(&(_, _, rights, _)) = self.lately.iter().find(|(f, by, ..)| *f == v.fingerprint && *by == v.by) {
-            v.rights = v.rights.min(rights);
+            // What both allow: rights are flags, not an order.
+            v.rights &= rights;
             return self.let_in();
         }
         if v.ask {
@@ -624,11 +791,15 @@ impl Session {
         let Some(v) = self.viewer.as_mut() else { return false };
         let mut gestures = Vec::new();
         let mut chats = Vec::new();
+        let mut points = Vec::new();
         let mut leaving = false;
         let now = Instant::now();
         for ev in text.lines().filter_map(wire::parse) {
             match ev {
                 InputEvent::Leaving => leaving = true,
+                InputEvent::Sound(on) => v.hears = on,
+                InputEvent::Point { x, y } if v.stage == Stage::In => points.push((x, y)),
+                InputEvent::Paused(p) => v.paused = p,
                 InputEvent::Chat { id, text } if v.stage == Stage::In => {
                     send(v, &wire::chat_ack(&id));
                     if v.chats.insert(id) {
@@ -646,6 +817,10 @@ impl Session {
         }
         for text in chats {
             self.emit(HostEvent::Chat { from: from.clone(), text });
+        }
+        // Only the last of a burst: one circle, where they ended up.
+        if let Some(&(x, y)) = points.last() {
+            self.emit(HostEvent::Point { x, y });
         }
         leaving
     }
@@ -705,7 +880,39 @@ fn about_for(about: &About, rights: u8) -> About {
     if rights & rights::CONTROL == 0 && !a.limits.iter().any(|l| l == "control") {
         a.limits.push("control".to_owned());
     }
+    if rights & rights::FILES == 0 {
+        a.files = false;
+        if !a.limits.iter().any(|l| l == "files") {
+            a.limits.push("files".to_owned());
+        }
+    }
     a
+}
+
+/// An answer or a piece of a file, on the viewer's files channel.
+/// An answer, after anything held back, so it never overtakes the file it
+/// ends.
+fn send_file(v: &mut Viewer, out: host_files::Out) {
+    let Some(id) = v.files else { return };
+    v.held.push_back(out);
+    while let Some(next) = v.held.pop_front() {
+        if let Err(next) = write_file(&mut v.peer, id, next) {
+            v.held.push_front(next);
+            break;
+        }
+    }
+}
+
+/// Written, or handed back when the channel had no room.
+fn write_file(peer: &mut Peer, id: ChannelId, out: host_files::Out) -> Result<(), host_files::Out> {
+    let Some(mut ch) = peer.rtc.channel(id) else { return Ok(()) };
+    let ok = match &out {
+        host_files::Out::Text(t) => ch.write(false, t.as_bytes()),
+        host_files::Out::Binary(b) => ch.write(true, b),
+    }
+    .unwrap_or(false);
+    let _ = peer.rtc.handle_input(Input::Timeout(Instant::now()));
+    if ok { Ok(()) } else { Err(out) }
 }
 
 fn send(v: &mut Viewer, line: &str) -> bool {
@@ -1043,9 +1250,23 @@ mod tests {
     }
 
     #[test]
-    fn a_view_only_helper_is_told_it_cant_control() {
-        let about = About { id: Some("android".into()), ..About::default() };
-        assert_eq!(about_for(&about, 0).limits, vec!["control".to_owned()]);
-        assert!(about_for(&about, rights::CONTROL).limits.is_empty());
+    fn a_point_is_a_place_and_never_a_press() {
+        assert_eq!(wire::parse("u 0.25 0.75"), Some(InputEvent::Point { x: 0.25, y: 0.75 }));
+        assert_eq!(wire::parse("u 2 -1"), Some(InputEvent::Point { x: 1.0, y: 0.0 }));
+        assert_eq!(wire::parse("u NaN 0.5"), None);
+        assert_eq!(wire::point_message(0.5, 1.5), "u 0.5000 1.0000");
+        let mut t = Touches::default();
+        assert!(feed(&mut t, &["u 0.5 0.5"], Instant::now(), 10).is_empty());
+    }
+
+    #[test]
+    fn a_view_only_helper_is_told_it_cant_control_or_send_files() {
+        let about = About { id: Some("android".into()), files: true, ..About::default() };
+        let watching = about_for(&about, 0);
+        assert_eq!(watching.limits, vec!["control".to_owned(), "files".to_owned()]);
+        assert!(!watching.files);
+        let helping = about_for(&about, rights::CONTROL | rights::FILES);
+        assert!(helping.limits.is_empty());
+        assert!(helping.files);
     }
 }

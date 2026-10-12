@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 
 import '../../core/platform/help_device.dart';
 import '../../l10n/l10n.dart';
@@ -39,14 +40,22 @@ class HelpChatLine {
   final String text;
 }
 
+/// A file the helper sent: its name, and where it's saved (Downloads), if
+/// it could be.
+class HelpFile {
+  const HelpFile({required this.name, this.uri});
+  final String name;
+  final String? uri;
+}
+
 /// The help session's Rust side ([rust]), behind a seam for tests.
 class HelpBridge {
   const HelpBridge();
 
   Future<rust.HelpIdentity> newIdentity() => rust.helpNewIdentity();
 
-  Stream<rust.HelpEvent> start(String identity, String about) =>
-      rust.helpStart(identity: identity, aboutJson: about);
+  Stream<rust.HelpEvent> start(String identity, String about, String filesDir) =>
+      rust.helpStart(identity: identity, aboutJson: about, filesDir: filesDir);
 
   Future<String> open({
     required String offer,
@@ -86,9 +95,11 @@ class HelpSession extends ChangeNotifier {
     this._bridge = const HelpBridge(),
     Future<WebSocket> Function(Uri url, Map<String, String> headers)? connect,
     @visibleForTesting bool? deviceSupported,
+    @visibleForTesting String? filesDir,
   }) : _client = client ?? http.Client(),
        _connect = connect ?? ((url, headers) => WebSocket.connect(url.toString(), headers: headers)),
-       _device = deviceSupported ?? HelpDevice.supported;
+       _device = deviceSupported ?? HelpDevice.supported,
+       _filesDirGiven = filesDir;
 
   final http.Client _client;
   final HelpBridge _bridge;
@@ -126,6 +137,10 @@ class HelpSession extends ChangeNotifier {
   /// On a call that keeps control from being turned on (Android 16).
   bool callBlocksControl = false;
 
+  /// Whether the helper's pointing can be shown here (control on, or
+  /// Display Over Other Apps allowed).
+  bool canPoint = false;
+
   /// Whether the helper may tap and type: control on, and not only allowed
   /// to watch.
   bool get canControl => controlOn && !viewOnly;
@@ -140,6 +155,32 @@ class HelpSession extends ChangeNotifier {
   static const Duration _shareKept = Duration(seconds: 30);
 
   final List<HelpChatLine> chat = <HelpChatLine>[];
+
+  /// Files the helper sent, newest last.
+  final List<HelpFile> received = <HelpFile>[];
+
+  /// The session's files folder (Received, Shared), on a device: null
+  /// where there's none.
+  String? _filesDir;
+  final String? _filesDirGiven;
+
+  /// Whether the device's sound is shared, and whether it can be (Android
+  /// 10 and later); [soundDenied] when the permission wasn't given.
+  bool soundOn = false;
+  bool soundDenied = false;
+  bool _soundPossible = false;
+  bool get canShareSound => _soundPossible && watcher != null;
+
+  /// Whether the person can share files with the helper now.
+  bool get canShareFiles => _filesDir != null && watcher != null && !viewOnly;
+
+  List<String> _limits() => <String>[
+    if (!controlOn) 'control',
+    if (_filesDir == null) 'files',
+    'clipboard',
+    // Told, so the helper isn't left pointing at nothing.
+    if (!canPoint) 'point',
+  ];
 
   WebSocket? _socket;
   StreamSubscription<rust.HelpEvent>? _events;
@@ -251,7 +292,12 @@ class HelpSession extends ChangeNotifier {
           ? 'Android'
           : (maker.isNotEmpty && !model.toLowerCase().startsWith(maker.toLowerCase()) ? '${_title(maker)} $model' : model);
       final release = '${device['release'] ?? ''}';
+      _soundPossible = _device && ((device['sdk'] as num?)?.toInt() ?? 0) >= 29;
+      _filesDir = _filesDirGiven ?? (_device ? '${(await getApplicationSupportDirectory()).path}/help-files' : null);
+      // Nothing left from a session before.
+      _clearFiles();
       controlOn = _device && await HelpDevice.controlEnabled();
+      canPoint = _device && await HelpDevice.canPoint();
       _about = <String, Object?>{
         'id': 'android',
         'name': release.isEmpty ? 'Android' : 'Android $release',
@@ -259,7 +305,8 @@ class HelpSession extends ChangeNotifier {
         'host': _deviceName,
         'encoder': 'MediaCodec',
         'chat': true,
-        'limits': <String>[if (!controlOn) 'control', 'files', 'clipboard'],
+        'files': _filesDir != null,
+        'limits': _limits(),
       };
       final identity = await _bridge.newIdentity();
       final enrolled = await _call('POST', '/enroll', <String, Object?>{
@@ -272,7 +319,7 @@ class HelpSession extends ChangeNotifier {
       _secret = enrolled['secret'] as String?;
       inviter = enrolled['owner'] as String? ?? inviter;
       if (_deviceId == null || _secret == null) throw HelpException(tr.serverAnswered(200));
-      _events = _bridge.start(identity.text, jsonEncode(_about)).listen(_event);
+      _events = _bridge.start(identity.text, jsonEncode(_about), _filesDir ?? '').listen(_event);
       if (_device) HelpDevice.onCaptureStopped(() => unawaited(end()));
       _set(HelpStage.waiting);
       unawaited(_keepConnected());
@@ -394,6 +441,13 @@ class HelpSession extends ChangeNotifier {
           if (_device) _keepSharingAMoment();
           if (!_over) _set(HelpStage.waiting);
         }
+      case rust.HelpEvent_Point(:final x, :final y):
+        if (_device && canPoint) await HelpDevice.point(x, y);
+      case rust.HelpEvent_Received(:final path):
+        final name = path.split(Platform.pathSeparator).last;
+        final saved = _device ? await HelpDevice.saveDownload(path) : null;
+        received.add(HelpFile(name: saved?['name'] ?? name, uri: saved?['uri']));
+        notifyListeners();
       case rust.HelpEvent_Chat(:final from, :final text):
         chat.add(HelpChatLine(mine: false, from: from, text: text));
         notifyListeners();
@@ -481,12 +535,53 @@ class HelpSession extends ChangeNotifier {
       return;
     }
     final on = await HelpDevice.controlEnabled();
-    if (on == controlOn) return;
+    final point = await HelpDevice.canPoint();
+    if (on == controlOn && point == canPoint) {
+      notifyListeners();
+      return;
+    }
     controlOn = on;
-    final limits = <String>[if (!on) 'control', 'files', 'clipboard'];
-    _about = <String, Object?>{..._about, 'limits': limits};
+    canPoint = point;
+    _about = <String, Object?>{..._about, 'limits': _limits()};
     _bridge.setAbout(jsonEncode(_about));
     notifyListeners();
+  }
+
+  /// Files the person picks, shared with the helper (in Browse Files,
+  /// Shared), who's told in the chat.
+  Future<void> shareFiles() async {
+    final dir = _filesDir;
+    if (dir == null || !canShareFiles) return;
+    final names = await HelpDevice.pickFiles('$dir/Shared');
+    if (names.isEmpty) return;
+    say(tr.getHelpSharedFiles(names.join(', ')));
+  }
+
+  /// The device's sound shared, or not.
+  Future<void> setSound(bool on) async {
+    if (!_device) return;
+    if (on) {
+      soundOn = await HelpDevice.startSound();
+      soundDenied = !soundOn;
+    } else {
+      await HelpDevice.stopSound();
+      soundOn = false;
+    }
+    notifyListeners();
+  }
+
+  /// Opens a file the helper sent.
+  Future<bool> open(HelpFile f) async => f.uri != null && await HelpDevice.openFile(f.uri!, f.name);
+
+  void _clearFiles() {
+    final dir = _filesDir;
+    if (dir == null) return;
+    try {
+      final d = Directory(dir);
+      if (d.existsSync()) d.deleteSync(recursive: true);
+    } on FileSystemException {
+      // Gone already, or held: cleared next time.
+    }
   }
 
   void say(String text) {
@@ -515,8 +610,13 @@ class HelpSession extends ChangeNotifier {
     _socket = null;
     if (_device) {
       HelpDevice.onCaptureStopped(null);
+      // Always: nothing's left wanting sound for a later session.
+      await HelpDevice.stopSound();
       await HelpDevice.stopCapture();
     }
+    soundOn = false;
+    // What was shared goes (what was sent stays in Downloads).
+    _clearFiles();
     _set(HelpStage.ended);
   }
 

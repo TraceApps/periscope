@@ -15,14 +15,17 @@ Future<HelpIdentity> helpNewIdentity() =>
     RustLib.instance.api.crateApiHelpHelpNewIdentity();
 
 /// Starts the session's connections, known by [identity] (from
-/// [help_new_identity]), telling helpers [about_json] (a wire::About).
-/// What happens comes out on [sink] until [help_stop].
+/// [help_new_identity]), telling helpers [about_json] (a wire::About);
+/// [files_dir], the folder files go to and come from (empty: none). What
+/// happens comes out on [sink] until [help_stop].
 Stream<HelpEvent> helpStart({
   required String identity,
   required String aboutJson,
+  required String filesDir,
 }) => RustLib.instance.api.crateApiHelpHelpStart(
   identity: identity,
   aboutJson: aboutJson,
+  filesDir: filesDir,
 );
 
 /// Answers a helper's offer (the server's `connect` message): the answer
@@ -100,10 +103,18 @@ sealed class HelpEvent with _$HelpEvent {
   }) = HelpEvent_Scroll;
   const factory HelpEvent.text({required String text}) = HelpEvent_Text;
 
-  /// "backspace", "enter", "back", "home", "recents", "notifications".
+  /// "backspace", "enter", "back", "home", "recents", "notifications",
+  /// "quicksettings".
   const factory HelpEvent.key({required String key}) = HelpEvent_Key;
   const factory HelpEvent.chat({required String from, required String text}) =
       HelpEvent_Chat;
+
+  /// A file the helper sent, whole, at [path].
+  const factory HelpEvent.received({required String path}) = HelpEvent_Received;
+
+  /// The helper points at [x], [y] (fractions of the screen).
+  const factory HelpEvent.point({required double x, required double y}) =
+      HelpEvent_Point;
 }
 
 /// A new certificate for a help session: kept by the app for the session

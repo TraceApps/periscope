@@ -87,6 +87,30 @@ pub extern "system" fn Java_app_periscope_periscope_HelpCapture_nativeFrame(
     host.frame(periscope_stream::host::Frame { data, key: key != 0, width, height });
 }
 
+/// The device's sound for the help session: [size] bytes of 16-bit stereo
+/// at 48 kHz (little-endian, interleaved) at the start of a direct
+/// [buffer] (AudioRecord's), as it's captured.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_app_periscope_periscope_HelpCapture_nativeSound(
+    env: jni::JNIEnv,
+    _class: jni::objects::JClass,
+    buffer: jni::objects::JByteBuffer,
+    size: jni::sys::jint,
+) {
+    let Some(host) = crate::api::help::current() else { return };
+    let Ok(size) = usize::try_from(size) else { return };
+    let Ok(base) = env.get_direct_buffer_address(&buffer) else { return };
+    let Ok(capacity) = env.get_direct_buffer_capacity(&buffer) else { return };
+    if base.is_null() || size > capacity || size < 2 {
+        return;
+    }
+    // SAFETY: inside the direct buffer's capacity, checked above; Kotlin
+    // reuses the buffer only after this returns.
+    let bytes = unsafe { std::slice::from_raw_parts(base, size) };
+    let pcm: Vec<i16> = bytes.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
+    host.sound(&pcm);
+}
+
 /// Whether the encoder should make its next picture a keyframe: a helper
 /// just came in, or lost a packet it can't do without.
 #[unsafe(no_mangle)]

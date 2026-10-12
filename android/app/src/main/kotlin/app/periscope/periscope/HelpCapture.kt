@@ -3,6 +3,11 @@ package app.periscope.periscope
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.annotation.SuppressLint
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioPlaybackCaptureConfiguration
+import android.media.AudioRecord
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
@@ -36,11 +41,23 @@ object HelpCapture {
 
     @JvmStatic external fun nativeWantsKeyframe(): Boolean
 
+    @JvmStatic external fun nativeSound(buffer: ByteBuffer, size: Int)
+
+    /** The device's sound, shared (Android 10 and later): what apps play,
+     *  never the microphone or a call. Kept wanted across a new capture
+     *  (the helper back after a dropped connection). */
+    private var sound: AudioRecord? = null
+    private var soundThread: Thread? = null
+    private var wantSound = false
+
     private const val TAG = "PeriscopeHelp"
 
     /** The longer side of what's sent: sharp text on a phone, a picture any
      *  connection carries. */
     private const val LONG_SIDE = 1600
+
+    /** 20 ms of 16-bit stereo at 48 kHz. */
+    private const val SOUND_BYTES = 3840
 
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
@@ -90,11 +107,94 @@ object HelpCapture {
         }
         dm.registerDisplayListener(l, h)
         listener = l
+        if (wantSound) startSoundNow()
+    }
+
+    /** Sharing the device's sound turned on; whether it could be (Android
+     *  10 or later, with the permission). */
+    @Synchronized
+    fun startSound(): Boolean {
+        wantSound = true
+        if (projection == null || startSoundNow()) return true
+        // Not wanted later either: it would come on unasked.
+        wantSound = false
+        return false
+    }
+
+    @Synchronized
+    fun stopSound() {
+        wantSound = false
+        endSound()
+    }
+
+    private fun startSoundNow(): Boolean {
+        if (sound != null) return true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+        val p = projection ?: return false
+        val rec = soundRecorder(p) ?: return false
+        sound = rec
+        soundThread = Thread {
+            val buf = ByteBuffer.allocateDirect(SOUND_BYTES)
+            while (sound === rec) {
+                buf.clear()
+                val n = rec.read(buf, SOUND_BYTES)
+                if (n > 0) nativeSound(buf, n) else if (n < 0) break
+            }
+        }.apply {
+            name = "periscope-help-sound"
+            start()
+        }
+        return true
+    }
+
+    @SuppressLint("MissingPermission") // asked for before it's turned on
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
+    private fun soundRecorder(p: MediaProjection): AudioRecord? = try {
+        val config = AudioPlaybackCaptureConfiguration.Builder(p)
+            .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+            .addMatchingUsage(AudioAttributes.USAGE_GAME)
+            .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+            .build()
+        val format = AudioFormat.Builder()
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setSampleRate(48_000)
+            .setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
+            .build()
+        val min = AudioRecord.getMinBufferSize(48_000, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+        val rec = AudioRecord.Builder()
+            .setAudioFormat(format)
+            .setBufferSizeInBytes(max(min, SOUND_BYTES * 4))
+            .setAudioPlaybackCaptureConfig(config)
+            .build()
+        if (rec.state != AudioRecord.STATE_INITIALIZED) {
+            rec.release()
+            null
+        } else {
+            rec.startRecording()
+            rec
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "no sound to share: $e")
+        null
+    }
+
+    private fun endSound() {
+        val rec = sound ?: return
+        sound = null
+        try {
+            rec.stop()
+        } catch (e: IllegalStateException) {
+            // Never started.
+        }
+        soundThread?.join(500)
+        soundThread = null
+        rec.release()
     }
 
     /** Ends capture (the helper left, or the person here stopped it). */
     @Synchronized
     fun stop() {
+        endSound()
         val ctx = appContext
         listener?.let { l -> ctx?.getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(l) }
         listener = null

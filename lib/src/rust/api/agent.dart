@@ -131,6 +131,18 @@ void agentNav({required PlatformInt64 textureId, required String button}) =>
       button: button,
     );
 
+/// Points at [x], [y] (fractions of the picture) on a phone being helped,
+/// while only watching: a circle shows there for a moment.
+void agentPoint({
+  required PlatformInt64 textureId,
+  required double x,
+  required double y,
+}) => RustLib.instance.api.crateApiAgentAgentPoint(
+  textureId: textureId,
+  x: x,
+  y: y,
+);
+
 /// Asks the agent for a virtual display the size of this screen, [width] x
 /// [height] of its pixels at [scale] (its device pixel ratio), shown alone;
 /// a [width] of 0 is done with it.
