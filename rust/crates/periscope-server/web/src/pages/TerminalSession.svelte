@@ -17,6 +17,7 @@
   import SessionState from '../lib/SessionState.svelte';
   import Reconnecting from '../lib/Reconnecting.svelte';
   import { t } from '../lib/i18n.js';
+  import { menuKeys } from '../lib/menu-keys.js';
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { toast } from '../lib/toast.svelte.js';
   import { THEMES, DEFAULT_THEME } from '../lib/terminal-themes.js';
@@ -78,6 +79,7 @@
   const canFull = typeof document !== 'undefined' && !!document.fullscreenEnabled;
   let isFull = $state(false);
   let moreOpen = $state(false);
+  let moreBtn = $state(null);
   // Text and Colors, open (a phone's Aa).
   let textOpen = $state(false);
   // The height the phone's keyboard leaves, so the terminal and its keys sit
@@ -334,11 +336,11 @@
   const cursor = (c) => `${term?.modes.applicationCursorKeysMode ? '\x1bO' : '\x1b['}${c}`;
   // In the app's order (terminal_key_bar.dart): Esc and Tab, then Ctrl and
   // Alt (in the markup), then these.
-  const firstKeys = [['Esc', () => '\x1b'], ['Tab', () => '\t']];
+  const firstKeys = [[t('keyCapEsc'), () => '\x1b'], [t('keyCapTab'), () => '\t']];
   const keys = [
     ['@arrow-fat-left', () => cursor('D'), t('keyLeft')], ['@arrow-fat-up', () => cursor('A'), t('keyUp')], ['@arrow-fat-down', () => cursor('B'), t('keyDown')], ['@arrow-fat-right', () => cursor('C'), t('keyRight')],
     ['|', () => '|'], ['/', () => '/'], ['~', () => '~'], ['-', () => '-'], ['$', () => '$'], ['*', () => '*'],
-    ['Home', () => cursor('H')], ['End', () => cursor('F')], ['PgUp', () => '\x1b[5~'], ['PgDn', () => '\x1b[6~'],
+    [t('keyCapHome'), () => cursor('H')], [t('keyCapEnd'), () => cursor('F')], [t('keyCapPageUp'), () => '\x1b[5~'], [t('keyCapPageDown'), () => '\x1b[6~'],
   ];
   function press(make) {
     typed(make());
@@ -515,9 +517,9 @@
         {/if}
       </span>
       <span class="more">
-        <button type="button" class="tool" title={t('commonMore')} aria-label={t('commonMore')} aria-haspopup="menu" aria-expanded={moreOpen} onclick={() => { moreOpen = !moreOpen; }}><Icon name="dots-three-vertical" size={18} /></button>
+        <button type="button" class="tool" title={t('commonMore')} aria-label={t('commonMore')} aria-haspopup="menu" aria-expanded={moreOpen} bind:this={moreBtn} onclick={() => { moreOpen = !moreOpen; }}><Icon name="dots-three-vertical" size={18} /></button>
         {#if moreOpen}
-          <div class="menu" role="menu">
+          <div class="menu" role="menu" tabindex="-1" aria-label={t('commonMore')} use:menuKeys={{ onClose: () => (moreOpen = false), back: moreBtn }}>
             <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; openFind(); }}><Icon name="magnifying-glass" size={18} /><span>{t('terminalFind')}</span></button>
             {#if session}
               <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; filesOpen = !filesOpen; }}><Icon name="folder-open" size={18} /><span>{t('sshBrowseFiles')}</span></button>
@@ -548,8 +550,8 @@
   {#if coarse}
     <div class="keys" role="toolbar" aria-label={t('settingsShowKeyBar')}>
       {#each firstKeys as [label, make] (label)}<button type="button" class="key" onclick={() => press(make)}>{label}</button>{/each}
-      <button type="button" class="key" class:on={ctrl !== 'off'} class:locked={ctrl === 'locked'} aria-pressed={ctrl !== 'off'} onclick={() => { ctrl = latch(ctrl); }}>Ctrl</button>
-      <button type="button" class="key" class:on={alt !== 'off'} class:locked={alt === 'locked'} aria-pressed={alt !== 'off'} onclick={() => { alt = latch(alt); }}>Alt</button>
+      <button type="button" class="key" class:on={ctrl !== 'off'} class:locked={ctrl === 'locked'} aria-pressed={ctrl !== 'off'} onclick={() => { ctrl = latch(ctrl); }}>{t('keyCapCtrl')}</button>
+      <button type="button" class="key" class:on={alt !== 'off'} class:locked={alt === 'locked'} aria-pressed={alt !== 'off'} onclick={() => { alt = latch(alt); }}>{t('keyCapAlt')}</button>
       {#each keys as [label, make, name] (label)}<button type="button" class="key" aria-label={name} onclick={() => press(make)}>{#if label.startsWith('@')}<Icon name={label.slice(1)} size={18} />{:else}{label}{/if}</button>{/each}
       <span class="sep" aria-hidden="true"></span>
       <button type="button" class="key" aria-label={t('terminalCopySelection')} onclick={copy}><Icon name="copy" size={18} /></button>

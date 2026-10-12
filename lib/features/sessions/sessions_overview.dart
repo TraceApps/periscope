@@ -124,12 +124,14 @@ class _SessionsOverviewState extends State<SessionsOverview> {
     }
   }
 
-  static String _length(Duration d) {
+  /// How long it's been open, in the same words as Activity's durations
+  /// (and the web console's Sessions).
+  static String _length(AppLocalizations l, Duration d) {
     final s = d.inSeconds;
-    if (s < 60) return '$s s';
-    if (s < 3600) return '${s ~/ 60} min';
+    if (s < 60) return l.evSeconds(s);
+    if (s < 3600) return l.evMinutes(s ~/ 60);
     final m = s % 3600 ~/ 60;
-    return m == 0 ? '${s ~/ 3600} h' : '${s ~/ 3600} h $m min';
+    return m == 0 ? l.evHours(s ~/ 3600) : l.evHoursMinutes(s ~/ 3600, m);
   }
 
   static IconData _icon(SessionKind kind) => switch (kind) {
@@ -185,7 +187,7 @@ class _SessionsOverviewState extends State<SessionsOverview> {
                 subtitle: <String>[
                   kind(s.kind),
                   if (manager.openedAt(s.id) case final at?)
-                    _length(now.difference(at)),
+                    _length(l, now.difference(at)),
                 ].join(' · '),
                 onTap: () => manager.select(s.id),
                 trailing: IconButton(
@@ -226,6 +228,7 @@ class _SessionsOverviewState extends State<SessionsOverview> {
                       l.sessionsOn('${s['device']}'),
                       if (admin) '${s['owner']}',
                       _length(
+                        l,
                         now.difference(
                           DateTime.fromMillisecondsSinceEpoch(
                             ((s['since'] as num?) ?? 0).toInt() * 1000,

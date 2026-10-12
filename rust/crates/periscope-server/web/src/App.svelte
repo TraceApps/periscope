@@ -10,6 +10,7 @@
   import Invite from './pages/Invite.svelte';
   import Help from './pages/Help.svelte';
   import Toast from './lib/Toast.svelte';
+  import { toast } from './lib/toast.svelte.js';
   import Spinner from './lib/Spinner.svelte';
 
   // An install link's page needs no sign-in.
@@ -39,6 +40,19 @@
       state = e.status === 401 ? 'login' : 'down';
     }
   }
+
+  // A session that ends while the console is open: back to signing in,
+  // saying why (the app's banner says the same).
+  $effect(() => {
+    const out = () => {
+      if (state !== 'in') return;
+      user = null;
+      state = 'login';
+      toast(t('serverBannerSignedOut', { server: server.name ?? 'Periscope' }), { ms: 7000 });
+    };
+    addEventListener('periscope-signed-out', out);
+    return () => removeEventListener('periscope-signed-out', out);
+  });
 
   if (!joining && !invited && helped === null) load();
   // Link pages show the server's name too.

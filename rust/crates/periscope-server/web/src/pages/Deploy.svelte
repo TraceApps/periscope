@@ -92,7 +92,10 @@
     busy = false;
   }
 
-  async function revoke(k) {
+  // Turning a key off asks first, as the app's Deploy does.
+  let revoking = $state(null);
+  async function revoke(k, close) {
+    close?.();
     busy = true;
     try {
       await api('DELETE', `/deploy/keys/${k.token}`);
@@ -215,7 +218,7 @@
                 </span>
               </div>
               {#if !k.revoked}
-                <button class="button small" type="button" disabled={busy} onclick={() => revoke(k)}>{t('deployKeyRevoke')}</button>
+                <button class="button small" type="button" disabled={busy} onclick={() => (revoking = k)}>{t('deployKeyRevoke')}</button>
               {/if}
             </div>
             {#if !k.revoked}<InstallCommand url={k.url} />{/if}
@@ -286,6 +289,16 @@
   </Modal>
 {/if}
 
+
+{#if revoking}
+  <Modal title={t('deployKeyRevokeTitle', { name: revoking.name })} onClose={() => (revoking = null)}>
+    {#snippet children()}<p>{t('deployKeyRevokeBody')}</p>{/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button danger" type="button" disabled={busy} onclick={() => revoke(revoking, close)}>{t('deployKeyRevoke')}</button>
+    {/snippet}
+  </Modal>
+{/if}
 <style>
   .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 28px; }
   section { margin-bottom: 40px; }

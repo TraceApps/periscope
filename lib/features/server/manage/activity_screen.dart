@@ -212,7 +212,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
     if (await attempt(
       context,
       () => _server.api('POST', '/activity/${e['id']}/undo'),
-      done: l.manageSaved,
+      done: l.activityUndoneToast,
     )) {
       await _load();
     }

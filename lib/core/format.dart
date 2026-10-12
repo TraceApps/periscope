@@ -16,7 +16,8 @@ String timeAgo(DateTime when, AppLocalizations l, {DateTime? now}) {
   final at = now ?? DateTime.now();
   final d = at.difference(when);
   if (d.isNegative || d.inSeconds < 45) return l.timeJustNow;
-  if (d.inMinutes < 60) return l.timeMinutesAgo(d.inMinutes);
+  // 45 to 59 seconds is a minute, never "0 min ago".
+  if (d.inMinutes < 60) return l.timeMinutesAgo(d.inMinutes < 1 ? 1 : d.inMinutes);
   if (d.inHours < 24) return l.timeHoursAgo(d.inHours);
   final days = calendarDays(when, at);
   if (days == 1) return l.timeYesterday;

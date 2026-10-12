@@ -47,7 +47,7 @@
     try {
       await api('POST', `/activity/${e.id}/undo`);
       error = '';
-      toast(t('manageSaved'));
+      toast(t('activityUndoneToast'));
       await load();
     } catch (err) {
       error = err.message;

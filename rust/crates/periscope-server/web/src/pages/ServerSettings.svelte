@@ -59,6 +59,22 @@
     history.replaceState(null, '', key === 'overview' ? location.pathname : `#${key}`);
   }
 
+  // Left and Right (Home and End) move between the tabs, as a tab list's do;
+  // the picked one follows focus.
+  function tabKey(e) {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    const at = tabs.findIndex((x) => x.key === tab);
+    const to = step ? (at + step + tabs.length) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    choose(tabs[to].key);
+    requestAnimationFrame(() => {
+      const el = tabsEl?.querySelector(`#tab-${tabs[to].key}`);
+      el?.focus();
+      el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+  }
+
   function load() {
     loadError = '';
     return api('GET', '/settings')
@@ -142,16 +158,17 @@
   <p class="muted">{t('serverIntro')}</p>
 </div>
 
-<div class="tabs" class:more={moreTabs} role="tablist" aria-label={t('manageServerSettings')} bind:this={tabsEl} onscroll={measureTabs}>
-  {#each tabs as t (t.key)}
-    <button type="button" role="tab" class="tab" class:on={tab === t.key} aria-selected={tab === t.key} onclick={() => choose(t.key)}>{t.label}</button>
+<div class="tabs" class:more={moreTabs} role="tablist" aria-label={t('manageServerSettings')} bind:this={tabsEl} onscroll={measureTabs} onkeydown={tabKey}>
+  {#each tabs as tb (tb.key)}
+    <button type="button" role="tab" class="tab" id="tab-{tb.key}" aria-controls="tab-panel" class:on={tab === tb.key} aria-selected={tab === tb.key}
+      tabindex={tab === tb.key ? 0 : -1} onclick={() => choose(tb.key)}>{tb.label}</button>
   {/each}
 </div>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 {#if info}
-  <div class="cards">
+  <div class="cards" id="tab-panel" role="tabpanel" aria-labelledby="tab-{tab}">
     {#if tab === 'overview'}
     <ServerOverview onTab={choose} {onGo} />
     {:else if tab === 'general'}
@@ -191,13 +208,14 @@
     {:else if tab === 'features'}
     <section class="card panel" aria-labelledby="features">
       <h2 id="features">{t('serverSectionFeatures')}</h2>
-      <label class="switch">
-        <input type="checkbox" role="switch" class="toggle" bind:checked={pictures} onchange={savePictures}>
-        <span><b>{t('adminPictures')}</b><span class="muted">{t('adminPicturesBody')}</span></span>
-      </label>
+      <!-- In the app's order: Web Terminal, then Computer Pictures. -->
       <label class="switch">
         <input type="checkbox" role="switch" class="toggle" bind:checked={terminal} disabled={info.web_terminal_locked} onchange={saveTerminal}>
         <span><b>{t('adminWebTerminal')}</b><span class="muted">{t('adminWebTerminalBody')}{info.web_terminal_locked ? ` ${t('adminWebTerminalLocked')}` : ''}</span></span>
+      </label>
+      <label class="switch">
+        <input type="checkbox" role="switch" class="toggle" bind:checked={pictures} onchange={savePictures}>
+        <span><b>{t('adminPictures')}</b><span class="muted">{t('adminPicturesBody')}</span></span>
       </label>
     </section>
     {:else if tab === 'backups'}

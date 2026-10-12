@@ -9,6 +9,7 @@
   import Avatar from '../lib/Avatar.svelte';
   import { untrack } from 'svelte';
   import { t } from '../lib/i18n.js';
+  import { menuKeys } from '../lib/menu-keys.js';
   import { api } from '../lib/api.js';
   import Logo from '../lib/Logo.svelte';
   import Icon from '../lib/Icon.svelte';
@@ -115,26 +116,9 @@
   const mine = [account, settings, you];
   let menuOpen = $state(false);
   let mainEl = $state(null);
-  let menuEl = $state(null);
   let mineBtn = $state(null);
   let routed = false;
 
-  // The You menu is a role="menu": arrow keys move between items, Escape
-  // closes it back to the button, as a menu should.
-  function menuKey(e) {
-    const items = [...(menuEl?.querySelectorAll('[role=menuitem]') ?? [])];
-    if (!items.length) return;
-    const i = items.indexOf(document.activeElement);
-    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
-    else if (e.key === 'Home') { e.preventDefault(); items[0].focus(); }
-    else if (e.key === 'End') { e.preventDefault(); items[items.length - 1].focus(); }
-    else if (e.key === 'Escape') { e.preventDefault(); menuOpen = false; mineBtn?.focus(); }
-  }
-  // Opening it with the keyboard lands on the first item.
-  $effect(() => {
-    if (menuOpen && menuEl) menuEl.querySelector('[role=menuitem]')?.focus();
-  });
 
   // The current place's highlight: one shape that slides to whichever place
   // is current, as the selector pills do (the app's sidebar too). Not on a
@@ -305,7 +289,7 @@
       {#if menuOpen}
         <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
         <div class="scrim" onclick={() => (menuOpen = false)}></div>
-        <div class="menu" role="menu" aria-label={t('navYou')} bind:this={menuEl} onkeydown={menuKey}>
+        <div class="menu" role="menu" tabindex="-1" aria-label={t('navYou')} use:menuKeys={{ onClose: () => (menuOpen = false), back: mineBtn }}>
           <a role="menuitem" href="/account" onclick={(e) => go(e, '/account')}><Icon name="user" size={18} />{t('manageAccount')}</a>
           <a role="menuitem" href="/settings" onclick={(e) => go(e, '/settings')}><Icon name="gear" size={18} />{t('navSettings')}</a>
           <button role="menuitem" type="button" onclick={() => { menuOpen = false; showingKeys = true; }}><Icon name="command" size={18} />{t('shortcutsTitle')}</button>

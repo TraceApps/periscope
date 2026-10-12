@@ -39,6 +39,20 @@
     save();
     chose(key);
   }
+
+  // Arrow keys move between the colors and pick, as a radio group's do (the
+  // app's swatches are the same choices).
+  function swatchKey(e) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    const all = [...e.currentTarget.querySelectorAll('[role="radio"]')];
+    const at = all.findIndex((b) => b.getAttribute('aria-checked') === 'true');
+    const next = all[(at + step + all.length) % all.length];
+    if (!next) return;
+    e.preventDefault();
+    next.click();
+    requestAnimationFrame(() => e.target.closest('[role="radiogroup"]')?.querySelector('[aria-checked="true"]')?.focus());
+  }
 </script>
 
 <section class="card panel">
@@ -52,14 +66,14 @@
 
   <div class="setting column">
     <span class="label" id="accent-label">{t('settingsAccent')}</span>
-    <div class="swatches" role="radiogroup" aria-labelledby="accent-label">
+    <div class="swatches" role="radiogroup" aria-labelledby="accent-label" tabindex="-1" onkeydown={swatchKey}>
       {#each ACCENTS as [hex, name], i (hex)}
-        <button type="button" role="radio" class="swatch" class:on={accent === hex} aria-checked={accent === hex}
+        <button type="button" role="radio" class="swatch" class:on={accent === hex} aria-checked={accent === hex} tabindex={accent === hex ? 0 : -1}
           title={accentName(name)} aria-label={accentName(name)} style:--swatch={hex} style:--mark={onSwatch(hex)}
           onclick={() => set('accent', i === 0 ? null : hex)}>{#if accent === hex}<Icon name="check" size={18} />{/if}</button>
       {/each}
       {#if custom}
-        <button type="button" role="radio" class="swatch on" aria-checked="true" title={t('settingsAccentCustom')}
+        <button type="button" role="radio" class="swatch on" aria-checked="true" tabindex="0" title={t('settingsAccentCustom')}
           aria-label={t('settingsAccentCustom')} style:--swatch={accent} style:--mark={onSwatch(accent)}
           onclick={() => (picking = true)}><Icon name="check" size={18} /></button>
       {/if}
@@ -110,6 +124,8 @@
   .label { font-weight: 600; }
   .hint { font-size: 13px; color: var(--text-3); }
   .swatches { display: flex; flex-wrap: wrap; gap: 12px; }
+  /* Full height where it's tapped, as the app's swatches. */
+  @media (pointer: coarse) { .swatch { width: var(--min-tap); height: var(--min-tap); padding: 6px; } }
   .swatch { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 3px;
     border-radius: 50%; border: 2px solid transparent; background: var(--swatch) content-box; color: var(--mark);
     cursor: pointer; transition: border-color 0.15s; }

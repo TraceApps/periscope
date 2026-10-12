@@ -1575,13 +1575,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Files are browsed over SSH (SFTP). A desktop host uses the same machine\'s saved SSH host if there is one, otherwise port 22 with the host\'s own sign-in.';
 
   @override
-  String get filesHomeEmptyTitle => 'No machines yet';
-
-  @override
-  String get filesHomeEmptyBody =>
-      'Add a host on the Hosts tab. Any machine with SSH turned on can be browsed here.';
-
-  @override
   String filesCopyHere(String place) {
     return 'Copy to $place';
   }
@@ -7000,6 +6993,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get activityUndone => 'Undone';
+
+  @override
+  String get activityUndoneToast => 'Undone.';
 
   @override
   String get activityUndoTitle => 'Undo This Change?';

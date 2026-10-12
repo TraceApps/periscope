@@ -60,7 +60,7 @@ test('agents that can\'t be checked are said so, not called up to date', () => {
 test("times read as the app's: by the calendar, then the date", () => {
   const at = (d) => Math.floor(d / 1000);
   assert.equal(healthWhen(now - 30, noon), 'just now');
-  assert.equal(healthWhen(now - 50, noon), '0 min ago');
+  assert.equal(healthWhen(now - 50, noon), '1 min ago');
   assert.equal(healthWhen(now - 3 * 3600, noon), '3 h ago');
   // 25 hours before half past midnight is two calendar days back.
   const early = new Date(2026, 9, 10, 0, 30);

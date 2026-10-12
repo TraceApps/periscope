@@ -2,15 +2,30 @@
 // timeAgo, manage_common.dart's untilText).
 import { t } from './i18n.js';
 
-/** "Now", "5 min ago", "2 h ago", "3 days ago", from seconds since 1970. */
-export function ago(at, online) {
+// Calendar days from [from] to [to] (Dates), counted on local dates so a
+// day of 23 or 25 hours (daylight saving) is still one day, as the app's
+// calendarDays.
+function calendarDays(from, to) {
+  const day = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((day(to) - day(from)) / 86400000);
+}
+
+/** "Now", "Just now", "5 min ago", "Yesterday", "3 days ago", then the date,
+ *  from seconds since 1970: the app's timeAgo, rule for rule. */
+export function ago(at, online, now = Date.now()) {
   if (online) return t('computerNow');
-  const s = Math.max(0, Math.floor(Date.now() / 1000) - at);
-  if (s < 60) return t('timeJustNow');
-  if (s < 3600) return t('timeMinutesAgo', { count: Math.floor(s / 60) });
+  const s = Math.floor(now / 1000) - at;
+  if (s < 45) return t('timeJustNow');
+  // 45 to 59 seconds is a minute, never "0 min ago".
+  if (s < 3600) return t('timeMinutesAgo', { count: Math.max(1, Math.floor(s / 60)) });
   if (s < 86400) return t('timeHoursAgo', { count: Math.floor(s / 3600) });
-  const d = Math.floor(s / 86400);
-  return d === 1 ? t('timeYesterday') : t('timeDaysAgo', { count: d });
+  const when = new Date(at * 1000);
+  const today = new Date(now);
+  const d = calendarDays(when, today);
+  if (d === 1) return t('timeYesterday');
+  if (d < 7) return t('timeDaysAgo', { count: d });
+  return when.toLocaleDateString([], when.getFullYear() === today.getFullYear()
+    ? { month: 'short', day: 'numeric' } : { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 /** A day's heading in a log, from seconds since 1970: words.today,
@@ -26,14 +41,16 @@ export function dayHeading(at, words, now = Date.now()) {
   return date.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
 }
 
-/** "until 7:44 PM", "until tomorrow at 7:44 PM", "until Friday at 7:44 PM". */
-export function until(at) {
+/** "until 7:44 PM", "until tomorrow at 7:44 PM", "until Friday at 7:44 PM",
+ *  then "until Oct 20 at 7:44 PM" a week or more out: the app's untilText. */
+export function until(at, now = Date.now()) {
   const when = new Date(at * 1000);
   const time = when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const days = Math.round((new Date(when).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
+  const days = calendarDays(new Date(now), when);
   if (days <= 0) return t('timeUntil', { time });
   if (days === 1) return t('timeUntilTomorrow', { time });
-  return t('timeUntilDay', { day: when.toLocaleDateString([], { weekday: 'long' }), time });
+  const day = days < 7 ? when.toLocaleDateString([], { weekday: 'long' }) : when.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  return t('timeUntilDay', { day, time });
 }
 
 /** "8:22 PM", from seconds since 1970. */

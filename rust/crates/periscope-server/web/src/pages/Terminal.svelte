@@ -8,6 +8,7 @@
   import { api } from '../lib/api.js';
   import Icon from '../lib/Icon.svelte';
   import { t } from '../lib/i18n.js';
+  import { menuKeys } from '../lib/menu-keys.js';
   import TerminalSession from './TerminalSession.svelte';
 
   let { id, onBack } = $props();
@@ -18,6 +19,7 @@
   let active = $state(tabs[0].key);
   let hosts = $state([]);
   let adding = $state(false);
+  let plusBtn = $state(null);
   // What was typed, by host: only in this page's memory.
   const signedIn = {};
 
@@ -82,9 +84,9 @@
   {/each}
 </div>
   <span class="add">
-    <button type="button" class="plus" aria-label={t('terminalNewSession')} aria-haspopup="menu" aria-expanded={adding} onclick={() => (adding = !adding)}><Icon name="plus" size={16} /></button>
+    <button type="button" class="plus" aria-label={t('terminalNewSession')} aria-haspopup="menu" aria-expanded={adding} bind:this={plusBtn} onclick={() => (adding = !adding)}><Icon name="plus" size={16} /></button>
     {#if adding}
-      <div class="menu" role="menu">
+      <div class="menu" role="menu" tabindex="-1" aria-label={t('terminalNewSession')} use:menuKeys={{ onClose: () => (adding = false), back: plusBtn }}>
         {#if here}<button type="button" role="menuitem" onclick={() => add(here.hostId)}>{t('terminalAnotherSession', { name: here.title || labelOf(here.hostId) })}</button>{/if}
         {#each hosts.filter((h) => h.id !== here?.hostId) as h (h.id)}
           <button type="button" role="menuitem" onclick={() => add(h.id)}>{h.label}<span class="muted small">{h.username ? `${h.username}@` : ''}{h.address}</span></button>

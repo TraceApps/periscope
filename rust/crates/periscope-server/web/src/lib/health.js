@@ -23,7 +23,7 @@ export function healthWhen(at, now = new Date()) {
   const when = new Date(at * 1000);
   const s = (now - when) / 1000;
   if (s < 45) return t('timeJustNow').toLowerCase();
-  if (s < 3600) return t('timeMinutesAgo', { count: Math.floor(s / 60) });
+  if (s < 3600) return t('timeMinutesAgo', { count: Math.max(1, Math.floor(s / 60)) });
   if (s < 86400) return t('timeHoursAgo', { count: Math.floor(s / 3600) });
   const day = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
   const days = Math.round((day(now) - day(when)) / 86400000);

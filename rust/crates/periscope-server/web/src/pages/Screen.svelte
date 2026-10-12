@@ -27,6 +27,7 @@
   import { filesHostFor } from '../lib/power.js';
   import { sendPicture, smallPicture } from '../lib/picture.js';
   import { toast } from '../lib/toast.svelte.js';
+  import { menuKeys } from '../lib/menu-keys.js';
 
   let { id, onBack } = $props();
   let host = $state(null);
@@ -104,6 +105,7 @@
   let viewerEl = $state(null);
   let barOpen = $state(true);
   let menuOpen = $state(false);
+  let moreBtn = $state(null);
   let isFull = $state(false);
   let viewOnly = $state(false);
   let notice = $state('');
@@ -1031,11 +1033,11 @@
     return os === 'windows' ? 'Win' : os === 'macos' ? 'Cmd' : os ? 'Super' : host?.protocol === 'vnc' ? 'Super' : 'Win';
   });
   const KEYS = [
-    [['Esc', 'Escape', 'Escape'], ['Tab', 'Tab', 'Tab']],
+    [[t('keyCapEsc'), 'Escape', 'Escape'], [t('keyCapTab'), 'Tab', 'Tab']],
     [['@arrow-fat-left', 'ArrowLeft', 'ArrowLeft', t('keyLeft')], ['@arrow-fat-up', 'ArrowUp', 'ArrowUp', t('keyUp')], ['@arrow-fat-down', 'ArrowDown', 'ArrowDown', t('keyDown')], ['@arrow-fat-right', 'ArrowRight', 'ArrowRight', t('keyRight')]],
-    [['Home', 'Home', 'Home'], ['End', 'End', 'End'], ['PgUp', 'PageUp', 'PageUp'], ['PgDn', 'PageDown', 'PageDown'], ['Ins', 'Insert', 'Insert'], ['Del', 'Delete', 'Delete']],
-    Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, `F${i + 1}`, `F${i + 1}`]),
-    [['PrtSc', 'PrintScreen', 'PrintScreen']],
+    [[t('keyCapHome'), 'Home', 'Home'], [t('keyCapEnd'), 'End', 'End'], [t('keyCapPageUp'), 'PageUp', 'PageUp'], [t('keyCapPageDown'), 'PageDown', 'PageDown'], [t('keyCapInsert'), 'Insert', 'Insert'], [t('keyCapDelete'), 'Delete', 'Delete']],
+    Array.from({ length: 12 }, (_, i) => [t('keyCapFunction', { number: i + 1 }), `F${i + 1}`, `F${i + 1}`]),
+    [[t('keyCapPrintScreen'), 'PrintScreen', 'PrintScreen']],
   ];
   async function fullscreen() {
     try {
@@ -1310,10 +1312,10 @@
           <button class="icon" type="button" title={micError || (micMuted ? t('sessionMicMuted') : micOn ? t('sessionMicOn') : t('sessionMicWaiting'))} aria-label={t('settingsMicrophone')} aria-pressed={micOn && !micMuted}
             onclick={() => { micMuted = !micMuted; }}><Icon name={micMuted || !micOn ? 'microphone-slash' : 'microphone'} size={22} /></button>
         {/if}
-        <button class="icon" type="button" title={t('commonMore')} aria-label={t('commonMore')} aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Icon name="dots-three-vertical" size={22} /></button>
+        <button class="icon" type="button" title={t('commonMore')} aria-label={t('commonMore')} aria-haspopup="menu" aria-expanded={menuOpen} bind:this={moreBtn} onclick={() => (menuOpen = !menuOpen)}><Icon name="dots-three-vertical" size={22} /></button>
       </div>
       {#if menuOpen}
-        <div class="menu" role="menu">
+        <div class="menu" role="menu" tabindex="-1" aria-label={t('commonMore')} use:menuKeys={{ onClose: () => (menuOpen = false), back: canvas ?? moreBtn }}>
           {#if !wide}
             <!-- On a phone, what the bar leaves out. -->
             {#if coarse}
@@ -1418,14 +1420,14 @@
         {/if}
         {#each KEYS[0] as [label, k, c] (c)}<button type="button" onclick={() => press(k, c)}>{label}</button>{/each}
         <span class="sep"></span>
-        {#each [['Ctrl', 'ctrl'], ['Alt', 'alt'], ['Shift', 'shift'], [metaLabel, 'meta']] as [label, m] (m)}
+        {#each [[t('keyCapCtrl'), 'ctrl'], [t('keyCapAlt'), 'alt'], [t('keyCapShift'), 'shift'], [metaLabel, 'meta']] as [label, m] (m)}
           <button type="button" class:on={mods[m]} aria-pressed={mods[m]} onclick={() => { mods = { ...mods, [m]: !mods[m] }; refocus(); }}>{label}</button>
         {/each}
         {#each KEYS.slice(1) as group, g (g)}
           <span class="sep"></span>
           {#each group as [label, k, c, name] (c)}<button type="button" onclick={() => press(k, c)} aria-label={name} title={name}>{#if label.startsWith('@')}<Icon name={label.slice(1)} size={20} />{:else}{label}{/if}</button>{/each}
         {/each}
-        <button type="button" onclick={ctrlAltDel}>Ctrl+Alt+Del</button>
+        <button type="button" onclick={ctrlAltDel}>{t('keyCapCtrlAltDel')}</button>
       </div>
     {/if}
 {#if filesOpen}

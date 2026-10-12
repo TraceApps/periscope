@@ -144,7 +144,7 @@ void main() {
     String said(String when) => 'On. Last carried a connection $when.';
     DateTime sec(int s) => now.subtract(Duration(seconds: s));
     expect(relay(sec(30), now), said('just now'));
-    expect(relay(sec(50), now), said('0 min ago'));
+    expect(relay(sec(50), now), said('1 min ago'));
     expect(relay(sec(3 * 3600), now), said('3 h ago'));
     final early = DateTime(2026, 10, 10, 0, 30);
     expect(

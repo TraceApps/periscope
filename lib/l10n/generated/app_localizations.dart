@@ -2800,18 +2800,6 @@ abstract class AppLocalizations {
   /// **'Files are browsed over SSH (SFTP). A desktop host uses the same machine\'s saved SSH host if there is one, otherwise port 22 with the host\'s own sign-in.'**
   String get filesHomeFooter;
 
-  /// No description provided for @filesHomeEmptyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No machines yet'**
-  String get filesHomeEmptyTitle;
-
-  /// No description provided for @filesHomeEmptyBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a host on the Hosts tab. Any machine with SSH turned on can be browsed here.'**
-  String get filesHomeEmptyBody;
-
   /// No description provided for @filesCopyHere.
   ///
   /// In en, this message translates to:
@@ -11493,6 +11481,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Undone'**
   String get activityUndone;
+
+  /// No description provided for @activityUndoneToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone.'**
+  String get activityUndoneToast;
 
   /// No description provided for @activityUndoTitle.
   ///

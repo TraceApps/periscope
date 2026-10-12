@@ -4,6 +4,7 @@
   import { api } from './api.js';
   import { t } from './i18n.js';
   import { toast } from './toast.svelte.js';
+  import Modal from './Modal.svelte';
 
   let info = $state(null);
   let email = $state('');
@@ -41,7 +42,10 @@
     busy = false;
   }
 
-  async function unlink(p) {
+  // Removing one asks first, as the app's Account does.
+  let removing = $state(null);
+  async function unlink(p, close) {
+    close?.();
     error = '';
     try {
       await api('DELETE', `/me/sso/${p.id}`);
@@ -71,7 +75,7 @@
       <ul class="list">
         {#each info.links as l (l.id)}
           <li><span>{#if l.logo}<img class="logo" src="/sso/{l.logo}.svg" alt="" width="18" height="18" />{/if}<b>{l.name}</b>{#if l.email}<span class="sub"> {l.email}</span>{/if}</span>
-            <button class="button small" type="button" onclick={() => unlink(l)}>{t('manageRemove')}</button></li>
+            <button class="button small" type="button" onclick={() => (removing = l)}>{t('manageRemove')}</button></li>
         {/each}
       </ul>
     {/if}
@@ -91,6 +95,16 @@
   </section>
 {/if}
 
+
+{#if removing}
+  <Modal title={t('accountSignInRemoveTitle', { provider: removing.name })} onClose={() => (removing = null)}>
+    {#snippet children()}<p>{t('accountSignInRemoveBody')}</p>{/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button danger" type="button" onclick={() => unlink(removing, close)}>{t('manageRemove')}</button>
+    {/snippet}
+  </Modal>
+{/if}
 <style>
   .mail { display: flex; gap: 10px; align-items: flex-end; }
   .mail input { min-width: 0; }

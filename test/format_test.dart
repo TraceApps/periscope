@@ -14,6 +14,8 @@ void main() {
   test('timeAgo', () {
     String ago(DateTime d) => timeAgo(d, l, now: now);
     expect(ago(now.subtract(const Duration(seconds: 10))), 'Just now');
+    // 45 to 59 seconds is a minute (the web's ago() says the same).
+    expect(ago(now.subtract(const Duration(seconds: 50))), '1 min ago');
     expect(ago(now.subtract(const Duration(minutes: 5))), '5 min ago');
     expect(ago(now.subtract(const Duration(hours: 3))), '3 h ago');
     expect(ago(DateTime(2026, 9, 23, 9)), 'Yesterday');

@@ -192,10 +192,10 @@ class _Empty extends StatelessWidget {
           children: <Widget>[
             Icon(PsIcons.folderOpen, size: 48, color: c.textFaint),
             const SizedBox(height: Tk.s3),
-            Text(l.filesHomeEmptyTitle, style: t.titleMedium),
+            Text(l.filesEmptyTitle, style: t.titleMedium),
             const SizedBox(height: Tk.s2),
             Text(
-              l.filesHomeEmptyBody,
+              l.filesEmptyBody,
               textAlign: TextAlign.center,
               style: t.bodyMedium?.copyWith(color: c.textSecondary),
             ),

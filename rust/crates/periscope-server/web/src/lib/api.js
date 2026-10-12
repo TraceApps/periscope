@@ -21,6 +21,9 @@ export async function api(method, path, body) {
     const error = new Error(data.error || t('serverAnswered', { code: res.status }));
     error.status = res.status;
     error.data = data;
+    // Signed out on the server (expired, or ended elsewhere): the page goes
+    // back to signing in, rather than offering a Try Again that can't work.
+    if (res.status === 401) dispatchEvent(new CustomEvent('periscope-signed-out'));
     throw error;
   }
   return data;
