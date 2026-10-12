@@ -11,6 +11,7 @@
 
 ### Fixed
 
+- **The server's `compose.yml` starts again:** it listed `PERISCOPE_PASSWORD_LOGIN` twice, and Docker Compose refuses a file with a repeated key.
 - **Send Microphone says when no microphone could be opened,** as the web console's does, instead of waiting for the computer to ask forever.
 - **A share link that works once opens over HTTPS too:** when a guest's browser couldn't connect directly and fell back to the picture through the server, the direct try had used up a one-use link and the fallback was refused. A visit to a link is now one use, whichever way it connects.
 - **A Linux computer without a VA-API graphics card shows its screen:** with NVIDIA's own driver or in most virtual machines the agent had no H.264 encoder and sent no picture. It now encodes in software (OpenH264) there, and says so in its log.
