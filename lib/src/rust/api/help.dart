@@ -83,9 +83,6 @@ Future<void> helpSetFiles({
   writable: writable,
 );
 
-/// Whether control is in what helpers may do ([host::rights]).
-int helpControlRight() => RustLib.instance.api.crateApiHelpHelpControlRight();
-
 @freezed
 sealed class HelpEvent with _$HelpEvent {
   const HelpEvent._();

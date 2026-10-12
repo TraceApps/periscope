@@ -22,7 +22,6 @@ use periscope_stream::record::{Codec, RecordTap, Recorder};
 /// What a finished recording holds.
 #[derive(Debug, Clone)]
 pub struct RecordingSummary {
-    pub frames: u64,
     pub seconds: f64,
 }
 
@@ -97,7 +96,7 @@ pub fn stop_session_recording(texture_id: i64) -> Result<RecordingSummary, Strin
         }
     };
     let summary = tap.finish()?;
-    Ok(RecordingSummary { frames: summary.frames, seconds: summary.seconds })
+    Ok(RecordingSummary { seconds: summary.seconds })
 }
 
 /// Bits a second for [width] x [height] at up to [MOST_FPS]: about 6

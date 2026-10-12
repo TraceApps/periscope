@@ -39,22 +39,6 @@ Future<PlatformInt64> createVideoTexture({
   height: height,
 );
 
-/// Writes one frame and tells Flutter to redraw.
-///
-/// `data` must be `width * height * 4` bytes. This is what a protocol backend
-/// will call once decoding lands.
-Future<void> pushFrame({
-  required PlatformInt64 textureId,
-  required int width,
-  required int height,
-  required List<int> data,
-}) => RustLib.instance.api.crateApiTexturePushFrame(
-  textureId: textureId,
-  width: width,
-  height: height,
-  data: data,
-);
-
 /// Drives an animated pattern from a Rust thread as fast as the pipeline
 /// allows.
 ///
@@ -121,7 +105,6 @@ class TextureStats {
 
   /// Frames Flutter's rasterizer actually pulled.
   final BigInt framesRasterized;
-  final double elapsedSeconds;
   final double producedFps;
   final double rasterizedFps;
 
@@ -131,7 +114,6 @@ class TextureStats {
     required this.height,
     required this.framesProduced,
     required this.framesRasterized,
-    required this.elapsedSeconds,
     required this.producedFps,
     required this.rasterizedFps,
   });
@@ -143,7 +125,6 @@ class TextureStats {
       height.hashCode ^
       framesProduced.hashCode ^
       framesRasterized.hashCode ^
-      elapsedSeconds.hashCode ^
       producedFps.hashCode ^
       rasterizedFps.hashCode;
 
@@ -157,7 +138,6 @@ class TextureStats {
           height == other.height &&
           framesProduced == other.framesProduced &&
           framesRasterized == other.framesRasterized &&
-          elapsedSeconds == other.elapsedSeconds &&
           producedFps == other.producedFps &&
           rasterizedFps == other.rasterizedFps;
 }

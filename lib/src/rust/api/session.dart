@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'session.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `to_config`
+// These functions are ignored because they are not marked as `pub`: `to_config`, `validate_session_request`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
 
 Future<BackendSupport> backendSupport() =>
@@ -18,13 +18,6 @@ Future<BackendSupport> backendSupport() =>
 /// Round-trips a value to prove the bridge is wired end to end.
 Future<String> bridgePing({required String message}) =>
     RustLib.instance.api.crateApiSessionBridgePing(message: message);
-
-/// Validates a session request without connecting, so the UI can surface a
-/// configuration problem before it opens a socket.
-Future<String?> validateSessionRequest({required SessionRequest request}) =>
-    RustLib.instance.api.crateApiSessionValidateSessionRequest(
-      request: request,
-    );
 
 /// Sound on or off for a live session, without reconnecting: Periscope's
 /// agent stops sending it; RDP (whose sound is agreed at connect) drops it
@@ -85,17 +78,10 @@ class BackendSupport {
   final bool vnc;
   final bool rdp;
 
-  /// Codecs the RDP backend can decode, for diagnostics.
-  final List<String> rdpCodecs;
-
-  const BackendSupport({
-    required this.vnc,
-    required this.rdp,
-    required this.rdpCodecs,
-  });
+  const BackendSupport({required this.vnc, required this.rdp});
 
   @override
-  int get hashCode => vnc.hashCode ^ rdp.hashCode ^ rdpCodecs.hashCode;
+  int get hashCode => vnc.hashCode ^ rdp.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -103,8 +89,7 @@ class BackendSupport {
       other is BackendSupport &&
           runtimeType == other.runtimeType &&
           vnc == other.vnc &&
-          rdp == other.rdp &&
-          rdpCodecs == other.rdpCodecs;
+          rdp == other.rdp;
 }
 
 /// Mirrors `periscope_core::AuthMode` across the bridge.

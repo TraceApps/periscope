@@ -442,18 +442,12 @@ pub struct BridgeTransfer {
 pub struct BackendSupport {
     pub vnc: bool,
     pub rdp: bool,
-    /// Codecs the RDP backend can decode, for diagnostics.
-    pub rdp_codecs: Vec<String>,
 }
 
 pub fn backend_support() -> BackendSupport {
     BackendSupport {
         vnc: true,
         rdp: true,
-        // krdp negotiates RemoteFX Progressive unless the client advertises
-        // AVC, so Progressive is what matters first. H.264 comes later for
-        // Windows and AVD hosts.
-        rdp_codecs: vec!["remotefx-progressive".to_owned()],
     }
 }
 
@@ -462,9 +456,9 @@ pub fn bridge_ping(message: String) -> String {
     format!("periscope-rust: {message}")
 }
 
-/// Validates a session request without connecting, so the UI can surface a
-/// configuration problem before it opens a socket.
-pub fn validate_session_request(request: SessionRequest) -> Option<String> {
+/// Validates a session request without connecting, so a configuration
+/// problem is said before a socket opens (each protocol's start calls it).
+pub(crate) fn validate_session_request(request: SessionRequest) -> Option<String> {
     let protocol = request.protocol;
     let cfg = request.to_config();
     if cfg.host.trim().is_empty() {
@@ -595,9 +589,6 @@ mod tests {
         let s = backend_support();
         assert!(s.vnc, "VNC backend is implemented");
         assert!(s.rdp, "RDP backend is implemented");
-        // Progressive is what krdp negotiates without AVC, so it is the codec
-        // that matters first.
-        assert!(s.rdp_codecs.iter().any(|c| c.contains("progressive")));
     }
 }
 

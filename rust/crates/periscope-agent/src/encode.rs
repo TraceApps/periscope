@@ -144,15 +144,10 @@ impl Encoder {
         Self::build(width, height, fps, bitrate, "high", max, 2, VideoCodec::H264)
     }
 
-    #[allow(dead_code)]
-    /// As [fitting], with the rate control's buffer [frames] frames' worth:
-    /// one in Game Mode, so no frame waits behind a big one before it, at
-    /// the cost of some sharpness when the picture changes all at once.
-    pub fn fitting_buffered(width: u32, height: u32, fps: i32, bitrate: i64, max: (u32, u32), frames: i64) -> Result<Self> {
-        Self::build(width, height, fps, bitrate, "high", max, frames, VideoCodec::H264)
-    }
-
-    /// As [fitting_buffered], in [codec] (H.265 Main when that's asked for).
+    /// As [fitting], with the rate control's buffer [frames] frames' worth
+    /// (one in Game Mode, so no frame waits behind a big one before it, at
+    /// the cost of some sharpness when the picture changes all at once), in
+    /// [codec] (H.265 Main when that's asked for).
     pub fn fitting_codec(
         width: u32,
         height: u32,

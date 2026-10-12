@@ -188,15 +188,6 @@ pub(crate) fn open(url: &str) {
     crate::os::open_url(url);
 }
 
-/// The Linux tray puts icon files in place for the desktop; Windows' is
-/// drawn from the program's own pixels, so these do nothing (kept so the
-/// shared code calls the same names).
-#[allow(dead_code)]
-pub fn install_icons() {}
-
-#[allow(dead_code)]
-pub fn remove_icons() {}
-
 /// Shows a notification from the tray icon; false when there's no icon to
 /// show it from.
 pub fn notify(title: &str, body: &str, open: Option<String>) -> bool {

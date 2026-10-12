@@ -23,10 +23,6 @@ use windows::core::PCWSTR;
 
 use super::wide;
 
-/// The most text passed either way: a data channel message's worth.
-#[allow(dead_code)]
-pub const MOST: usize = 200_000;
-
 /// The biggest picture passed either way.
 pub const MOST_IMAGE: usize = 32 << 20;
 
@@ -38,7 +34,7 @@ pub enum Clip {
     Files(Vec<String>),
 }
 
-/// The clipboard: set it with [Clipboard::set], and hear of every copy made
+/// The clipboard: set it with [Clipboard::set_now], and hear of every copy made
 /// on the computer from [Clipboard::changes].
 pub struct Clipboard {
     set: Sender<Clip>,
@@ -50,11 +46,6 @@ pub struct Clipboard {
 }
 
 impl Clipboard {
-    #[allow(dead_code)]
-    pub fn set(&self, clip: Clip) {
-        let _ = self.set.send(clip);
-    }
-
     /// Sets it and waits (a moment at most) until it's set: what's pasted
     /// next (the viewer's Ctrl+V right behind its text) gets the new text,
     /// not the old.

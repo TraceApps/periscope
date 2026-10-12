@@ -7,7 +7,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use periscope_stream::host::{self, Allow, Gesture, Host, HostEvent, Key, Request};
+use periscope_stream::host::{Allow, Gesture, Host, HostEvent, Key, Request};
 use periscope_stream::identity::Identity;
 use periscope_stream::wire::About;
 
@@ -162,12 +162,6 @@ pub fn help_set_files(root: String, received: String, shared: String, writable: 
     if let Some(host) = current() {
         host.set_files(scope);
     }
-}
-
-/// Whether control is in what helpers may do ([host::rights]).
-#[flutter_rust_bridge::frb(sync)]
-pub fn help_control_right() -> u8 {
-    host::rights::CONTROL
 }
 
 fn event(e: HostEvent) -> HelpEvent {

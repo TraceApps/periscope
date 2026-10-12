@@ -18,13 +18,6 @@ const COOKIE: u32 = 0x2112_a442;
 /// address goes on without it (on the same network, or through a relay).
 const WAIT: Duration = Duration::from_millis(800);
 
-/// [socket]'s address as the internet sees it, asked of [servers]
-/// ("host:port"); None when none answers in time.
-pub fn public_address(socket: &UdpSocket, servers: &[String]) -> Option<SocketAddr> {
-    let local = socket.local_addr().ok()?;
-    ask(socket, &targets(servers, local))
-}
-
 /// Where [servers] ("host:port") are, in [local]'s address family.
 pub fn targets(servers: &[String], local: SocketAddr) -> Vec<SocketAddr> {
     servers

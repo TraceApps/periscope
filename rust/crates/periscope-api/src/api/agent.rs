@@ -35,6 +35,8 @@ impl ControlLine {
         self.bell.ring();
         Ok(())
     }
+    // The controller watch's (gamepads.rs), which Android doesn't have.
+    #[cfg_attr(target_os = "android", allow(dead_code))]
     pub(crate) fn is_closed(&self) -> bool {
         self.tx.is_closed()
     }

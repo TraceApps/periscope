@@ -468,7 +468,7 @@ mod tray_state_tests {
 #[cfg(test)]
 mod chat_route_tests {
     use super::*;
-    use std::io::{Read as _, Write as _};
+    use std::io::Write as _;
     use std::net::TcpStream;
 
     // One HTTP/1.1 request to the test server, returning (status line, body).

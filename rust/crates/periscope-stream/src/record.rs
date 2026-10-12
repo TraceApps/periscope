@@ -553,7 +553,8 @@ impl Recorder {
     }
 
     /// One access unit (Annex B) at [micros] on the caller's clock, shown
-    /// at [size] when known.
+    /// at [size] when known, arriving now.
+    #[cfg(test)]
     pub fn push(&mut self, data: &[u8], codec: Codec, micros: u64, size: Option<(u32, u32)>) {
         self.push_arrived(data, codec, micros, size, Instant::now());
     }

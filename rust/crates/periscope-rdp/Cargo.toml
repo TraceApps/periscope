@@ -13,7 +13,6 @@ license.workspace = true
 # real server.
 [dependencies]
 periscope-core = { path = "../periscope-core" }
-anyhow.workspace = true
 tracing.workspace = true
 ironrdp = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897", features = ["connector", "session", "graphics", "pdu", "dvc", "svc", "input"] }
 ironrdp-blocking = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897" }
@@ -41,7 +40,6 @@ ironrdp-mstsgu = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b1
 tokio = { version = "1", features = ["rt", "net", "io-util", "macros"] }
 sspi = { version = "0.21", features = ["network_client"] }
 rustls = "0.23"
-tokio-rustls = "0.26"
 x509-cert = { version = "0.3", features = ["std"] }
 # Already the rustls crypto provider; used directly for certificate fingerprints.
 aws-lc-rs = "1"
@@ -79,5 +77,4 @@ ironrdp = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
 async-trait = "0.1"
 rcgen = "0.14"
-bytes = "1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

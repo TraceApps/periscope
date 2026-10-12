@@ -189,7 +189,6 @@ pub struct TextureStats {
     pub frames_produced: u64,
     /// Frames Flutter's rasterizer actually pulled.
     pub frames_rasterized: u64,
-    pub elapsed_seconds: f64,
     pub produced_fps: f64,
     pub rasterized_fps: f64,
 }
@@ -299,30 +298,6 @@ fn entry(texture_id: i64) -> Result<Arc<TextureEntry>, String> {
         .ok_or_else(|| format!("no texture with id {texture_id}"))
 }
 
-/// Writes one frame and tells Flutter to redraw.
-///
-/// `data` must be `width * height * 4` bytes. This is what a protocol backend
-/// will call once decoding lands.
-pub fn push_frame(texture_id: i64, width: i32, height: i32, data: Vec<u8>) -> Result<(), String> {
-    let expected = (width as usize) * (height as usize) * 4;
-    if data.len() != expected {
-        return Err(format!(
-            "frame is {} bytes, expected {expected} for {width}x{height}",
-            data.len()
-        ));
-    }
-    let entry = entry(texture_id)?;
-    {
-        let mut frame = entry.provider.frame.lock().unwrap();
-        frame.width = width;
-        frame.height = height;
-        frame.data = data;
-    }
-    entry.produced.fetch_add(1, Ordering::Relaxed);
-    entry.present();
-    Ok(())
-}
-
 /// Drives an animated pattern from a Rust thread as fast as the pipeline
 /// allows.
 ///
@@ -383,7 +358,6 @@ pub fn texture_stats(texture_id: i64) -> Result<TextureStats, String> {
         height,
         frames_produced: produced,
         frames_rasterized: rasterized,
-        elapsed_seconds: elapsed,
         produced_fps: produced as f64 / elapsed,
         rasterized_fps: rasterized as f64 / elapsed,
     })
@@ -748,13 +722,5 @@ mod tests {
         render_pattern(&mut a, 16, 16, 0);
         render_pattern(&mut b, 16, 16, 40);
         assert_ne!(a, b, "a static pattern cannot reveal stutter");
-    }
-
-    #[test]
-    fn pushing_a_wrongly_sized_frame_is_rejected() {
-        // No texture is registered, but the size check runs first and is the
-        // failure a backend is most likely to hit.
-        let err = push_frame(-1, 4, 4, vec![0; 10]).unwrap_err();
-        assert!(err.contains("expected"), "unexpected error: {err}");
     }
 }

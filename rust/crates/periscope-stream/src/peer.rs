@@ -542,16 +542,6 @@ impl Peer {
         self.from = Some(source);
     }
 
-    /// Where this end's own packets go out from, as offered to the other end.
-    pub fn local_addr(&self) -> Option<SocketAddr> {
-        self.socket.local_addr().ok()
-    }
-
-    /// The relay this end said hello to, if any.
-    pub fn relay_addr(&self) -> Option<SocketAddr> {
-        self.relay.as_ref().map(|r| r.addr)
-    }
-
     /// Sends what str0m has to send and keeps its events, up to its next
     /// timer.
     fn poll(&mut self, events: &mut Vec<Event>) -> Result<()> {

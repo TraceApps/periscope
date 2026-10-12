@@ -619,30 +619,12 @@ impl ironrdp_rdpsnd::client::RdpsndClientHandler for Muteable {
     }
 }
 
-/// Runs one RDP session to completion on the calling thread.
+/// Runs one RDP session to completion on the calling thread, its sound to
+/// [audio] (none: not played).
 ///
 /// `trust` is asked about the server certificate whenever it is not the one
 /// pinned in `config`, after the TLS handshake and before any credentials are
 /// sent. Returning false ends the session with [`CERTIFICATE_REJECTED`].
-pub fn run_session<F, T>(
-    config: &ConnectionConfig,
-    sink: Arc<dyn FrameSink>,
-    on_update: F,
-    trust: T,
-    input: std::sync::mpsc::Receiver<RdpInput>,
-) where
-    F: FnMut(RdpUpdate),
-    T: FnMut(&ServerCertificate) -> bool,
-{
-    let audio: Option<AudioHandler> = if config.play_audio {
-        Some(Box::new(ironrdp_rdpsnd_native::cpal::RdpsndBackend::new()))
-    } else {
-        None
-    };
-    run_session_with_audio(config, sink, on_update, trust, input, audio);
-}
-
-/// [`run_session`] with the audio destination chosen by the caller.
 pub fn run_session_with_audio<F, T>(
     config: &ConnectionConfig,
     sink: Arc<dyn FrameSink>,

@@ -30,7 +30,7 @@ use ironrdp_server::{
     ServerEventSender,
 };
 use periscope_core::{AuthMode, ConnectionConfig, FrameSink};
-use periscope_rdp::{RdpInput, run_session};
+use periscope_rdp::{RdpInput, run_session_with_audio};
 use tokio::sync::mpsc::UnboundedSender;
 
 const W: u16 = 320;
@@ -316,12 +316,13 @@ fn a_stream_starting_without_its_key_frame_does_not_end_the_session() {
     let client = {
         let (sink, log) = (sink.clone() as Arc<dyn FrameSink>, updates.clone());
         std::thread::spawn(move || {
-            run_session(
+            run_session_with_audio(
                 &config,
                 sink,
                 |u| log.lock().unwrap().push(format!("{u:?}")),
                 |_| true,
                 rx,
+                None,
             );
         })
     };

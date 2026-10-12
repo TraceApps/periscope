@@ -40,19 +40,17 @@ Future<RecordingSummary> stopSessionRecording({
 
 /// What a finished recording holds.
 class RecordingSummary {
-  final BigInt frames;
   final double seconds;
 
-  const RecordingSummary({required this.frames, required this.seconds});
+  const RecordingSummary({required this.seconds});
 
   @override
-  int get hashCode => frames.hashCode ^ seconds.hashCode;
+  int get hashCode => seconds.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is RecordingSummary &&
           runtimeType == other.runtimeType &&
-          frames == other.frames &&
           seconds == other.seconds;
 }

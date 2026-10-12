@@ -310,7 +310,8 @@ async fn sign_in<F: FnMut(VncUpdate)>(
         // RGBA because irondash_texture expects RGBA on every platform (Linux,
         // Android, Windows, macOS). Asking the server for it means no per
         // rectangle channel swizzle. This was BGRA once, which swapped red and
-        // blue on every frame; see `WIRE_FORMAT_IS_RGBA` below.
+        // blue on every frame; tests/color_order.rs checks it against a real
+        // server.
         .set_pixel_format(PixelFormat::rgba())
         .build();
 
@@ -843,10 +844,6 @@ pub fn decode_jpeg(data: &[u8], width: u16, height: u16) -> Option<Vec<u8>> {
     (w == usize::from(width) && h == usize::from(height) && pixels.len() == w * h * 4)
         .then_some(pixels)
 }
-
-/// The texture layer is RGBA on every platform. Asserted so a future change to
-/// the requested server format cannot silently swap red and blue again.
-pub const WIRE_FORMAT_IS_RGBA: bool = true;
 
 #[cfg(test)]
 mod tests {
