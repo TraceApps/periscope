@@ -1411,6 +1411,7 @@ export const STRINGS = {
   "settingsCompactBody": "Tighter spacing, more on screen at once.",
   "settingsConfirmWake": "Confirm Before Waking",
   "settingsConfirmWakeBody": "Asks before waking a machine, so it never wakes by accident.",
+  "settingsFromTraceApps": "from TraceApps",
   "settingsGrid": "Grid",
   "settingsHex": "Hex",
   "settingsHue": "Hue",

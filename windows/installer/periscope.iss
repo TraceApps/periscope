@@ -19,7 +19,7 @@ AppId={{7C38778A-40DC-4987-9E60-77A8F6ED2B0F}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
-AppPublisherURL=https://github.com/thebigjoe1/periscope
+AppPublisherURL=https://github.com/TraceApps/periscope
 ; Per user, with no admin prompt: the in-app updater (app_installer.dart)
 ; replaces its own folder without elevation, which Program Files would stop.
 DefaultDirName={localappdata}\Programs\{#AppName}

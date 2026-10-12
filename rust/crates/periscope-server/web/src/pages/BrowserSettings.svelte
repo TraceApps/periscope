@@ -9,7 +9,7 @@
   import Icon from '../lib/Icon.svelte';
   import LicensesDialog from '../lib/LicensesDialog.svelte';
   import Logo from '../lib/Logo.svelte';
-  import { KOFI, NEW_ISSUE, REPO, REPO_PUBLIC, SPONSORS, TRANSLATE } from '../lib/support.js';
+  import { KOFI, NEW_ISSUE, REPO, REPO_PUBLIC, SPONSORS, TRACEAPPS, TRANSLATE } from '../lib/support.js';
 
   let { user } = $props();
 
@@ -39,6 +39,7 @@
         <span class="name">Periscope</span>
         {#if user?.server_version}<span class="version">{t('settingsVersion', { version: user.server_version })}</span>{/if}
         <span class="hint">{t('settingsAboutTagline')}</span>
+        <a class="maker" href={TRACEAPPS} target="_blank" rel="noopener">{t('settingsFromTraceApps')}</a>
       </div>
     </div>
     <div>
@@ -89,6 +90,8 @@
   .name { font-size: var(--fs-title); font-weight: 700; }
   .version { font-family: var(--mono); font-size: var(--fs-meta); color: var(--text-2); }
   .hint { font-size: var(--fs-meta); color: var(--text-3); }
+  .maker { align-self: flex-start; font-size: var(--fs-meta); color: var(--accent); text-decoration: none; }
+  .maker:hover { text-decoration: underline; }
   .heart { display: inline-flex; flex: none; color: var(--accent); }
   .lead p { font-size: var(--fs-body); }
   .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: var(--s3); }

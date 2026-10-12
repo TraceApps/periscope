@@ -1276,6 +1276,12 @@ abstract class AppLocalizations {
   /// **'Remote desktops, terminals and files, in one place.'**
   String get settingsAboutTagline;
 
+  /// No description provided for @settingsFromTraceApps.
+  ///
+  /// In en, this message translates to:
+  /// **'from TraceApps'**
+  String get settingsFromTraceApps;
+
   /// No description provided for @settingsLicenses.
   ///
   /// In en, this message translates to:

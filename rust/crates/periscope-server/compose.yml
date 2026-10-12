@@ -6,7 +6,7 @@
 
 services:
   periscope:
-    image: ghcr.io/thebigjoe1/periscope-server:dev
+    image: ghcr.io/traceapps/periscope-server:dev
     container_name: periscope
     restart: unless-stopped
     # To wake sleeping computers from the web console without an always-on

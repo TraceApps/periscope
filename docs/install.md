@@ -1,7 +1,7 @@
 # Install
 
 Periscope's releases are on its
-[releases page](https://github.com/thebigjoe1/periscope/releases). Each
+[releases page](https://github.com/TraceApps/periscope/releases). Each
 release has the same set of files:
 
 | File | For |

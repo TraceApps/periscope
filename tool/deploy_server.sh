@@ -19,7 +19,7 @@ cd "$(dirname "$0")/.."
 
 HOST="${1:?where to: tool/deploy_server.sh user@machine}"
 DIR="${DIR:-periscope}"
-IMAGE="ghcr.io/thebigjoe1/periscope-server:dev"
+IMAGE="ghcr.io/traceapps/periscope-server:dev"
 
 [ -n "${SKIP_BUILD:-}" ] || tool/build_server_image.sh
 

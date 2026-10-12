@@ -1507,6 +1507,21 @@ class _SectionBody extends StatelessWidget {
                         context.l10n.settingsAboutTagline,
                         style: t.bodySmall,
                       ),
+                      const SizedBox(height: Tk.s1),
+                      // Who makes it, as the web console's About says.
+                      Semantics(
+                        link: true,
+                        child: InkWell(
+                          onTap: SupportScreen.openTraceApps,
+                          borderRadius: BorderRadius.circular(Tk.radiusSm),
+                          child: Text(
+                            context.l10n.settingsFromTraceApps,
+                            style: t.bodySmall?.copyWith(
+                              color: PsColors.of(context).accent,
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),

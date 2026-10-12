@@ -21,6 +21,8 @@
 
 ### Changed
 
+- **Periscope is from TraceApps:** About (app and web console) and the sign-in page say so. The project lives at github.com/TraceApps/periscope, and the server image is now `ghcr.io/traceapps/periscope-server` (change `image:` in your compose file).
+- **The Linux app no longer carries data over from dev05 and earlier** (when its app ID was `app.periscope.periscope`).
 - **The web console's remote desktop shows the last picture while connecting, and Details when it can't connect** (the reason as the connection gave it), as the app does.
 - **The web console's remote desktop shows the round trip** in Show Performance: your browser to the server plus the server to the computer, graded as the app's.
 - **An overview while zoomed in the browser:** the web console's remote desktop and the browser viewer show the app's minimap of the whole desktop while the view moves; drag on it to move. It now shows only with part of the desktop off screen, in the app too (not zoomed out to Actual Size).

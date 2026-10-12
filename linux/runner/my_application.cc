@@ -4,7 +4,6 @@
 #include <gdk/gdkwayland.h>
 #include <gdk/gdkx.h>
 #include <glib/gstdio.h>
-#include <libsecret/secret.h>
 #include <unistd.h>
 #include <X11/extensions/XInput2.h>
 #include <wayland-client.h>
@@ -28,9 +27,6 @@ struct _MyApplication {
   // wants them (lib/core/platform/system_key_capture.dart), and whether the
   // keyboard is grabbed now, which it is only while the window is focused.
   FlMethodChannel* keyboard;
-  // Reads what Periscope kept under the app ID it had before; see
-  // legacy_secrets_cb.
-  FlMethodChannel* legacy;
   // Files on the system clipboard (copied in Dolphin, say), for a remote
   // desktop to paste; see lib/core/platform/clipboard_files.dart.
   FlMethodChannel* clipboard;
@@ -621,37 +617,6 @@ static void keyboard_method_cb(FlMethodChannel* channel,
   fl_method_call_respond(method_call, response, nullptr);
 }
 
-// The keychain item flutter_secure_storage kept for Periscope while its app ID
-// was app.periscope.periscope (Flutter's default), as its JSON text, or null.
-// Dart copies the values into the store under the current ID
-// (lib/core/platform/legacy_app_id.dart); the old item is only read, never
-// changed. Found by its account alone: the plugin's schema name is not
-// reliable enough to match on.
-static void legacy_method_cb(FlMethodChannel* channel,
-                             FlMethodCall* method_call, gpointer) {
-  g_autoptr(FlMethodResponse) response = nullptr;
-  if (g_strcmp0(fl_method_call_get_name(method_call), "secrets") == 0) {
-    static const SecretSchema schema = {
-        "app.periscope.legacy",
-        SECRET_SCHEMA_DONT_MATCH_NAME,
-        {{"account", SECRET_SCHEMA_ATTRIBUTE_STRING},
-         {nullptr, SECRET_SCHEMA_ATTRIBUTE_STRING}},
-        0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
-    g_autoptr(GError) error = nullptr;
-    gchar* secret = secret_password_lookup_sync(
-        &schema, nullptr, &error, "account",
-        "app.periscope.periscope.secureStorage", nullptr);
-    g_autoptr(FlValue) result = secret == nullptr
-                                    ? fl_value_new_null()
-                                    : fl_value_new_string(secret);
-    if (secret != nullptr) secret_password_free(secret);
-    response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
-  } else {
-    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
-  }
-  fl_method_call_respond(method_call, response, nullptr);
-}
-
 // The local paths of the files on the clipboard, answered when GTK has them.
 // GTK owns [uris] and frees them after this returns.
 static void clipboard_uris_cb(GtkClipboard*, gchar** uris, gpointer data) {
@@ -1143,11 +1108,6 @@ static void my_application_activate(GApplication* application) {
       "app.periscope/keyboard", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(self->keyboard, keyboard_method_cb,
                                             self, nullptr);
-  self->legacy = fl_method_channel_new(
-      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
-      "app.periscope/legacy", FL_METHOD_CODEC(codec));
-  fl_method_channel_set_method_call_handler(self->legacy, legacy_method_cb,
-                                            self, nullptr);
   self->clipboard = fl_method_channel_new(
       fl_engine_get_binary_messenger(fl_view_get_engine(view)),
       "app.periscope/clipboard", FL_METHOD_CODEC(codec));
@@ -1218,7 +1178,6 @@ static void my_application_dispose(GObject* object) {
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->links);
   g_clear_object(&self->keyboard);
-  g_clear_object(&self->legacy);
   g_clear_object(&self->clipboard);
   g_clear_object(&self->monitors);
   release_mouse(self, FALSE);
@@ -1249,7 +1208,6 @@ static void my_application_init(MyApplication* self) {
   self->window = nullptr;
   self->links = nullptr;
   self->keyboard = nullptr;
-  self->legacy = nullptr;
   self->clipboard = nullptr;
   self->monitors = nullptr;
   self->spanned = FALSE;

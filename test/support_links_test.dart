@@ -18,7 +18,7 @@ void main() {
         m.group(1)!.replaceAll(RegExp(r'metadata_from=\w+'), ''),
     };
     final appUrls = urls(app.replaceAll(RegExp(r"'\s*\n\s*'"), ''));
-    expect(appUrls, hasLength(5));
+    expect(appUrls, hasLength(6));
     expect(urls(web), appUrls);
     expect(
       web.contains('export const REPO_PUBLIC = ${SupportScreen.repoPublic};'),

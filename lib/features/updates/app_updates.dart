@@ -5,7 +5,7 @@ import 'dart:io' show Platform;
 import 'package:http/http.dart' as http;
 
 /// Where Periscope's releases are published.
-const String releaseRepo = 'thebigjoe1/periscope';
+const String releaseRepo = 'TraceApps/periscope';
 
 /// A downloadable file attached to a release.
 class ReleaseAsset {

@@ -300,6 +300,7 @@
   "settingsKeychain": "System Keychain",
   "settingsKeychainBody": "Passwords, private keys and API tokens are kept by the operating system, never in Periscope's own files.",
   "settingsAboutTagline": "Remote desktops, terminals and files, in one place.",
+  "settingsFromTraceApps": "from TraceApps",
   "settingsLicenses": "Open Source Licenses",
   "settingsEngine": "Protocol Engine",
   "settingsThemeSystem": "System",

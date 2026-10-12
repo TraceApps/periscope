@@ -1,6 +1,7 @@
 <h1 align="center">Periscope</h1>
 
-<p align="center"><b>Every computer you look after, from anywhere</b></p>
+<p align="center"><b>Every computer you look after, from anywhere</b><br/>
+<sub>from <a href="https://github.com/TraceApps">TraceApps</a></sub></p>
 
 <p align="center">Remote desktops, terminals and files in one app, and your own remote access platform to go with it.<br/>
 Self-hosted, end-to-end encrypted, no accounts with anyone but you.</p>

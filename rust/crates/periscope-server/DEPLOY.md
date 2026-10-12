@@ -19,7 +19,7 @@ relay at all.
 ## 1. Let the server pull the image
 
 The image is a private package on GitHub's registry,
-`ghcr.io/thebigjoe1/periscope-server:dev`. On the server, sign in to it
+`ghcr.io/traceapps/periscope-server:dev`. On the server, sign in to it
 once, with a GitHub token that can read packages (Settings → Developer
 settings → Personal access tokens → Tokens (classic), scope
 `read:packages`); Docker keeps the sign-in:
@@ -45,7 +45,7 @@ PERISCOPE_RELAY_ADDRESS=yourname.asuscomm.com:28740
   each connection, so a changed IP is picked up by itself.
 
 Email and single sign-on can go in the same `.env` (see `.env.example`, and
-[the table of settings](https://github.com/thebigjoe1/periscope/blob/dev/docs/server.md#settings-from-the-environment)).
+[the table of settings](https://github.com/TraceApps/periscope/blob/dev/docs/server.md#settings-from-the-environment)).
 Whatever is set there shows locked in the web page's Server settings, and takes the setting away
 from the web page until you remove it.
 

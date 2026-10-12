@@ -21,7 +21,7 @@ The short version, with a `compose.yml` and a `.env` beside it:
 ```yaml
 services:
   periscope:
-    image: ghcr.io/thebigjoe1/periscope-server:dev
+    image: ghcr.io/traceapps/periscope-server:dev
     container_name: periscope
     restart: unless-stopped
     ports:
@@ -57,7 +57,7 @@ PERISCOPE_RELAY_ADDRESS=yourname.example.net:28740
 - `PUID` and `PGID` are who owns the data folder and who the server runs as.
 
 The step-by-step guide, with the tunnel, the router and every setting, is
-[Running Periscope Server](https://github.com/thebigjoe1/periscope/blob/dev/rust/crates/periscope-server/DEPLOY.md).
+[Running Periscope Server](https://github.com/TraceApps/periscope/blob/dev/rust/crates/periscope-server/DEPLOY.md).
 
 ## Settings from the environment
 

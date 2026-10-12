@@ -4,8 +4,8 @@ site_description: >-
   Wake-on-LAN, on Android, Linux and Windows, with its own self-hosted agent
   and server.
 # site_url is set once the docs have a home (the repository is private).
-repo_url: https://github.com/thebigjoe1/periscope
-repo_name: thebigjoe1/periscope
+repo_url: https://github.com/TraceApps/periscope
+repo_name: TraceApps/periscope
 edit_uri: edit/dev/docs/
 copyright: Periscope is free software under the GNU AGPL-3.0 license.
 

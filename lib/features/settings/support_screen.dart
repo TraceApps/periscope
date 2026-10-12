@@ -19,16 +19,20 @@ class SupportScreen extends StatelessWidget {
   /// bug and translating stay out of sight until it isn't.
   static const repoPublic = false;
 
+  /// Who makes Periscope ("from TraceApps", in About).
+  static const traceApps = 'https://github.com/TraceApps';
   static const _kofi = 'https://ko-fi.com/traceapps';
   static const _sponsors =
       'https://github.com/sponsors/TraceApps?metadata_app=periscope&metadata_from=app';
-  static const _repo = 'https://github.com/thebigjoe1/periscope';
-  static const _newIssue = 'https://github.com/thebigjoe1/periscope/issues/new';
+  static const _repo = 'https://github.com/TraceApps/periscope';
+  static const _newIssue = 'https://github.com/TraceApps/periscope/issues/new';
   static const _translate =
-      'https://github.com/thebigjoe1/periscope#translating';
+      'https://github.com/TraceApps/periscope#translating';
 
   static void _open(String url) =>
       launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+
+  static void openTraceApps() => _open(traceApps);
 
   @override
   Widget build(BuildContext context) {

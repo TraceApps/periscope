@@ -2,6 +2,8 @@
 <script>
   import Logo from '../lib/Logo.svelte';
   import { server } from '../lib/server.svelte.js';
+  import { t } from '../lib/i18n.js';
+  import { TRACEAPPS } from '../lib/support.js';
   let { title, lead, children } = $props();
 </script>
 
@@ -17,6 +19,8 @@
     </div>
     {@render children?.()}
   </main>
+  <!-- Who makes it, quietly under the card, as in About. -->
+  <a class="maker" href={TRACEAPPS} target="_blank" rel="noopener">{t('settingsFromTraceApps')}</a>
 </div>
 
 <style>
@@ -25,4 +29,6 @@
   .server { padding-left: var(--s3); border-left: 1px solid var(--border-strong); font-weight: 500; color: var(--text-2); }
   .card { width: min(440px, 100%); padding: var(--s6); border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 22px; }
   .head { display: flex; flex-direction: column; gap: var(--s2); }
+  .maker { font-size: var(--fs-meta); color: var(--text-3); text-decoration: none; }
+  .maker:hover { color: var(--text-2); text-decoration: underline; }
 </style>

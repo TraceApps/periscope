@@ -702,6 +702,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Remote desktops, terminals and files, in one place.';
 
   @override
+  String get settingsFromTraceApps => 'from TraceApps';
+
+  @override
   String get settingsLicenses => 'Open Source Licenses';
 
   @override

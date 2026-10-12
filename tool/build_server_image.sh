@@ -4,7 +4,7 @@
 # help links to hand out, and pushes it with --push (to a private package
 # on GitHub's registry, for pulling on your own server):
 #
-#   tool/build_server_image.sh            -> ghcr.io/thebigjoe1/periscope-server:dev
+#   tool/build_server_image.sh            -> ghcr.io/traceapps/periscope-server:dev
 #   tool/build_server_image.sh --push
 #
 # Quick after the first time: the web interface is built here, the server
@@ -18,7 +18,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-IMAGE="${IMAGE:-ghcr.io/thebigjoe1/periscope-server}"
+IMAGE="${IMAGE:-ghcr.io/traceapps/periscope-server}"
 TAG="${TAG:-dev}"
 ARCH="$(uname -m)"
 
@@ -61,7 +61,7 @@ echo "==> Image"
 docker build \
   -f rust/crates/periscope-server/Dockerfile.prebuilt \
   --build-arg ARCH="$ARCH" \
-  --label org.opencontainers.image.source=https://github.com/thebigjoe1/periscope \
+  --label org.opencontainers.image.source=https://github.com/TraceApps/periscope \
   -t "$IMAGE:$TAG" .
 
 if [ "${1:-}" = "--push" ]; then

@@ -16,7 +16,6 @@ import 'core/platform/picture_in_picture.dart';
 import 'core/platform/full_screen.dart';
 import 'core/platform/desktop_integration.dart';
 import 'core/platform/keep_alive.dart';
-import 'core/platform/legacy_app_id.dart';
 import 'core/widgets/window_frame.dart';
 import 'core/platform/low_latency_network.dart';
 import 'core/settings/settings_store.dart';
@@ -97,8 +96,6 @@ Future<void> main(List<String> args) async {
   PictureInPicture.instance.install();
   unawaited(HardwareKeyboardState.instance.start());
 
-  // Before anything loads: the data kept under Linux's former app ID.
-  await migrateLegacyAppId();
   // An AppImage's taskbar icon on Wayland, and its launcher entry.
   unawaited(integrateAppImage());
 
