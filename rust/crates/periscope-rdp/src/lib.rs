@@ -1459,7 +1459,8 @@ where
 /// (0x00080011) or later, which a server needs before it may take relative
 /// mouse events ([MS-RDPBCGR] 2.2.7.1.6, INPUT_FLAG_MOUSE_RELATIVE). IronRDP
 /// says 5 (RdpVersion::V5_PLUS) for now, so a captured mouse moves the
-/// pointer by as much instead; true once it says 10.12.
+/// pointer by as much instead; true once it says 10.12 (Devolutions/IronRDP
+/// #2115 lets the client choose).
 const CLIENT_ANNOUNCES_RELATIVE: bool = false;
 
 /// A captured mouse's movement as RDP's relative mouse events, in pieces
