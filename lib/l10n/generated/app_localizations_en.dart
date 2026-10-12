@@ -7102,8 +7102,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sessionSlowHint =>
-      'Taking longer than usual. The computer might be asleep or offline, or a network between you is blocking direct connections.';
+  String sessionSlowHint(String computer) {
+    return 'Taking longer than usual. $computer might be asleep or offline, or a network between you is blocking direct connections.';
+  }
 
   @override
   String get serverHaveLink => 'I Have an Invite or Reset Link';

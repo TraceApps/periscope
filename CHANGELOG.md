@@ -19,6 +19,7 @@
 
 ### Changed
 
+- **"Taking longer than usual" names the computer** in the app and the web console, as the browser viewer did.
 - **The app's recordings of an agent session have its sound,** as the browser's do: the Opus it sends goes into the MP4 as it came, in step with the pictures.
 - **The app says when a game controller is found,** as the browser viewer does: the first press of a button says whether it plays on the computer, or why not (on Windows, until Controller Support is installed), and the computer's log notes what was found.
 - **The app, the web console and the browser viewer are one product throughout:** the web console now speaks entirely in the app's words (so it can be translated with it), uses the same type, spacing, motion and shadows, and the session toolbars keep one order everywhere (status, then the view, then input, then Chat, then More). Loading, empty and error states each have a way forward (Try Again), slow actions show progress, and nothing technical reaches you as an error message. It respects reduced motion, works from the keyboard and with a screen reader, and a light theme no longer flashes dark while the page loads.

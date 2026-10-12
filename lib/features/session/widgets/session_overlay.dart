@@ -390,7 +390,7 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
           Padding(
             padding: const EdgeInsets.only(top: Tk.s3),
             child: Text(
-              l.sessionSlowHint,
+              l.sessionSlowHint(widget.hostLabel),
               style: t.bodySmall?.copyWith(color: c.textSecondary),
               textAlign: TextAlign.center,
             ),

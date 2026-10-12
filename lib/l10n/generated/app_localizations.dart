@@ -11647,8 +11647,8 @@ abstract class AppLocalizations {
   /// No description provided for @sessionSlowHint.
   ///
   /// In en, this message translates to:
-  /// **'Taking longer than usual. The computer might be asleep or offline, or a network between you is blocking direct connections.'**
-  String get sessionSlowHint;
+  /// **'Taking longer than usual. {computer} might be asleep or offline, or a network between you is blocking direct connections.'**
+  String sessionSlowHint(String computer);
 
   /// No description provided for @serverHaveLink.
   ///

@@ -59,7 +59,7 @@
       <h2>{name}</h2>
       {#if endpoint}<span class="endpoint">{endpoint}</span>{/if}
       <p class="line"><span class="spinner small" aria-hidden="true"></span>{status || t('sessionStageConnecting')}</p>
-      {#if slow}<p class="hint">{t('sessionSlowHint')}</p>{/if}
+      {#if slow}<p class="hint">{t('sessionSlowHint', { computer: name })}</p>{/if}
       {#if onCancel}<div class="actions"><button class="button text" type="button" onclick={onCancel}>{t('commonCancel')}</button></div>{/if}
     {:else}
       <span class="broken"><Icon name="link-break" size={30} /></span>

@@ -1348,7 +1348,7 @@ export const STRINGS = {
   "sessionSharedFilesHint": "(a drive named Periscope on the computer)",
   "sessionShowKeys": "Show Special Keys",
   "sessionShowToolbar": "Show Toolbar",
-  "sessionSlowHint": "Taking longer than usual. The computer might be asleep or offline, or a network between you is blocking direct connections.",
+  "sessionSlowHint": "Taking longer than usual. {computer} might be asleep or offline, or a network between you is blocking direct connections.",
   "sessionStageConnecting": "Connecting",
   "sessionStageSigningIn": "Signing in",
   "sessionStopRecording": "Stop Recording",
