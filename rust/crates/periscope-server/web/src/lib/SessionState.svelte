@@ -16,7 +16,7 @@
   // kind: 'connecting', 'failed' (never got in) or 'ended' (was in).
   // status: the connecting line. detail: what happened. technical: the
   // protocol's own words, behind Details. picture: the last picture's URL.
-  // os: { id, name } for its badge. backLabel: the way out (Back to
+  // os: { id, kernel, name } for its badge. backLabel: the way out (Back to
   // Computers). editLabel: a quieter second way (Change Sign-In).
   let { kind, name, endpoint = '', status = '', detail = '', technical = '', picture = null, os = null,
     onCancel = null, onRetry = null, onWake = null, onBack = null, backLabel = t('commonClose'),
@@ -49,7 +49,7 @@
           <svg class="sweep" viewBox="0 0 160 100" preserveAspectRatio="none" aria-hidden="true">
             <rect x="1" y="1" width="158" height="98" rx="8" ry="8" pathLength="100" />
           </svg>
-          {#if os}<span class="badge"><OsBadge id={os.id} name={os.name} size={36} /></span>{/if}
+          {#if os}<span class="badge"><OsBadge id={os.id} kernel={os.kernel} name={os.name} size={36} /></span>{/if}
         </div>
       {:else}
         <!-- No picture: the periscope, never the badge, as the app and the

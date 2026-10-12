@@ -9999,9 +9999,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupRestoreInstead => 'Restore from a Backup Instead';
 
   @override
-  String get setupPageLater => 'This part of the server comes in a later step.';
-
-  @override
   String get joinLinkBadTitle => 'This Link Doesn\'t Work';
 
   @override

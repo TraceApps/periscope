@@ -3871,7 +3871,6 @@
   "@setupCodeHint": {"placeholders": {"command": {"type": "String"}}},
   "setupCodeFromLink": "The setup code came with the link.",
   "setupRestoreInstead": "Restore from a Backup Instead",
-  "setupPageLater": "This part of the server comes in a later step.",
   "joinLinkBadTitle": "This Link Doesn't Work",
   "joinLinkBadBody": "This server didn't make it. Check it was copied whole, or ask for a new one.",
   "joinDoneTitle": "It's In",

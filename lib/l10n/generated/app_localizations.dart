@@ -16101,12 +16101,6 @@ abstract class AppLocalizations {
   /// **'Restore from a Backup Instead'**
   String get setupRestoreInstead;
 
-  /// No description provided for @setupPageLater.
-  ///
-  /// In en, this message translates to:
-  /// **'This part of the server comes in a later step.'**
-  String get setupPageLater;
-
   /// No description provided for @joinLinkBadTitle.
   ///
   /// In en, this message translates to:

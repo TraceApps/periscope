@@ -16,7 +16,7 @@
   import { typed } from './wake.js';
   import { appearance, save as saveLook, chose } from './appearance.svelte.js';
   import {
-    loadRouters, saveRouters, parseNetworkList, servedNetworks, routerAddressNear, ipv4ToInt, handoff, goTo,
+    loadRouters, saveRouters, parseNetworkList, servedNetworks, ipv4ToInt, handoff, goTo,
   } from './wake-routers.js';
 
   let { user } = $props();

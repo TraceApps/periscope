@@ -53,6 +53,8 @@
   let recording = $state(false);
   let recElapsed = $state('0:00');
   let error = $state('');
+  // The protocol's own words, behind Details, when the error puts them another way.
+  let technical = $state('');
   // Connected, and signing in: the connecting line says so.
   let signingIn = $state(false);
   let ask = $state(null);
@@ -319,6 +321,10 @@
   // or the microphone, then Special Keys and More, which takes the rest),
   // as the app's and the browser viewer's.
   const micShown = $derived(host?.protocol === 'rdp' && !!creds?.options?.microphone);
+  // The desktop's last picture and its system, for the connecting and
+  // ended screens, as the app shows them.
+  const lastPicture = $derived(host?.picture ? `/api/hosts/${id}/picture?t=${host.picture}` : null);
+  const hostOs = $derived(host?.options?.os?.id ? { id: host.options.os.id, kernel: host.options.os.kernel, name: host.options.os.name ?? '' } : null);
   const endpoint = $derived(host ? `${host.protocol.toUpperCase()} · ${host.username ? `${host.username}@` : ''}${host.address}${host.port !== (host.protocol === 'rdp' ? 3389 : 5900) ? `:${host.port}` : ''}` : '');
 
   // Again, with what was typed (kept in this tab only, as for a dropped
@@ -326,6 +332,7 @@
   function again() {
     close();
     error = '';
+    technical = '';
     if (!creds) { stage = 'form'; return; }
     ({ username, password, domain, auth, gatewayPassword, useDrive } = creds);
     options = { ...creds.options };
@@ -335,6 +342,7 @@
   function connect(trust, retry = false) {
     signingIn = false;
     error = '';
+    technical = '';
     ask = null;
     leaving = false;
     if (!retry) {
@@ -403,7 +411,7 @@
         else if (m.type === 'drive') { drive = m.token; loadFiles(); }
         else if (m.type === 'mic') { if (m.rate > 0) micStart(m.rate); else micStop(false); }
         else if (m.type === 'hostkey') { ask = m; stage = 'form'; }
-        else if (m.type === 'error') { micStop(true); error = m.error; reconnecting = false; stage = stage === 'screen' ? 'ended' : 'failed'; }
+        else if (m.type === 'error') { micStop(true); error = m.error; technical = m.technical ?? ''; reconnecting = false; stage = stage === 'screen' ? 'ended' : 'failed'; }
         else if (m.type === 'closed') { micStop(true); stage = 'ended'; }
       } else {
         const data = e.data;
@@ -1287,7 +1295,7 @@
 {/if}
 
 {#if host && (stage === 'ended' || stage === 'failed')}
-  <SessionState kind={stage} name={host.label} detail={error || (stage === 'ended' ? t('sessionEndedDetail') : '')}
+  <SessionState kind={stage} name={host.label} detail={error || (stage === 'ended' ? t('sessionEndedDetail') : '')} {technical} picture={lastPicture} os={hostOs}
     onBack={() => { close(); onBack(); }} backLabel={t('sessionBackToComputers')} onRetry={again}
     onWake={stage === 'failed' && host.mine && host.options?.mac ? () => { close(); stage = 'form'; waking = true; } : null}
     onEdit={() => { close(); stage = 'form'; }} editLabel={t('sessionChangeSignIn')} />
@@ -1335,7 +1343,7 @@
     {/if}
   </div>
   {#if stage === 'connecting'}
-    <SessionState kind="connecting" name={host?.label ?? ''} {endpoint}
+    <SessionState kind="connecting" name={host?.label ?? ''} {endpoint} picture={lastPicture} os={hostOs}
       status={signingIn ? t('sessionStageSigningIn') : t('sessionStageConnecting')}
       onCancel={() => { close(); stage = 'form'; }} />
   {/if}

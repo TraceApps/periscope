@@ -2,7 +2,8 @@
      line: the app draws the same (ResponseChart in about_facts_view.dart).
      A ping never answered is a mark in the danger color at the foot. -->
 <script>
-  let { samples, width = 220, height = 36 } = $props();
+  let { samples } = $props();
+  const width = 220, height = 36;
 
   const shape = $derived.by(() => {
     const got = samples.map(([, ms]) => ms).filter((ms) => ms != null);

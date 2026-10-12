@@ -7,7 +7,7 @@
 <script>
   import Icon from './Icon.svelte';
 
-  let { label, icon = 'dots-three-vertical', text = '', items, small = true, on = false, align = 'end' } = $props();
+  let { label, icon = 'dots-three-vertical', text = '', items, on = false, align = 'end' } = $props();
   let open = $state(false);
   let wrap;
 
@@ -35,7 +35,7 @@
 </script>
 
 <span class="wrap" bind:this={wrap}>
-  <button class={text ? 'button' : 'icon'} class:small={small && !!text} class:on type="button" aria-haspopup="menu" aria-expanded={open}
+  <button class={text ? 'button' : 'icon'} class:small={!!text} class:on type="button" aria-haspopup="menu" aria-expanded={open}
     aria-label={text ? undefined : label} title={label} onclick={() => (open = !open)}>
     <Icon name={icon} size={18} />{text}
   </button>

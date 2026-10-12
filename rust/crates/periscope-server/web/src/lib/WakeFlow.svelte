@@ -7,7 +7,7 @@
      Wake) says it's awake and offers Connect; mode 'connect' asks "Wake and
      Connect?" first ([ask] false skips the question, when a Wake and Connect
      button already asked it) and connects once it's up. For a computer,
-     [path] is its wake (`/devices/{id}/wake`) and [up] tells whether it's on
+     [path] is its wake (`/devices/{id}/wake`), and it counts as on once its agent is online
      (deviceUp). onDone(result): 'connect' (it's up and Connect was pressed),
      'awake' (up, closed), 'waiting' (closed while still waiting: the page
      watches on), 'closed' (after it didn't answer or couldn't be sent);
@@ -23,7 +23,7 @@
   import { appearance } from './appearance.svelte.js';
   import { typed, wakeVia, sendWake, isUp, deviceUp, routerOf, wakeAnswer } from './wake.js';
 
-  let { host, hosts = null, mode = 'wake', ask = true, path = null, up = null, onDone } = $props();
+  let { host, hosts = null, mode = 'wake', ask = true, path = null, onDone } = $props();
 
   const POLL = 2000;
   const RESEND = 15000;
@@ -33,7 +33,7 @@
   const wakePath = path ?? `/hosts/${host.id}/wake`;
   // A computer is up once its agent is back online; a host, once its service answers.
   // svelte-ignore state_referenced_locally
-  const answers = up ?? (path ? (h) => deviceUp(h.id) : isUp);
+  const answers = path ? (h) => deviceUp(h.id) : isUp;
 
   let step = $state(null); // 'confirm' | 'login' | 'wait'
   let via = $state(null);

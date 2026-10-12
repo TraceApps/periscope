@@ -16,7 +16,6 @@
   import ShareDialog from '../lib/ShareDialog.svelte';
   import RemoveDialog from '../lib/RemoveDialog.svelte';
   import AgentLogDialog from '../lib/AgentLogDialog.svelte';
-  import Segmented from '../lib/Segmented.svelte';
   import StatusDot from '../lib/StatusDot.svelte';
   import Spinner from '../lib/Spinner.svelte';
   import LoadError from '../lib/LoadError.svelte';
@@ -308,15 +307,6 @@
   const sections = $derived(d ? aboutSections(d) : []);
   let pinging = $state(false);
   let probing = $state(null);
-  const uptime = (boot) => {
-    const s = Math.max(0, Math.floor(Date.now() / 1000) - boot);
-    const days = Math.floor(s / 86400);
-    const h = Math.floor((s % 86400) / 3600);
-    const min = Math.floor((s % 3600) / 60);
-    if (days) return t('deviceUptimeDays', { days, hours: h });
-    if (h) return t('deviceUptimeHours', { hours: h, minutes: min });
-    return t('deviceUptimeMinutes', { minutes: min });
-  };
   const agentLabel = {
     current: t('agentCurrent'),
     behind: t('agentBehind'),

@@ -2,7 +2,7 @@
 <script>
   import Icon from './Icon.svelte';
   import { t } from './i18n.js';
-  let { value, label, mono = true } = $props();
+  let { value, label } = $props();
   let copied = $state(false);
   const id = `copy-${Math.random().toString(36).slice(2)}`;
 
@@ -22,7 +22,7 @@
 <div class="field">
   <label for={id}>{label}</label>
   <div class="row">
-    <input {id} readonly {value} class:mono onfocus={(e) => e.target.select()}>
+    <input {id} readonly {value} class="mono" onfocus={(e) => e.target.select()}>
     <button type="button" class="button" class:primary={!copied} onclick={copy}><Icon name={copied ? 'check-circle' : 'copy'} size={18} />{copied ? t('wakeDetailsCopied') : t('manageCopy')}</button>
   </div>
 </div>

@@ -1454,7 +1454,6 @@ export const STRINGS = {
   "setupCodeFromLink": "The setup code came with the link.",
   "setupCodeHint": "It's in the server's log, with a link that fills it in, so only whoever runs the server can set it up: {command}.",
   "setupNotBack": "The server hasn't come back. Start it again, then reload this page.",
-  "setupPageLater": "This part of the server comes in a later step.",
   "setupRestoreInstead": "Restore from a Backup Instead",
   "setupRestoring": "Restoring from the backup.",
   "shareBody": "They see it in their computers and can connect to it. They can't share it on or remove it. Choose what each may do: it's held to at the computer, whatever their page or app says.",

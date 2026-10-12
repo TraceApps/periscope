@@ -20,6 +20,7 @@
 
 ### Changed
 
+- **The web console's remote desktop shows the last picture while connecting, and Details when it can't connect** (the reason as the connection gave it), as the app does.
 - **The web console's remote desktop shows the round trip** in Show Performance: your browser to the server plus the server to the computer, graded as the app's.
 - **An overview while zoomed in the browser:** the web console's remote desktop and the browser viewer show the app's minimap of the whole desktop while the view moves; drag on it to move. It now shows only with part of the desktop off screen, in the app too (not zoomed out to Actual Size).
 - **"Taking longer than usual" names the computer** in the app and the web console, as the browser viewer did.

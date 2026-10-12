@@ -6,7 +6,8 @@
 //! the first time it's trusted, as the terminal does for SSH keys.
 //!
 //! Messages to the page: text JSON ({"type":"ready"|"size"|"clipboard"|
-//! "hostkey"|"error"|"closed"}; {"type":"link","rtt"}: the round trip from
+//! "hostkey"|"error"|"closed"}, an error with "technical": the reason as the
+//! protocol gave it, when "error" puts it another way; {"type":"link","rtt"}: the round trip from
 //! the server to the computer in ms, about once a second; {"type":"pong","at"}:
 //! a ping's answer, with its "at"), and binary pictures, little-endian:
 //!   1: x, y, w, h (u16 each), then the rectangle's RGBA, raw-deflated;
@@ -542,10 +543,12 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                     let rejected = reason.as_deref() == Some(periscope_core::tls::CERTIFICATE_REJECTED);
                     if rejected && let Some(fp) = fp {
                         text(json!({ "type": "hostkey", "fingerprint": fp, "changed": previous.is_some(), "previous": previous }));
-                    } else if let Some(r) = reason {
-                        let r = explain(&r, &target);
+                    } else if let Some(raw) = reason {
+                        let r = explain(&raw, &target);
                         *first_error.lock().unwrap() = Some(r.clone());
-                        text(json!({ "type": "error", "error": r }));
+                        // The protocol's own words behind Details, as the
+                        // app has them, when they were put another way.
+                        text(json!({ "type": "error", "error": r, "technical": (r != raw).then_some(raw) }));
                     } else {
                         text(json!({ "type": "closed" }));
                     }

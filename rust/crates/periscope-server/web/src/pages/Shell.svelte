@@ -38,7 +38,6 @@
   import { notForShortcuts } from '../lib/shortcuts.js';
   import { server } from '../lib/server.svelte.js';
   import { syncPrefs } from '../lib/appearance.svelte.js';
-  import Soon from './Soon.svelte';
 
   let { user, onSignedOut, onRenamed, onChanged } = $props();
 
@@ -369,8 +368,6 @@
       <Account {user} {onRenamed} {onChanged} />
     {:else if current === you}
       <You {user} admin={shown.filter((p) => p.admin)} onGo={(to) => go(null, to)} onShortcuts={() => (showingKeys = true)} onSignOut={signOut} />
-    {:else}
-      <Soon title={current.label} />
     {/if}
   </main>
 </div>
