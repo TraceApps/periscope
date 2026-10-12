@@ -201,6 +201,25 @@ bool FlutterWindow::OnCreate() {
         CaptureSystemKeys(on != nullptr && *on);
         result->Success(flutter::EncodableValue(hook_ != nullptr));
       });
+  mouse_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "app.periscope/mouse",
+      &flutter::StandardMethodCodec::GetInstance());
+  mouse_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() != "capture") {
+          result->NotImplemented();
+          return;
+        }
+        const auto* on = std::get_if<bool>(call.arguments());
+        if (on != nullptr && *on) {
+          result->Success(flutter::EncodableValue(CaptureMouse()));
+        } else {
+          ReleaseMouse(false);
+          result->Success(flutter::EncodableValue(false));
+        }
+      });
   monitors_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       flutter_controller_->engine()->messenger(), "app.periscope/monitors",
       &flutter::StandardMethodCodec::GetInstance());
@@ -453,6 +472,8 @@ void FlutterWindow::Unfloat() {
 
 void FlutterWindow::OnDestroy() {
   CaptureSystemKeys(false);
+  ReleaseMouse(false);
+  mouse_ = nullptr;
   monitors_ = nullptr;
   clipboard_ = nullptr;
   keyboard_ = nullptr;
@@ -468,6 +489,24 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // The captured mouse first: its raw input, its moves sent once per turn,
+  // and let go when the window is left.
+  switch (message) {
+    case WM_INPUT:
+      if (mouse_captured_) OnRawMouse(lparam);
+      break;
+    case kFlushMouse:
+      FlushMouse();
+      return 0;
+    case WM_ACTIVATE:
+      if (LOWORD(wparam) == WA_INACTIVE) ReleaseMouse(true);
+      break;
+    case WM_SIZE:
+    case WM_MOVE:
+      if (mouse_captured_) ClipToWindow();
+      break;
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
@@ -495,4 +534,119 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+}
+
+bool FlutterWindow::CaptureMouse() {
+  if (mouse_captured_) return true;
+  // The mouse's own movement, unaccelerated, whatever the pointer does.
+  RAWINPUTDEVICE device = {};
+  device.usUsagePage = 0x01;  // generic desktop
+  device.usUsage = 0x02;      // mouse
+  device.dwFlags = 0;
+  device.hwndTarget = GetHandle();
+  if (!RegisterRawInputDevices(&device, 1, sizeof(device))) return false;
+  mouse_captured_ = true;
+  mouse_dx_ = mouse_dy_ = 0;
+  mouse_buttons_ = 0;
+  mouse_place_seen_ = false;
+  ClipToWindow();
+  ShowCursor(FALSE);
+  return true;
+}
+
+void FlutterWindow::ReleaseMouse(bool tell) {
+  if (!mouse_captured_) return;
+  FlushMouse();
+  mouse_captured_ = false;
+  RAWINPUTDEVICE device = {};
+  device.usUsagePage = 0x01;
+  device.usUsage = 0x02;
+  device.dwFlags = RIDEV_REMOVE;
+  device.hwndTarget = nullptr;
+  RegisterRawInputDevices(&device, 1, sizeof(device));
+  ClipCursor(nullptr);
+  ShowCursor(TRUE);
+  // Nothing left held at the computer.
+  if (mouse_buttons_ != 0 && mouse_) {
+    mouse_buttons_ = 0;
+    mouse_->InvokeMethod("buttons", std::make_unique<flutter::EncodableValue>(0));
+  }
+  if (tell && mouse_) mouse_->InvokeMethod("released", nullptr);
+}
+
+void FlutterWindow::ClipToWindow() {
+  RECT area;
+  if (!GetClientRect(GetHandle(), &area)) return;
+  MapWindowPoints(GetHandle(), nullptr, reinterpret_cast<POINT*>(&area), 2);
+  ClipCursor(&area);
+}
+
+void FlutterWindow::OnRawMouse(LPARAM lparam) {
+  RAWINPUT raw;
+  UINT size = sizeof(raw);
+  if (GetRawInputData(reinterpret_cast<HRAWINPUT>(lparam), RID_INPUT, &raw,
+                      &size, sizeof(RAWINPUTHEADER)) == static_cast<UINT>(-1) ||
+      raw.header.dwType != RIM_TYPEMOUSE) {
+    return;
+  }
+  const RAWMOUSE& m = raw.data.mouse;
+  if (m.usFlags & MOUSE_MOVE_ABSOLUTE) {
+    const bool desktop = (m.usFlags & MOUSE_VIRTUAL_DESKTOP) != 0;
+    const LONG width = GetSystemMetrics(desktop ? SM_CXVIRTUALSCREEN : SM_CXSCREEN);
+    const LONG height = GetSystemMetrics(desktop ? SM_CYVIRTUALSCREEN : SM_CYSCREEN);
+    const LONG x = MulDiv(m.lLastX, width, 65535);
+    const LONG y = MulDiv(m.lLastY, height, 65535);
+    if (mouse_place_seen_) {
+      mouse_dx_ += x - mouse_last_x_;
+      mouse_dy_ += y - mouse_last_y_;
+    }
+    mouse_place_seen_ = true;
+    mouse_last_x_ = x;
+    mouse_last_y_ = y;
+  } else {
+    mouse_dx_ += m.lLastX;
+    mouse_dy_ += m.lLastY;
+  }
+  // Windows' buttons as RFB's bits, as Android's: left, middle, right,
+  // back, forward.
+  int mask = mouse_buttons_;
+  const USHORT flags = m.usButtonFlags;
+  auto button = [&](USHORT down, USHORT up, int bit) {
+    if (flags & down) mask |= bit;
+    if (flags & up) mask &= ~bit;
+  };
+  button(RI_MOUSE_LEFT_BUTTON_DOWN, RI_MOUSE_LEFT_BUTTON_UP, 1);
+  button(RI_MOUSE_MIDDLE_BUTTON_DOWN, RI_MOUSE_MIDDLE_BUTTON_UP, 2);
+  button(RI_MOUSE_RIGHT_BUTTON_DOWN, RI_MOUSE_RIGHT_BUTTON_UP, 4);
+  button(RI_MOUSE_BUTTON_4_DOWN, RI_MOUSE_BUTTON_4_UP, 1 << 7);
+  button(RI_MOUSE_BUTTON_5_DOWN, RI_MOUSE_BUTTON_5_UP, 1 << 8);
+  if (mask != mouse_buttons_) {
+    // After the moves before it.
+    FlushMouse();
+    mouse_buttons_ = mask;
+    mouse_->InvokeMethod("buttons", std::make_unique<flutter::EncodableValue>(mask));
+  }
+  // Notches, up and right positive, as Android's.
+  if (flags & (RI_MOUSE_WHEEL | RI_MOUSE_HWHEEL)) {
+    FlushMouse();
+    const double notches = static_cast<SHORT>(m.usButtonData) / static_cast<double>(WHEEL_DELTA);
+    const bool sideways = (flags & RI_MOUSE_HWHEEL) != 0;
+    mouse_->InvokeMethod(
+        "wheel", std::make_unique<flutter::EncodableValue>(flutter::EncodableList{
+                     flutter::EncodableValue(sideways ? notches : 0.0),
+                     flutter::EncodableValue(sideways ? 0.0 : notches)}));
+  }
+  if ((mouse_dx_ != 0 || mouse_dy_ != 0) && !mouse_flush_posted_) {
+    mouse_flush_posted_ = true;
+    PostMessage(GetHandle(), kFlushMouse, 0, 0);
+  }
+}
+
+void FlutterWindow::FlushMouse() {
+  mouse_flush_posted_ = false;
+  if ((mouse_dx_ == 0 && mouse_dy_ == 0) || !mouse_) return;
+  mouse_->InvokeMethod(
+      "move", std::make_unique<flutter::EncodableValue>(flutter::EncodableList{
+                  flutter::EncodableValue(mouse_dx_), flutter::EncodableValue(mouse_dy_)}));
+  mouse_dx_ = mouse_dy_ = 0;
 }

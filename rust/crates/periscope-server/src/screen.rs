@@ -11,7 +11,9 @@
 //!   2: x, y, w, h, then the rectangle as a JPEG;
 //!   3: w, h, hot x, hot y, then the pointer's RGBA, raw-deflated (w = 0: none).
 //! Messages from the page: JSON {"t":"p","x","y","b"} (pointer, browser button
-//! bits), {"t":"w","dx","dy"} (wheel), {"t":"k","sym","code","down"} (a key by
+//! bits), {"t":"m","dx","dy","x","y","b"} (a captured mouse moved by dx, dy:
+//! RDP sends the movement as it is where the server takes it; x, y are the
+//! page's own reckoning of the place, for VNC), {"t":"w","dx","dy"} (wheel), {"t":"k","sym","code","down"} (a key by
 //! X keysym and PS/2 scancode, extended as 0xE0xx; with no scancode, RDP types
 //! the keysym's character as Unicode; "again": true is RDP's second release
 //! of a typed key, see `RdpInput::ReleaseAgain`), {"t":"c","text"}
@@ -717,6 +719,24 @@ fn translate(v: &Value, rdp: bool, buttons: &mut u64, size: &mut (u32, u32), fix
             }
             *buttons = now;
         }
+        Some("m") => {
+            let (x, y) = (num("x").clamp(0, 65535) as u16, num("y").clamp(0, 65535) as u16);
+            let now = v["b"].as_u64().unwrap_or(0);
+            if rdp {
+                let (dx, dy) = (num("dx").clamp(-32768, 32767) as i32, num("dy").clamp(-32768, 32767) as i32);
+                if dx != 0 || dy != 0 {
+                    out.push(Input::Rdp(R::PointerMoveBy { dx, dy, at: Some((x, y)) }));
+                }
+                for (bit, button) in [(1u64, 0u8), (4, 1), (2, 2), (8, 3), (16, 4)] {
+                    if (now ^ *buttons) & bit != 0 {
+                        out.push(Input::Rdp(R::Button { button, down: now & bit != 0 }));
+                    }
+                }
+            } else {
+                out.push(Input::Vnc(V::PointerMove { x, y, buttons: rfb_buttons(now) }));
+            }
+            *buttons = now;
+        }
         Some("w") => {
             let (dx, dy) = (num("dx"), num("dy"));
             let (x, y) = (num("x").clamp(0, 65535) as u16, num("y").clamp(0, 65535) as u16);
@@ -928,5 +948,39 @@ mod options_tests {
         assert!(!valid_options(&json!({ "gateway": 5 })));
         assert!(!valid_options(&json!({ "sound": "yes" })));
         assert!(!valid_options(&json!({ "surprise": 1 })));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rdp(inputs: Vec<Input>) -> Vec<periscope_rdp::RdpInput> {
+        inputs
+            .into_iter()
+            .map(|i| match i {
+                Input::Rdp(r) => r,
+                Input::Vnc(v) => panic!("not RDP: {v:?}"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_captured_mouse_moves_rdp_by_amounts_and_vnc_to_the_page_reckoning() {
+        use periscope_rdp::RdpInput as R;
+        let (mut buttons, mut size) = (0u64, (0u32, 0u32));
+        let msg = serde_json::json!({ "t": "m", "dx": 7, "dy": -3, "x": 100, "y": 50, "b": 1 });
+        assert_eq!(
+            rdp(translate(&msg, true, &mut buttons, &mut size, false)),
+            vec![R::PointerMoveBy { dx: 7, dy: -3, at: Some((100, 50)) }, R::Button { button: 0, down: true }]
+        );
+        // The button's held: only the movement next time.
+        let msg = serde_json::json!({ "t": "m", "dx": 1, "dy": 0, "x": 101, "y": 50, "b": 1 });
+        assert_eq!(rdp(translate(&msg, true, &mut buttons, &mut size, false)), vec![R::PointerMoveBy { dx: 1, dy: 0, at: Some((101, 50)) }]);
+        let mut buttons = 0u64;
+        match translate(&msg, false, &mut buttons, &mut size, false).as_slice() {
+            [Input::Vnc(periscope_vnc::VncInput::PointerMove { x: 101, y: 50, .. })] => {}
+            other => panic!("not a VNC move to the reckoned place: {}", other.len()),
+        }
     }
 }

@@ -632,9 +632,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     });
   }
 
-  /// The mouse captured for games (Android's pointer capture): it moves the
-  /// computer's pointer by how far it goes, as a mouse plugged in there
-  /// would, and can't leave the session.
+  /// The mouse captured for games (Android's pointer capture; on Windows its
+  /// raw input with the pointer held in the window, on Linux X11 XInput2's
+  /// raw motion with the pointer grabbed): it moves the computer's pointer
+  /// by how far it goes, as a mouse plugged in there would, and can't leave
+  /// the session.
   /// The Monitors menu's item for the virtual display.
   static const int _virtualItem = -2;
 
@@ -658,15 +660,22 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           );
   }
 
-  bool get _mouseCapturable => Platform.isAndroid && _isAgent && !_viewOnly;
+  static bool get _canCaptureMouse => Platform.isAndroid || Platform.isWindows || Platform.isLinux;
+
+  /// Every desktop kind: the agent takes the movement itself, RDP and VNC
+  /// the place it moves the pointer to.
+  bool get _mouseCapturable => _canCaptureMouse && !_viewOnly;
 
   Future<void> _captureMouse(bool on) async {
-    if (!Platform.isAndroid || (!on && !_mouseCaptured)) return;
+    if (!_canCaptureMouse || (!on && !_mouseCaptured)) return;
     _mouseChannel.setMethodCallHandler(_onCapturedMouse);
     final got = await _mouseChannel.invokeMethod<bool>('capture', on) ?? false;
     if (!mounted) return;
-    // Drawn where the computer has it, not where the mouse was caught.
-    if (got) _drawAgentPointer();
+    // Drawn where the computer has it (the agent says; elsewhere, where
+    // the pointer last went), not where the mouse was caught.
+    if (got && _isAgent) _drawAgentPointer();
+    final input = _input;
+    if (got && !_isAgent && input != null) _mouseAt.value = _viewport.toScreen(input.position);
     setState(() => _mouseCaptured = on && got);
     if (!on) return;
     final l = context.l10n;
@@ -674,7 +683,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(got ? l.sessionMouseCaptured : l.sessionNoMouse),
+          content: Text(
+            got
+                ? l.sessionMouseCaptured
+                : Platform.isAndroid
+                ? l.sessionNoMouse
+                // Wayland's pointer lock isn't there yet; X11 and Windows
+                // only refuse when something else holds the mouse.
+                : Platform.isLinux && Platform.environment['WAYLAND_DISPLAY'] != null
+                ? l.sessionMouseWayland
+                : l.sessionMouseRefused,
+          ),
         ),
       );
   }
@@ -691,12 +710,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     switch (call.method) {
       case 'move' when args is List:
         // As the mouse moved, unscaled, as games want it.
+        final dx = (args[0] as num).toDouble(), dy = (args[1] as num).toDouble();
+        if (!_isAgent) {
+          // The computer draws no pointer back: drawn where it's reckoned.
+          input.moveBy(dx, dy, _viewport.remote);
+          _mouseAt.value = _viewport.toScreen(input.position);
+          return;
+        }
         try {
-          agent.agentMoveBy(
-            textureId: id,
-            dx: (args[0] as num).toDouble(),
-            dy: (args[1] as num).toDouble(),
-          );
+          agent.agentMoveBy(textureId: id, dx: dx, dy: dy);
         } catch (_) {
           // The session's over.
         }
@@ -4500,7 +4522,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
     return Scaffold(
       backgroundColor: PsColors.of(context).surround,
-      body: Column(
+      // Captured on a computer, the hidden pointer still moves over the
+      // window: nothing here takes its clicks (the toolbar's handle, say);
+      // they go to the computer through the raw input alone. Android's
+      // capture sends views nothing.
+      body: IgnorePointer(
+        ignoring: _mouseCaptured && !Platform.isAndroid,
+        child: Column(
         children: <Widget>[
           Expanded(
             child: DropTarget(
@@ -4802,6 +4830,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             ),
         ],
       ),
+      ),
     );
   }
 
@@ -4852,13 +4881,19 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               cursor: _remoteCursor.mode == RemoteCursorMode.system
                   ? SystemMouseCursors.basic
                   : SystemMouseCursors.none,
-              onExit: (_) => _mouseAt.value = null,
+              // Captured, the pointer's drawn where the computer has it.
+              onExit: (_) {
+                if (!_mouseCaptured) _mouseAt.value = null;
+              },
               child: child,
             ),
             child: Listener(
               behavior: HitTestBehavior.opaque,
               onPointerDown: (e) {
                 if (_overlayPointers.contains(e.pointer)) return;
+                // Captured on a computer, the mouse speaks through its raw
+                // input alone (Android's never reaches here).
+                if (_mouseCaptured && !_isTouch(e)) return;
                 _pointFrom = _viewOnly && _phonePoints ? (e.pointer, e.localPosition, DateTime.now()) : null;
                 if (!_imeFocus.hasFocus) _focus.requestFocus();
                 // A click on the remote takes the system keys again.
@@ -4875,6 +4910,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               },
               onPointerMove: (e) {
                 if (_overlayPointers.contains(e.pointer)) return;
+                if (_mouseCaptured && !_isTouch(e)) return;
                 if (_isTouch(e)) {
                   _touch.move(e.pointer, e.localPosition);
                   _loupeMove(e);
@@ -4884,6 +4920,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               },
               onPointerUp: (e) {
                 if (_overlayPointers.remove(e.pointer)) return;
+                if (_mouseCaptured && !_isTouch(e)) return;
                 _pointIfTapped(e);
                 if (_isTouch(e)) {
                   _touch.up(e.pointer);
@@ -4899,12 +4936,20 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   _loupeUp(e);
                 }
               },
-              onPointerHover: (e) => _mouseMove(e.localPosition),
-              onPointerSignal: (e) {
-                if (e is PointerScrollEvent) _onScroll(e);
+              onPointerHover: (e) {
+                if (!_mouseCaptured) _mouseMove(e.localPosition);
               },
-              onPointerPanZoomStart: _onPanZoomStart,
-              onPointerPanZoomUpdate: _onPanZoomUpdate,
+              onPointerSignal: (e) {
+                if (e is PointerScrollEvent && !_mouseCaptured) _onScroll(e);
+              },
+              onPointerPanZoomStart: (e) {
+                if (!_mouseCaptured) _onPanZoomStart(e);
+              },
+              // A trackpad's scroll goes as the wheel, already, while it's
+              // captured; and the view stays as it is.
+              onPointerPanZoomUpdate: (e) {
+                if (!_mouseCaptured) _onPanZoomUpdate(e);
+              },
               child: ClipRect(
                 child: Stack(
                   children: <Widget>[

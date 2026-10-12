@@ -118,6 +118,15 @@ pub enum RdpInput {
         x: u16,
         y: u16,
     },
+    /// The mouse moved by this much, captured for a game: sent as it is
+    /// where the server takes relative movement (newer Windows), else as
+    /// the place it moves the pointer to: [at], as the client reckons it
+    /// (where it draws the pointer), or moved by as much within the desktop.
+    PointerMoveBy {
+        dx: i32,
+        dy: i32,
+        at: Option<(u16, u16)>,
+    },
     /// 0 left, 1 middle, 2 right.
     Button {
         button: u8,
@@ -226,8 +235,10 @@ pub fn to_operations(inputs: &[RdpInput]) -> Vec<ironrdp::input::Operation> {
                     });
                 }
             }
-            // Not fast-path input; the session loop handles these itself.
-            RdpInput::Clipboard(_)
+            // Not fast-path input, or not only; the session loop handles
+            // these itself.
+            RdpInput::PointerMoveBy { .. }
+            | RdpInput::Clipboard(_)
             | RdpInput::Resize { .. }
             | RdpInput::ReleaseAgain { .. }
             | RdpInput::SaveFiles(_)
@@ -901,6 +912,13 @@ where
 {
     let mut input_db = ironrdp::input::Database::new();
     let mut pending: Vec<RdpInput> = Vec::new();
+    // A captured mouse's movement: as it is where the server takes it, else
+    // the place it moves the pointer to, from where it last was. Only once
+    // this client says it speaks RDP 10.12 (see CLIENT_ANNOUNCES_RELATIVE).
+    let relative_mouse = CLIENT_ANNOUNCES_RELATIVE
+        && result.input_flags.contains(ironrdp::pdu::rdp::capability_sets::InputFlags::MOUSE_RELATIVE);
+    let mut pointer_at = (i32::from(result.desktop_size.width) / 2, i32::from(result.desktop_size.height) / 2);
+    let mut moving_by = false;
 
     // `Framed::write_all` is inherent, so no io::Write import is needed here.
     let width = result.desktop_size.width;
@@ -1097,7 +1115,56 @@ where
             }
         }
         if !pending.is_empty() {
-            let mut events = input_db.apply(to_operations(&pending));
+            let mut events = Vec::new();
+            // Moves by an amount (a captured mouse) between the rest, in
+            // order: each run of them as one. While they go as relative
+            // movement, so do the buttons: a button sent the usual way
+            // carries the last place, which would throw the pointer back
+            // there on every click.
+            let mut start = 0;
+            let mut by = (0i32, 0i32);
+            let mut by_at = None;
+            for (i, item) in pending.iter().enumerate() {
+                match *item {
+                    RdpInput::PointerMove { x, y } => {
+                        pointer_at = (i32::from(x), i32::from(y));
+                        moving_by = false;
+                    }
+                    RdpInput::Button { button, down } if moving_by => {
+                        events.extend(input_db.apply(to_operations(&pending[start..i])));
+                        start = i + 1;
+                        // Kept in the input state too (its own event, which
+                        // carries a place, not sent), so a release sent the
+                        // usual way later still lets the button go.
+                        let _ = input_db.apply(to_operations(std::slice::from_ref(item)));
+                        events.push(relative_button(button, down));
+                    }
+                    RdpInput::PointerMoveBy { dx, dy, at } => {
+                        moving_by = relative_mouse;
+                        by_at = at.or(by_at);
+                        events.extend(input_db.apply(to_operations(&pending[start..i])));
+                        start = i + 1;
+                        by = (by.0.saturating_add(dx), by.1.saturating_add(dy));
+                        if matches!(pending.get(i + 1), Some(RdpInput::PointerMoveBy { .. })) {
+                            continue;
+                        }
+                        let (w, h) = (i32::from(image.width()), i32::from(image.height()));
+                        let reckoned = by_at.take().map(|(x, y)| (i32::from(x), i32::from(y)));
+                        let moved = reckoned.unwrap_or((pointer_at.0 + by.0, pointer_at.1 + by.1));
+                        pointer_at = (moved.0.clamp(0, w.max(1) - 1), moved.1.clamp(0, h.max(1) - 1));
+                        if relative_mouse {
+                            events.extend(relative_moves(by.0, by.1));
+                        } else {
+                            events.extend(input_db.apply([ironrdp::input::Operation::MouseMove(
+                                ironrdp::input::MousePosition { x: pointer_at.0 as u16, y: pointer_at.1 as u16 },
+                            )]));
+                        }
+                        by = (0, 0);
+                    }
+                    _ => {}
+                }
+            }
+            events.extend(input_db.apply(to_operations(&pending[start..])));
             for input in &pending {
                 if let RdpInput::ReleaseAgain { scancode } = *input
                     && let Some(event) = release_again(&input_db, scancode)
@@ -1388,6 +1455,51 @@ where
     }
 }
 
+/// Whether this client's Client Core Data says it speaks RDP 10.12
+/// (0x00080011) or later, which a server needs before it may take relative
+/// mouse events ([MS-RDPBCGR] 2.2.7.1.6, INPUT_FLAG_MOUSE_RELATIVE). IronRDP
+/// says 5 (RdpVersion::V5_PLUS) for now, so a captured mouse moves the
+/// pointer by as much instead; true once it says 10.12.
+const CLIENT_ANNOUNCES_RELATIVE: bool = false;
+
+/// A captured mouse's movement as RDP's relative mouse events, in pieces
+/// each within what one carries.
+fn relative_moves(mut dx: i32, mut dy: i32) -> Vec<ironrdp_pdu::input::fast_path::FastPathInputEvent> {
+    use ironrdp_pdu::input::MouseRelPdu;
+    use ironrdp_pdu::input::fast_path::FastPathInputEvent;
+    use ironrdp_pdu::input::mouse_rel::PointerRelFlags;
+    let mut out = Vec::new();
+    while dx != 0 || dy != 0 {
+        let x = dx.clamp(i32::from(i16::MIN), i32::from(i16::MAX));
+        let y = dy.clamp(i32::from(i16::MIN), i32::from(i16::MAX));
+        out.push(FastPathInputEvent::MouseEventRel(MouseRelPdu {
+            flags: PointerRelFlags::MOVE,
+            x_delta: x as i16,
+            y_delta: y as i16,
+        }));
+        dx -= x;
+        dy -= y;
+    }
+    out
+}
+
+/// A button (0 left, 1 middle, 2 right, 3 back, 4 forward) as RDP's
+/// relative mouse event, which carries no place.
+fn relative_button(button: u8, down: bool) -> ironrdp_pdu::input::fast_path::FastPathInputEvent {
+    use ironrdp_pdu::input::MouseRelPdu;
+    use ironrdp_pdu::input::fast_path::FastPathInputEvent;
+    use ironrdp_pdu::input::mouse_rel::PointerRelFlags;
+    let which = match button {
+        1 => PointerRelFlags::BUTTON3,
+        2 => PointerRelFlags::BUTTON2,
+        3 => PointerRelFlags::XBUTTON1,
+        4 => PointerRelFlags::XBUTTON2,
+        _ => PointerRelFlags::BUTTON1,
+    };
+    let flags = if down { which | PointerRelFlags::DOWN } else { which };
+    FastPathInputEvent::MouseEventRel(MouseRelPdu { flags, x_delta: 0, y_delta: 0 })
+}
+
 /// A raw release for [`RdpInput::ReleaseAgain`], or none while the key is
 /// genuinely held (a physical key, say), which must not be cut short.
 pub fn release_again(
@@ -1614,6 +1726,38 @@ fn extract_public_key(cert: &rustls::pki_types::CertificateDer<'_>) -> Result<Ve
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_captured_mouse_goes_as_relative_events_within_what_each_carries() {
+        use ironrdp_pdu::input::fast_path::FastPathInputEvent;
+        use ironrdp_pdu::input::mouse_rel::PointerRelFlags;
+        let moves = relative_moves(40000, -5);
+        assert_eq!(moves.len(), 2);
+        let deltas: Vec<(i16, i16)> = moves
+            .iter()
+            .map(|e| match e {
+                FastPathInputEvent::MouseEventRel(m) => {
+                    assert_eq!(m.flags, PointerRelFlags::MOVE);
+                    (m.x_delta, m.y_delta)
+                }
+                _ => panic!("not relative"),
+            })
+            .collect();
+        assert_eq!(deltas, vec![(32767, -5), (7233, 0)]);
+        assert!(relative_moves(0, 0).is_empty());
+        // Buttons carry no place: right down, then left up.
+        match relative_button(2, true) {
+            FastPathInputEvent::MouseEventRel(m) => {
+                assert_eq!(m.flags, PointerRelFlags::BUTTON2 | PointerRelFlags::DOWN);
+                assert_eq!((m.x_delta, m.y_delta), (0, 0));
+            }
+            _ => panic!("not relative"),
+        }
+        match relative_button(0, false) {
+            FastPathInputEvent::MouseEventRel(m) => assert_eq!(m.flags, PointerRelFlags::BUTTON1),
+            _ => panic!("not relative"),
+        }
+    }
     /// FreeRDP servers (KDE's krdp) end a session with a Deactivate All,
     /// then Set Error Info and a Disconnect Provider Ultimatum. Both of the
     /// last two must read as the server ending it, so it isn't retried.

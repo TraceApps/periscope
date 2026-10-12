@@ -36,6 +36,18 @@ void sendRdpPointer({
   y: y,
 );
 
+/// The mouse moved by [dx], [dy] while captured for a game: relative
+/// movement where the server takes it, else the pointer moved by as much.
+void sendRdpMoveBy({
+  required PlatformInt64 textureId,
+  required int dx,
+  required int dy,
+}) => RustLib.instance.api.crateApiRdpSendRdpMoveBy(
+  textureId: textureId,
+  dx: dx,
+  dy: dy,
+);
+
 /// Mouse button: 0 left, 1 middle, 2 right, 3 back, 4 forward.
 void sendRdpButton({
   required PlatformInt64 textureId,

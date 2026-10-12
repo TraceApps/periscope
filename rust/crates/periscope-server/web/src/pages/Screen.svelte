@@ -629,7 +629,16 @@
       virtual = { x: clamp(virtual.x + (e.movementX || 0) / s, 0, Math.max(0, size.width - 1)), y: clamp(virtual.y + (e.movementY || 0) / s, 0, Math.max(0, size.height - 1)) };
       if (!view.isFitted) { view.ensureVisible(virtual.x, virtual.y); applyView(); }
       buttons = e.buttons;
-      sendPointer();
+      // The movement itself, unscaled, as games want it (RDP sends it as
+      // it is where the server takes it), with the place as reckoned here
+      // (for VNC, and RDP servers that only take places); whole pixels,
+      // the rest carried to the next.
+      moved.x += e.movementX || 0;
+      moved.y += e.movementY || 0;
+      const dx = Math.trunc(moved.x), dy = Math.trunc(moved.y);
+      moved.x -= dx;
+      moved.y -= dy;
+      send({ t: 'm', dx, dy, x: Math.round(virtual.x), y: Math.round(virtual.y), b: buttons });
       return;
     }
     if (!view.isFitted) {
@@ -675,6 +684,8 @@
   // directly), a pinch zooms, three fingers bring up the keyboard. Trackpad
   // mode moves a cursor; direct mode points where the finger is.
   let virtual = $state({ x: 0, y: 0 });
+  // A captured mouse's movement short of a whole pixel, carried over.
+  const moved = { x: 0, y: 0 };
   let wheelAcc = { x: 0, y: 0 };
   // Button numbers (0 left, 1 middle, 2 right) as the browser's button bits.
   const BIT = [1, 4, 2];

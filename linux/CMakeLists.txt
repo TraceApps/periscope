@@ -56,6 +56,7 @@ pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
 # For carrying saved passwords over from the app ID Periscope had before;
 # see runner/my_application.cc. flutter_secure_storage needs it anyway.
 pkg_check_modules(LIBSECRET REQUIRED IMPORTED_TARGET libsecret-1)
+pkg_check_modules(XI REQUIRED IMPORTED_TARGET xi x11)
 
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")

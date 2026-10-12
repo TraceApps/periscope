@@ -240,6 +240,16 @@ abstract class SessionInput {
     if (!viewOnly) _sendPosition();
   }
 
+  /// A captured mouse moved by [dx], [dy] (its own movement, unscaled):
+  /// the pointer moved by as much within [desktop]. RDP sends the movement
+  /// itself, where the server takes it.
+  void moveBy(double dx, double dy, Size desktop) => moveTo(_movedBy(dx, dy, desktop));
+
+  Offset _movedBy(double dx, double dy, Size desktop) => Offset(
+    (_position.dx + dx).clamp(0, desktop.width < 1 ? 0 : desktop.width - 1).toDouble(),
+    (_position.dy + dy).clamp(0, desktop.height < 1 ? 0 : desktop.height - 1).toDouble(),
+  );
+
   /// Applies a whole button mask, sending only what changed.
   void setButtons(int mask) {
     if (viewOnly) return;
@@ -467,6 +477,24 @@ class _RdpInput extends SessionInput {
           down: down,
         ),
       );
+
+  /// A captured mouse's movement short of a whole pixel, carried over.
+  double _carryX = 0;
+  double _carryY = 0;
+
+  @override
+  void moveBy(double dx, double dy, Size desktop) {
+    // Where it's reckoned to be (where it's drawn, and where a server that
+    // only takes places puts it, moved the same way).
+    _position = _movedBy(dx, dy, desktop);
+    if (viewOnly) return;
+    _carryX += dx;
+    _carryY += dy;
+    final x = _carryX.truncate(), y = _carryY.truncate();
+    _carryX -= x;
+    _carryY -= y;
+    if (x != 0 || y != 0) _send(() => rdp.sendRdpMoveBy(textureId: textureId, dx: x, dy: y));
+  }
 
   @override
   void _sendPosition() {

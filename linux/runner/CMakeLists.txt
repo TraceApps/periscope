@@ -23,5 +23,7 @@ add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::LIBSECRET)
+# Capture Mouse on X11: the mouse's raw movement (XInput2).
+target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::XI)
 
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")

@@ -79,6 +79,30 @@ class FlutterWindow : public Win32Window {
   // Keys taken while pressed: their release is taken too, even after the
   // capture ends, so the remote never keeps a key held down.
   std::set<DWORD> taken_down_;
+
+  // The mouse captured for games (Capture Mouse): its raw movement, buttons
+  // and wheel to Dart, the pointer held in the window and hidden, as
+  // Android's pointer capture does; see remote_session_screen.dart.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> mouse_;
+  bool CaptureMouse();
+  // Gives it back; [tell]: Dart hears it ("released"), when it wasn't Dart
+  // that asked.
+  void ReleaseMouse(bool tell);
+  void ClipToWindow();
+  void OnRawMouse(LPARAM lparam);
+  void FlushMouse();
+  bool mouse_captured_ = false;
+  bool mouse_flush_posted_ = false;
+  double mouse_dx_ = 0;
+  double mouse_dy_ = 0;
+  int mouse_buttons_ = 0;
+  // A device that reports places, not movement (a VM's tablet, a remote
+  // session): its movement is the change since the last.
+  bool mouse_place_seen_ = false;
+  LONG mouse_last_x_ = 0;
+  LONG mouse_last_y_ = 0;
+  // Moves gathered into one per turn of the message loop.
+  static constexpr UINT kFlushMouse = WM_APP + 0x50;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

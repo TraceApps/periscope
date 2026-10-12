@@ -6994,6 +6994,18 @@ abstract class AppLocalizations {
   /// **'Connect a mouse to capture it.'**
   String get sessionNoMouse;
 
+  /// No description provided for @sessionMouseWayland.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture Mouse works on X11 for now, not Wayland.'**
+  String get sessionMouseWayland;
+
+  /// No description provided for @sessionMouseRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t capture the mouse. Another app may be holding it.'**
+  String get sessionMouseRefused;
+
   /// No description provided for @sessionUnmute.
   ///
   /// In en, this message translates to:

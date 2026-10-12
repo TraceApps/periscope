@@ -318,10 +318,12 @@ In a session:
   play as Xbox controllers plugged into the computer, for games, Steam and
   the desktop: on the session in front only, and not in View Only. A
   controller unplugged at your device is unplugged there too.
-- **Capture Mouse** (the session menu, on Android with a mouse) keeps the
-  mouse in the session and sends its movement as it comes, for games that
-  turn the view with it. **Ctrl+Alt+Shift+Z** or **Release Mouse** lets it
-  go.
+- **Capture Mouse** (the session menu: on Android with a mouse plugged in,
+  on Windows, and on Linux under X11) keeps the mouse in the session and
+  sends its own movement as it comes, before the system's acceleration, for
+  games that turn the view with it. **Ctrl+Alt+Shift+Z**, **Release Mouse**
+  or switching to another window lets it go. Linux under Wayland doesn't
+  have it yet; the app says so.
 - **Game Mode** (the session menu) puts smooth motion and the least delay
   first, for games; see [In a Browser](browser.md#games). It's
   remembered for each computer.

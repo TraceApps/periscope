@@ -217,6 +217,13 @@ pub fn send_rdp_pointer(texture_id: i64, x: u16, y: u16) -> Result<(), String> {
     send(texture_id, RdpInput::PointerMove { x, y })
 }
 
+/// The mouse moved by [dx], [dy] while captured for a game: relative
+/// movement where the server takes it, else the pointer moved by as much.
+#[flutter_rust_bridge::frb(sync)]
+pub fn send_rdp_move_by(texture_id: i64, dx: i32, dy: i32) -> Result<(), String> {
+    send(texture_id, RdpInput::PointerMoveBy { dx, dy, at: None })
+}
+
 /// Mouse button: 0 left, 1 middle, 2 right, 3 back, 4 forward.
 #[flutter_rust_bridge::frb(sync)]
 pub fn send_rdp_button(texture_id: i64, button: u8, down: bool) -> Result<(), String> {

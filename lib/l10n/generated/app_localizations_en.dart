@@ -4186,6 +4186,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionNoMouse => 'Connect a mouse to capture it.';
 
   @override
+  String get sessionMouseWayland =>
+      'Capture Mouse works on X11 for now, not Wayland.';
+
+  @override
+  String get sessionMouseRefused =>
+      'Couldn\'t capture the mouse. Another app may be holding it.';
+
+  @override
   String get sessionUnmute => 'Unmute';
 
   @override

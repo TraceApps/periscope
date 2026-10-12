@@ -66,3 +66,8 @@ Set it app-wide in Settings, or per host in Edit Host > This Host Only.
 
 VNC has no standard way to carry sound or files. For files, use the
 [file browser](files.md) over SSH.
+
+VNC only knows where the pointer is, not how the mouse moved, so **Capture
+Mouse** moves the pointer by as much as the mouse goes and stops at the
+screen's edges. Games that turn the view with the mouse need an agent or
+RDP.

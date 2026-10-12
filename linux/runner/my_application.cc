@@ -6,8 +6,10 @@
 #include <glib/gstdio.h>
 #include <libsecret/secret.h>
 #include <unistd.h>
+#include <X11/extensions/XInput2.h>
 
 #include <cstring>
+#include <map>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -39,9 +41,25 @@ struct _MyApplication {
   gboolean floating;
   gboolean was_maximized;
   gint saved_x, saved_y, saved_width, saved_height;
+  // The mouse captured for games (Capture Mouse), as Android's pointer
+  // capture: the pointer grabbed (hidden), its raw movement, buttons and
+  // wheel to Dart; see remote_session_screen.dart. X11 only for now.
+  FlMethodChannel* mouse;
+  gboolean mouse_captured;
+  // Raw events come on a connection of their own: GDK hands each one to its
+  // filters twice, which would double every move and click.
+  Display* raw_display;
+  guint raw_watch;
+  gint xi_opcode;
+  gdouble mouse_dx, mouse_dy;
+  gint mouse_buttons;
+  guint mouse_flush;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+static void release_mouse(MyApplication* self, gboolean tell);
+static gboolean grab_pointer(MyApplication* self);
 
 // Takes the keyboard for the window, shortcuts included. On Wayland GTK asks
 // the compositor to stop handling its own shortcuts for the window (the
@@ -59,6 +77,8 @@ static void grab_keyboard(MyApplication* self) {
   self->captured =
       gdk_seat_grab(seat, window, GDK_SEAT_CAPABILITY_KEYBOARD, TRUE, nullptr,
                     nullptr, nullptr, nullptr) == GDK_GRAB_SUCCESS;
+  // A captured mouse keeps its own grab.
+  if (self->mouse_captured) grab_pointer(self);
 }
 
 static void ungrab_keyboard(MyApplication* self) {
@@ -69,6 +89,9 @@ static void ungrab_keyboard(MyApplication* self) {
         gdk_display_get_default_seat(gdk_window_get_display(window)));
   }
   self->captured = FALSE;
+  // The seat's ungrab lets the pointer go too: a captured mouse takes it
+  // back.
+  if (self->mouse_captured) grab_pointer(self);
 }
 
 static gboolean focus_in_cb(GtkWidget*, GdkEvent*, MyApplication* self) {
@@ -78,7 +101,258 @@ static gboolean focus_in_cb(GtkWidget*, GdkEvent*, MyApplication* self) {
 
 static gboolean focus_out_cb(GtkWidget*, GdkEvent*, MyApplication* self) {
   ungrab_keyboard(self);
+  // A captured mouse goes back when the window is left, as Android's.
+  release_mouse(self, TRUE);
   return FALSE;
+}
+
+// A device's axes, for one that reports places (a VM's tablet, a pen, a
+// touchscreen): its movement is the change in place, in screen pixels.
+struct RawDevice {
+  bool absolute = false;
+  double min_x = 0, max_x = 0, min_y = 0, max_y = 0;
+  bool seen = false;
+  double last_x = 0, last_y = 0;
+};
+static std::map<int, RawDevice> raw_devices;
+
+static RawDevice& raw_device(Display* x, int id) {
+  auto found = raw_devices.find(id);
+  if (found != raw_devices.end()) return found->second;
+  RawDevice device;
+  int count = 0;
+  XIDeviceInfo* info = XIQueryDevice(x, id, &count);
+  for (int i = 0; info != nullptr && i < info->num_classes; i++) {
+    if (info->classes[i]->type != XIValuatorClass) continue;
+    const auto* axis = reinterpret_cast<const XIValuatorClassInfo*>(info->classes[i]);
+    if (axis->number == 0) {
+      device.absolute = axis->mode == XIModeAbsolute;
+      device.min_x = axis->min;
+      device.max_x = axis->max;
+    } else if (axis->number == 1) {
+      device.min_y = axis->min;
+      device.max_y = axis->max;
+    }
+  }
+  if (info != nullptr) XIFreeDeviceInfo(info);
+  return raw_devices.emplace(id, device).first->second;
+}
+
+// The captured mouse's moves, gathered into one per turn of the loop.
+static gboolean flush_mouse(gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  self->mouse_flush = 0;
+  if ((self->mouse_dx == 0 && self->mouse_dy == 0) || self->mouse == nullptr) {
+    return G_SOURCE_REMOVE;
+  }
+  g_autoptr(FlValue) move = fl_value_new_list();
+  fl_value_append_take(move, fl_value_new_float(self->mouse_dx));
+  fl_value_append_take(move, fl_value_new_float(self->mouse_dy));
+  fl_method_channel_invoke_method(self->mouse, "move", move, nullptr, nullptr, nullptr);
+  self->mouse_dx = self->mouse_dy = 0;
+  return G_SOURCE_REMOVE;
+}
+
+// The moves gathered so far, at once (before a button or the wheel).
+static void flush_mouse_now(MyApplication* self) {
+  if (self->mouse_flush != 0) {
+    g_source_remove(self->mouse_flush);
+    self->mouse_flush = 0;
+  }
+  flush_mouse(self);
+}
+
+static void send_mouse(MyApplication* self, const char* method, FlValue* args) {
+  if (self->mouse != nullptr) {
+    fl_method_channel_invoke_method(self->mouse, method, args, nullptr, nullptr, nullptr);
+  }
+}
+
+// XInput2's raw events (from the root window, wherever the pointer is):
+// movement before acceleration, as games want it, and buttons and the
+// wheel. Read off the connection opened for them.
+static void raw_mouse_event(MyApplication* self, XGenericEventCookie* cookie) {
+  const XIRawEvent* raw = static_cast<const XIRawEvent*>(cookie->data);
+  if (cookie->evtype == XI_RawMotion) {
+    RawDevice& device = raw_device(self->raw_display, raw->sourceid);
+    double moved[2] = {0, 0};
+    bool has[2] = {false, false};
+    const double* value = raw->raw_values;
+    for (int axis = 0; axis < raw->valuators.mask_len * 8 && axis < 2; axis++) {
+      if (!XIMaskIsSet(raw->valuators.mask, axis)) continue;
+      moved[axis] = *value;
+      has[axis] = true;
+      value++;
+    }
+    if (device.absolute) {
+      // Places, not movement: the change since the last, as the screen's
+      // pixels.
+      const int screen = DefaultScreen(self->raw_display);
+      const double width = DisplayWidth(self->raw_display, screen);
+      const double height = DisplayHeight(self->raw_display, screen);
+      const double x = has[0] && device.max_x > device.min_x ? (moved[0] - device.min_x) / (device.max_x - device.min_x) * width : device.last_x;
+      const double y = has[1] && device.max_y > device.min_y ? (moved[1] - device.min_y) / (device.max_y - device.min_y) * height : device.last_y;
+      if (device.seen) {
+        self->mouse_dx += x - device.last_x;
+        self->mouse_dy += y - device.last_y;
+      }
+      device.seen = true;
+      device.last_x = x;
+      device.last_y = y;
+    } else {
+      self->mouse_dx += moved[0];
+      self->mouse_dy += moved[1];
+    }
+    if ((self->mouse_dx != 0 || self->mouse_dy != 0) && self->mouse_flush == 0) {
+      self->mouse_flush = g_idle_add(flush_mouse, self);
+    }
+  } else if (cookie->evtype == XI_RawButtonPress || cookie->evtype == XI_RawButtonRelease) {
+    const bool down = cookie->evtype == XI_RawButtonPress;
+    const int button = raw->detail;
+    if (button >= 4 && button <= 7) {
+      // The wheel: notches, up and right positive, as Android's.
+      if (down) {
+        flush_mouse_now(self);
+        g_autoptr(FlValue) wheel = fl_value_new_list();
+        fl_value_append_take(wheel, fl_value_new_float(button == 6 ? -1.0 : button == 7 ? 1.0 : 0.0));
+        fl_value_append_take(wheel, fl_value_new_float(button == 4 ? 1.0 : button == 5 ? -1.0 : 0.0));
+        send_mouse(self, "wheel", wheel);
+      }
+    } else {
+      // X's buttons as RFB's bits, as Android's: left, middle, right,
+      // back, forward.
+      const int bit = button == 1 ? 1 : button == 2 ? 2 : button == 3 ? 4 : button == 8 ? 1 << 7 : button == 9 ? 1 << 8 : 0;
+      const int mask = down ? (self->mouse_buttons | bit) : (self->mouse_buttons & ~bit);
+      if (bit != 0 && mask != self->mouse_buttons) {
+        flush_mouse_now(self);
+        self->mouse_buttons = mask;
+        g_autoptr(FlValue) buttons = fl_value_new_int(mask);
+        send_mouse(self, "buttons", buttons);
+      }
+    }
+  }
+}
+
+static gboolean raw_mouse_ready(GIOChannel*, GIOCondition, gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  Display* x = self->raw_display;
+  if (x == nullptr) return G_SOURCE_REMOVE;
+  while (XPending(x)) {
+    XEvent ev;
+    XNextEvent(x, &ev);
+    if (ev.type != GenericEvent || ev.xcookie.extension != self->xi_opcode || !XGetEventData(x, &ev.xcookie)) continue;
+    if (self->mouse_captured) raw_mouse_event(self, &ev.xcookie);
+    XFreeEventData(x, &ev.xcookie);
+  }
+  return G_SOURCE_CONTINUE;
+}
+
+// The pointer only (not the keyboard, which may be grabbed for the system
+// keys): every click comes here, the pointer hidden everywhere.
+static gboolean grab_pointer(MyApplication* self) {
+  GdkWindow* window = self->window != nullptr ? gtk_widget_get_window(GTK_WIDGET(self->window)) : nullptr;
+  if (window == nullptr) return FALSE;
+  GdkDisplay* display = gdk_window_get_display(window);
+  GdkDevice* pointer = gdk_seat_get_pointer(gdk_display_get_default_seat(display));
+  g_autoptr(GdkCursor) blank = gdk_cursor_new_for_display(display, GDK_BLANK_CURSOR);
+  G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+  const GdkGrabStatus grabbed = gdk_device_grab(
+      pointer, window, GDK_OWNERSHIP_NONE, TRUE,
+      static_cast<GdkEventMask>(GDK_POINTER_MOTION_MASK | GDK_BUTTON_PRESS_MASK |
+                                GDK_BUTTON_RELEASE_MASK | GDK_SCROLL_MASK),
+      blank, GDK_CURRENT_TIME);
+  G_GNUC_END_IGNORE_DEPRECATIONS
+  return grabbed == GDK_GRAB_SUCCESS;
+}
+
+static gboolean capture_mouse(MyApplication* self) {
+  if (self->mouse_captured) return TRUE;
+  if (self->window == nullptr) return FALSE;
+  GdkWindow* window = gtk_widget_get_window(GTK_WIDGET(self->window));
+  if (window == nullptr) return FALSE;
+  GdkDisplay* display = gdk_window_get_display(window);
+  // Wayland's pointer lock isn't here yet: said, rather than half done.
+  if (!GDK_IS_X11_DISPLAY(display)) return FALSE;
+  // The raw events' own connection, opened once.
+  if (self->raw_display == nullptr) {
+    self->raw_display = XOpenDisplay(gdk_display_get_name(display));
+    if (self->raw_display == nullptr) return FALSE;
+    int event, error;
+    if (!XQueryExtension(self->raw_display, "XInputExtension", &self->xi_opcode, &event, &error)) {
+      XCloseDisplay(self->raw_display);
+      self->raw_display = nullptr;
+      return FALSE;
+    }
+    GIOChannel* channel = g_io_channel_unix_new(ConnectionNumber(self->raw_display));
+    self->raw_watch = g_io_add_watch(channel, G_IO_IN, raw_mouse_ready, self);
+    g_io_channel_unref(channel);
+  }
+  Display* x = self->raw_display;
+  if (!grab_pointer(self)) return FALSE;
+  // Devices are looked at afresh: one may have come or gone.
+  raw_devices.clear();
+  unsigned char bits[XIMaskLen(XI_LASTEVENT)] = {};
+  XISetMask(bits, XI_RawMotion);
+  XISetMask(bits, XI_RawButtonPress);
+  XISetMask(bits, XI_RawButtonRelease);
+  XIEventMask mask = {XIAllMasterDevices, static_cast<int>(sizeof(bits)), bits};
+  XISelectEvents(x, DefaultRootWindow(x), &mask, 1);
+  XFlush(x);
+  self->mouse_captured = TRUE;
+  self->mouse_dx = self->mouse_dy = 0;
+  self->mouse_buttons = 0;
+  return TRUE;
+}
+
+static void release_mouse(MyApplication* self, gboolean tell) {
+  if (!self->mouse_captured) return;
+  flush_mouse_now(self);
+  self->mouse_captured = FALSE;
+  if (self->raw_display != nullptr) {
+    Display* x = self->raw_display;
+    unsigned char bits[XIMaskLen(XI_LASTEVENT)] = {};
+    XIEventMask mask = {XIAllMasterDevices, static_cast<int>(sizeof(bits)), bits};
+    XISelectEvents(x, DefaultRootWindow(x), &mask, 1);
+    XFlush(x);
+  }
+  GdkWindow* window = self->window != nullptr ? gtk_widget_get_window(GTK_WIDGET(self->window)) : nullptr;
+  if (window != nullptr) {
+    GdkDisplay* display = gdk_window_get_display(window);
+    G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+    gdk_device_ungrab(gdk_seat_get_pointer(gdk_display_get_default_seat(display)), GDK_CURRENT_TIME);
+    G_GNUC_END_IGNORE_DEPRECATIONS
+  }
+  // Nothing left held at the computer.
+  if (self->mouse_buttons != 0) {
+    self->mouse_buttons = 0;
+    g_autoptr(FlValue) none = fl_value_new_int(0);
+    send_mouse(self, "buttons", none);
+  }
+  if (tell) send_mouse(self, "released", nullptr);
+}
+
+// "capture" (bool): the mouse captured for games, or given back. Answers
+// whether it's captured now.
+static void mouse_method_cb(FlMethodChannel* channel, FlMethodCall* method_call,
+                            gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (g_strcmp0(fl_method_call_get_name(method_call), "capture") == 0) {
+    FlValue* args = fl_method_call_get_args(method_call);
+    const gboolean on = args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL &&
+                        fl_value_get_bool(args);
+    gboolean captured = FALSE;
+    if (on) {
+      captured = capture_mouse(self);
+    } else {
+      release_mouse(self, FALSE);
+    }
+    g_autoptr(FlValue) result = fl_value_new_bool(captured);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+  fl_method_call_respond(method_call, response, nullptr);
 }
 
 // "capture" (bool): take the system keys while focused, or give them back.
@@ -644,6 +918,10 @@ static void my_application_activate(GApplication* application) {
       "app.periscope/monitors", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(self->monitors, monitors_method_cb,
                                             self, nullptr);
+  self->mouse = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "app.periscope/mouse", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->mouse, mouse_method_cb, self, nullptr);
   g_signal_connect(window, "focus-in-event", G_CALLBACK(focus_in_cb), self);
   g_signal_connect(window, "focus-out-event", G_CALLBACK(focus_out_cb), self);
 
@@ -701,6 +979,16 @@ static void my_application_dispose(GObject* object) {
   g_clear_object(&self->legacy);
   g_clear_object(&self->clipboard);
   g_clear_object(&self->monitors);
+  release_mouse(self, FALSE);
+  g_clear_object(&self->mouse);
+  if (self->raw_watch != 0) {
+    g_source_remove(self->raw_watch);
+    self->raw_watch = 0;
+  }
+  if (self->raw_display != nullptr) {
+    XCloseDisplay(self->raw_display);
+    self->raw_display = nullptr;
+  }
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
