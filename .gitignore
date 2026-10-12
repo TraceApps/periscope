@@ -54,6 +54,10 @@ FUTURE.md
 # Rust core
 rust/target/
 
+# A server run from the repo keeps its data here (PERISCOPE_DATA's default)
+/data/
+rust/data/
+
 # cargokit scratch
 rust_builder/cargokit/build_tool/.dart_tool/
 
