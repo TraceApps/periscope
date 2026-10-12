@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -772,8 +773,7 @@ class _BackupDialogState extends State<_BackupDialog> {
     return AlertDialog(
       icon: const Icon(PsIcons.archive),
       title: Text(widget.title ?? l.backupCreate),
-      content: SizedBox(
-        width: 460,
+      content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -894,8 +894,7 @@ class _SyncKeyDialogState extends State<_SyncKeyDialog> {
     return AlertDialog(
       icon: const Icon(PsIcons.keyhole),
       title: Text(l.syncKeyTitle),
-      content: SizedBox(
-        width: 420,
+      content: DialogWidth(
         child: key == null
             ? const SizedBox(height: 48)
             : Column(
@@ -1017,8 +1016,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
     return AlertDialog(
       icon: const Icon(PsIcons.boxArrowUp),
       title: Text(l.backupOpenTitle),
-      content: SizedBox(
-        width: 420,
+      content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1100,8 +1098,7 @@ class _RestoreDialogState extends State<_RestoreDialog> {
     return AlertDialog(
       icon: const Icon(PsIcons.boxArrowUp),
       title: Text(l.backupRestore),
-      content: SizedBox(
-        width: 460,
+      content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1191,8 +1188,7 @@ class _VersionsDialogState extends State<_VersionsDialog> {
     return AlertDialog(
       icon: const Icon(PsIcons.cloudArrowDown),
       title: Text(l.syncRestore),
-      content: SizedBox(
-        width: 420,
+      content: DialogWidth(
         child: SingleChildScrollView(
           child: RadioGroup<int>(
             groupValue: _picked,
@@ -1258,8 +1254,7 @@ class _ConflictsDialog extends StatelessWidget {
         return AlertDialog(
           icon: const Icon(PsIcons.gitMerge),
           title: Text(l.syncConflictsTitle),
-          content: SizedBox(
-            width: 460,
+          content: DialogWidth(
             child: list.isEmpty
                 ? Text(l.syncConflictsNone)
                 : SingleChildScrollView(

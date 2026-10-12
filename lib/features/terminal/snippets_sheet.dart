@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+import 'package:periscope/core/widgets/adaptive.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
@@ -198,8 +199,7 @@ class _SnippetEditorState extends State<_SnippetEditor> {
         _name.text.trim().isNotEmpty && _command.text.trim().isNotEmpty;
     return AlertDialog(
       title: Text(widget.existing == null ? l.snippetsNew : l.snippetsEdit),
-      content: SizedBox(
-        width: 480,
+      content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

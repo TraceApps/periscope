@@ -1,4 +1,6 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+import 'package:periscope/core/widgets/adaptive.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -417,8 +419,7 @@ class _ImportDialogState extends State<_ImportDialog> {
     return AlertDialog(
       icon: const Icon(PsIcons.trayArrowDown),
       title: Text(l.importTitle),
-      content: SizedBox(
-        width: 480,
+      content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

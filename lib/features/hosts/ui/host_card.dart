@@ -347,6 +347,11 @@ class _HostCardState extends State<HostCard>
 
   bool _hovered = false;
 
+  /// Keyboard focus lights the same cues as the pointer (the lens border,
+  /// the hint, a row's wash), so tabbing shows where you are.
+  bool _focused = false;
+  bool get _lit => _hovered || _focused;
+
   Host get host => widget.host;
 
   /// Connecting from this card opens the session out of it; see
@@ -391,9 +396,9 @@ class _HostCardState extends State<HostCard>
               // The lens's border and hint say it's under the pointer; a
               // wash over the words as well would be noise.
               hoverColor: Colors.transparent,
-              // Keyboard focus takes the accent wash, so tabbing through the
-              // grid shows where you are.
-              focusColor: c.accentMuted,
+              // Focus lights the lens instead, as hover does.
+              focusColor: Colors.transparent,
+              onFocusChange: (f) => setState(() => _focused = f),
               onTap: _connect,
               onLongPress: widget.selecting
                   ? widget.onConnect
@@ -442,7 +447,7 @@ class _HostCardState extends State<HostCard>
           decoration: BoxDecoration(
             color: widget.selected
                 ? c.accentMuted
-                : _hovered
+                : _lit
                 ? c.surfaceRaised
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(Tk.radiusSm),
@@ -451,7 +456,8 @@ class _HostCardState extends State<HostCard>
             type: MaterialType.transparency,
             child: InkWell(
               borderRadius: BorderRadius.circular(Tk.radiusSm),
-              focusColor: c.accentMuted,
+              focusColor: Colors.transparent,
+              onFocusChange: (f) => setState(() => _focused = f),
               onTap: _connect,
               // Long-press is where people look for more on a touch screen;
               // it opens the actions, never an editor by accident.
@@ -596,7 +602,7 @@ class _HostCardState extends State<HostCard>
         !(device != null && device.canWake && device.manage);
     final lensBorder = widget.selected
         ? c.accentFill
-        : _hovered
+        : _lit
         ? c.accent
         : c.border;
     return Column(
@@ -652,7 +658,7 @@ class _HostCardState extends State<HostCard>
                   // Hover says what a click does.
                   if (!widget.selecting && !widget.waking)
                     AnimatedOpacity(
-                      opacity: _hovered ? 1 : 0,
+                      opacity: _lit ? 1 : 0,
                       duration: MediaQuery.disableAnimationsOf(context)
                           ? Duration.zero
                           : Tk.quick,

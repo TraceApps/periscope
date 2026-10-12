@@ -842,8 +842,7 @@ class _EmailDialogState extends State<_EmailDialog> {
     final l = context.l10n;
     return AlertDialog(
       title: Text(l.adminEmail),
-      content: SizedBox(
-        width: 440,
+      content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1085,8 +1084,7 @@ class _ProviderDialogState extends State<_ProviderDialog> {
     final l = context.l10n;
     return AlertDialog(
       title: Text(_adding ? l.adminSsoAdd : l.adminSsoEdit),
-      content: SizedBox(
-        width: 440,
+      content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

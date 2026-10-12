@@ -60,15 +60,17 @@ class SupportScreen extends StatelessWidget {
                             spacing: Tk.s2,
                             runSpacing: Tk.s2,
                             children: <Widget>[
+                              // Both leave the app: the same cue as the
+                              // rows beside them.
                               OutlinedButton.icon(
                                 onPressed: () => _open(_kofi),
                                 icon: const Icon(PsIcons.coffee, size: 18),
-                                label: const Text('Ko-fi'),
+                                label: const _External('Ko-fi'),
                               ),
                               OutlinedButton.icon(
                                 onPressed: () => _open(_sponsors),
                                 icon: const Icon(PsIcons.heartFill, size: 18),
-                                label: Text(l.settingsSponsor),
+                                label: _External(l.settingsSponsor),
                               ),
                             ],
                           ),
@@ -111,4 +113,20 @@ class SupportScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A button's words with the opens-elsewhere arrow after them.
+class _External extends StatelessWidget {
+  const _External(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: <Widget>[
+      Text(text),
+      const SizedBox(width: Tk.s2),
+      const Icon(PsIcons.arrowSquareOut, size: 14),
+    ],
+  );
 }

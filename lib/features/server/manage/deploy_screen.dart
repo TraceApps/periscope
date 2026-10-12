@@ -209,8 +209,7 @@ class _DeployScreenState extends State<DeployScreen>
                       context: context,
                       builder: (ctx) => AlertDialog(
                         title: Text('${k['name']}'),
-                        content: SizedBox(
-                          width: 440,
+                        content: DialogWidth(
                           child: SingleChildScrollView(
                             child: InstallCommandPicker(url: '${k['url']}'),
                           ),
@@ -310,8 +309,7 @@ class _NewKeyState extends State<_NewKey> {
     final made = _made;
     return AlertDialog(
       title: Text(made == null ? l.deployKeyNew : l.deployKeyReady),
-      content: SizedBox(
-        width: 420,
+      content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

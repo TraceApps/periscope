@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:periscope/core/widgets/adaptive.dart';
 
 import '../core/theme/theme.dart';
 import '../core/theme/tokens.dart';
@@ -45,8 +46,7 @@ Future<void> showKeyboardShortcuts(BuildContext context) {
       final t = Theme.of(context).textTheme;
       return AlertDialog(
         title: Text(l.shortcutsTitle),
-        content: SizedBox(
-          width: 440,
+        content: DialogWidth(
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

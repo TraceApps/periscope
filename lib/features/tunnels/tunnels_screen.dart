@@ -313,8 +313,7 @@ class _ForwardDialogState extends State<_ForwardDialog> {
             ? context.l10n.tunnelsAdd
             : context.l10n.tunnelsEditTitle,
       ),
-      content: SizedBox(
-        width: 440,
+      content: DialogWidth(
         child: Form(
           key: _form,
           child: SingleChildScrollView(

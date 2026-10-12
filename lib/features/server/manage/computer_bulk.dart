@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+import 'package:periscope/core/widgets/adaptive.dart';
 
 import 'dart:async';
 
@@ -88,8 +89,7 @@ Future<bool> runBulk(
           failed,
         ),
       ),
-      content: SizedBox(
-        width: 400,
+      content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -350,8 +350,7 @@ class _AddComputerState extends State<_AddComputer> {
     final url = link?['url'] as String?;
     return AlertDialog(
       title: Text(l.computersAdd),
-      content: SizedBox(
-        width: 440,
+      content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

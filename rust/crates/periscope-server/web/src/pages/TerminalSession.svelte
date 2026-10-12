@@ -19,6 +19,8 @@
   import { t } from '../lib/i18n.js';
   import { menuKeys } from '../lib/menu-keys.js';
   import SnippetsDialog from '../lib/SnippetsDialog.svelte';
+  import LoadError from '../lib/LoadError.svelte';
+  import Spinner from '../lib/Spinner.svelte';
   import { snapshot, savePreview } from '../lib/term-preview.js';
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { toast } from '../lib/toast.svelte.js';
@@ -129,8 +131,9 @@
     });
   });
 
-  $effect(() => {
-    let gone = false;
+  let gone = false;
+  function loadHost() {
+    error = '';
     api('GET', `/hosts/${id}`).then((r) => {
       // The tab was closed while this was on its way: nothing to connect.
       if (gone) return;
@@ -146,6 +149,10 @@
         error = t('sessionHostGone');
       }
     }).catch((e) => { if (!gone) error = e.message; });
+  }
+  $effect(() => {
+    gone = false;
+    loadHost();
     return () => { gone = true; close(); };
   });
 
@@ -478,6 +485,9 @@
 
 {#if host && stage === 'form'}
   <p class="where muted">{endpoint}</p>
+{:else if !host && stage === 'form'}
+  <!-- The host, on its way or not found: never a blank page. -->
+  <div class="host-load">{#if error}<LoadError {error} onRetry={loadHost} />{:else}<Spinner center />{/if}</div>
 {/if}
 {#if stage === 'form' && host}
   <SshSignIn bind:username bind:method bind:password bind:key bind:passphrase {ask} {endpoint} {error} idPrefix="t-{id}"
@@ -625,6 +635,8 @@
   <SnippetsDialog onSend={(text) => { send(text); term?.focus(); }} onClose={() => { snippetsOpen = false; term?.focus(); }} />
 {/if}
 <style>
+  /* The host on its way, or why it isn't: centered in the page's width. */
+  .host-load { max-width: 520px; padding-block: 40px; }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
   .where { margin: 0 0 12px; font-size: 14px; }

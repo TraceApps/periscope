@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+import 'package:periscope/core/widgets/adaptive.dart';
 
 import 'dart:async';
 
@@ -158,8 +159,7 @@ class _ShareDialogState extends State<_ShareDialog> {
     final error = Theme.of(context).colorScheme.error;
     return AlertDialog(
       title: Text(widget.title),
-      content: SizedBox(
-        width: 420,
+      content: DialogWidth(
         child: people == null
             ? Padding(
                 padding: const EdgeInsets.all(Tk.s5),

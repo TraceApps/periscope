@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -445,8 +446,7 @@ class _ImportDialogState extends State<_ImportDialog> {
     final ready = _pem.text.trim().isNotEmpty && _label.text.trim().isNotEmpty;
     return AlertDialog(
       title: Text(context.l10n.keysImportKey),
-      content: SizedBox(
-        width: 480,
+      content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

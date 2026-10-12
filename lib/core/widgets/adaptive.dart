@@ -20,6 +20,22 @@ abstract final class Breakpoints {
 /// by side, or a card of the same.
 const double pageColumnWidth = 460;
 
+/// One width for every dialog's content: a page column's, and wider on a
+/// large window where a fixed narrow box looks lost; never more than the
+/// window leaves (AlertDialog keeps its insets).
+class DialogWidth extends StatelessWidget {
+  const DialogWidth({required this.child, super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: MediaQuery.sizeOf(context).width >= Breakpoints.large
+        ? 540
+        : pageColumnWidth,
+    child: child,
+  );
+}
+
 /// Where a book-style foldable folds, as a distance from the left of the
 /// window, when it's folding vertically; null on anything else. Two panes
 /// split there rather than putting content across the crease.

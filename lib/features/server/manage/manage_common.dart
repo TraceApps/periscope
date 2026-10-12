@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:periscope/core/widgets/adaptive.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -108,8 +110,7 @@ class _AskTextState extends State<_AskText> {
     final l = context.l10n;
     return AlertDialog(
       title: Text(widget.title),
-      content: SizedBox(
-        width: 400,
+      content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -190,8 +191,7 @@ class _AskPasswordState extends State<_AskPassword> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(widget.title),
-      content: SizedBox(
-        width: 400,
+      content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -53,8 +53,8 @@
       <div class="what">
         <p>{t('supportLead')}</p>
         <div class="buttons">
-          <a class="button" href={KOFI} target="_blank" rel="noopener noreferrer"><Icon name="coffee" size={18} />Ko-fi</a>
-          <a class="button" href={SPONSORS} target="_blank" rel="noopener noreferrer"><Icon name="heart-fill" size={18} />{t('settingsSponsor')}</a>
+          <a class="button" href={KOFI} target="_blank" rel="noopener noreferrer"><Icon name="coffee" size={18} />Ko-fi<Icon name="arrow-square-out" size={14} /></a>
+          <a class="button" href={SPONSORS} target="_blank" rel="noopener noreferrer"><Icon name="heart-fill" size={18} />{t('settingsSponsor')}<Icon name="arrow-square-out" size={14} /></a>
         </div>
       </div>
     </div>

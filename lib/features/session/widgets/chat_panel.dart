@@ -1,6 +1,10 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/theme/tokens.dart';
@@ -61,7 +65,9 @@ class _ChatPanelState extends State<ChatPanel> {
   @override
   void initState() {
     super.initState();
+    _seen = widget.entries.value.length;
     widget.entries.addListener(_toEnd);
+    widget.entries.addListener(_announce);
     _focus.onKeyEvent = (node, event) {
       // Enter sends; Shift+Enter is the new line.
       if (event is KeyDownEvent &&
@@ -87,10 +93,32 @@ class _ChatPanelState extends State<ChatPanel> {
   @override
   void dispose() {
     widget.entries.removeListener(_toEnd);
+    widget.entries.removeListener(_announce);
     _text.dispose();
     _scroll.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  /// How many messages a screen reader has heard of.
+  int _seen = 0;
+
+  /// A message from the computer is read out as it arrives, as the
+  /// viewer's chat list (aria-live) is; this side's own aren't.
+  void _announce() {
+    final all = widget.entries.value;
+    for (final e in all.skip(_seen.clamp(0, all.length))) {
+      if (!e.mine && mounted) {
+        unawaited(
+          SemanticsService.sendAnnouncement(
+            View.of(context),
+            '${e.from}: ${e.text}',
+            Directionality.of(context),
+          ),
+        );
+      }
+    }
+    _seen = all.length;
   }
 
   /// The newest message in sight, once it's laid out.

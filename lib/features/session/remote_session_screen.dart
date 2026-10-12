@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+import 'package:periscope/core/widgets/adaptive.dart';
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -3884,8 +3885,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l.sessionInfoTitle),
-        content: SizedBox(
-          width: 400,
+        content: DialogWidth(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -4571,12 +4571,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                         ),
                       ),
                     ),
-                  // On a touch screen there is no top edge to reach for, so a
-                  // handle says where the toolbar went. With an agent it's
-                  // on every screen, in the connection's color.
-                  if (stage == SessionStage.live &&
-                      !showChrome &&
-                      (_isTouchPlatform || _quality != null))
+                  // A handle says where the toolbar went, on every session
+                  // and every screen, as the viewer's tab: in the
+                  // connection's color with an agent, quiet without one.
+                  if (stage == SessionStage.live && !showChrome)
                     Positioned(
                       top: top - Tk.s1,
                       left: 0,

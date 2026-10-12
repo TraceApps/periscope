@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+import 'package:periscope/core/widgets/adaptive.dart';
 
 import 'dart:async';
 
@@ -434,8 +435,7 @@ class _SignInDialogState extends State<_SignInDialog> {
     final l = context.l10n;
     return AlertDialog(
       title: Text(_asking ? l.serverTwoStepTitle : l.serverSignInTitle),
-      content: SizedBox(
-        width: 400,
+      content: DialogWidth(
         child: AutofillGroup(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -741,8 +741,7 @@ class _JoinDialogState extends State<_JoinDialog> {
             ? l.serverLinkResetTitle
             : l.serverLinkTitle,
       ),
-      content: SizedBox(
-        width: 400,
+      content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -896,8 +895,7 @@ class _ForgotDialogState extends State<_ForgotDialog> {
     final l = context.l10n;
     return AlertDialog(
       title: Text(l.serverForgotTitle),
-      content: SizedBox(
-        width: 400,
+      content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

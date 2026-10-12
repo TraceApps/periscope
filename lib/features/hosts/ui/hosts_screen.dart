@@ -1756,9 +1756,7 @@ class _HostsScreenState extends State<HostsScreen> {
             ?scope.shared,
           ]),
           builder: (context, _) {
-            if (!scope.hosts.isLoaded) {
-              return const Center(child: CircularProgressIndicator());
-            }
+            if (!scope.hosts.isLoaded) return const _ColdLoad();
             final all = scope.hosts.hosts;
             // The Periscope Server's computers, on or off as it says.
             final server = scope.server;
@@ -3450,6 +3448,86 @@ class _StatusButton extends StatelessWidget {
               ? null
               : PsColors.of(context).accentMuted,
         ),
+      ),
+    );
+  }
+}
+
+/// The page before the saved hosts have loaded (a moment, from disk): its
+/// title and the shape of the cards to come, not a bare spinner. Still, so
+/// there's nothing to calm when motion is turned down.
+class _ColdLoad extends StatelessWidget {
+  const _ColdLoad();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final l = context.l10n;
+    Widget bar(double w, double h) => Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(
+        color: c.surfaceRaised,
+        borderRadius: BorderRadius.circular(Tk.radiusSm),
+      ),
+    );
+    return Semantics(
+      label: l.statusChecking,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final wide = box.maxWidth >= 720;
+          final pad = wide ? Tk.s5 : Tk.s4;
+          final columns = (box.maxWidth / 300).floor().clamp(1, 4);
+          final cell =
+              (box.maxWidth - pad * 2 - Tk.s4 * (columns - 1)) / columns;
+          return SingleChildScrollView(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.all(pad),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  l.navHosts,
+                  style: wide ? t.headlineMedium : t.headlineSmall,
+                ),
+                const SizedBox(height: Tk.s2),
+                bar(160, 12),
+                const SizedBox(height: Tk.s5),
+                Wrap(
+                  spacing: Tk.s4,
+                  runSpacing: Tk.s5,
+                  children: <Widget>[
+                    for (var i = 0; i < columns * 2; i++)
+                      SizedBox(
+                        width: cell,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            AspectRatio(
+                              aspectRatio: 16 / 10,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: c.surfaceRaised,
+                                  borderRadius: BorderRadius.circular(
+                                    Tk.radius,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: Tk.s3),
+                            bar(cell * 0.5, 14),
+                            const SizedBox(height: Tk.s2),
+                            bar(cell * 0.3, 10),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

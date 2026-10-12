@@ -1480,6 +1480,8 @@
 {/if}
 
 <style>
+  /* The host on its way, or why it isn't: centered in the page's width. */
+  .host-load { max-width: 520px; padding-block: 40px; }
   .head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
   h1 { margin: 0; font-size: 22px; }
   .link { background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; padding: 0; }

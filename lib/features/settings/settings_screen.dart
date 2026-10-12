@@ -2071,8 +2071,7 @@ class _CustomColorDialogState extends State<CustomColorDialog> {
     final l = context.l10n;
     return AlertDialog(
       title: Text(context.l10n.settingsAccentCustomTitle),
-      content: SizedBox(
-        width: 360,
+      content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

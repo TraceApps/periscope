@@ -151,7 +151,11 @@ class UpdateCheck extends StatelessWidget {
         updates.updateAvailable &&
         updates.latest != null;
     final (IconData icon, Color? color, String title) = switch (updates.state) {
-      UpdateCheckState.checking => (PsIcons.arrowCircleDown, null, l.updateChecking),
+      UpdateCheckState.checking => (
+        PsIcons.arrowCircleDown,
+        null,
+        l.updateChecking,
+      ),
       UpdateCheckState.failed => (
         PsIcons.warningCircle,
         c.danger,
@@ -169,11 +173,7 @@ class UpdateCheck extends StatelessWidget {
         c.reachable,
         l.updateUpToDate,
       ),
-      UpdateCheckState.idle => (
-        PsIcons.arrowCircleDown,
-        null,
-        l.updatesTitle,
-      ),
+      UpdateCheckState.idle => (PsIcons.arrowCircleDown, null, l.updatesTitle),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -328,8 +328,7 @@ class _TokenGroupState extends State<UpdateTokenGroup> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l.updateTokenTitle),
-        content: SizedBox(
-          width: 420,
+        content: DialogWidth(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

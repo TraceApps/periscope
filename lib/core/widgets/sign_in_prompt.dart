@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+import 'package:periscope/core/widgets/adaptive.dart';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -64,8 +65,7 @@ class _SignInDialogState extends State<_SignInDialog> {
     final instruction = r.instruction.trim();
     return AlertDialog(
       title: Text(name.isEmpty ? l.sshSignInTo(widget.host) : name),
-      content: SizedBox(
-        width: 400,
+      content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -112,9 +112,7 @@ class _SignInDialogState extends State<_SignInDialog> {
                               ? l.passwordHide
                               : l.passwordShow,
                           icon: Icon(
-                            _shown.contains(i)
-                                ? PsIcons.eyeSlash
-                                : PsIcons.eye,
+                            _shown.contains(i) ? PsIcons.eyeSlash : PsIcons.eye,
                             size: 18,
                           ),
                           onPressed: () => setState(() {

@@ -244,8 +244,7 @@ class _InviteDialogState extends State<_InviteDialog> {
     final made = _made;
     return AlertDialog(
       title: Text(l.peopleInvite),
-      content: SizedBox(
-        width: 420,
+      content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

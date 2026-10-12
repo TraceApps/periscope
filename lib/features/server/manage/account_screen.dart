@@ -70,7 +70,14 @@ class _AccountScreenState extends State<AccountScreen>
       acceptedTypeGroups: <XTypeGroup>[
         XTypeGroup(
           label: l.accountPhotoFileType,
-          extensions: const <String>['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic'],
+          extensions: const <String>[
+            'jpg',
+            'jpeg',
+            'png',
+            'webp',
+            'gif',
+            'heic',
+          ],
           mimeTypes: const <String>['image/*'],
           uniformTypeIdentifiers: const <String>['public.image'],
         ),
@@ -316,8 +323,7 @@ class _AccountScreenState extends State<AccountScreen>
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(ctx.l10n.accountRecoveryTitle),
-      content: SizedBox(
-        width: 400,
+      content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -583,8 +589,7 @@ class _ChangePasswordState extends State<_ChangePassword> {
     final l = context.l10n;
     return AlertDialog(
       title: Text(l.accountPasswordChange),
-      content: SizedBox(
-        width: 400,
+      content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -709,8 +714,7 @@ class _TwoStepSetupState extends State<_TwoStepSetup> {
     final setup = _setup;
     return AlertDialog(
       title: Text(l.accountTwoStepSetup),
-      content: SizedBox(
-        width: 400,
+      content: DialogWidth(
         child: setup == null
             ? Padding(
                 padding: const EdgeInsets.all(Tk.s5),

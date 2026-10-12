@@ -1341,8 +1341,7 @@ class _ShareDialogState extends State<_ShareDialog> {
     final people = _people;
     return AlertDialog(
       title: Text(l.shareTitle(widget.device['name'] as String)),
-      content: SizedBox(
-        width: 420,
+      content: DialogWidth(
         child: people == null
             ? Padding(
                 padding: const EdgeInsets.all(Tk.s5),
@@ -1565,8 +1564,7 @@ class _LinkDialogState extends State<_LinkDialog> {
     };
     return AlertDialog(
       title: Text(l.shareLinkMake),
-      content: SizedBox(
-        width: 400,
+      content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

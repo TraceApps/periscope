@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:periscope/core/widgets/adaptive.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -156,8 +159,7 @@ class _PingDialogState extends State<_PingDialog> {
         : pingSummary(replies, l);
     return AlertDialog(
       title: Text(l.pingTitle(widget.name)),
-      content: SizedBox(
-        width: 420,
+      content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -391,8 +393,7 @@ class _ProbeDialogState extends State<_ProbeDialog> {
         : pingSummary(result.$3, l);
     return AlertDialog(
       title: Text(l.probeTitle(widget.name)),
-      content: SizedBox(
-        width: 420,
+      content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
