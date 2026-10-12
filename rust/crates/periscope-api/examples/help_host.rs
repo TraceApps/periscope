@@ -9,8 +9,9 @@
 //! HELP_ANSWER=yes|view|no answers the Allow question (yes by default);
 //! never leaves it unanswered (the question then withdrawn when they go).
 //! HELP_FILES=<folder> shares files there (Received and Shared), as the
-//! phone does its own. HELP_TONE=1 sends a tone where the phone sends its
-//! sound.
+//! phone does its own; HELP_STORAGE=<folder> shares that instead, as the
+//! phone shares its storage (HELP_WRITABLE=1 to change it too). HELP_TONE=1
+//! sends a tone where the phone sends its sound.
 
 use std::io::Write;
 use std::net::UdpSocket;
@@ -71,6 +72,15 @@ fn main() -> Result<()> {
     log(&format!("enrolled as device {device}, helper {}", enrolled["owner"]));
 
     let host = Arc::new(Host::start(identity, about.clone(), lan_ip()?, files));
+    if let Ok(root) = std::env::var("HELP_STORAGE") {
+        let root = std::path::PathBuf::from(root);
+        host.set_files(Some(periscope_stream::host_files::Scope {
+            received: root.join("Download"),
+            root,
+            shared: None,
+            writable: std::env::var("HELP_WRITABLE").is_ok(),
+        }));
+    }
     let pictures = host.clone();
     std::thread::spawn(move || pattern(&pictures));
     if std::env::var("HELP_TONE").is_ok() {
@@ -139,6 +149,7 @@ fn main() -> Result<()> {
                 }
                 HostEvent::Gesture(g) => log(&format!("gesture: {g:?}")),
                 HostEvent::Received { path } => log(&format!("received: {path}")),
+                HostEvent::Fetched { path } => log(&format!("fetched: {path}")),
                 HostEvent::Point { x, y } => log(&format!("point: {x:.2} {y:.2}")),
                 HostEvent::Chat { from, text } => {
                     log(&format!("chat from {from}: {text}"));

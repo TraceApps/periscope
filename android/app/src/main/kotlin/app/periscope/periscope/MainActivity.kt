@@ -58,6 +58,8 @@ class MainActivity : FlutterFragmentActivity() {
      *  with the notification's words for when it's given. */
     private var help: MethodChannel? = null
     private var pendingCapture: Pair<MethodChannel.Result, Map<*, *>>? = null
+    /** Storage asked for (before Android 11, its prompt): the answer. */
+    private var pendingStorage: MethodChannel.Result? = null
     /** Files the person is picking to share: the answer, and where they go. */
     private var pendingPick: Pair<MethodChannel.Result, java.io.File>? = null
 
@@ -951,6 +953,13 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     /** Get Help's calls from Dart (lib/core/platform/help_device.dart). */
+    private fun storageAccess(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            android.os.Environment.isExternalStorageManager()
+        } else {
+            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        }
+
     private fun onHelp(method: String, args: Any?, result: MethodChannel.Result) {
         val a = args as? Map<*, *> ?: emptyMap<String, Any>()
         fun d(key: String) = (a[key] as? Number)?.toDouble() ?: 0.0
@@ -1008,6 +1017,40 @@ class MainActivity : FlutterFragmentActivity() {
             "saveDownload" -> {
                 val path = a["path"] as? String ?: ""
                 Thread { HelpFiles.saveToDownloads(this, path).also { saved -> runOnUiThread { result.success(saved) } } }.start()
+            }
+            // The phone's storage, for a helper to browse (All files access
+            // on Android 11 and later; the storage permission before).
+            "storageAccess" -> result.success(storageAccess())
+            "askStorage" -> {
+                if (storageAccess()) {
+                    result.success(true)
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val app = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:$packageName"))
+                    try {
+                        startActivity(app)
+                    } catch (e: android.content.ActivityNotFoundException) {
+                        startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                    }
+                    // Checked again on coming back.
+                    result.success(false)
+                } else {
+                    pendingStorage?.success(false)
+                    pendingStorage = result
+                    requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE), 77)
+                }
+            }
+            "storagePaths" -> {
+                @Suppress("DEPRECATION")
+                result.success(mapOf(
+                    "root" to android.os.Environment.getExternalStorageDirectory().absolutePath,
+                    "downloads" to android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).absolutePath,
+                ))
+            }
+            "scanFile" -> {
+                val path = a["path"] as? String ?: ""
+                android.media.MediaScannerConnection.scanFile(this, arrayOf(path), null) { _, uri ->
+                    runOnUiThread { result.success(uri?.toString()) }
+                }
             }
             "canPoint" -> result.success(HelpPointer.possible(this))
             "openPointSettings" -> {
@@ -1143,6 +1186,10 @@ class MainActivity : FlutterFragmentActivity() {
         if (requestCode == 73) {
             pendingMicrophone?.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
             pendingMicrophone = null
+        }
+        if (requestCode == 77) {
+            pendingStorage?.success(storageAccess())
+            pendingStorage = null
         }
     }
 

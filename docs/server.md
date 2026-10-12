@@ -596,9 +596,21 @@ and what they shared is gone from Periscope.
 
 **Files and sound with a phone:** **Send Files** puts files on the phone
 (dropped on the picture too); they're saved in its Downloads, and the
-person can open each from Periscope. They can **Share Files With** you:
-the files they pick show in **Browse Files**, in Shared, for you to
-download. Only those, never the rest of the phone. **Share Sound** (off
+person can open each from Periscope. They choose what else you can
+reach, and can change it at any time:
+
+- **Only Files I Share** (the default): the files they pick with **Share
+  Files With** show in **Browse Files**, in Shared. Nothing else.
+- **This Phone, to Look At**: you browse and download anything in the
+  phone's storage, but can't change anything (what you send still lands
+  in Download).
+- **This Phone, to Change Too**: you can also rename and delete files, and
+  put them anywhere.
+
+The phone's storage needs Android's **All files access** for Periscope
+(the storage permission on Android 10 and earlier), which the app asks
+for when they choose it. Other apps' private folders stay out of reach.
+The phone lists every file you send or download as it happens. **Share Sound** (off
 until they turn it on, Android 10 and later) lets you hear what the phone
 plays, never its microphone or a call. A phone's clipboard isn't shared.
 

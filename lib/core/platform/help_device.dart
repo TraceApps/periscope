@@ -76,6 +76,25 @@ class HelpDevice {
   static Future<bool> openFile(String uri, String name) async =>
       await channel.invokeMethod<bool>('openFile', <String, Object?>{'uri': uri, 'name': name}) ?? false;
 
+  /// Whether Periscope may reach the phone's storage (All files access on
+  /// Android 11 and later; storage before).
+  static Future<bool> storageAccess() async => await channel.invokeMethod<bool>('storageAccess') ?? false;
+
+  /// Asks for it: Android's settings page (Android 11 and later, checked
+  /// again on coming back), or its prompt before; whether it's given now.
+  static Future<bool> askStorage() async => await channel.invokeMethod<bool>('askStorage') ?? false;
+
+  /// The storage's top folder and its Downloads.
+  static Future<({String root, String downloads})?> storagePaths() async {
+    final p = await channel.invokeMapMethod<String, String>('storagePaths');
+    final root = p?['root'], downloads = p?['downloads'];
+    return root == null || downloads == null ? null : (root: root, downloads: downloads);
+  }
+
+  /// A file put in the storage made known to the phone (its gallery, file
+  /// apps): its address, to open it by.
+  static Future<String?> scanFile(String path) => channel.invokeMethod<String>('scanFile', <String, Object?>{'path': path});
+
   /// Files the person picks, copied into [dest]: their names there.
   static Future<List<String>> pickFiles(String dest) async =>
       (await channel.invokeListMethod<String>('pickFiles', <String, Object?>{'dest': dest})) ?? const <String>[];

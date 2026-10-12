@@ -53,6 +53,8 @@ pub enum HelpEvent {
     Chat { from: String, text: String },
     /// A file the helper sent, whole, at [path].
     Received { path: String },
+    /// A file the helper fetched, whole, from [path].
+    Fetched { path: String },
     /// The helper points at [x], [y] (fractions of the screen).
     Point { x: f64, y: f64 },
 }
@@ -146,6 +148,22 @@ pub fn help_stop() {
     }
 }
 
+/// What the helper may reach of the device's files, changed: everything
+/// under [root] (read only unless [writable]), what they send going to
+/// [received], the person's picked files in [shared] (empty: none). An
+/// empty [root]: nothing.
+pub fn help_set_files(root: String, received: String, shared: String, writable: bool) {
+    let scope = (!root.is_empty()).then(|| periscope_stream::host_files::Scope {
+        root: root.into(),
+        received: received.into(),
+        shared: (!shared.is_empty()).then(|| shared.into()),
+        writable,
+    });
+    if let Some(host) = current() {
+        host.set_files(scope);
+    }
+}
+
 /// Whether control is in what helpers may do ([host::rights]).
 #[flutter_rust_bridge::frb(sync)]
 pub fn help_control_right() -> u8 {
@@ -158,6 +176,7 @@ fn event(e: HostEvent) -> HelpEvent {
         HostEvent::Watching(by) => HelpEvent::Watching { by },
         HostEvent::Chat { from, text } => HelpEvent::Chat { from, text },
         HostEvent::Received { path } => HelpEvent::Received { path },
+        HostEvent::Fetched { path } => HelpEvent::Fetched { path },
         HostEvent::Point { x, y } => HelpEvent::Point { x, y },
         HostEvent::Gesture(g) => match g {
             Gesture::Tap { x, y } => HelpEvent::Tap { x, y },

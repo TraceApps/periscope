@@ -1,8 +1,9 @@
 //! Files for a Get Help session: the agent's protocol (see the agent's
-//! files.rs, which the viewers already speak), kept to one folder on the
-//! device. In it, [RECEIVED] holds what the helper sends (where files
-//! dropped on the picture go too) and [SHARED] what the person here chose
-//! to let them have. Nothing outside it can be named, read or written.
+//! files.rs, which the viewers already speak), kept to what the person
+//! here shares ([Scope]): Periscope's own folder, where [RECEIVED] holds
+//! what the helper sends and [SHARED] what the person picked; or the
+//! phone's storage, read only or to change too. Nothing outside the root
+//! can be named, read or written.
 //!
 //! The viewer asks in JSON with an id of its choosing, answered with the
 //! same id: home, list, mkdir, rename, delete, read (then the file in
@@ -44,6 +45,27 @@ struct Request {
     size: Option<u64>,
 }
 
+/// What the helper may reach.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Scope {
+    /// Everything reachable is under it.
+    pub root: PathBuf,
+    /// Where files sent (and dropped on the picture) go; always writable.
+    pub received: PathBuf,
+    /// The person's picked files, if they're in a folder of their own.
+    pub shared: Option<PathBuf>,
+    /// Whether anything outside [received] may be changed (written,
+    /// renamed, deleted, folders made).
+    pub writable: bool,
+}
+
+impl Scope {
+    /// Periscope's own folder [dir]: its Received and Shared.
+    pub fn own(dir: PathBuf) -> Self {
+        Self { received: dir.join(RECEIVED), shared: Some(dir.join(SHARED)), root: dir, writable: false }
+    }
+}
+
 struct Writing {
     to: PathBuf,
     part: PathBuf,
@@ -55,20 +77,55 @@ struct Writing {
 /// One viewer's files: its reads and writes under way.
 pub struct Shelf {
     root: PathBuf,
+    drop_to: PathBuf,
+    shared: Option<PathBuf>,
+    writable: bool,
     /// Reads under way, sent in turn as there's room.
-    reading: VecDeque<(u32, File)>,
+    reading: VecDeque<(u32, File, PathBuf)>,
     writing: HashMap<u32, Writing>,
-    /// Files the helper finished sending, not yet told.
+    /// Files the helper finished sending, and fetching, not yet told.
     received: Vec<PathBuf>,
+    fetched: Vec<PathBuf>,
 }
 
 impl Shelf {
-    /// The folder [root], made with its two folders if need be.
-    pub fn new(root: PathBuf) -> std::io::Result<Self> {
-        std::fs::create_dir_all(root.join(RECEIVED))?;
-        std::fs::create_dir_all(root.join(SHARED))?;
-        let root = root.canonicalize()?;
-        Ok(Self { root, reading: VecDeque::new(), writing: HashMap::new(), received: Vec::new() })
+    /// What [scope] lets the helper reach, its folders made if need be.
+    pub fn new(scope: &Scope) -> std::io::Result<Self> {
+        std::fs::create_dir_all(&scope.received)?;
+        if let Some(shared) = &scope.shared {
+            std::fs::create_dir_all(shared)?;
+        }
+        let root = scope.root.canonicalize()?;
+        let drop_to = scope.received.canonicalize()?;
+        let shared = scope.shared.as_ref().map(|s| s.canonicalize()).transpose()?;
+        if !drop_to.starts_with(&root) || shared.as_ref().is_some_and(|s| !s.starts_with(&root)) {
+            return Err(std::io::Error::other("the folders aren't inside the root"));
+        }
+        Ok(Self {
+            root,
+            drop_to,
+            shared,
+            writable: scope.writable,
+            reading: VecDeque::new(),
+            writing: HashMap::new(),
+            received: Vec::new(),
+            fetched: Vec::new(),
+        })
+    }
+
+    /// Whether [path] may be changed: anything when it's writable, else only
+    /// inside Received (what the helper sends).
+    fn changeable(&self, path: &Path) -> Result<(), String> {
+        if self.writable || (path.starts_with(&self.drop_to) && path != self.drop_to) {
+            Ok(())
+        } else {
+            Err("They can look here, not change anything".into())
+        }
+    }
+
+    /// The root and its own folders, which stay.
+    fn kept(&self, path: &Path) -> bool {
+        path == self.root || path == self.drop_to || self.shared.as_deref() == Some(path)
     }
 
     /// A request from the viewer; what to answer (nothing for a cancel).
@@ -78,33 +135,39 @@ impl Shelf {
         let reply = match r.op.as_str() {
             "home" => Ok(json!({
                 "path": self.root.display().to_string(),
-                "downloads": self.root.join(RECEIVED).display().to_string(),
+                "downloads": self.drop_to.display().to_string(),
             })),
             "list" => self.inside(&r.path).and_then(|p| list(&p)),
-            "mkdir" => self.inside(&r.path).and_then(|p| std::fs::create_dir(p).map_err(|e| said(&e))).map(ok),
+            "mkdir" => self
+                .inside(&r.path)
+                .and_then(|p| self.changeable(&p).map(|()| p))
+                .and_then(|p| std::fs::create_dir(p).map_err(|e| said(&e)))
+                .map(ok),
             "rename" => match (self.inside(&r.from), self.inside(&r.to)) {
-                (Ok(from), Ok(to)) if from != self.root => rename(&from, &to).map(ok),
+                (Ok(from), Ok(_)) if self.kept(&from) => Err("That folder stays".into()),
+                (Ok(from), Ok(to)) => self.changeable(&from).and(self.changeable(&to)).and_then(|()| rename(&from, &to)).map(ok),
                 (Err(e), _) | (_, Err(e)) => Err(e),
-                _ => Err("That can't be renamed".into()),
             },
             "delete" => match self.inside(&r.path) {
-                Ok(p) if p == self.root || p == self.root.join(RECEIVED) || p == self.root.join(SHARED) => {
-                    Err("That folder stays".into())
-                }
-                Ok(p) => delete(&p).map(ok),
+                Ok(p) if self.kept(&p) => Err("That folder stays".into()),
+                Ok(p) => self.changeable(&p).and_then(|()| delete(&p)).map(ok),
                 Err(e) => Err(e),
             },
-            "read" => match self.inside(&r.path).and_then(|p| open(&p)) {
-                Ok((file, size)) => {
-                    self.reading.push_back((id, file));
+            "read" => match self.inside(&r.path).and_then(|p| open(&p).map(|(f, size)| (f, size, p))) {
+                Ok((file, size, path)) => {
+                    self.reading.push_back((id, file, path));
                     Ok(json!({ "size": size }))
                 }
                 Err(e) => Err(e),
             },
-            "write" => self.inside(&r.path).and_then(|p| start_writing(&p, r.size)).map(|w| {
-                self.writing.insert(id, w);
-                json!({ "ready": true })
-            }),
+            "write" => self
+                .inside(&r.path)
+                .and_then(|p| self.changeable(&p).map(|()| p))
+                .and_then(|p| start_writing(&p, r.size))
+                .map(|w| {
+                    self.writing.insert(id, w);
+                    json!({ "ready": true })
+                }),
             "end" => match self.writing.remove(&id) {
                 Some(w) => {
                     let to = w.to.clone();
@@ -116,7 +179,7 @@ impl Shelf {
                 None => Err("nothing is being written".into()),
             },
             "cancel" => {
-                self.reading.retain(|(r, _)| *r != id);
+                self.reading.retain(|(r, ..)| *r != id);
                 if let Some(w) = self.writing.remove(&id) {
                     drop(w.file);
                     let _ = std::fs::remove_file(&w.part);
@@ -154,15 +217,18 @@ impl Shelf {
     /// The next piece of a file being read (each read in turn), its end,
     /// or nothing while none is.
     pub fn next_chunk(&mut self) -> Option<Out> {
-        let (id, mut file) = self.reading.pop_front()?;
+        let (id, mut file, path) = self.reading.pop_front()?;
         let mut buf = vec![0u8; 4 + CHUNK];
         buf[..4].copy_from_slice(&id.to_be_bytes());
         match file.read(&mut buf[4..]) {
-            Ok(0) => Some(answer(id, Ok(json!({ "done": true })))),
+            Ok(0) => {
+                self.fetched.push(path);
+                Some(answer(id, Ok(json!({ "done": true }))))
+            }
             Ok(n) => {
                 buf.truncate(4 + n);
                 // The next read gets the next turn.
-                self.reading.push_back((id, file));
+                self.reading.push_back((id, file, path));
                 Some(Out::Binary(buf))
             }
             Err(e) => Some(answer(id, Err(said(&e)))),
@@ -177,6 +243,11 @@ impl Shelf {
     /// Files the helper finished sending since last asked.
     pub fn take_received(&mut self) -> Vec<PathBuf> {
         std::mem::take(&mut self.received)
+    }
+
+    /// Files the helper finished fetching since last asked.
+    pub fn take_fetched(&mut self) -> Vec<PathBuf> {
+        std::mem::take(&mut self.fetched)
     }
 
     /// [path] as one inside the folder: whole, with no way out of it.
@@ -309,7 +380,7 @@ mod tests {
 
     fn shelf() -> (Shelf, PathBuf) {
         let dir = std::env::temp_dir().join(format!("periscope-shelf-{}-{}", std::process::id(), rand_suffix()));
-        let s = Shelf::new(dir.clone()).unwrap();
+        let s = Shelf::new(&Scope::own(dir.clone())).unwrap();
         let root = dir.canonicalize().unwrap();
         (s, root)
     }
@@ -433,5 +504,62 @@ mod tests {
         s.binary(&chunk(6, b"part"));
         s.text(r#"{"op":"cancel","id":6}"#);
         assert_eq!(std::fs::read_dir(root.join(RECEIVED)).unwrap().count(), 0);
+    }
+
+    /// The phone's storage, as the person shares it: [writable] or not.
+    fn storage(writable: bool) -> (Shelf, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("periscope-storage-{}-{}", std::process::id(), rand_suffix()));
+        std::fs::create_dir_all(dir.join("Download")).unwrap();
+        std::fs::create_dir_all(dir.join("DCIM")).unwrap();
+        std::fs::write(dir.join("DCIM").join("photo.jpg"), b"jpeg").unwrap();
+        let scope = Scope { root: dir.clone(), received: dir.join("Download"), shared: None, writable };
+        let s = Shelf::new(&scope).unwrap();
+        (s, dir.canonicalize().unwrap())
+    }
+
+    #[test]
+    fn storage_read_only_can_be_browsed_and_fetched_not_changed() {
+        let (mut s, root) = storage(false);
+        let photo = root.join("DCIM").join("photo.jpg");
+        let r = reply(s.text(&format!(r#"{{"op":"read","id":1,"path":"{}"}}"#, photo.display())));
+        assert_eq!(r["size"], 4);
+        while s.next_chunk().is_some() {}
+        // The person is told what was fetched.
+        assert_eq!(s.take_fetched(), vec![photo.clone()]);
+        for op in [
+            format!(r#"{{"op":"delete","id":2,"path":"{}"}}"#, photo.display()),
+            format!(r#"{{"op":"rename","id":3,"from":"{}","to":"{}/x.jpg"}}"#, photo.display(), root.display()),
+            format!(r#"{{"op":"write","id":4,"path":"{}/DCIM/new.txt"}}"#, root.display()),
+            format!(r#"{{"op":"mkdir","id":5,"path":"{}/New"}}"#, root.display()),
+        ] {
+            assert!(reply(s.text(&op))["error"].is_string(), "{op}");
+        }
+        assert!(photo.exists());
+        // What they send still lands in Download.
+        let to = root.join("Download").join("a.txt");
+        assert_eq!(reply(s.text(&format!(r#"{{"op":"write","id":6,"path":"{}","size":1}}"#, to.display())))["ready"], true);
+        s.binary(&chunk(6, b"a"));
+        assert_eq!(reply(s.text(r#"{"op":"end","id":6}"#))["done"], true);
+        assert!(to.exists());
+        // Home is the storage; files dropped go to Download.
+        let r = reply(s.text(r#"{"op":"home","id":7}"#));
+        assert_eq!(r["path"], root.display().to_string());
+        assert_eq!(r["downloads"], root.join("Download").display().to_string());
+    }
+
+    #[test]
+    fn storage_to_change_can_change_but_its_own_folders_stay() {
+        let (mut s, root) = storage(true);
+        let photo = root.join("DCIM").join("photo.jpg");
+        let r = reply(s.text(&format!(r#"{{"op":"rename","id":1,"from":"{}","to":"{}/DCIM/renamed.jpg"}}"#, photo.display(), root.display())));
+        assert_eq!(r["ok"], true);
+        let r = reply(s.text(&format!(r#"{{"op":"delete","id":2,"path":"{}/DCIM/renamed.jpg"}}"#, root.display())));
+        assert_eq!(r["ok"], true);
+        for kept in [root.clone(), root.join("Download")] {
+            let r = reply(s.text(&format!(r#"{{"op":"delete","id":3,"path":"{}"}}"#, kept.display())));
+            assert!(r["error"].is_string());
+            let r = reply(s.text(&format!(r#"{{"op":"rename","id":4,"from":"{}","to":"{}/Moved"}}"#, kept.display(), root.display())));
+            assert!(r["error"].is_string());
+        }
     }
 }

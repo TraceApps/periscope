@@ -10360,6 +10360,46 @@ class AppLocalizationsEn extends AppLocalizations {
   String get getHelpFilesOpen => 'Open';
 
   @override
+  String getHelpFilesReach(String by) {
+    return 'What $by Can Reach';
+  }
+
+  @override
+  String get getHelpFilesPicked => 'Only Files I Share';
+
+  @override
+  String get getHelpFilesPickedBody =>
+      'The files you pick, and what they send you.';
+
+  @override
+  String get getHelpFilesBrowse => 'This Phone, to Look At';
+
+  @override
+  String get getHelpFilesBrowseBody =>
+      'They can browse and download any file here, but not change anything.';
+
+  @override
+  String get getHelpFilesChange => 'This Phone, to Change Too';
+
+  @override
+  String get getHelpFilesChangeBody =>
+      'They can also rename and delete files, and put them anywhere.';
+
+  @override
+  String get getHelpFilesStorageAsk =>
+      'Turn on All Files Access for Periscope, then come back here.';
+
+  @override
+  String getHelpFilesSent(String by) {
+    return 'From $by';
+  }
+
+  @override
+  String getHelpFilesFetched(String by) {
+    return 'Downloaded by $by';
+  }
+
+  @override
   String get getHelpFilesNotSaved => 'Couldn\'t save this one in Downloads.';
 
   @override

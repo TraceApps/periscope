@@ -67,6 +67,22 @@ void helpSetAbout({required String aboutJson}) =>
 /// Ends the session: the helper is told, everything stops.
 void helpStop() => RustLib.instance.api.crateApiHelpHelpStop();
 
+/// What the helper may reach of the device's files, changed: everything
+/// under [root] (read only unless [writable]), what they send going to
+/// [received], the person's picked files in [shared] (empty: none). An
+/// empty [root]: nothing.
+Future<void> helpSetFiles({
+  required String root,
+  required String received,
+  required String shared,
+  required bool writable,
+}) => RustLib.instance.api.crateApiHelpHelpSetFiles(
+  root: root,
+  received: received,
+  shared: shared,
+  writable: writable,
+);
+
 /// Whether control is in what helpers may do ([host::rights]).
 int helpControlRight() => RustLib.instance.api.crateApiHelpHelpControlRight();
 
@@ -111,6 +127,9 @@ sealed class HelpEvent with _$HelpEvent {
 
   /// A file the helper sent, whole, at [path].
   const factory HelpEvent.received({required String path}) = HelpEvent_Received;
+
+  /// A file the helper fetched, whole, from [path].
+  const factory HelpEvent.fetched({required String path}) = HelpEvent_Fetched;
 
   /// The helper points at [x], [y] (fractions of the screen).
   const factory HelpEvent.point({required double x, required double y}) =

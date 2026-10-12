@@ -42,6 +42,10 @@ class _Bridge extends HelpBridge {
 
   @override
   void stop() => calls.add('stop');
+
+  @override
+  void setFiles(String root, String received, String shared, {required bool writable}) =>
+      calls.add('files $root $received ${shared.isEmpty ? '-' : shared} ${writable ? 'rw' : 'ro'}');
 }
 
 /// A server with one help link: code 123456789, token TOKEN, made by Jo.
@@ -355,6 +359,48 @@ void main() {
       bridge.events.add(const rust.HelpEvent.point(x: 0.5, y: 0.5));
       await pumpEventQueue();
       expect(calls, contains('point'));
+      await s.end();
+    });
+
+    test('the phone is shared only as the person chooses, after All files access, and what the helper fetches is listed', () async {
+      var storage = false;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(HelpDevice.channel, (call) async {
+        calls.add(call.method);
+        return switch (call.method) {
+          'device' => <String, Object?>{'model': 'Pixel 9', 'sdk': 36},
+          'storageAccess' => storage,
+          'askStorage' => false,
+          'storagePaths' => <String, String>{'root': '/storage/emulated/0', 'downloads': '/storage/emulated/0/Download'},
+          'scanFile' => 'content://media/external/downloads/7',
+          _ => null,
+        };
+      });
+      final bridge = _Bridge();
+      final s = await _waiting(bridge, device: true);
+      expect(s.canChooseFiles, isTrue);
+      await s.setFilesScope(HelpFilesScope.browse);
+      // Not until Android gives it: asked, and waiting.
+      expect(calls, contains('askStorage'));
+      expect(s.filesScope, HelpFilesScope.picked);
+      expect(s.storageWanted, HelpFilesScope.browse);
+      expect(bridge.calls.where((c) => c.startsWith('files')), isEmpty);
+      storage = true;
+      await s.refreshControl();
+      expect(s.filesScope, HelpFilesScope.browse);
+      expect(s.storageWanted, isNull);
+      expect(bridge.calls.last, 'files /storage/emulated/0 /storage/emulated/0/Download - ro');
+      await s.setFilesScope(HelpFilesScope.change);
+      expect(bridge.calls.last, 'files /storage/emulated/0 /storage/emulated/0/Download - rw');
+      // Sent into the storage: made known there, not copied again.
+      bridge.events.add(const rust.HelpEvent.received(path: '/storage/emulated/0/Download/a.pdf'));
+      bridge.events.add(const rust.HelpEvent.fetched(path: '/storage/emulated/0/DCIM/photo.jpg'));
+      await pumpEventQueue();
+      expect(calls, contains('scanFile'));
+      expect(calls, isNot(contains('saveDownload')));
+      expect(s.received.map((f) => (f.name, f.fetched)), <(String, bool)>[('a.pdf', false), ('photo.jpg', true)]);
+      // Back to only what they pick.
+      await s.setFilesScope(HelpFilesScope.picked);
+      expect(bridge.calls.last, matches(RegExp(r'^files .*periscope-help.* .*/Received .*/Shared ro$')));
       await s.end();
     });
 

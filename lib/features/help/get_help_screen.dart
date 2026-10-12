@@ -429,7 +429,7 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
         const SizedBox(height: Tk.s4),
         _sound(context, by),
       ],
-      if (_session.canShareFiles || _session.received.isNotEmpty) ...<Widget>[
+      if (_session.canShareFiles || _session.canChooseFiles || _session.received.isNotEmpty) ...<Widget>[
         const SizedBox(height: Tk.s4),
         _files(context, by),
       ],
@@ -519,23 +519,62 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
           ),
           const SizedBox(height: Tk.s2),
           Text(l.getHelpFilesHint(by), style: t.bodyMedium?.copyWith(color: c.textSecondary)),
+          // How much of the phone they reach: the person's choice.
+          if (_session.canChooseFiles && !_session.viewOnly) ...<Widget>[
+            const SizedBox(height: Tk.s3),
+            Text(l.getHelpFilesReach(by), style: t.labelLarge),
+            RadioGroup<HelpFilesScope>(
+              groupValue: _session.storageWanted ?? _session.filesScope,
+              onChanged: (v) {
+                if (v != null) unawaited(_session.setFilesScope(v));
+              },
+              child: Column(
+                children: <Widget>[
+                  RadioListTile<HelpFilesScope>(
+                    contentPadding: EdgeInsets.zero,
+                    value: HelpFilesScope.picked,
+                    title: Text(l.getHelpFilesPicked),
+                    subtitle: Text(l.getHelpFilesPickedBody),
+                  ),
+                  RadioListTile<HelpFilesScope>(
+                    contentPadding: EdgeInsets.zero,
+                    value: HelpFilesScope.browse,
+                    title: Text(l.getHelpFilesBrowse),
+                    subtitle: Text(l.getHelpFilesBrowseBody),
+                  ),
+                  RadioListTile<HelpFilesScope>(
+                    contentPadding: EdgeInsets.zero,
+                    value: HelpFilesScope.change,
+                    title: Text(l.getHelpFilesChange),
+                    subtitle: Text(l.getHelpFilesChangeBody),
+                  ),
+                ],
+              ),
+            ),
+            if (_session.storageWanted != null)
+              Text(l.getHelpFilesStorageAsk, style: t.bodyMedium?.copyWith(color: c.textPrimary, fontWeight: FontWeight.w600)),
+          ],
+          // Everything sent and fetched, as it happens.
           for (final f in _session.received)
             Padding(
               padding: const EdgeInsets.only(top: Tk.s2),
               child: Row(
                 children: <Widget>[
-                  Icon(PsIcons.file, size: 18, color: c.textSecondary),
+                  Icon(f.fetched ? PsIcons.uploadSimple : PsIcons.downloadSimple, size: 18, color: c.textSecondary),
                   const SizedBox(width: Tk.s2),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(f.name, overflow: TextOverflow.ellipsis),
-                        if (f.uri == null) Text(l.getHelpFilesNotSaved, style: t.bodySmall?.copyWith(color: c.textFaint)),
+                        Text(
+                          f.fetched ? l.getHelpFilesFetched(by) : (f.uri == null ? l.getHelpFilesNotSaved : l.getHelpFilesSent(by)),
+                          style: t.bodySmall?.copyWith(color: c.textFaint),
+                        ),
                       ],
                     ),
                   ),
-                  if (f.uri != null) TextButton(onPressed: () => unawaited(_session.open(f)), child: Text(l.getHelpFilesOpen)),
+                  if (!f.fetched && f.uri != null) TextButton(onPressed: () => unawaited(_session.open(f)), child: Text(l.getHelpFilesOpen)),
                 ],
               ),
             ),

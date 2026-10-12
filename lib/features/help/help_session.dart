@@ -40,12 +40,25 @@ class HelpChatLine {
   final String text;
 }
 
-/// A file the helper sent: its name, and where it's saved (Downloads), if
-/// it could be.
+/// A file the helper sent ([fetched] false: its name, and where it's saved,
+/// to open it by), or fetched (they downloaded it from the phone).
 class HelpFile {
-  const HelpFile({required this.name, this.uri});
+  const HelpFile({required this.name, this.uri, this.fetched = false});
   final String name;
   final String? uri;
+  final bool fetched;
+}
+
+/// What the helper may reach of the phone's files.
+enum HelpFilesScope {
+  /// Only the files the person picks (and what the helper sends).
+  picked,
+
+  /// The phone's storage, to look at and download.
+  browse,
+
+  /// The phone's storage, to change too.
+  change,
 }
 
 /// The help session's Rust side ([rust]), behind a seam for tests.
@@ -80,6 +93,8 @@ class HelpBridge {
   void answer(String answer) => rust.helpAnswer(answer: answer);
   void chat(String from, String text) => rust.helpChat(from: from, text: text);
   void setAbout(String about) => rust.helpSetAbout(aboutJson: about);
+  void setFiles(String root, String received, String shared, {required bool writable}) =>
+      rust.helpSetFiles(root: root, received: received, shared: shared, writable: writable);
   void stop() => rust.helpStop();
 }
 
@@ -156,8 +171,13 @@ class HelpSession extends ChangeNotifier {
 
   final List<HelpChatLine> chat = <HelpChatLine>[];
 
-  /// Files the helper sent, newest last.
+  /// Files the helper sent or fetched, newest last.
   final List<HelpFile> received = <HelpFile>[];
+
+  /// What the helper may reach; [storageWanted], the scope asked for while
+  /// Android's All files access is being given.
+  HelpFilesScope filesScope = HelpFilesScope.picked;
+  HelpFilesScope? storageWanted;
 
   /// The session's files folder (Received, Shared), on a device: null
   /// where there's none.
@@ -171,8 +191,12 @@ class HelpSession extends ChangeNotifier {
   bool _soundPossible = false;
   bool get canShareSound => _soundPossible && watcher != null;
 
-  /// Whether the person can share files with the helper now.
-  bool get canShareFiles => _filesDir != null && watcher != null && !viewOnly;
+  /// Whether the person can share files with the helper now (only their
+  /// own picks; with the storage shared, it's all there already).
+  bool get canShareFiles => _filesDir != null && watcher != null && !viewOnly && filesScope == HelpFilesScope.picked;
+
+  /// Whether the files the helper can reach can be chosen here (a phone).
+  bool get canChooseFiles => _device && _filesDir != null;
 
   List<String> _limits() => <String>[
     if (!controlOn) 'control',
@@ -445,8 +469,18 @@ class HelpSession extends ChangeNotifier {
         if (_device && canPoint) await HelpDevice.point(x, y);
       case rust.HelpEvent_Received(:final path):
         final name = path.split(Platform.pathSeparator).last;
-        final saved = _device ? await HelpDevice.saveDownload(path) : null;
-        received.add(HelpFile(name: saved?['name'] ?? name, uri: saved?['uri']));
+        final dir = _filesDir;
+        if (dir != null && path.startsWith(dir)) {
+          // In Periscope's own folder: put in Downloads, where it's looked for.
+          final saved = _device ? await HelpDevice.saveDownload(path) : null;
+          received.add(HelpFile(name: saved?['name'] ?? name, uri: saved?['uri']));
+        } else {
+          // Already in the storage, where they put it: made known there.
+          received.add(HelpFile(name: name, uri: _device ? await HelpDevice.scanFile(path) : null));
+        }
+        notifyListeners();
+      case rust.HelpEvent_Fetched(:final path):
+        received.add(HelpFile(name: path.split(Platform.pathSeparator).last, fetched: true));
         notifyListeners();
       case rust.HelpEvent_Chat(:final from, :final text):
         chat.add(HelpChatLine(mine: false, from: from, text: text));
@@ -529,6 +563,9 @@ class HelpSession extends ChangeNotifier {
   /// Control checked again (back from Settings): the helper told.
   Future<void> refreshControl() async {
     if (_device) callBlocksControl = await HelpDevice.callBlocksControl();
+    // Back from giving All files access: the storage shared as asked.
+    final wanted = storageWanted;
+    if (wanted != null && _device && !_over && await HelpDevice.storageAccess()) await _applyFilesScope(wanted);
     if (!_device || _over || _stage == HelpStage.start || _stage == HelpStage.ready) {
       if (_device) controlOn = await HelpDevice.controlEnabled();
       notifyListeners();
@@ -567,6 +604,34 @@ class HelpSession extends ChangeNotifier {
       await HelpDevice.stopSound();
       soundOn = false;
     }
+    notifyListeners();
+  }
+
+  /// What the helper may reach, changed. The phone's storage needs All
+  /// files access first: asked for, and taken up on coming back with it
+  /// ([refreshControl]).
+  Future<void> setFilesScope(HelpFilesScope scope) async {
+    if (!canChooseFiles || scope == filesScope) return;
+    if (scope != HelpFilesScope.picked && !await HelpDevice.storageAccess()) {
+      storageWanted = scope;
+      notifyListeners();
+      if (!await HelpDevice.askStorage()) return;
+    }
+    await _applyFilesScope(scope);
+  }
+
+  Future<void> _applyFilesScope(HelpFilesScope scope) async {
+    final dir = _filesDir;
+    if (dir == null) return;
+    storageWanted = null;
+    if (scope == HelpFilesScope.picked) {
+      _bridge.setFiles(dir, '$dir/Received', '$dir/Shared', writable: false);
+    } else {
+      final paths = await HelpDevice.storagePaths();
+      if (paths == null) return;
+      _bridge.setFiles(paths.root, paths.downloads, '', writable: scope == HelpFilesScope.change);
+    }
+    filesScope = scope;
     notifyListeners();
   }
 

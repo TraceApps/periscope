@@ -30,7 +30,7 @@ use str0m::format::Codec;
 use str0m::media::{Frequency, MediaKind, MediaTime, Mid};
 use str0m::{Event, Input};
 
-use crate::host_files::{self, Shelf};
+use crate::host_files::{self, Scope, Shelf};
 use crate::identity::{self, Identity};
 use crate::peer::{Bell, Peer};
 use crate::wire::{self, About, ChatMessage, Hello, InputEvent, MonitorRect, Nav, Quality};
@@ -100,9 +100,10 @@ pub enum HostEvent {
     Watching(Option<String>),
     Gesture(Gesture),
     Chat { from: String, text: String },
-    /// A file the helper sent, whole, at [path] (in the files folder's
-    /// Received).
+    /// A file the helper sent, whole, at [path].
     Received { path: String },
+    /// A file the helper fetched, whole, from [path].
+    Fetched { path: String },
     /// The helper points at [x], [y] (fractions of the screen): shown as a
     /// circle there for a moment. Whatever they may do, nothing's pressed.
     Point { x: f64, y: f64 },
@@ -135,6 +136,7 @@ enum Command {
     Sound { packet: Vec<u8>, at: Instant, samples: u64 },
     Answer(Allow),
     Chat { from: String, text: String },
+    Files(Option<Scope>),
     About(About),
     Stop,
 }
@@ -206,7 +208,7 @@ impl Host {
         let (loop_bell, loop_keyframe) = (bell.clone(), keyframe.clone());
         let thread = std::thread::Builder::new()
             .name("periscope-help".into())
-            .spawn(move || Session::new(rx, events_tx, loop_bell, loop_keyframe, about, own, files).run())
+            .spawn(move || Session::new(rx, events_tx, loop_bell, loop_keyframe, about, own, files.map(Scope::own)).run())
             .expect("a thread");
         Self {
             commands,
@@ -314,6 +316,12 @@ impl Host {
         self.send(Command::Chat { from, text });
     }
 
+    /// What the helper may reach of the device's files, changed (the phone's
+    /// storage shared, or not): from their next request on.
+    pub fn set_files(&self, scope: Option<Scope>) {
+        self.send(Command::Files(scope));
+    }
+
     /// What the helper is told of this device, changed (control turned on
     /// or off): told again.
     pub fn set_about(&self, about: About) {
@@ -399,7 +407,7 @@ struct Session {
     keyframe_at: Option<Instant>,
     about: About,
     own: String,
-    files: Option<PathBuf>,
+    files: Option<Scope>,
     viewer: Option<Viewer>,
     /// Let in lately: (fingerprint, by, rights, when).
     lately: VecDeque<(String, String, u8, Instant)>,
@@ -415,7 +423,7 @@ impl Session {
         keyframe: Arc<AtomicBool>,
         about: About,
         own: String,
-        files: Option<PathBuf>,
+        files: Option<Scope>,
     ) -> Self {
         Self {
             files,
@@ -485,6 +493,14 @@ impl Session {
                 if let Some(v) = self.viewer.as_mut().filter(|v| v.introduced) {
                     let line = wire::about_message(&about_for(&self.about, v.rights));
                     send(v, &line);
+                }
+            }
+            Command::Files(scope) => {
+                self.files = scope;
+                if let Some(v) = self.viewer.as_mut().filter(|v| v.files.is_some() && v.rights & rights::FILES != 0) {
+                    // What was under way was under the old scope.
+                    v.held.clear();
+                    v.shelf = shelf_for(self.files.as_ref());
                 }
             }
             Command::Stop => self.stopping = true,
@@ -686,9 +702,7 @@ impl Session {
                     v.files = Some(id);
                     // Only for a helper let in with files, once let in.
                     if v.rights & rights::FILES != 0 {
-                        v.shelf = self.files.clone().and_then(|root| {
-                            Shelf::new(root).map_err(|e| tracing::warn!("help: no files folder: {e}")).ok()
-                        });
+                        v.shelf = shelf_for(self.files.as_ref());
                     }
                 }
                 Event::ChannelOpen(_, label) if label == "moves" => {}
@@ -729,6 +743,7 @@ impl Session {
     fn files_out(&mut self) {
         let Some(v) = self.viewer.as_mut() else { return };
         let mut received = Vec::new();
+        let mut fetched = Vec::new();
         if v.rights & rights::FILES == 0 {
             // Files taken away: nothing more goes out, nothing half-done stays.
             v.shelf = None;
@@ -747,9 +762,13 @@ impl Session {
                 }
             }
             received = shelf.take_received();
+            fetched = shelf.take_fetched();
         }
         for path in received {
             self.emit(HostEvent::Received { path: path.display().to_string() });
+        }
+        for path in fetched {
+            self.emit(HostEvent::Fetched { path: path.display().to_string() });
         }
     }
 
@@ -890,6 +909,10 @@ fn about_for(about: &About, rights: u8) -> About {
 }
 
 /// An answer or a piece of a file, on the viewer's files channel.
+fn shelf_for(scope: Option<&Scope>) -> Option<Shelf> {
+    Shelf::new(scope?).map_err(|e| tracing::warn!("help: no files folder: {e}")).ok()
+}
+
 /// An answer, after anything held back, so it never overtakes the file it
 /// ends.
 fn send_file(v: &mut Viewer, out: host_files::Out) {

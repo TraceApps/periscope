@@ -16671,6 +16671,66 @@ abstract class AppLocalizations {
   /// **'Open'**
   String get getHelpFilesOpen;
 
+  /// No description provided for @getHelpFilesReach.
+  ///
+  /// In en, this message translates to:
+  /// **'What {by} Can Reach'**
+  String getHelpFilesReach(String by);
+
+  /// No description provided for @getHelpFilesPicked.
+  ///
+  /// In en, this message translates to:
+  /// **'Only Files I Share'**
+  String get getHelpFilesPicked;
+
+  /// No description provided for @getHelpFilesPickedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The files you pick, and what they send you.'**
+  String get getHelpFilesPickedBody;
+
+  /// No description provided for @getHelpFilesBrowse.
+  ///
+  /// In en, this message translates to:
+  /// **'This Phone, to Look At'**
+  String get getHelpFilesBrowse;
+
+  /// No description provided for @getHelpFilesBrowseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'They can browse and download any file here, but not change anything.'**
+  String get getHelpFilesBrowseBody;
+
+  /// No description provided for @getHelpFilesChange.
+  ///
+  /// In en, this message translates to:
+  /// **'This Phone, to Change Too'**
+  String get getHelpFilesChange;
+
+  /// No description provided for @getHelpFilesChangeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'They can also rename and delete files, and put them anywhere.'**
+  String get getHelpFilesChangeBody;
+
+  /// No description provided for @getHelpFilesStorageAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on All Files Access for Periscope, then come back here.'**
+  String get getHelpFilesStorageAsk;
+
+  /// No description provided for @getHelpFilesSent.
+  ///
+  /// In en, this message translates to:
+  /// **'From {by}'**
+  String getHelpFilesSent(String by);
+
+  /// No description provided for @getHelpFilesFetched.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded by {by}'**
+  String getHelpFilesFetched(String by);
+
   /// No description provided for @getHelpFilesNotSaved.
   ///
   /// In en, this message translates to:
