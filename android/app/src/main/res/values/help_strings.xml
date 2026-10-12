@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Get Help's control, as Settings > Accessibility lists it; Android
+         shows these, so they live here rather than in the app's translations. -->
+    <string name="help_control_label">Periscope Get Help</string>
+    <string name="help_control_description">Lets someone you asked for help tap, swipe and type on this device while you watch, only during a Get Help session you started in Periscope and let them into. It does nothing at any other time. Turn it off here whenever you like.</string>
+</resources>

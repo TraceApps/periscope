@@ -5,6 +5,7 @@
 
 import 'api/agent.dart';
 import 'api/diagnostics.dart';
+import 'api/help.dart';
 import 'api/rdp.dart';
 import 'api/recording.dart';
 import 'api/secrets.dart';
@@ -38,6 +39,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustStreamSink<BridgeEvent> dco_decode_StreamSink_bridge_event_Sse(
     dynamic raw,
   );
+
+  @protected
+  RustStreamSink<HelpEvent> dco_decode_StreamSink_help_event_Sse(dynamic raw);
 
   @protected
   String dco_decode_String(dynamic raw);
@@ -109,6 +113,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double dco_decode_f_64(dynamic raw);
 
   @protected
+  HelpEvent dco_decode_help_event(dynamic raw);
+
+  @protected
+  HelpIdentity dco_decode_help_identity(dynamic raw);
+
+  @protected
   int dco_decode_i_16(dynamic raw);
 
   @protected
@@ -131,6 +141,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BridgeRemoteFile> dco_decode_list_bridge_remote_file(dynamic raw);
+
+  @protected
+  Float64List dco_decode_list_prim_f_64_strict(dynamic raw);
 
   @protected
   List<int> dco_decode_list_prim_i_32_loose(dynamic raw);
@@ -205,6 +218,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RustStreamSink<BridgeEvent> sse_decode_StreamSink_bridge_event_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RustStreamSink<HelpEvent> sse_decode_StreamSink_help_event_Sse(
     SseDeserializer deserializer,
   );
 
@@ -286,6 +304,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
+  HelpEvent sse_decode_help_event(SseDeserializer deserializer);
+
+  @protected
+  HelpIdentity sse_decode_help_identity(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_i_16(SseDeserializer deserializer);
 
   @protected
@@ -316,6 +340,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<BridgeRemoteFile> sse_decode_list_bridge_remote_file(
     SseDeserializer deserializer,
   );
+
+  @protected
+  Float64List sse_decode_list_prim_f_64_strict(SseDeserializer deserializer);
 
   @protected
   List<int> sse_decode_list_prim_i_32_loose(SseDeserializer deserializer);
@@ -397,6 +424,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_StreamSink_bridge_event_Sse(
     RustStreamSink<BridgeEvent> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_StreamSink_help_event_Sse(
+    RustStreamSink<HelpEvent> self,
     SseSerializer serializer,
   );
 
@@ -503,6 +536,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
+  void sse_encode_help_event(HelpEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_help_identity(HelpIdentity self, SseSerializer serializer);
+
+  @protected
   void sse_encode_i_16(int self, SseSerializer serializer);
 
   @protected
@@ -535,6 +574,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_bridge_remote_file(
     List<BridgeRemoteFile> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_prim_f_64_strict(
+    Float64List self,
     SseSerializer serializer,
   );
 

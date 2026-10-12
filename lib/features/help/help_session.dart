@@ -1,0 +1,535 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+import '../../core/platform/help_device.dart';
+import '../../l10n/l10n.dart';
+import '../../src/rust/api/help.dart' as rust;
+import '../server/periscope_server.dart';
+
+/// Where a Get Help session is.
+enum HelpStage {
+  /// Nothing yet: the code and the server to type.
+  start,
+
+  /// The link checked: who it's from, and Start.
+  ready,
+
+  /// Enrolled and connected: waiting for the helper.
+  waiting,
+
+  /// Someone asks to see the screen ([HelpSession.asking]).
+  asking,
+
+  /// The helper is watching ([HelpSession.watcher]).
+  watching,
+
+  /// Over: ended here, by the helper, or the link ran out.
+  ended,
+}
+
+/// A chat line in the session.
+class HelpChatLine {
+  const HelpChatLine({required this.mine, required this.from, required this.text});
+  final bool mine;
+  final String from;
+  final String text;
+}
+
+/// The help session's Rust side ([rust]), behind a seam for tests.
+class HelpBridge {
+  const HelpBridge();
+
+  Future<rust.HelpIdentity> newIdentity() => rust.helpNewIdentity();
+
+  Stream<rust.HelpEvent> start(String identity, String about) =>
+      rust.helpStart(identity: identity, aboutJson: about);
+
+  Future<String> open({
+    required String offer,
+    required String by,
+    required bool ask,
+    required int rights,
+    required String? relay,
+    required String? token,
+    required List<String> stun,
+    required String server,
+  }) => rust.helpOpen(
+    offer: offer,
+    by: by,
+    ask: ask,
+    rights: rights,
+    relay: relay,
+    token: token,
+    stun: stun,
+    server: server,
+  );
+
+  void answer(String answer) => rust.helpAnswer(answer: answer);
+  void chat(String from, String text) => rust.helpChat(from: from, text: text);
+  void setAbout(String about) => rust.helpSetAbout(aboutJson: about);
+  void stop() => rust.helpStop();
+}
+
+/// Get Help: this phone or tablet shared with someone helping, through
+/// their Periscope Server, as a computer is with Help Someone. The person
+/// types the code the helper reads out (or opens the link from the
+/// server's /help page); the device enrolls as a temporary computer, keeps
+/// the server's connection, and asks the person before the helper sees
+/// anything. Control (taps and typing) only when they've turned it on.
+class HelpSession extends ChangeNotifier {
+  HelpSession({
+    http.Client? client,
+    this._bridge = const HelpBridge(),
+    Future<WebSocket> Function(Uri url, Map<String, String> headers)? connect,
+    @visibleForTesting bool? deviceSupported,
+  }) : _client = client ?? http.Client(),
+       _connect = connect ?? ((url, headers) => WebSocket.connect(url.toString(), headers: headers)),
+       _device = deviceSupported ?? HelpDevice.supported;
+
+  final http.Client _client;
+  final HelpBridge _bridge;
+  final Future<WebSocket> Function(Uri, Map<String, String>) _connect;
+  final bool _device;
+
+  HelpStage _stage = HelpStage.start;
+  HelpStage get stage => _stage;
+
+  /// Why the last step failed, for the screen to say.
+  String? error;
+
+  /// Busy with a request (checking the code, enrolling).
+  bool busy = false;
+
+  /// The server, as https://..., and the link's token.
+  String? server;
+  String? _token;
+
+  /// Who made the link (the helper).
+  String? inviter;
+
+  /// Who asks to see the screen now, and the code both see.
+  ({String by, String code})? asking;
+
+  /// Who's watching.
+  String? watcher;
+
+  /// Whether control is turned on in Settings (Accessibility).
+  bool controlOn = false;
+
+  /// Whether the person let the helper only watch.
+  bool viewOnly = false;
+
+  /// Whether the helper may tap and type: control on, and not only allowed
+  /// to watch.
+  bool get canControl => controlOn && !viewOnly;
+
+  /// Changes with every ask and every helper gone: an answer given to an
+  /// ask that's since gone does nothing.
+  int _asks = 0;
+
+  /// The screen kept shared for a moment after the helper's connection
+  /// dropped, so coming straight back doesn't ask Android again.
+  Timer? _shareGrace;
+  static const Duration _shareKept = Duration(seconds: 30);
+
+  final List<HelpChatLine> chat = <HelpChatLine>[];
+
+  WebSocket? _socket;
+  StreamSubscription<rust.HelpEvent>? _events;
+  Map<String, Object?> _about = const <String, Object?>{};
+  String _deviceName = 'Android';
+  int? _deviceId;
+  String? _secret;
+  bool _over = false;
+
+  /// A server's /help page link, or the app's own (`periscope://help?link=`
+  /// with one inside): its server and token.
+  static ({String server, String token})? parseLink(String link) {
+    var l = link.trim();
+    final app = Uri.tryParse(l);
+    if (app != null && app.scheme == 'periscope' && app.host == 'help') {
+      l = app.queryParameters['link'] ?? '';
+    }
+    final u = Uri.tryParse(l);
+    if (u == null || !u.hasScheme) return null;
+    final at = u.pathSegments.indexWhere((s) => s == 'help' || s == 'join');
+    if (at < 0 || at + 1 >= u.pathSegments.length) return null;
+    final token = u.pathSegments[at + 1];
+    if (token.isEmpty) return null;
+    final base = u.replace(pathSegments: u.pathSegments.sublist(0, at), query: null, fragment: null).toString();
+    return (server: PeriscopeServer.normalize(base), token: token);
+  }
+
+  /// The nine digits of [typed], or null.
+  static String? digits(String typed) {
+    final d = typed.replaceAll(RegExp(r'\D'), '');
+    return d.length == 9 ? d : null;
+  }
+
+  void _set(HelpStage s) {
+    _stage = s;
+    notifyListeners();
+  }
+
+  Future<Map<String, Object?>> _call(String method, String path, [Object? body]) async {
+    final uri = Uri.parse('$server/api$path');
+    final http.Response r;
+    try {
+      final request = http.Request(method, uri);
+      if (body != null) {
+        request.headers['Content-Type'] = 'application/json';
+        request.body = jsonEncode(body);
+      }
+      r = await http.Response.fromStream(await _client.send(request)).timeout(const Duration(seconds: 20));
+    } on Exception {
+      throw HelpException(tr.getHelpUnreachable(server ?? ''));
+    }
+    Object? decoded;
+    try {
+      decoded = jsonDecode(r.body);
+    } on FormatException {
+      decoded = null;
+    }
+    if (r.statusCode < 200 || r.statusCode > 299) {
+      final why = decoded is Map && decoded['error'] is String ? decoded['error'] as String : tr.serverAnswered(r.statusCode);
+      throw HelpException(why);
+    }
+    return decoded is Map ? decoded.cast<String, Object?>() : const <String, Object?>{};
+  }
+
+  /// The code typed at [address], or a link: who it's from, then [HelpStage.ready].
+  Future<void> check({String? address, String? code, String? link}) async {
+    error = null;
+    busy = true;
+    notifyListeners();
+    try {
+      if (link != null) {
+        final parsed = parseLink(link);
+        if (parsed == null) throw HelpException(tr.getHelpBadLink);
+        server = parsed.server;
+        _token = parsed.token;
+      } else {
+        final d = digits(code ?? '');
+        if (d == null) throw HelpException(tr.getHelpCodeShort);
+        if ((address ?? '').trim().isEmpty) throw HelpException(tr.getHelpNoServer);
+        server = PeriscopeServer.normalize(address!);
+        final found = await _call('POST', '/help-code', <String, Object?>{'code': d});
+        _token = found['token'] as String?;
+      }
+      final info = await _call('GET', '/join/${_token ?? ''}');
+      if (info['help'] != true) throw HelpException(tr.helpLinkBadBody);
+      inviter = info['inviter'] as String? ?? tr.getHelpSomeone;
+      if (info['used'] == true) throw HelpException(tr.helpUsedBody(inviter!));
+      if (info['usable'] == false) throw HelpException(tr.helpExpiredBody(inviter!));
+      _set(HelpStage.ready);
+    } on HelpException catch (e) {
+      error = e.message;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Joins as a temporary computer and waits for the helper.
+  Future<void> begin() async {
+    if (_stage != HelpStage.ready) return;
+    error = null;
+    busy = true;
+    notifyListeners();
+    try {
+      final device = _device ? await HelpDevice.device() : const <String, Object?>{};
+      final model = '${device['model'] ?? ''}'.trim();
+      final maker = '${device['manufacturer'] ?? ''}'.trim();
+      _deviceName = model.isEmpty
+          ? 'Android'
+          : (maker.isNotEmpty && !model.toLowerCase().startsWith(maker.toLowerCase()) ? '${_title(maker)} $model' : model);
+      final release = '${device['release'] ?? ''}';
+      controlOn = _device && await HelpDevice.controlEnabled();
+      _about = <String, Object?>{
+        'id': 'android',
+        'name': release.isEmpty ? 'Android' : 'Android $release',
+        'version': release,
+        'host': _deviceName,
+        'encoder': 'MediaCodec',
+        'chat': true,
+        'limits': <String>[if (!controlOn) 'control', 'files', 'clipboard'],
+      };
+      final identity = await _bridge.newIdentity();
+      final enrolled = await _call('POST', '/enroll', <String, Object?>{
+        'token': _token,
+        'fingerprint': identity.fingerprint,
+        'name': _deviceName,
+        'about': _about,
+      });
+      _deviceId = (enrolled['device'] as num?)?.toInt();
+      _secret = enrolled['secret'] as String?;
+      inviter = enrolled['owner'] as String? ?? inviter;
+      if (_deviceId == null || _secret == null) throw HelpException(tr.serverAnswered(200));
+      _events = _bridge.start(identity.text, jsonEncode(_about)).listen(_event);
+      if (_device) HelpDevice.onCaptureStopped(() => unawaited(end()));
+      _set(HelpStage.waiting);
+      unawaited(_keepConnected());
+    } on HelpException catch (e) {
+      error = e.message;
+    } on Exception catch (e) {
+      error = '$e';
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  static String _title(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+  /// The server's connection, kept up until the session ends: a dropped
+  /// network reconnects (1 s, doubling to a minute); the server refusing it
+  /// (the helper ended the session, or it ran out) ends it here.
+  Future<void> _keepConnected() async {
+    var wait = const Duration(seconds: 1);
+    while (!_over) {
+      final ws = server!.replaceFirst(RegExp('^http'), 'ws');
+      try {
+        final socket = await _connect(Uri.parse('$ws/api/agent'), <String, String>{
+          'Authorization': 'Bearer $_deviceId.$_secret',
+        });
+        socket.pingInterval = const Duration(seconds: 30);
+        _socket = socket;
+        wait = const Duration(seconds: 1);
+        socket.add(jsonEncode(<String, Object?>{
+          'type': 'hello',
+          'about': _about,
+          'agent': <String, Object?>{'version': 'app', 'runs_as': 'help'},
+          'machine': <String, Object?>{},
+        }));
+        if (watcher != null) _status(watcher);
+        await for (final data in socket) {
+          if (data is String) await _message(data);
+        }
+      } on WebSocketException catch (e) {
+        // Refused at the door: the session is over (401), or the computer
+        // was removed (410).
+        final code = e.httpStatusCode;
+        if (code == 401 || code == 410) {
+          await end(byHelper: true);
+          return;
+        }
+      } on Exception {
+        // The network: tried again below.
+      }
+      _socket = null;
+      if (_over) return;
+      await Future<void>.delayed(wait);
+      wait = wait * 2 > const Duration(minutes: 1) ? const Duration(minutes: 1) : wait * 2;
+    }
+  }
+
+  Future<void> _message(String data) async {
+    final Object? m;
+    try {
+      m = jsonDecode(data);
+    } on FormatException {
+      return;
+    }
+    if (m is! Map || m['type'] != 'connect') return;
+    final id = m['id'];
+    try {
+      final answer = await _bridge.open(
+        offer: m['offer'] as String? ?? '',
+        by: m['by'] as String? ?? tr.getHelpSomeone,
+        // A help session always asks first, whatever the server says.
+        ask: true,
+        rights: (m['rights'] as num?)?.toInt() ?? 7,
+        relay: m['relay'] as String?,
+        token: m['token'] as String?,
+        stun: <String>[for (final s in (m['stun'] as List?) ?? const <Object?>[]) if (s is String) s],
+        server: server!,
+      );
+      _socket?.add(jsonEncode(<String, Object?>{'type': 'answer', 'id': id, 'sdp': answer}));
+    } on Object catch (e) {
+      _socket?.add(jsonEncode(<String, Object?>{'type': 'refused', 'id': id, 'error': '$e'}));
+    }
+  }
+
+  void _status(String? viewer) {
+    _socket?.add(jsonEncode(<String, Object?>{'type': 'status', 'viewer': viewer}));
+  }
+
+  Future<void> _event(rust.HelpEvent e) async {
+    switch (e) {
+      case rust.HelpEvent_Asking(:final by, :final code):
+        _asks++;
+        asking = (by: by, code: code);
+        viewOnly = false;
+        _set(HelpStage.asking);
+      case rust.HelpEvent_Watching(:final by):
+        watcher = by;
+        _status(by);
+        if (by != null) {
+          _shareGrace?.cancel();
+          _shareGrace = null;
+          // Let back in after a dropped connection (not asked): the screen
+          // shared again (still shared, within a moment).
+          if (_device) {
+            final shared = await HelpDevice.startCapture(
+              title: tr.getHelpSharingTitle(by),
+              text: tr.getHelpSharingBody,
+              stop: tr.getHelpStop,
+            );
+            if (!shared) return end();
+          }
+          // Gone again while Android asked.
+          if (_over || watcher != by) return;
+          _set(HelpStage.watching);
+        } else {
+          // Nobody watching, or the one asking gone: the question too.
+          _asks++;
+          asking = null;
+          if (_device) _keepSharingAMoment();
+          if (!_over) _set(HelpStage.waiting);
+        }
+      case rust.HelpEvent_Chat(:final from, :final text):
+        chat.add(HelpChatLine(mine: false, from: from, text: text));
+        notifyListeners();
+      default:
+        if (canControl && _device) await HelpDevice.gesture(gesture(e));
+    }
+  }
+
+  /// One of the helper's gestures as the device's channel takes it.
+  @visibleForTesting
+  static Map<String, Object?> gesture(rust.HelpEvent e) => switch (e) {
+    rust.HelpEvent_Tap(:final x, :final y) => <String, Object?>{'kind': 'tap', 'x': x, 'y': y},
+    rust.HelpEvent_LongPress(:final x, :final y, :final ms) => <String, Object?>{'kind': 'longPress', 'x': x, 'y': y, 'ms': ms},
+    rust.HelpEvent_Swipe(:final xs, :final ys, :final ms) => <String, Object?>{
+      'kind': 'swipe',
+      'xs': xs.toList(),
+      'ys': ys.toList(),
+      'ms': ms,
+    },
+    rust.HelpEvent_Scroll(:final x, :final y, :final dx, :final dy) => <String, Object?>{
+      'kind': 'scroll',
+      'x': x,
+      'y': y,
+      'dx': dx,
+      'dy': dy,
+    },
+    rust.HelpEvent_Text(:final text) => <String, Object?>{'kind': 'text', 'text': text},
+    rust.HelpEvent_Key(:final key) => <String, Object?>{'kind': 'key', 'key': key},
+    _ => const <String, Object?>{},
+  };
+
+  /// The person's answer to [asking]: the screen shared first (Android's
+  /// own prompt), then the helper let in to watch, or to watch and control.
+  /// [code]: the ask answered, as shown; nothing if it's no longer the one
+  /// asking.
+  Future<void> answer({required bool allow, bool viewOnly = false, String? code}) async {
+    final ask = asking;
+    if (ask == null || (code != null && ask.code != code)) return;
+    asking = null;
+    final asks = _asks;
+    if (!allow) {
+      _bridge.answer('no');
+      _set(HelpStage.waiting);
+      return;
+    }
+    if (_device) {
+      _shareGrace?.cancel();
+      _shareGrace = null;
+      final shared = await HelpDevice.startCapture(
+        title: tr.getHelpSharingTitle(ask.by),
+        text: tr.getHelpSharingBody,
+        stop: tr.getHelpStop,
+      );
+      // They gave up while Android asked: nobody to share with.
+      if (_over || asks != _asks) {
+        if (shared && watcher == null) _keepSharingAMoment();
+        return;
+      }
+      if (!shared) {
+        _bridge.answer('no');
+        _set(HelpStage.waiting);
+        return;
+      }
+    }
+    this.viewOnly = viewOnly;
+    _bridge.answer(viewOnly ? 'view' : 'yes');
+    notifyListeners();
+  }
+
+  /// Sharing stopped unless the helper's back within a moment.
+  void _keepSharingAMoment() {
+    _shareGrace?.cancel();
+    _shareGrace = Timer(_shareKept, () {
+      _shareGrace = null;
+      if (watcher == null && !_over) unawaited(HelpDevice.stopCapture());
+    });
+  }
+
+  /// Control checked again (back from Settings): the helper told.
+  Future<void> refreshControl() async {
+    if (!_device || _over || _stage == HelpStage.start || _stage == HelpStage.ready) {
+      if (_device) controlOn = await HelpDevice.controlEnabled();
+      notifyListeners();
+      return;
+    }
+    final on = await HelpDevice.controlEnabled();
+    if (on == controlOn) return;
+    controlOn = on;
+    final limits = <String>[if (!on) 'control', 'files', 'clipboard'];
+    _about = <String, Object?>{..._about, 'limits': limits};
+    _bridge.setAbout(jsonEncode(_about));
+    notifyListeners();
+  }
+
+  void say(String text) {
+    final t = text.trim();
+    if (t.isEmpty || watcher == null) return;
+    _bridge.chat(_deviceName, t);
+    chat.add(HelpChatLine(mine: true, from: _deviceName, text: t));
+    notifyListeners();
+  }
+
+  /// Ends the session: the helper is told, the screen stops being shared.
+  /// [byHelper]: they ended it (or it ran out), not the person here.
+  Future<void> end({bool byHelper = false}) async {
+    if (_over) return;
+    _over = true;
+    endedByHelper = byHelper;
+    asking = null;
+    watcher = null;
+    _shareGrace?.cancel();
+    _shareGrace = null;
+    // Only a session that started has a Rust side to stop.
+    if (_events != null) _bridge.stop();
+    await _events?.cancel();
+    _events = null;
+    await _socket?.close();
+    _socket = null;
+    if (_device) {
+      HelpDevice.onCaptureStopped(null);
+      await HelpDevice.stopCapture();
+    }
+    _set(HelpStage.ended);
+  }
+
+  /// Whether the helper ended it ([end]).
+  bool endedByHelper = false;
+
+  @override
+  void dispose() {
+    unawaited(end());
+    _client.close();
+    super.dispose();
+  }
+}
+
+class HelpException implements Exception {
+  const HelpException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}

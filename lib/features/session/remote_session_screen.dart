@@ -328,6 +328,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// pictures, the least delay, and the virtual display as the primary
   /// display while it's shown. Remembered per computer.
   bool _agentGameMode = false;
+
+  /// What the agent's device is ("android" for a phone being helped: its
+  /// Back, Home and Recent Apps offered).
+  String? _agentOsId;
+
+  /// Allowed only to watch there (About.limits has "control"), as the
+  /// browser viewer reads it: view only, with no way to take control.
+  bool _controlLimited = false;
+
+  bool get _isPhone => _agentOsId == 'android';
   bool _gameMode = false;
 
   void _setGameMode(bool on, {bool quiet = false}) {
@@ -1860,6 +1870,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         :final virtualDisplay,
         :final chat,
         :final gameMode,
+        :final limits,
       ):
         final shown = desktop == null
             ? null
@@ -1876,7 +1887,22 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _agentVirtualDisplay = virtualDisplay;
           _agentChat = chat;
           _agentGameMode = gameMode;
+          _agentOsId = osId;
         });
+        // Only to watch there: view only, saying so; allowed again (control
+        // turned on at a phone being helped), control is back.
+        final limited = limits.contains('control');
+        if (limited != _controlLimited) {
+          _controlLimited = limited;
+          if (limited) {
+            if (!_viewOnly) _setViewOnly(true);
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text(context.l10n.sessionControlLimited)));
+          } else if (_viewOnly) {
+            _setViewOnly(false);
+          }
+        }
         if (widget.startInFiles &&
             files &&
             !_startedInFiles &&
@@ -3133,6 +3159,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       case _SessionAction.sound:
         setState(() => _soundChoice = !_soundOn);
         _applySound();
+      case _SessionAction.phoneBack:
+        _phoneButton('back');
+      case _SessionAction.phoneHome:
+        _phoneButton('home');
+      case _SessionAction.phoneRecents:
+        _phoneButton('recents');
       case _SessionAction.ctrlAltDel:
         _sendChord(const <RemoteKey>[
           RemoteKey.control,
@@ -3980,7 +4012,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           )
         : null;
     // Always in sight while only watching, and one tap from control.
-    final viewOnlyBtn = _viewOnly
+    final viewOnlyBtn = _viewOnly && !_controlLimited
         ? IconButton(
             tooltip: l.sessionViewOnlyBadge,
             isSelected: true,
@@ -4136,7 +4168,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   microphoneTooltip(l, muted: _micMuted, open: _micOpen),
                 ),
             ],
+          // A phone's own buttons, being helped (on the bar where there's
+          // room).
+          if (narrow && _isPhone && !_viewOnly)
+            <PopupMenuEntry<_SessionAction>>[
+              item(_SessionAction.phoneBack, PsIcons.arrowLeft, l.sessionPhoneBack),
+              item(_SessionAction.phoneHome, PsIcons.houseSimple, l.sessionPhoneHome),
+              item(_SessionAction.phoneRecents, PsIcons.cardsThree, l.sessionPhoneRecents),
+            ],
           <PopupMenuEntry<_SessionAction>>[
+            if (!_controlLimited)
             item(
               _SessionAction.viewOnly,
               _viewOnly ? PsIcons.handGrabbing : PsIcons.eyeglasses,
@@ -4150,11 +4191,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               ),
             // Keys that would go nowhere while only watching.
             if (!_viewOnly) ...<PopupMenuEntry<_SessionAction>>[
-              item(
-                _SessionAction.ctrlAltDel,
-                PsIcons.control,
-                l.sessionCtrlAltDel,
-              ),
+              // Nothing to a phone.
+              if (!_isPhone)
+                item(
+                  _SessionAction.ctrlAltDel,
+                  PsIcons.control,
+                  l.sessionCtrlAltDel,
+                ),
               item(
                 _SessionAction.typeClipboard,
                 PsIcons.clipboardText,
@@ -4275,9 +4318,19 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (narrow) return <Widget>[?qualityBtn, ?contextual, keysBtn, more];
     // One order across the app, the viewer and the web console: status, then
     // the view (Monitors first), then input, then Chat, then More.
+    // A phone's buttons on the bar too, where there's room: helping on a
+    // phone, they're how one gets around.
+    final phone = _isPhone && !_viewOnly
+        ? <Widget>[
+            IconButton(tooltip: l.sessionPhoneBack, icon: const Icon(PsIcons.arrowLeft), onPressed: () => _phoneButton('back')),
+            IconButton(tooltip: l.sessionPhoneHome, icon: const Icon(PsIcons.houseSimple), onPressed: () => _phoneButton('home')),
+            IconButton(tooltip: l.sessionPhoneRecents, icon: const Icon(PsIcons.cardsThree), onPressed: () => _phoneButton('recents')),
+          ]
+        : const <Widget>[];
     return <Widget>[
       ?qualityBtn,
       ?monitorsBtn,
+      ...phone,
       ?viewOnlyBtn,
       fitBtn,
       if (!_isTouchPlatform) const FullScreenButton(),
@@ -4294,6 +4347,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       ?micBtn,
       more,
     ];
+  }
+
+  /// A phone's own button (Back, Home, Recent Apps), for one being helped.
+  void _phoneButton(String button) {
+    final id = _textureId;
+    if (id == null || _viewOnly) return;
+    try {
+      agent.agentNav(textureId: id, button: button);
+    } catch (_) {
+      // The session's over.
+    }
   }
 
   /// Chat: shown, or out of the way when it's beside the picture.
@@ -5008,6 +5072,9 @@ enum _SessionAction {
   microphone,
   pictureInPicture,
   viewOnly,
+  phoneBack,
+  phoneHome,
+  phoneRecents,
   captureMouse,
   gameMode,
   sound,

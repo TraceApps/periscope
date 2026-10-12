@@ -382,6 +382,10 @@ sealed class BridgeEvent with _$BridgeEvent {
 
     /// Game Mode there.
     required bool gameMode,
+
+    /// What this viewer may not do there ("control": only watch), as
+    /// the browser viewer reads it.
+    required List<String> limits,
   }) = BridgeEvent_AgentAbout;
 }
 

@@ -1,6 +1,11 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
+import 'dart:async';
+
+import '../core/platform/help_device.dart';
+import '../features/help/get_help_screen.dart';
+
 import '../core/theme/tokens.dart';
 import '../core/widgets/adaptive.dart';
 import '../core/widgets/settings_widgets.dart';
@@ -86,6 +91,19 @@ class YouScreen extends StatelessWidget {
               children: <Widget>[
                 for (final (label, icon, go) in admin)
                   SettingsLink(icon: icon, title: label, onTap: go),
+              ],
+            ),
+          // This phone shared with someone helping (the other side of
+          // Help Someone): only Android shares its screen this way.
+          if (HelpDevice.supported)
+            SettingsGroup(
+              children: <Widget>[
+                SettingsLink(
+                  icon: PsIcons.headset,
+                  title: l.helpGetHelpTitle,
+                  subtitle: l.getHelpEntryBody,
+                  onTap: () => unawaited(showGetHelp(context)),
+                ),
               ],
             ),
           if (signedIn) serverSignOutGroup(context, server!),

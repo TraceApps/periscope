@@ -1,0 +1,1043 @@
+//! A phone or tablet being helped (Get Help): the agent's end of a
+//! connection, without the agent. It answers the helper's offer, asks the
+//! person here before letting them in, sends the screen as the device's own
+//! encoder makes it, and turns the helper's mouse and keys into what a
+//! touch screen understands ([Gesture]), for the device to carry out.
+//!
+//! Everything a computer's agent does on the wire, the same way, so the
+//! browser viewer and the app connect to it as to any computer: `h` for
+//! being let in, `M`, `s`, `i`, `q`, `C`, chat. What it doesn't do (sound,
+//! files, the clipboard, a second monitor) it leaves out, and says so in
+//! its About.
+//!
+//! No platform code here: the device hands [Host] encoded H.264 frames
+//! ([Host::frame]) and carries out its [HostEvent]s, so it runs (and is
+//! tested) anywhere.
+
+use std::collections::{HashSet, VecDeque};
+use std::net::SocketAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result};
+use str0m::IceConnectionState;
+use str0m::change::SdpOffer;
+use str0m::channel::ChannelId;
+use str0m::format::Codec;
+use str0m::media::{MediaKind, MediaTime, Mid};
+use str0m::{Event, Input};
+
+use crate::identity::{self, Identity};
+use crate::peer::{Bell, Peer};
+use crate::wire::{self, About, ChatMessage, Hello, InputEvent, MonitorRect, Nav, Quality};
+
+/// What the helper may do: the agent's rights (joining.rs).
+pub mod rights {
+    pub const CONTROL: u8 = 1;
+}
+
+/// A helper's offer, as the server passes it on (its `connect` message).
+pub struct Request {
+    pub offer: String,
+    /// Who's connecting: their name and their device.
+    pub by: String,
+    /// Asked here before they're let in (always, for help).
+    pub ask: bool,
+    pub rights: u8,
+    /// The server's relay and this connection's token there.
+    pub relay: Option<(SocketAddr, String)>,
+    /// The relay over a WebSocket, for a network that lets no UDP out.
+    pub tunnel: Option<String>,
+    /// Public address services, for a connection straight across the
+    /// internet.
+    pub stun: Vec<String>,
+}
+
+/// A touch, a swipe or a key, for the device to carry out. Places are
+/// fractions (0..1) of the screen as it's sent.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Gesture {
+    Tap { x: f64, y: f64 },
+    /// A press held, as for a menu (a right click too).
+    LongPress { x: f64, y: f64, ms: u32 },
+    /// A finger drawn along [points] over [ms].
+    Swipe { points: Vec<(f64, f64)>, ms: u32 },
+    /// Wheel notches at a place: down and right positive, as a wheel
+    /// turns (the content moves up when it's turned down).
+    Scroll { x: f64, y: f64, dx: i32, dy: i32 },
+    /// Typed into whatever has the focus.
+    Text(String),
+    Key(Key),
+}
+
+/// The keys a phone has, or that typing needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Key {
+    Backspace,
+    Enter,
+    Back,
+    Home,
+    Recents,
+    Notifications,
+}
+
+/// What the device shows or does, from the session.
+#[derive(Debug, Clone, PartialEq)]
+pub enum HostEvent {
+    /// Someone asks to see the screen: ask the person here ([Host::answer]),
+    /// showing [code], which the helper sees too.
+    Asking { by: String, code: String },
+    /// Who's watching now (the server is told, for In Use), or nobody;
+    /// nobody also withdraws an [HostEvent::Asking] (they gave up, or
+    /// another device came instead).
+    Watching(Option<String>),
+    Gesture(Gesture),
+    Chat { from: String, text: String },
+}
+
+/// The person here's answer to [HostEvent::Asking].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Allow {
+    Yes,
+    /// Let in to see, never to touch.
+    ViewOnly,
+    No,
+}
+
+/// An encoded picture: H.264 in Annex B, a keyframe with its SPS and PPS
+/// before it.
+pub struct Frame {
+    pub data: Vec<u8>,
+    pub key: bool,
+    pub width: u32,
+    pub height: u32,
+}
+
+enum Command {
+    Arrival(Box<Arrival>),
+    Frame(Frame),
+    Answer(Allow),
+    Chat { from: String, text: String },
+    About(About),
+    Stop,
+}
+
+struct Arrival {
+    peer: Peer,
+    fingerprint: String,
+    by: String,
+    ask: bool,
+    rights: u8,
+    session: String,
+}
+
+/// A viewer let in lately, who's let straight back in after a dropped
+/// connection (as the agent's joining.rs).
+const BACK_WITHIN: Duration = Duration::from_secs(120);
+/// How long someone may wait to be let in.
+const JOINING_WITHIN: Duration = Duration::from_secs(180);
+/// A viewer heard nothing from this long is gone (as the agent's).
+const SILENT: Duration = Duration::from_secs(30);
+/// How often the viewer hears how the connection is doing; the app takes
+/// 3.5 s without as a lost connection.
+const QUALITY_EVERY: Duration = Duration::from_secs(2);
+/// Keyframes asked of the device at most this often.
+const KEYFRAME_EVERY: Duration = Duration::from_millis(500);
+
+/// A Get Help session's connections. Dropped, everything stops.
+pub struct Host {
+    commands: mpsc::Sender<Command>,
+    events: Mutex<mpsc::Receiver<HostEvent>>,
+    bell: Arc<Bell>,
+    keyframe: Arc<AtomicBool>,
+    identity: Identity,
+    ip: String,
+    thread: Mutex<Option<JoinHandle<()>>>,
+}
+
+impl Host {
+    /// Ready for a helper, known by [identity] (the one it enrolled with),
+    /// telling them [about] this device, reached at [ip] on its network.
+    pub fn start(identity: Identity, about: About, ip: String) -> Self {
+        let (commands, rx) = mpsc::channel();
+        let (events_tx, events) = mpsc::channel();
+        let bell = Arc::new(Bell::new());
+        let keyframe = Arc::new(AtomicBool::new(false));
+        let own = identity.fingerprint();
+        let (loop_bell, loop_keyframe) = (bell.clone(), keyframe.clone());
+        let thread = std::thread::Builder::new()
+            .name("periscope-help".into())
+            .spawn(move || Session::new(rx, events_tx, loop_bell, loop_keyframe, about, own).run())
+            .expect("a thread");
+        Self { commands, events: Mutex::new(events), bell, keyframe, identity, ip, thread: Mutex::new(Some(thread)) }
+    }
+
+    /// Answers a helper's offer (the server's `connect`): the answer to send
+    /// back. The connection then forms on its own.
+    pub fn open(&self, request: Request) -> Result<String> {
+        let fingerprint = identity::sdp_fingerprint(&request.offer).context("the offer doesn't name one certificate")?;
+        let offer = SdpOffer::from_sdp_string(&request.offer).context("not an SDP offer")?;
+        // Known by the certificate the encryption holds it to, never only by
+        // what its offer's text seems to say.
+        if identity::offer_held_to(&offer).as_deref() != Some(fingerprint.as_str()) {
+            anyhow::bail!("the offer names one certificate and connects with another");
+        }
+        let mut peer = Peer::reporting(&self.ip, Some(&self.identity), Some(Duration::from_millis(250)))?;
+        if let Some((addr, token)) = &request.relay {
+            peer.relay_through(*addr, token)?;
+            if let Some(url) = request.tunnel.clone()
+                && let Err(e) = peer.tunnel_to_relay(url)
+            {
+                tracing::info!("help: relay over a WebSocket not started: {e:#}");
+            }
+        }
+        if !request.stun.is_empty() {
+            peer.learn_public_address(&request.stun);
+        }
+        let answer = peer.rtc.sdp_api().accept_offer(offer)?.to_sdp_string();
+        let session = identity::session_of(&request.offer, &answer);
+        self.commands
+            .send(Command::Arrival(Box::new(Arrival {
+                peer,
+                fingerprint,
+                by: request.by,
+                ask: request.ask,
+                rights: request.rights,
+                session,
+            })))
+            .context("the help session has ended")?;
+        self.bell.ring();
+        Ok(answer)
+    }
+
+    /// A picture from the device's encoder.
+    pub fn frame(&self, frame: Frame) {
+        if self.commands.send(Command::Frame(frame)).is_ok() {
+            self.bell.ring();
+        }
+    }
+
+    /// Whether the encoder should make its next frame a keyframe (asked
+    /// once: taken).
+    pub fn take_keyframe_wish(&self) -> bool {
+        self.keyframe.swap(false, Ordering::AcqRel)
+    }
+
+    pub fn answer(&self, allow: Allow) {
+        self.send(Command::Answer(allow));
+    }
+
+    /// A chat message from the person here.
+    pub fn chat(&self, from: String, text: String) {
+        self.send(Command::Chat { from, text });
+    }
+
+    /// What the helper is told of this device, changed (control turned on
+    /// or off): told again.
+    pub fn set_about(&self, about: About) {
+        self.send(Command::About(about));
+    }
+
+    /// The next thing to show or do, waiting up to [wait].
+    pub fn next_event(&self, wait: Duration) -> Option<HostEvent> {
+        self.events.lock().unwrap().recv_timeout(wait).ok()
+    }
+
+    pub fn stop(&self) {
+        self.send(Command::Stop);
+        if let Some(t) = self.thread.lock().unwrap().take() {
+            let _ = t.join();
+        }
+    }
+
+    fn send(&self, c: Command) {
+        if self.commands.send(c).is_ok() {
+            self.bell.ring();
+        }
+    }
+}
+
+impl Drop for Host {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stage {
+    /// Connected, its input channel not open yet.
+    Joining,
+    /// The person here is being asked.
+    Asking,
+    In,
+}
+
+struct Viewer {
+    peer: Peer,
+    fingerprint: String,
+    by: String,
+    ask: bool,
+    rights: u8,
+    session: String,
+    since: Instant,
+    stage: Stage,
+    mid: Option<Mid>,
+    channel: Option<ChannelId>,
+    connected: bool,
+    /// Told it's watching, with the monitors and About.
+    introduced: bool,
+    told_size: Option<(u32, u32)>,
+    sent_size: Option<(u32, u32)>,
+    other_format: bool,
+    /// Waiting for a keyframe before anything else is sent it.
+    needs_key: bool,
+    quality_at: Instant,
+    window: (Instant, u32, u64),
+    rtt: Option<u32>,
+    loss: u32,
+    touches: Touches,
+    chats: HashSet<String>,
+}
+
+struct Session {
+    commands: mpsc::Receiver<Command>,
+    events: mpsc::Sender<HostEvent>,
+    bell: Arc<Bell>,
+    keyframe: Arc<AtomicBool>,
+    keyframe_at: Option<Instant>,
+    about: About,
+    own: String,
+    viewer: Option<Viewer>,
+    /// Let in lately: (fingerprint, by, rights, when).
+    lately: VecDeque<(String, String, u8, Instant)>,
+    start: Instant,
+    stopping: bool,
+}
+
+impl Session {
+    fn new(
+        commands: mpsc::Receiver<Command>,
+        events: mpsc::Sender<HostEvent>,
+        bell: Arc<Bell>,
+        keyframe: Arc<AtomicBool>,
+        about: About,
+        own: String,
+    ) -> Self {
+        Self {
+            commands,
+            events,
+            bell,
+            keyframe,
+            keyframe_at: None,
+            about,
+            own,
+            viewer: None,
+            lately: VecDeque::new(),
+            start: Instant::now(),
+            stopping: false,
+        }
+    }
+
+    fn run(mut self) {
+        while !self.stopping {
+            if self.viewer.is_some() {
+                self.step();
+                while let Ok(c) = self.commands.try_recv() {
+                    self.command(c);
+                }
+            } else {
+                self.bell.set(None);
+                match self.commands.recv_timeout(Duration::from_millis(500)) {
+                    Ok(c) => self.command(c),
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+            }
+        }
+        if let Some(mut v) = self.viewer.take() {
+            send(&mut v, &wire::ended_message("ended"));
+            let _ = v.peer.run_until(Instant::now() + Duration::from_millis(50));
+        }
+    }
+
+    fn emit(&self, e: HostEvent) {
+        let _ = self.events.send(e);
+    }
+
+    fn wish_keyframe(&mut self) {
+        let now = Instant::now();
+        if self.keyframe_at.is_none_or(|at| now.duration_since(at) >= KEYFRAME_EVERY) {
+            self.keyframe_at = Some(now);
+            self.keyframe.store(true, Ordering::Release);
+        }
+    }
+
+    fn command(&mut self, c: Command) {
+        match c {
+            Command::Arrival(a) => self.arrive(*a),
+            Command::Frame(f) => self.frame(f),
+            Command::Answer(allow) => self.answered(allow),
+            Command::Chat { from, text } => {
+                if let Some(v) = self.viewer.as_mut().filter(|v| v.stage == Stage::In) {
+                    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+                    let id = format!("h{at:x}{}", v.chats.len());
+                    send(v, &wire::chat_message(&ChatMessage { id, from, text, at }));
+                }
+            }
+            Command::About(about) => {
+                self.about = about;
+                if let Some(v) = self.viewer.as_mut().filter(|v| v.introduced) {
+                    let line = wire::about_message(&about_for(&self.about, v.rights));
+                    send(v, &line);
+                }
+            }
+            Command::Stop => self.stopping = true,
+        }
+    }
+
+    fn arrive(&mut self, mut a: Arrival) {
+        // One helper at a time: a new device replaces the one watching.
+        if let Some(mut old) = self.viewer.take() {
+            send(&mut old, &wire::ended_message("replaced"));
+            let _ = old.peer.run_until(Instant::now() + Duration::from_millis(50));
+            if matches!(old.stage, Stage::In | Stage::Asking) {
+                self.emit(HostEvent::Watching(None));
+            }
+        }
+        match a.peer.waker() {
+            Ok(w) => self.bell.set(Some(w)),
+            Err(e) => tracing::warn!("help: no waker: {e:#}"),
+        }
+        let now = Instant::now();
+        self.viewer = Some(Viewer {
+            peer: a.peer,
+            fingerprint: a.fingerprint,
+            by: a.by,
+            ask: a.ask,
+            rights: a.rights,
+            session: a.session,
+            since: now,
+            stage: Stage::Joining,
+            mid: None,
+            channel: None,
+            connected: false,
+            introduced: false,
+            told_size: None,
+            sent_size: None,
+            other_format: false,
+            needs_key: true,
+            quality_at: now,
+            window: (now, 0, 0),
+            rtt: None,
+            loss: 0,
+            touches: Touches::default(),
+            chats: HashSet::new(),
+        });
+    }
+
+    fn answered(&mut self, allow: Allow) {
+        let Some(v) = self.viewer.as_mut().filter(|v| v.stage == Stage::Asking) else { return };
+        match allow {
+            Allow::No => {
+                send(v, &wire::hello_message(&Hello::Denied));
+                let _ = v.peer.run_until(Instant::now() + Duration::from_millis(200));
+                self.viewer = None;
+            }
+            Allow::Yes | Allow::ViewOnly => {
+                if allow == Allow::ViewOnly {
+                    v.rights = 0;
+                }
+                self.let_in();
+            }
+        }
+    }
+
+    fn let_in(&mut self) {
+        let Some(v) = self.viewer.as_mut() else { return };
+        v.stage = Stage::In;
+        send(v, &wire::hello_message(&Hello::Ok));
+        let entry = (v.fingerprint.clone(), v.by.clone(), v.rights, Instant::now());
+        self.lately.retain(|(f, ..)| *f != entry.0);
+        self.lately.push_back(entry);
+        self.introduce();
+    }
+
+    /// Told it's in: the monitor, this device, no pointer of its own. Once
+    /// the media and the channel are both there.
+    fn introduce(&mut self) {
+        let Some(v) = self.viewer.as_mut() else { return };
+        if v.introduced || v.stage != Stage::In || v.channel.is_none() || !v.connected {
+            return;
+        }
+        v.introduced = true;
+        if let Some((w, h)) = v.sent_size.or(v.told_size) {
+            send(v, &wire::monitors_message(&[MonitorRect { x: 0, y: 0, width: w, height: h }]));
+        }
+        let about = wire::about_message(&about_for(&self.about, v.rights));
+        send(v, &about);
+        send_binary(v, &wire::cursor_message(None));
+        v.needs_key = true;
+        let by = v.by.clone();
+        self.emit(HostEvent::Watching(Some(by)));
+        self.wish_keyframe();
+    }
+
+    fn frame(&mut self, f: Frame) {
+        let Some(v) = self.viewer.as_mut() else { return };
+        if v.stage != Stage::In || !v.connected {
+            return;
+        }
+        let Some(mid) = v.mid else { return };
+        if v.needs_key && !f.key {
+            self.wish_keyframe();
+            return;
+        }
+        let Some(v) = self.viewer.as_mut() else { return };
+        v.needs_key = false;
+        // The size before the first frame of each: the viewer is told the
+        // real size (decoders round it up), and the monitor with it.
+        if v.told_size != Some((f.width, f.height)) {
+            send(v, &wire::screen_size(f.width, f.height));
+            send(v, &wire::monitors_message(&[MonitorRect { x: 0, y: 0, width: f.width, height: f.height }]));
+            v.told_size = Some((f.width, f.height));
+        }
+        let size = (f.width, f.height);
+        if v.sent_size.is_some_and(|was| was != size) {
+            v.other_format = !v.other_format;
+        }
+        v.sent_size = Some(size);
+        let Some(writer) = v.peer.rtc.writer(mid) else { return };
+        // H.264 as offered, in packets of any size (mode 1); with two such
+        // formats, each new size (a turn of the phone) on the other, so the
+        // browser decodes it fresh (as the agent does).
+        let mut formats: Vec<_> = writer
+            .payload_params()
+            .filter(|p| p.spec().codec == Codec::H264 && p.spec().format.packetization_mode != Some(0))
+            .map(|p| (p.spec().format.profile_level_id.map(|id| id >> 16), p.pt()))
+            .collect();
+        formats.sort_by_key(|(profile, _)| std::cmp::Reverse(*profile));
+        let Some(&(_, pt)) = formats.get(usize::from(v.other_format)).or(formats.first()) else {
+            tracing::warn!("help: the viewer offered no H.264");
+            return;
+        };
+        let now = Instant::now();
+        let rtp = now.duration_since(self.start).as_micros() as u64 * 9 / 100;
+        let bytes = f.data.len() as u64;
+        if let Err(e) = writer.write(pt, now, MediaTime::from_90khz(rtp), f.data) {
+            tracing::debug!("help: send failed: {e}");
+        }
+        v.window.1 += 1;
+        v.window.2 += bytes;
+        let _ = v.peer.rtc.handle_input(Input::Timeout(Instant::now()));
+    }
+
+    fn step(&mut self) {
+        let (events, gone) = {
+            let Some(v) = self.viewer.as_mut() else { return };
+            let deadline = Instant::now() + Duration::from_millis(20);
+            let events = match v.peer.step(deadline) {
+                Ok(e) => e,
+                Err(e) => {
+                    tracing::info!("help: connection failed: {e:#}");
+                    return self.drop_viewer();
+                }
+            };
+            let now = Instant::now();
+            let gone = (v.connected && v.peer.silent_for() > SILENT)
+                || (v.stage != Stage::In && now.duration_since(v.since) > JOINING_WITHIN);
+            (events, gone)
+        };
+        if gone {
+            return self.drop_viewer();
+        }
+        let mut leaving = false;
+        for e in events {
+            let Some(v) = self.viewer.as_mut() else { return };
+            match e {
+                Event::MediaAdded(m) if m.kind == MediaKind::Video => v.mid = Some(m.mid),
+                Event::Connected => v.connected = true,
+                Event::KeyframeRequest(_) => {
+                    if v.stage == Stage::In {
+                        self.keyframe_owed();
+                    }
+                }
+                Event::MediaEgressStats(s) if Some(s.mid) == v.mid => {
+                    v.rtt = s.rtt.map(|d| d.as_millis() as u32);
+                    v.loss = (s.loss.unwrap_or(0.0) * 1000.0) as u32;
+                }
+                Event::ChannelOpen(_, label) if label == "files" || label == "moves" => {}
+                Event::ChannelOpen(id, _) => self.channel_open(id),
+                Event::ChannelData(d) if !d.binary => {
+                    if let Ok(text) = std::str::from_utf8(&d.data) {
+                        leaving |= self.lines(text);
+                    }
+                }
+                Event::IceConnectionStateChange(IceConnectionState::Disconnected) => leaving = true,
+                Event::ChannelClose(id) if Some(id) == v.channel => leaving = true,
+                _ => {}
+            }
+        }
+        if leaving || self.viewer.is_none() {
+            return self.drop_viewer();
+        }
+        self.introduce();
+        self.tick(Instant::now());
+    }
+
+    fn keyframe_owed(&mut self) {
+        if let Some(v) = self.viewer.as_mut() {
+            v.needs_key = false;
+        }
+        self.wish_keyframe();
+    }
+
+    fn channel_open(&mut self, id: ChannelId) {
+        let Some(v) = self.viewer.as_mut() else { return };
+        v.channel = Some(id);
+        if v.stage != Stage::Joining {
+            return;
+        }
+        // Let in lately, as the same device and by the same person: straight
+        // back in after a dropped connection, as they were.
+        let now = Instant::now();
+        self.lately.retain(|(.., at)| now.duration_since(*at) < BACK_WITHIN);
+        if let Some(&(_, _, rights, _)) = self.lately.iter().find(|(f, by, ..)| *f == v.fingerprint && *by == v.by) {
+            v.rights = v.rights.min(rights);
+            return self.let_in();
+        }
+        if v.ask {
+            v.stage = Stage::Asking;
+            send(v, &wire::hello_message(&Hello::Wait));
+            let code = identity::pairing_code(&self.own, &v.fingerprint, &v.session);
+            let by = v.by.clone();
+            self.emit(HostEvent::Asking { by, code });
+        } else {
+            self.let_in();
+        }
+    }
+
+    /// The viewer's lines. Whether it's leaving on purpose.
+    fn lines(&mut self, text: &str) -> bool {
+        let Some(v) = self.viewer.as_mut() else { return false };
+        let mut gestures = Vec::new();
+        let mut chats = Vec::new();
+        let mut leaving = false;
+        let now = Instant::now();
+        for ev in text.lines().filter_map(wire::parse) {
+            match ev {
+                InputEvent::Leaving => leaving = true,
+                InputEvent::Chat { id, text } if v.stage == Stage::In => {
+                    send(v, &wire::chat_ack(&id));
+                    if v.chats.insert(id) {
+                        chats.push(text);
+                    }
+                }
+                ev if v.stage == Stage::In && v.rights & rights::CONTROL != 0 => v.touches.input(&ev, now, &mut gestures),
+                _ => {}
+            }
+        }
+        v.touches.flush_text(&mut gestures);
+        let from = v.by.clone();
+        for g in gestures {
+            self.emit(HostEvent::Gesture(g));
+        }
+        for text in chats {
+            self.emit(HostEvent::Chat { from: from.clone(), text });
+        }
+        leaving
+    }
+
+    /// Each turn: wheel notches gathered into one scroll, and how the
+    /// connection is doing.
+    fn tick(&mut self, now: Instant) {
+        let Some(v) = self.viewer.as_mut() else { return };
+        let mut gestures = Vec::new();
+        v.touches.flush_wheel(now, &mut gestures);
+        if v.stage == Stage::In && v.introduced && now.duration_since(v.quality_at) >= QUALITY_EVERY {
+            v.quality_at = now;
+            let (since, frames, bytes) = v.window;
+            let secs = now.duration_since(since).as_secs_f64().max(0.001);
+            v.window = (now, 0, 0);
+            let fps = (f64::from(frames) / secs).round() as u32;
+            let kbps = (bytes as f64 * 8.0 / secs / 1000.0).round() as u32;
+            let level = if v.loss > 50 {
+                "poor"
+            } else if v.loss > 10 || v.rtt.is_some_and(|r| r > 150) {
+                "fair"
+            } else {
+                "good"
+            };
+            let q = Quality {
+                level: level.to_owned(),
+                rtt: v.rtt,
+                loss: v.loss,
+                kbps,
+                full_kbps: kbps,
+                fps,
+                full_fps: fps,
+                side: None,
+                path: v.peer.path().to_owned(),
+            };
+            send(v, &wire::quality_message(&q));
+        }
+        for g in gestures {
+            self.emit(HostEvent::Gesture(g));
+        }
+    }
+
+    fn drop_viewer(&mut self) {
+        if let Some(v) = self.viewer.take()
+            && matches!(v.stage, Stage::In | Stage::Asking)
+        {
+            self.emit(HostEvent::Watching(None));
+        }
+        self.bell.set(None);
+    }
+}
+
+/// [about] as this viewer may use it: control left out of what a
+/// view-only helper is told it can do.
+fn about_for(about: &About, rights: u8) -> About {
+    let mut a = about.clone();
+    if rights & rights::CONTROL == 0 && !a.limits.iter().any(|l| l == "control") {
+        a.limits.push("control".to_owned());
+    }
+    a
+}
+
+fn send(v: &mut Viewer, line: &str) -> bool {
+    let Some(id) = v.channel else { return false };
+    let Some(mut ch) = v.peer.rtc.channel(id) else { return false };
+    let ok = ch.write(false, line.as_bytes()).unwrap_or(false);
+    let _ = v.peer.rtc.handle_input(Input::Timeout(Instant::now()));
+    ok
+}
+
+fn send_binary(v: &mut Viewer, data: &[u8]) -> bool {
+    let Some(id) = v.channel else { return false };
+    let Some(mut ch) = v.peer.rtc.channel(id) else { return false };
+    let ok = ch.write(true, data).unwrap_or(false);
+    let _ = v.peer.rtc.handle_input(Input::Timeout(Instant::now()));
+    ok
+}
+
+// ---- The helper's mouse and keys, as touches ----
+
+/// A press that moved less than this (a fraction of the screen) is a tap.
+const TAP_TRAVEL: f64 = 0.015;
+/// Held this long without moving, a press is a long press.
+const LONG_PRESS: Duration = Duration::from_millis(500);
+/// Wheel notches gathered for this long before they're one scroll.
+const WHEEL_GATHER: Duration = Duration::from_millis(90);
+/// The most points a swipe is drawn through.
+const SWIPE_POINTS: usize = 24;
+
+const BTN_LEFT: i32 = 0x110;
+const BTN_RIGHT: i32 = 0x111;
+const BTN_SIDE: i32 = 0x113;
+
+/// The helper's pointer and keys, turned into [Gesture]s: a press, its moves
+/// and its release become one tap, long press or swipe, as a finger would
+/// make them; the wheel a scroll; keys and typed letters text.
+#[derive(Default)]
+pub struct Touches {
+    x: f64,
+    y: f64,
+    stroke: Option<(Instant, Vec<(f64, f64)>)>,
+    wheel: (i32, i32),
+    wheel_at: Option<Instant>,
+    shift: bool,
+    ctrl: bool,
+    alt: bool,
+    text: String,
+}
+
+impl Touches {
+    pub fn input(&mut self, ev: &InputEvent, now: Instant, out: &mut Vec<Gesture>) {
+        match *ev {
+            InputEvent::Move { x, y } => {
+                self.x = x;
+                self.y = y;
+                if let Some((_, points)) = self.stroke.as_mut() {
+                    let last = *points.last().unwrap_or(&(x, y));
+                    if (last.0 - x).abs() + (last.1 - y).abs() > 0.002 {
+                        points.push((x, y));
+                    }
+                }
+            }
+            InputEvent::Button { code: BTN_LEFT, down: true } => {
+                self.flush_text(out);
+                self.stroke = Some((now, vec![(self.x, self.y)]));
+            }
+            InputEvent::Button { code: BTN_LEFT, down: false } => {
+                if let Some((at, mut points)) = self.stroke.take() {
+                    let held = now.duration_since(at);
+                    let start = points[0];
+                    if points.last() != Some(&(self.x, self.y)) {
+                        points.push((self.x, self.y));
+                    }
+                    let travel = points.iter().map(|p| (p.0 - start.0).hypot(p.1 - start.1)).fold(0.0, f64::max);
+                    out.push(if travel < TAP_TRAVEL {
+                        if held >= LONG_PRESS {
+                            Gesture::LongPress { x: start.0, y: start.1, ms: ms(held, 500, 4000) }
+                        } else {
+                            Gesture::Tap { x: start.0, y: start.1 }
+                        }
+                    } else {
+                        Gesture::Swipe { points: thin(points), ms: ms(held, 60, 4000) }
+                    });
+                }
+            }
+            // A right click: what a long press opens on a touch screen.
+            InputEvent::Button { code: BTN_RIGHT, down: true } => {
+                self.flush_text(out);
+                out.push(Gesture::LongPress { x: self.x, y: self.y, ms: 700 });
+            }
+            // A mouse's back button: the phone's Back.
+            InputEvent::Button { code: BTN_SIDE, down: true } => out.push(Gesture::Key(Key::Back)),
+            InputEvent::Wheel { dx, dy } => {
+                self.wheel.0 += dx;
+                self.wheel.1 += dy;
+                self.wheel_at.get_or_insert(now);
+            }
+            InputEvent::Nav(nav) => {
+                self.flush_text(out);
+                out.push(Gesture::Key(match nav {
+                    Nav::Back => Key::Back,
+                    Nav::Home => Key::Home,
+                    Nav::Recents => Key::Recents,
+                    Nav::Notifications => Key::Notifications,
+                }));
+            }
+            InputEvent::Keysym { sym, down: true } => self.keysym(sym, out),
+            InputEvent::Key { code, down } => self.key(code, down, out),
+            _ => {}
+        }
+    }
+
+    /// Letters typed since the last call, as one piece of text.
+    pub fn flush_text(&mut self, out: &mut Vec<Gesture>) {
+        if !self.text.is_empty() {
+            out.push(Gesture::Text(std::mem::take(&mut self.text)));
+        }
+    }
+
+    /// Wheel notches gathered long enough, as one scroll.
+    pub fn flush_wheel(&mut self, now: Instant, out: &mut Vec<Gesture>) {
+        if self.wheel_at.is_some_and(|at| now.duration_since(at) >= WHEEL_GATHER) {
+            self.wheel_at = None;
+            let (dx, dy) = std::mem::take(&mut self.wheel);
+            if dx != 0 || dy != 0 {
+                out.push(Gesture::Scroll { x: self.x, y: self.y, dx, dy });
+            }
+        }
+    }
+
+    fn special(&mut self, key: Key, out: &mut Vec<Gesture>) {
+        self.flush_text(out);
+        out.push(Gesture::Key(key));
+    }
+
+    /// A typed character (the soft keyboard's, Type Clipboard Text's).
+    fn keysym(&mut self, sym: i32, out: &mut Vec<Gesture>) {
+        match sym {
+            0xff08 => self.special(Key::Backspace, out),
+            0xff0d | 0xff8d => self.special(Key::Enter, out),
+            0xff1b => self.special(Key::Back, out),
+            0xff09 => self.text.push('\t'),
+            0x20..=0x7e | 0xa0..=0xff => self.text.push(char::from(sym as u8)),
+            s if s >= 0x0100_0000 => {
+                if let Some(c) = char::from_u32((s - 0x0100_0000) as u32) {
+                    self.text.push(c);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A key of a keyboard (the browser's, the app's key row): a US layout,
+    /// as the agent's keys are; Escape is Back, the Windows key Home.
+    fn key(&mut self, code: i32, down: bool, out: &mut Vec<Gesture>) {
+        match code {
+            42 | 54 => return self.shift = down,
+            29 | 97 => return self.ctrl = down,
+            56 | 100 => return self.alt = down,
+            _ => {}
+        }
+        if !down || self.ctrl || self.alt {
+            return;
+        }
+        match code {
+            1 | 158 => self.special(Key::Back, out),
+            14 => self.special(Key::Backspace, out),
+            28 | 96 => self.special(Key::Enter, out),
+            125 | 126 | 172 => self.special(Key::Home, out),
+            15 => self.text.push('\t'),
+            _ => {
+                if let Some(c) = us_char(code, self.shift) {
+                    self.text.push(c);
+                }
+            }
+        }
+    }
+}
+
+fn ms(d: Duration, least: u32, most: u32) -> u32 {
+    u32::try_from(d.as_millis()).unwrap_or(most).clamp(least, most)
+}
+
+/// At most [SWIPE_POINTS], evenly through, the first and the last kept.
+fn thin(points: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
+    if points.len() <= SWIPE_POINTS {
+        return points;
+    }
+    let last = points.len() - 1;
+    (0..SWIPE_POINTS).map(|i| points[i * last / (SWIPE_POINTS - 1)]).collect()
+}
+
+/// The character an evdev key types on a US keyboard.
+fn us_char(code: i32, shift: bool) -> Option<char> {
+    const ROWS: &[(i32, &str, &str)] = &[
+        (2, "1234567890-=", "!@#$%^&*()_+"),
+        (16, "qwertyuiop[]", "QWERTYUIOP{}"),
+        (30, "asdfghjkl;'`", "ASDFGHJKL:\"~"),
+        (43, "\\zxcvbnm,./", "|ZXCVBNM<>?"),
+    ];
+    if code == 57 {
+        return Some(' ');
+    }
+    for &(first, plain, shifted) in ROWS {
+        let i = usize::try_from(code - first).ok()?;
+        let row = if shift { shifted } else { plain };
+        if code >= first && i < row.chars().count() {
+            return row.chars().nth(i);
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn feed(t: &mut Touches, lines: &[&str], start: Instant, every_ms: u64) -> Vec<Gesture> {
+        let mut out = Vec::new();
+        for (i, l) in lines.iter().enumerate() {
+            let ev = wire::parse(l).expect(l);
+            t.input(&ev, start + Duration::from_millis(every_ms * i as u64), &mut out);
+        }
+        t.flush_text(&mut out);
+        out
+    }
+
+    #[test]
+    fn a_click_is_a_tap_where_it_was_pressed() {
+        let mut t = Touches::default();
+        let out = feed(&mut t, &["m 0.25 0.5", "b 0 1", "b 0 0"], Instant::now(), 30);
+        assert_eq!(out, vec![Gesture::Tap { x: 0.25, y: 0.5 }]);
+    }
+
+    #[test]
+    fn a_press_held_still_is_a_long_press() {
+        let mut t = Touches::default();
+        let start = Instant::now();
+        let mut out = Vec::new();
+        for (l, at) in [("m 0.4 0.4", 0), ("b 0 1", 0), ("b 0 0", 900)] {
+            t.input(&wire::parse(l).unwrap(), start + Duration::from_millis(at), &mut out);
+        }
+        assert_eq!(out, vec![Gesture::LongPress { x: 0.4, y: 0.4, ms: 900 }]);
+    }
+
+    #[test]
+    fn a_drag_is_a_swipe_through_its_points() {
+        let mut t = Touches::default();
+        let out = feed(&mut t, &["m 0.5 0.8", "b 0 1", "m 0.5 0.6", "m 0.5 0.4", "b 0 0"], Instant::now(), 50);
+        match &out[..] {
+            [Gesture::Swipe { points, ms }] => {
+                assert_eq!(points.first(), Some(&(0.5, 0.8)));
+                assert_eq!(points.last(), Some(&(0.5, 0.4)));
+                assert!(*ms >= 60);
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_long_drag_is_thinned_to_a_few_points() {
+        let mut t = Touches::default();
+        let mut lines = vec!["m 0 0".to_owned(), "b 0 1".to_owned()];
+        lines.extend((1..200).map(|i| format!("m {} 0.5", f64::from(i) / 200.0)));
+        lines.push("b 0 0".to_owned());
+        let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let out = feed(&mut t, &refs, Instant::now(), 5);
+        let Gesture::Swipe { points, .. } = &out[0] else { panic!("{out:?}") };
+        assert_eq!(points.len(), SWIPE_POINTS);
+        assert_eq!(points[0], (0.0, 0.0));
+    }
+
+    #[test]
+    fn right_click_is_a_long_press_and_the_back_button_is_back() {
+        let mut t = Touches::default();
+        let out = feed(&mut t, &["m 0.1 0.2", "b 2 1", "b 2 0", "b 3 1", "b 3 0"], Instant::now(), 10);
+        assert_eq!(out, vec![Gesture::LongPress { x: 0.1, y: 0.2, ms: 700 }, Gesture::Key(Key::Back)]);
+    }
+
+    #[test]
+    fn wheel_notches_gather_into_one_scroll() {
+        let mut t = Touches::default();
+        let start = Instant::now();
+        let mut out = Vec::new();
+        for l in ["m 0.5 0.5", "w 0 1", "w 0 1", "w 0 1"] {
+            t.input(&wire::parse(l).unwrap(), start, &mut out);
+        }
+        t.flush_wheel(start + Duration::from_millis(10), &mut out);
+        assert!(out.is_empty(), "too soon");
+        t.flush_wheel(start + WHEEL_GATHER, &mut out);
+        assert_eq!(out, vec![Gesture::Scroll { x: 0.5, y: 0.5, dx: 0, dy: 3 }]);
+    }
+
+    #[test]
+    fn typed_letters_become_one_text_with_backspace_and_enter_apart() {
+        let mut t = Touches::default();
+        // The soft keyboard's "Hi", a backspace, "!", Enter.
+        let out = feed(&mut t, &["y 72 1", "y 72 0", "y 105 1", "y 65288 1", "y 33 1", "y 65293 1"], Instant::now(), 10);
+        assert_eq!(
+            out,
+            vec![Gesture::Text("Hi".into()), Gesture::Key(Key::Backspace), Gesture::Text("!".into()), Gesture::Key(Key::Enter)]
+        );
+    }
+
+    #[test]
+    fn keyboard_keys_type_with_shift_and_escape_is_back() {
+        let mut t = Touches::default();
+        // Shift+H, i, Escape, the Windows key.
+        let out = feed(
+            &mut t,
+            &["k ShiftLeft 1", "k KeyH 1", "k KeyH 0", "k ShiftLeft 0", "k KeyI 1", "k Escape 1", "k MetaLeft 1"],
+            Instant::now(),
+            10,
+        );
+        assert_eq!(out, vec![Gesture::Text("Hi".into()), Gesture::Key(Key::Back), Gesture::Key(Key::Home)]);
+    }
+
+    #[test]
+    fn a_phones_buttons_come_as_keys() {
+        let mut t = Touches::default();
+        let out = feed(&mut t, &["n back", "n home", "n recents", "n notifications"], Instant::now(), 10);
+        assert_eq!(
+            out,
+            vec![Gesture::Key(Key::Back), Gesture::Key(Key::Home), Gesture::Key(Key::Recents), Gesture::Key(Key::Notifications)]
+        );
+        assert_eq!(wire::nav_message(Nav::Recents), "n recents");
+        assert_eq!(wire::parse("n sideways"), None);
+    }
+
+    #[test]
+    fn a_view_only_helper_is_told_it_cant_control() {
+        let about = About { id: Some("android".into()), ..About::default() };
+        assert_eq!(about_for(&about, 0).limits, vec!["control".to_owned()]);
+        assert!(about_for(&about, rights::CONTROL).limits.is_empty());
+    }
+}

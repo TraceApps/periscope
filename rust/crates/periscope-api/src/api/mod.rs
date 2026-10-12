@@ -1,5 +1,6 @@
 pub mod agent;
 pub mod diagnostics;
+pub mod help;
 #[cfg(not(target_os = "android"))]
 mod gamepads;
 pub mod init;

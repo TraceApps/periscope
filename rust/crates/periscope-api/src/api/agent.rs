@@ -164,6 +164,14 @@ pub fn agent_move_by(texture_id: i64, dx: f64, dy: f64) -> Result<(), String> {
     control(texture_id, Control::MoveBy(dx.clamp(-10_000.0, 10_000.0) as f32, dy.clamp(-10_000.0, 10_000.0) as f32))
 }
 
+/// A phone or tablet's own button, for one being helped: "back", "home",
+/// "recents" or "notifications".
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_nav(texture_id: i64, button: String) -> Result<(), String> {
+    let Some(nav) = periscope_stream::wire::Nav::from_word(&button) else { return Ok(()) };
+    control(texture_id, Control::Nav(nav))
+}
+
 /// Asks the agent for a virtual display the size of this screen, [width] x
 /// [height] of its pixels at [scale] (its device pixel ratio), shown alone;
 /// a [width] of 0 is done with it.
@@ -433,6 +441,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             virtual_display: a.virtual_display,
             chat: a.chat,
             game_mode: a.game_mode,
+            limits: a.limits,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },

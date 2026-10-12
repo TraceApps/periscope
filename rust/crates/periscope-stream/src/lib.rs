@@ -24,6 +24,7 @@ mod audio {
     }
 }
 pub mod files;
+pub mod host;
 pub mod identity;
 mod pacing;
 pub mod pairing;
@@ -132,6 +133,9 @@ pub enum Control {
     /// The mouse moved this far while captured, as the mouse reported it:
     /// the pointer moves by it, as a real mouse's does, for games.
     MoveBy(f32, f32),
+    /// A phone or tablet's own button (Back, Home, Recents), for one being
+    /// helped (wire::InputEvent::Nav).
+    Nav(wire::Nav),
     /// A game controller's whole state (see wire::InputEvent::Gamepad), for
     /// the computer to play as a controller plugged into it.
     Gamepad { pad: u8, buttons: u32, sticks: [i16; 4], triggers: [u8; 2] },
@@ -1073,6 +1077,7 @@ fn session(
                 // business.
                 Control::MoveBy(..) if paused => continue,
                 Control::MoveBy(dx, dy) => format!("d {dx:.1} {dy:.1}"),
+                Control::Nav(nav) => wire::nav_message(nav),
                 // Kept while paused, and sent on coming back.
                 Control::Gamepad { pad, buttons, sticks, triggers } => {
                     let say = format!(

@@ -1678,6 +1678,30 @@ abstract class AppLocalizations {
   /// **'Send Ctrl+Alt+Del'**
   String get sessionCtrlAltDel;
 
+  /// No description provided for @sessionPhoneBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get sessionPhoneBack;
+
+  /// No description provided for @sessionPhoneHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get sessionPhoneHome;
+
+  /// No description provided for @sessionPhoneRecents.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent Apps'**
+  String get sessionPhoneRecents;
+
+  /// No description provided for @sessionControlLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'You can look at this computer, not control it.'**
+  String get sessionControlLimited;
+
   /// No description provided for @sessionTypeClipboard.
   ///
   /// In en, this message translates to:
@@ -16302,14 +16326,260 @@ abstract class AppLocalizations {
   /// No description provided for @helpLinuxOnly.
   ///
   /// In en, this message translates to:
-  /// **'Periscope\'s help works on Linux for now; Windows and macOS are on the way. Open this link on the Linux computer you need help with.'**
+  /// **'Periscope\'s help works on Linux and Android phones for now; Windows and macOS are on the way. Open this link on the Linux computer or Android phone you need help with.'**
   String get helpLinuxOnly;
+
+  /// No description provided for @helpPhoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{inviter} can see this phone, and tap and type for you if you let them, once you allow it. It ends when you tap Stop.'**
+  String helpPhoneBody(String inviter);
+
+  /// No description provided for @helpPhoneStepApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Install the Periscope app on this phone, if it isn\'t there yet.'**
+  String get helpPhoneStepApp;
+
+  /// No description provided for @helpPhoneGetApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Periscope'**
+  String get helpPhoneGetApp;
+
+  /// No description provided for @helpPhoneStepOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this link in Periscope, then tap Start.'**
+  String get helpPhoneStepOpen;
+
+  /// No description provided for @helpPhoneOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Periscope'**
+  String get helpPhoneOpen;
+
+  /// No description provided for @helpPhoneStepAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'When Periscope asks whether to let {inviter} in, choose Allow, then let Android share your screen.'**
+  String helpPhoneStepAllow(String inviter);
+
+  /// No description provided for @helpPhoneStepStop.
+  ///
+  /// In en, this message translates to:
+  /// **'When you\'re done, tap Stop. {inviter} can\'t connect again after that.'**
+  String helpPhoneStepStop(String inviter);
 
   /// No description provided for @helpWorksOnceHour.
   ///
   /// In en, this message translates to:
   /// **'This link works once, within the hour.'**
   String get helpWorksOnceHour;
+
+  /// No description provided for @getHelpEntryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Let someone you trust see this phone and help.'**
+  String get getHelpEntryBody;
+
+  /// No description provided for @getHelpIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone helping you can see your screen and, if you let them, tap and type for you. Type the code they read out and their server\'s address.'**
+  String get getHelpIntro;
+
+  /// No description provided for @getHelpServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Their Server'**
+  String get getHelpServer;
+
+  /// No description provided for @getHelpServerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'remote.example.com'**
+  String get getHelpServerHint;
+
+  /// No description provided for @getHelpCodeShort.
+  ///
+  /// In en, this message translates to:
+  /// **'The code is nine digits.'**
+  String get getHelpCodeShort;
+
+  /// No description provided for @getHelpNoServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the server address your helper gave you.'**
+  String get getHelpNoServer;
+
+  /// No description provided for @getHelpBadLink.
+  ///
+  /// In en, this message translates to:
+  /// **'That isn\'t a Get Help link.'**
+  String get getHelpBadLink;
+
+  /// No description provided for @getHelpUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach {server}. Check the address and your connection.'**
+  String getHelpUnreachable(String server);
+
+  /// No description provided for @getHelpSomeone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your helper'**
+  String get getHelpSomeone;
+
+  /// No description provided for @getHelpReadyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'When you start, {inviter} can ask to see your screen. You\'re asked first, and you can stop at any time.'**
+  String getHelpReadyBody(String inviter);
+
+  /// No description provided for @getHelpControlTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Let Them Tap and Type'**
+  String get getHelpControlTitle;
+
+  /// No description provided for @getHelpControlOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On. They can tap, swipe and type for you while they watch.'**
+  String get getHelpControlOn;
+
+  /// No description provided for @getHelpControlOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. They can only watch. To let them control this phone, turn on Periscope Get Help in Accessibility settings.'**
+  String get getHelpControlOff;
+
+  /// No description provided for @getHelpControlOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Accessibility Settings'**
+  String get getHelpControlOpen;
+
+  /// No description provided for @getHelpControlRestricted.
+  ///
+  /// In en, this message translates to:
+  /// **'If Android says the setting is restricted, open Periscope in Settings > Apps, tap the menu, and choose Allow restricted settings first.'**
+  String get getHelpControlRestricted;
+
+  /// No description provided for @getHelpStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get getHelpStart;
+
+  /// No description provided for @getHelpWaitingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {inviter}'**
+  String getHelpWaitingTitle(String inviter);
+
+  /// No description provided for @getHelpWaitingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Periscope open. You\'re asked before they see anything.'**
+  String get getHelpWaitingBody;
+
+  /// No description provided for @getHelpAskTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow {by} to See Your Screen?'**
+  String getHelpAskTitle(String by);
+
+  /// No description provided for @getHelpAskBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Only if you expect them. They see this code too:'**
+  String get getHelpAskBody;
+
+  /// No description provided for @getHelpAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get getHelpAllow;
+
+  /// No description provided for @getHelpDeny.
+  ///
+  /// In en, this message translates to:
+  /// **'Deny'**
+  String get getHelpDeny;
+
+  /// No description provided for @getHelpWatchingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{by} Is Watching'**
+  String getHelpWatchingTitle(String by);
+
+  /// No description provided for @getHelpWatchingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your screen is being shared.'**
+  String get getHelpWatchingBody;
+
+  /// No description provided for @getHelpWatchingControl.
+  ///
+  /// In en, this message translates to:
+  /// **'They can tap and type.'**
+  String get getHelpWatchingControl;
+
+  /// No description provided for @getHelpWatchingViewOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'They can only watch.'**
+  String get getHelpWatchingViewOnly;
+
+  /// No description provided for @getHelpSharingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing your screen with {by}'**
+  String getHelpSharingTitle(String by);
+
+  /// No description provided for @getHelpSharingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope Get Help. Tap Stop to end it.'**
+  String get getHelpSharingBody;
+
+  /// No description provided for @getHelpStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get getHelpStop;
+
+  /// No description provided for @getHelpStopSharing.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop Sharing'**
+  String get getHelpStopSharing;
+
+  /// No description provided for @getHelpEndedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The Help Session Is Over'**
+  String get getHelpEndedTitle;
+
+  /// No description provided for @getHelpEndedHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'{inviter} ended it. Nothing is shared any more.'**
+  String getHelpEndedHelper(String inviter);
+
+  /// No description provided for @getHelpEndedHere.
+  ///
+  /// In en, this message translates to:
+  /// **'You ended it. Nothing is shared any more.'**
+  String get getHelpEndedHere;
+
+  /// No description provided for @getHelpNoChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages with your helper show here.'**
+  String get getHelpNoChat;
 
   /// No description provided for @activityOnlyPerson.
   ///

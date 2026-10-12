@@ -1,0 +1,187 @@
+//! Get Help: this device seen, and where allowed controlled, by someone
+//! helping (periscope_stream::host). The app enrolls with the help link and
+//! keeps the server's WebSocket; this answers the helper's offers, sends the
+//! screen the device's encoder hands over (android.rs, from Kotlin), and
+//! passes what to ask, show and do back to the app as [HelpEvent]s.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use periscope_stream::host::{self, Allow, Gesture, Host, HostEvent, Key, Request};
+use periscope_stream::identity::Identity;
+use periscope_stream::wire::About;
+
+use crate::frb_generated::StreamSink;
+
+/// The session, while there is one: the encoder's frames find it here.
+static HOST: Mutex<Option<Arc<Host>>> = Mutex::new(None);
+
+pub(crate) fn current() -> Option<Arc<Host>> {
+    HOST.lock().unwrap().clone()
+}
+
+/// A new certificate for a help session: kept by the app for the session
+/// only, its fingerprint enrolled with the server, which the helper's app
+/// checks the device answering by.
+pub struct HelpIdentity {
+    pub text: String,
+    pub fingerprint: String,
+}
+
+pub fn help_new_identity() -> anyhow::Result<HelpIdentity> {
+    let id = Identity::generate()?;
+    Ok(HelpIdentity { text: id.to_text(), fingerprint: id.fingerprint() })
+}
+
+/// What the app shows, asks or carries out. Places are fractions (0..1) of
+/// the screen as it's sent.
+pub enum HelpEvent {
+    /// Someone asks to see the screen: answer with [help_answer], showing
+    /// [code], which they see too.
+    Asking { by: String, code: String },
+    /// Who's watching now, or nobody: the server is told (In Use).
+    Watching { by: Option<String> },
+    Tap { x: f64, y: f64 },
+    LongPress { x: f64, y: f64, ms: u32 },
+    Swipe { xs: Vec<f64>, ys: Vec<f64>, ms: u32 },
+    /// Wheel notches: down and right positive.
+    Scroll { x: f64, y: f64, dx: i32, dy: i32 },
+    Text { text: String },
+    /// "backspace", "enter", "back", "home", "recents", "notifications".
+    Key { key: String },
+    Chat { from: String, text: String },
+}
+
+/// Starts the session's connections, known by [identity] (from
+/// [help_new_identity]), telling helpers [about_json] (a wire::About).
+/// What happens comes out on [sink] until [help_stop].
+pub fn help_start(identity: String, about_json: String, sink: StreamSink<HelpEvent>) -> anyhow::Result<()> {
+    let identity = Identity::from_text(&identity).ok_or_else(|| anyhow::anyhow!("not a help identity"))?;
+    let about: About = serde_json::from_str(&about_json)?;
+    help_stop();
+    let host = Arc::new(Host::start(identity, about, lan_ip()));
+    *HOST.lock().unwrap() = Some(host.clone());
+    std::thread::Builder::new().name("periscope-help-events".into()).spawn(move || {
+        // Until the session is stopped (another holds it no longer).
+        while Arc::strong_count(&host) > 1 {
+            if let Some(e) = host.next_event(Duration::from_millis(200))
+                && sink.add(event(e)).is_err()
+            {
+                break;
+            }
+        }
+    })?;
+    Ok(())
+}
+
+/// Answers a helper's offer (the server's `connect` message): the answer
+/// to send back. [server] is the server's address, for its relay over a
+/// WebSocket.
+#[allow(clippy::too_many_arguments)]
+pub fn help_open(
+    offer: String,
+    by: String,
+    ask: bool,
+    rights: u8,
+    relay: Option<String>,
+    token: Option<String>,
+    stun: Vec<String>,
+    server: String,
+) -> anyhow::Result<String> {
+    let host = current().ok_or_else(|| anyhow::anyhow!("no help session"))?;
+    let relay = relay.and_then(|r| r.parse().ok()).zip(token);
+    host.open(Request {
+        offer,
+        by,
+        ask,
+        rights: rights & 7,
+        tunnel: relay.as_ref().and_then(|_| periscope_stream::tunnel::url_for(&server)),
+        relay,
+        stun,
+    })
+}
+
+/// The person here's answer: "yes", "view" (see only) or "no".
+#[flutter_rust_bridge::frb(sync)]
+pub fn help_answer(answer: String) {
+    if let Some(h) = current() {
+        h.answer(match answer.as_str() {
+            "yes" => Allow::Yes,
+            "view" => Allow::ViewOnly,
+            _ => Allow::No,
+        });
+    }
+}
+
+/// A chat message from the person here.
+#[flutter_rust_bridge::frb(sync)]
+pub fn help_chat(from: String, text: String) {
+    if let Some(h) = current() {
+        h.chat(from, text);
+    }
+}
+
+/// What helpers are told of this device, changed (control turned on or
+/// off).
+#[flutter_rust_bridge::frb(sync)]
+pub fn help_set_about(about_json: String) {
+    if let (Some(h), Ok(about)) = (current(), serde_json::from_str::<About>(&about_json)) {
+        h.set_about(about);
+    }
+}
+
+/// Ends the session: the helper is told, everything stops.
+#[flutter_rust_bridge::frb(sync)]
+pub fn help_stop() {
+    let host = HOST.lock().unwrap().take();
+    if let Some(h) = host {
+        h.stop();
+    }
+}
+
+/// Whether control is in what helpers may do ([host::rights]).
+#[flutter_rust_bridge::frb(sync)]
+pub fn help_control_right() -> u8 {
+    host::rights::CONTROL
+}
+
+fn event(e: HostEvent) -> HelpEvent {
+    match e {
+        HostEvent::Asking { by, code } => HelpEvent::Asking { by, code },
+        HostEvent::Watching(by) => HelpEvent::Watching { by },
+        HostEvent::Chat { from, text } => HelpEvent::Chat { from, text },
+        HostEvent::Gesture(g) => match g {
+            Gesture::Tap { x, y } => HelpEvent::Tap { x, y },
+            Gesture::LongPress { x, y, ms } => HelpEvent::LongPress { x, y, ms },
+            Gesture::Swipe { points, ms } => HelpEvent::Swipe {
+                xs: points.iter().map(|p| p.0).collect(),
+                ys: points.iter().map(|p| p.1).collect(),
+                ms,
+            },
+            Gesture::Scroll { x, y, dx, dy } => HelpEvent::Scroll { x, y, dx, dy },
+            Gesture::Text(text) => HelpEvent::Text { text },
+            Gesture::Key(k) => HelpEvent::Key {
+                key: match k {
+                    Key::Backspace => "backspace",
+                    Key::Enter => "enter",
+                    Key::Back => "back",
+                    Key::Home => "home",
+                    Key::Recents => "recents",
+                    Key::Notifications => "notifications",
+                }
+                .to_owned(),
+            },
+        },
+    }
+}
+
+/// This device's address on its network, as others would reach it.
+fn lan_ip() -> String {
+    std::net::UdpSocket::bind("0.0.0.0:0")
+        .and_then(|s| {
+            // No packet is sent: connecting a UDP socket only picks the route.
+            s.connect("10.255.255.255:9")?;
+            s.local_addr()
+        })
+        .map_or_else(|_| "0.0.0.0".to_owned(), |a| a.ip().to_string())
+}

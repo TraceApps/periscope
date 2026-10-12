@@ -187,6 +187,7 @@ the agent and server are newer, working daily, and changing fast.
 | Adding computers: install links, deploy keys for many, shared computers | Working |
 | Pushed agent updates (Deploy, Update All) | Working |
 | Help Someone: a one-off link, nothing left installed | Working |
+| Get Help on an Android phone: its screen shared, taps and typing through Accessibility | New; not yet tried on a real phone |
 | Activity log | Working |
 | Browser viewer: touch, keyboard, monitors, files, clipboard, sound | Working |
 | Game controllers as virtual Xbox controllers (browser, Android, Linux and Windows app) | Working |

@@ -1,5 +1,8 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
 
+import '../../core/platform/help_device.dart';
+import '../help/get_help_screen.dart';
+
 import '../files/downloads.dart';
 import 'remote_access_settings.dart';
 
@@ -477,6 +480,8 @@ List<_Entry> _searchIndex(
       l.diagnosticsTitle,
     ),
     _Entry(_Section.about, l.settingsEngine, null, l.diagnosticsTitle),
+    if (HelpDevice.supported)
+      _Entry(_Section.about, l.helpGetHelpTitle, l.getHelpEntryBody),
     _Entry(_Section.about, l.settingsSupport, l.settingsSupportSubtitle),
     _Entry(_Section.about, l.settingsLicenses),
   ];
@@ -1530,6 +1535,14 @@ class _SectionBody extends StatelessWidget {
               ),
             ),
           ),
+          // This phone shared with someone helping (Android only).
+          if (HelpDevice.supported)
+            SettingsLink(
+              icon: PsIcons.headset,
+              title: context.l10n.helpGetHelpTitle,
+              subtitle: context.l10n.getHelpEntryBody,
+              onTap: () => unawaited(showGetHelp(context)),
+            ),
           SettingsLink(
             icon: PsIcons.handHeart,
             title: context.l10n.settingsSupport,

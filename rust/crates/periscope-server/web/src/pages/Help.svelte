@@ -10,6 +10,7 @@
   import Icon from '../lib/Icon.svelte';
   import Logo from '../lib/Logo.svelte';
   import { server } from '../lib/server.svelte.js';
+  import { REPO } from '../lib/support.js';
 
   let { token: given } = $props();
   let token = $state(given);
@@ -51,6 +52,10 @@
   const command = $derived(`curl -fsSL ${location.origin}/help/${token}/run.sh | sh`);
   const ua = navigator.userAgent;
   const linux = /Linux|X11|CrOS/.test(ua) && !/Android/.test(ua);
+  // An Android phone gets help through the app (Get Help), which this link
+  // opens.
+  const android = /Android/.test(ua);
+  const appLink = $derived(`periscope://help?link=${encodeURIComponent(`${location.origin}/help/${token}`)}`);
 </script>
 
 <main>
@@ -83,9 +88,28 @@
       <p class="muted">{t('helpExpiredBody', { inviter: info.inviter })}</p>
     {:else}
       <h1>{t('helpFromTitle', { inviter: info.inviter })}</h1>
-      <p class="muted">{t('helpFromBody', { inviter: info.inviter })}</p>
+      <p class="muted">{android ? t('helpPhoneBody', { inviter: info.inviter }) : t('helpFromBody', { inviter: info.inviter })}</p>
 
-      {#if linux}
+      {#if android}
+        <div class="step">
+          <span class="n">1</span>
+          <p>{t('helpPhoneStepApp')}</p>
+        </div>
+        <a class="button" href="{REPO}/releases/latest" target="_blank" rel="noopener"><Icon name="download-simple" />{t('helpPhoneGetApp')}</a>
+        <div class="step">
+          <span class="n">2</span>
+          <p>{t('helpPhoneStepOpen')}</p>
+        </div>
+        <a class="button primary" href={appLink}>{t('helpPhoneOpen')}</a>
+        <div class="step">
+          <span class="n">3</span>
+          <p>{t('helpPhoneStepAllow', { inviter: info.inviter })}</p>
+        </div>
+        <div class="step">
+          <span class="n">4</span>
+          <p>{t('helpPhoneStepStop', { inviter: info.inviter })}</p>
+        </div>
+      {:else if linux}
         <div class="step">
           <span class="n">1</span>
           <p>{t('helpStepTerminal')}</p>
@@ -127,6 +151,7 @@
     background: var(--field); color: var(--text); font-family: var(--mono); font-size: clamp(20px, 6vw, 28px); letter-spacing: 3px; text-align: center; }
   .code input:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
   .code .button { height: 56px; }
+  a.button { align-self: flex-start; }
   @media (max-width: 520px) { .card { padding: 22px 18px; } }
   /* A phone: the code on its own line, all nine digits in sight, then Continue. */
   @media (max-width: 480px) { .code { flex-direction: column; } .code input, .code .button { flex: none; width: 100%; } }

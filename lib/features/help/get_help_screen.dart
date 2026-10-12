@@ -1,0 +1,438 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:periscope/core/theme/ps_icons.g.dart';
+
+import '../../app/app_scope.dart';
+import '../../core/platform/help_device.dart';
+import '../../core/theme/theme.dart';
+import '../../core/theme/tokens.dart';
+import '../../core/widgets/periscope_mark.dart';
+import '../../l10n/l10n.dart';
+import 'help_session.dart';
+
+/// Opens Get Help: this phone shared with someone helping. [link]: from a
+/// server's /help page (periscope://help?link=...), straight to who it's from.
+/// Already open, it's the one used: a link it takes if nothing's started
+/// (two sessions at once would stop each other).
+Future<void> showGetHelp(BuildContext context, {String? link}) async {
+  final open = _GetHelpScreenState._open;
+  if (open != null) {
+    if (link != null) open._useLink(link);
+    return;
+  }
+  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GetHelpScreen(link: link)));
+}
+
+/// Get Help, for the person being helped: the code their helper reads out
+/// and the helper's server, then Start; they're asked before the helper
+/// sees anything, and can stop at any time. The other side of Help Someone.
+class GetHelpScreen extends StatefulWidget {
+  const GetHelpScreen({this.link, this.session, super.key});
+
+  final String? link;
+
+  /// For tests: a session with its seams filled in.
+  final HelpSession? session;
+
+  @override
+  State<GetHelpScreen> createState() => _GetHelpScreenState();
+}
+
+class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserver {
+  late final HelpSession _session = widget.session ?? HelpSession();
+  final TextEditingController _server = TextEditingController();
+  final TextEditingController _code = TextEditingController();
+  final TextEditingController _message = TextEditingController();
+
+  /// The ask the dialog shows (its code), while it's up.
+  String? _askShown;
+  BuildContext? _askContext;
+
+  /// The Get Help screen that's open.
+  static _GetHelpScreenState? _open;
+
+  @override
+  void initState() {
+    super.initState();
+    _open = this;
+    WidgetsBinding.instance.addObserver(this);
+    _session.addListener(_changed);
+    if (widget.link case final link?) {
+      unawaited(_session.check(link: link));
+    }
+    unawaited(_session.refreshControl());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The server the app is signed in to, as a start (a helper's usually
+    // another's: typed over).
+    if (_server.text.isEmpty) {
+      final url = context.getInheritedWidgetOfExactType<AppScope>()?.server?.url;
+      if (url != null) _server.text = url.replaceFirst(RegExp(r'^https://'), '');
+    }
+  }
+
+  void _useLink(String link) {
+    if (_session.stage == HelpStage.start || _session.stage == HelpStage.ready) {
+      unawaited(_session.check(link: link));
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_open == this) _open = null;
+    WidgetsBinding.instance.removeObserver(this);
+    _session.removeListener(_changed);
+    if (widget.session == null) _session.dispose();
+    _server.dispose();
+    _code.dispose();
+    _message.dispose();
+    super.dispose();
+  }
+
+  /// Back from Settings: control may have been turned on.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_session.refreshControl());
+  }
+
+  void _changed() {
+    if (!mounted) return;
+    setState(() {});
+    final ask = _session.asking;
+    final shown = _askShown;
+    // The one asking gone, or another asking now: that question's over.
+    if (shown != null && ask?.code != shown) {
+      _askShown = null;
+      final dialog = _askContext;
+      if (dialog != null && dialog.mounted) Navigator.of(dialog).pop();
+      return;
+    }
+    if (_session.stage == HelpStage.asking && ask != null && shown == null) {
+      _askShown = ask.code;
+      unawaited(_ask(ask.by, ask.code));
+    }
+  }
+
+  Future<void> _ask(String by, String code) async {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final choice = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => Builder(
+        builder: (ctx) {
+          _askContext = ctx;
+          return AlertDialog(
+            title: Text(l.getHelpAskTitle(by)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(l.getHelpAskBody),
+                const SizedBox(height: Tk.s3),
+                Semantics(
+                  label: code,
+                  child: Container(
+                    padding: const EdgeInsets.all(Tk.s4),
+                    decoration: BoxDecoration(
+                      color: c.canvas,
+                      borderRadius: BorderRadius.circular(Tk.radius),
+                      border: Border.all(color: c.border),
+                    ),
+                    alignment: Alignment.center,
+                    child: ExcludeSemantics(
+                      child: Text(
+                        code,
+                        style: monoStyle(ctx, size: 30, color: c.accent).copyWith(fontWeight: FontWeight.w700, letterSpacing: 4),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            actions: <Widget>[
+              TextButton(onPressed: () => Navigator.of(ctx).pop('no'), child: Text(l.getHelpDeny)),
+              TextButton(onPressed: () => Navigator.of(ctx).pop('view'), child: Text(l.sessionViewOnly)),
+              FilledButton(onPressed: () => Navigator.of(ctx).pop('yes'), child: Text(l.getHelpAllow)),
+            ],
+          );
+        },
+      ),
+    );
+    _askContext = null;
+    // Closed because the ask went: nothing to answer; then any new one.
+    if (_askShown != code) {
+      if (mounted) _changed();
+      return;
+    }
+    _askShown = null;
+    await _session.answer(allow: choice == 'yes' || choice == 'view', viewOnly: choice == 'view', code: code);
+  }
+
+  bool get _active => switch (_session.stage) {
+    HelpStage.waiting || HelpStage.asking || HelpStage.watching => true,
+    _ => false,
+  };
+
+  Future<void> _leave() async {
+    if (_active) await _session.end();
+    if (mounted) Navigator.of(context).maybePop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return PopScope(
+      canPop: !_active,
+      // While helping, Back (the person's, or the helper's) goes to the app
+      // behind, as it would; it never ends the session (Cancel and Stop
+      // Sharing do).
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && HelpDevice.supported) unawaited(HelpDevice.toBack());
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(l.helpGetHelpTitle)),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: ListView(
+                padding: const EdgeInsets.all(Tk.s4),
+                children: switch (_session.stage) {
+                  HelpStage.start => _start(context),
+                  HelpStage.ready => _ready(context),
+                  HelpStage.waiting || HelpStage.asking => _waiting(context),
+                  HelpStage.watching => _watching(context),
+                  HelpStage.ended => _ended(context),
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _error(BuildContext context) {
+    final e = _session.error;
+    if (e == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: Tk.s3),
+      child: Text(e, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: PsColors.of(context).danger)),
+    );
+  }
+
+  Widget _busyLabel(String label) => _session.busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(label);
+
+  List<Widget> _start(BuildContext context) {
+    final l = context.l10n;
+    final t = Theme.of(context).textTheme;
+    final c = PsColors.of(context);
+    void go() => unawaited(_session.check(address: _server.text, code: _code.text));
+    return <Widget>[
+      Text(l.getHelpIntro, style: t.bodyLarge?.copyWith(color: c.textSecondary)),
+      const SizedBox(height: Tk.s5),
+      TextField(
+        controller: _code,
+        keyboardType: TextInputType.number,
+        autofocus: true,
+        inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9 ]')), LengthLimitingTextInputFormatter(11)],
+        style: monoStyle(context, size: 22).copyWith(letterSpacing: 3),
+        decoration: InputDecoration(labelText: l.helpCodeField, hintText: '000 000 000'),
+        textInputAction: TextInputAction.next,
+      ),
+      const SizedBox(height: Tk.s3),
+      TextField(
+        controller: _server,
+        keyboardType: TextInputType.url,
+        autocorrect: false,
+        decoration: InputDecoration(labelText: l.getHelpServer, hintText: l.getHelpServerHint),
+        onSubmitted: (_) => go(),
+      ),
+      _error(context),
+      const SizedBox(height: Tk.s4),
+      Align(
+        alignment: Alignment.centerRight,
+        child: FilledButton(onPressed: _session.busy ? null : go, child: _busyLabel(l.commonContinue)),
+      ),
+    ];
+  }
+
+  /// Whether the helper may tap and type, with the way to change it.
+  Widget _control(BuildContext context) {
+    final l = context.l10n;
+    final t = Theme.of(context).textTheme;
+    final c = PsColors.of(context);
+    final on = _session.controlOn;
+    return Container(
+      padding: const EdgeInsets.all(Tk.s4),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Tk.radius),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(PsIcons.handTap, color: on ? c.accent : c.textSecondary),
+              const SizedBox(width: Tk.s3),
+              Expanded(child: Text(l.getHelpControlTitle, style: t.titleSmall)),
+            ],
+          ),
+          const SizedBox(height: Tk.s2),
+          Text(on ? l.getHelpControlOn : l.getHelpControlOff, style: t.bodyMedium?.copyWith(color: c.textSecondary)),
+          if (!on && HelpDevice.supported) ...<Widget>[
+            const SizedBox(height: Tk.s3),
+            OutlinedButton.icon(onPressed: () => unawaited(HelpDevice.openControlSettings()), icon: const Icon(PsIcons.gear, size: 18), label: Text(l.getHelpControlOpen)),
+            const SizedBox(height: Tk.s2),
+            Text(l.getHelpControlRestricted, style: t.bodySmall?.copyWith(color: c.textFaint)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _heading(BuildContext context, IconData icon, String title, String body, {bool mark = false}) {
+    final t = Theme.of(context).textTheme;
+    final c = PsColors.of(context);
+    return Column(
+      children: <Widget>[
+        const SizedBox(height: Tk.s4),
+        if (mark)
+          const PeriscopeMark(size: 84, animate: true)
+        else
+          Container(
+            padding: const EdgeInsets.all(Tk.s3),
+            decoration: BoxDecoration(color: c.accentMuted, shape: BoxShape.circle),
+            child: Icon(icon, size: 28, color: c.accent),
+          ),
+        const SizedBox(height: Tk.s4),
+        Text(title, style: t.headlineSmall, textAlign: TextAlign.center),
+        const SizedBox(height: Tk.s2),
+        Text(
+          body,
+          style: t.bodyLarge?.copyWith(color: c.textSecondary),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: Tk.s5),
+      ],
+    );
+  }
+
+  List<Widget> _ready(BuildContext context) {
+    final l = context.l10n;
+    final who = _session.inviter ?? l.getHelpSomeone;
+    return <Widget>[
+      _heading(context, PsIcons.headset, l.helpFromTitle(who), l.getHelpReadyBody(who)),
+      _control(context),
+      _error(context),
+      const SizedBox(height: Tk.s4),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: <Widget>[
+          TextButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(l.commonCancel)),
+          const SizedBox(width: Tk.s2),
+          FilledButton(onPressed: _session.busy ? null : () => unawaited(_session.begin()), child: _busyLabel(l.getHelpStart)),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _waiting(BuildContext context) {
+    final l = context.l10n;
+    final who = _session.inviter ?? l.getHelpSomeone;
+    return <Widget>[
+      _heading(context, PsIcons.headset, l.getHelpWaitingTitle(who), l.getHelpWaitingBody, mark: true),
+      _control(context),
+      const SizedBox(height: Tk.s4),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton(onPressed: () => unawaited(_leave()), child: Text(l.commonCancel)),
+      ),
+    ];
+  }
+
+  List<Widget> _watching(BuildContext context) {
+    final l = context.l10n;
+    final t = Theme.of(context).textTheme;
+    final c = PsColors.of(context);
+    final by = _session.watcher ?? l.getHelpSomeone;
+    void send() {
+      _session.say(_message.text);
+      _message.clear();
+    }
+
+    return <Widget>[
+      _heading(context, PsIcons.screencast, l.getHelpWatchingTitle(by), '${l.getHelpWatchingBody} ${_session.canControl ? l.getHelpWatchingControl : l.getHelpWatchingViewOnly}'),
+      // Turning control on is no use to a helper let in only to watch.
+      if (!_session.controlOn && !_session.viewOnly) ...<Widget>[_control(context), const SizedBox(height: Tk.s4)],
+      // The conversation with the helper, as a session's chat.
+      Container(
+        constraints: const BoxConstraints(minHeight: 120),
+        padding: const EdgeInsets.all(Tk.s3),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(Tk.radius),
+          border: Border.all(color: c.border),
+        ),
+        child: Semantics(
+          liveRegion: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (_session.chat.isEmpty)
+                Text(l.getHelpNoChat, style: t.bodyMedium?.copyWith(color: c.textFaint))
+              else
+                for (final m in _session.chat)
+                  Align(
+                    alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: Tk.s2),
+                      padding: const EdgeInsets.symmetric(horizontal: Tk.s3, vertical: Tk.s2),
+                      decoration: BoxDecoration(color: m.mine ? c.accentMuted : c.surfaceHigh, borderRadius: BorderRadius.circular(Tk.radius)),
+                      child: Text(m.text),
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: Tk.s2),
+      Row(
+        children: <Widget>[
+          Expanded(
+            child: TextField(
+              controller: _message,
+              decoration: InputDecoration(hintText: l.sessionChatHint),
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => send(),
+            ),
+          ),
+          const SizedBox(width: Tk.s2),
+          IconButton(tooltip: l.sessionChatSend, onPressed: send, icon: const Icon(PsIcons.paperPlaneRight)),
+        ],
+      ),
+      const SizedBox(height: Tk.s5),
+      FilledButton.icon(style: dangerButtonStyle(context), onPressed: () => unawaited(_leave()), icon: const Icon(PsIcons.stopFill, size: 18), label: Text(l.getHelpStopSharing)),
+    ];
+  }
+
+  List<Widget> _ended(BuildContext context) {
+    final l = context.l10n;
+    final who = _session.inviter ?? l.getHelpSomeone;
+    return <Widget>[
+      _heading(context, PsIcons.checkCircle, l.getHelpEndedTitle, _session.endedByHelper ? l.getHelpEndedHelper(who) : l.getHelpEndedHere),
+      Align(
+        alignment: Alignment.center,
+        child: FilledButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(l.manageDone)),
+      ),
+    ];
+  }
+}

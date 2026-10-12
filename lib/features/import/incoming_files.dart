@@ -1,4 +1,6 @@
 import 'dart:io' show Platform;
+import 'dart:async';
+import '../help/get_help_screen.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -49,6 +51,12 @@ class IncomingFiles {
       // A server's single sign-on coming back, not a machine.
       if (SsoFlow.isCallback(link)) {
         SsoFlow.instance.deliver(Uri.parse(link));
+        return;
+      }
+      // Get Help, from a server's /help page on this phone.
+      if (link.startsWith('periscope://help')) {
+        final context = _context();
+        if (context.mounted) unawaited(showGetHelp(context, link: link));
         return;
       }
       HostRequests.instance.add(HostRequestKind.link, link);

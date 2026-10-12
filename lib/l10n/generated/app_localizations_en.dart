@@ -928,6 +928,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionCtrlAltDel => 'Send Ctrl+Alt+Del';
 
   @override
+  String get sessionPhoneBack => 'Back';
+
+  @override
+  String get sessionPhoneHome => 'Home';
+
+  @override
+  String get sessionPhoneRecents => 'Recent Apps';
+
+  @override
+  String get sessionControlLimited =>
+      'You can look at this computer, not control it.';
+
+  @override
   String get sessionTypeClipboard => 'Type Clipboard Text';
 
   @override
@@ -10130,10 +10143,162 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpLinuxOnly =>
-      'Periscope\'s help works on Linux for now; Windows and macOS are on the way. Open this link on the Linux computer you need help with.';
+      'Periscope\'s help works on Linux and Android phones for now; Windows and macOS are on the way. Open this link on the Linux computer or Android phone you need help with.';
+
+  @override
+  String helpPhoneBody(String inviter) {
+    return '$inviter can see this phone, and tap and type for you if you let them, once you allow it. It ends when you tap Stop.';
+  }
+
+  @override
+  String get helpPhoneStepApp =>
+      'Install the Periscope app on this phone, if it isn\'t there yet.';
+
+  @override
+  String get helpPhoneGetApp => 'Get Periscope';
+
+  @override
+  String get helpPhoneStepOpen =>
+      'Open this link in Periscope, then tap Start.';
+
+  @override
+  String get helpPhoneOpen => 'Open in Periscope';
+
+  @override
+  String helpPhoneStepAllow(String inviter) {
+    return 'When Periscope asks whether to let $inviter in, choose Allow, then let Android share your screen.';
+  }
+
+  @override
+  String helpPhoneStepStop(String inviter) {
+    return 'When you\'re done, tap Stop. $inviter can\'t connect again after that.';
+  }
 
   @override
   String get helpWorksOnceHour => 'This link works once, within the hour.';
+
+  @override
+  String get getHelpEntryBody =>
+      'Let someone you trust see this phone and help.';
+
+  @override
+  String get getHelpIntro =>
+      'Someone helping you can see your screen and, if you let them, tap and type for you. Type the code they read out and their server\'s address.';
+
+  @override
+  String get getHelpServer => 'Their Server';
+
+  @override
+  String get getHelpServerHint => 'remote.example.com';
+
+  @override
+  String get getHelpCodeShort => 'The code is nine digits.';
+
+  @override
+  String get getHelpNoServer => 'Type the server address your helper gave you.';
+
+  @override
+  String get getHelpBadLink => 'That isn\'t a Get Help link.';
+
+  @override
+  String getHelpUnreachable(String server) {
+    return 'Couldn\'t reach $server. Check the address and your connection.';
+  }
+
+  @override
+  String get getHelpSomeone => 'Your helper';
+
+  @override
+  String getHelpReadyBody(String inviter) {
+    return 'When you start, $inviter can ask to see your screen. You\'re asked first, and you can stop at any time.';
+  }
+
+  @override
+  String get getHelpControlTitle => 'Let Them Tap and Type';
+
+  @override
+  String get getHelpControlOn =>
+      'On. They can tap, swipe and type for you while they watch.';
+
+  @override
+  String get getHelpControlOff =>
+      'Off. They can only watch. To let them control this phone, turn on Periscope Get Help in Accessibility settings.';
+
+  @override
+  String get getHelpControlOpen => 'Open Accessibility Settings';
+
+  @override
+  String get getHelpControlRestricted =>
+      'If Android says the setting is restricted, open Periscope in Settings > Apps, tap the menu, and choose Allow restricted settings first.';
+
+  @override
+  String get getHelpStart => 'Start';
+
+  @override
+  String getHelpWaitingTitle(String inviter) {
+    return 'Waiting for $inviter';
+  }
+
+  @override
+  String get getHelpWaitingBody =>
+      'Keep Periscope open. You\'re asked before they see anything.';
+
+  @override
+  String getHelpAskTitle(String by) {
+    return 'Allow $by to See Your Screen?';
+  }
+
+  @override
+  String get getHelpAskBody =>
+      'Only if you expect them. They see this code too:';
+
+  @override
+  String get getHelpAllow => 'Allow';
+
+  @override
+  String get getHelpDeny => 'Deny';
+
+  @override
+  String getHelpWatchingTitle(String by) {
+    return '$by Is Watching';
+  }
+
+  @override
+  String get getHelpWatchingBody => 'Your screen is being shared.';
+
+  @override
+  String get getHelpWatchingControl => 'They can tap and type.';
+
+  @override
+  String get getHelpWatchingViewOnly => 'They can only watch.';
+
+  @override
+  String getHelpSharingTitle(String by) {
+    return 'Sharing your screen with $by';
+  }
+
+  @override
+  String get getHelpSharingBody => 'Periscope Get Help. Tap Stop to end it.';
+
+  @override
+  String get getHelpStop => 'Stop';
+
+  @override
+  String get getHelpStopSharing => 'Stop Sharing';
+
+  @override
+  String get getHelpEndedTitle => 'The Help Session Is Over';
+
+  @override
+  String getHelpEndedHelper(String inviter) {
+    return '$inviter ended it. Nothing is shared any more.';
+  }
+
+  @override
+  String get getHelpEndedHere => 'You ended it. Nothing is shared any more.';
+
+  @override
+  String get getHelpNoChat => 'Messages with your helper show here.';
 
   @override
   String activityOnlyPerson(String name) {

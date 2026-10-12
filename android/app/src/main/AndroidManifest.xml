@@ -13,6 +13,8 @@
          switching apps does not drop them. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Get Help: the screen shared while the person helps (HelpCaptureService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Sending the microphone to a remote desktop, when a host has it on.
          Asked for at that moment, never at install. -->
@@ -79,6 +81,14 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="periscope" android:host="oidc-callback"/>
             </intent-filter>
+            <!-- Get Help, opened from a server's /help page on this phone
+                 (periscope://help?link=...): straight to the code it gave. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="periscope" android:host="help"/>
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -126,6 +136,27 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps remote desktop, VNC and SSH connections the user opened running while the app is in the background." />
+        </service>
+        <!-- Get Help: holds the screen capture up while a helper watches,
+             with the notification that says so and a Stop. -->
+        <service
+            android:name=".HelpCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+        <!-- Get Help: the helper's taps and typing, only when the person has
+             turned it on in Settings > Accessibility, and only during a
+             session they started. Only the system can bind it. -->
+        <service
+            android:name=".HelpControl"
+            android:exported="true"
+            android:label="@string/help_control_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/help_control" />
         </service>
         <!-- Quick Settings tile that wakes one chosen host (WakeTileService). -->
         <service

@@ -53,3 +53,46 @@ pub(crate) fn init_ndk_context(engine_handle: i64) {
         tracing::warn!("could not initialize ndk-context, remote audio will be unavailable: {e}");
     }
 }
+
+// ---- Get Help: the screen's encoder hands its pictures over here ----
+
+/// An encoded picture from the screen's encoder (HelpCapture.kt): H.264 in
+/// Annex B, [size] bytes at [offset] of a direct [buffer] (MediaCodec's
+/// output, read in place), a keyframe with its SPS and PPS before it.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_app_periscope_periscope_HelpCapture_nativeFrame(
+    env: jni::JNIEnv,
+    _class: jni::objects::JClass,
+    buffer: jni::objects::JByteBuffer,
+    offset: jni::sys::jint,
+    size: jni::sys::jint,
+    key: jni::sys::jboolean,
+    width: jni::sys::jint,
+    height: jni::sys::jint,
+) {
+    let Some(host) = crate::api::help::current() else { return };
+    let (Ok(offset), Ok(size), Ok(width), Ok(height)) =
+        (usize::try_from(offset), usize::try_from(size), u32::try_from(width), u32::try_from(height))
+    else {
+        return;
+    };
+    let Ok(base) = env.get_direct_buffer_address(&buffer) else { return };
+    let Ok(capacity) = env.get_direct_buffer_capacity(&buffer) else { return };
+    if base.is_null() || offset.saturating_add(size) > capacity || size == 0 {
+        return;
+    }
+    // SAFETY: inside the direct buffer's capacity, checked above; MediaCodec
+    // keeps the buffer until Kotlin releases it, after this returns.
+    let data = unsafe { std::slice::from_raw_parts(base.add(offset), size) }.to_vec();
+    host.frame(periscope_stream::host::Frame { data, key: key != 0, width, height });
+}
+
+/// Whether the encoder should make its next picture a keyframe: a helper
+/// just came in, or lost a packet it can't do without.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_app_periscope_periscope_HelpCapture_nativeWantsKeyframe(
+    _env: jni::JNIEnv,
+    _class: jni::objects::JClass,
+) -> jni::sys::jboolean {
+    jni::sys::jboolean::from(crate::api::help::current().is_some_and(|h| h.take_keyframe_wish()))
+}

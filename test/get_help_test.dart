@@ -1,0 +1,351 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:periscope/core/platform/help_device.dart';
+import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/features/help/get_help_screen.dart';
+import 'package:periscope/features/help/help_session.dart';
+import 'package:periscope/l10n/l10n.dart';
+import 'package:periscope/src/rust/api/help.dart' as rust;
+
+/// The help session's Rust side, played: records what it's told, and sends
+/// what a test pushes on [events].
+class _Bridge extends HelpBridge {
+  final StreamController<rust.HelpEvent> events = StreamController<rust.HelpEvent>();
+  final List<String> calls = <String>[];
+
+  @override
+  Future<rust.HelpIdentity> newIdentity() async => const rust.HelpIdentity(text: 'identity', fingerprint: 'AA:BB:CC');
+
+  @override
+  Stream<rust.HelpEvent> start(String identity, String about) {
+    calls.add('start $about');
+    return events.stream;
+  }
+
+  @override
+  void answer(String answer) => calls.add('answer $answer');
+
+  @override
+  void chat(String from, String text) => calls.add('chat $text');
+
+  @override
+  void setAbout(String about) => calls.add('about $about');
+
+  @override
+  void stop() => calls.add('stop');
+}
+
+/// A server with one help link: code 123456789, token TOKEN, made by Jo.
+MockClient _server({bool used = false, List<String>? seen}) => MockClient((r) async {
+  seen?.add('${r.method} ${r.url.path}');
+  switch ('${r.method} ${r.url.path}') {
+    case 'POST /api/help-code':
+      final code = (jsonDecode(r.body) as Map)['code'];
+      return code == '123456789'
+          ? http.Response(jsonEncode(<String, Object?>{'token': 'TOKEN'}), 200)
+          : http.Response(jsonEncode(<String, Object?>{'error': "That code isn't right."}), 404);
+    case 'GET /api/join/TOKEN':
+      return http.Response(
+        jsonEncode(<String, Object?>{'help': true, 'inviter': 'Jo', 'usable': !used, 'used': used}),
+        200,
+      );
+    case 'POST /api/enroll':
+      return http.Response(jsonEncode(<String, Object?>{'device': 7, 'secret': 's3cret', 'owner': 'Jo'}), 200);
+  }
+  return http.Response('Not found', 404);
+});
+
+/// A session joined and waiting, with [bridge] playing its Rust side.
+Future<HelpSession> _waiting(_Bridge bridge, {bool device = false}) async {
+  final s = HelpSession(client: _server(), bridge: bridge, deviceSupported: device, connect: (_, _) => Completer<WebSocket>().future);
+  await s.check(address: '192.0.2.4', code: '123456789');
+  await s.begin();
+  return s;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('a /help link, a join link and the app link all name the server and token', () {
+    expect(HelpSession.parseLink('https://remote.example.com/help/AB12C-DE34F'), (server: 'https://remote.example.com', token: 'AB12C-DE34F'));
+    expect(HelpSession.parseLink('http://192.0.2.4:28740/join/TOKEN'), (server: 'http://192.0.2.4:28740', token: 'TOKEN'));
+    expect(
+      HelpSession.parseLink('periscope://help?link=${Uri.encodeComponent('https://s.example.com/periscope/help/T')}'),
+      (server: 'https://s.example.com/periscope', token: 'T'),
+    );
+    expect(HelpSession.parseLink('https://remote.example.com/devices'), isNull);
+    expect(HelpSession.parseLink('not a link'), isNull);
+  });
+
+  test('a code is nine digits, typed with or without spaces', () {
+    expect(HelpSession.digits('123 456 789'), '123456789');
+    expect(HelpSession.digits('12345678'), isNull);
+  });
+
+  test('the code and server lead to who the link is from', () async {
+    final seen = <String>[];
+    final s = HelpSession(client: _server(seen: seen), bridge: _Bridge(), deviceSupported: false);
+    await s.check(address: '192.0.2.4', code: '123 456 789');
+    expect(s.error, isNull);
+    expect(s.stage, HelpStage.ready);
+    expect(s.inviter, 'Jo');
+    expect(s.server, 'https://192.0.2.4');
+    expect(seen, <String>['POST /api/help-code', 'GET /api/join/TOKEN']);
+  });
+
+  test("a wrong code says the server's why, and a used link says so", () async {
+    final wrong = HelpSession(client: _server(), bridge: _Bridge(), deviceSupported: false);
+    await wrong.check(address: '192.0.2.4', code: '999999999');
+    expect(wrong.stage, HelpStage.start);
+    expect(wrong.error, "That code isn't right.");
+    final used = HelpSession(client: _server(used: true), bridge: _Bridge(), deviceSupported: false);
+    await used.check(address: '192.0.2.4', code: '123456789');
+    expect(used.stage, HelpStage.start);
+    expect(used.error, contains('Jo'));
+  });
+
+  test('joining, being asked, letting the helper in, and ending', () async {
+    final bridge = _Bridge();
+    final connected = Completer<WebSocket>();
+    final s = HelpSession(
+      client: _server(),
+      bridge: bridge,
+      deviceSupported: false,
+      connect: (url, headers) {
+        expect(url.toString(), 'wss://192.0.2.4/api/agent');
+        expect(headers['Authorization'], 'Bearer 7.s3cret');
+        return connected.future;
+      },
+    );
+    await s.check(address: '192.0.2.4', code: '123456789');
+    await s.begin();
+    expect(s.stage, HelpStage.waiting);
+    final about = jsonDecode(bridge.calls.single.substring('start '.length)) as Map;
+    expect(about['id'], 'android');
+    // Control off (no device here): the helper is told it can only watch.
+    expect(about['limits'], contains('control'));
+
+    bridge.events.add(const rust.HelpEvent.asking(by: 'Jo (Chrome on Linux)', code: '123 456'));
+    await pumpEventQueue();
+    expect(s.stage, HelpStage.asking);
+    expect(s.asking?.code, '123 456');
+    await s.answer(allow: true);
+    expect(bridge.calls.last, 'answer yes');
+
+    bridge.events.add(const rust.HelpEvent.watching(by: 'Jo (Chrome on Linux)'));
+    await pumpEventQueue();
+    expect(s.stage, HelpStage.watching);
+    expect(s.watcher, 'Jo (Chrome on Linux)');
+
+    bridge.events.add(const rust.HelpEvent.chat(from: 'Jo', text: 'Tap Settings'));
+    await pumpEventQueue();
+    expect(s.chat.single.text, 'Tap Settings');
+    s.say('Done');
+    expect(bridge.calls.last, 'chat Done');
+
+    bridge.events.add(const rust.HelpEvent.watching());
+    await pumpEventQueue();
+    expect(s.stage, HelpStage.waiting);
+
+    await s.end();
+    expect(s.stage, HelpStage.ended);
+    expect(bridge.calls, contains('stop'));
+    expect(s.endedByHelper, isFalse);
+  });
+
+  test('saying no, or only watching, is what the helper is told', () async {
+    final bridge = _Bridge();
+    final s = HelpSession(client: _server(), bridge: bridge, deviceSupported: false, connect: (_, _) => Completer<WebSocket>().future);
+    await s.check(address: '192.0.2.4', code: '123456789');
+    await s.begin();
+    bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '111 222'));
+    await pumpEventQueue();
+    await s.answer(allow: false);
+    expect(bridge.calls.last, 'answer no');
+    expect(s.stage, HelpStage.waiting);
+    bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '333 444'));
+    await pumpEventQueue();
+    await s.answer(allow: true, viewOnly: true);
+    expect(bridge.calls.last, 'answer view');
+    expect(s.controlOn, isFalse);
+    await s.end();
+  });
+
+  test("the helper's gestures as the device takes them", () {
+    expect(HelpSession.gesture(const rust.HelpEvent.tap(x: 0.5, y: 0.25)), <String, Object?>{'kind': 'tap', 'x': 0.5, 'y': 0.25});
+    expect(
+      HelpSession.gesture(rust.HelpEvent.swipe(xs: Float64List.fromList(<double>[0.5, 0.5]), ys: Float64List.fromList(<double>[0.8, 0.3]), ms: 200)),
+      <String, Object?>{'kind': 'swipe', 'xs': <double>[0.5, 0.5], 'ys': <double>[0.8, 0.3], 'ms': 200},
+    );
+    expect(HelpSession.gesture(const rust.HelpEvent.key(key: 'back')), <String, Object?>{'kind': 'key', 'key': 'back'});
+    expect(HelpSession.gesture(const rust.HelpEvent.text(text: 'Hi')), <String, Object?>{'kind': 'text', 'text': 'Hi'});
+  });
+
+  test('refused at the door (401) is the helper ending it; a proxy error is only tried again', () async {
+    final ended = HelpSession(
+      client: _server(),
+      bridge: _Bridge(),
+      deviceSupported: false,
+      connect: (_, _) async => throw const WebSocketException("Connection to 'https://192.0.2.4:4100/api/agent' was not upgraded to websocket", 401),
+    );
+    await ended.check(address: '192.0.2.4', code: '123456789');
+    await ended.begin();
+    await pumpEventQueue();
+    expect(ended.stage, HelpStage.ended);
+    expect(ended.endedByHelper, isTrue);
+
+    // Port 4100 in the address, a 502: not the end.
+    final retried = HelpSession(
+      client: _server(),
+      bridge: _Bridge(),
+      deviceSupported: false,
+      connect: (_, _) async => throw const WebSocketException("Connection to 'https://192.0.2.4:4100/api/agent' was not upgraded to websocket", 502),
+    );
+    await retried.check(address: '192.0.2.4:4100', code: '123456789');
+    await retried.begin();
+    await pumpEventQueue();
+    expect(retried.stage, HelpStage.waiting);
+    await retried.end();
+  });
+
+  test('a question the helper gave up on is gone, and answering it does nothing', () async {
+    final bridge = _Bridge();
+    final s = await _waiting(bridge);
+    bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '111 222'));
+    await pumpEventQueue();
+    bridge.events.add(const rust.HelpEvent.watching());
+    await pumpEventQueue();
+    expect(s.asking, isNull);
+    expect(s.stage, HelpStage.waiting);
+    await s.answer(allow: true, code: '111 222');
+    expect(bridge.calls.where((c) => c.startsWith('answer')), isEmpty);
+
+    // Another asks: only the answer to that one counts.
+    bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '333 444'));
+    await pumpEventQueue();
+    await s.answer(allow: true, code: '111 222');
+    expect(bridge.calls.where((c) => c.startsWith('answer')), isEmpty);
+    await s.answer(allow: true, code: '333 444');
+    expect(bridge.calls.last, 'answer yes');
+    await s.end();
+  });
+
+  group('on the phone', () {
+    final calls = <String>[];
+    setUp(() {
+      calls.clear();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(HelpDevice.channel, (call) async {
+        calls.add(call.method);
+        return switch (call.method) {
+          'device' => <String, Object?>{'model': 'Pixel 9', 'manufacturer': 'Google', 'release': '16', 'width': 1080, 'height': 2400},
+          'controlEnabled' => true,
+          'startCapture' || 'gesture' => true,
+          _ => null,
+        };
+      });
+    });
+    tearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(HelpDevice.channel, null));
+
+    test("let in only to watch stays so, back from Android's prompt, and taps aren't carried out", () async {
+      final bridge = _Bridge();
+      final s = await _waiting(bridge, device: true);
+      expect(s.controlOn, isTrue);
+      bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '123 456'));
+      await pumpEventQueue();
+      await s.answer(allow: true, viewOnly: true);
+      expect(bridge.calls.last, 'answer view');
+      // The app resumes after the capture prompt.
+      await s.refreshControl();
+      expect(s.viewOnly, isTrue);
+      expect(s.canControl, isFalse);
+      bridge.events.add(const rust.HelpEvent.watching(by: 'Jo'));
+      bridge.events.add(const rust.HelpEvent.tap(x: 0.5, y: 0.5));
+      await pumpEventQueue();
+      expect(calls, isNot(contains('gesture')));
+      await s.end();
+    });
+
+    test('a helper whose connection dropped and came straight back is not asked about again', () {
+      fakeAsync((async) {
+        final bridge = _Bridge();
+        late HelpSession s;
+        _waiting(bridge, device: true).then((v) => s = v);
+        async.flushMicrotasks();
+        bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '123 456'));
+        async.flushMicrotasks();
+        s.answer(allow: true);
+        async.flushMicrotasks();
+        bridge.events.add(const rust.HelpEvent.watching(by: 'Jo'));
+        async.flushMicrotasks();
+        // Dropped, then back within the moment: still shared.
+        bridge.events.add(const rust.HelpEvent.watching());
+        async.elapse(const Duration(seconds: 10));
+        expect(calls, isNot(contains('stopCapture')));
+        bridge.events.add(const rust.HelpEvent.watching(by: 'Jo'));
+        async.elapse(const Duration(minutes: 1));
+        expect(calls, isNot(contains('stopCapture')));
+        expect(s.stage, HelpStage.watching);
+        // Gone for good: sharing stops.
+        bridge.events.add(const rust.HelpEvent.watching());
+        async.elapse(const Duration(seconds: 31));
+        expect(calls, contains('stopCapture'));
+        s.end();
+        async.flushMicrotasks();
+      });
+    });
+  });
+
+  testWidgets('the question closes when they give up, and a new one shows its own code', (t) async {
+    // The waiting screen's sonar never settles: time passed instead.
+    Future<void> settle() async {
+      for (var i = 0; i < 4; i++) {
+        await t.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    final bridge = _Bridge();
+    // Joined with time pumped (the fake server's answers come on timers).
+    HelpSession? joined;
+    unawaited(_waiting(bridge).then((v) => joined = v));
+    for (var i = 0; i < 40 && joined == null; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    final s = joined!;
+    await t.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      theme: buildTheme(Brightness.dark),
+      home: GetHelpScreen(session: s),
+    ));
+    bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '111 222'));
+    await settle();
+    expect(find.text('111 222'), findsOneWidget);
+    bridge.events.add(const rust.HelpEvent.watching());
+    await settle();
+    expect(find.text('111 222'), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
+
+    bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '333 444'));
+    await settle();
+    // Replaced while asked: the old question goes and the new one shows.
+    bridge.events.add(const rust.HelpEvent.watching());
+    bridge.events.add(const rust.HelpEvent.asking(by: 'Sam', code: '555 666'));
+    await settle();
+    expect(find.text('333 444'), findsNothing);
+    expect(find.text('555 666'), findsOneWidget);
+    await t.tap(find.text(t.element(find.byType(GetHelpScreen)).l10n.getHelpAllow));
+    await settle();
+    expect(bridge.calls.last, 'answer yes');
+    unawaited(s.end());
+    await settle();
+    await t.pumpWidget(const SizedBox());
+  });
+}

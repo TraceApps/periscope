@@ -417,6 +417,8 @@ pub fn start_remote() -> Result<Capture> {
                 | InputEvent::GameMode(_)
                 | InputEvent::CodecPref(_)
                 | InputEvent::Recording(_)
+                // A phone's buttons: nothing on a computer.
+                | InputEvent::Nav(_)
                 | InputEvent::Gamepad { .. }
                 | InputEvent::GamepadGone(_)
                 | InputEvent::Pair(_)

@@ -81,6 +81,10 @@ pub enum InputEvent {
     /// its id ("c" and {"ack"}); one sent again after a reconnect has the
     /// same id.
     Chat { id: String, text: String },
+    /// A phone or tablet's own buttons, for one being helped (`n back`,
+    /// `n home`, `n recents`, `n notifications`): what its screen has no
+    /// key for. A computer ignores it.
+    Nav(Nav),
     /// Asks to pair this device, by this name: someone at the computer
     /// allows it once, and it's let in on its own from then on.
     Pair(String),
@@ -94,6 +98,41 @@ pub enum InputEvent {
     /// proof (see crate::pairing).
     PairKey(Vec<u8>),
     PairProof(Vec<u8>),
+}
+
+/// A phone or tablet's own buttons (see [InputEvent::Nav]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Nav {
+    Back,
+    Home,
+    Recents,
+    Notifications,
+}
+
+impl Nav {
+    pub fn word(self) -> &'static str {
+        match self {
+            Nav::Back => "back",
+            Nav::Home => "home",
+            Nav::Recents => "recents",
+            Nav::Notifications => "notifications",
+        }
+    }
+
+    pub fn from_word(word: &str) -> Option<Self> {
+        Some(match word {
+            "back" => Nav::Back,
+            "home" => Nav::Home,
+            "recents" => Nav::Recents,
+            "notifications" => Nav::Notifications,
+            _ => return None,
+        })
+    }
+}
+
+/// The line a viewer sends for [nav].
+pub fn nav_message(nav: Nav) -> String {
+    format!("n {}", nav.word())
 }
 
 /// How the agent answers a viewer, before anything else flows: let in, the
@@ -199,6 +238,9 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     }
     if kind == "R" {
         return Some(InputEvent::Recording(a == "1"));
+    }
+    if kind == "n" {
+        return Some(InputEvent::Nav(Nav::from_word(a)?));
     }
     if kind == "c" {
         #[derive(serde::Deserialize)]

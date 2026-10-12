@@ -90,6 +90,18 @@
    "glyph": "wifi-high"
   },
   {
+   "meaning": "Android (OS)",
+   "glyph": "android-logo"
+  },
+  {
+   "meaning": "Phone's Home button (helping on a phone)",
+   "glyph": "house-simple"
+  },
+  {
+   "meaning": "Phone's Recent Apps button (helping on a phone)",
+   "glyph": "cards-three"
+  },
+  {
    "meaning": "Remote desktop session",
    "glyph": "screencast"
   },
@@ -663,7 +675,7 @@
    "glyph": "binoculars"
   },
   {
-   "meaning": "Help someone",
+   "meaning": "Help sessions: Help Someone, and Get Help on a phone",
    "glyph": "headset"
   },
   {

@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 /// Phosphor (MIT), as the web console and the browser viewer draw them:
 /// [name] in Regular, [nameFill] in Fill (selected states, favorites).
 abstract final class PsIcons {
+  static const IconData androidLogoFill = IconData(0xe008, fontFamily: 'PhosphorFill');
   static const IconData appWindow = IconData(0xe5da, fontFamily: 'PhosphorRegular');
   static const IconData archive = IconData(0xe00c, fontFamily: 'PhosphorRegular');
   static const IconData arrowCircleDown = IconData(0xe028, fontFamily: 'PhosphorRegular');
@@ -56,6 +57,7 @@ abstract final class PsIcons {
   static const IconData camera = IconData(0xe10e, fontFamily: 'PhosphorRegular');
   static const IconData cameraPlus = IconData(0xec58, fontFamily: 'PhosphorRegular');
   static const IconData cards = IconData(0xe0f8, fontFamily: 'PhosphorRegular');
+  static const IconData cardsThree = IconData(0xee50, fontFamily: 'PhosphorRegular');
   static const IconData caretDoubleDown = IconData(0xe126, fontFamily: 'PhosphorRegular');
   static const IconData caretDown = IconData(0xe136, fontFamily: 'PhosphorRegular');
   static const IconData caretRight = IconData(0xe13a, fontFamily: 'PhosphorRegular');
@@ -168,6 +170,7 @@ abstract final class PsIcons {
   static const IconData highDefinition = IconData(0xea8e, fontFamily: 'PhosphorRegular');
   static const IconData hourglass = IconData(0xe2b2, fontFamily: 'PhosphorRegular');
   static const IconData house = IconData(0xe2c2, fontFamily: 'PhosphorRegular');
+  static const IconData houseSimple = IconData(0xe2c6, fontFamily: 'PhosphorRegular');
   static const IconData identificationBadge = IconData(0xe6f6, fontFamily: 'PhosphorRegular');
   static const IconData identificationCard = IconData(0xe2c8, fontFamily: 'PhosphorRegular');
   static const IconData image = IconData(0xe2ca, fontFamily: 'PhosphorRegular');

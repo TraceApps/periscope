@@ -67,6 +67,8 @@ const LOGOS = {
  *  and for anything else Linux's penguin if the kernel says Linux, or a
  *  plain computer. { file, glyph, color } with one of file or glyph. */
 export function osLogo(id, kernel) {
+  // A phone being helped (Get Help).
+  if (id === 'android') return { glyph: 'android', color: '#3ddc84' };
   if (id === 'windows') return { glyph: 'window', color: '#0078d4' };
   if (id === 'ddwrt') return { glyph: 'router', color: '#1a1a1a' };
   const known = LOGOS[id];

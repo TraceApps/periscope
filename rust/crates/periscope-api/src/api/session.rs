@@ -397,6 +397,9 @@ pub enum BridgeEvent {
         chat: bool,
         /// Game Mode there.
         game_mode: bool,
+        /// What this viewer may not do there ("control": only watch), as
+        /// the browser viewer reads it.
+        limits: Vec<String>,
     },
 }
 

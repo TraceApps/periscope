@@ -1,0 +1,849 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// coverage:ignore-file
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'help.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// dart format off
+T _$identity<T>(T value) => value;
+/// @nodoc
+mixin _$HelpEvent {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HelpEvent);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'HelpEvent()';
+}
+
+
+}
+
+/// @nodoc
+class $HelpEventCopyWith<$Res>  {
+$HelpEventCopyWith(HelpEvent _, $Res Function(HelpEvent) __);
+}
+
+
+/// Adds pattern-matching-related methods to [HelpEvent].
+extension HelpEventPatterns on HelpEvent {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( HelpEvent_Asking value)?  asking,TResult Function( HelpEvent_Watching value)?  watching,TResult Function( HelpEvent_Tap value)?  tap,TResult Function( HelpEvent_LongPress value)?  longPress,TResult Function( HelpEvent_Swipe value)?  swipe,TResult Function( HelpEvent_Scroll value)?  scroll,TResult Function( HelpEvent_Text value)?  text,TResult Function( HelpEvent_Key value)?  key,TResult Function( HelpEvent_Chat value)?  chat,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case HelpEvent_Asking() when asking != null:
+return asking(_that);case HelpEvent_Watching() when watching != null:
+return watching(_that);case HelpEvent_Tap() when tap != null:
+return tap(_that);case HelpEvent_LongPress() when longPress != null:
+return longPress(_that);case HelpEvent_Swipe() when swipe != null:
+return swipe(_that);case HelpEvent_Scroll() when scroll != null:
+return scroll(_that);case HelpEvent_Text() when text != null:
+return text(_that);case HelpEvent_Key() when key != null:
+return key(_that);case HelpEvent_Chat() when chat != null:
+return chat(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( HelpEvent_Asking value)  asking,required TResult Function( HelpEvent_Watching value)  watching,required TResult Function( HelpEvent_Tap value)  tap,required TResult Function( HelpEvent_LongPress value)  longPress,required TResult Function( HelpEvent_Swipe value)  swipe,required TResult Function( HelpEvent_Scroll value)  scroll,required TResult Function( HelpEvent_Text value)  text,required TResult Function( HelpEvent_Key value)  key,required TResult Function( HelpEvent_Chat value)  chat,}){
+final _that = this;
+switch (_that) {
+case HelpEvent_Asking():
+return asking(_that);case HelpEvent_Watching():
+return watching(_that);case HelpEvent_Tap():
+return tap(_that);case HelpEvent_LongPress():
+return longPress(_that);case HelpEvent_Swipe():
+return swipe(_that);case HelpEvent_Scroll():
+return scroll(_that);case HelpEvent_Text():
+return text(_that);case HelpEvent_Key():
+return key(_that);case HelpEvent_Chat():
+return chat(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( HelpEvent_Asking value)?  asking,TResult? Function( HelpEvent_Watching value)?  watching,TResult? Function( HelpEvent_Tap value)?  tap,TResult? Function( HelpEvent_LongPress value)?  longPress,TResult? Function( HelpEvent_Swipe value)?  swipe,TResult? Function( HelpEvent_Scroll value)?  scroll,TResult? Function( HelpEvent_Text value)?  text,TResult? Function( HelpEvent_Key value)?  key,TResult? Function( HelpEvent_Chat value)?  chat,}){
+final _that = this;
+switch (_that) {
+case HelpEvent_Asking() when asking != null:
+return asking(_that);case HelpEvent_Watching() when watching != null:
+return watching(_that);case HelpEvent_Tap() when tap != null:
+return tap(_that);case HelpEvent_LongPress() when longPress != null:
+return longPress(_that);case HelpEvent_Swipe() when swipe != null:
+return swipe(_that);case HelpEvent_Scroll() when scroll != null:
+return scroll(_that);case HelpEvent_Text() when text != null:
+return text(_that);case HelpEvent_Key() when key != null:
+return key(_that);case HelpEvent_Chat() when chat != null:
+return chat(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String by,  String code)?  asking,TResult Function( String? by)?  watching,TResult Function( double x,  double y)?  tap,TResult Function( double x,  double y,  int ms)?  longPress,TResult Function( Float64List xs,  Float64List ys,  int ms)?  swipe,TResult Function( double x,  double y,  int dx,  int dy)?  scroll,TResult Function( String text)?  text,TResult Function( String key)?  key,TResult Function( String from,  String text)?  chat,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case HelpEvent_Asking() when asking != null:
+return asking(_that.by,_that.code);case HelpEvent_Watching() when watching != null:
+return watching(_that.by);case HelpEvent_Tap() when tap != null:
+return tap(_that.x,_that.y);case HelpEvent_LongPress() when longPress != null:
+return longPress(_that.x,_that.y,_that.ms);case HelpEvent_Swipe() when swipe != null:
+return swipe(_that.xs,_that.ys,_that.ms);case HelpEvent_Scroll() when scroll != null:
+return scroll(_that.x,_that.y,_that.dx,_that.dy);case HelpEvent_Text() when text != null:
+return text(_that.text);case HelpEvent_Key() when key != null:
+return key(_that.key);case HelpEvent_Chat() when chat != null:
+return chat(_that.from,_that.text);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String by,  String code)  asking,required TResult Function( String? by)  watching,required TResult Function( double x,  double y)  tap,required TResult Function( double x,  double y,  int ms)  longPress,required TResult Function( Float64List xs,  Float64List ys,  int ms)  swipe,required TResult Function( double x,  double y,  int dx,  int dy)  scroll,required TResult Function( String text)  text,required TResult Function( String key)  key,required TResult Function( String from,  String text)  chat,}) {final _that = this;
+switch (_that) {
+case HelpEvent_Asking():
+return asking(_that.by,_that.code);case HelpEvent_Watching():
+return watching(_that.by);case HelpEvent_Tap():
+return tap(_that.x,_that.y);case HelpEvent_LongPress():
+return longPress(_that.x,_that.y,_that.ms);case HelpEvent_Swipe():
+return swipe(_that.xs,_that.ys,_that.ms);case HelpEvent_Scroll():
+return scroll(_that.x,_that.y,_that.dx,_that.dy);case HelpEvent_Text():
+return text(_that.text);case HelpEvent_Key():
+return key(_that.key);case HelpEvent_Chat():
+return chat(_that.from,_that.text);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String by,  String code)?  asking,TResult? Function( String? by)?  watching,TResult? Function( double x,  double y)?  tap,TResult? Function( double x,  double y,  int ms)?  longPress,TResult? Function( Float64List xs,  Float64List ys,  int ms)?  swipe,TResult? Function( double x,  double y,  int dx,  int dy)?  scroll,TResult? Function( String text)?  text,TResult? Function( String key)?  key,TResult? Function( String from,  String text)?  chat,}) {final _that = this;
+switch (_that) {
+case HelpEvent_Asking() when asking != null:
+return asking(_that.by,_that.code);case HelpEvent_Watching() when watching != null:
+return watching(_that.by);case HelpEvent_Tap() when tap != null:
+return tap(_that.x,_that.y);case HelpEvent_LongPress() when longPress != null:
+return longPress(_that.x,_that.y,_that.ms);case HelpEvent_Swipe() when swipe != null:
+return swipe(_that.xs,_that.ys,_that.ms);case HelpEvent_Scroll() when scroll != null:
+return scroll(_that.x,_that.y,_that.dx,_that.dy);case HelpEvent_Text() when text != null:
+return text(_that.text);case HelpEvent_Key() when key != null:
+return key(_that.key);case HelpEvent_Chat() when chat != null:
+return chat(_that.from,_that.text);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class HelpEvent_Asking extends HelpEvent {
+  const HelpEvent_Asking({required this.by, required this.code}): super._();
+  
+
+ final  String by;
+ final  String code;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HelpEvent_AskingCopyWith<HelpEvent_Asking> get copyWith => _$HelpEvent_AskingCopyWithImpl<HelpEvent_Asking>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HelpEvent_Asking&&(identical(other.by, by) || other.by == by)&&(identical(other.code, code) || other.code == code));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,by,code);
+}
+
+@override
+String toString() {
+    return 'HelpEvent.asking(by: $by, code: $code)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HelpEvent_AskingCopyWith<$Res> implements $HelpEventCopyWith<$Res> {
+  factory $HelpEvent_AskingCopyWith(HelpEvent_Asking value, $Res Function(HelpEvent_Asking) _then) = _$HelpEvent_AskingCopyWithImpl;
+@useResult
+$Res call({
+ String by, String code
+});
+
+
+
+
+}
+/// @nodoc
+class _$HelpEvent_AskingCopyWithImpl<$Res>
+    implements $HelpEvent_AskingCopyWith<$Res> {
+  _$HelpEvent_AskingCopyWithImpl(this._self, this._then);
+
+  final HelpEvent_Asking _self;
+  final $Res Function(HelpEvent_Asking) _then;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? by = null,Object? code = null,}) {
+  return _then(HelpEvent_Asking(
+by: null == by ? _self.by : by // ignore: cast_nullable_to_non_nullable
+as String,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class HelpEvent_Watching extends HelpEvent {
+  const HelpEvent_Watching({this.by}): super._();
+  
+
+ final  String? by;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HelpEvent_WatchingCopyWith<HelpEvent_Watching> get copyWith => _$HelpEvent_WatchingCopyWithImpl<HelpEvent_Watching>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HelpEvent_Watching&&(identical(other.by, by) || other.by == by));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,by);
+}
+
+@override
+String toString() {
+    return 'HelpEvent.watching(by: $by)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HelpEvent_WatchingCopyWith<$Res> implements $HelpEventCopyWith<$Res> {
+  factory $HelpEvent_WatchingCopyWith(HelpEvent_Watching value, $Res Function(HelpEvent_Watching) _then) = _$HelpEvent_WatchingCopyWithImpl;
+@useResult
+$Res call({
+ String? by
+});
+
+
+
+
+}
+/// @nodoc
+class _$HelpEvent_WatchingCopyWithImpl<$Res>
+    implements $HelpEvent_WatchingCopyWith<$Res> {
+  _$HelpEvent_WatchingCopyWithImpl(this._self, this._then);
+
+  final HelpEvent_Watching _self;
+  final $Res Function(HelpEvent_Watching) _then;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? by = freezed,}) {
+  return _then(HelpEvent_Watching(
+by: freezed == by ? _self.by : by // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class HelpEvent_Tap extends HelpEvent {
+  const HelpEvent_Tap({required this.x, required this.y}): super._();
+  
+
+ final  double x;
+ final  double y;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HelpEvent_TapCopyWith<HelpEvent_Tap> get copyWith => _$HelpEvent_TapCopyWithImpl<HelpEvent_Tap>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HelpEvent_Tap&&(identical(other.x, x) || other.x == x)&&(identical(other.y, y) || other.y == y));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,x,y);
+}
+
+@override
+String toString() {
+    return 'HelpEvent.tap(x: $x, y: $y)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HelpEvent_TapCopyWith<$Res> implements $HelpEventCopyWith<$Res> {
+  factory $HelpEvent_TapCopyWith(HelpEvent_Tap value, $Res Function(HelpEvent_Tap) _then) = _$HelpEvent_TapCopyWithImpl;
+@useResult
+$Res call({
+ double x, double y
+});
+
+
+
+
+}
+/// @nodoc
+class _$HelpEvent_TapCopyWithImpl<$Res>
+    implements $HelpEvent_TapCopyWith<$Res> {
+  _$HelpEvent_TapCopyWithImpl(this._self, this._then);
+
+  final HelpEvent_Tap _self;
+  final $Res Function(HelpEvent_Tap) _then;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? x = null,Object? y = null,}) {
+  return _then(HelpEvent_Tap(
+x: null == x ? _self.x : x // ignore: cast_nullable_to_non_nullable
+as double,y: null == y ? _self.y : y // ignore: cast_nullable_to_non_nullable
+as double,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class HelpEvent_LongPress extends HelpEvent {
+  const HelpEvent_LongPress({required this.x, required this.y, required this.ms}): super._();
+  
+
+ final  double x;
+ final  double y;
+ final  int ms;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HelpEvent_LongPressCopyWith<HelpEvent_LongPress> get copyWith => _$HelpEvent_LongPressCopyWithImpl<HelpEvent_LongPress>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HelpEvent_LongPress&&(identical(other.x, x) || other.x == x)&&(identical(other.y, y) || other.y == y)&&(identical(other.ms, ms) || other.ms == ms));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,x,y,ms);
+}
+
+@override
+String toString() {
+    return 'HelpEvent.longPress(x: $x, y: $y, ms: $ms)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HelpEvent_LongPressCopyWith<$Res> implements $HelpEventCopyWith<$Res> {
+  factory $HelpEvent_LongPressCopyWith(HelpEvent_LongPress value, $Res Function(HelpEvent_LongPress) _then) = _$HelpEvent_LongPressCopyWithImpl;
+@useResult
+$Res call({
+ double x, double y, int ms
+});
+
+
+
+
+}
+/// @nodoc
+class _$HelpEvent_LongPressCopyWithImpl<$Res>
+    implements $HelpEvent_LongPressCopyWith<$Res> {
+  _$HelpEvent_LongPressCopyWithImpl(this._self, this._then);
+
+  final HelpEvent_LongPress _self;
+  final $Res Function(HelpEvent_LongPress) _then;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? x = null,Object? y = null,Object? ms = null,}) {
+  return _then(HelpEvent_LongPress(
+x: null == x ? _self.x : x // ignore: cast_nullable_to_non_nullable
+as double,y: null == y ? _self.y : y // ignore: cast_nullable_to_non_nullable
+as double,ms: null == ms ? _self.ms : ms // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class HelpEvent_Swipe extends HelpEvent {
+  const HelpEvent_Swipe({required this.xs, required this.ys, required this.ms}): super._();
+  
+
+ final  Float64List xs;
+ final  Float64List ys;
+ final  int ms;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HelpEvent_SwipeCopyWith<HelpEvent_Swipe> get copyWith => _$HelpEvent_SwipeCopyWithImpl<HelpEvent_Swipe>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HelpEvent_Swipe&&const DeepCollectionEquality().equals(other.xs, xs)&&const DeepCollectionEquality().equals(other.ys, ys)&&(identical(other.ms, ms) || other.ms == ms));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(xs),const DeepCollectionEquality().hash(ys),ms);
+}
+
+@override
+String toString() {
+    return 'HelpEvent.swipe(xs: $xs, ys: $ys, ms: $ms)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HelpEvent_SwipeCopyWith<$Res> implements $HelpEventCopyWith<$Res> {
+  factory $HelpEvent_SwipeCopyWith(HelpEvent_Swipe value, $Res Function(HelpEvent_Swipe) _then) = _$HelpEvent_SwipeCopyWithImpl;
+@useResult
+$Res call({
+ Float64List xs, Float64List ys, int ms
+});
+
+
+
+
+}
+/// @nodoc
+class _$HelpEvent_SwipeCopyWithImpl<$Res>
+    implements $HelpEvent_SwipeCopyWith<$Res> {
+  _$HelpEvent_SwipeCopyWithImpl(this._self, this._then);
+
+  final HelpEvent_Swipe _self;
+  final $Res Function(HelpEvent_Swipe) _then;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? xs = null,Object? ys = null,Object? ms = null,}) {
+  return _then(HelpEvent_Swipe(
+xs: null == xs ? _self.xs : xs // ignore: cast_nullable_to_non_nullable
+as Float64List,ys: null == ys ? _self.ys : ys // ignore: cast_nullable_to_non_nullable
+as Float64List,ms: null == ms ? _self.ms : ms // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class HelpEvent_Scroll extends HelpEvent {
+  const HelpEvent_Scroll({required this.x, required this.y, required this.dx, required this.dy}): super._();
+  
+
+ final  double x;
+ final  double y;
+ final  int dx;
+ final  int dy;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HelpEvent_ScrollCopyWith<HelpEvent_Scroll> get copyWith => _$HelpEvent_ScrollCopyWithImpl<HelpEvent_Scroll>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HelpEvent_Scroll&&(identical(other.x, x) || other.x == x)&&(identical(other.y, y) || other.y == y)&&(identical(other.dx, dx) || other.dx == dx)&&(identical(other.dy, dy) || other.dy == dy));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,x,y,dx,dy);
+}
+
+@override
+String toString() {
+    return 'HelpEvent.scroll(x: $x, y: $y, dx: $dx, dy: $dy)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HelpEvent_ScrollCopyWith<$Res> implements $HelpEventCopyWith<$Res> {
+  factory $HelpEvent_ScrollCopyWith(HelpEvent_Scroll value, $Res Function(HelpEvent_Scroll) _then) = _$HelpEvent_ScrollCopyWithImpl;
+@useResult
+$Res call({
+ double x, double y, int dx, int dy
+});
+
+
+
+
+}
+/// @nodoc
+class _$HelpEvent_ScrollCopyWithImpl<$Res>
+    implements $HelpEvent_ScrollCopyWith<$Res> {
+  _$HelpEvent_ScrollCopyWithImpl(this._self, this._then);
+
+  final HelpEvent_Scroll _self;
+  final $Res Function(HelpEvent_Scroll) _then;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? x = null,Object? y = null,Object? dx = null,Object? dy = null,}) {
+  return _then(HelpEvent_Scroll(
+x: null == x ? _self.x : x // ignore: cast_nullable_to_non_nullable
+as double,y: null == y ? _self.y : y // ignore: cast_nullable_to_non_nullable
+as double,dx: null == dx ? _self.dx : dx // ignore: cast_nullable_to_non_nullable
+as int,dy: null == dy ? _self.dy : dy // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class HelpEvent_Text extends HelpEvent {
+  const HelpEvent_Text({required this.text}): super._();
+  
+
+ final  String text;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HelpEvent_TextCopyWith<HelpEvent_Text> get copyWith => _$HelpEvent_TextCopyWithImpl<HelpEvent_Text>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HelpEvent_Text&&(identical(other.text, text) || other.text == text));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,text);
+}
+
+@override
+String toString() {
+    return 'HelpEvent.text(text: $text)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HelpEvent_TextCopyWith<$Res> implements $HelpEventCopyWith<$Res> {
+  factory $HelpEvent_TextCopyWith(HelpEvent_Text value, $Res Function(HelpEvent_Text) _then) = _$HelpEvent_TextCopyWithImpl;
+@useResult
+$Res call({
+ String text
+});
+
+
+
+
+}
+/// @nodoc
+class _$HelpEvent_TextCopyWithImpl<$Res>
+    implements $HelpEvent_TextCopyWith<$Res> {
+  _$HelpEvent_TextCopyWithImpl(this._self, this._then);
+
+  final HelpEvent_Text _self;
+  final $Res Function(HelpEvent_Text) _then;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? text = null,}) {
+  return _then(HelpEvent_Text(
+text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class HelpEvent_Key extends HelpEvent {
+  const HelpEvent_Key({required this.key}): super._();
+  
+
+ final  String key;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HelpEvent_KeyCopyWith<HelpEvent_Key> get copyWith => _$HelpEvent_KeyCopyWithImpl<HelpEvent_Key>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HelpEvent_Key&&(identical(other.key, key) || other.key == key));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,key);
+}
+
+@override
+String toString() {
+    return 'HelpEvent.key(key: $key)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HelpEvent_KeyCopyWith<$Res> implements $HelpEventCopyWith<$Res> {
+  factory $HelpEvent_KeyCopyWith(HelpEvent_Key value, $Res Function(HelpEvent_Key) _then) = _$HelpEvent_KeyCopyWithImpl;
+@useResult
+$Res call({
+ String key
+});
+
+
+
+
+}
+/// @nodoc
+class _$HelpEvent_KeyCopyWithImpl<$Res>
+    implements $HelpEvent_KeyCopyWith<$Res> {
+  _$HelpEvent_KeyCopyWithImpl(this._self, this._then);
+
+  final HelpEvent_Key _self;
+  final $Res Function(HelpEvent_Key) _then;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? key = null,}) {
+  return _then(HelpEvent_Key(
+key: null == key ? _self.key : key // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class HelpEvent_Chat extends HelpEvent {
+  const HelpEvent_Chat({required this.from, required this.text}): super._();
+  
+
+ final  String from;
+ final  String text;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HelpEvent_ChatCopyWith<HelpEvent_Chat> get copyWith => _$HelpEvent_ChatCopyWithImpl<HelpEvent_Chat>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HelpEvent_Chat&&(identical(other.from, from) || other.from == from)&&(identical(other.text, text) || other.text == text));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,from,text);
+}
+
+@override
+String toString() {
+    return 'HelpEvent.chat(from: $from, text: $text)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HelpEvent_ChatCopyWith<$Res> implements $HelpEventCopyWith<$Res> {
+  factory $HelpEvent_ChatCopyWith(HelpEvent_Chat value, $Res Function(HelpEvent_Chat) _then) = _$HelpEvent_ChatCopyWithImpl;
+@useResult
+$Res call({
+ String from, String text
+});
+
+
+
+
+}
+/// @nodoc
+class _$HelpEvent_ChatCopyWithImpl<$Res>
+    implements $HelpEvent_ChatCopyWith<$Res> {
+  _$HelpEvent_ChatCopyWithImpl(this._self, this._then);
+
+  final HelpEvent_Chat _self;
+  final $Res Function(HelpEvent_Chat) _then;
+
+/// Create a copy of HelpEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? from = null,Object? text = null,}) {
+  return _then(HelpEvent_Chat(
+from: null == from ? _self.from : from // ignore: cast_nullable_to_non_nullable
+as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+// dart format on

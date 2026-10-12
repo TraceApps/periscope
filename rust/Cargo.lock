@@ -4870,6 +4870,8 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+ "tungstenite",
+ "ureq",
 ]
 
 [[package]]

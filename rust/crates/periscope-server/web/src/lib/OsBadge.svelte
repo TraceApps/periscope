@@ -16,7 +16,7 @@
   {:else}
     <!-- The same glyphs as the app's badge: Windows, a router, a computer
          of no known system. -->
-    <span class="drawn"><Icon name={logo.glyph === 'window' ? 'app-window' : logo.glyph === 'router' ? 'wifi-high-fill' : 'monitor'} size={Math.round(size * 0.62)} /></span>
+    <span class="drawn"><Icon name={logo.glyph === 'android' ? 'android-logo-fill' : logo.glyph === 'window' ? 'app-window' : logo.glyph === 'router' ? 'wifi-high-fill' : 'monitor'} size={Math.round(size * 0.62)} /></span>
   {/if}
 </span>
 

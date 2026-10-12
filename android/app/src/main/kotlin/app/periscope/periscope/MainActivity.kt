@@ -54,6 +54,11 @@ class MainActivity : FlutterFragmentActivity() {
     /** Tells Dart when a hardware keyboard comes or goes. */
     private var device: MethodChannel? = null
 
+    /** Get Help's channel, and the screen capture prompt waiting on an answer
+     *  with the notification's words for when it's given. */
+    private var help: MethodChannel? = null
+    private var pendingCapture: Pair<MethodChannel.Result, Map<*, *>>? = null
+
     /** A microphone permission request waiting on the user's answer. */
     private var pendingMicrophone: MethodChannel.Result? = null
 
@@ -333,6 +338,11 @@ class MainActivity : FlutterFragmentActivity() {
                 pendingMicrophone = result
                 requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 73)
             }
+        // Get Help: this device shared with someone helping (lib/features/help).
+        help = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/help").apply {
+            setMethodCallHandler { call, result -> onHelp(call.method, call.arguments, result) }
+        }
+        HelpCaptureService.onStopped = { runOnUiThread { help?.invokeMethod("captureStopped", null) } }
         // Launcher shortcuts and the Wake-on-LAN tile, managed from Dart.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/shortcuts")
             .setMethodCallHandler { call, result ->
@@ -938,9 +948,92 @@ class MainActivity : FlutterFragmentActivity() {
         return listOfNotNull(folder?.takeIf { it.isNotEmpty() }, shown ?: name).joinToString("/")
     }
 
+    /** Get Help's calls from Dart (lib/core/platform/help_device.dart). */
+    private fun onHelp(method: String, args: Any?, result: MethodChannel.Result) {
+        val a = args as? Map<*, *> ?: emptyMap<String, Any>()
+        fun d(key: String) = (a[key] as? Number)?.toDouble() ?: 0.0
+        fun i(key: String) = (a[key] as? Number)?.toInt() ?: 0
+        when (method) {
+            "device" -> {
+                val (w, h) = HelpCapture.realSize(this)
+                result.success(mapOf(
+                    "model" to Build.MODEL,
+                    "manufacturer" to Build.MANUFACTURER,
+                    "release" to Build.VERSION.RELEASE,
+                    "sdk" to Build.VERSION.SDK_INT,
+                    "width" to w,
+                    "height" to h,
+                ))
+            }
+            "controlEnabled" -> result.success(HelpControl.enabled(this))
+            "openControlSettings" -> {
+                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                result.success(null)
+            }
+            "startCapture" -> {
+                if (HelpCapture.running) {
+                    result.success(true)
+                    return
+                }
+                pendingCapture?.first?.success(false)
+                pendingCapture = Pair(result, a)
+                val manager = getSystemService(android.media.projection.MediaProjectionManager::class.java)
+                @Suppress("DEPRECATION")
+                startActivityForResult(manager.createScreenCaptureIntent(), HELP_CAPTURE_REQUEST)
+            }
+            "stopCapture" -> {
+                HelpCaptureService.stop(this)
+                result.success(null)
+            }
+            "toBack" -> {
+                moveTaskToBack(true)
+                result.success(null)
+            }
+            "gesture" -> {
+                val c = HelpControl.instance
+                if (c == null) {
+                    result.success(false)
+                    return
+                }
+                @Suppress("UNCHECKED_CAST")
+                val done = when (a["kind"]) {
+                    "tap" -> c.tap(d("x"), d("y"))
+                    "longPress" -> c.longPress(d("x"), d("y"), i("ms"))
+                    "swipe" -> c.swipe(
+                        (a["xs"] as? List<Number>)?.map { it.toDouble() } ?: emptyList(),
+                        (a["ys"] as? List<Number>)?.map { it.toDouble() } ?: emptyList(),
+                        i("ms"),
+                    )
+                    "scroll" -> c.scroll(d("x"), d("y"), i("dx"), i("dy"))
+                    "text" -> c.text(a["text"] as? String ?: "")
+                    "key" -> c.key(a["key"] as? String ?: "")
+                    else -> false
+                }
+                result.success(done)
+            }
+            else -> result.notImplemented()
+        }
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == HELP_CAPTURE_REQUEST) {
+            val (result, words) = pendingCapture ?: return
+            pendingCapture = null
+            if (resultCode != RESULT_OK || data == null) {
+                result.success(false)
+                return
+            }
+            HelpCaptureService.start(
+                this, resultCode, data,
+                words["title"] as? String ?: "",
+                words["text"] as? String ?: "",
+                words["stop"] as? String ?: "",
+            )
+            result.success(true)
+            return
+        }
         if (requestCode == FOLDER_REQUEST) {
             val result = pendingFolder ?: return
             pendingFolder = null
@@ -1057,6 +1150,7 @@ class MainActivity : FlutterFragmentActivity() {
     companion object {
         private const val SAVE_REQUEST = 72
         private const val FOLDER_REQUEST = 74
+        private const val HELP_CAPTURE_REQUEST = 75
         /** A launcher shortcut or the tile: connect to, or wake, a host. */
         const val ACTION_CONNECT = "app.periscope.CONNECT"
         const val ACTION_WAKE = "app.periscope.WAKE"

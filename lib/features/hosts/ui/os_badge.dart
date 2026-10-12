@@ -86,6 +86,9 @@ class OsBadge extends StatelessWidget {
     if (os.id == 'ddwrt') {
       // No DD-WRT logo to use; a router says what it is.
       logo = Icon(PsIcons.wifiHighFill, size: inner, color: const Color(0xFF1A1A1A));
+    } else if (os.id == 'android') {
+      // A phone being helped (Get Help).
+      logo = Icon(PsIcons.androidLogoFill, size: inner, color: const Color(0xFF3DDC84));
     } else if (os.id == 'windows') {
       // Simple Icons carries no Microsoft logos; Material's window is close
       // enough to say Windows without using theirs.

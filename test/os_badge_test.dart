@@ -23,6 +23,7 @@ void main() {
           children: <Widget>[
             OsBadge(os: _os('arch')),
             OsBadge(os: _os('windows')),
+            OsBadge(os: _os('android')),
             OsBadge(os: _os('someday-linux', kernel: 'Linux 6.1')),
             OsBadge(os: _os('haiku', kernel: 'Haiku 1')),
           ],
@@ -32,6 +33,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(SvgPicture), findsNWidgets(2));
     expect(find.byIcon(PsIcons.appWindow), findsOneWidget);
+    expect(find.byIcon(PsIcons.androidLogoFill), findsOneWidget);
     expect(find.byIcon(PsIcons.monitor), findsOneWidget);
   });
 

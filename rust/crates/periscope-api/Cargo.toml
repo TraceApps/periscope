@@ -54,3 +54,9 @@ mimalloc = { version = "0.1", default-features = false }
 # Game controllers on Linux and Windows, for agent sessions (api/gamepads.rs);
 # Android's come from the app's own side.
 gilrs = "0.11"
+
+[dev-dependencies]
+# examples/help_host.rs only (a Get Help device on this computer, for tests):
+# enrolls and keeps the server's WebSocket, as the app's Dart side does.
+ureq = { version = "3", features = ["json"] }
+tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }

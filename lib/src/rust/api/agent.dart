@@ -123,6 +123,14 @@ void agentMoveBy({
   dy: dy,
 );
 
+/// A phone or tablet's own button, for one being helped: "back", "home",
+/// "recents" or "notifications".
+void agentNav({required PlatformInt64 textureId, required String button}) =>
+    RustLib.instance.api.crateApiAgentAgentNav(
+      textureId: textureId,
+      button: button,
+    );
+
 /// Asks the agent for a virtual display the size of this screen, [width] x
 /// [height] of its pixels at [scale] (its device pixel ratio), shown alone;
 /// a [width] of 0 is done with it.

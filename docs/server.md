@@ -564,6 +564,26 @@ works once, and tries are limited (from any one connection, and across
 the whole server), so a code can't be guessed in its hour; if someone tries
 too many, codes pause for a few minutes, and the link still works.
 
+**On an Android phone,** the person gets help through the Periscope app:
+**Get Help** (on You, and in Settings) takes the code and your server's
+address, or the /help page opened on the phone has **Open in Periscope**
+(and **Get Periscope** for a phone without it). They tap **Start**, and
+when you connect they're asked first, with the same check code on both
+screens; then Android asks to share the screen, and shows that it's being
+shared (with **Stop** in the notification) for as long as it is. You see
+the phone in your session with **Back**, **Home** and **Recent Apps** on
+the toolbar (in More on a narrow screen). To let you tap, swipe and type,
+they turn on **Periscope Get Help** in Android's Accessibility settings
+(the app opens them); if Android says the setting is restricted, they
+first open Periscope in Settings > Apps, tap the menu and choose **Allow
+restricted settings**. Without it you can only watch, and your session
+says so. Back on the phone (theirs or yours) puts Periscope behind and
+the session carries on; **Cancel** or **Stop Sharing** ends it. If your
+connection drops for a moment, coming back doesn't ask them to share the
+screen again. A phone shares no sound or clipboard. Nothing stays behind:
+when either of you ends it, the phone forgets the server and leaves the
+list.
+
 ## Hosts and the web terminal
 
 The terminal has the app's conveniences: **Find** in the scrollback, **A− and A+**
