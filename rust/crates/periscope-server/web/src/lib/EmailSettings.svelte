@@ -22,6 +22,7 @@
   let error = $state('');
   let loadError = $state('');
   let busy = $state(false);
+  let saving = $state(false);
   let testing = $state(false);
 
   async function load() {
@@ -51,6 +52,7 @@
   async function save(e) {
     e.preventDefault();
     busy = true;
+    saving = true;
     error = '';
     try {
       await api('PUT', '/email', body());
@@ -60,6 +62,7 @@
       error = err.message;
     }
     busy = false;
+    saving = false;
   }
 
   // Test: where to, and the result, with the form as it's typed.
@@ -132,7 +135,7 @@
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <div class="end">
         <button class="button" type="button" disabled={!host.trim() || !from.trim()} onclick={() => { testing = true; testError = ''; }}>Send Test</button>
-        {#if !locked}<button class="button primary" disabled={busy}>Save</button>{/if}
+        {#if !locked}<button class="button primary" disabled={busy}>{saving ? 'Saving…' : 'Save'}</button>{/if}
       </div>
     </form>
   {:else if loadError}

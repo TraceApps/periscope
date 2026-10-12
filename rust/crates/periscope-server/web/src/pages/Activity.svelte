@@ -126,6 +126,8 @@
   <Segmented label="Show" value={filter} onchange={(v) => (filter = v)} options={FILTERS.map((f) => ({ value: f.key, label: f.label }))} />
 </div>
 
+{#if loading && events}<div class="refetch" role="status" aria-label="Loading"></div>{/if}
+
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 {#if loadError}<LoadError error={loadError} onRetry={() => load()} busy={loading} />{/if}
 
@@ -179,6 +181,12 @@
 
 <style>
   .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
+  .refetch { height: 2px; margin: -16px 0 16px; border-radius: 2px; overflow: hidden;
+    background: color-mix(in srgb, var(--accent) 20%, transparent); }
+  .refetch::after { content: ''; display: block; height: 100%; width: 40%; border-radius: 2px;
+    background: var(--accent); animation: refetch 1.1s ease-in-out infinite; }
+  @keyframes refetch { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+  :global([data-calm]) .refetch::after { animation: none; width: 100%; opacity: 0.6; }
   .tools { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
   .search { display: flex; align-items: center; gap: 10px; width: 340px; max-width: 100%; height: 44px; padding: 0 14px;
     border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }

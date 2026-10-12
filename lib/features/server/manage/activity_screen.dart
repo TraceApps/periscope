@@ -219,6 +219,12 @@ class _ActivityScreenState extends State<ActivityScreen> {
       appBar: AppBar(
         leading: placeBackButton(context),
         title: Text(l.manageActivity),
+        bottom: _loading && events != null
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(2),
+                child: LinearProgressIndicator(minHeight: 2),
+              )
+            : null,
       ),
       body: events == null
           ? LoadState(error: _error, onRetry: () => unawaited(_load()))

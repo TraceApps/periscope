@@ -752,6 +752,7 @@ class _EmailDialogState extends State<_EmailDialog> {
   String? _error;
   String? _note;
   bool _busy = false;
+  String? _action;
 
   bool get _locked => widget.email['locked'] == true;
 
@@ -780,9 +781,14 @@ class _EmailDialogState extends State<_EmailDialog> {
     'pass': _changingPass ? _pass.text : null,
   };
 
-  Future<void> _run(Future<void> Function() go, {String? note}) async {
+  Future<void> _run(
+    Future<void> Function() go, {
+    String? note,
+    required String action,
+  }) async {
     setState(() {
       _busy = true;
+      _action = action;
       _error = null;
       _note = null;
     });
@@ -791,6 +797,7 @@ class _EmailDialogState extends State<_EmailDialog> {
       if (mounted) {
         setState(() {
           _busy = false;
+          _action = null;
           _note = note;
         });
       }
@@ -798,6 +805,7 @@ class _EmailDialogState extends State<_EmailDialog> {
       if (mounted) {
         setState(() {
           _busy = false;
+          _action = null;
           _error = e.message;
         });
       }
@@ -813,7 +821,7 @@ class _EmailDialogState extends State<_EmailDialog> {
             .showSnackBar(SnackBar(content: Text(l.adminEmailSaved)));
         Navigator.of(context).pop(true);
       }
-    });
+    }, action: 'save');
   }
 
   Future<void> _test() async {
@@ -825,6 +833,7 @@ class _EmailDialogState extends State<_EmailDialog> {
         body: <String, Object?>{..._form, 'to': _to.text.trim()},
       ),
       note: l.adminEmailTestSent,
+      action: 'test',
     );
   }
 
@@ -911,7 +920,12 @@ class _EmailDialogState extends State<_EmailDialog> {
                       onPressed: _busy || _to.text.trim().isEmpty
                           ? null
                           : () => unawaited(_test()),
-                      child: Text(l.adminEmailTest),
+                      child: _busy && _action == 'test'
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(l.adminEmailTest),
                     ),
                   ],
                 ),
@@ -939,7 +953,12 @@ class _EmailDialogState extends State<_EmailDialog> {
         if (!_locked)
           FilledButton(
             onPressed: _busy ? null : () => unawaited(_save()),
-            child: Text(l.manageSave),
+            child: _busy && _action == 'save'
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(l.manageSave),
           ),
       ],
     );

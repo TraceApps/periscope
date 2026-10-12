@@ -6418,6 +6418,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t read {name}\'s networks. It keeps the ones it had.'**
   String wakeRouterNoNetworks(String name);
 
+  /// No description provided for @wakeRouterReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading {name}\'s networks…'**
+  String wakeRouterReading(String name);
+
   /// No description provided for @sessionDetails.
   ///
   /// In en, this message translates to:

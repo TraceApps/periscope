@@ -152,6 +152,21 @@ class _AccountScreenState extends State<AccountScreen>
                       ),
                     ),
                   ),
+                  if (_photoBusy)
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: c.surround.withValues(alpha: 0.45),
+                        ),
+                        child: const Center(
+                          child: SizedBox.square(
+                            dimension: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),

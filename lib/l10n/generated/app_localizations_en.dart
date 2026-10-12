@@ -3848,6 +3848,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String wakeRouterReading(String name) {
+    return 'Reading $name\'s networks…';
+  }
+
+  @override
   String get sessionDetails => 'Details';
 
   @override

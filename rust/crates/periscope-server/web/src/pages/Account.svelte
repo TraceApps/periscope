@@ -198,6 +198,7 @@
       <button type="button" class="photo-pick" disabled={photoBusy} aria-label={t('accountChangePhoto')} onclick={() => photoInput.click()}>
         <Avatar name={user.name} id={user.id} picture={user.picture} size={72} />
         <span class="badge"><Icon name="camera-plus" size={16} /></span>
+        {#if photoBusy}<span class="photo-wait"><span class="spinner" aria-hidden="true"></span></span>{/if}
       </button>
       <div class="photo-what">
         <p class="muted">{t('accountPhotoBody')}</p>
@@ -354,6 +355,8 @@
   .photo { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
   .photo-pick { position: relative; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
   .photo-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .photo-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; background: color-mix(in srgb, var(--surround, #000) 45%, transparent); }
   .badge { position: absolute; right: -2px; bottom: -2px; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
     border-radius: 50%; background: var(--accent-fill); color: var(--on-accent); border: 2px solid var(--surface); }
   .photo-what { display: flex; flex-direction: column; gap: 10px; flex: 1 1 220px; min-width: 0; }

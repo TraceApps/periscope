@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/theme/theme.dart';
+import '../../core/theme/tokens.dart';
 import '../../core/settings/settings_store.dart';
 import '../../l10n/l10n.dart';
 import '../hosts/model/host.dart';
@@ -105,6 +106,23 @@ Future<void> detectRouterNetworks(BuildContext context, Host router) async {
   final l = context.l10n;
   final client = await openSshClient(context, router);
   if (client == null) return;
+  // Connecting and reading the interfaces can take several seconds: say so
+  // while it happens, and clear it before the result.
+  final reading = messenger?.showSnackBar(
+    SnackBar(
+      duration: const Duration(minutes: 1),
+      content: Row(
+        children: <Widget>[
+          const SizedBox.square(
+            dimension: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: Tk.s3),
+          Expanded(child: Text(l.wakeRouterReading(router.label))),
+        ],
+      ),
+    ),
+  );
   List<RouterInterface> interfaces;
   try {
     final out = await client
@@ -116,6 +134,7 @@ Future<void> detectRouterNetworks(BuildContext context, Host router) async {
     interfaces = const <RouterInterface>[];
   } finally {
     client.close();
+    reading?.close();
   }
   debugPrint('ROUTER ${router.label}: interfaces ${interfaces.join(', ')}');
   final nets = lanNetworks(interfaces);
