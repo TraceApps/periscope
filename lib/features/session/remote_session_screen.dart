@@ -695,6 +695,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// How the connection to the agent is doing, as it last said.
   rust.BridgeEvent_AgentQuality? _quality;
 
+  /// Forgets [_quality] when the agent stops reporting it, so the
+  /// indicator never shows a level that is no longer true (the viewer
+  /// does the same).
+  Timer? _qualityStale;
+
   /// The sign-in or lock screen (or an admin prompt) is up on an agent
   /// computer whose agent runs for one person, so it can't show it.
   bool _signInOutOfReach = false;
@@ -1060,6 +1065,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
     _clipPoll?.cancel();
     _dropTimeout?.cancel();
+    _qualityStale?.cancel();
     _resizeDebounce?.cancel();
     _reconnectTimer?.cancel();
     _stableTimer?.cancel();
@@ -2128,6 +2134,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         final was = _quality;
         setState(() => _quality = q);
         _sayQuality(was, q);
+        _qualityStale?.cancel();
+        _qualityStale = Timer(const Duration(seconds: 25), () {
+          if (mounted) setState(() => _quality = null);
+        });
       case rust.BridgeEvent_Stats(
         :final fps,
         :final kbps,

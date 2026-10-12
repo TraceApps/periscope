@@ -345,7 +345,9 @@ class _ComputerScreenState extends State<ComputerScreen>
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(l.commonCancel),
           ),
+          // It ends whoever is connected, so it carries the warning tone.
           FilledButton(
+            style: dangerButtonStyle(ctx),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(l.powerRestart),
           ),

@@ -31,6 +31,9 @@
   --on-danger: #1c0a07;
   --field: #121417;
   --surround: #000000;
+  --shadow-sm: 0 1px 4px rgb(0 0 0 / 0.35);
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 14px 40px rgb(0 0 0 / 0.45);
   --r-sm: 6px;
   --r-md: 12px;
   --r-lg: 20px;
@@ -97,6 +100,9 @@
     --on-danger: #ffffff;
     --field: #f2f3f5;
     --surround: #000000;
+    --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.12);
+    --shadow-md: 0 8px 24px rgb(0 0 0 / 0.14);
+    --shadow-lg: 0 14px 40px rgb(0 0 0 / 0.2);
     color-scheme: light;
   }
 }
@@ -126,6 +132,9 @@
   --on-danger: #ffffff;
   --field: #f2f3f5;
   --surround: #000000;
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.12);
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 0.14);
+  --shadow-lg: 0 14px 40px rgb(0 0 0 / 0.2);
   color-scheme: light;
 }
 
@@ -204,7 +213,7 @@
      bars live inside the bar (#signalBtn), not here. */
   #tab::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 24px; border-radius: 0 0 var(--r-md) var(--r-md);
     background: var(--text-3); transform: translateY(-15px);
-    transition: transform .2s cubic-bezier(.2, .7, .2, 1), background .2s; box-shadow: 0 2px 10px rgb(0 0 0 / 0.3); }
+    transition: transform .2s cubic-bezier(.2, .7, .2, 1), background .2s; box-shadow: var(--shadow-sm); }
   #tab.good::before { background: var(--online); }
   #tab.fair::before { background: var(--accent); }
   #tab.poor::before { background: var(--danger); }
@@ -230,12 +239,12 @@
   /* A word when the picture changes to suit the network. */
   #notice { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px);
     padding: 8px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid var(--border-strong);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); pointer-events: none; z-index: 2; transition: opacity 0.3s; }
+    box-shadow: var(--shadow-md); pointer-events: none; z-index: 2; transition: opacity 0.3s; }
   #notice.gone { opacity: 0; }
   #notice[hidden] { display: none; }
   #bar { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center;
     max-width: calc(100vw - 16px); box-sizing: border-box; gap: 2px; padding: 4px; border-radius: var(--r-md); background: color-mix(in srgb, var(--raised) 96%, transparent); border: 1px solid var(--border-strong);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+    box-shadow: var(--shadow-md); }
   .icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0;
     border: 0; border-radius: var(--r-md); background: transparent; color: var(--text); cursor: pointer; }
   .icon[hidden] { display: none; }
@@ -264,7 +273,7 @@
   .icon svg, .item svg { width: 22px; height: 22px; fill: currentColor; flex-shrink: 0; }
   .icon:focus-visible, .item:focus-visible, #tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .menu { position: fixed; top: 60px; min-width: 250px; padding: 6px 0; border-radius: var(--r-md); background: var(--raised);
-    border: 1px solid var(--border-strong); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); z-index: 4; max-height: calc(100vh - 80px);
+    border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); z-index: 4; max-height: calc(100vh - 80px);
     max-height: calc(100dvh - 80px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
     padding-bottom: calc(6px + env(safe-area-inset-bottom));
     scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent;
@@ -346,7 +355,7 @@
      picture as it was, grayed. */
   #retry { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; width: min(400px, calc(100% - 32px));
     box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 16px 8px 8px 16px; border-radius: var(--r-lg);
-    background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid var(--border-strong); box-shadow: 0 18px 50px rgb(0 0 0 / 0.4); }
+    background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); }
   #retry[hidden] { display: none; }
   #retry p { display: flex; align-items: center; gap: 12px; margin: 0; padding-right: 8px; font-size: 14px; }
   #retry .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent-fill) 25%, transparent);
@@ -364,7 +373,7 @@
     background: rgb(0 0 0 / 0.72); z-index: 4; }
   #auth[hidden] { display: none; }
   .card { width: min(420px, 100%); background: var(--surface); border: 1px solid var(--high); border-radius: var(--r-md);
-    padding: 20px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5); }
+    padding: 20px; box-shadow: var(--shadow-lg); }
   .card h2 { margin: 0 0 14px; font-size: 18px; font-weight: 650; }
   .card p { margin: 0 0 12px; color: var(--text-2); }
   .choice { display: block; width: 100%; text-align: left; margin: 0 0 8px; padding: 12px 14px;
@@ -389,7 +398,7 @@
   /* Files: a panel at the side (the whole page on a phone), as the app's
      Files screen: the folder's steps, its entries, and transfers under. */
   #chatPanel { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100%); display: flex; flex-direction: column;
-    background: var(--raised); border-left: 1px solid var(--border-strong); box-shadow: -14px 0 40px rgba(0, 0, 0, 0.45); z-index: 3; }
+    background: var(--raised); border-left: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); z-index: 3; }
   #chatPanel[hidden] { display: none; }
   #chatPanel header { display: flex; align-items: center; padding: 8px 6px 8px 16px; border-bottom: 1px solid var(--border); }
   #chatPanel h2 { flex: 1; margin: 0; font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -409,7 +418,7 @@
     padding: 0 4px; border-radius: var(--r-sm); background: var(--accent-fill); color: var(--on-accent); font-size: 12px; font-weight: 700; line-height: 16px; }
   #tab.unread::after { content: ""; position: absolute; top: 5px; right: 18px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-fill); }
   #files { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100%); display: flex; flex-direction: column;
-    background: var(--raised); border-left: 1px solid var(--border-strong); box-shadow: -14px 0 40px rgba(0, 0, 0, 0.45); z-index: 2; }
+    background: var(--raised); border-left: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); z-index: 2; }
   #files[hidden], #drop[hidden], #fileAsk[hidden], #rowMenu[hidden] { display: none; }
   #files header { display: flex; align-items: center; gap: 2px; padding: 8px 6px 4px 16px; }
   #files h2 { flex: 1; margin: 0; font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -457,7 +466,7 @@
   /* Files copied on the computer: saved here if wanted. */
   #copied { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
     max-width: calc(100vw - 32px); padding: 6px 6px 6px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--raised) 96%, transparent);
-    border: 1px solid var(--border-strong); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); z-index: 2; }
+    border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); z-index: 2; }
   #copied[hidden] { display: none; }
   #copied > svg { width: 20px; height: 20px; fill: var(--accent); flex-shrink: 0; }
   #copiedText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -787,7 +796,9 @@ let quality = null;
 const PATHS = { lan: 'Direct (local network)', internet: 'Direct (internet)', relay: "Through the server's relay", 'relay-web': "Through the server's relay, over HTTPS" };
 const LEVELS = { good: 'Good', fair: 'Fair', poor: 'Poor' };
 // Under a millisecond on a local network.
-const ms = v => v == null ? '?' : v < 1 ? '<1 ms' : `${v} ms`;
+const ms = v => v == null ? '–' : v < 1 ? '<1 ms' : `${v} ms`;
+// Bandwidth as the app writes it (stats_overlay.dart's formatKbps).
+const kbpsText = k => k >= 1000 ? `${(k / 1000).toFixed(k >= 10000 ? 0 : 1)} Mb/s` : `${Math.round(k)} kb/s`;
 let noticeTimer;
 function notice(text) {
   const n = document.getElementById('notice');
@@ -812,6 +823,13 @@ function setQuality(q) {
   const btn = document.getElementById('signalBtn');
   btn.hidden = false;
   clearTimeout(signalWait);
+  // No report for a while: the level is forgotten rather than left
+  // standing (the app does the same).
+  signalWait = setTimeout(() => {
+    quality = null;
+    tab.classList.remove('good', 'fair', 'poor');
+    btn.hidden = true;
+  }, 25000);
   btn.className = `icon ${level}`;
   btn.innerHTML = svg(level === 'good' ? 'cell-signal-high' : level === 'fair' ? 'cell-signal-medium' : 'cell-signal-low');
   btn.title = `Connection: ${LEVELS[level]}${q.rtt != null ? ` · ${ms(q.rtt)}` : ''}`;
@@ -4400,6 +4418,8 @@ setInterval(async () => {
       report.forEach(c => { if (c.id === s.codecId) codec = c.mimeType.split('/')[1]; });
       const q = quality;
       const dropped = s.framesDropped - p.framesDropped;
+      // Gaps: packets lost on the way in the last second, as the app shows.
+      const gaps = Math.max(0, (s.packetsLost ?? 0) - (p.packetsLost ?? 0));
       // Green, amber or red, as a 60 fps frame (16.7 ms) is the yardstick.
       const grade = (v, good, warn) => (v <= good ? 'ok' : v <= warn ? 'warn' : 'bad');
       const cell = (k, v, level) => `<span class="cell"><span class="k">${k}</span><span class="v ${level || ''}">${level ? '<i></i>' : ''}${v}</span></span>`;
@@ -4416,11 +4436,13 @@ setInterval(async () => {
       // What's slow, in words: the worst thing that's wrong.
       let why = '';
       const loss = q ? q.loss / 10 : 0;
-      rows.push(row(cell('Bandwidth', `${mbps.toFixed(1)} Mbit/s`), ...(q ? [cell('Round Trip', ms(q.rtt), grade(q.rtt ?? 0, 30, 80))] : [])));
+      rows.push(row(cell('Bandwidth', kbpsText(mbps * 1000)), ...(q ? [cell('Round Trip', ms(q.rtt), grade(q.rtt ?? 0, 30, 80))] : [])));
       if (q) rows.push(row(cell('Loss', `${loss.toFixed(1)}%`, grade(loss, 0.5, 2)), cell('Path', PATHS[q.path] || 'Direct', q.path?.startsWith('relay') ? 'plain' : 'ok')));
       rows.push(row(cell('Dropped', `${dropped}/s`, dropped >= 10 ? 'bad' : dropped ? 'warn' : 'ok'),
-        cell('Decode', `${decode.toFixed(1)} ms`, grade(decode, 8, 16)), cell('Buffer', `${jitter.toFixed(0)} ms`, grade(jitter, 17, 40))));
-      if (q && q.kbps < q.full_kbps) rows.push(`<span class="hint">The network allows ${(q.kbps / 1000).toFixed(1)} of ${(q.full_kbps / 1000).toFixed(0)} Mbit/s</span>`);
+        cell('Gaps', `${gaps}/s`, gaps > 5 ? 'bad' : gaps ? 'warn' : 'ok')));
+      // Only a browser reports these two; the app's decoder doesn't.
+      rows.push(row(cell('Decode', `${decode.toFixed(1)} ms`, grade(decode, 8, 16)), cell('Buffer', `${jitter.toFixed(0)} ms`, grade(jitter, 17, 40))));
+      if (q && q.kbps < q.full_kbps) rows.push(`<span class="hint">The network allows ${kbpsText(q.kbps)} of ${kbpsText(q.full_kbps)}</span>`);
       if (loss > 2) why = 'The network is dropping packets: a closer or wired connection helps.';
       else if (q && q.kbps < q.full_kbps * 0.6) why = "The network can't carry the full picture, so it's held back to fit.";
       else if (decode > 16) why = 'This device is slow to decode: try another browser, or the app.';

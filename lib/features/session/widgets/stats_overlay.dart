@@ -54,12 +54,13 @@ class SessionStats {
     if (loss == null) return null;
     final allowed = allowedKbps;
     final full = fullKbps;
+    // In the browser viewer's order: the network first, then this device.
     if (loss > 2) return l.statsWhyLoss;
-    // Pictures arrive but the phone can't keep up with them.
-    if ((dropped ?? 0) >= 3) return l.statsWhyDecode;
     if (allowed != null && full != null && allowed < full * 0.6) {
       return l.statsWhyHeld;
     }
+    // Pictures arrive but the phone can't keep up with them.
+    if ((dropped ?? 0) >= 3) return l.statsWhyDecode;
     if ((rttMs ?? 0) > 80) return l.statsWhyRtt;
     if (path == 'relay') return l.statsWhyRelay;
     if (path == 'relay-web') return l.statsWhyRelayWeb;

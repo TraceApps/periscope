@@ -343,21 +343,11 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
         // what it runs as a badge on its corner; Periscope's mark, sonar
         // going out from it, when there's no picture yet. The web console
         // and the browser viewer show the same.
+        // Without a picture, always the periscope over drifting water (not
+        // the computer's badge): the brand's one connecting moment, the same
+        // as the viewer's and the web console's.
         if (backdrop != null)
           _Lens(picture: backdrop, os: widget.os, pulse: _pulse)
-        else if (widget.os case final os?)
-          AnimatedBuilder(
-            animation: _pulse,
-            builder: (context, child) => CustomPaint(
-              painter: _Sonar(_pulse.value, c.accent),
-              child: child,
-            ),
-            child: SizedBox(
-              width: 84,
-              height: 84,
-              child: Center(child: OsBadge(os: os, size: 64)),
-            ),
-          )
         else
           const PeriscopeMark(size: 84, animate: true),
         const SizedBox(height: Tk.s5),
@@ -719,32 +709,4 @@ class _Sweep extends CustomPainter {
 
   @override
   bool shouldRepaint(_Sweep old) => old.t != t || old.color != color;
-}
-
-/// Rings going out from the middle, one after another, fading as they go.
-class _Sonar extends CustomPainter {
-  const _Sonar(this.t, this.color);
-
-  final double t;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final base = size.shortestSide / 2 - 8;
-    for (final phase in <double>[0, 0.5]) {
-      final p = (t + phase) % 1;
-      canvas.drawCircle(
-        center,
-        base + p * 26,
-        Paint()
-          ..color = color.withValues(alpha: (1 - p) * 0.45)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Sonar old) => old.t != t || old.color != color;
 }

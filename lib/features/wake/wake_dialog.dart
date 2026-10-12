@@ -112,10 +112,18 @@ class WakeDialog extends StatefulWidget {
 }
 
 class _WakeDialogState extends State<WakeDialog>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1800),
+  );
+
+  /// One ring going out once, when the computer answers: the moment it
+  /// woke, felt rather than only read (the web console's beacon does the
+  /// same). Not with motion turned down.
+  late final AnimationController _burst = AnimationController(
+    vsync: this,
+    duration: Tk.ping,
   );
 
   StreamSubscription<WakeProgress>? _sub;
@@ -137,6 +145,7 @@ class _WakeDialogState extends State<WakeDialog>
     _sub?.cancel();
     _job?.close();
     _pulse.dispose();
+    _burst.dispose();
     super.dispose();
   }
 
@@ -175,6 +184,9 @@ class _WakeDialogState extends State<WakeDialog>
       if (!mounted) return;
       setState(() => _progress = p);
       _animate();
+      if (p is WakeUp && !MediaQuery.disableAnimationsOf(context)) {
+        unawaited(_burst.forward(from: 0));
+      }
       if (p is WakeUp && widget.connecting) {
         // A beat so the change to "awake" registers before the session
         // screen replaces it.
@@ -253,13 +265,14 @@ class _WakeDialogState extends State<WakeDialog>
                 width: 120,
                 height: 120,
                 child: AnimatedBuilder(
-                  animation: _pulse,
+                  animation: Listenable.merge(<Listenable>[_pulse, _burst]),
                   builder: (context, _) => CustomPaint(
                     painter: _BeaconPainter(
                       progress: _pulse.value,
                       color: beaconColor,
                       active: !done && !stopped,
                       still: MediaQuery.disableAnimationsOf(context),
+                      burst: _burst.isAnimating ? _burst.value : null,
                     ),
                     child: Center(
                       child: AnimatedSwitcher(
@@ -427,12 +440,17 @@ class _BeaconPainter extends CustomPainter {
     required this.color,
     required this.active,
     required this.still,
+    this.burst,
   });
 
   final double progress;
   final Color color;
   final bool active;
   final bool still;
+
+  /// How far the one ring of a computer answering has gone out (0 to 1),
+  /// or null when there's none.
+  final double? burst;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -455,6 +473,17 @@ class _BeaconPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5,
       );
+      if (burst case final b?) {
+        final t = Curves.easeOut.transform(b);
+        canvas.drawCircle(
+          center,
+          inner + (maxR - inner) * t,
+          Paint()
+            ..color = color.withValues(alpha: (1 - b) * 0.7)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.5 * (1 - b) + 1,
+        );
+      }
       return;
     }
 
@@ -477,5 +506,6 @@ class _BeaconPainter extends CustomPainter {
       old.progress != progress ||
       old.color != color ||
       old.active != active ||
-      old.still != still;
+      old.still != still ||
+      old.burst != burst;
 }
