@@ -13,6 +13,8 @@
   import DisplayOptions from '../lib/DisplayOptions.svelte';
   import WakeFlow from '../lib/WakeFlow.svelte';
   import SessionState from '../lib/SessionState.svelte';
+  import Spinner from '../lib/Spinner.svelte';
+  import LoadError from '../lib/LoadError.svelte';
   import { claimArrival, arrival } from '../lib/lens.svelte.js';
   import Reconnecting from '../lib/Reconnecting.svelte';
   import HostKeyAsk from '../lib/HostKeyAsk.svelte';
@@ -178,8 +180,10 @@
   let powerOpen = $state(false);
   let sendInput = $state(null);
 
-  $effect(() => {
-    api('GET', `/hosts/${id}`).then((r) => {
+  async function loadHost() {
+    error = null;
+    try {
+      const r = await api('GET', `/hosts/${id}`);
       host = r;
       if (host) {
         username = host.username;
@@ -187,8 +191,16 @@
         options = { ...(host.options ?? {}) };
         useDrive = options.drive !== false;
         document.title = `${host.label} · Remote Desktop`;
-      } else error = "That host isn't there.";
-    }).catch((e) => (error = e.message));
+      } else {
+        error = "That host isn't there.";
+      }
+    } catch (e) {
+      error = e.message;
+    }
+  }
+
+  $effect(() => {
+    loadHost();
     return () => close();
   });
 
@@ -1186,6 +1198,16 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <div class="row"><button class="button primary">Connect</button>{#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="lightning" size={16} />Wake and Connect</button>{/if}</div>
   </form>
+{/if}
+
+{#if stage === 'form' && !host}
+  <div class="host-load">
+    {#if error}
+      <LoadError {error} onRetry={loadHost} />
+    {:else}
+      <Spinner center />
+    {/if}
+  </div>
 {/if}
 
 {#if host && (stage === 'ended' || stage === 'failed')}

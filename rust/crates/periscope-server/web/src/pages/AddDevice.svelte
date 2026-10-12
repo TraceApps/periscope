@@ -27,6 +27,7 @@
   let access = $state('unattended');
   let link = $state(null);
   let joined = $state(null);
+  let expired = $state(false);
   let busy = $state(false);
   let error = $state('');
   let dialog;
@@ -49,16 +50,26 @@
 
   // Watches for the computer joining, while the link is up.
   $effect(() => {
-    if (!link || joined) return;
+    if (!link || joined || expired) return;
     const token = link.token;
     const every = setInterval(async () => {
       try {
         const status = await api('GET', `/join-links/${token}`);
         if (status.joined) { joined = status.joined; joinedId = status.device; }
+        else if (status.usable === false) { expired = true; }
       } catch {}
     }, 2000);
     return () => clearInterval(every);
   });
+
+  // Start over with a fresh link once the old one has run out.
+  function makeAnother() {
+    link = null;
+    joined = null;
+    joinedId = null;
+    expired = false;
+    error = '';
+  }
 
   const expires = $derived(link ? until(link.expires) : '');
 </script>
@@ -91,11 +102,18 @@
         <InstallCommand url={link.url} label="Or Run This There" />
       {/if}
       <p class="hint">Works once, for one computer, {expires}.</p>
-      <div class="waiting" role="status">
-        <span class="pulse"></span>Waiting for the computer to join…
+      <div class="waiting" class:spent={expired} role="status">
+        {#if expired}
+          <Icon name="clock-countdown" size={18} />{t('addComputerExpired')}
+        {:else}
+          <span class="pulse"></span>Waiting for the computer to join…
+        {/if}
       </div>
     </div>
-    <footer><button class="button" type="button" onclick={() => dialog.close()}>Close</button></footer>
+    <footer>
+      <button class="button" type="button" onclick={() => dialog.close()}>Close</button>
+      {#if expired}<button class="button primary" type="button" onclick={makeAnother}>{t('addComputerMakeNew')}</button>{/if}
+    </footer>
   {:else}
     <form class="body" onsubmit={make}>
       <Segmented fill label="Which computer" value={where} onchange={(v) => (where = v)} options={[
@@ -166,6 +184,7 @@
   .hint { font-size: 13px; color: var(--text-3); }
   .waiting { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--r-md);
     background: var(--surface); color: var(--text-2); font-size: 14px; }
+  .waiting.spent { color: var(--danger); }
   .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-fill); animation: pulse 1.4s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: 0.25; } }
   @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }

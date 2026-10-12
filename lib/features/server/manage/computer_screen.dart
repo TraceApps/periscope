@@ -1416,6 +1416,7 @@ class _ShareLinks extends StatefulWidget {
 
 class _ShareLinksState extends State<_ShareLinks> {
   List<Map<String, Object?>> _links = const <Map<String, Object?>>[];
+  String? _error;
 
   @override
   void initState() {
@@ -1431,14 +1432,17 @@ class _ShareLinksState extends State<_ShareLinks> {
       ) as Map;
       if (mounted) {
         setState(() {
+          _error = null;
           _links = <Map<String, Object?>>[
             for (final x in (r['links'] as List? ?? const <Object?>[]))
               (x as Map).cast<String, Object?>(),
           ];
         });
       }
-    } on Object {
-      // Not shown when it can't be loaded.
+    } on ServerException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
     }
   }
 
@@ -1495,6 +1499,15 @@ class _ShareLinksState extends State<_ShareLinks> {
           subtitle: l.shareLinkMakeBody,
           onTap: () => unawaited(_make()),
         ),
+        if (_error != null)
+          SettingsRow(
+            icon: PsIcons.cloudSlash,
+            title: l.manageLoadFailed(_error!),
+            trailing: TextButton(
+              onPressed: () => unawaited(_load()),
+              child: Text(l.manageTryAgain),
+            ),
+          ),
         for (final x in _links)
           SettingsRow(
             icon: PsIcons.clockCountdown,

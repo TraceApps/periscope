@@ -2403,6 +2403,8 @@
   "addComputerJoined": "{name} joined.",
   "@addComputerJoined": {"placeholders": {"name": {"type": "String"}}},
   "addComputerExpires": "The link works for 24 hours.",
+  "addComputerExpired": "This link has expired. Make a new one to add a computer.",
+  "addComputerMakeNew": "Make a New Link",
   "deviceName": "Name",
   "deviceNameTitle": "Computer Name",
   "deviceGroup": "Group",

@@ -256,6 +256,7 @@ class _AddComputerState extends State<_AddComputer> {
   String? _joined;
   String? _error;
   bool _busy = false;
+  bool _expired = false;
   Timer? _poll;
 
   @override
@@ -299,13 +300,28 @@ class _AddComputerState extends State<_AddComputer> {
     final token = _link?['token'];
     try {
       final body = await widget.server.api('GET', '/join-links/$token') as Map;
-      if (body['joined'] is String && mounted) {
+      if (!mounted) return;
+      if (body['joined'] is String) {
         _poll?.cancel();
         setState(() => _joined = body['joined'] as String);
+      } else if (body['usable'] == false) {
+        // The link ran out before anyone joined: stop waiting and say so.
+        _poll?.cancel();
+        setState(() => _expired = true);
       }
     } on ServerException {
       // Asked again in a moment.
     }
+  }
+
+  void _makeAnother() {
+    _poll?.cancel();
+    setState(() {
+      _link = null;
+      _joined = null;
+      _expired = false;
+      _error = null;
+    });
   }
 
   Widget _command(BuildContext context, String title, String text) => Column(
@@ -375,17 +391,27 @@ class _AddComputerState extends State<_AddComputer> {
                 const SizedBox(height: Tk.s3),
                 Row(
                   children: <Widget>[
-                    if (_joined == null)
+                    if (_joined == null && !_expired)
                       const SizedBox.square(
                         dimension: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     else
-                      const Icon(PsIcons.checkCircleFill, size: 18),
+                      Icon(
+                        _expired
+                            ? PsIcons.clockCountdown
+                            : PsIcons.checkCircleFill,
+                        size: 18,
+                        color: _expired
+                            ? Theme.of(context).colorScheme.error
+                            : null,
+                      ),
                     const SizedBox(width: Tk.s2),
                     Expanded(
                       child: Text(
-                        _joined == null
+                        _expired
+                            ? l.addComputerExpired
+                            : _joined == null
                             ? l.addComputerWaiting
                             : l.addComputerJoined(_joined!),
                       ),
@@ -410,14 +436,20 @@ class _AddComputerState extends State<_AddComputer> {
             onPressed: () => Navigator.of(context).pop(),
             child: Text(l.commonCancel),
           ),
-        FilledButton(
-          onPressed: _busy
-              ? null
-              : link == null
-              ? () => unawaited(_make())
-              : () => Navigator.of(context).pop(),
-          child: Text(link == null ? l.addComputerMake : l.manageDone),
-        ),
+        if (_expired)
+          FilledButton(
+            onPressed: _makeAnother,
+            child: Text(l.addComputerMakeNew),
+          )
+        else
+          FilledButton(
+            onPressed: _busy
+                ? null
+                : link == null
+                ? () => unawaited(_make())
+                : () => Navigator.of(context).pop(),
+            child: Text(link == null ? l.addComputerMake : l.manageDone),
+          ),
       ],
     );
   }

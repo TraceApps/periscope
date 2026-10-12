@@ -257,6 +257,8 @@
   "manageRemove",
   "manageTurnOff",
   "manageDone",
+  "addComputerExpired",
+  "addComputerMakeNew",
   "serverSectionGeneral",
   "serverSectionSignIn",
   "serverSectionNotifications",

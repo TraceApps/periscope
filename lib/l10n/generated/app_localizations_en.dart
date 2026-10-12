@@ -5495,6 +5495,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addComputerExpires => 'The link works for 24 hours.';
 
   @override
+  String get addComputerExpired =>
+      'This link has expired. Make a new one to add a computer.';
+
+  @override
+  String get addComputerMakeNew => 'Make a New Link';
+
+  @override
   String get deviceName => 'Name';
 
   @override

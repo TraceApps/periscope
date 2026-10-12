@@ -85,6 +85,11 @@
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </section>
+{:else if error}
+  <section class="card">
+    <p class="error" role="alert">{error}</p>
+    <button class="button" type="button" onclick={load}>Try Again</button>
+  </section>
 {/if}
 
 <style>

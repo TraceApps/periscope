@@ -9040,6 +9040,18 @@ abstract class AppLocalizations {
   /// **'The link works for 24 hours.'**
   String get addComputerExpires;
 
+  /// No description provided for @addComputerExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This link has expired. Make a new one to add a computer.'**
+  String get addComputerExpired;
+
+  /// No description provided for @addComputerMakeNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a New Link'**
+  String get addComputerMakeNew;
+
   /// No description provided for @deviceName.
   ///
   /// In en, this message translates to:

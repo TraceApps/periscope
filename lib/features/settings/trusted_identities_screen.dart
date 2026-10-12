@@ -2,6 +2,7 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/widgets/adaptive.dart';
+import '../server/manage/manage_common.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/settings_widgets.dart';
@@ -24,13 +25,25 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
   final KnownHosts _ssh = KnownHosts();
   final KnownHosts _rdp = KnownHosts.certificates();
   bool _loaded = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    Future.wait(<Future<void>>[_ssh.load(), _rdp.load()]).then((_) {
-      if (mounted) setState(() => _loaded = true);
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loaded = false;
+      _error = null;
     });
+    try {
+      await Future.wait(<Future<void>>[_ssh.load(), _rdp.load()]);
+      if (mounted) setState(() => _loaded = true);
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
   }
 
   Future<void> _forget(KnownHosts store, String endpoint) async {
@@ -100,7 +113,7 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.settingsTrustedServers)),
       body: !_loaded
-          ? const Center(child: CircularProgressIndicator())
+          ? LoadState(error: _error, onRetry: _load)
           : AdaptivePage(
               children: <Widget>[
                 _group(

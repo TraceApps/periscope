@@ -1,12 +1,19 @@
 // The server's API: JSON both ways, the session in its cookie. An error
 // carries the server's sentence for a person.
 export async function api(method, path, body) {
-  const res = await fetch(`/api${path}`, {
-    method,
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    credentials: 'same-origin',
-  });
+  let res;
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: 'same-origin',
+    });
+  } catch {
+    // The network dropped, or the server went away: a friendly sentence, not
+    // the browser's raw "Failed to fetch".
+    throw new Error("Couldn't reach the server. Check your connection and try again.");
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const error = new Error(data.error || `The server answered ${res.status}.`);

@@ -17,6 +17,8 @@ export const STRINGS = {
   "activityNoMatchTitle": "Nothing Matches",
   "activityTimes": "{count} times",
   "activityUndo": "Undo",
+  "addComputerExpired": "This link has expired. Make a new one to add a computer.",
+  "addComputerMakeNew": "Make a New Link",
   "adminAboutBuilds": "Agent Builds",
   "adminAboutData": "Data",
   "adminAlertsEmail": "Email the Admins",
