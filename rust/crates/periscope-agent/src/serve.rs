@@ -350,6 +350,7 @@ impl Viewer {
             leftover: Vec::new(),
             told_quality: None,
             show: None,
+            virtual_asked: None,
             pads: gamepad::Pads::default(),
             sent_size: None,
             other_format: false,
@@ -423,6 +424,8 @@ pub(crate) struct Viewer {
     pub(crate) told_quality: Option<(input::Quality, Instant)>,
     /// The monitor it asked for before it was let in.
     pub(crate) show: Option<Option<u16>>,
+    /// The virtual display it asked for before it was let in, made once it is.
+    pub(crate) virtual_asked: Option<Option<(u32, u32, f64)>>,
     /// Its game controllers, plugged in here while it's watching.
     pub(crate) pads: gamepad::Pads,
     /// The size of the picture last sent, and whether it went on the second
@@ -1475,6 +1478,12 @@ fn stream(
                     };
                     *cap.view.lock().unwrap() = view;
                     v.keyframe = true;
+                    // The virtual display it asked for while signing in
+                    // (a kept one of its own is reshaped to it).
+                    if let Some(Some((width, height, scale))) = v.virtual_asked.take() {
+                        let old = cap.virtual_display.lock().unwrap().take();
+                        v.virtual_job = Some(virtual_job(old, (width, height, scale, v.max_rate.max(60)), cap.cursor.clone(), v.fingerprint.clone()));
+                    }
                 }
             }
         }

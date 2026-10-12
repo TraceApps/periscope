@@ -472,21 +472,8 @@ impl Joining {
             Event::ChannelData(d) => {
                 let Ok(text) = std::str::from_utf8(&d.data) else { return None };
                 for ev in text.lines().filter_map(wire::parse) {
-                    match ev {
-                        InputEvent::MaxRate(r) => self.viewer.max_rate = r,
-                        InputEvent::Sound(on) => self.viewer.sound_on = on,
-                        InputEvent::Paused(p) => self.viewer.paused = p,
-                        InputEvent::DisplaySize { width, height } => {
-                            self.viewer.display = Some((width, height))
-                        }
-                        // The monitor it had, connecting again: the first
-                        // picture is of it.
-                        InputEvent::ShowMonitor(n) => self.viewer.show = Some(n),
-                        ev => {
-                            if let Some(step) = self.answer(ev, approvals) {
-                                return Some(step);
-                            }
-                        }
+                    if let Some(step) = self.heard(ev, approvals) {
+                        return Some(step);
                     }
                 }
             }
@@ -510,6 +497,27 @@ impl Joining {
                 }
             }
             _ => {}
+        }
+        None
+    }
+
+    /// A line from the viewer before it's in: how it wants its session,
+    /// kept for when it is, or a way in, tried.
+    fn heard(&mut self, ev: InputEvent, approvals: Option<&Approvals>) -> Option<Step> {
+        match ev {
+            InputEvent::MaxRate(r) => self.viewer.max_rate = r,
+            InputEvent::Sound(on) => self.viewer.sound_on = on,
+            InputEvent::Paused(p) => self.viewer.paused = p,
+            InputEvent::DisplaySize { width, height } => self.viewer.display = Some((width, height)),
+            // The monitor it had, connecting again: the first picture is of it.
+            InputEvent::ShowMonitor(n) => self.viewer.show = Some(n),
+            // Its codec and Game Mode, as it has them saved: the first
+            // picture is made that way.
+            InputEvent::CodecPref(pref) => self.viewer.codec_pref = pref,
+            InputEvent::GameMode(on) => self.viewer.game = on,
+            // Its virtual display, made once it's in.
+            InputEvent::VirtualDisplay(asked) => self.viewer.virtual_asked = Some(asked),
+            ev => return self.answer(ev, approvals),
         }
         None
     }
@@ -743,5 +751,30 @@ mod rights_tests {
         assert!(limits(ALL).is_empty());
         assert_eq!(limits(0), ["control", "files", "clipboard"]);
         assert_eq!(limits(CONTROL | CLIPBOARD), ["files"]);
+    }
+}
+
+#[cfg(test)]
+mod before_in_tests {
+    use super::*;
+
+    fn joining() -> Joining {
+        let peer = periscope_stream::peer::Peer::new("127.0.0.1", None).unwrap();
+        Joining::new(peer, "fp-before".into(), "agent".into(), None, "session".into())
+    }
+
+    #[test]
+    fn how_it_wants_its_session_is_kept_while_it_signs_in() {
+        let mut j = joining();
+        // What the viewer sends as its channel opens, before it's let in.
+        for line in ["r 30", "a 0", "C h265", "f 1", "V 1920 1080 1.5", "o 1"] {
+            assert!(j.heard(wire::parse(line).unwrap(), None).is_none(), "{line}");
+        }
+        assert_eq!(j.viewer.max_rate, 30);
+        assert!(!j.viewer.sound_on);
+        assert_eq!(j.viewer.codec_pref, "h265");
+        assert!(j.viewer.game);
+        assert_eq!(j.viewer.virtual_asked, Some(Some((1920, 1080, 1.5))));
+        assert_eq!(j.viewer.show, Some(Some(1)));
     }
 }

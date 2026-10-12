@@ -11,6 +11,7 @@
 
 ### Fixed
 
+- **A computer that asks you to sign in keeps your saved codec, Game Mode and virtual display:** what the viewer or app said while it signed in was dropped, so they applied only once changed again.
 - **The server's `compose.yml` starts again:** it listed `PERISCOPE_PASSWORD_LOGIN` twice, and Docker Compose refuses a file with a repeated key.
 - **Send Microphone says when no microphone could be opened,** as the web console's does, instead of waiting for the computer to ask forever.
 - **A share link that works once opens over HTTPS too:** when a guest's browser couldn't connect directly and fell back to the picture through the server, the direct try had used up a one-use link and the fallback was refused. A visit to a link is now one use, whichever way it connects.
