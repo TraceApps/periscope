@@ -109,6 +109,10 @@ fn serve_and_print_keys() {
     let cert = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).unwrap();
     std::fs::write(dir.join("cert.pem"), cert.cert.pem()).unwrap();
     std::fs::write(dir.join("key.pem"), cert.signing_key.serialize_pem()).unwrap();
+    // IronRDP's server builds its TLS from the process's default crypto
+    // provider; with the whole workspace built, rustls has two (aws-lc-rs
+    // and ring) and won't guess, so the test names one.
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let identity =
         TlsIdentityCtx::init_from_paths(&dir.join("cert.pem"), &dir.join("key.pem")).unwrap();
 

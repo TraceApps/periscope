@@ -282,6 +282,10 @@ fn free_port() -> u16 {
 }
 
 fn write_identity(dir: &std::path::Path) -> (TlsIdentityCtx, String) {
+    // IronRDP's server builds its TLS from the process's default crypto
+    // provider; with the whole workspace built, rustls has two (aws-lc-rs
+    // and ring) and won't guess, so the test names one.
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let cert = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).unwrap();
     let cert_path = dir.join("cert.pem");
     let key_path = dir.join("key.pem");
