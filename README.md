@@ -171,6 +171,7 @@ the agent and server are newer, working daily, and changing fast.
 |---|---|
 | Agent on Linux (Wayland, KDE Plasma tested; the desktop's remote desktop portal) | Working |
 | Screen capture from the graphics card, H.264 encoding on it (VA-API: AMD and Intel) | Working, 60 fps at 1080p and up to the monitor's rate (120 Hz tested) |
+| H.264 in software where there's no VA-API (NVIDIA's own driver, virtual machines) | Working (OpenH264) |
 | Every monitor, or one at a time, picked while connected | Working |
 | Sound, with mute | Working |
 | Clipboard both ways: text, pictures and files (Wayland data control: KDE Plasma, Sway, Hyprland) | Working; GNOME not yet |
@@ -229,8 +230,9 @@ rust/crates/
   periscope-vnc       vnc-rs backend
   periscope-stream    the agent protocol over WebRTC (str0m), shared by the
                       app and the agent: peers, messages, pairing, files
-  periscope-agent     Periscope Agent: capture (PipeWire), encoding (VA-API),
-                      input, sound, clipboard, files; its browser viewer
+  periscope-agent     Periscope Agent: capture (PipeWire), encoding (VA-API
+                      or OpenH264), input, sound, clipboard, files; its
+                      browser viewer
   periscope-server    Periscope Server: accounts, devices, relay, and its
                       web interface (Svelte, built into the binary)
 ```

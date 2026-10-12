@@ -11,6 +11,7 @@
 
 ### Fixed
 
+- **A Linux computer without a VA-API graphics card shows its screen:** with NVIDIA's own driver or in most virtual machines the agent had no H.264 encoder and sent no picture. It now encodes in software (OpenH264) there, and says so in its log.
 - **Capture Mouse in the browser viewer says when the browser refuses it,** as the web console does, instead of saying the mouse is captured when it isn't.
 - **The person at the computer can open chat and reply,** even when the agent runs as a service: chat used to live only on the agent's settings page, which a standard user can't open, so they had no way to answer. It now has its own page that anyone on the computer can open from the tray icon or a message notice, separate from the administrator settings.
 

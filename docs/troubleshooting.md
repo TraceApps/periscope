@@ -69,8 +69,10 @@ protocol, which KDE Plasma, Sway and Hyprland have and GNOME doesn't yet.
 picture moving on a slow network by lowering the frame rate, then the size;
 the signal icon turns gold and a note says so. Tap the icon for the
 numbers. On the same network, check the computer's graphics card is AMD or
-Intel (VA-API); the agent's log (`journalctl --user -u periscope-agent`)
-says which it's using.
+Intel (VA-API): without one the agent encodes in software (OpenH264),
+which is slower at big sizes. The agent's log (`journalctl --user -u
+periscope-agent`) says which it's using ("encoding in software" for
+OpenH264).
 
 **Netflix (or another streaming service) plays as a black box.** Those
 services protect their video, and the computer then hands any screen

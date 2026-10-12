@@ -1,5 +1,7 @@
 //! H.264 encoding through FFmpeg, on the graphics card where there is one:
-//! VAAPI on Linux (AMD and Intel); on Windows NVIDIA's NVENC, AMD's AMF, or
+//! VAAPI on Linux (AMD and Intel; OpenH264 in software where there's none,
+//! as with NVIDIA's own driver or in a virtual machine); on Windows NVIDIA's
+//! NVENC, AMD's AMF, or
 //! Media Foundation (whatever encoder the card's maker installed, and
 //! Microsoft's own in software when there's none). Tuned for latency rather
 //! than size: no B-frames, one frame in flight, and a small rate buffer so a
@@ -57,6 +59,10 @@ pub struct Encoder {
     /// The video processor, for frames already on the GPU.
     #[cfg(target_os = "linux")]
     vpp: Option<crate::gpu::Vpp>,
+    /// OpenH264 in software, where VA-API isn't there; [sw_frame] is then
+    /// YUV 4:2:0 for it, and [ctx] unused.
+    #[cfg(target_os = "linux")]
+    soft: Option<openh264::encoder::Encoder>,
     /// FFmpeg's name for the encoder in use ("h264_vaapi", "h264_nvenc").
     name: &'static str,
     codec: VideoCodec,
@@ -177,9 +183,122 @@ impl Encoder {
         Self::build(width, height, fps, bitrate, profile, MAX_OUTPUT, 2, VideoCodec::H264)
     }
 
+    /// On Linux: VA-API, or for H.264 OpenH264 in software where VA-API
+    /// can't be had (no render node, or none that encodes).
     #[cfg(target_os = "linux")]
     #[allow(clippy::too_many_arguments)]
     fn build(
+        width: u32,
+        height: u32,
+        fps: i32,
+        bitrate: i64,
+        profile: &str,
+        max: (u32, u32),
+        buffered: i64,
+        codec: VideoCodec,
+    ) -> Result<Self> {
+        match Self::build_vaapi(width, height, fps, bitrate, profile, max, buffered, codec) {
+            Ok(e) => Ok(e),
+            Err(e) if codec == VideoCodec::H264 && crate::gpu::gpu().is_none() => {
+                logln!("no VA-API H.264 ({e:#}): encoding in software (OpenH264)");
+                Self::build_soft(width, height, fps, bitrate, max)
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    /// OpenH264, fed YUV 4:2:0 converted from the captured BGRA: tuned for
+    /// screens and latency (a keyframe only at the start and when asked),
+    /// held to the bitrate, which OpenH264 does only by skipping a frame
+    /// now and then: better than a burst the connection can't carry.
+    #[cfg(target_os = "linux")]
+    fn build_soft(width: u32, height: u32, fps: i32, bitrate: i64, max: (u32, u32)) -> Result<Self> {
+        use openh264::encoder::{BitRate, EncoderConfig, FrameRate, IntraFramePeriod, RateControlMode, UsageType};
+        let (ow, oh) = fit(width, height, max);
+        let config = EncoderConfig::new()
+            .usage_type(UsageType::ScreenContentRealTime)
+            .rate_control_mode(RateControlMode::Bitrate)
+            .bitrate(BitRate::from_bps(bitrate.clamp(100_000, u32::MAX as i64) as u32))
+            .max_frame_rate(FrameRate::from_hz(fps.max(1) as f32))
+            .skip_frames(true)
+            // Neither applies to screen content (OpenH264 says so, and turns
+            // them off).
+            .adaptive_quantization(false)
+            .background_detection(false)
+            .intra_frame_period(IntraFramePeriod::from_num_frames((fps.max(1) * 60) as u32))
+            .num_threads(std::thread::available_parallelism().map_or(2, |n| n.get().min(4)) as u16);
+        let soft = openh264::encoder::Encoder::with_api_config(openh264::OpenH264API::from_source(), config)
+            .map_err(|e| anyhow::anyhow!("start OpenH264: {e}"))?;
+        unsafe {
+            let sws = Self::converter(width, height, (ow, oh), AVPixelFormat::AV_PIX_FMT_YUV420P)?;
+            let sw_frame = av_frame_alloc();
+            (*sw_frame).format = AVPixelFormat::AV_PIX_FMT_YUV420P as i32;
+            (*sw_frame).width = ow as i32;
+            (*sw_frame).height = oh as i32;
+            check(av_frame_get_buffer(sw_frame, 32), "allocate a frame")?;
+            let src_frame = av_frame_alloc();
+            (*src_frame).format = AVPixelFormat::AV_PIX_FMT_BGRA as i32;
+            (*src_frame).width = width as i32;
+            (*src_frame).height = height as i32;
+            Ok(Self {
+                ctx: ptr::null_mut(),
+                hw_device: ptr::null_mut(),
+                hw_frames: ptr::null_mut(),
+                sws,
+                sw_frame,
+                src_frame,
+                pkt: av_packet_alloc(),
+                width,
+                out: (ow, oh),
+                vpp: None,
+                soft: Some(soft),
+                name: "openh264",
+                codec: VideoCodec::H264,
+            })
+        }
+    }
+
+    /// The BGRA to [format] converter, [width] × [height] to [out], split
+    /// across cores (a frame's rows in slices, each on its own thread).
+    #[cfg(target_os = "linux")]
+    unsafe fn converter(width: u32, height: u32, out: (u32, u32), format: AVPixelFormat) -> Result<*mut SwsContext> {
+        let (ow, oh) = out;
+        unsafe {
+            let sws = sws_alloc_context();
+            if sws.is_null() {
+                bail!("no picture converter");
+            }
+            let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
+            for (k, v) in [
+                ("srcw", width as i64),
+                ("srch", height as i64),
+                ("src_format", AVPixelFormat::AV_PIX_FMT_BGRA as i64),
+                ("dstw", ow as i64),
+                ("dsth", oh as i64),
+                ("dst_format", format as i64),
+                // Sharp when the size stays, and averaged when scaled down so
+                // text doesn't shimmer.
+                (
+                    "sws_flags",
+                    if (ow, oh) == (width, height) {
+                        SwsFlags::SWS_POINT as i64
+                    } else {
+                        SwsFlags::SWS_AREA as i64
+                    },
+                ),
+                ("threads", threads as i64),
+            ] {
+                let k = CString::new(k)?;
+                check(av_opt_set_int(sws as *mut _, k.as_ptr(), v, 0), "configure the converter")?;
+            }
+            check(sws_init_context(sws, ptr::null_mut(), ptr::null_mut()), "start the converter")?;
+            Ok(sws)
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[allow(clippy::too_many_arguments)]
+    fn build_vaapi(
         width: u32,
         height: u32,
         fps: i32,
@@ -259,42 +378,8 @@ impl Encoder {
             check(opened, "open the encoder")?;
 
             // The color conversion runs on the CPU until frames come in as
-            // DMA-BUFs, so it's split across cores: a frame's rows in
-            // slices, each on its own thread.
-            let sws = sws_alloc_context();
-            if sws.is_null() {
-                bail!("no BGRA to NV12 converter");
-            }
-            let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
-            for (k, v) in [
-                ("srcw", width as i64),
-                ("srch", height as i64),
-                ("src_format", AVPixelFormat::AV_PIX_FMT_BGRA as i64),
-                ("dstw", ow as i64),
-                ("dsth", oh as i64),
-                ("dst_format", AVPixelFormat::AV_PIX_FMT_NV12 as i64),
-                // Sharp when the size stays, and averaged when scaled down so
-                // text doesn't shimmer.
-                (
-                    "sws_flags",
-                    if (ow, oh) == (width, height) {
-                        SwsFlags::SWS_POINT as i64
-                    } else {
-                        SwsFlags::SWS_AREA as i64
-                    },
-                ),
-                ("threads", threads as i64),
-            ] {
-                let k = CString::new(k)?;
-                check(
-                    av_opt_set_int(sws as *mut _, k.as_ptr(), v, 0),
-                    "configure the converter",
-                )?;
-            }
-            check(
-                sws_init_context(sws, ptr::null_mut(), ptr::null_mut()),
-                "start the converter",
-            )?;
+            // DMA-BUFs (see [converter]).
+            let sws = Self::converter(width, height, (ow, oh), AVPixelFormat::AV_PIX_FMT_NV12)?;
             let sw_frame = av_frame_alloc();
             (*sw_frame).format = AVPixelFormat::AV_PIX_FMT_NV12 as i32;
             (*sw_frame).width = ow as i32;
@@ -317,6 +402,7 @@ impl Encoder {
                 width,
                 out: (ow, oh),
                 vpp: None,
+                soft: None,
                 name: encoder_name,
                 codec,
             })
@@ -545,6 +631,10 @@ impl Encoder {
         pts: i64,
         keyframe: bool,
     ) -> Result<EncodeStats> {
+        #[cfg(target_os = "linux")]
+        if self.soft.is_some() {
+            return self.encode_soft(bgra, stride, keyframe);
+        }
         unsafe {
             let t0 = Instant::now();
             check(av_frame_make_writable(self.sw_frame), "reuse a frame")?;
@@ -645,6 +735,39 @@ impl Encoder {
             let convert_ms = t0.elapsed().as_secs_f64() * 1e3;
             self.encode_hw(hw, pts, keyframe, convert_ms)
         }
+    }
+
+    /// Converts and encodes one BGRA frame with OpenH264.
+    #[cfg(target_os = "linux")]
+    fn encode_soft(&mut self, bgra: &[u8], stride: i32, keyframe: bool) -> Result<EncodeStats> {
+        let t0 = Instant::now();
+        let (ow, oh) = self.out;
+        let (y, u, v, strides) = unsafe {
+            check(av_frame_make_writable(self.sw_frame), "reuse a frame")?;
+            let src = self.src_frame;
+            (*src).data[0] = bgra.as_ptr() as *mut u8;
+            (*src).linesize[0] = stride;
+            check(sws_scale_frame(self.sws, self.sw_frame, src), "convert the frame")?;
+            (*src).data[0] = ptr::null_mut();
+            let f = self.sw_frame;
+            let (ys, us, vs) = ((*f).linesize[0] as usize, (*f).linesize[1] as usize, (*f).linesize[2] as usize);
+            let (h, ch) = (oh as usize, oh as usize / 2);
+            (
+                std::slice::from_raw_parts((*f).data[0], ys * h),
+                std::slice::from_raw_parts((*f).data[1], us * ch),
+                std::slice::from_raw_parts((*f).data[2], vs * ch),
+                (ys, us, vs),
+            )
+        };
+        let convert_ms = t0.elapsed().as_secs_f64() * 1e3;
+        let Some(soft) = self.soft.as_mut() else { bail!("no software encoder") };
+        if keyframe {
+            soft.force_intra_frame();
+        }
+        let yuv = openh264::formats::YUVSlices::new((y, u, v), (ow as usize, oh as usize), strides);
+        let encoded = soft.encode(&yuv).map_err(|e| anyhow::anyhow!("encode: {e}"))?.to_vec();
+        let bytes = encoded.len();
+        Ok(EncodeStats { convert_ms, bytes, packets: if encoded.is_empty() { Vec::new() } else { vec![encoded] } })
     }
 
     /// Sends a GPU frame (freed here) to the encoder and takes what's ready.
@@ -862,6 +985,51 @@ mod tests {
         assert_eq!(fit(1920, 1080, MAX_OUTPUT), (1920, 1080));
         assert_eq!(fit(3840, 1080, MAX_OUTPUT), (2560, 720));
         assert_eq!(fit(3840, 2160, MAX_OUTPUT), (2560, 1440));
+    }
+
+    /// The NAL unit types in an Annex B stream.
+    fn nal_types(data: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut i = 0;
+        while i + 3 < data.len() {
+            if data[i..i + 3] == [0, 0, 1] {
+                out.push(data[i + 3] & 0x1f);
+                i += 3;
+            } else {
+                i += 1;
+            }
+        }
+        out
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn without_va_api_h264_is_made_in_software() {
+        // Room for the test pattern's moving box.
+        let (w, h) = (640, 480);
+        let mut enc = Encoder::build_soft(w, h, 30, 2_000_000, MAX_OUTPUT).expect("OpenH264 starts");
+        assert_eq!(enc.name(), "openh264");
+        assert_eq!(enc.output_size(), (w, h));
+        let mut bgra = vec![0u8; (w * h * 4) as usize];
+        let mut types = Vec::new();
+        for i in 0..5 {
+            test_pattern(&mut bgra, w, h, i);
+            let stats = enc.encode_bgra(&bgra, i as i64).expect("encodes");
+            for p in &stats.packets {
+                types.push(nal_types(p));
+            }
+        }
+        // The first picture is a keyframe with its SPS and PPS first, as a
+        // browser needs; the rest aren't.
+        assert!(types[0].contains(&7) && types[0].contains(&8) && types[0].contains(&5), "{types:?}");
+        assert!(types[1..].iter().all(|t| !t.contains(&5)), "{types:?}");
+        // One asked for (a viewer lost a packet) comes at once.
+        test_pattern(&mut bgra, w, h, 9);
+        let stats = enc.encode_bgra_strided(&bgra, (w * 4) as i32, 9, true).expect("encodes");
+        assert!(nal_types(&stats.packets[0]).contains(&5));
+        // Scaled down where the picture is too big to send whole.
+        let enc = Encoder::build_soft(3840, 2160, 30, 2_000_000, MAX_OUTPUT).expect("OpenH264 starts");
+        assert_eq!(enc.output_size(), (2560, 1440));
     }
 }
 
