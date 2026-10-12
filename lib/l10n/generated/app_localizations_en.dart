@@ -4187,7 +4187,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionMouseWayland =>
-      'Capture Mouse works on X11 for now, not Wayland.';
+      'This desktop doesn\'t let apps capture the mouse (it has no Wayland pointer lock).';
 
   @override
   String get sessionMouseRefused =>

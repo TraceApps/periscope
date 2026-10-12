@@ -38,7 +38,7 @@ Sound comes through from Windows, GNOME and xrdp. KDE's Remote Desktop
   arrive on time. KDE's krdp sends H.264 too (encoded on the PC's graphics
   card where it can), as do most Windows PCs and GNOME.
 - **Capture Mouse** (the **...** menu, on Android with a mouse, Windows and
-  Linux under X11; and in the web console) keeps the mouse in the session
+  Linux; and in the web console) keeps the mouse in the session
   and moves the pointer by as much as the mouse goes. RDP only carries
   where the pointer is, so games that turn the view with the mouse work
   better through an agent. **Ctrl+Alt+Shift+Z** lets it go (Esc in the web

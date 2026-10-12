@@ -688,8 +688,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 ? l.sessionMouseCaptured
                 : Platform.isAndroid
                 ? l.sessionNoMouse
-                // Wayland's pointer lock isn't there yet; X11 and Windows
-                // only refuse when something else holds the mouse.
+                // A Wayland desktop without the pointer lock protocols; X11
+                // and Windows only refuse when something else holds it.
                 : Platform.isLinux && Platform.environment['WAYLAND_DISPLAY'] != null
                 ? l.sessionMouseWayland
                 : l.sessionMouseRefused,

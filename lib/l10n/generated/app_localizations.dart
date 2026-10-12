@@ -6997,7 +6997,7 @@ abstract class AppLocalizations {
   /// No description provided for @sessionMouseWayland.
   ///
   /// In en, this message translates to:
-  /// **'Capture Mouse works on X11 for now, not Wayland.'**
+  /// **'This desktop doesn\'t let apps capture the mouse (it has no Wayland pointer lock).'**
   String get sessionMouseWayland;
 
   /// No description provided for @sessionMouseRefused.

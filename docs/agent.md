@@ -319,11 +319,12 @@ In a session:
   the desktop: on the session in front only, and not in View Only. A
   controller unplugged at your device is unplugged there too.
 - **Capture Mouse** (the session menu: on Android with a mouse plugged in,
-  on Windows, and on Linux under X11) keeps the mouse in the session and
-  sends its own movement as it comes, before the system's acceleration, for
-  games that turn the view with it. **Ctrl+Alt+Shift+Z**, **Release Mouse**
-  or switching to another window lets it go. Linux under Wayland doesn't
-  have it yet; the app says so.
+  on Windows, and on Linux) keeps the mouse in the session and sends its
+  own movement as it comes, before the system's acceleration, for games
+  that turn the view with it. **Ctrl+Alt+Shift+Z**, **Release Mouse** or
+  switching to another window lets it go. On Wayland it needs the desktop's
+  pointer lock (KDE, GNOME and Sway have it); the app says when a desktop
+  doesn't.
 - **Game Mode** (the session menu) puts smooth motion and the least delay
   first, for games; see [In a Browser](browser.md#games). It's
   remembered for each computer.

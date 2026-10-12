@@ -7,6 +7,10 @@
 #include <libsecret/secret.h>
 #include <unistd.h>
 #include <X11/extensions/XInput2.h>
+#include <wayland-client.h>
+
+#include "pointer-constraints-unstable-v1-client-protocol.h"
+#include "relative-pointer-unstable-v1-client-protocol.h"
 
 #include <cstring>
 #include <map>
@@ -51,6 +55,23 @@ struct _MyApplication {
   Display* raw_display;
   guint raw_watch;
   gint xi_opcode;
+  // On Wayland: the compositor's pointer lock and relative movement, bound
+  // once, and while captured a pointer of our own on the seat (GDK keeps
+  // its own; the compositor sends both the same buttons and wheel), locked
+  // to the window, with its relative pointer.
+  gboolean wl_bound;
+  struct zwp_pointer_constraints_v1* wl_constraints;
+  struct zwp_relative_pointer_manager_v1* wl_relative_manager;
+  // The seat as we see it ourselves: whether it has a pointer at all (GDK
+  // says it does even with no mouse).
+  struct wl_seat* wl_seat;
+  gboolean wl_seat_pointer;
+  struct wl_pointer* wl_pointer;
+  struct zwp_locked_pointer_v1* wl_locked;
+  struct zwp_relative_pointer_v1* wl_relative;
+  // The wheel's notches for this frame, when the compositor says them
+  // (a mouse); a touchpad's scrolls come as distances only.
+  gint wl_notches[2];
   gdouble mouse_dx, mouse_dy;
   gint mouse_buttons;
   guint mouse_flush;
@@ -265,13 +286,223 @@ static gboolean grab_pointer(MyApplication* self) {
   return grabbed == GDK_GRAB_SUCCESS;
 }
 
+static void wl_seat_capabilities(void* data, struct wl_seat*, uint32_t capabilities) {
+  MY_APPLICATION(data)->wl_seat_pointer = (capabilities & WL_SEAT_CAPABILITY_POINTER) != 0;
+}
+
+static void wl_seat_name(void*, struct wl_seat*, const char*) {}
+
+static const struct wl_seat_listener wl_seat_listener = {wl_seat_capabilities, wl_seat_name};
+
+// Wayland: the compositor's globals for the pointer lock and relative
+// movement, and the seat.
+static void wl_global(void* data, struct wl_registry* registry, uint32_t name, const char* interface, uint32_t version) {
+  MyApplication* self = MY_APPLICATION(data);
+  if (strcmp(interface, wl_seat_interface.name) == 0 && self->wl_seat == nullptr) {
+    // Version 5: the wheel's notches (axis_discrete) and the pointer's own
+    // release.
+    self->wl_seat = static_cast<struct wl_seat*>(wl_registry_bind(registry, name, &wl_seat_interface, MIN(version, 5u)));
+    wl_seat_add_listener(self->wl_seat, &wl_seat_listener, self);
+    return;
+  }
+  if (strcmp(interface, zwp_pointer_constraints_v1_interface.name) == 0) {
+    self->wl_constraints = static_cast<struct zwp_pointer_constraints_v1*>(
+        wl_registry_bind(registry, name, &zwp_pointer_constraints_v1_interface, 1));
+  } else if (strcmp(interface, zwp_relative_pointer_manager_v1_interface.name) == 0) {
+    self->wl_relative_manager = static_cast<struct zwp_relative_pointer_manager_v1*>(
+        wl_registry_bind(registry, name, &zwp_relative_pointer_manager_v1_interface, 1));
+  }
+}
+
+static void wl_global_gone(void*, struct wl_registry*, uint32_t) {}
+
+static const struct wl_registry_listener wl_registry_listener = {wl_global, wl_global_gone};
+
+// The relative pointer's movement, before acceleration, as games want it.
+static void wl_relative_motion(void* data, struct zwp_relative_pointer_v1*, uint32_t, uint32_t, wl_fixed_t,
+                               wl_fixed_t, wl_fixed_t dx_unaccel, wl_fixed_t dy_unaccel) {
+  MyApplication* self = MY_APPLICATION(data);
+  if (!self->mouse_captured) return;
+  self->mouse_dx += wl_fixed_to_double(dx_unaccel);
+  self->mouse_dy += wl_fixed_to_double(dy_unaccel);
+  if ((self->mouse_dx != 0 || self->mouse_dy != 0) && self->mouse_flush == 0) {
+    self->mouse_flush = g_idle_add(flush_mouse, self);
+  }
+}
+
+static const struct zwp_relative_pointer_v1_listener wl_relative_listener = {wl_relative_motion};
+
+static void wl_locked(void*, struct zwp_locked_pointer_v1*) {}
+
+// The compositor ended the lock (the window lost focus, say): let go, as
+// Android's does when the system takes capture back.
+static void wl_unlocked(void* data, struct zwp_locked_pointer_v1*) {
+  release_mouse(MY_APPLICATION(data), TRUE);
+}
+
+static const struct zwp_locked_pointer_v1_listener wl_locked_listener = {wl_locked, wl_unlocked};
+
+// Our own pointer's events: only its buttons and wheel matter.
+static void wl_enter(void*, struct wl_pointer*, uint32_t, struct wl_surface*, wl_fixed_t, wl_fixed_t) {}
+static void wl_leave(void*, struct wl_pointer*, uint32_t, struct wl_surface*) {}
+static void wl_motion(void*, struct wl_pointer*, uint32_t, wl_fixed_t, wl_fixed_t) {}
+
+static void wl_button(void* data, struct wl_pointer*, uint32_t, uint32_t, uint32_t button, uint32_t state) {
+  MyApplication* self = MY_APPLICATION(data);
+  if (!self->mouse_captured) return;
+  // Linux's button codes as RFB's bits, as Android's: left, middle, right,
+  // back, forward (BTN_LEFT 0x110 and on).
+  const int bit = button == 0x110 ? 1 : button == 0x112 ? 2 : button == 0x111 ? 4 : button == 0x113 ? 1 << 7 : button == 0x114 ? 1 << 8 : 0;
+  const bool down = state == WL_POINTER_BUTTON_STATE_PRESSED;
+  const int mask = down ? (self->mouse_buttons | bit) : (self->mouse_buttons & ~bit);
+  if (bit == 0 || mask == self->mouse_buttons) return;
+  flush_mouse_now(self);
+  self->mouse_buttons = mask;
+  g_autoptr(FlValue) buttons = fl_value_new_int(mask);
+  send_mouse(self, "buttons", buttons);
+}
+
+static void wl_wheel(MyApplication* self, double dx, double dy) {
+  flush_mouse_now(self);
+  g_autoptr(FlValue) wheel = fl_value_new_list();
+  fl_value_append_take(wheel, fl_value_new_float(dx));
+  fl_value_append_take(wheel, fl_value_new_float(dy));
+  send_mouse(self, "wheel", wheel);
+}
+
+// The wheel: notches, up and right positive, as Android's. A mouse's come
+// counted (axis_discrete, just before); a touchpad's as a distance, about
+// ten to a notch.
+static void wl_axis(void* data, struct wl_pointer*, uint32_t, uint32_t axis, wl_fixed_t value) {
+  MyApplication* self = MY_APPLICATION(data);
+  if (!self->mouse_captured || axis > 1) return;
+  const int notches = self->wl_notches[axis];
+  self->wl_notches[axis] = 0;
+  const double amount = notches != 0 ? notches : wl_fixed_to_double(value) / 10.0;
+  if (axis == WL_POINTER_AXIS_VERTICAL_SCROLL) {
+    wl_wheel(self, 0, -amount);
+  } else {
+    wl_wheel(self, amount, 0);
+  }
+}
+
+static void wl_frame(void*, struct wl_pointer*) {}
+static void wl_axis_source(void*, struct wl_pointer*, uint32_t) {}
+static void wl_axis_stop(void*, struct wl_pointer*, uint32_t, uint32_t) {}
+
+static void wl_axis_discrete(void* data, struct wl_pointer*, uint32_t axis, int32_t discrete) {
+  MyApplication* self = MY_APPLICATION(data);
+  if (axis <= 1) self->wl_notches[axis] += discrete;
+}
+
+// Newer pointers' events, where the headers have them (libwayland 1.21 and
+// 1.22): the listener holds one for every event its pointer can send.
+#ifdef WL_POINTER_AXIS_VALUE120_SINCE_VERSION
+static void wl_axis_value120(void* data, struct wl_pointer*, uint32_t axis, int32_t value120) {
+  MyApplication* self = MY_APPLICATION(data);
+  if (axis <= 1 && value120 % 120 == 0) self->wl_notches[axis] += value120 / 120;
+}
+#endif
+#ifdef WL_POINTER_AXIS_RELATIVE_DIRECTION_SINCE_VERSION
+static void wl_axis_relative_direction(void*, struct wl_pointer*, uint32_t, uint32_t) {}
+#endif
+
+static const struct wl_pointer_listener wl_pointer_listener = {
+    wl_enter,
+    wl_leave,
+    wl_motion,
+    wl_button,
+    wl_axis,
+    wl_frame,
+    wl_axis_source,
+    wl_axis_stop,
+    wl_axis_discrete,
+#ifdef WL_POINTER_AXIS_VALUE120_SINCE_VERSION
+    wl_axis_value120,
+#endif
+#ifdef WL_POINTER_AXIS_RELATIVE_DIRECTION_SINCE_VERSION
+    wl_axis_relative_direction,
+#endif
+};
+
+// The hidden pointer, on the window and Flutter's view (which sets its own).
+static void hide_pointer(MyApplication* self, gboolean hide) {
+  GdkWindow* window = gtk_widget_get_window(GTK_WIDGET(self->window));
+  if (window == nullptr) return;
+  g_autoptr(GdkCursor) blank =
+      hide ? gdk_cursor_new_for_display(gdk_window_get_display(window), GDK_BLANK_CURSOR) : nullptr;
+  gdk_window_set_cursor(window, blank);
+  GtkWidget* view = gtk_bin_get_child(GTK_BIN(self->window));
+  GdkWindow* view_window = view != nullptr ? gtk_widget_get_window(view) : nullptr;
+  if (view_window != nullptr && view_window != window) gdk_window_set_cursor(view_window, blank);
+}
+
+// Wayland: the pointer locked to the window (until it loses focus) and its
+// relative movement read, where the compositor offers both (KDE, GNOME and
+// wlroots do).
+static gboolean capture_mouse_wayland(MyApplication* self, GdkDisplay* display, GdkWindow* window) {
+  struct wl_display* wl = gdk_wayland_display_get_wl_display(display);
+  if (!self->wl_bound) {
+    self->wl_bound = TRUE;
+    struct wl_registry* registry = wl_display_get_registry(wl);
+    wl_registry_add_listener(registry, &wl_registry_listener, self);
+    // The globals, then what the seat has.
+    wl_display_roundtrip(wl);
+    wl_display_roundtrip(wl);
+    wl_registry_destroy(registry);
+  }
+  if (self->wl_constraints == nullptr || self->wl_relative_manager == nullptr) return FALSE;
+  // No mouse at all: asking the seat for a pointer would be a protocol
+  // error, which ends the app's connection to the desktop.
+  if (self->wl_seat == nullptr || !self->wl_seat_pointer) return FALSE;
+  struct wl_seat* seat = self->wl_seat;
+  struct wl_surface* surface = gdk_wayland_window_get_wl_surface(window);
+  if (surface == nullptr) return FALSE;
+  self->wl_notches[0] = self->wl_notches[1] = 0;
+  self->wl_pointer = wl_seat_get_pointer(seat);
+  wl_pointer_add_listener(self->wl_pointer, &wl_pointer_listener, self);
+  self->wl_relative = zwp_relative_pointer_manager_v1_get_relative_pointer(self->wl_relative_manager, self->wl_pointer);
+  zwp_relative_pointer_v1_add_listener(self->wl_relative, &wl_relative_listener, self);
+  self->wl_locked = zwp_pointer_constraints_v1_lock_pointer(self->wl_constraints, surface, self->wl_pointer, nullptr,
+                                                            ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_ONESHOT);
+  zwp_locked_pointer_v1_add_listener(self->wl_locked, &wl_locked_listener, self);
+  wl_display_flush(wl);
+  return TRUE;
+}
+
+static void release_mouse_wayland(MyApplication* self) {
+  if (self->wl_locked != nullptr) {
+    zwp_locked_pointer_v1_destroy(self->wl_locked);
+    self->wl_locked = nullptr;
+  }
+  if (self->wl_relative != nullptr) {
+    zwp_relative_pointer_v1_destroy(self->wl_relative);
+    self->wl_relative = nullptr;
+  }
+  if (self->wl_pointer != nullptr) {
+    if (wl_pointer_get_version(self->wl_pointer) >= WL_POINTER_RELEASE_SINCE_VERSION) {
+      wl_pointer_release(self->wl_pointer);
+    } else {
+      wl_pointer_destroy(self->wl_pointer);
+    }
+    self->wl_pointer = nullptr;
+  }
+}
+
 static gboolean capture_mouse(MyApplication* self) {
   if (self->mouse_captured) return TRUE;
   if (self->window == nullptr) return FALSE;
   GdkWindow* window = gtk_widget_get_window(GTK_WIDGET(self->window));
   if (window == nullptr) return FALSE;
   GdkDisplay* display = gdk_window_get_display(window);
-  // Wayland's pointer lock isn't here yet: said, rather than half done.
+  if (GDK_IS_WAYLAND_DISPLAY(display)) {
+    if (!capture_mouse_wayland(self, display, window)) return FALSE;
+    self->mouse_captured = TRUE;
+    self->mouse_dx = self->mouse_dy = 0;
+    self->mouse_buttons = 0;
+    hide_pointer(self, TRUE);
+    return TRUE;
+  }
   if (!GDK_IS_X11_DISPLAY(display)) return FALSE;
   // The raw events' own connection, opened once.
   if (self->raw_display == nullptr) {
@@ -308,6 +539,17 @@ static void release_mouse(MyApplication* self, gboolean tell) {
   if (!self->mouse_captured) return;
   flush_mouse_now(self);
   self->mouse_captured = FALSE;
+  if (self->wl_pointer != nullptr) {
+    release_mouse_wayland(self);
+    if (self->window != nullptr) hide_pointer(self, FALSE);
+    if (self->mouse_buttons != 0) {
+      self->mouse_buttons = 0;
+      g_autoptr(FlValue) none = fl_value_new_int(0);
+      send_mouse(self, "buttons", none);
+    }
+    if (tell) send_mouse(self, "released", nullptr);
+    return;
+  }
   if (self->raw_display != nullptr) {
     Display* x = self->raw_display;
     unsigned char bits[XIMaskLen(XI_LASTEVENT)] = {};
@@ -981,6 +1223,9 @@ static void my_application_dispose(GObject* object) {
   g_clear_object(&self->monitors);
   release_mouse(self, FALSE);
   g_clear_object(&self->mouse);
+  g_clear_pointer(&self->wl_constraints, zwp_pointer_constraints_v1_destroy);
+  g_clear_pointer(&self->wl_relative_manager, zwp_relative_pointer_manager_v1_destroy);
+  g_clear_pointer(&self->wl_seat, wl_seat_destroy);
   if (self->raw_watch != 0) {
     g_source_remove(self->raw_watch);
     self->raw_watch = 0;
