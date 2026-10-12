@@ -107,6 +107,7 @@ pub enum Nav {
     Home,
     Recents,
     Notifications,
+    QuickSettings,
 }
 
 impl Nav {
@@ -116,6 +117,7 @@ impl Nav {
             Nav::Home => "home",
             Nav::Recents => "recents",
             Nav::Notifications => "notifications",
+            Nav::QuickSettings => "quicksettings",
         }
     }
 
@@ -125,6 +127,7 @@ impl Nav {
             "home" => Nav::Home,
             "recents" => Nav::Recents,
             "notifications" => Nav::Notifications,
+            "quicksettings" => Nav::QuickSettings,
             _ => return None,
         })
     }

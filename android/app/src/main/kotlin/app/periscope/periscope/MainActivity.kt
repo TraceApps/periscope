@@ -966,6 +966,13 @@ class MainActivity : FlutterFragmentActivity() {
                 ))
             }
             "controlEnabled" -> result.success(HelpControl.enabled(this))
+            // On a call (a phone or app call) on Android 16 or later, which
+            // won't let an accessibility service be turned on during one.
+            "callBlocksControl" -> {
+                val mode = getSystemService(android.media.AudioManager::class.java).mode
+                val onCall = mode == android.media.AudioManager.MODE_IN_CALL || mode == android.media.AudioManager.MODE_IN_COMMUNICATION
+                result.success(onCall && Build.VERSION.SDK_INT >= 36)
+            }
             "openControlSettings" -> {
                 startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 result.success(null)
@@ -978,8 +985,13 @@ class MainActivity : FlutterFragmentActivity() {
                 pendingCapture?.first?.success(false)
                 pendingCapture = Pair(result, a)
                 val manager = getSystemService(android.media.projection.MediaProjectionManager::class.java)
+                // The whole screen, not "a single app": the helper follows
+                // the person from app to app (Android 14 offers both).
+                val ask = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+                    manager.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
+                else manager.createScreenCaptureIntent()
                 @Suppress("DEPRECATION")
-                startActivityForResult(manager.createScreenCaptureIntent(), HELP_CAPTURE_REQUEST)
+                startActivityForResult(ask, HELP_CAPTURE_REQUEST)
             }
             "stopCapture" -> {
                 HelpCaptureService.stop(this)

@@ -12,6 +12,7 @@ import android.content.pm.ServiceInfo
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 
@@ -22,6 +23,22 @@ import androidx.core.app.ServiceCompat
  */
 class HelpCaptureService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
+
+    /** The screen kept on while it's shared: a phone that dims and locks
+     *  can't be unlocked from afar, and the helper would see nothing. */
+    private var awake: PowerManager.WakeLock? = null
+
+    private fun keepAwake(on: Boolean) {
+        if (on && awake == null) {
+            @Suppress("DEPRECATION")
+            awake = getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ON_AFTER_RELEASE, "periscope:help")
+                .apply { acquire(4 * 60 * 60 * 1000L) }
+        } else if (!on) {
+            awake?.let { if (it.isHeld) it.release() }
+            awake = null
+        }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -57,17 +74,21 @@ class HelpCaptureService : Service() {
             // sharing stopped, rather than the app going down.
             android.util.Log.w("PeriscopeHelp", "couldn't share the screen: $e")
             stopSharing()
+            return START_NOT_STICKY
         }
+        keepAwake(true)
         return START_NOT_STICKY
     }
 
     private fun stopSharing() {
+        keepAwake(false)
         HelpCapture.stop()
         onStopped?.invoke()
         stopSelf()
     }
 
     override fun onDestroy() {
+        keepAwake(false)
         HelpCapture.stop()
         super.onDestroy()
     }

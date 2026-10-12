@@ -89,6 +89,7 @@ class HelpControl : AccessibilityService() {
         "home" -> performGlobalAction(GLOBAL_ACTION_HOME)
         "recents" -> performGlobalAction(GLOBAL_ACTION_RECENTS)
         "notifications" -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+        "quicksettings" -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
         "backspace" -> edit { text, start, end ->
             if (start != end) Triple(text.removeRange(start, end), start, start)
             else if (start > 0) Triple(text.removeRange(start - 1, start), start - 1, start - 1)

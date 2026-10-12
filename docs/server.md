@@ -570,13 +570,17 @@ address, or the /help page opened on the phone has **Open in Periscope**
 (and **Get Periscope** for a phone without it). They tap **Start**, and
 when you connect they're asked first, with the same check code on both
 screens; then Android asks to share the screen, and shows that it's being
-shared (with **Stop** in the notification) for as long as it is. You see
+shared (with **Stop** in the notification) for as long as it is. The
+whole screen is shared, not one app, and it stays on while it is. You see
 the phone in your session with **Back**, **Home** and **Recent Apps** on
-the toolbar (in More on a narrow screen). To let you tap, swipe and type,
+the toolbar (in More on a narrow screen), and **Notifications** and
+**Quick Settings** in More. To let you tap, swipe and type,
 they turn on **Periscope Get Help** in Android's Accessibility settings
 (the app opens them); if Android says the setting is restricted, they
 first open Periscope in Settings > Apps, tap the menu and choose **Allow
-restricted settings**. Without it you can only watch, and your session
+restricted settings**. Android 16 won't let it be turned on during a
+phone call (the app says so): they hang up, turn it on, and call back.
+Installing the app is best done before the call too. Without it you can only watch, and your session
 says so. Back on the phone (theirs or yours) puts Periscope behind and
 the session carries on; **Cancel** or **Stop Sharing** ends it. If your
 connection drops for a moment, coming back doesn't ask them to share the

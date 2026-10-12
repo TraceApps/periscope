@@ -39,6 +39,11 @@ class HelpDevice {
   static Future<bool> controlEnabled() async =>
       await channel.invokeMethod<bool>('controlEnabled') ?? false;
 
+  /// Whether a call is on that Android won't let control be turned on
+  /// during (Android 16 and later).
+  static Future<bool> callBlocksControl() async =>
+      await channel.invokeMethod<bool>('callBlocksControl') ?? false;
+
   static Future<void> openControlSettings() =>
       channel.invokeMethod<void>('openControlSettings');
 

@@ -44,6 +44,7 @@ abstract final class PsIcons {
   static const IconData barcode = IconData(0xe0b8, fontFamily: 'PhosphorRegular');
   static const IconData bell = IconData(0xe0ce, fontFamily: 'PhosphorRegular');
   static const IconData bellRinging = IconData(0xe5e8, fontFamily: 'PhosphorRegular');
+  static const IconData bellSimple = IconData(0xe0d0, fontFamily: 'PhosphorRegular');
   static const IconData binary = IconData(0xee60, fontFamily: 'PhosphorRegular');
   static const IconData binoculars = IconData(0xea64, fontFamily: 'PhosphorRegular');
   static const IconData boxArrowUp = IconData(0xee54, fontFamily: 'PhosphorRegular');
@@ -119,6 +120,7 @@ abstract final class PsIcons {
   static const IconData eyedropper = IconData(0xe568, fontFamily: 'PhosphorRegular');
   static const IconData eyeglasses = IconData(0xe7ba, fontFamily: 'PhosphorRegular');
   static const IconData faders = IconData(0xe228, fontFamily: 'PhosphorRegular');
+  static const IconData fadersHorizontal = IconData(0xe22a, fontFamily: 'PhosphorRegular');
   static const IconData file = IconData(0xe230, fontFamily: 'PhosphorRegular');
   static const IconData fileArrowUp = IconData(0xe61e, fontFamily: 'PhosphorRegular');
   static const IconData fileImage = IconData(0xea24, fontFamily: 'PhosphorRegular');

@@ -123,6 +123,9 @@ class HelpSession extends ChangeNotifier {
   /// Whether the person let the helper only watch.
   bool viewOnly = false;
 
+  /// On a call that keeps control from being turned on (Android 16).
+  bool callBlocksControl = false;
+
   /// Whether the helper may tap and type: control on, and not only allowed
   /// to watch.
   bool get canControl => controlOn && !viewOnly;
@@ -471,6 +474,7 @@ class HelpSession extends ChangeNotifier {
 
   /// Control checked again (back from Settings): the helper told.
   Future<void> refreshControl() async {
+    if (_device) callBlocksControl = await HelpDevice.callBlocksControl();
     if (!_device || _over || _stage == HelpStage.start || _stage == HelpStage.ready) {
       if (_device) controlOn = await HelpDevice.controlEnabled();
       notifyListeners();

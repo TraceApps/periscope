@@ -3165,6 +3165,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _phoneButton('home');
       case _SessionAction.phoneRecents:
         _phoneButton('recents');
+      case _SessionAction.phoneNotifications:
+        _phoneButton('notifications');
+      case _SessionAction.phoneQuickSettings:
+        _phoneButton('quicksettings');
       case _SessionAction.ctrlAltDel:
         _sendChord(const <RemoteKey>[
           RemoteKey.control,
@@ -4168,13 +4172,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   microphoneTooltip(l, muted: _micMuted, open: _micOpen),
                 ),
             ],
-          // A phone's own buttons, being helped (on the bar where there's
-          // room).
-          if (narrow && _isPhone && !_viewOnly)
+          // A phone's own buttons, being helped (Back, Home and Recent
+          // Apps on the bar where there's room).
+          if (_isPhone && !_viewOnly)
             <PopupMenuEntry<_SessionAction>>[
-              item(_SessionAction.phoneBack, PsIcons.arrowLeft, l.sessionPhoneBack),
-              item(_SessionAction.phoneHome, PsIcons.houseSimple, l.sessionPhoneHome),
-              item(_SessionAction.phoneRecents, PsIcons.cardsThree, l.sessionPhoneRecents),
+              if (narrow) ...<PopupMenuEntry<_SessionAction>>[
+                item(_SessionAction.phoneBack, PsIcons.arrowLeft, l.sessionPhoneBack),
+                item(_SessionAction.phoneHome, PsIcons.houseSimple, l.sessionPhoneHome),
+                item(_SessionAction.phoneRecents, PsIcons.cardsThree, l.sessionPhoneRecents),
+              ],
+              item(_SessionAction.phoneNotifications, PsIcons.bellSimple, l.sessionPhoneNotifications),
+              item(_SessionAction.phoneQuickSettings, PsIcons.fadersHorizontal, l.sessionPhoneQuickSettings),
             ],
           <PopupMenuEntry<_SessionAction>>[
             if (!_controlLimited)
@@ -5075,6 +5083,8 @@ enum _SessionAction {
   phoneBack,
   phoneHome,
   phoneRecents,
+  phoneNotifications,
+  phoneQuickSettings,
   captureMouse,
   gameMode,
   sound,

@@ -240,19 +240,35 @@ void main() {
 
   group('on the phone', () {
     final calls = <String>[];
+    var onCall = false;
     setUp(() {
       calls.clear();
+      onCall = false;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(HelpDevice.channel, (call) async {
         calls.add(call.method);
         return switch (call.method) {
           'device' => <String, Object?>{'model': 'Pixel 9', 'manufacturer': 'Google', 'release': '16', 'width': 1080, 'height': 2400},
-          'controlEnabled' => true,
+          'controlEnabled' => !onCall,
+          'callBlocksControl' => onCall,
           'startCapture' || 'gesture' => true,
           _ => null,
         };
       });
     });
     tearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(HelpDevice.channel, null));
+
+    test("on a call, control off says why; hung up, it's checked again", () async {
+      onCall = true;
+      final s = await _waiting(_Bridge(), device: true);
+      await s.refreshControl();
+      expect(s.callBlocksControl, isTrue);
+      expect(s.controlOn, isFalse);
+      onCall = false;
+      await s.refreshControl();
+      expect(s.callBlocksControl, isFalse);
+      expect(s.controlOn, isTrue);
+      await s.end();
+    });
 
     test("let in only to watch stays so, back from Android's prompt, and taps aren't carried out", () async {
       final bridge = _Bridge();

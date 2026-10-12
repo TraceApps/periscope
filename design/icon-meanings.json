@@ -102,6 +102,14 @@
    "glyph": "cards-three"
   },
   {
+   "meaning": "Phone's notifications pulled down (helping on a phone)",
+   "glyph": "bell-simple"
+  },
+  {
+   "meaning": "Phone's Quick Settings pulled down (helping on a phone)",
+   "glyph": "faders-horizontal"
+  },
+  {
    "meaning": "Remote desktop session",
    "glyph": "screencast"
   },

@@ -81,6 +81,7 @@ pub enum Key {
     Home,
     Recents,
     Notifications,
+    QuickSettings,
 }
 
 /// What the device shows or does, from the session.
@@ -809,6 +810,7 @@ impl Touches {
                     Nav::Home => Key::Home,
                     Nav::Recents => Key::Recents,
                     Nav::Notifications => Key::Notifications,
+                    Nav::QuickSettings => Key::QuickSettings,
                 }));
             }
             InputEvent::Keysym { sym, down: true } => self.keysym(sym, out),
@@ -1025,10 +1027,16 @@ mod tests {
     #[test]
     fn a_phones_buttons_come_as_keys() {
         let mut t = Touches::default();
-        let out = feed(&mut t, &["n back", "n home", "n recents", "n notifications"], Instant::now(), 10);
+        let out = feed(&mut t, &["n back", "n home", "n recents", "n notifications", "n quicksettings"], Instant::now(), 10);
         assert_eq!(
             out,
-            vec![Gesture::Key(Key::Back), Gesture::Key(Key::Home), Gesture::Key(Key::Recents), Gesture::Key(Key::Notifications)]
+            vec![
+                Gesture::Key(Key::Back),
+                Gesture::Key(Key::Home),
+                Gesture::Key(Key::Recents),
+                Gesture::Key(Key::Notifications),
+                Gesture::Key(Key::QuickSettings)
+            ]
         );
         assert_eq!(wire::nav_message(Nav::Recents), "n recents");
         assert_eq!(wire::parse("n sideways"), None);

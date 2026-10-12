@@ -937,6 +937,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionPhoneRecents => 'Recent Apps';
 
   @override
+  String get sessionPhoneNotifications => 'Notifications';
+
+  @override
+  String get sessionPhoneQuickSettings => 'Quick Settings';
+
+  @override
   String get sessionControlLimited =>
       'You can look at this computer, not control it.';
 
@@ -10152,7 +10158,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpPhoneStepApp =>
-      'Install the Periscope app on this phone, if it isn\'t there yet.';
+      'Install the Periscope app on this phone, if it isn\'t there yet. Do it before you\'re on a call with your helper: Android may not allow installing apps during one.';
 
   @override
   String get helpPhoneGetApp => 'Get Periscope';
@@ -10226,6 +10232,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get getHelpControlOpen => 'Open Accessibility Settings';
+
+  @override
+  String get getHelpControlCall =>
+      'You\'re on a call, and Android won\'t let control be turned on during one. Hang up, turn it on, then call your helper back.';
 
   @override
   String get getHelpControlRestricted =>

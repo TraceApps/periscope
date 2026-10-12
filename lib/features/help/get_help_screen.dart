@@ -289,6 +289,10 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
           const SizedBox(height: Tk.s2),
           Text(on ? l.getHelpControlOn : l.getHelpControlOff, style: t.bodyMedium?.copyWith(color: c.textSecondary)),
           if (!on && HelpDevice.supported) ...<Widget>[
+            if (_session.callBlocksControl) ...<Widget>[
+              const SizedBox(height: Tk.s3),
+              Text(l.getHelpControlCall, style: t.bodyMedium?.copyWith(color: c.textPrimary, fontWeight: FontWeight.w600)),
+            ],
             const SizedBox(height: Tk.s3),
             OutlinedButton.icon(onPressed: () => unawaited(HelpDevice.openControlSettings()), icon: const Icon(PsIcons.gear, size: 18), label: Text(l.getHelpControlOpen)),
             const SizedBox(height: Tk.s2),

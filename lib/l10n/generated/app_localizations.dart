@@ -1696,6 +1696,18 @@ abstract class AppLocalizations {
   /// **'Recent Apps'**
   String get sessionPhoneRecents;
 
+  /// No description provided for @sessionPhoneNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get sessionPhoneNotifications;
+
+  /// No description provided for @sessionPhoneQuickSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Settings'**
+  String get sessionPhoneQuickSettings;
+
   /// No description provided for @sessionControlLimited.
   ///
   /// In en, this message translates to:
@@ -16338,7 +16350,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpPhoneStepApp.
   ///
   /// In en, this message translates to:
-  /// **'Install the Periscope app on this phone, if it isn\'t there yet.'**
+  /// **'Install the Periscope app on this phone, if it isn\'t there yet. Do it before you\'re on a call with your helper: Android may not allow installing apps during one.'**
   String get helpPhoneStepApp;
 
   /// No description provided for @helpPhoneGetApp.
@@ -16460,6 +16472,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open Accessibility Settings'**
   String get getHelpControlOpen;
+
+  /// No description provided for @getHelpControlCall.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re on a call, and Android won\'t let control be turned on during one. Hang up, turn it on, then call your helper back.'**
+  String get getHelpControlCall;
 
   /// No description provided for @getHelpControlRestricted.
   ///

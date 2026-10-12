@@ -870,7 +870,7 @@ export const STRINGS = {
   "helpPhoneGetApp": "Get Periscope",
   "helpPhoneOpen": "Open in Periscope",
   "helpPhoneStepAllow": "When Periscope asks whether to let {inviter} in, choose Allow, then let Android share your screen.",
-  "helpPhoneStepApp": "Install the Periscope app on this phone, if it isn't there yet.",
+  "helpPhoneStepApp": "Install the Periscope app on this phone, if it isn't there yet. Do it before you're on a call with your helper: Android may not allow installing apps during one.",
   "helpPhoneStepOpen": "Open this link in Periscope, then tap Start.",
   "helpPhoneStepStop": "When you're done, tap Stop. {inviter} can't connect again after that.",
   "helpReadyBody": "{name} is waiting for you. When you connect, their computer asks them to allow you. It's in your computers until they close it.",

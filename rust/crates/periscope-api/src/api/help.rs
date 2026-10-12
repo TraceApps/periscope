@@ -168,6 +168,7 @@ fn event(e: HostEvent) -> HelpEvent {
                     Key::Home => "home",
                     Key::Recents => "recents",
                     Key::Notifications => "notifications",
+                    Key::QuickSettings => "quicksettings",
                 }
                 .to_owned(),
             },
