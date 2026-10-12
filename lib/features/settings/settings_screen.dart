@@ -1877,49 +1877,61 @@ class _Swatch extends StatelessWidget {
     final fill = color;
     final swatch = GestureDetector(
       onTap: onTap,
+      behavior: HitTestBehavior.opaque,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
-        child: AnimatedContainer(
-          duration: Tk.quick,
-          width: 38,
-          height: 38,
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: selected ? c.textPrimary : Colors.transparent,
-              width: 2,
+        // A 44px hit target around the 38px swatch (the design system's minTap).
+        child: SizedBox(
+          width: Tk.minTap,
+          height: Tk.minTap,
+          child: Center(
+            child: AnimatedContainer(
+              duration: Tk.quick,
+              width: 38,
+              height: 38,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selected ? c.textPrimary : Colors.transparent,
+                  width: 2,
+                ),
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: fill,
+                  gradient: fill == null
+                      ? const SweepGradient(
+                          colors: <Color>[
+                            Color(0xFFFF5E5E),
+                            Color(0xFFFFD447),
+                            Color(0xFF5EE07A),
+                            Color(0xFF45D6C6),
+                            Color(0xFF5A8CFF),
+                            Color(0xFFD55EFF),
+                            Color(0xFFFF5E5E),
+                          ],
+                        )
+                      : null,
+                ),
+                child: fill == null
+                    ? const Icon(
+                        PsIcons.eyedropper,
+                        size: 18,
+                        color: Colors.white,
+                      )
+                    : selected
+                    ? Icon(
+                        PsIcons.check,
+                        size: 18,
+                        color: fill.computeLuminance() > 0.4
+                            ? Colors.black87
+                            : Colors.white,
+                      )
+                    : null,
+              ),
             ),
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: fill,
-              gradient: fill == null
-                  ? const SweepGradient(
-                      colors: <Color>[
-                        Color(0xFFFF5E5E),
-                        Color(0xFFFFD447),
-                        Color(0xFF5EE07A),
-                        Color(0xFF45D6C6),
-                        Color(0xFF5A8CFF),
-                        Color(0xFFD55EFF),
-                        Color(0xFFFF5E5E),
-                      ],
-                    )
-                  : null,
-            ),
-            child: fill == null
-                ? const Icon(PsIcons.eyedropper, size: 18, color: Colors.white)
-                : selected
-                ? Icon(
-                    PsIcons.check,
-                    size: 18,
-                    color: fill.computeLuminance() > 0.4
-                        ? Colors.black87
-                        : Colors.white,
-                  )
-                : null,
           ),
         ),
       ),

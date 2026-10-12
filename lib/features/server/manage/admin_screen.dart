@@ -567,6 +567,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
                   ])
                     ChoiceChip(
                       label: Text(label),
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
                       selected: (a.alerts['format'] ?? 'generic') == value,
                       onSelected: a.alerts['locked'] == true
                           ? null
