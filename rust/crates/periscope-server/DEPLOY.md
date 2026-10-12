@@ -46,7 +46,7 @@ PERISCOPE_RELAY_ADDRESS=yourname.asuscomm.com:28740
 
 Email and single sign-on can go in the same `.env` (see `.env.example`, and
 [the table of settings](https://github.com/thebigjoe1/periscope/blob/dev/docs/server.md#settings-from-the-environment)).
-Whatever is set there shows locked in Settings, and takes the setting away
+Whatever is set there shows locked in the web page's Server settings, and takes the setting away
 from the web page until you remove it.
 
 (Without a registry: `tool/deploy_server.sh user@server` from your PC
@@ -73,16 +73,17 @@ first and a QR code of it. Open it (the setup code comes with the link) and
 make your admin account. The code only works until an admin exists, so nobody who finds the
 server first can take it.
 
-Then, in **Settings** on the web page, the Connections card should show
+Then, in **Server > Connection** on the web page, it should show
 your public address and the relay address as set. Consider turning on
 two-step verification for your account (**Account**), and **Strong**
-passwords (**Settings**) before inviting anyone.
+passwords (**Server > Sign-In**) before inviting anyone.
 
 ## 5. Your computers and the app
 
-- **Add Device** on the web page gives a one-line install command for each
-  computer (Linux or Windows). It runs the agent with the desktop from then on.
-- In the Periscope app: **Settings → Periscope Server → Sign In** with
+- **Add Computer** on the web page gives a one-line install command for each
+  computer (Linux or Windows). The agent runs from then on (on Windows as a
+  service for the whole computer, by default).
+- In the Periscope app: **Sign In to a Server** (in the menu under you) with
   `https://periscope.example.com`. The server's computers appear in your
   host list.
 

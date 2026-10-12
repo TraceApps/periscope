@@ -26,7 +26,7 @@ drawing, especially when the machine's screens are asleep. Periscope nudges
 it automatically; if it still sticks, move a finger on the screen, or back
 out and connect again.
 
-**"Refused the sign-in" with KDE.** Set **Authentication** to **TLS Only**
+**"The server closed the connection right after sign-in" with KDE.** Set **Authentication** to **TLS Only**
 in Edit Host, and check the username and password set in KDE's Remote
 Desktop settings.
 
@@ -101,7 +101,7 @@ folder must already belong to that user.
 connection across the internet works only where the two routers let the
 ends reach each other directly. Forward the UDP port (28740 by default) to
 the server and set `PERISCOPE_RELAY_ADDRESS`, then **Server >
-Connections** should show the relay as on. A Cloudflare Tunnel carries the
+Connection** should show the relay as on. A Cloudflare Tunnel carries the
 web page but not UDP, which is why the relay needs the port forward.
 
 **"Through the server's relay" on the same network as the computer.** The
@@ -149,7 +149,7 @@ it.
 
 ## Files
 
-**"This host does not offer file access."** The machine needs SSH (and its
+**"This host doesn't offer file access."** The machine needs SSH (and its
 SFTP part) turned on. See [Files](files.md#file-browser).
 
 **On Linux, files copied on a Windows remote don't paste in my file

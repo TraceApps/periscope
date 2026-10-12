@@ -54,7 +54,7 @@ Sound comes through from Windows, GNOME and xrdp. KDE's Remote Desktop
   one at a time from the toolbar's **Monitors** button.
 - **Picture-in-Picture**: keep watching a session small while you use
   other apps. On Android it happens as you leave the app (Settings,
-  Connections, Picture-in-Picture), with Disconnect on the small window; on
+  Remote Desktop, Picture-in-Picture), with Disconnect on the small window; on
   Windows and Linux the toolbar's button shrinks Periscope into a small
   window on top of the others. Drag it, resize it from its corner, and
   double-click it to come back. It's watch-only; VNC sessions have it too.
@@ -84,7 +84,7 @@ password prompts that won't take a paste), **Send Files**, **Browse Files**,
 
 ## Sound, microphone and clipboard
 
-- **Play Remote Audio** brings the remote's sound to this device.
+- **Play Sound** brings the remote's sound to this device.
 - **Send Microphone** lets the remote hear this device's microphone, for
   calls on the remote machine. Android asks for permission the first time.
   Its button says whether it's on, muted, waiting for the computer to ask,

@@ -42,7 +42,7 @@ This passes the container only the two settings it needs. For anything from
 the table below (single sign-on, email, backups), list it under
 `environment:` the same way, or add `env_file: .env` to the service; a
 variable that's only in `.env` doesn't reach the server otherwise. The full
-`compose.yml` in `rust/crates/periscope-server/` already lists them all.
+`compose.yml` in `rust/crates/periscope-server/` lists the usual ones.
 
 ```sh
 PERISCOPE_PUBLIC_URL=https://periscope.example.com
@@ -63,7 +63,7 @@ The step-by-step guide, with the tunnel, the router and every setting, is
 
 Everything here is optional except the first two, and works from a `.env`
 beside the compose file, as long as the compose file passes it on (see
-above; `rust/crates/periscope-server/.env.example` has them all). Anything set in the environment wins over the web page's
+above; `rust/crates/periscope-server/.env.example` has the usual ones, and the table below has every one). Anything set in the environment wins over the web page's
 Server settings, which then show it locked; take the variable away and the
 setting is yours to change again.
 
@@ -80,7 +80,7 @@ setting is yours to change again.
 | `PERISCOPE_OIDC_AUTO_REGISTER` | Off by default: add anyone the provider lets in, as a member. Never makes the first account: finish setup first. |
 | `PERISCOPE_OIDC_ADMIN_CLAIM`, `_ADMIN_VALUE` | Make people admins when the claim has the value. Promotes only. |
 | `PERISCOPE_ALERT_WEBHOOK` | Where [alerts](#alerts) go (a webhook address). `_ALERT_FORMAT` is `ntfy`, `gotify`, `apprise`, `discord`, `slack` or `generic` (JSON); `_ALERT_TOPIC` is ntfy's topic or Apprise's tag, `_ALERT_TOKEN` (or `_TOKEN_FILE`) Gotify's application token or ntfy's access token; `_ALERT_EMAIL` on also emails the admins; `_ALERT_GRACE_MINUTES` (default 5). |
-| `PERISCOPE_BACKUP_SCHEDULE`, `_BACKUP_TIME`, `_BACKUP_RETENTION` | [Server backups](#backups-and-updates): `off`, `daily`, `weekly` or `monthly`; the time of day as `HH:MM` in UTC (default 03:00); how many to keep, 1 to 99 (default 7). Any of them set locks Server > Backups. |
+| `PERISCOPE_BACKUP_SCHEDULE`, `_BACKUP_TIME`, `_BACKUP_RETENTION` | [Server backups](#backups-and-updates): `off`, `daily`, `weekly` or `monthly`; the time of day as `HH:MM` in UTC (default 03:00); how many to keep, 1 to 99 (default 7). Any of them set locks Server > Server Backups. |
 | `PERISCOPE_BACKUP_PATH` | The folder backups are kept in (default `backups` inside the data folder). Point it at another disk or share. |
 | `PERISCOPE_SYNC_MAX_MB` | The most one [synced backup](#syncing-connections) of a person's connections may weigh (default 8; 0 turns syncing off). |
 | `PERISCOPE_WEB_TERMINAL` | `on` or `off`: [the web terminal](#hosts-and-the-web-terminal) (default off; set, it locks the Server switch). |
@@ -165,7 +165,7 @@ Undo.
 - **Members** see and connect to their own computers and the ones shared
   with them. **Admins** also manage people, deploy keys, updates, activity
   and settings. The last admin can't step down, so there's always one.
-- **Reset Password** makes a link, good for 24 hours, for someone who has
+- **Make Reset Link** makes a link, good for 24 hours, for someone who has
   forgotten theirs; using it signs them out everywhere else.
 - **Remove** signs someone out for good; their computers move to you.
 
@@ -281,14 +281,14 @@ The apps also show **Forgot password?** when the server can send email.
 How someone is found when they come back from the provider, in order:
 
 1. **Linked before:** they added it from Account, or came in by it already.
-2. **By email:** with **Link people by email** on (it is by default), the
+2. **By email:** with **Link People by Verified Email** on (it is by default), the
    provider says their address is verified and exactly one person here has
    that address (Account > Sign-In Methods). Authentik (2025.10 and later)
    says every address is unverified unless its email mapping is changed, so
    with it people add the provider from Account instead. An address someone
    here already has is never given a second account: that sign-in is refused
    and says so.
-3. **Added as new:** with **Add new people** on (off by default), anyone
+3. **Added as new:** with **Add New People** on (off by default), anyone
    the provider lets in gets a member account with no password (and their
    address, if the provider says it's verified).
 
@@ -370,7 +370,7 @@ console, top to bottom:
   Wi-Fi, with their addresses and MAC addresses.
 - **Settings**, one list: its group, tags, **Connecting** (Connect Right Away
   or Ask Every Time), Offline Alerts, Connection Notices, Wake Through,
-  Detailed Logging, its logs and notes. Then its **Share Links**.
+  Detailed Logging, its logs and notes. Then its **Share Link**.
 - **Periscope Agent**: its version, what it can do and how it runs (**Runs As:
   Service**, from startup and at the sign-in and lock screens, or **This
   Person**, limited, with **Upgrade to Full Access** for admins on Windows;
@@ -386,8 +386,9 @@ folder (`/opt/periscope/agents` in the image, or `PERISCOPE_AGENTS`):
 `periscope-agent-linux-x86_64`, `periscope-agent-linux-aarch64` and
 `periscope-agent-windows-x64.exe`. Deploy lists each with its build, and
 matches every computer to its own: a Windows computer is never offered a
-Linux build. The image from `tool/build_server_image.sh` has all three; a
-build missing from the folder just means that kind of computer can't be
+Linux build. The image from `tool/build_server_image.sh` has the Linux
+build for the machine it was made on and the Windows one (and the other
+Linux one if it's already in `build/`); a build missing from the folder just means that kind of computer can't be
 added or updated from this server.
 
 ### Finding and acting on many computers
@@ -777,7 +778,7 @@ in Activity. Only the computer's owner and admins can make them.
 Everyone can keep their saved connections (hosts, and if they choose their
 passwords and SSH keys, settings and snippets) on the server, as a backup that
 a new phone or computer restores from, or that stays in step between their
-devices (**Keep In Sync Automatically**, which merges host by host). It is optional: the app keeps working from its own
+devices (**Keep in Sync Automatically**, which merges host by host). It is optional: the app keeps working from its own
 files, and nothing is sent until the person uses **Account > Synced
 Connections > Sync to the Server** in the app.
 
@@ -870,7 +871,7 @@ allow (both ends learn their public address from a public service, STUN).
 Where that isn't possible, it goes through the server's relay, still
 encrypted end to end. **Session Info** in a session says which it is.
 
-**Server > Connections** shows the server's address, the relay's port and
+**Server > Connection** shows the server's address, the relay's port and
 address, and whether it's on.
 
 ## Signing in from the app
@@ -973,7 +974,7 @@ running server, so nothing stops while it's made.
   is signed out; computers reconnect by themselves. **It needs the server to
   start itself again** (Docker's `restart: unless-stopped`, as in
   `compose.yml`).
-- **A new server restores too:** on the first-run page, **Restore From A
+- **A new server restores too:** on the first-run page, **Restore from a
   Backup Instead** takes a backup file and the setup code, so moving or
   rebuilding a server doesn't mean setting it up again.
 - Every backup, schedule change, deletion and restore is in

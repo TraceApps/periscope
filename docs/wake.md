@@ -41,7 +41,7 @@ So to wake a machine from elsewhere (over Tailscale, say), Periscope sends the
 packet through a machine already on that network, usually your router.
 
 Set it up once in **Settings > Wake > Wake Routers**: turn on SSH on the
-router (on ASUS: Administration > System), then **Add your router**. After
+router (on ASUS: Administration > System), then **Add Your Router**. After
 that, every machine on its network wakes through it, and Periscope looks up
 their addresses through it too, with no per-host setup. A single machine can
 still override this with **Wake Through** in its own settings.

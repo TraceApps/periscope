@@ -63,7 +63,7 @@ quality or the remote keyboard layout, for this host alone.
 ## Quick Connect
 
 To connect without saving anything, type an address in the search bar at
-the top of the Hosts screen and choose **Connect to** it.
+the top of the Computers screen and choose **Connect to** it.
 
 ## Links
 
@@ -98,7 +98,7 @@ Periscope reads:
   own folder.
 - **aRDP and bVNC** exports (their settings XML).
 - **SSH configs** (`~/.ssh/config`). On a computer, **Settings > Backup and Import >
-  Import From SSH Config** reads yours directly, following its `Include`s,
+  Import from SSH Config** reads yours directly, following its `Include`s,
   and can bring in the key files your hosts sign in with (a passphrase is
   asked once; a key you've already saved is reused). Each host comes with its
   user, port, port forwards and agent forwarding, resolved the way `ssh`

@@ -67,8 +67,7 @@ SSH host and go.
   they read out and nothing left installed afterwards.
 - **Small teams:** one server, accounts with roles, computers shared with
   the people who need them, and an activity log of who connected where.
-- **Coming later:** HEVC, and fleets of computers
-  with single sign-on.
+- **Coming later:** fleets of computers.
 
 ## Principles
 
@@ -194,11 +193,11 @@ the agent and server are newer, working daily, and changing fast.
 | Game controllers as virtual Xbox controllers (browser, Android, Linux and Windows app) | Working |
 | Mouse capture for games | Working in the browser, on Android and Linux (X11 and Wayland); Windows app built, not yet tried on a PC; RDP and VNC move the pointer by as much |
 | Direct connections across the internet (STUN), relay when there's no way | Working; direct across networks depends on the routers |
-| Agent on Windows (DXGI, Media Foundation/NVENC/AMF, per-user install) | Working |
-| Virtual display at the viewer's size and refresh rate (KDE Plasma 6) | Working |
+| Agent on Windows (DXGI, Media Foundation/NVENC/AMF, a service for the whole computer by default) | Working |
+| Virtual display at the viewer's size and refresh rate (KDE Plasma 6; Windows with the Virtual Display Driver) | Working |
 | Game Mode: smooth motion and the least delay first | Working |
 | Chat between the viewer and whoever's at the computer | Working |
-| HEVC where both ends support it | Planned |
+| H.265 (HEVC) where both ends support it | Working |
 | Recording a session (the app: MP4 with the agent's sound; the browser: WebM) | Working |
 | Fleets | Planned |
 
@@ -211,7 +210,7 @@ the agent and server are newer, working daily, and changing fast.
   for the relay. [Running Periscope Server](rust/crates/periscope-server/DEPLOY.md)
   has the compose file and every step; [Periscope Server](docs/server.md)
   in the user guide covers using it.
-- **Periscope Agent:** from the server's web page, **Add Device** gives a
+- **Periscope Agent:** from the server's web page, **Add Computer** gives a
   one-line install command for the computer. Without a server,
   `periscope-agent install` on the computer, then add it in the app as an
   **Agent** host. See [Periscope Agent](docs/agent.md).

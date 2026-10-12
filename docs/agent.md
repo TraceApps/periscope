@@ -30,7 +30,7 @@ streaming uses) and virtual displays the Virtual Display Driver; an admin
 installs either from the computer's page (see
 [Drivers on Windows](#drivers-on-windows)).
 
-**Add a Computer**, the install link's page and deploy keys (web console and
+**Add Computer**, the install link's page and deploy keys (web console and
 app) ask two things: the **platform** (Windows or Linux; the one you're on to
 start with) and who it's **for**: **Whole Computer** (the service) or **Just
 Me** (the signed-in person). Each shows what it means and one command to copy:
@@ -198,9 +198,10 @@ and go; none at the sign-in screen). The clipboard isn't carried by the service 
 ## Installing it
 
 **With a Periscope Server** (the easy way): on the server's web page, press
-**Add Device**, choose **This Computer** or **Another Computer**, and run the
-one-line command it shows on that computer. The agent installs for your
-user, starts with your desktop from then on, and appears in **Computers**. See
+**Add Computer**, choose **This Computer** or **Another Computer**, and run the
+one-line command it shows on that computer. The agent installs (for the whole
+computer or just you, as you choose; see below), runs from then on, and
+appears in **Computers**. See
 [Periscope Server](server.md#adding-computers).
 
 **Without a server:** copy `periscope-agent` to the computer and run
@@ -340,7 +341,7 @@ In a session:
 - **Chat** (the toolbar) talks to whoever's at the computer; see
   [At the computer](#at-the-computer) for their side.
 - **Sound** plays unless you mute it (the session menu, or **Settings >
-  Remote Desktop > Play Remote Audio**).
+  Remote Desktop > Play Sound**).
 - **Changing networks** (Wi-Fi to mobile data and back) doesn't end the
   session: it reconnects by itself, keeping the last picture on screen with
   a small **Reconnecting** note, and comes back on the monitor you were on.
