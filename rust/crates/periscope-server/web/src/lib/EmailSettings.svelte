@@ -108,7 +108,7 @@
         </div>
       </div>
       <label class="row">
-        <input type="checkbox" class="toggle" bind:checked={secure} disabled={locked}>
+        <input type="checkbox" role="switch" class="toggle" bind:checked={secure} disabled={locked}>
         <span><b>TLS from the Start</b><span class="hint">On for port 465. Off for 587, which upgrades by itself where the server offers it.</span></span>
       </label>
       <div class="two">

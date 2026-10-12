@@ -4036,6 +4036,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navExpand => 'Expand Sidebar';
 
   @override
+  String get navSkipToContent => 'Skip to Content';
+
+  @override
   String get navFavorites => 'Favorites';
 
   @override

@@ -137,7 +137,7 @@
         </div>
       {/if}
       <label class="row">
-        <input type="checkbox" class="toggle" bind:checked={email} disabled={locked || !emailPossible}>
+        <input type="checkbox" role="switch" class="toggle" bind:checked={email} disabled={locked || !emailPossible}>
         <span><b>{t('adminAlertsEmail')}</b><span class="hint">{emailPossible ? 'Each admin with an address under Account.' : 'Set up Email above first.'}</span></span>
       </label>
       <div class="field narrow">

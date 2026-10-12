@@ -192,11 +192,11 @@
     <section class="card" aria-labelledby="features">
       <h2 id="features">Features</h2>
       <label class="switch">
-        <input type="checkbox" class="toggle" bind:checked={pictures} onchange={savePictures}>
+        <input type="checkbox" role="switch" class="toggle" bind:checked={pictures} onchange={savePictures}>
         <span><b>{t('adminPictures')}</b><span class="muted">{t('adminPicturesBody')}</span></span>
       </label>
       <label class="switch">
-        <input type="checkbox" class="toggle" bind:checked={terminal} disabled={info.web_terminal_locked} onchange={saveTerminal}>
+        <input type="checkbox" role="switch" class="toggle" bind:checked={terminal} disabled={info.web_terminal_locked} onchange={saveTerminal}>
         <span><b>{t('adminWebTerminal')}</b><span class="muted">{t('adminWebTerminalBody')}{info.web_terminal_locked ? ` ${t('adminWebTerminalLocked')}` : ''}</span></span>
       </label>
     </section>

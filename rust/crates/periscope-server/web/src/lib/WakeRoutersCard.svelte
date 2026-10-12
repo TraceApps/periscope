@@ -188,7 +188,7 @@
   <label class="setting">
     <span class="what"><span class="label">Confirm Before Waking</span>
       <span class="hint">Asks before waking a machine, so it never wakes by accident.</span></span>
-    <input type="checkbox" class="switch" checked={appearance.confirmWake} onchange={(e) => { appearance.confirmWake = e.currentTarget.checked; saveLook(); chose('confirm_wake'); }}>
+    <input type="checkbox" role="switch" class="switch" checked={appearance.confirmWake} onchange={(e) => { appearance.confirmWake = e.currentTarget.checked; saveLook(); chose('confirm_wake'); }}>
   </label>
   {#if !enabled}
     <p class="muted">A router is one of your saved SSH hosts, which needs the web terminal on. {user.role === 'admin' ? 'Turn it on in Server > Features.' : 'An admin can turn it on.'}</p>

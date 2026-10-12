@@ -63,7 +63,7 @@
   <label class="setting">
     <span class="what"><span class="label">Pure Black</span>
       <span class="hint">{dark ? 'True black in the dark, for OLED screens.' : 'For the dark theme.'}</span></span>
-    <input type="checkbox" class="switch" checked={appearance.black} disabled={!dark}
+    <input type="checkbox" role="switch" class="switch" checked={appearance.black} disabled={!dark}
       onchange={(e) => set('black', e.currentTarget.checked)}>
   </label>
 
@@ -79,13 +79,13 @@
   <label class="setting">
     <span class="what"><span class="label">Tight Spacing</span>
       <span class="hint">Tighter spacing, more on screen.</span></span>
-    <input type="checkbox" class="switch" checked={appearance.compact} onchange={(e) => set('compact', e.currentTarget.checked)}>
+    <input type="checkbox" role="switch" class="switch" checked={appearance.compact} onchange={(e) => set('compact', e.currentTarget.checked)}>
   </label>
 
   <label class="setting">
     <span class="what"><span class="label">Reduce Motion</span>
       <span class="hint">No sliding or fading, on top of the system's setting.</span></span>
-    <input type="checkbox" class="switch" checked={appearance.calm} onchange={(e) => set('calm', e.currentTarget.checked)}>
+    <input type="checkbox" role="switch" class="switch" checked={appearance.calm} onchange={(e) => set('calm', e.currentTarget.checked)}>
   </label>
 </section>
 

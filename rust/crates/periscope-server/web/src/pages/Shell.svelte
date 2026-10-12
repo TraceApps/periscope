@@ -114,6 +114,27 @@
   const you = { path: '/you', label: t('navYou') };
   const mine = [account, settings, you];
   let menuOpen = $state(false);
+  let mainEl = $state(null);
+  let menuEl = $state(null);
+  let mineBtn = $state(null);
+  let routed = false;
+
+  // The You menu is a role="menu": arrow keys move between items, Escape
+  // closes it back to the button, as a menu should.
+  function menuKey(e) {
+    const items = [...(menuEl?.querySelectorAll('[role=menuitem]') ?? [])];
+    if (!items.length) return;
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    else if (e.key === 'Home') { e.preventDefault(); items[0].focus(); }
+    else if (e.key === 'End') { e.preventDefault(); items[items.length - 1].focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); menuOpen = false; mineBtn?.focus(); }
+  }
+  // Opening it with the keyboard lands on the first item.
+  $effect(() => {
+    if (menuOpen && menuEl) menuEl.querySelector('[role=menuitem]')?.focus();
+  });
 
   // The current place's highlight: one shape that slides to whichever place
   // is current, as the selector pills do (the app's sidebar too). Not on a
@@ -196,6 +217,14 @@
     return () => removeEventListener('popstate', back);
   });
 
+  // After a page change (not the first render), move focus to the new
+  // content so keyboard and screen-reader users land where it is.
+  $effect(() => {
+    path;
+    if (!routed) { routed = true; return; }
+    mainEl?.focus({ preventScroll: true });
+  });
+
   // The address names the page shown: one this person can't open (an admin
   // place, for a member) becomes the one they get, and You, wider than a
   // phone, is your name's menu, so Account.
@@ -229,6 +258,7 @@
 
 <!-- A terminal on a phone is the whole page: no header, no bottom tabs. -->
 <div class="shell" class:immersive={!!terminalId}>
+  <a class="skip" href="#main" onclick={(e) => { e.preventDefault(); mainEl?.focus(); }}>{t('navSkipToContent')}</a>
   <nav aria-label="Main" class:slim={!wide}>
     <!-- As the app's: its mark and name with the button that closes it at
          the end; slim, just the button. -->
@@ -260,7 +290,7 @@
       </a>
     </div>
     <div class="me" class:current={current === account || current === you}>
-      <button class="mine" type="button" aria-haspopup="menu" aria-expanded={menuOpen} aria-label="You, {user.name}: Account, Settings, Sign Out"
+      <button class="mine" type="button" bind:this={mineBtn} aria-haspopup="menu" aria-expanded={menuOpen} aria-label="You, {user.name}: Account, Settings, Sign Out"
         title={wide ? undefined : user.name} onclick={() => (menuOpen = !menuOpen)}>
         <Avatar name={user.name} id={user.id} picture={user.picture} size={36} />
         <div class="who">
@@ -275,7 +305,7 @@
       {#if menuOpen}
         <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
         <div class="scrim" onclick={() => (menuOpen = false)}></div>
-        <div class="menu" role="menu" aria-label="You">
+        <div class="menu" role="menu" aria-label="You" bind:this={menuEl} onkeydown={menuKey}>
           <a role="menuitem" href="/account" onclick={(e) => go(e, '/account')}><Icon name="user" size={18} />{t('manageAccount')}</a>
           <a role="menuitem" href="/settings" onclick={(e) => go(e, '/settings')}><Icon name="gear" size={18} />{t('navSettings')}</a>
           <button role="menuitem" type="button" onclick={() => { menuOpen = false; showingKeys = true; }}><Icon name="command" size={18} />{t('shortcutsTitle')}</button>
@@ -286,7 +316,7 @@
     </div>
   </nav>
 
-  <main>
+  <main id="main" tabindex="-1" bind:this={mainEl}>
     <!-- A person's page has its own way back, to People. -->
     {#if underYou && !personId}
       <a class="to-you" href="/you" onclick={(e) => go(e, '/you')}><Icon name="arrow-left" size={18} />{t('navYou')}</a>
@@ -355,6 +385,11 @@
 
 <style>
   .shell { display: flex; min-height: 100%; }
+  /* Hidden until focused: the first Tab lands here, to jump the nav. */
+  .skip { position: fixed; top: 8px; left: 8px; z-index: 100; padding: 10px 16px; border-radius: var(--r-md);
+    background: var(--accent); color: var(--on-accent); font-weight: 600; transform: translateY(-150%); transition: transform 120ms ease; }
+  .skip:focus { transform: translateY(0); }
+  main:focus { outline: none; }
   /* Its width eases between slim and opened out; names are clipped rather
      than wrapped, so they show as it widens. */
   nav { width: 248px; flex-shrink: 0; padding: 24px 16px; background: var(--surface); border-right: 1px solid var(--border);

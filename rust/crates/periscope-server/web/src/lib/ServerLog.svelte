@@ -76,7 +76,7 @@
       <input type="search" placeholder="Filter" bind:value={query}>
     </label>
     <label class="switch">
-      <input type="checkbox" class="toggle" bind:checked={wakeOnly}>
+      <input type="checkbox" role="switch" class="toggle" bind:checked={wakeOnly}>
       <span>Wake Only</span>
     </label>
   </div>

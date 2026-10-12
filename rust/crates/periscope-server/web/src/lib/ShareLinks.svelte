@@ -73,7 +73,7 @@
       </div>
     </div>
     <label class="switch">
-      <input type="checkbox" class="toggle" bind:checked={ask}>
+      <input type="checkbox" role="switch" class="toggle" bind:checked={ask}>
       <span><b>Ask at the Computer First</b><span class="muted small">Someone there allows each viewer. Turn it off for a computer nobody sits at.</span></span>
     </label>
     <div><button class="button primary small" disabled={busy}><Icon name="link" size={16} />Make a Link</button></div>

@@ -299,6 +299,7 @@ export const STRINGS = {
   "navServer": "Server",
   "navSessions": "Sessions",
   "navSettings": "Settings",
+  "navSkipToContent": "Skip to Content",
   "navYou": "You",
   "peopleComputersLabel": "Computers",
   "peopleJoined": "Joined",

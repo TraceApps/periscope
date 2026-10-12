@@ -110,12 +110,12 @@
     </div>
 
     <label class="row">
-      <input type="checkbox" class="toggle" bind:checked={linkByEmail}>
+      <input type="checkbox" role="switch" class="toggle" bind:checked={linkByEmail}>
       <span><b>{t('adminSsoLinkByEmail')}</b>
         <span class="hint">When the provider says an address is verified and it's one person's here (Account), they're signed in as them.</span></span>
     </label>
     <label class="row">
-      <input type="checkbox" class="toggle" bind:checked={autoRegister}>
+      <input type="checkbox" role="switch" class="toggle" bind:checked={autoRegister}>
       <span><b>{t('adminSsoAutoRegister')}</b>
         <span class="hint">Anyone the provider lets in gets a member account, with no password. Leave it off to add people yourself.</span></span>
     </label>
@@ -139,7 +139,7 @@
         </div>
         <span class="hint">People it matches are made admins. They're never made members again by it, so the provider can't lock the last admin out.</span>
         <label class="row">
-          <input type="checkbox" class="toggle" bind:checked={enabled}>
+          <input type="checkbox" role="switch" class="toggle" bind:checked={enabled}>
           <span><b>On</b><span class="hint">Off hides its button, and keeps everything else.</span></span>
         </label>
       </div>

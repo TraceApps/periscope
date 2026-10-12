@@ -6730,6 +6730,12 @@ abstract class AppLocalizations {
   /// **'Expand Sidebar'**
   String get navExpand;
 
+  /// No description provided for @navSkipToContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip to Content'**
+  String get navSkipToContent;
+
   /// No description provided for @navFavorites.
   ///
   /// In en, this message translates to:

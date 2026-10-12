@@ -63,7 +63,7 @@
       <label class="row">
         <!-- On: passwords work, as the app's switch (never a switch named
              for turning something off). -->
-        <input type="checkbox" class="toggle" checked={data.password_login !== false} disabled={busy || data.password_login_locked}
+        <input type="checkbox" role="switch" class="toggle" checked={data.password_login !== false} disabled={busy || data.password_login_locked}
           onchange={(e) => setPasswords(e.currentTarget.checked)}>
         <span><b>{t('adminPasswordLogin')}</b>
           <span class="hint">{data.password_login_locked ? t('adminPasswordLoginLocked') : t('adminPasswordLoginBody')}</span></span>
