@@ -18,7 +18,7 @@
   import { claimArrival, arrival } from '../lib/lens.svelte.js';
   import Reconnecting from '../lib/Reconnecting.svelte';
   import HostKeyAsk from '../lib/HostKeyAsk.svelte';
-  import { DesktopView } from '../lib/desktop-view.js';
+  import { DesktopView, minimap } from '../lib/desktop-view.js';
   import { TouchInterpreter } from '../lib/touch.js';
   import { capture as captureKeyboard } from '../lib/soft-keyboard.js';
   import { LAYOUTS, guessLayout, strokeFor, ALT_GR, SHIFT } from '../lib/keyboard-layouts.js';
@@ -28,6 +28,7 @@
   import { sendPicture, smallPicture } from '../lib/picture.js';
   import { toast } from '../lib/toast.svelte.js';
   import { menuKeys } from '../lib/menu-keys.js';
+  import { throughServer, rttText, rttLevel } from '../lib/round-trip.js';
 
   let { id, onBack } = $props();
   let host = $state(null);
@@ -155,6 +156,9 @@
   let loupeCanvas = $state(null);
   let stats = $state({ fps: 0, kbps: 0 });
   let frames = 0, received = 0, statTimer = null, barTimer = null, noticeTimer = null;
+  // The round trip's halves: this page to the server (a ping every 2 s) and
+  // the server to the computer (its connection's, said once a second).
+  let pageRtt = null, computerRtt = null, pingTimer = null;
   // Performance, as the app's overlay: the last half minute, newest last.
   // On or off is this browser's, the same choice as the agent viewer's.
   let statsHistory = $state([]);
@@ -288,6 +292,8 @@
     stopRecording();
     try { pipVideo?.srcObject && document.pictureInPictureElement === pipVideo && document.exitPictureInPicture(); } catch {}
     clearInterval(statTimer);
+    clearInterval(pingTimer);
+    clearTimeout(mapTimer);
     clearTimeout(barTimer);
     releaseMouse();
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
@@ -376,8 +382,13 @@
             frames = 0; received = 0;
             statsHistory = [];
             if (!hostList) loadHostList();
+            pageRtt = computerRtt = null;
+            clearInterval(pingTimer);
+            const ping = () => send({ t: 'ping', at: performance.now() });
+            ping();
+            pingTimer = setInterval(ping, 2000);
             statTimer = setInterval(() => {
-              stats = { fps: frames, kbps: Math.round((received * 8) / 1000) };
+              stats = { fps: frames, kbps: Math.round((received * 8) / 1000), rtt: throughServer(pageRtt, computerRtt) };
               statsHistory = [...statsHistory.slice(-29), stats];
               frames = 0; received = 0;
             }, 1000);
@@ -385,7 +396,9 @@
           }
           resizeTo(m.width, m.height);
           if (!scalingApplied) { scalingApplied = true; defaultScaling(); }
-        } else if (m.type === 'size') resizeTo(m.width, m.height);
+        } else if (m.type === 'pong') pageRtt = performance.now() - m.at;
+        else if (m.type === 'link') computerRtt = m.rtt;
+        else if (m.type === 'size') resizeTo(m.width, m.height);
         else if (m.type === 'clipboard') clipboardText = m.text;
         else if (m.type === 'drive') { drive = m.token; loadFiles(); }
         else if (m.type === 'mic') { if (m.rate > 0) micStart(m.rate); else micStop(false); }
@@ -469,8 +482,58 @@
   // Shows the view as the model has it.
   function applyView() {
     const r = view.rect;
+    const moved = r.x !== shown.x || r.y !== shown.y || r.width !== shown.width;
     shown = { ...r, fitted: view.isFitted, scale: view.scale };
     if (loupe) drawLoupe();
+    if (moved && view.overflows) pokeMap();
+  }
+
+  // The app's minimap while zoomed: the whole desktop small, live, with the
+  // part on screen outlined; it shows while the view moves, then fades, and
+  // dragging on it moves the view there.
+  let mapShown = $state(false), mapCanvas = $state(null), mapTimer = null, mapPaint = null;
+  const map = $derived.by(() => {
+    void shown;
+    return stage === 'screen' && size.width ? minimap(view, innerWidth >= 600 ? 200 : 140, 110) : null;
+  });
+  function pokeMap(hold = 1400) {
+    mapShown = true;
+    clearTimeout(mapTimer);
+    mapTimer = setTimeout(() => { mapShown = false; }, hold);
+  }
+  function paintMap() {
+    const c = mapCanvas;
+    if (!c || !canvas || !canvas.width) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext('2d');
+    g.imageSmoothingQuality = 'medium';
+    g.drawImage(canvas, 0, 0, w, h);
+  }
+  // Live while it shows, ten times a second.
+  $effect(() => {
+    if (!mapShown || !map || !mapCanvas) return;
+    paintMap();
+    mapPaint = setInterval(paintMap, 100);
+    return () => clearInterval(mapPaint);
+  });
+  function mapMove(e) {
+    const m = map;
+    if (!m) return;
+    const b = e.currentTarget.getBoundingClientRect();
+    userZoomed = true;
+    view.centerOn((e.clientX - b.left) / m.k, (e.clientY - b.top) / m.k);
+    applyView();
+  }
+  function mapDown(e) {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    mapMove(e);
+  }
+  function mapDrag(e) {
+    pokeMap();
+    if (e.buttons || e.pointerType === 'touch') mapMove(e);
   }
 
   // The app's Automatic scaling: fit, unless that wastes most of the screen
@@ -1399,6 +1462,13 @@
       {/if}
     {/if}
     {#if recording}<div class="rec" role="status"><i aria-hidden="true"></i>{t('sessionRecordingBadge', { time: recElapsed })}</div>{/if}
+    {#if map}
+      <div class="minimap" class:on={mapShown} role="img" aria-label={t('sessionMinimap')} style:width="{map.width}px" style:height="{map.height}px"
+        onpointerdown={mapDown} onpointermove={mapDrag}>
+        <canvas bind:this={mapCanvas} aria-hidden="true"></canvas>
+        <i class="seen" style:left="{map.box.x}px" style:top="{map.box.y}px" style:width="{map.box.width}px" style:height="{map.box.height}px"></i>
+      </div>
+    {/if}
     {#if statsOn && size.width}
       {@const now = statsHistory.at(-1)}
       <!-- Performance, as the app's overlay: frames a second with a half
@@ -1412,8 +1482,8 @@
         </div>
         <div class="perf-row">
           <div class="cell"><span class="k">{t('statsBandwidth')}</span><span class="v">{now ? kbpsText(now.kbps) : '–'}</span></div>
-          <!-- Through the server, the connection reports no round trip, so
-               none is shown rather than a dash for good. -->
+          <!-- Through the server: this page to it and it to the computer. -->
+          <div class="cell"><span class="k">{t('statsLatency')}</span><span class="v"><i class="dot {rttLevel(now?.rtt) ?? ''}" aria-hidden="true"></i>{rttText(now?.rtt)}</span></div>
         </div>
         <span class="k">{size.width}×{size.height}</span>
       </div>
@@ -1569,10 +1639,22 @@
      dark one, below the toolbar at the left, as the app's. */
   .perf { position: absolute; left: 12px; top: 74px; z-index: 2; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--s3); border-radius: var(--r-md);
     background: color-mix(in srgb, var(--raised) 90%, transparent); border: 1px solid var(--border); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); pointer-events: none; }
+  /* The minimap: below the toolbar at the right, as the app's; what's off
+     screen dimmed, what's on it outlined. */
+  .minimap { position: absolute; right: 12px; top: 74px; z-index: 2; border-radius: var(--r-sm); overflow: hidden; border: 1px solid rgb(255 255 255 / 0.3);
+    box-shadow: var(--shadow-md); background: #000; opacity: 0; pointer-events: none; transition: opacity var(--move) var(--ease); touch-action: none; cursor: grab; }
+  .minimap.on { opacity: 1; pointer-events: auto; }
+  .minimap canvas { display: block; width: 100%; height: 100%; }
+  .minimap .seen { position: absolute; box-sizing: border-box; border: 1.5px solid var(--accent); border-radius: 3px; box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.45); }
+  @media (prefers-reduced-motion: reduce) { .minimap { transition: none; } }
   .perf-row { display: flex; align-items: flex-end; gap: var(--s3); }
   .perf .cell { display: flex; flex-direction: column; gap: 1px; }
   .perf .k { font: 600 12px var(--font); color: var(--text-2); }
   .perf .v { display: inline-flex; align-items: center; gap: var(--s1); font: 600 12px var(--font); font-variant-numeric: tabular-nums; color: var(--text); }
+  .perf .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
+  .perf .dot.good { background: var(--online); }
+  .perf .dot.fair { background: var(--accent); }
+  .perf .dot.poor { background: var(--danger); }
   .notice { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: var(--s2) 14px; border-radius: var(--r-md);
     background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); pointer-events: none; z-index: 2; font-size: var(--fs-body); text-align: center; }
   .keybar { display: flex; gap: 6px; padding: 6px var(--s2) calc(6px + env(safe-area-inset-bottom)); overflow-x: auto; background: color-mix(in srgb, var(--raised) 94%, transparent);

@@ -893,7 +893,11 @@ session screen: a tab at the top folds the toolbar away; the toolbar has the
 go to the computer) and a menu with View Only, Send Ctrl+Alt+Del, Send My
 Clipboard, Shared Files, Save Screenshot and Session Info. On a touch screen
 the screen works as a trackpad (drag to move, tap to click, two fingers to
-right-click or scroll) or directly. An RDP host's **Authentication**
+right-click or scroll) or directly. Zoomed in (pinch, or Actual Size on a
+desktop bigger than the window), an overview in the corner shows where you
+are, as in the app; drag on it to move. **Show Performance** has frames a
+second, bandwidth and the round trip, your browser to the server plus the
+server to the computer. An RDP host's **Authentication**
 (Automatic, TLS only or NLA) is shared with the app's.
 **Display Options** (quality, desktop size, text size on the computer, keyboard
 layout and the desktop effects) are kept on the host or chosen for one session.

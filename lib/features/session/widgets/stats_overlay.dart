@@ -87,6 +87,20 @@ String formatKbps(int kbps) => kbps >= 1000
     ? '${(kbps / 1000).toStringAsFixed(kbps >= 10000 ? 0 : 1)} Mb/s'
     : '$kbps kb/s';
 
+/// A round trip in words: under a millisecond on a local network. The web
+/// console's is `rttText` in web/src/lib/round-trip.js.
+String rttText(int? ms) => ms == null ? '–' : (ms < 1 ? '<1 ms' : '$ms ms');
+
+/// Good to 30 ms, fair to 80 (where [SessionStats.why] starts saying why),
+/// poor beyond; the web console's `rttLevel`.
+String? rttLevel(int? ms) => ms == null
+    ? null
+    : ms <= 30
+    ? 'good'
+    : ms <= 80
+    ? 'fair'
+    : 'poor';
+
 /// A small see-through panel of how the session is doing: frames a second
 /// with a half-minute trace, bandwidth, the network's round trip, and what
 /// the picture is encoded with.
@@ -104,13 +118,12 @@ class StatsOverlay extends StatelessWidget {
       builder: (context, all, _) {
         final now = all.isEmpty ? null : all.last;
         final rtt = now?.rttMs;
-        final rttColor = rtt == null
-            ? c.textFaint
-            : rtt < 30
-            ? c.reachable
-            : rtt < 90
-            ? c.accent
-            : c.danger;
+        final rttColor = switch (rttLevel(rtt)) {
+          'good' => c.reachable,
+          'fair' => c.accent,
+          'poor' => c.danger,
+          _ => c.textFaint,
+        };
         final label = TextStyle(
           fontFamily: uiFont,
           fontSize: 12,
@@ -203,7 +216,7 @@ class StatsOverlay extends StatelessWidget {
                         const SizedBox(width: Tk.s3),
                         cell(
                           l.statsLatency,
-                          rtt == null ? '–' : (rtt < 1 ? '<1 ms' : '$rtt ms'),
+                          rttText(rtt),
                           dot: rttColor,
                         ),
                       ],

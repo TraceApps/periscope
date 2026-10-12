@@ -30,7 +30,8 @@ Sound comes through from Windows, GNOME and xrdp. KDE's Remote Desktop
   and it fits again. **Fit** always shows the whole desktop, **Fill** fills
   the screen and pans, **Actual Size** is sharpest for text. Pinch to zoom
   any time. While a zoomed desktop moves, an overview in the corner shows
-  where you are; drag on it to go somewhere else.
+  where you are; drag on it to go somewhere else. The web console and the
+  browser viewer show the same overview.
 - **Hardware Video Decoding** (Android, on by default): H.264, which most
   Windows PCs send, is decoded by the phone's video hardware instead of its
   processor, which saves battery and heat. Periscope compares the first
@@ -46,7 +47,9 @@ Sound comes through from Windows, GNOME and xrdp. KDE's Remote Desktop
 - **Performance** (in the toolbar's **...** menu) shows how the session is
   doing: frames a second with a half-minute trace, bandwidth, the network's
   round trip (Android and Linux), the codec and the desktop's size. It
-  stays on until you hide it, for VNC too.
+  stays on until you hide it, for VNC too. In the web console the round
+  trip is the whole way: your browser to the server, and the server to the
+  computer.
 - **Monitors**: a machine with several screens can be shown all at once or
   one at a time from the toolbar's **Monitors** button.
 - **Picture-in-Picture**: keep watching a session small while you use

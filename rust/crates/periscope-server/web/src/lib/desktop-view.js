@@ -39,10 +39,33 @@ export class DesktopView {
     return Math.abs(this.zoom - 1) < 0.001;
   }
 
+  /** Part of the desktop is off screen: zoomed in past fitted. (Zoomed out,
+   *  to Actual Size in a big window, all of it shows.) */
+  get overflows() {
+    return this.zoom > 1.001;
+  }
+
   /** The desktop's rectangle in viewer coordinates. */
   get rect() {
     const s = this.scale;
     return { x: this.origin.x, y: this.origin.y, width: this.remote.width * s, height: this.remote.height * s };
+  }
+
+  /** The part of the desktop on screen, in remote pixels. */
+  get visibleRemote() {
+    const s = this.scale;
+    if (s <= 0 || this.empty) return { x: 0, y: 0, width: 0, height: 0 };
+    const x = Math.max(0, -this.origin.x / s), y = Math.max(0, -this.origin.y / s);
+    const right = Math.min(this.remote.width, (this.area.width - this.origin.x) / s);
+    const bottom = Math.min(this.remote.height, (this.area.height - this.origin.y) / s);
+    return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
+  }
+
+  /** Moves the view so this remote point is in the middle, within the edges. */
+  centerOn(rx, ry) {
+    const s = this.scale;
+    this.origin = { x: this.area.width / 2 - rx * s, y: this.area.height / 2 - ry * s };
+    this.clamp();
   }
 
   /** The zoom that fills the area edge to edge, cropping the longer side. */
@@ -144,4 +167,15 @@ export class DesktopView {
     const axis = (o, len, content) => (content <= len ? (len - content) / 2 : clamp(o, len - content, 0));
     this.origin = { x: axis(this.origin.x, this.area.width, this.remote.width * s), y: axis(this.origin.y, this.area.height, this.remote.height * s) };
   }
+}
+
+/** The app's DesktopMinimap: the whole desktop at most [maxWidth] by
+ *  [maxHeight], [k] minimap pixels per remote pixel, and the part on screen
+ *  as [box] in minimap pixels. Null when all of it is on screen. */
+export function minimap(view, maxWidth = 150, maxHeight = 110) {
+  const { width, height } = view.remote;
+  if (!width || !height || !view.overflows) return null;
+  const k = Math.min(maxWidth / width, maxHeight / height);
+  const seen = view.visibleRemote;
+  return { width: width * k, height: height * k, k, box: { x: seen.x * k, y: seen.y * k, width: seen.width * k, height: seen.height * k } };
 }

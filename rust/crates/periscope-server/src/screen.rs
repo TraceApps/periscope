@@ -6,7 +6,9 @@
 //! the first time it's trusted, as the terminal does for SSH keys.
 //!
 //! Messages to the page: text JSON ({"type":"ready"|"size"|"clipboard"|
-//! "hostkey"|"error"|"closed"}), and binary pictures, little-endian:
+//! "hostkey"|"error"|"closed"}; {"type":"link","rtt"}: the round trip from
+//! the server to the computer in ms, about once a second; {"type":"pong","at"}:
+//! a ping's answer, with its "at"), and binary pictures, little-endian:
 //!   1: x, y, w, h (u16 each), then the rectangle's RGBA, raw-deflated;
 //!   2: x, y, w, h, then the rectangle as a JPEG;
 //!   3: w, h, hot x, hot y, then the pointer's RGBA, raw-deflated (w = 0: none).
@@ -17,7 +19,8 @@
 //! X keysym and PS/2 scancode, extended as 0xE0xx; with no scancode, RDP types
 //! the keysym's character as Unicode; "again": true is RDP's second release
 //! of a typed key, see `RdpInput::ReleaseAgain`), {"t":"c","text"}
-//! (clipboard), {"t":"r","w","h"} (resize the desktop).
+//! (clipboard), {"t":"r","w","h"} (resize the desktop), {"t":"ping","at"}
+//! (answered at once, for the page's half of the round trip).
 //!
 //! The session's desktop size "server" (VNC) leaves the desktop as the server
 //! has it; any other size, or the window's, is asked for with the first picture.
@@ -528,6 +531,7 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                     }
                 }
                 Update::Clipboard(t) => text(json!({ "type": "clipboard", "text": t })),
+                Update::Link(rtt) => text(json!({ "type": "link", "rtt": rtt })),
                 Update::Cursor(c) => {
                     if let Some(m) = cursor_message(c) {
                         let _ = out.send(Out::Bin(m));
@@ -573,6 +577,11 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                         report(Update::Ready(width, height))
                     }
                     periscope_rdp::RdpUpdate::Clipboard(t) => report(Update::Clipboard(t)),
+                    periscope_rdp::RdpUpdate::Stats(s) => {
+                        if let Some(rtt) = s.rtt_ms {
+                            report(Update::Link(rtt));
+                        }
+                    }
                     periscope_rdp::RdpUpdate::Cursor(c) => report(Update::Cursor(c)),
                     periscope_rdp::RdpUpdate::Disconnected(r) => report(Update::Ended(r)),
                     periscope_rdp::RdpUpdate::Error(e) => report(Update::Ended(Some(e))),
@@ -621,6 +630,11 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                         }
                     }
                     periscope_vnc::VncUpdate::Clipboard(t) => report(Update::Clipboard(t)),
+                    periscope_vnc::VncUpdate::Stats(s) => {
+                        if let Some(rtt) = s.rtt_ms {
+                            report(Update::Link(rtt));
+                        }
+                    }
                     periscope_vnc::VncUpdate::Cursor(c) => report(Update::Cursor(c)),
                     periscope_vnc::VncUpdate::Disconnected(r) => report(Update::Ended(r)),
                     periscope_vnc::VncUpdate::Error(e) => report(Update::Ended(Some(e))),
@@ -655,6 +669,12 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                 match message {
                     Message::Text(t) => {
                         let Ok(v) = serde_json::from_str::<Value>(t.as_str()) else { continue };
+                        if let Some(pong) = pong(&v) {
+                            if socket.send(Message::Text(pong.into())).await.is_err() {
+                                break;
+                            }
+                            continue;
+                        }
                         for i in translate(&v, rdp, &mut buttons, &mut size, fixed.is_some() || server_size) {
                             if let Input::Vnc(periscope_vnc::VncInput::Resize { width, height }) = i {
                                 *vnc_want.lock().unwrap() = Some((width, height));
@@ -693,8 +713,15 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
 enum Update {
     Ready(u16, u16),
     Clipboard(String),
+    /// The round trip from here to the computer, in ms.
+    Link(u32),
     Cursor(CursorUpdate),
     Ended(Option<String>),
+}
+
+/// A ping's answer, carrying its "at" back, or None for any other message.
+fn pong(v: &Value) -> Option<String> {
+    (v["t"].as_str() == Some("ping")).then(|| json!({ "type": "pong", "at": v["at"] }).to_string())
 }
 
 /// The page's input message as input for the session.
@@ -982,5 +1009,20 @@ mod tests {
             [Input::Vnc(periscope_vnc::VncInput::PointerMove { x: 101, y: 50, .. })] => {}
             other => panic!("not a VNC move to the reckoned place: {}", other.len()),
         }
+    }
+}
+
+#[cfg(test)]
+mod ping_tests {
+    use super::*;
+
+    #[test]
+    fn a_ping_is_answered_with_its_at_and_nothing_else_is() {
+        let p: Value = serde_json::from_str(&pong(&json!({ "t": "ping", "at": 1234.5 })).unwrap()).unwrap();
+        assert_eq!(p, json!({ "type": "pong", "at": 1234.5 }));
+        assert!(pong(&json!({ "t": "p", "x": 1, "y": 2, "b": 0 })).is_none());
+        // A ping is never input for the session.
+        let (mut buttons, mut size) = (0u64, (0u32, 0u32));
+        assert!(translate(&json!({ "t": "ping", "at": 1 }), true, &mut buttons, &mut size, false).is_empty());
     }
 }

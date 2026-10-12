@@ -1507,12 +1507,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       }
     });
     // Say so when the desktop starts larger than the screen.
-    if (!_viewport.isFitted) _pokeMinimap(const Duration(milliseconds: 2500));
+    if (_viewport.overflows) _pokeMinimap(const Duration(milliseconds: 2500));
   }
 
   /// Shows the overview for a moment after the view moves.
   void _pokeMinimap([Duration hold = const Duration(milliseconds: 1400)]) {
-    if (!mounted || _viewport.isFitted) return;
+    if (!mounted || !_viewport.overflows) return;
     if (!_minimapShown) setState(() => _minimapShown = true);
     _minimapTimer?.cancel();
     _minimapTimer = Timer(hold, () {
@@ -3956,11 +3956,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       _ => l.sessionConnectionGood,
     };
     final rtt = q.rttMs;
-    return rtt == null ? level : '$level · ${_ms(rtt)}';
+    return rtt == null ? level : '$level · ${rttText(rtt)}';
   }
-
-  /// Under a millisecond on a local network.
-  static String _ms(int rtt) => rtt < 1 ? '<1 ms' : '$rtt ms';
 
   String _pathLabel(AppLocalizations l, String path) => switch (path) {
     'lan' => l.sessionPathLan,
@@ -4022,7 +4019,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       if (_agentEncoder != null) (l.sessionInfoVideo, _agentEncoder!),
       if (_quality case final q?) ...<(String, String)>[
         (l.sessionInfoConnection, _pathLabel(l, q.path)),
-        if (q.rttMs case final rtt?) (l.sessionInfoRoundTrip, _ms(rtt)),
+        if (q.rttMs case final rtt?) (l.sessionInfoRoundTrip, rttText(rtt)),
       ],
       if (jump != null) (l.sessionInfoThrough, jump.label),
       (l.sessionInfoResolution, '${r.width.round()} × ${r.height.round()}'),
@@ -5116,7 +5113,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                           child: StatsOverlay(history: _stats),
                         ),
                       ),
-                    if (_hasFrame && !_viewport.isFitted)
+                    if (_hasFrame && _viewport.overflows)
                       Positioned(
                         right: Tk.s3,
                         // Below the toolbar, which sits below the status bar.

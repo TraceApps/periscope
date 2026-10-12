@@ -39,6 +39,10 @@ class DesktopView {
 
   bool get isFitted => (_zoom - 1).abs() < 0.001;
 
+  /// Part of the desktop is off screen: zoomed in past fitted. (Zoomed out,
+  /// to Actual Size in a big window, all of it shows.)
+  bool get overflows => _zoom > 1.001;
+
   /// The part of the desktop on screen, in remote pixels.
   Rect get visibleRemote {
     final s = scale;

@@ -66,7 +66,9 @@ On a touch screen it behaves like the app:
   the pointer (Trackpad) or drag things (Direct).
 - **Two fingers up or down** to scroll.
 - **Pinch** to zoom into the picture, and drag with two fingers to look
-  around it. Zoomed in, the computer sends a sharper picture.
+  around it. Zoomed in, the computer sends a sharper picture. While the
+  view moves, an overview of the whole desktop shows in the corner, as in
+  the app; drag on it to go somewhere else.
 - **Three-finger tap** brings up the keyboard.
 
 A hardware keyboard sends every key to the computer, shortcuts included,

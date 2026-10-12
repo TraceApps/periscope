@@ -19,6 +19,8 @@
 
 ### Changed
 
+- **The web console's remote desktop shows the round trip** in Show Performance: your browser to the server plus the server to the computer, graded as the app's.
+- **An overview while zoomed in the browser:** the web console's remote desktop and the browser viewer show the app's minimap of the whole desktop while the view moves; drag on it to move. It now shows only with part of the desktop off screen, in the app too (not zoomed out to Actual Size).
 - **"Taking longer than usual" names the computer** in the app and the web console, as the browser viewer did.
 - **The app's recordings of an agent session have its sound,** as the browser's do: the Opus it sends goes into the MP4 as it came, in step with the pictures.
 - **The app says when a game controller is found,** as the browser viewer does: the first press of a button says whether it plays on the computer, or why not (on Windows, until Controller Support is installed), and the computer's log notes what was found.

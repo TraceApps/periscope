@@ -195,4 +195,19 @@ void main() {
     expect(v.visibleRemote.left, closeTo(0, 0.01));
     expect(v.visibleRemote.top, closeTo(0, 0.01));
   });
+
+  test('zoomed out to Actual Size, all of it shows: no minimap', () {
+    final v = DesktopView(
+      remote: const Size(640, 400),
+      area: const Size(1280, 800),
+    );
+    final actual = v.actualSizeZoom(1);
+    v
+      ..setMinZoom(actual)
+      ..setZoom(actual);
+    expect(v.isFitted, isFalse);
+    expect(v.overflows, isFalse);
+    v.setZoom(2);
+    expect(v.overflows, isTrue);
+  });
 }
