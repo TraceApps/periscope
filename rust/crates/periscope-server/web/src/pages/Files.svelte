@@ -6,6 +6,7 @@
 <script>
   import { api } from '../lib/api.js';
   import { t } from '../lib/i18n.js';
+  import { server } from '../lib/server.svelte.js';
   import Icon from '../lib/Icon.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
   import StatusDot from '../lib/StatusDot.svelte';
@@ -69,7 +70,10 @@
     {t('filesEmptyBody')}
   </Empty>
 {:else}
-  <ul class="list" aria-label={t('filesMachinesLabel')}>
+  <!-- As the app's Files: the server's computers, then the saved hosts. -->
+  {#if computers.length}
+    <h2 class="group">{t('filesHomeServer', { server: server.name ?? 'Periscope' })}</h2>
+    <ul class="list" aria-label={t('filesHomeServer', { server: server.name ?? 'Periscope' })}>
     {#each computers as d (d.id)}
       {@const blocked = why(d)}
       <li>
@@ -84,6 +88,11 @@
         </button>
       </li>
     {/each}
+    </ul>
+  {/if}
+  {#if machines.length}
+    <h2 class="group">{t('filesHomeMachines')}</h2>
+    <ul class="list" aria-label={t('filesHomeMachines')}>
     {#each machines as h (h.id)}
       <li>
         <button type="button" class="row" onclick={() => onOpenHost(h)}>
@@ -96,12 +105,14 @@
         </button>
       </li>
     {/each}
-  </ul>
+    </ul>
+  {/if}
 {/if}
 
 <style>
   .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
-  .list { list-style: none; margin: 0; padding: 0; max-width: 760px; border-top: 1px solid var(--border); }
+  .group { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--text-3); }
+  .list { list-style: none; margin: 0 0 28px; padding: 0; max-width: 760px; border-top: 1px solid var(--border); }
   .row { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 8px; border: 0;
     border-bottom: 1px solid var(--border); background: transparent; color: var(--text); text-align: left; cursor: pointer; }
   .row:hover:not(:disabled) { background: var(--raised); }

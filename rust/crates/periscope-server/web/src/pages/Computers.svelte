@@ -10,6 +10,7 @@
   import { untrack } from 'svelte';
   import { commandIntent } from '../lib/command-intent.svelte.js';
   import { t } from '../lib/i18n.js';
+  import PowerDialog from '../lib/PowerDialog.svelte';
   import { api } from '../lib/api.js';
   import { ago } from '../lib/time.js';
   import Icon from '../lib/Icon.svelte';
@@ -59,6 +60,18 @@
   let hostError = $state('');
   // Whether each saved host answers the server, by id (the status dots).
   let reach = $state({});
+
+  // Recheck All: every dot back to Checking, then asked again.
+  let rechecking = $state(false);
+  async function recheckAll() {
+    rechecking = true;
+    reach = {};
+    await Promise.all([
+      loadDevices(),
+      gateway ? api('GET', '/hosts-reachable').then((x) => (reach = { ...x })).catch(() => {}) : null,
+    ]);
+    rechecking = false;
+  }
 
   async function loadDevices() {
     try {
@@ -123,7 +136,8 @@
   const KINDS = [['all', t('computersKindAll')], ['agent', 'Agent'], ['rdp', 'RDP'], ['vnc', 'VNC'], ['ssh', 'SSH']];
   let sort = $state(SORTS.some(([k]) => k === remembered('periscope-host-sort', '')) ? remembered('periscope-host-sort', '') : 'recent');
   let viewChoice = $state(VIEWS.some(([k]) => k === remembered('periscope-view', '')) ? remembered('periscope-view', '') : 'auto');
-  let kind = $state('all');
+  // Kinds picked, several at once as the app's chips; none is all of them.
+  let kinds = $state([]);
   let show = $state('all');
   let query = $state('');
   // Automatic: the lens grid where there's room, rows on a phone.
@@ -193,10 +207,10 @@
 
   // ---- Narrowing, then the groups ----
   const parsed = $derived(parse(query));
-  const searching = $derived(query.trim() !== '' || show !== 'all' || kind !== 'all');
-  const shownDevices = $derived((devices ?? []).filter((d) => (kind === 'all' || kind === 'agent')
+  const searching = $derived(query.trim() !== '' || show !== 'all' || kinds.length > 0);
+  const shownDevices = $derived((devices ?? []).filter((d) => (!kinds.length || kinds.includes('agent'))
     && shows(show, deviceStatus(d)) && matches(d, parsed, system(d))));
-  const shownHosts = $derived((hosts ?? []).filter((h) => (kind === 'all' || kind === h.protocol)
+  const shownHosts = $derived((hosts ?? []).filter((h) => (!kinds.length || kinds.includes(h.protocol))
     && shows(show, hostStatus(h)) && matchesHost(h, parsed, hostStatus(h))));
 
   const rank = { online: 0, asleep: 1, unknown: 2, offline: 3 };
@@ -269,6 +283,8 @@
   const tagOn = (t) => has(query, tagToken(t));
   const flipTag = (t) => (query = toggle(query, tagToken(t)));
   const tagsOn = $derived(allTags.filter(tagOn).length);
+  // Every tag filter off at once, as the app's Clear Tags.
+  const clearTags = () => { for (const tag of allTags) if (tagOn(tag)) query = toggle(query, tagToken(tag)); };
 
   // In words, counting everything, as the app says it.
   const summary = $derived.by(() => {
@@ -287,7 +303,7 @@
   function clearFilters() {
     query = '';
     show = 'all';
-    kind = 'all';
+    kinds = [];
   }
 
   // ---- Connecting and waking ----
@@ -600,6 +616,18 @@
     return items;
   }
 
+  // Power, as the app's card menu has it: through a saved SSH login at the
+  // machine's address. A computer's address comes from its page.
+  let powering = $state(null);
+  async function powerDevice(d) {
+    try {
+      const full = await api('GET', `/devices/${d.id}`);
+      powering = { id: `computer-${d.id}`, label: d.name, address: full.address ?? '', protocol: 'agent', group: '', mine: false };
+    } catch (e) {
+      toast(e.message, { error: true });
+    }
+  }
+
   // ---- Each card's menu: the app's sheet, in the same order ----
   function menuFor(it) {
     const d = it.device;
@@ -609,6 +637,7 @@
       // As its page has it: files unattended, and not a help session's.
       if (d.online && d.about?.files && d.access === 'unattended' && !d.temporary) items.push({ label: t('navFiles'), icon: 'folder-open', run: () => onOpenFiles(d.id) });
       if (!d.online && d.can_wake && d.manage) items.push({ label: t('commonWake'), icon: 'lightning', run: () => wakeDevice(d) });
+      if (d.manage && !d.temporary) items.push({ label: t('powerMenu'), icon: 'plug-charging', run: () => powerDevice(d) });
       if (items.length) items.push('-');
       items.push({ label: t('hostComputerPage'), icon: 'identification-card', run: () => onOpen(d.id) });
       if (d.manage && !d.temporary) {
@@ -623,6 +652,7 @@
     const items = [{ label: t('commonConnect'), icon: 'plugs-connected', run: () => openHost(h) }];
     if (h.protocol === 'ssh') items.push({ label: t('navFiles'), icon: 'folder-open', run: () => openHost(h, 'files') });
     if (h.mine && h.options?.mac && reach[h.id] !== true) items.push({ label: t('commonWake'), icon: 'lightning', run: () => wakeHost(h) });
+    items.push({ label: t('powerMenu'), icon: 'plug-charging', run: () => (powering = h) });
     if (!h.mine) return items;
     items.push('-',
       { label: h.options?.favorite ? t('hostUnfavorite') : t('hostFavorite'), icon: h.options?.favorite ? 'star-fill' : 'star', run: () => toggleFavorite(h) },
@@ -779,11 +809,14 @@
     <Segmented label={t('hostsStatus')} value={show} onchange={(v) => (show = v)} small
       options={[{ value: 'all', label: t('statusAll') }, { value: 'online', label: t('statusOnline') }, { value: 'in-use', label: t('statusInUse') }, { value: 'asleep', label: t('statusAsleep') }, { value: 'offline', label: t('statusOffline') }]} />
     <div class="menus">
-      <MenuButton label={t('hostsType')} icon="shapes" text={narrow ? '' : kind === 'all' ? t('hostsType') : KINDS.find(([k]) => k === kind)[1]} on={kind !== 'all'} align="start"
-        items={KINDS.map(([k, label]) => ({ label, checked: kind === k, run: () => (kind = k) }))} />
+      <MenuButton label={t('hostsType')} icon="shapes" text={narrow ? '' : kinds.length ? KINDS.filter(([k]) => kinds.includes(k)).map(([, l]) => l).join(', ') : t('hostsType')} on={kinds.length > 0} align="start"
+        items={KINDS.map(([k, label]) => k === 'all'
+          ? { label, checked: !kinds.length, run: () => (kinds = []) }
+          : { label, checked: kinds.includes(k), multi: true, run: () => (kinds = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k]) })} />
       {#if allTags.length > 8}
         <MenuButton label={t('hostsTags')} icon="tag" text={narrow ? '' : tagsOn === 1 ? t('hostsTagFilter', { tag: allTags.find(tagOn) }) : tagsOn ? t('hostsTagsCount', { count: tagsOn }) : t('hostsTags')} on={tagsOn > 0} align="start"
-          items={allTags.map((tag) => ({ label: tag, checked: tagOn(tag), multi: true, run: () => flipTag(tag) }))} />
+          items={[...allTags.map((tag) => ({ label: tag, checked: tagOn(tag), multi: true, run: () => flipTag(tag) })),
+            ...(tagsOn ? ['-', { label: t('hostsClearTags'), icon: 'x', run: clearTags }] : [])]} />
       {/if}
       <MenuButton label={t('hostsSort')} icon="sort-ascending" text={narrow ? '' : SORTS.find(([k]) => k === sort)[1]} align="start"
         items={SORTS.map(([k, label]) => ({ label, checked: sort === k, run: () => { sort = k; remember('periscope-host-sort', k); } }))} />
@@ -795,6 +828,13 @@
           { label: t('exportHosts'), icon: 'tray-arrow-up', run: exportAll },
         ]} />
       {/if}
+      <!-- A wide window rechecks with a button, as the app's (a phone
+           reloads the page). -->
+      {#if !narrow && (devices?.length || hosts?.length)}
+        <button type="button" class="icon recheck" title={t('hostsRecheckAll')} aria-label={t('hostsRecheckAll')} disabled={rechecking} onclick={recheckAll}>
+          {#if rechecking}<span class="spinner small" aria-hidden="true"></span>{:else}<Icon name="arrow-clockwise" size={18} />{/if}
+        </button>
+      {/if}
     </div>
   </div>
 
@@ -803,6 +843,7 @@
       {#each allTags as tag (tag)}
         <button type="button" class="chip" class:on={tagOn(tag)} aria-pressed={tagOn(tag)} onclick={() => flipTag(tag)}>{tag}</button>
       {/each}
+      {#if tagsOn}<button type="button" class="button small text" onclick={clearTags}>{t('hostsClearTags')}</button>{/if}
     </div>
   {/if}
 
@@ -993,6 +1034,10 @@
     onClose={(saved) => { sharingHost = null; if (saved) loadHosts(); }} />
 {/if}
 
+
+{#if powering}
+  <PowerDialog host={powering} onClose={() => (powering = null)} onDone={(_, text) => { powering = null; if (text) toast(text); }} />
+{/if}
 <style>
   .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; flex-wrap: wrap; }
   .title { display: flex; flex-direction: column; gap: 6px; }

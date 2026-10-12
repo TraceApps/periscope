@@ -12,6 +12,7 @@
   import MenuButton from './MenuButton.svelte';
   import { untrack } from 'svelte';
   import { lensFrom } from './lens.svelte.js';
+  import { loadPreview, promptParts } from './term-preview.js';
 
   // item: { key, kind, name, favorite, status, waking, viewer, address,
   //   system, os, picture, owner, tags, lastSeen, page }
@@ -28,6 +29,8 @@
   const KINDS = { agent: 'Agent', ssh: 'SSH', sftp: 'SFTP', rdp: 'RDP', vnc: 'VNC' };
   const KIND_ICONS = { agent: 'periscope-mark', ssh: 'terminal-window', sftp: 'folders', rdp: 'desktop-tower', vnc: 'monitor-play' };
   const asleep = $derived(item.status === 'asleep');
+  // An SSH host's last terminal screen, where it has no picture (the app's).
+  const preview = $derived(item.kind === 'ssh' && item.host ? loadPreview(item.host.id)?.split('\n') : null);
   const off = $derived(item.status === 'offline');
   const dot = $derived(item.waking ? 'asleep' : item.viewer ? 'in-use' : item.status);
   const word = $derived(
@@ -61,6 +64,18 @@
     return () => clearTimeout(done);
   });
 </script>
+
+{#snippet term(small)}
+  <!-- Whole lines, newest last, the prompt in its colors and a cursor after
+       the last: the app's _TerminalPreview. -->
+  <span class="term" class:small aria-hidden="true">
+    {#each preview as line, i (i)}
+      {@const p = promptParts(line)}
+      {@const last = i === preview.length - 1}
+      <span class="line">{#if p}<span class="who">{p.who}</span><span class="where">{p.where}</span><span class="rest">{p.rest}</span>{:else}{line}{/if}{#if last}<span class="cur">▍</span>{/if}</span>
+    {/each}
+  </span>
+{/snippet}
 
 {#snippet mark(size)}
   {#if item.os?.id}<OsBadge id={item.os.id} kernel={item.os.kernel} {size} />
@@ -107,9 +122,11 @@
   <article class="card" class:picked class:selecting aria-label={item.name} draggable={drag ? 'true' : undefined}
     ondragstart={drag ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.name); drag.start(); } : undefined}
     ondragend={drag ? () => drag.end() : undefined}>
-    <button type="button" class="lens" class:ping class:asleep class:off class:blank={!item.picture || off} aria-label="{actionFor}{item.synced ? `, ${t('hostSyncedTip').toLowerCase()}` : ''}" disabled={!can} onclick={(e) => { lensFrom(e.currentTarget); onConnect(); }}>
+    <button type="button" class="lens" class:ping class:asleep class:off class:blank={(!item.picture && !preview) || off} aria-label="{actionFor}{item.synced ? `, ${t('hostSyncedTip').toLowerCase()}` : ''}" disabled={!can} onclick={(e) => { lensFrom(e.currentTarget); onConnect(); }}>
       {#if item.picture && !off}
         <img src={item.picture} alt="" loading="lazy" decoding="async">
+      {:else if preview && !off}
+        {@render term(false)}
       {:else}
         <span class="mark">{@render mark(48)}</span>
       {/if}
@@ -134,8 +151,8 @@
     ondragstart={drag ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.name); drag.start(); } : undefined}
     ondragend={drag ? () => drag.end() : undefined}>
     {@render pick()}
-    <button type="button" class="thumb" class:ping class:asleep class:off class:blank={!item.picture || off} aria-label={actionFor} disabled={!can} onclick={(e) => { lensFrom(e.currentTarget); onConnect(); }}>
-      {#if item.picture && !off}<img src={item.picture} alt="" loading="lazy" decoding="async">{:else}{@render mark(28)}{/if}
+    <button type="button" class="thumb" class:ping class:asleep class:off class:blank={(!item.picture && !preview) || off} aria-label={actionFor} disabled={!can} onclick={(e) => { lensFrom(e.currentTarget); onConnect(); }}>
+      {#if item.picture && !off}<img src={item.picture} alt="" loading="lazy" decoding="async">{:else if preview && !off}{@render term(true)}{:else}{@render mark(28)}{/if}
     </button>
     <div class="text">
       <div class="nm">{@render name()}<span class="kind-word">{@render syncMark(12)}{KINDS[item.kind] ?? item.kind}</span></div>
@@ -191,6 +208,17 @@
   /* No picture yet (or off): the system's mark on a quiet surface, never an
      empty black screen; black is only ever around a real picture. */
   .lens.blank, .thumb.blank { background: var(--high); }
+  /* The last terminal screen: bottom-aligned lines on the field color,
+     fading out toward the top (clear under the kind tag). */
+  .term { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden;
+    padding: 36px 12px 12px; background: var(--field); font: 10.5px/1.3 var(--mono); color: var(--text-2); text-align: left; white-space: pre;
+    mask-image: linear-gradient(180deg, transparent 0, transparent 12%, #000 50%); -webkit-mask-image: linear-gradient(180deg, transparent 0, transparent 12%, #000 50%); }
+  .term.small { padding: 4px 6px 5px; font-size: 6.5px; }
+  .term .line { overflow: hidden; text-overflow: clip; flex: none; }
+  .term .who { color: var(--online); }
+  .term .where { color: var(--text-3); }
+  .term .rest { color: var(--text); }
+  .term .cur { color: var(--text-2); }
   .lens.blank .kind { background: var(--raised); color: var(--text-2); }
   .kind { position: absolute; top: 8px; right: 8px; padding: 1px 7px; border-radius: var(--r-sm); background: rgb(0 0 0 / 0.55);
     color: #fff; font-size: 12px; font-weight: 600; }

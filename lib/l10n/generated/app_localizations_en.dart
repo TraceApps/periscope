@@ -1563,7 +1563,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filesHomeOpen => 'Open';
 
   @override
-  String get filesHomeMachines => 'Machines';
+  String get filesHomeMachines => 'Saved Hosts';
 
   @override
   String filesHomeOverSsh(String address) {

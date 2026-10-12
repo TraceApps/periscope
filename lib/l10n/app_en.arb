@@ -822,7 +822,7 @@
   "filesDownload": "Download",
   "filesTransfers": "Transfers",
   "filesHomeOpen": "Open",
-  "filesHomeMachines": "Machines",
+  "filesHomeMachines": "Saved Hosts",
   "filesHomeOverSsh": "Over SSH to {address}",
   "@filesHomeOverSsh": {"placeholders": {"address": {"type": "String"}}},
   "filesHomeFooter": "Files are browsed over SSH (SFTP). A desktop host uses the same machine's saved SSH host if there is one, otherwise port 22 with the host's own sign-in.",

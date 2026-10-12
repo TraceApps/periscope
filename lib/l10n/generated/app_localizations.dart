@@ -2785,7 +2785,7 @@ abstract class AppLocalizations {
   /// No description provided for @filesHomeMachines.
   ///
   /// In en, this message translates to:
-  /// **'Machines'**
+  /// **'Saved Hosts'**
   String get filesHomeMachines;
 
   /// No description provided for @filesHomeOverSsh.

@@ -19,6 +19,7 @@
   import { t } from '../lib/i18n.js';
   import { menuKeys } from '../lib/menu-keys.js';
   import SnippetsDialog from '../lib/SnippetsDialog.svelte';
+  import { snapshot, savePreview } from '../lib/term-preview.js';
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { toast } from '../lib/toast.svelte.js';
   import { THEMES, DEFAULT_THEME } from '../lib/terminal-themes.js';
@@ -148,7 +149,25 @@
     return () => { gone = true; close(); };
   });
 
+  // The screen for the host's card: a few seconds after output stops,
+  // rather than on every byte, and once more on closing (as the app's).
+  let previewTimer;
+  function schedulePreview() {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(keepPreview, 4000);
+  }
+  function keepPreview() {
+    clearTimeout(previewTimer);
+    const b = term?.buffer?.active;
+    if (!b || !id) return;
+    const lines = [];
+    for (let i = b.baseY; i < b.baseY + term.rows; i++) lines.push(b.getLine(i)?.translateToString(true) ?? '');
+    const text = snapshot(lines);
+    if (text) savePreview(id, text);
+  }
+
   function close() {
+    keepPreview();
     clearTimeout(retryTimer);
     reconnecting = false;
     if (onResize) window.removeEventListener('resize', onResize);
@@ -223,6 +242,7 @@
         }
       } else if (term) {
         term.write(new Uint8Array(e.data));
+        schedulePreview();
       }
     };
     socket.onclose = () => {
