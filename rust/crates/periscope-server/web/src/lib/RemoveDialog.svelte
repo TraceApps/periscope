@@ -25,25 +25,25 @@
   }
 </script>
 
-<Modal title={device.temporary ? t('computerEndHelpAsk', { name: device.name }) : `Remove ${device.name}?`} onClose={() => onClose(removed)}>
+<Modal title={device.temporary ? t('computerEndHelpAsk', { name: device.name }) : t('deviceRemoveTitle', { name: device.name })} onClose={() => onClose(removed)}>
   {#snippet children()}
     {#if device.temporary}
       <p class="muted">{t('computerEndHelpAskBody')}</p>
     {:else}
-      <p class="muted">It leaves the server and everyone it's shared with. Its agent stops connecting to this server. To add it again, make a new install link.</p>
+      <p class="muted">{t('deviceRemoveBody')}</p>
       <label class="uninstall">
         <input type="checkbox" bind:checked={alsoUninstall}>
-        <span>Also uninstall Periscope Agent from it
+        <span>{t('deviceRemoveUninstall')}
           <span class="sub">{device.online
-            ? 'It stops, and nobody can connect to it with Periscope any more.'
-            : "It's offline: it uninstalls itself when it's next on."}</span></span>
+            ? t('deviceRemoveUninstallOnline')
+            : t('deviceRemoveUninstallOffline')}</span></span>
       </label>
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   {/snippet}
   {#snippet footer(close)}
-    <button class="button text" type="button" onclick={close}>Cancel</button>
-    <button class="button danger" type="button" disabled={busy} onclick={() => remove(close)}>{device.temporary ? t('sessionsEnd') : 'Remove'}</button>
+    <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+    <button class="button danger" type="button" disabled={busy} onclick={() => remove(close)}>{device.temporary ? t('sessionsEnd') : t('manageRemove')}</button>
   {/snippet}
 </Modal>
 

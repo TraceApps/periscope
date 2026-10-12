@@ -1,249 +1,285 @@
 // What each activity entry says, for the Activity page and a computer's
-// page alike.
+// page alike: the app's words, by the same keys (lib/features/server/
+// manage/events.dart, describeEvent), so the two read the same.
+import { t } from './i18n.js';
 
 export const duration = (s) => {
-  if (s < 60) return `${s} s`;
-  if (s < 3600) return `${Math.round(s / 60)} min`;
+  if (s < 60) return t('evSeconds', { n: s });
+  if (s < 3600) return t('evMinutes', { n: Math.round(s / 60) });
   const h = Math.floor(s / 3600);
   const m = Math.round((s % 3600) / 60);
-  return m ? `${h} h ${m} min` : `${h} h`;
+  return m ? t('evHoursMinutes', { h, m }) : t('evHours', { h });
 };
-const role = (r) => (r === 'admin' ? 'an admin' : 'a member');
+const role = (r) => (r === 'admin' ? t('evRoleAdmin') : t('evRoleMember'));
 
 /** What an entry says, its icon, and whether it's a warning. */
 export function describe(e) {
-  const who = e.actor ?? 'Someone';
+  const who = e.actor ?? t('evSomeone');
   const d = e.detail ?? {};
-  const pc = e.device ?? d.host ?? 'a computer';
+  const pc = e.device ?? d.host ?? t('evAComputer');
+  // A detail as text (empty when missing), and whether it says anything.
+  const s = (k) => (d[k] == null ? '' : `${d[k]}`);
+  const has = (k) => d[k] != null && d[k] !== false && d[k] !== '' && d[k] !== 0;
+  const from = d.from ?? who;
   switch (e.kind) {
     case 'connect':
-      return { icon: 'plugs-connected', text: `${d.from ?? who} connected to ${pc}${d.relay ? ', through the server' : ''}` };
+      return { icon: 'plugs-connected', text: d.relay === true ? t('evConnectRelay', { from, pc }) : t('evConnect', { from, pc }) };
     case 'connect_failed':
-      return { icon: 'link-break', warn: true, text: `${d.from ?? who} couldn't connect to ${pc}: ${d.reason}` };
+      return { icon: 'link-break', warn: true, text: t('evConnectFailed', { from, pc, reason: s('reason') }) };
     case 'session_start':
-      return { icon: 'plugs-connected', text: `${pc} in use by ${d.viewer}` };
+      return { icon: 'plugs-connected', text: t('evSessionStart', { pc, viewer: s('viewer') }) };
     case 'session_end':
-      return { icon: 'plugs', text: `${d.viewer} stopped using ${pc}, after ${duration(d.seconds ?? 0)}` };
+      return { icon: 'plugs', text: t('evSessionEnd', { viewer: s('viewer'), pc, time: duration(d.seconds ?? 0) }) };
     case 'alert_sent':
-      return { icon: 'bell-ringing', warn: d.event === 'offline', text: d.event === 'offline' ? `An alert went out: ${pc} has been offline a while` : `An alert went out: ${pc} is back online` };
+      return { icon: 'bell-ringing', warn: d.event === 'offline', text: d.event === 'offline' ? t('evAlertOffline', { pc }) : t('evAlertOnline', { pc }) };
     case 'alert_settings_changed':
-      return { icon: 'bell-ringing', text: `${who} changed the alert settings` };
+      return { icon: 'bell-ringing', text: t('evAlertSettings', { who }) };
     case 'alert_test_sent':
-      return { icon: 'megaphone', text: `${who} sent a test alert` };
+      return { icon: 'megaphone', text: t('evAlertTest', { who }) };
     case 'change_undone':
-      return { icon: 'arrow-u-up-left', text: `${who} undid a change${d.kind === 'device_changed' ? ` to ${pc}` : ''}` };
+      return { icon: 'arrow-u-up-left', text: d.kind === 'device_changed' ? t('evUndidDevice', { who, pc }) : t('evUndid', { who }) };
     case 'session_ended':
-      return { icon: 'phone-disconnect', text: `${who} ended the session of ${d.viewer ?? 'someone'} on ${pc}` };
-    case 'sign_in':
-      return {
-        icon: 'sign-in',
-        warn: !!d.recovery_code,
-        text: `${who} signed in${d.sso ? ` with ${d.sso}` : ''}${d.app ? ' from the app' : ''}${d.recovery_code ? ' with a recovery code' : ''}${d.how === 'new' ? ', a new person' : d.how === 'email' ? ', found by email' : ''}`,
-      };
+      return { icon: 'phone-disconnect', text: t('evSessionEnded', { who, viewer: s('viewer'), pc }) };
+    case 'sign_in': {
+      let extra = '';
+      if (has('sso')) extra += t('evSignInWith', { sso: s('sso') });
+      if (d.app === true) extra += t('evSignInApp');
+      if (d.recovery_code === true) extra += t('evSignInRecovery');
+      if (d.how === 'new') extra += t('evSignInNew');
+      if (d.how === 'email') extra += t('evSignInEmail');
+      return { icon: 'sign-in', warn: d.recovery_code === true, text: t('evSignIn', { who, extra }) };
+    }
     case 'sign_in_failed':
       return {
         icon: 'seal-warning',
         warn: true,
-        text: d.sso
-          ? `${d.sso} sign-in for “${d.username}” wasn't let in: nobody here is linked to it`
-          : d.code ? `Wrong two-step code for “${d.username}”` : `Wrong password for “${d.username}”`,
+        text: has('sso')
+          ? t('evSignInFailedSso', { sso: s('sso'), username: s('username') })
+          : has('code') ? t('evWrongCode', { username: s('username') }) : t('evWrongPassword', { username: s('username') }),
       };
     case 'two_step_on':
-      return { icon: 'shield-check', text: `${who} turned on two-step verification` };
+      return { icon: 'shield-check', text: t('evTwoStepOn', { who }) };
     case 'two_step_off':
-      return { icon: 'shield-check', warn: true, text: `${who} turned off two-step verification` };
+      return { icon: 'shield-check', warn: true, text: t('evTwoStepOff', { who }) };
     case 'two_step_reset':
-      return { icon: 'shield-check', warn: true, text: `${who} turned off two-step verification for ${d.for}` };
+      return { icon: 'shield-check', warn: true, text: t('evTwoStepReset', { who, person: s('for') }) };
     case 'recovery_codes':
-      return { icon: 'lifebuoy', text: `${who} made new recovery codes` };
+      return { icon: 'lifebuoy', text: t('evRecoveryCodes', { who }) };
     case 'sign_out':
-      return { icon: 'sign-out', text: `${who} signed out` };
+      return { icon: 'sign-out', text: t('evSignOut', { who }) };
     case 'password_changed':
-      return { icon: 'password', text: `${who} changed their password` };
+      return { icon: 'password', text: t('evPasswordChanged', { who }) };
     case 'password_reset':
-      return { icon: 'lock-open', text: `${who} set a new password with a reset link` };
+      return { icon: 'lock-open', text: t('evPasswordReset', { who }) };
     case 'reset_link_made':
-      return { icon: 'lock-open', text: `${who} made a password reset link for ${d.person}` };
+      return { icon: 'lock-open', text: t('evResetLinkMade', { who, person: s('person') }) };
     case 'device_left':
-      return { icon: 'minus-circle', text: `${pc} uninstalled Periscope Agent, and left` };
+      return { icon: 'minus-circle', text: t('evDeviceLeft', { pc }) };
     case 'device_added':
       return {
         icon: 'monitor-arrow-up',
-        text: `${pc} joined, for ${who}${d.group ? `, in ${d.group}` : ''}${d.key ? `, with the deploy key “${d.key}”` : ''}`,
+        text: t('evDeviceAdded', {
+          pc,
+          who,
+          extra: `${has('group') ? t('evInGroup', { group: s('group') }) : ''}${has('key') ? t('evWithKey', { key: s('key') }) : ''}`,
+        }),
       };
     case 'deploy_key_made':
-      return { icon: 'barcode', text: `${who} made the deploy key “${d.name}”${d.group ? ` for ${d.group}` : ''}` };
+      return { icon: 'barcode', text: t('evDeployKeyMade', { who, name: s('name'), extra: has('group') ? t('evForGroup', { group: s('group') }) : '' }) };
     case 'deploy_key_revoked':
-      return { icon: 'toggle-left', text: `${who} turned off the deploy key “${d.name}”` };
+      return { icon: 'toggle-left', text: t('evDeployKeyRevoked', { who, name: s('name') }) };
     case 'agent_update':
-      return { icon: 'arrow-circle-up', text: `${who} told ${pc} to update its agent` };
+      return { icon: 'arrow-circle-up', text: t('evAgentUpdate', { who, pc }) };
     case 'agent_updated':
-      return { icon: 'arrow-circle-up', text: `${pc} updated its agent${d.build ? ` (build ${d.build})` : ''}` };
+      return { icon: 'arrow-circle-up', text: t('evAgentUpdated', { computer: pc, build: s('build') }) };
     case 'restart_asked':
-      return { icon: 'repeat', text: `${who} asked ${pc} to restart` };
+      return { icon: 'repeat', text: t('evRestartAsked', { who, pc }) };
     case 'upgrade_asked':
-      return { icon: 'shield-star', text: `${who} asked ${pc} to upgrade to full access` };
+      return { icon: 'shield-star', text: t('evUpgradeAsked', { who, pc }) };
     case 'upgrade_done':
-      return { icon: 'shield-star', text: `${pc} upgraded to full access: its agent runs as the service now` };
+      return { icon: 'shield-star', text: t('evUpgradeDone', { pc }) };
     case 'upgrade_failed':
-      return { icon: 'shield-star', warn: true, text: `Upgrading ${pc} to full access failed${d.why ? `: ${d.why}` : ''}` };
+      return { icon: 'shield-star', warn: true, text: t('evUpgradeFailed', { pc, why: s('why') }) };
     case 'display_support':
-      return { icon: 'rectangle-dashed', text: `${who} asked ${pc} to ${d.action === 'update' ? 'update' : 'install'} its virtual display` };
+      return { icon: 'rectangle-dashed', text: d.action === 'update' ? t('evDisplaySupportUpdate', { who, pc }) : t('evDisplaySupport', { who, pc }) };
     case 'display_support_done':
-      return { icon: 'rectangle-dashed', text: `${pc} installed its virtual display${d.note ? `. ${d.note}` : ''}` };
+      return { icon: 'rectangle-dashed', text: has('note') ? `${t('evDisplaySupportDone', { pc })}. ${s('note')}` : t('evDisplaySupportDone', { pc }) };
     case 'display_support_failed':
-      return { icon: 'rectangle-dashed', warn: true, text: `Installing the virtual display on ${pc} failed${d.why ? `: ${d.why}` : ''}` };
+      return { icon: 'rectangle-dashed', warn: true, text: t('evDisplaySupportFailed', { pc, why: s('why') }) };
     case 'controller_support':
-      return { icon: 'game-controller', text: `${who} asked ${pc} to ${d.action === 'update' ? 'update' : 'install'} controller support` };
+      return { icon: 'game-controller', text: d.action === 'update' ? t('evControllerSupportUpdate', { who, pc }) : t('evControllerSupport', { who, pc }) };
     case 'controller_support_done':
-      return { icon: 'game-controller', text: `${pc} installed controller support${d.note ? `. ${d.note}` : ''}` };
+      return { icon: 'game-controller', text: has('note') ? `${t('evControllerSupportDone', { pc })}. ${s('note')}` : t('evControllerSupportDone', { pc }) };
     case 'controller_support_failed':
-      return { icon: 'game-controller', warn: true, text: `Installing controller support on ${pc} failed${d.why ? `: ${d.why}` : ''}` };
+      return { icon: 'game-controller', warn: true, text: t('evControllerSupportFailed', { pc, why: s('why') }) };
     case 'agent_update_failed':
-      return { icon: 'arrow-circle-up', warn: true, text: `The update of ${pc} failed${d.why ? `: ${d.why}` : ''}` };
+      return { icon: 'arrow-circle-up', warn: true, text: t('evUpdateFailed', { pc, why: s('why') }) };
     case 'device_rejoined':
-      return { icon: 'monitor-arrow-up', text: `${pc} joined again, for ${who}` };
+      return { icon: 'monitor-arrow-up', text: t('evRejoined', { pc, who }) };
     case 'device_removed':
-      return { icon: 'minus-circle', text: `${who} removed ${pc}${d.uninstall ? ', uninstalling its agent' : ''}` };
+      return { icon: 'minus-circle', text: t('evRemoved', { who, pc, extra: has('uninstall') ? t('evUninstalling') : '' }) };
     case 'device_changed': {
       const what = [
-        d.name && `named it “${d.name}”`,
-        d.group && `put it in ${d.group}`,
-        d.access && (d.access === 'ask' ? 'set it to ask every time' : 'set it to connect right away'),
-        d.notes && 'changed its notes',
-        Array.isArray(d.tags) && (d.tags.length ? `tagged it ${d.tags.join(', ')}` : 'took off its tags'),
+        has('name') && t('evChgName', { name: s('name') }),
+        has('group') && t('evChgGroup', { group: s('group') }),
+        has('access') && (d.access === 'ask' ? t('evChgAsk') : t('evChgNow')),
+        has('notes') && t('evChgNotes'),
+        Array.isArray(d.tags) && (d.tags.length ? t('evChgTags', { tags: d.tags.join(', ') }) : t('evChgNoTags')),
       ].filter(Boolean);
-      return { icon: 'pencil-simple', text: `${who} changed ${pc}: ${what.join(', ') || 'no change'}` };
+      return { icon: 'pencil-simple', text: t('evChanged', { who, pc, what: what.join(', ') || t('evChgNone') }) };
     }
     case 'sso_provider_added':
-      return { icon: 'seal-check', text: `${who} added ${d.sso} as a way to sign in` };
+      return { icon: 'seal-check', text: t('evSsoAdded', { who, sso: s('sso') }) };
     case 'sso_provider_changed':
-      return { icon: 'seal-check', text: `${who} changed the ${d.sso} sign-in` };
+      return { icon: 'seal-check', text: t('evSsoChanged', { who, sso: s('sso') }) };
     case 'sso_provider_removed':
-      return { icon: 'seal-check', text: `${who} removed the ${d.sso} sign-in` };
+      return { icon: 'seal-check', text: t('evSsoRemoved', { who, sso: s('sso') }) };
     case 'sso_linked':
-      return { icon: 'seal-check', text: `${who} added ${d.sso} to their sign-ins` };
+      return { icon: 'seal-check', text: t('evSsoLinked', { who, sso: s('sso') }) };
     case 'sso_unlinked':
-      return { icon: 'seal-check', text: `${who} took a provider off their sign-ins` };
+      return { icon: 'seal-check', text: t('evSsoUnlinked', { who }) };
     case 'password_login_off':
-      return { icon: 'asterisk', text: `${who} turned off password sign-in` };
+      return { icon: 'asterisk', text: t('evPasswordLoginOff', { who }) };
     case 'password_login_on':
-      return { icon: 'asterisk', text: `${who} turned password sign-in back on` };
+      return { icon: 'asterisk', text: t('evPasswordLoginOn', { who }) };
     case 'email_settings_changed':
-      return { icon: 'envelope-simple', text: `${who} changed the email settings` };
+      return { icon: 'envelope-simple', text: t('evEmailChanged', { who }) };
     case 'email_test_sent':
-      return { icon: 'megaphone', text: `${who} sent a test email` };
+      return { icon: 'megaphone', text: t('evEmailTest', { who }) };
     case 'reset_link_emailed':
-      return { icon: 'lock-open', text: `${who} asked for a password reset link by email` };
+      return { icon: 'lock-open', text: t('evResetEmailed', { who }) };
     case 'wake_sent':
-      return { icon: 'lightning', text: `${who} woke ${pc}${wakeExtra(d)}` };
+      return { icon: 'lightning', text: t('evWake', { who, pc, extra: wakeExtra(d) }) };
     case 'host_wake_sent':
-      return { icon: 'lightning', text: `${who} woke ${d.host}${wakeExtra(d)}` };
-    case 'host_power':
-      return { icon: 'plug-charging', text: `${who} ${{ sleep: 'put', restart: 'restarted', shutdown: 'shut down' }[d.action] ?? 'powered'} ${d.host}${d.action === 'sleep' ? ' to sleep' : ''}`, warn: true };
+      return { icon: 'lightning', text: t('evWake', { who, pc: s('host'), extra: wakeExtra(d) }) };
+    case 'host_power': {
+      const host = s('host');
+      const text = d.action === 'sleep' ? t('evPowerSleep', { who, pc: host })
+        : d.action === 'restart' ? t('evPowerRestart', { who, pc: host })
+        : t('evPowerShutDown', { who, pc: host });
+      return { icon: 'plug-charging', text, warn: true };
+    }
     case 'connection_notices':
-      return { icon: 'bell', text: `${who} turned ${d.on ? 'on' : 'off'} connection notices on ${pc}` };
+      return { icon: 'bell', text: d.on === true ? t('evConnectionNoticesOn', { who, pc }) : t('evConnectionNoticesOff', { who, pc }) };
     case 'diagnostics_on':
-      return { icon: 'chart-line', text: `${who} turned on detailed logging on ${pc}, ${d.keep ? 'until turned off' : 'for an hour'}` };
+      return { icon: 'chart-line', text: d.keep === true ? t('evDiagKeep', { who, pc }) : t('evDiagOn', { who, pc }) };
     case 'diagnostics_off':
-      return { icon: 'chart-line', text: `${who} turned off detailed logging on ${pc}` };
+      return { icon: 'chart-line', text: t('evDiagOff', { who, pc }) };
     case 'logs_fetched':
-      return { icon: 'scroll', text: `${who} fetched the log of ${pc}` };
-    case 'device_shared':
+      return { icon: 'scroll', text: t('evLogs', { who, pc }) };
+    case 'device_shared': {
+      const withList = Array.isArray(d.with) ? d.with : [];
+      const limited = Array.isArray(d.limited) ? d.limited : [];
       return {
         icon: 'share-network',
-        text: d.with?.length
-          ? `${who} shared ${pc} with ${d.with.join(', ')}${d.limited?.length ? ` (${d.limited.join(', ')} with limits)` : ''}`
-          : `${who} stopped sharing ${pc}`,
+        text: withList.length
+          ? t('evShared', { who, pc, people: withList.join(', '), extra: limited.length ? t('evSharedLimited', { people: limited.join(', ') }) : '' })
+          : t('evUnshared', { who, pc }),
       };
+    }
     case 'install_link_made':
-      return { icon: 'monitor-arrow-up', text: `${who} made an install link${d.group ? ` for ${d.group}` : ''}` };
+      return { icon: 'monitor-arrow-up', text: t('evInstallLink', { who, extra: has('group') ? t('evForGroup', { group: s('group') }) : '' }) };
     case 'password_policy':
-      return { icon: 'list-checks', text: `${who} set the password policy to ${d.policy === 'strong' ? 'Strong' : 'Standard'}` };
+      return { icon: 'list-checks', text: t('evPolicy', { who, policy: d.policy === 'strong' ? t('evPolicyStrong') : t('evPolicyStandard') }) };
     case 'remote_desktop_opened':
-      return { icon: 'screencast', text: `${who} opened the remote desktop ${d.host}` };
+      return { icon: 'screencast', text: t('evRemoteDesktopOpened', { who, host: s('host') }) };
     case 'terminal_opened':
-      return { icon: 'terminal', text: `${who} opened a terminal to ${d.host} (${d.as}@${d.address})` };
+      return { icon: 'terminal', text: t('evTerminalOpened', { who, host: s('host'), as: s('as'), address: s('address') }) };
     case 'files_opened':
-      return { icon: 'folder-open', text: `${who} opened the files on ${d.host} (${d.as}@${d.address})` };
+      return { icon: 'folder-open', text: t('evFilesOpened', { who, host: s('host'), as: s('as'), address: s('address') }) };
     case 'web_terminal_on':
-      return { icon: 'terminal', text: `${who} turned on the web terminal` };
+      return { icon: 'terminal', text: t('evWebTerminalOn', { who }) };
     case 'web_terminal_off':
-      return { icon: 'terminal', text: `${who} turned off the web terminal` };
+      return { icon: 'terminal', text: t('evWebTerminalOff', { who }) };
     case 'file_downloaded':
-      return { icon: 'download-simple', text: `${who} downloaded ${d.path} from ${pc}` };
+      return { icon: 'download-simple', text: t('evFileDownloaded', { who, path: s('path'), pc }) };
     case 'file_uploaded':
-      return { icon: 'upload-simple', text: `${who} sent a file to ${d.path} on ${pc}` };
+      return { icon: 'upload-simple', text: t('evFileUploaded', { who, path: s('path'), pc }) };
     case 'folder_made':
-      return { icon: 'folder-plus', text: `${who} made the folder ${d.path} on ${pc}` };
+      return { icon: 'folder-plus', text: t('evFolderMade', { who, path: s('path'), pc }) };
     case 'file_renamed':
-      return { icon: 'pencil-simple', text: `${who} renamed ${d.from} to ${d.to} on ${pc}` };
+      return { icon: 'pencil-simple', text: t('evFileRenamed', { who, from: s('from'), to: s('to'), pc }) };
     case 'file_deleted':
-      return { icon: 'trash', text: `${who} deleted ${d.path} on ${pc}`, warn: true };
+      return { icon: 'trash', text: t('evFileDeleted', { who, path: s('path'), pc }), warn: true };
     case 'share_link_made':
-      return { icon: 'link', text: `${who} made a link to watch ${pc} (${d.minutes} min${d.uses ? `, ${d.uses} opens` : ''}${d.ask ? '' : ', no asking'})` };
+      return { icon: 'link', text: t('evShareLinkMade', { who, pc }) };
     case 'share_link_revoked':
-      return { icon: 'toggle-left', text: `${who} turned off a link to ${pc}` };
+      return { icon: 'toggle-left', text: t('evShareLinkOff', { who, pc }) };
     case 'sync_deleted':
-      return { icon: 'trash', text: `${who} deleted their synced connections` };
+      return { icon: 'trash', text: t('evSyncDeleted', { who }) };
     case 'pictures_on':
-      return { icon: 'image', text: `${who} turned on computer pictures` };
+      return { icon: 'image', text: t('evPicturesOn', { who }) };
     case 'pictures_off':
-      return { icon: 'image', text: `${who} turned off computer pictures and deleted them` };
+      return { icon: 'image', text: t('evPicturesOff', { who }) };
     case 'backup_made':
-      return { icon: 'archive', text: d.scheduled ? 'The server made a scheduled backup' : `${who} made a backup` };
+      return { icon: 'archive', text: d.scheduled === true ? t('evBackupScheduled') : t('evBackupMade', { who }) };
     case 'backup_schedule':
-      return { icon: 'calendar-dots', text: d.schedule === 'off' ? `${who} turned off scheduled backups` : `${who} set backups to ${d.schedule} at ${d.time} UTC, keeping ${d.retention}` };
+      return {
+        icon: 'calendar-dots',
+        text: s('schedule') === 'off'
+          ? t('evBackupOff', { who })
+          : t('evBackupSchedule', { who, schedule: s('schedule'), time: s('time'), keep: s('retention') }),
+      };
     case 'backup_deleted':
-      return { icon: 'trash', text: `${who} deleted a backup`, warn: true };
+      return { icon: 'trash', text: t('evBackupDeleted', { who }), warn: true };
     case 'backup_restored':
-      return { icon: 'box-arrow-up', text: `${who} restored the server from a backup (${d.name})`, warn: true };
+      return { icon: 'box-arrow-up', text: t('evBackupRestored', { who, name: s('name') }), warn: true };
     case 'server_renamed':
-      return { icon: 'pencil-simple', text: d.to ? `${who} named this server “${d.to}”` : `${who} took this server's name off` };
+      return { icon: 'pencil-simple', text: has('to') ? t('evServerNamed', { who, name: s('to') }) : t('evServerUnnamed', { who }) };
     case 'help_link_made':
-      return { icon: 'headset', text: `${who} made a help link` };
+      return { icon: 'headset', text: t('evHelpLink', { who }) };
     case 'help_started':
-      return { icon: 'headset', text: `${pc} is ready for ${who} to help${d.system ? ` (${d.system})` : ''}` };
+      return { icon: 'headset', text: t('evHelpStarted', { pc, who, extra: has('system') ? t('evHelpSystem', { system: s('system') }) : '' }) };
     case 'help_ended':
-      return { icon: 'phone-disconnect', text: `The help session with ${pc} ended, after ${duration(d.seconds ?? 0)}` };
+      return { icon: 'phone-disconnect', text: t('evHelpEnded', { pc, time: duration(d.seconds ?? 0) }) };
     case 'setup':
-      return { icon: 'hard-drives', text: `${who} set up this server` };
+      return { icon: 'hard-drives', text: t('evSetup', { who }) };
     case 'invite_made':
-      return { icon: 'user-plus', text: `${who} made an invite for ${role(d.role)}` };
+      return { icon: 'user-plus', text: t('evInviteMade', { who, role: role(d.role) }) };
     case 'invite_canceled':
-      return { icon: 'user-minus', text: `${who} canceled an invite` };
+      return { icon: 'user-minus', text: t('evInviteCanceled', { who }) };
     case 'person_joined':
-      return { icon: 'user-plus', text: `${who} joined, as ${role(d.role)}` };
-    case 'person_removed':
+      return { icon: 'user-plus', text: t('evJoined', { who, role: role(d.role) }) };
+    case 'person_removed': {
+      const moved = Number(d.moved ?? 0) || 0;
       return {
         icon: 'minus-circle',
-        text: `${who} removed ${d.person}${d.moved ? `; their ${d.moved === 1 ? 'computer is' : `${d.moved} computers are`} ${who}'s now` : ''}`,
+        text: t('evPersonRemoved', {
+          who,
+          person: s('person'),
+          extra: moved === 0 ? '' : moved === 1 ? t('evMovedOne', { who }) : t('evMovedMany', { count: moved, who }),
+        }),
       };
+    }
     case 'role_changed':
-      return { icon: 'user-gear', text: `${who} made ${d.person} ${role(d.role)}` };
+      return { icon: 'user-gear', text: t('evRoleChanged', { who, person: s('person'), role: role(d.role) }) };
     case 'renamed':
-      return { icon: 'pencil-simple', text: `${who} is ${d.to} now` };
+      return { icon: 'pencil-simple', text: t('evRenamed', { who, name: s('to') }) };
     default:
-      return { icon: 'circle-dashed', text: `${who}: ${e.kind}` };
+      return { icon: 'circle-dashed', text: t('evOther', { who, kind: e.kind }) };
   }
 }
 
 /** What a change was, as "was -> now" lines, for entries that kept what they
- *  changed from (see the server's activity undo). */
+ *  changed from (see the server's activity undo). The same labels and words
+ *  as the app's diffLines. */
 export function diffLines(e) {
   const d = e.detail ?? {};
   const f = d.from;
-  const show = (v) => (Array.isArray(v) ? (v.length ? v.join(', ') : 'none') : v === '' || v == null ? 'none' : String(v));
+  const none = t('activityDiffNone');
+  const show = (v) => (Array.isArray(v) ? (v.length ? v.join(', ') : none) : v === '' || v == null ? none : String(v));
+  const line = (label, was, now) => t('activityDiffLine', { label, was, now });
   if (e.kind === 'device_changed' && f && typeof f === 'object') {
-    const label = { name: 'Name', group: 'Group', access: 'Connecting', tags: 'Tags', watch: 'Offline Alerts' };
-    const word = (k, v) => (k === 'access' ? (v === 'ask' ? 'Ask Every Time' : 'Connect Right Away') : k === 'watch' ? (v ? 'On' : 'Off') : show(v));
-    return Object.keys(f).map((k) => `${label[k] ?? k}: ${word(k, f[k])} \u2192 ${word(k, d[k])}`);
+    const label = { name: t('deviceName'), group: t('deviceGroup'), access: t('deviceConnecting'), tags: t('deviceTags'), watch: t('deviceWatch') };
+    const word = (k, v) => (k === 'access' ? (v === 'ask' ? t('deviceAccessAsk') : t('deviceAccessNow')) : k === 'watch' ? (v === true ? t('peopleOn') : t('peopleOff')) : show(v));
+    return Object.keys(f).map((k) => line(label[k] ?? k, word(k, f[k]), word(k, d[k])));
   }
-  if (e.kind === 'role_changed' && typeof f === 'string') return [`Role: ${f === 'admin' ? 'Admin' : 'Member'} \u2192 ${d.role === 'admin' ? 'Admin' : 'Member'}`];
-  if (e.kind === 'server_renamed' && f !== undefined) return [`Name: ${show(f)} \u2192 ${show(d.to)}`];
-  if (e.kind === 'password_policy' && f) {
-    const name = (p) => (p === 'strong' ? 'Strong' : 'Standard');
-    return [`Password Policy: ${name(f)} \u2192 ${name(d.policy)}`];
+  const roleName = (r) => (r === 'admin' ? t('peopleRoleAdmin') : t('peopleRoleMember'));
+  if (e.kind === 'role_changed' && typeof f === 'string') return [line(t('peopleRole'), roleName(f), roleName(d.role))];
+  if (e.kind === 'server_renamed' && f != null) return [line(t('deviceName'), show(f), show(d.to))];
+  if (e.kind === 'password_policy' && f != null) {
+    const name = (p) => (p === 'strong' ? t('evPolicyStrong') : t('evPolicyStandard'));
+    return [line(t('adminPolicy'), name(f), name(d.policy))];
   }
   return [];
 }
@@ -252,10 +288,10 @@ export function diffLines(e) {
 // it worked), through agent computers, from the server, or not at all. Older
 // entries said only `relayed` and `direct`.
 function wakeExtra(d) {
-  if (d.via) return d.result?.error ? `, through ${d.via}, but it couldn't send it` : `, through ${d.via}`;
-  if ((Array.isArray(d.asked) && d.asked.length) || d.relayed === true || d.relayed > 0) return ', through a computer on its network';
-  if (d.direct) return ', from the server';
-  if (d.unicast && d.network) return ', to its network and straight to its address';
-  if (d.unicast) return ', straight to its address';
-  return Array.isArray(d.asked) ? ', but nothing on its network could send it' : '';
+  if (typeof d.via === 'string' && d.via) return d.result?.error != null ? t('evWakeThroughFailed', { via: d.via }) : t('evWakeThrough', { via: d.via });
+  if ((Array.isArray(d.asked) && d.asked.length) || d.relayed === true || d.relayed > 0) return t('evWakeRelayed');
+  if (d.direct === true) return t('evWakeDirect');
+  if (typeof d.unicast === 'string' && typeof d.network === 'string') return t('evWakeAcross');
+  if (typeof d.unicast === 'string') return t('evWakeUnicast');
+  return Array.isArray(d.asked) ? t('evWakeNotSent') : '';
 }

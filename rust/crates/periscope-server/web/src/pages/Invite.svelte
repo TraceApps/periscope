@@ -1,6 +1,7 @@
 <!-- An invite link (someone new makes their account) or a reset link (a
      new password), opened by whoever it was sent to: no sign-in. -->
 <script>
+  import { t } from '../lib/i18n.js';
   import Spinner from '../lib/Spinner.svelte';
   import { api } from '../lib/api.js';
   import { until } from '../lib/time.js';
@@ -23,7 +24,7 @@
   $effect(() => {
     api('GET', `/invite/${encodeURIComponent(token)}`)
       .then((i) => (info = i))
-      .catch((e) => (problem = e.status === 404 ? "This link isn't one this server made. Check it was copied whole." : e.message));
+      .catch((e) => (problem = e.status === 404 ? t('inviteLinkBad') : e.message));
   });
 
   const reset = $derived(info?.kind === 'reset');
@@ -44,41 +45,43 @@
 </script>
 
 {#if problem}
-  <AuthCard title="This Link Doesn't Work" lead={problem} />
+  <AuthCard title={t('joinLinkBadTitle')} lead={problem} />
 {:else if !info}
   <Spinner center />
 {:else if info.used}
-  <AuthCard title="Already Used" lead="Each link works once. Ask {info.by} for a new one if you still need it.">
-    <a class="button" href="/">Go to Sign In</a>
+  <AuthCard title={t('joinUsedTitle')} lead={t('serverLinkUsed', { by: info.by })}>
+    <a class="button" href="/">{t('inviteGoToSignIn')}</a>
   </AuthCard>
 {:else if !info.usable}
-  <AuthCard title="This Link Has Run Out" lead="Ask {info.by} for a new one." />
+  <AuthCard title={t('joinExpiredTitle')} lead={t('serverLinkExpired', { by: info.by })} />
 {:else}
   <AuthCard
-    title={reset ? 'Choose a New Password' : 'Join Periscope'}
+    title={reset ? t('serverLinkResetTitle') : t('inviteJoinTitle')}
     lead={reset
-      ? `For ${info.person}. You're signed out everywhere else once it's set.`
-      : `${info.by} invited you${info.role === 'admin' ? ' as an admin' : ''}. Choose how you'll sign in.`}>
+      ? t('serverLinkResetBody', { person: info.person })
+      : info.role === 'admin'
+        ? t('inviteInvitedAdminBody', { by: info.by })
+        : t('serverLinkInvitedBody', { by: info.by })}>
     <form onsubmit={submit} style="display: flex; flex-direction: column; gap: 16px">
       {#if !reset}
         <div class="field">
-          <label for="name">Your Name</label>
+          <label for="name">{t('serverYourName')}</label>
           <input id="name" bind:value={name} autocomplete="name" maxlength="80" required>
         </div>
         <div class="field">
-          <label for="username">Username</label>
+          <label for="username">{t('serverUsername')}</label>
           <input id="username" bind:value={username} autocomplete="username" autocapitalize="off" maxlength="40" required>
         </div>
       {/if}
       <div class="field">
-        <label for="password">{reset ? 'New Password' : 'Password'}</label>
+        <label for="password">{reset ? t('serverNewPassword') : t('serverPasswordLabel')}</label>
         <PasswordInput id="password" bind:value={password} autocomplete="new-password" minlength="10" required />
-        <span class="hint">At least 10 characters{server.strongPasswords ? ', and hard to guess' : ''}.</span>
+        <span class="hint">{server.strongPasswords ? t('accountPasswordHintStrong') : t('serverPasswordHint')}</span>
         <StrengthMeter {password} mine={[name, username, info.person]} strong={server.strongPasswords} bind:ok={strongEnough} />
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
-      <button class="button primary" disabled={busy || !strongEnough}>{reset ? 'Set Password' : 'Create Account'}</button>
-      <p class="hint">This link works once, {until(info.expires)}.</p>
+      <button class="button primary" disabled={busy || !strongEnough}>{reset ? t('serverLinkSetPassword') : t('serverLinkCreateAccount')}</button>
+      <p class="hint">{t('joinWorksOnce', { expires: until(info.expires) })}</p>
     </form>
   </AuthCard>
 {/if}

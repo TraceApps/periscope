@@ -6,9 +6,10 @@
 <script>
   import Copy from './Copy.svelte';
   import Segmented from './Segmented.svelte';
+  import { t } from './i18n.js';
   import { detectPlatform, defaultFor, installCommand, installMeaning, installWhere } from './install.js';
 
-  let { url, platform: start = detectPlatform(), label = 'Install Command' } = $props();
+  let { url, platform: start = detectPlatform(), label = t('installCommand') } = $props();
 
   let platform = $state(start);
   let who = $state(defaultFor(start));
@@ -21,16 +22,16 @@
 
 <div class="install">
   <div class="choices">
-    <Segmented label="Platform" value={platform} onchange={pickPlatform} options={[
-      { value: 'windows', label: 'Windows' },
-      { value: 'linux', label: 'Linux' },
+    <Segmented label={t('installPlatform')} value={platform} onchange={pickPlatform} options={[
+      { value: 'windows', label: t('installWindows') },
+      { value: 'linux', label: t('installLinux') },
     ]} />
-    <Segmented label="Install For" value={who} onchange={(v) => (who = v)} options={[
-      { value: 'computer', label: 'Whole Computer' },
-      { value: 'me', label: 'Just Me' },
+    <Segmented label={t('installFor')} value={who} onchange={(v) => (who = v)} options={[
+      { value: 'computer', label: t('installComputer') },
+      { value: 'me', label: t('installMe') },
     ]} />
   </div>
-  <p class="muted">{who === defaultFor(platform) ? 'Recommended. ' : ''}{installMeaning(platform, who)} {installWhere(platform)}</p>
+  <p class="muted">{who === defaultFor(platform) ? `${t('installRecommended')} ` : ''}{installMeaning(platform, who)} {installWhere(platform)}</p>
   <Copy {label} value={installCommand(url, platform, who)} />
 </div>
 

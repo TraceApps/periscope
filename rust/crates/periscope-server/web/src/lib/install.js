@@ -1,6 +1,7 @@
 // The install command for a computer, by its platform and who it's for, from
 // an install link or deploy key's URL. The app builds the same
 // (lib/features/server/manage/install_command.dart).
+import { t } from './i18n.js';
 
 /** "windows" or "linux", for the browser this page is open in (Windows otherwise). */
 export function detectPlatform(ua = navigator.userAgent) {
@@ -22,16 +23,12 @@ export function installCommand(url, platform, who) {
 /** What each choice means, in a sentence. */
 export function installMeaning(platform, who) {
   if (platform === 'windows') {
-    return who === 'computer'
-      ? 'From startup, at the sign-in and lock screens and admin prompts. Windows asks for an administrator’s approval once; without it, it installs for you only.'
-      : 'Only while you’re signed in, with no sign-in screen, lock screen or admin prompts. No administrator needed; upgrade it later from its page.';
+    return who === 'computer' ? t('installWindowsComputer') : t('installWindowsMe');
   }
-  return who === 'computer'
-    ? 'From startup, at the sign-in screen and for every account. Asks for your password (sudo). Not yet: the clipboard, and Wayland is read from the graphics card.'
-    : 'Starts with your desktop and shares it (your desktop asks once). No sign-in or lock screen; upgrade later at the computer.';
+  return who === 'computer' ? t('installLinuxComputer') : t('installLinuxMe');
 }
 
 /** Where the command goes. */
 export function installWhere(platform) {
-  return platform === 'windows' ? 'Paste it into Windows PowerShell.' : 'Paste it into a terminal.';
+  return platform === 'windows' ? t('installWhereWindows') : t('installWhereLinux');
 }

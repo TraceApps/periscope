@@ -109,9 +109,9 @@
   .track input::-webkit-slider-runnable-track { height: 12px; border-radius: var(--r-sm); background: var(--track); }
   .track input::-moz-range-track { height: 12px; border-radius: var(--r-sm); background: var(--track); }
   .track input::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -4px; border-radius: 50%;
-    background: #fff; border: 0; box-shadow: 0 1px 4px rgb(0 0 0 / 0.45); }
+    background: #fff; border: 0; box-shadow: var(--shadow-sm); }
   .track input::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 0;
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.45); }
+    box-shadow: var(--shadow-sm); }
   .track input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
   .typed { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; }
   .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; font-size: 13px; font-weight: 600; }

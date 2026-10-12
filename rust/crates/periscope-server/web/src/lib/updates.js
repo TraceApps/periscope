@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 /** What an agent's update has got to, in words, from `device.update`
  *  ({ state, percent, detail }) as the agent said it. */
 export function updateStatus(u) {
@@ -5,18 +7,18 @@ export function updateStatus(u) {
   switch (u.state) {
     case 'sent':
       return u.silent
-        ? { text: 'Update sent. This agent is too old to report progress; it restarts by itself when done.' }
-        : { text: 'Update sent, waiting for it to start…' };
+        ? { text: t('updSentSilent') }
+        : { text: t('updSent') };
     case 'downloading':
-      return { text: u.percent == null ? 'Downloading the update…' : `Downloading the update ${u.percent}%`, percent: u.percent };
+      return { text: u.percent == null ? t('updDownloadingNow') : t('updDownloading', { percent: u.percent }), percent: u.percent };
     case 'verifying':
-      return { text: 'Checking the download…' };
+      return { text: t('updVerifying') };
     case 'waiting':
-      return { text: 'Update ready; waiting until nobody is connected' };
+      return { text: t('updWaiting') };
     case 'installing':
-      return { text: 'Installing, then restarting…' };
+      return { text: t('updInstalling') };
     case 'failed':
-      return { text: 'Update failed', failed: true, detail: u.detail || '' };
+      return { text: t('updFailed'), failed: true, detail: u.detail || '' };
     default:
       return null;
   }
@@ -27,15 +29,15 @@ export function displaySupportStatus(c) {
   if (!c) return null;
   switch (c.state) {
     case 'sent':
-      return { text: 'Sent, waiting for it to start…', running: true };
+      return { text: t('csSent'), running: true };
     case 'downloading':
-      return { text: 'Downloading the driver…', running: true };
+      return { text: t('csDownloading'), running: true };
     case 'installing':
-      return { text: 'Installing the driver…', running: true };
+      return { text: t('csInstalling'), running: true };
     case 'done':
-      return { text: 'Virtual display installed', detail: c.detail || '' };
+      return { text: t('vdDone'), detail: c.detail || '' };
     case 'failed':
-      return { text: "Couldn't install the virtual display", failed: true, detail: c.detail || '' };
+      return { text: t('vdFailed'), failed: true, detail: c.detail || '' };
     default:
       return null;
   }
@@ -46,17 +48,17 @@ export function controllerSupportStatus(c, pc) {
   if (!c) return null;
   switch (c.state) {
     case 'sent':
-      return { text: 'Sent, waiting for it to start…', running: true };
+      return { text: t('csSent'), running: true };
     case 'downloading':
-      return { text: 'Downloading the driver…', running: true };
+      return { text: t('csDownloading'), running: true };
     case 'approval':
-      return { text: `Waiting for an administrator to approve it on ${pc}…`, running: true };
+      return { text: t('csApproval', { pc }), running: true };
     case 'installing':
-      return { text: 'Installing the driver…', running: true };
+      return { text: t('csInstalling'), running: true };
     case 'done':
-      return { text: 'Controller support installed', detail: c.detail || '' };
+      return { text: t('csDone'), detail: c.detail || '' };
     case 'failed':
-      return { text: "Couldn't install controller support", failed: true, detail: c.detail || '' };
+      return { text: t('csFailed'), failed: true, detail: c.detail || '' };
     default:
       return null;
   }

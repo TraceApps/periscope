@@ -13,6 +13,7 @@
   import SshSignIn from './SshSignIn.svelte';
   import SshPrompts from './SshPrompts.svelte';
   import { powerRouteFor, powerActionsFor } from './power.js';
+  import { t } from './i18n.js';
 
   // onBeforeRun: the sessions to the machine close first (they'd only drop);
   // onDone(action): it accepted.
@@ -48,16 +49,16 @@
   const actions = $derived(powerActionsFor(os));
   const label = $derived(host?.label ?? '');
   const TILES = {
-    sleep: { title: 'Sleep', icon: 'moon', tint: 'sleep' },
-    restart: { title: 'Restart', icon: 'repeat', tint: 'accent' },
-    shutdown: { title: 'Shut Down', icon: 'power', tint: 'danger' },
+    sleep: { title: t('powerSleep'), icon: 'moon', tint: 'sleep' },
+    restart: { title: t('powerRestart'), icon: 'repeat', tint: 'accent' },
+    shutdown: { title: t('powerShutDown'), icon: 'power', tint: 'danger' },
   };
   const body = (a) => ({
-    sleep: host?.options?.mac ? 'Saves power until you wake it from Periscope.' : 'Set up Wake-on-LAN first if you want to wake it from here.',
-    restart: 'Back in a minute or two.',
-    shutdown: "Some machines can't be woken from off, only from sleep.",
+    sleep: host?.options?.mac ? t('powerSleepBody') : t('powerSleepNoWakeBody'),
+    restart: t('powerRestartBody'),
+    shutdown: t('powerShutDownBody'),
   })[a];
-  const doneText = (a) => ({ sleep: `${label} is going to sleep.`, restart: `${label} is restarting.`, shutdown: `${label} is shutting down.` })[a];
+  const doneText = (a) => ({ sleep: t('powerSleeping', { host: label }), restart: t('powerRestarting', { host: label }), shutdown: t('powerShuttingDown', { host: label }) })[a];
 
   async function load() {
     try {
@@ -141,14 +142,14 @@
         ask = m;
         stage = 'signin';
       } else if (m.type === 'error') {
-        error = `Couldn't sign in to ${route.label} over SSH. ${m.error}`;
+        error = [t('powerUnreachable', { host: route.label }), m.error].filter(Boolean).join(' ');
         stage = 'signin';
       }
     };
     mine.onclose = () => {
       if (mine !== socket) return;
       socket = null;
-      if (stage === 'working' && !session) { error ||= `Couldn't sign in to ${route.label} over SSH.`; stage = 'signin'; }
+      if (stage === 'working' && !session) { error ||= t('powerUnreachable', { host: route.label }); stage = 'signin'; }
     };
   }
 
@@ -188,18 +189,18 @@
         stage = 'sudo';
         return;
       }
-      failure = [`${label} didn't accept the request.`, r.message].filter(Boolean).join(' ');
+      failure = [t('powerFailed', { host: label }), r.message].filter(Boolean).join(' ');
     } catch (e) {
-      failure = [`${label} didn't accept the request.`, e.message].filter(Boolean).join(' ');
+      failure = [t('powerFailed', { host: label }), e.message].filter(Boolean).join(' ');
     }
     stage = 'failed';
   }
 
   const title = $derived(
-    stage === 'confirm' ? (action === 'restart' ? `Restart ${label}?` : `Shut Down ${label}?`)
-      : stage === 'signin' || stage === 'prompts' ? `Sign In to ${route?.label ?? label}`
-      : stage === 'sudo' ? 'Administrator Password'
-      : `Power: ${label}`,
+    stage === 'confirm' ? (action === 'restart' ? t('powerRestartTitle', { host: label }) : t('powerShutDownTitle', { host: label }))
+      : stage === 'signin' || stage === 'prompts' ? t('sshSignInTo', { host: route?.label ?? label })
+      : stage === 'sudo' ? t('powerPasswordTitle')
+      : t('powerTitle', { host: label }),
   );
 </script>
 
@@ -207,17 +208,17 @@
   {#snippet children(close)}
     {#if stage === 'pick'}
       {#if !hosts}
-        {#if loadError}<p class="error" role="alert">{loadError}</p><div class="row end"><button class="button" type="button" onclick={load}>Try Again</button></div>{:else}<Spinner />{/if}
+        {#if loadError}<p class="error" role="alert">{loadError}</p><div class="row end"><button class="button" type="button" onclick={load}>{t('commonTryAgain')}</button></div>{:else}<Spinner />{/if}
       {:else if !route}
         <div class="notice">
-          <div class="line"><Icon name="terminal-window" size={20} /><span>Power actions sign in over SSH. Add an SSH login for this machine to use them.</span></div>
+          <div class="line"><Icon name="terminal-window" size={20} /><span>{t('powerNeedsSsh')}</span></div>
           {#if addError}<p class="error" role="alert">{addError}</p>{/if}
-          <div class="row end"><button class="button primary" type="button" disabled={adding} onclick={addSsh}><Icon name="plus" size={18} />Add SSH Login</button></div>
+          <div class="row end"><button class="button primary" type="button" disabled={adding} onclick={addSsh}><Icon name="plus" size={18} />{t('powerAddSsh')}</button></div>
         </div>
       {:else if !actions.length}
-        <div class="notice"><div class="line"><Icon name="prohibit" size={20} /><span>This device's SSH is its own command line, so Periscope can't run power actions on it.</span></div></div>
+        <div class="notice"><div class="line"><Icon name="prohibit" size={20} /><span>{t('powerUnsupported')}</span></div></div>
       {:else}
-        <p class="muted via">{route.id === host.id ? 'Over SSH' : `Over SSH, through ${route.label}`}</p>
+        <p class="muted via">{route.id === host.id ? t('powerOverSsh') : t('powerThrough', { host: route.label })}</p>
         <div class="tiles" class:across={actions.length > 1}>
           {#each actions as a (a)}
             <button class="tile" type="button" onclick={() => pick(a)}>
@@ -226,40 +227,40 @@
             </button>
           {/each}
         </div>
-        <p class="muted closes"><Icon name="warning" size={16} />Open sessions to this machine close first.</p>
+        <p class="muted closes"><Icon name="warning" size={16} />{t('powerClosesSessions')}</p>
       {/if}
     {:else if stage === 'confirm'}
-      <p>Anything unsaved on it is lost, for anyone using it.</p>
+      <p>{t('powerConfirmBody')}</p>
       <div class="row end">
-        <button class="button text" type="button" onclick={() => (stage = 'pick')}>Cancel</button>
-        <button class="button {action === 'shutdown' ? 'danger' : 'primary'}" type="button" onclick={toSignIn}>{action === 'restart' ? 'Restart' : 'Shut Down'}</button>
+        <button class="button text" type="button" onclick={() => (stage = 'pick')}>{t('commonCancel')}</button>
+        <button class="button {action === 'shutdown' ? 'danger' : 'primary'}" type="button" onclick={toSignIn}>{action === 'restart' ? t('powerRestart') : t('powerShutDown')}</button>
       </div>
     {:else if stage === 'signin'}
       <SshSignIn plain bind:username bind:method bind:password bind:key bind:passphrase {ask} {error} idPrefix="pw-{host.id}"
-        submitLabel={TILES[action].title} trustLabel="Trust and Continue"
+        submitLabel={TILES[action].title} trustLabel={t('powerTrust')}
         onSubmit={() => signIn(null)} onTrust={(fp) => signIn(fp)} onDistrust={() => (ask = null)} onCancel={() => (stage = 'pick')} />
     {:else if stage === 'prompts' && prompts}
-      <SshPrompts {prompts} bind:answers title={`Sign In to ${route.label}`} idPrefix="pw-q-{host.id}" onAnswer={answer} onCancel={cancelPrompts} />
+      <SshPrompts {prompts} bind:answers title={t('sshSignInTo', { host: route.label })} idPrefix="pw-q-{host.id}" onAnswer={answer} onCancel={cancelPrompts} />
     {:else if stage === 'working'}
-      <Spinner label={`Asking ${label}…`} />
+      <Spinner label={t('powerWorking', { host: label })} />
     {:else if stage === 'sudo'}
       <form class="sudo" onsubmit={(e) => { e.preventDefault(); if (sudo) run(sudo); }}>
-        <p>{username} on {label} needs a password for this (sudo). It's used once and not saved.</p>
+        <p>{t('powerPasswordBody', { user: username, host: label })}</p>
         <div class="field">
-          <label for="pw-sudo-{host.id}">Password</label>
+          <label for="pw-sudo-{host.id}">{t('editorPassword')}</label>
           <PasswordInput id="pw-sudo-{host.id}" bind:value={sudo} autocomplete="current-password" />
         </div>
-        {#if sudoWrong}<p class="error" role="alert">That password didn't work. Try again.</p>{/if}
+        {#if sudoWrong}<p class="error" role="alert">{t('powerPasswordWrong')}</p>{/if}
         <div class="row end">
-          <button class="button text" type="button" onclick={close}>Cancel</button>
+          <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
           <button class="button {action === 'shutdown' ? 'danger' : 'primary'}" disabled={!sudo}>{TILES[action].title}</button>
         </div>
       </form>
     {:else if stage === 'failed'}
       <p class="error" role="alert">{failure}</p>
       <div class="row end">
-        <button class="button text" type="button" onclick={close}>Close</button>
-        <button class="button primary" type="button" onclick={() => run('')}>Try Again</button>
+        <button class="button text" type="button" onclick={close}>{t('commonClose')}</button>
+        <button class="button primary" type="button" onclick={() => run('')}>{t('commonTryAgain')}</button>
       </div>
     {/if}
   {/snippet}

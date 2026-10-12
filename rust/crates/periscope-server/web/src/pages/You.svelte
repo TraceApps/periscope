@@ -3,6 +3,7 @@
 <script>
   import Avatar from '../lib/Avatar.svelte';
   import Icon from '../lib/Icon.svelte';
+  import { t } from '../lib/i18n.js';
   import { server } from '../lib/server.svelte.js';
 
   let { user, admin = [], onGo, onShortcuts, onSignOut } = $props();
@@ -12,17 +13,19 @@
   <Avatar name={user.name} id={user.id} picture={user.picture} size={48} />
   <div>
     <h1>{user.name}</h1>
-    <p class="muted">{user.role === 'admin' ? 'Admin' : 'Member'}{server.name ? ` on ${server.name}` : ''}</p>
+    <p class="muted">{user.role === 'admin'
+      ? (server.name ? t('navYouAdminOn', { server: server.name }) : t('peopleRoleAdmin'))
+      : (server.name ? t('navYouMemberOn', { server: server.name }) : t('peopleRoleMember'))}</p>
   </div>
 </div>
 
 <ul class="list">
-  <li><a href="/account" onclick={(e) => { e.preventDefault(); onGo('/account'); }}><Icon name="user" /><span>Account</span><Icon name="caret-right" /></a></li>
-  <li><a href="/settings" onclick={(e) => { e.preventDefault(); onGo('/settings'); }}><Icon name="gear" /><span>Settings</span><Icon name="caret-right" /></a></li>
+  <li><a href="/account" onclick={(e) => { e.preventDefault(); onGo('/account'); }}><Icon name="user" /><span>{t('manageAccount')}</span><Icon name="caret-right" /></a></li>
+  <li><a href="/settings" onclick={(e) => { e.preventDefault(); onGo('/settings'); }}><Icon name="gear" /><span>{t('navSettings')}</span><Icon name="caret-right" /></a></li>
 </ul>
 
 {#if admin.length}
-  <h2>Admin</h2>
+  <h2>{t('navAdmin')}</h2>
   <ul class="list">
     {#each admin as p (p.path)}
       <li><a href={p.path} onclick={(e) => { e.preventDefault(); onGo(p.path); }}><Icon name={p.icon} /><span>{p.label}</span><Icon name="caret-right" /></a></li>
@@ -31,8 +34,8 @@
 {/if}
 
 <ul class="list">
-  <li class="keys"><button type="button" onclick={onShortcuts}><Icon name="command" /><span>Keyboard Shortcuts</span></button></li>
-  <li><button type="button" onclick={onSignOut}><Icon name="sign-out" /><span>Sign Out</span></button></li>
+  <li class="keys"><button type="button" onclick={onShortcuts}><Icon name="command" /><span>{t('shortcutsTitle')}</span></button></li>
+  <li><button type="button" onclick={onSignOut}><Icon name="sign-out" /><span>{t('serverSignOut')}</span></button></li>
 </ul>
 
 <style>

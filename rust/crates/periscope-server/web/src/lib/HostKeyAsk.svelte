@@ -11,7 +11,7 @@
 
   let { ask, endpoint = '', certificate = false, trustLabel = '', busy = false, onTrust, onDistrust } = $props();
   const changed = $derived(!!ask.changed);
-  const where = $derived(endpoint || ask.via || 'this host');
+  const where = $derived(endpoint || ask.via || t('sshThisHost'));
   const title = $derived(changed ? (certificate ? t('certChangedTitle') : t('sshChangedKeyTitle')) : (certificate ? t('certVerifyTitle') : t('sshUnknownKeyTitle')));
   const body = $derived(changed ? (certificate ? t('certChangedBody', { endpoint: where }) : t('sshChangedKeyShort', { endpoint: where }))
     : (certificate ? t('certFirstBody', { endpoint: where }) : t('sshUnknownKeyBody', { endpoint: where })));

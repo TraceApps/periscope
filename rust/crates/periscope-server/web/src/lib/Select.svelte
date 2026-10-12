@@ -122,7 +122,7 @@
   .trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .trigger:disabled { opacity: 0.55; cursor: default; }
   .list { position: fixed; z-index: 1000; display: flex; flex-direction: column; margin-top: 4px; padding: 4px; overflow-y: auto;
-    border: 1px solid var(--border); border-radius: var(--r-md); background: var(--raised); box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+    border: 1px solid var(--border); border-radius: var(--r-md); background: var(--raised); box-shadow: var(--shadow-md);
     max-width: min(420px, calc(100vw - 32px)); box-sizing: border-box; }
   .list.up { transform: translateY(calc(-100% - 8px)); }
   .list button { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 10px 6px 6px; border: 0; border-radius: var(--r-sm);

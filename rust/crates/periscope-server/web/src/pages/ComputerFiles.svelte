@@ -2,12 +2,13 @@
      page of its own (the computer's page has the same one). -->
 <script>
   import { api } from '../lib/api.js';
+  import { t } from '../lib/i18n.js';
   import Icon from '../lib/Icon.svelte';
   import Spinner from '../lib/Spinner.svelte';
   import LoadError from '../lib/LoadError.svelte';
   import FileBrowser from '../lib/FileBrowser.svelte';
 
-  let { id, onBack, backLabel = 'Files' } = $props();
+  let { id, onBack, backLabel = t('navFiles') } = $props();
   let device = $state(null);
   let loadError = $state('');
 
@@ -24,7 +25,7 @@
 
 <header class="head">
   <button class="link" type="button" onclick={onBack}><Icon name="arrow-left" size={16} />{backLabel}</button>
-  <h1>{device?.name ?? 'Files'}</h1>
+  <h1>{device?.name ?? t('navFiles')}</h1>
 </header>
 
 {#if loadError}
@@ -32,7 +33,7 @@
 {:else if !device}
   <Spinner />
 {:else if !device.online}
-  <p class="muted">{device.name} is offline. Its files open once it's back.</p>
+  <p class="muted">{t('filesComputerOffline', { name: device.name })}</p>
 {:else}
   <FileBrowser id={device.id} name={device.name} openNow />
 {/if}

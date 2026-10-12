@@ -56,7 +56,7 @@
     {:else if link}
       {@const [before, after] = t('helpCodeAsk', { page: '\u0000' }).split('\u0000')}
       <p class="muted">{before}<strong class="page">{page}</strong>{after}</p>
-      <div class="code" aria-label="Code {link.code}">{link.code.slice(0, 3)}<span></span>{link.code.slice(3, 6)}<span></span>{link.code.slice(6)}</div>
+      <div class="code" aria-label={link.code}>{link.code.slice(0, 3)}<span></span>{link.code.slice(3, 6)}<span></span>{link.code.slice(6)}</div>
       <p class="hint">{t('helpCodeHint')}</p>
       <details>
         <summary>{t('helpOrLink')}</summary>

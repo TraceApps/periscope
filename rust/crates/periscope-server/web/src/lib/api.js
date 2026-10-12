@@ -1,5 +1,7 @@
 // The server's API: JSON both ways, the session in its cookie. An error
 // carries the server's sentence for a person.
+import { t } from './i18n.js';
+
 export async function api(method, path, body) {
   let res;
   try {
@@ -12,11 +14,11 @@ export async function api(method, path, body) {
   } catch {
     // The network dropped, or the server went away: a friendly sentence, not
     // the browser's raw "Failed to fetch".
-    throw new Error("Couldn't reach the server. Check your connection and try again.");
+    throw new Error(t('apiUnreachable'));
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const error = new Error(data.error || `The server answered ${res.status}.`);
+    const error = new Error(data.error || t('serverAnswered', { code: res.status }));
     error.status = res.status;
     error.data = data;
     throw error;
@@ -35,11 +37,11 @@ export function sendFile(method, path, file, { headers = {}, onProgress } = {}) 
       let data = {};
       try { data = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
       if (xhr.status >= 200 && xhr.status < 300) return resolve(data);
-      const error = new Error(data.error || `The server answered ${xhr.status}.`);
+      const error = new Error(data.error || t('serverAnswered', { code: xhr.status }));
       error.status = xhr.status;
       reject(error);
     };
-    xhr.onerror = () => reject(new Error('The upload broke off.'));
+    xhr.onerror = () => reject(new Error(t('sessionUploadBrokeOff')));
     xhr.send(file);
   });
 }

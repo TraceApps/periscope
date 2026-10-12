@@ -72,7 +72,7 @@
       const list = hosts ?? (await api('GET', '/hosts').catch(() => ({ hosts: [] }))).hosts;
       via = wakeVia(host, list);
       if (host.options?.wake_via && !via) {
-        toast(`The host ${host.label} is woken through isn't there any more. Change Wake Through in Edit.`, { error: true });
+        toast(t('wakeFlowViaGone', { host: host.label }), { error: true });
         done('cancel');
         return;
       }
@@ -134,7 +134,7 @@
         return;
       }
       if (r.ask) {
-        l.error = 'Sign in to wake it.';
+        l.error = t('wakeFlowSignInToWake');
         return;
       }
       // That was the first wake.
@@ -237,9 +237,9 @@
   async function copyDetails() {
     try {
       await navigator.clipboard.writeText(details.join('\n') + '\n');
-      toast('Copied.');
+      toast(t('wakeDetailsCopied'));
     } catch {
-      toast("Couldn't copy.", { error: true });
+      toast(t('wakeFlowCopyFailed'), { error: true });
     }
   }
 
@@ -264,22 +264,22 @@
   const color = $derived(phase === 'up' ? 'var(--online)' : phase === 'timedout' || phase === 'failed' ? 'var(--danger)' : 'var(--asleep)');
   const active = $derived(phase === 'sending' || phase === 'waiting');
   const title = $derived(
-    phase === 'up' ? `${host.label} Is Awake`
-    : phase === 'timedout' ? `${host.label} Did Not Answer`
-    : phase === 'failed' ? "Couldn't Send the Wake"
-    : `Waking ${host.label}`,
+    phase === 'up' ? t('wakeAwakeTitle', { host: host.label })
+    : phase === 'timedout' ? t('wakeTimedOutTitle', { host: host.label })
+    : phase === 'failed' ? t('wakeFailedTitle')
+    : t('wakeTitle', { host: host.label }),
   );
   const body = $derived(
-    phase === 'sending' ? 'Sending the wake.'
+    phase === 'sending' ? t('wakeSending')
     : phase === 'waiting'
       ? path
-        ? `Waiting for ${host.label} to come online. ${sent === 1 ? '1 wake' : `${sent} wakes`} sent, ${clock(elapsed)} so far.`
-        : `Waiting for ${protocols[host.protocol] ?? host.protocol} on port ${host.port} to answer. ${sent === 1 ? '1 wake' : `${sent} wakes`} sent, ${clock(elapsed)} so far.`
-    : phase === 'up' ? (mode === 'connect' ? 'Connecting now.' : "It's ready.")
+        ? t('wakeWaitingComputer', { host: host.label, count: sent, elapsed: clock(elapsed) })
+        : t('wakeWaiting', { protocol: protocols[host.protocol] ?? host.protocol, port: host.port, count: sent, elapsed: clock(elapsed) })
+    : phase === 'up' ? (mode === 'connect' ? t('wakeAwakeBody') : t('wakeReadyBody'))
     : phase === 'timedout'
       ? caveat
-        ? 'The wake went out, but nothing answered in time. If the host is on another network, the router may have forgotten its address while it slept. Waking it through a router on its network makes it reliable.'
-        : "The wake went out, but nothing answered in time. Check that Wake-on-LAN is enabled in the host's firmware and network settings."
+        ? t('wakeTimedOutArp')
+        : t('wakeTimedOutFirmware')
       : failure,
   );
 </script>
@@ -288,34 +288,34 @@
 {#snippet detailsBlock()}
   <div class="details-block">
     <button class="button text details-toggle" type="button" aria-expanded={showDetails} onclick={() => (showDetails = !showDetails)}>
-      {showDetails ? 'Hide Details' : 'Details'}<span class="chev" class:open={showDetails}><Icon name="caret-down" size={18} /></span>
+      {showDetails ? t('wakeHideDetails') : t('wakeDetails')}<span class="chev" class:open={showDetails}><Icon name="caret-down" size={18} /></span>
     </button>
     {#if showDetails}
       <!-- Focusable so it scrolls from the keyboard. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <pre class="details" tabindex="0" aria-label="Details">{details.join('\n')}</pre>
-      <button class="button text copy" type="button" onclick={copyDetails}><Icon name="copy" size={16} />Copy</button>
+      <pre class="details" tabindex="0" aria-label={t('wakeDetails')}>{details.join('\n')}</pre>
+      <button class="button text copy" type="button" onclick={copyDetails}><Icon name="copy" size={16} />{t('wakeDetailsCopy')}</button>
     {/if}
   </div>
 {/snippet}
 
 {#if step === 'confirm'}
-  <Modal title={mode === 'connect' ? 'Wake and Connect?' : 'Wake Host?'} onClose={() => done('cancel')}>
+  <Modal title={mode === 'connect' ? t('hostsWakeAndConnectTitle') : t('hostsWakeTitle')} onClose={() => done('cancel')}>
     {#snippet children()}
-      <p class="muted">{mode === 'connect' ? `${host.label} isn't answering. Wake it and connect when it's up?` : `Wake ${host.label}?`}</p>
+      <p class="muted">{mode === 'connect' ? t('hostsWakeAndConnectBody', { host: host.label }) : t('hostsWakeBody', { host: host.label })}</p>
     {/snippet}
     {#snippet footer()}
-      <button class="button text" type="button" onclick={() => done('cancel')}>Cancel</button>
-      <button class="button primary" type="button" onclick={() => { step = null; next(); }}><Icon name="lightning" size={16} />{mode === 'connect' ? 'Wake and Connect' : 'Wake'}</button>
+      <button class="button text" type="button" onclick={() => done('cancel')}>{t('commonCancel')}</button>
+      <button class="button primary" type="button" onclick={() => { step = null; next(); }}><Icon name="lightning" size={16} />{mode === 'connect' ? t('hostsWakeAndConnect') : t('commonWake')}</button>
     {/snippet}
   </Modal>
 {:else if step === 'login'}
-  <Modal title={`Wake ${host.label}`} onClose={() => done('cancel')}>
+  <Modal title={t('wakeFlowLoginTitle', { host: host.label })} onClose={() => done('cancel')}>
     {#snippet children(close)}
       <SshSignIn plain idPrefix="wf" bind:username={login.username} bind:method={login.method} bind:password={login.password}
         bind:key={login.key} bind:passphrase={login.passphrase} ask={login.ask} error={login.error} busy={login.busy}
-        submitLabel={login.busy ? 'Waking…' : 'Wake'} trustLabel="Trust and Wake"
-        note={`${via.label} wakes it from its own network. Sign in to it; this isn't saved.`}
+        submitLabel={login.busy ? t('statusWaking') : t('commonWake')} trustLabel={t('wakeFlowTrustAndWake')}
+        note={t('wakeFlowLoginNote', { router: via.label })}
         onSubmit={() => submitLogin()} onTrust={(fp) => submitLogin(fp)} onDistrust={() => (login.ask = null)} onCancel={close} />
       {#if details.length}{@render detailsBlock()}{/if}
     {/snippet}
@@ -327,6 +327,8 @@
         <div class="beacon" class:active aria-hidden="true">
           <span class="core"></span>
           {#if active}<span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span>{:else}<span class="still"></span>{/if}
+          <!-- The moment it answers: one ring goes out, as the app's beacon. -->
+          {#if phase === 'up'}<span class="burst"></span>{/if}
           <span class="glyph"><Icon name={phase === 'up' ? 'check-circle' : phase === 'timedout' || phase === 'failed' ? 'warning-circle' : 'lightning'} size={36} /></span>
         </div>
         <h3>{title}</h3>
@@ -338,13 +340,13 @@
     {#snippet footer()}
       <div class="actions">
         {#if mode === 'connect'}
-          <button class="button text" type="button" onclick={() => done('cancel')}>Cancel</button>
-          {#if phase === 'timedout'}<button class="button" type="button" onclick={() => wait(false)}>Keep Trying</button>{/if}
-          {#if phase !== 'up'}<button class="button primary" type="button" onclick={() => done('anyway')}>Connect Anyway</button>{/if}
+          <button class="button text" type="button" onclick={() => done('cancel')}>{t('commonCancel')}</button>
+          {#if phase === 'timedout'}<button class="button" type="button" onclick={() => wait(false)}>{t('wakeKeepTrying')}</button>{/if}
+          {#if phase !== 'up'}<button class="button primary" type="button" onclick={() => done('anyway')}>{t('wakeConnectAnyway')}</button>{/if}
         {:else}
-          <button class="button text" type="button" onclick={close}>Close</button>
-          {#if phase === 'up'}<button class="button primary" type="button" onclick={() => done('connect')}>Connect</button>{/if}
-          {#if phase === 'timedout'}<button class="button primary" type="button" onclick={() => wait(false)}>Keep Trying</button>{/if}
+          <button class="button text" type="button" onclick={close}>{t('commonClose')}</button>
+          {#if phase === 'up'}<button class="button primary" type="button" onclick={() => done('connect')}>{t('commonConnect')}</button>{/if}
+          {#if phase === 'timedout'}<button class="button primary" type="button" onclick={() => wait(false)}>{t('wakeKeepTrying')}</button>{/if}
         {/if}
       </div>
     {/snippet}
@@ -368,10 +370,16 @@
     from { width: 60px; height: 60px; opacity: 0.55; }
     to { width: 120px; height: 120px; opacity: 0; }
   }
+  .burst { width: 60px; height: 60px; border: 3.5px solid var(--beacon); opacity: 0; animation: burst var(--ping) var(--ease) 1; }
+  @keyframes burst {
+    from { width: 60px; height: 60px; opacity: 0.7; border-width: 3.5px; }
+    to { width: 120px; height: 120px; opacity: 0; border-width: 1px; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .ring { animation: none; opacity: 0.3; }
-    .r2, .r3 { display: none; }
+    .r2, .r3, .burst { display: none; }
   }
+  :global([data-calm]) .burst { display: none; }
   .actions { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; width: 100%; }
   .details-block { display: flex; flex-direction: column; align-items: center; align-self: stretch; text-align: center; }
   .details-toggle { margin-top: 12px; height: 36px; font-size: 13px; }

@@ -3,6 +3,7 @@
      once, by App. -->
 <script>
   import Icon from './Icon.svelte';
+  import { t } from './i18n.js';
   import { toasts, dismiss, hold } from './toast.svelte.js';
 </script>
 
@@ -17,7 +18,7 @@
           {@const action = toasts.current.action}
           <button type="button" class="act" onclick={() => { dismiss(); action.run(); }}>{action.label}</button>
         {/if}
-        <button type="button" class="close" aria-label="Dismiss" title="Dismiss" onclick={dismiss}><Icon name="x" size={16} /></button>
+        <button type="button" class="close" aria-label={t('toastDismiss')} title={t('toastDismiss')} onclick={dismiss}><Icon name="x" size={16} /></button>
       </div>
     {/key}
   {/if}
@@ -27,7 +28,7 @@
   .toasts { position: fixed; left: 16px; bottom: 16px; z-index: 50; max-width: min(440px, calc(100vw - 32px)); pointer-events: none; }
   .toast { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; min-height: 48px; border-radius: var(--r-md);
     background: var(--high); border: 1px solid var(--border-strong); color: var(--text); font-size: 13.5px; font-weight: 500; line-height: 1.4;
-    box-shadow: 0 8px 28px rgb(0 0 0 / 0.28); pointer-events: auto; animation: rise 220ms var(--ease); }
+    box-shadow: var(--shadow-md); pointer-events: auto; animation: rise 220ms var(--ease); }
   .toast.error { border-color: color-mix(in srgb, var(--danger) 55%, var(--border-strong)); }
   .mark { display: inline-flex; color: var(--danger); }
   .message { flex: 1; min-width: 0; padding: 8px 0; overflow-wrap: anywhere; }

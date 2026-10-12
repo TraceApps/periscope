@@ -1,6 +1,7 @@
 <!-- Which screen: first-run setup, signing in, or the app itself. -->
 <script>
   import { api } from './lib/api.js';
+  import { t } from './lib/i18n.js';
   import { server } from './lib/server.svelte.js';
   import Setup from './pages/Setup.svelte';
   import Login from './pages/Login.svelte';
@@ -65,8 +66,8 @@
     onChanged={(patch) => (user = { ...user, ...patch })} />
 {:else if state === 'down'}
   <div class="down">
-    <p class="muted">The server isn't answering. Try again in a moment.</p>
-    <button class="button" type="button" onclick={() => { state = 'loading'; load(); }}>Try Again</button>
+    <p class="muted">{t('navServerDown')}</p>
+    <button class="button" type="button" onclick={() => { state = 'loading'; load(); }}>{t('commonTryAgain')}</button>
   </div>
 {:else if state === 'loading'}
   <Spinner center />

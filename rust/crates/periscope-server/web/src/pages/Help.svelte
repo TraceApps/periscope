@@ -3,6 +3,7 @@
      computer asks, and close it when they're done. At /help alone, they
      type the nine-digit code their helper read out, and it's the same. -->
 <script>
+  import { t } from '../lib/i18n.js';
   import Spinner from '../lib/Spinner.svelte';
   import { api } from '../lib/api.js';
   import Copy from '../lib/Copy.svelte';
@@ -59,55 +60,52 @@
   </div>
   <section class="card">
     {#if !token}
-      <h1>Get Help</h1>
-      <p class="muted">Type the code the person helping you gave you.</p>
+      <h1>{t('helpGetHelpTitle')}</h1>
+      <p class="muted">{t('helpTypeCode')}</p>
       <form class="code" onsubmit={useCode}>
-        <input aria-label="Code" inputmode="numeric" autocomplete="one-time-code" placeholder="000 000 000" value={code}
+        <input aria-label={t('helpCodeField')} inputmode="numeric" autocomplete="one-time-code" placeholder="000 000 000" value={code}
           oninput={typed}>
-        <button class="button primary" disabled={checking || digits.length < 9}>Continue</button>
+        <button class="button primary" disabled={checking || digits.length < 9}>{t('commonContinue')}</button>
       </form>
       {#if codeError}<p class="error" role="alert">{codeError}</p>{/if}
     {:else if error === 'missing' || (info && !info.help)}
-      <h1>This Link Doesn't Work</h1>
-      <p class="muted">It isn't a help link from this server. Check it was copied whole, or ask for a new one.</p>
+      <h1>{t('joinLinkBadTitle')}</h1>
+      <p class="muted">{t('helpLinkBadBody')}</p>
     {:else if error}
       <p class="error" role="alert">{error}</p>
     {:else if !info}
       <Spinner />
     {:else if info.used}
-      <h1>Already Used</h1>
-      <p class="muted">Each help link works once. If you still need help, ask {info.inviter} for a new one.</p>
+      <h1>{t('joinUsedTitle')}</h1>
+      <p class="muted">{t('helpUsedBody', { inviter: info.inviter })}</p>
     {:else if !info.usable}
-      <h1>This Link Has Run Out</h1>
-      <p class="muted">Help links work for an hour. Ask {info.inviter} for a new one.</p>
+      <h1>{t('joinExpiredTitle')}</h1>
+      <p class="muted">{t('helpExpiredBody', { inviter: info.inviter })}</p>
     {:else}
-      <h1>Get Help from {info.inviter}</h1>
-      <p class="muted">
-        {info.inviter} can see and control this computer, to help, once you allow it. Nothing is installed, and it
-        ends when you close the window it runs in.
-      </p>
+      <h1>{t('helpFromTitle', { inviter: info.inviter })}</h1>
+      <p class="muted">{t('helpFromBody', { inviter: info.inviter })}</p>
 
       {#if linux}
         <div class="step">
           <span class="n">1</span>
-          <p>Open a terminal (Ctrl+Alt+T on most computers), paste this, and press Enter.</p>
+          <p>{t('helpStepTerminal')}</p>
         </div>
-        <Copy label="Command" value={command} />
+        <Copy label={t('helpCommandField')} value={command} />
         <div class="step">
           <span class="n">2</span>
-          <p>When your computer asks whether to let {info.inviter} in, choose Allow. First, it may ask to share your screen.</p>
+          <p>{t('helpStepAllow', { inviter: info.inviter })}</p>
         </div>
         <div class="step">
           <span class="n">3</span>
-          <p>When you're done, close the terminal. {info.inviter} can't connect again after that.</p>
+          <p>{t('helpStepClose', { inviter: info.inviter })}</p>
         </div>
       {:else}
         <div class="note">
           <Icon name="terminal" />
-          <p>Periscope's help works on Linux for now; Windows and macOS are on the way. Open this link on the Linux computer you need help with.</p>
+          <p>{t('helpLinuxOnly')}</p>
         </div>
       {/if}
-      <p class="hint">This link works once, within the hour.</p>
+      <p class="hint">{t('helpWorksOnceHour')}</p>
     {/if}
   </section>
 </main>

@@ -48,6 +48,13 @@ h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.4px; line-
 h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
 /* A card's heading, the same whichever page or component it's on. */
 .card h2 { font-size: 17px; }
+/* A settings card: the one panel style the pages share (a page's own .card
+   may mean something else, so this is its own class). */
+.panel { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--surface); }
+/* The smaller button beside a row's text; full height where it's tapped. */
+.button.small { height: 36px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
+@media (pointer: coarse) { .button.small { height: var(--min-tap); } }
 p { margin: 0; }
 
 button, input, select, textarea { font: inherit; color: inherit; }

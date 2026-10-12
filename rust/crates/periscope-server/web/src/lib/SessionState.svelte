@@ -51,9 +51,9 @@
           </svg>
           {#if os}<span class="badge"><OsBadge id={os.id} name={os.name} size={36} /></span>{/if}
         </div>
-      {:else if os}
-        <span class="sonar"><OsBadge id={os.id} name={os.name} size={64} /></span>
       {:else}
+        <!-- No picture: the periscope, never the badge, as the app and the
+             viewer show it. -->
         <ConnectingMark />
       {/if}
       <h2>{name}</h2>
@@ -105,13 +105,8 @@
     stroke-dasharray: 18 82; animation: sweep 1.6s linear infinite; }
   @keyframes sweep { to { stroke-dashoffset: -100; } }
   .badge { position: absolute; right: -10px; bottom: -10px; }
-  .sonar { position: relative; display: grid; place-items: center; width: 84px; height: 84px; }
-  .sonar::before, .sonar::after { content: ''; position: absolute; inset: 10px; border-radius: 50%; border: 2px solid var(--accent);
-    animation: sonar 1.6s ease-out infinite; opacity: 0; }
-  .sonar::after { animation-delay: 0.8s; }
-  @keyframes sonar { from { transform: scale(0.8); opacity: 0.45; } to { transform: scale(1.5); opacity: 0; } }
   .broken { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--danger-muted); color: var(--danger); }
-  @media (prefers-reduced-motion: reduce) { .sweep rect, .sonar::before, .sonar::after { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .sweep rect { animation: none; } }
   @media (max-width: 400px) {
     .ended .actions { flex-direction: column-reverse; align-items: stretch; width: 100%; }
   }

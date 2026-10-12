@@ -14,22 +14,22 @@
   import { describe, diffLines } from '../lib/events.js';
 
   const FILTERS = [
-    { key: 'all', label: 'All', kinds: [] },
+    { key: 'all', label: t('activityAll'), kinds: [] },
     {
       key: 'connections',
-      label: 'Connections',
+      label: t('activityConnections'),
       kinds: ['connect', 'connect_failed', 'session_start', 'session_end', 'session_ended', 'help_link_made', 'help_started', 'help_ended'],
     },
-    { key: 'sign-ins', label: 'Sign-Ins', kinds: ['sign_in', 'sign_in_failed', 'sign_out', 'password_changed', 'password_reset',
+    { key: 'sign-ins', label: t('activitySignIns'), kinds: ['sign_in', 'sign_in_failed', 'sign_out', 'password_changed', 'password_reset',
       'two_step_on', 'two_step_off', 'two_step_reset', 'recovery_codes', 'sso_provider_added', 'sso_provider_changed', 'sso_provider_removed', 'sso_linked', 'sso_unlinked', 'password_login_on', 'password_login_off', 'reset_link_emailed'] },
     {
       key: 'computers',
-      label: 'Computers',
+      label: t('activityComputers'),
       kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_left', 'device_shared', 'device_changed', 'wake_sent', 'host_wake_sent', 'host_power', 'diagnostics_on', 'diagnostics_off', 'connection_notices', 'logs_fetched', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update', 'agent_updated', 'agent_update_failed', 'controller_support', 'controller_support_done', 'controller_support_failed', 'display_support', 'display_support_done', 'display_support_failed', 'share_link_made', 'share_link_revoked', 'file_downloaded', 'file_uploaded', 'folder_made', 'file_renamed', 'file_deleted'],
     },
     {
       key: 'people',
-      label: 'People',
+      label: t('activityPeople'),
       kinds: ['setup', 'server_renamed', 'password_policy', 'pictures_on', 'pictures_off', 'backup_made', 'backup_schedule', 'backup_deleted', 'backup_restored', 'web_terminal_on', 'web_terminal_off', 'terminal_opened', 'files_opened', 'remote_desktop_opened', 'email_settings_changed', 'email_test_sent', 'invite_made', 'invite_canceled', 'person_joined', 'person_removed', 'role_changed', 'reset_link_made', 'renamed'],
     },
   ];
@@ -47,7 +47,7 @@
     try {
       await api('POST', `/activity/${e.id}/undo`);
       error = '';
-      toast('Undone.');
+      toast(t('manageSaved'));
       await load();
     } catch (err) {
       error = err.message;
@@ -57,6 +57,16 @@
   let error = $state('');
   let loadError = $state('');
 
+  // Only one person's, from their page's See All Activity: a chip clears it.
+  const asked = new URLSearchParams(location.search);
+  let person = $state(asked.get('person'));
+  const personName = asked.get('name') ?? '';
+  function clearPerson() {
+    person = null;
+    history.replaceState(null, '', '/activity');
+    load();
+  }
+
   async function load(append = false) {
     loading = true;
     try {
@@ -64,6 +74,7 @@
       const kinds = FILTERS.find((f) => f.key === filter).kinds;
       if (kinds.length) params.set('kinds', kinds.join(','));
       if (query.trim()) params.set('q', query.trim());
+      if (person) params.set('person', person);
       if (append && events?.length) params.set('before', events[events.length - 1].id);
       const r = await api('GET', `/activity?${params}`);
       events = append ? [...events, ...r.events] : r.events;
@@ -113,20 +124,25 @@
 </script>
 
 <div class="head">
-  <h1>Activity</h1>
+  <h1>{t('manageActivity')}</h1>
   <p class="muted">{t('activityIntro')}</p>
 </div>
 
 <div class="tools">
   <label class="search">
-    <span class="visually-hidden">Search activity</span>
+    <span class="visually-hidden">{t('activitySearchLabel')}</span>
     <Icon name="magnifying-glass" size={18} />
-    <input type="search" placeholder="Search names, computers, addresses" bind:value={query}>
+    <input type="search" placeholder={t('activitySearch')} bind:value={query}>
   </label>
-  <Segmented label="Show" value={filter} onchange={(v) => (filter = v)} options={FILTERS.map((f) => ({ value: f.key, label: f.label }))} />
+  <Segmented label={t('activityShow')} value={filter} onchange={(v) => (filter = v)} options={FILTERS.map((f) => ({ value: f.key, label: f.label }))} />
 </div>
 
-{#if loading && events}<div class="refetch" role="status" aria-label="Loading"></div>{/if}
+{#if person}
+  <div class="only"><span class="chip"><Icon name="user" size={16} />{t('activityOnlyPerson', { name: personName })}
+    <button type="button" class="x" aria-label={t('commonClear')} onclick={clearPerson}><Icon name="x" size={14} /></button></span></div>
+{/if}
+
+{#if loading && events}<div class="refetch" role="status" aria-label={t('activityLoading')}></div>{/if}
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 {#if loadError}<LoadError error={loadError} onRetry={() => load()} busy={loading} />{/if}
@@ -150,9 +166,9 @@
           <span class="text">{say.text}{#if count > 1}<span class="times">· {t('activityTimes', { count })}</span>{/if}
             {#each diffLines(e) as line (line)}<span class="diff">{line}</span>{/each}</span>
           <span class="meta">
-            {#if e.undoable}<button class="button small" type="button" disabled={undoing === e.id} onclick={() => (confirmUndo = e)}>Undo</button>{/if}
-            {#if e.undone}<span class="ip">Undone</span>{/if}
-            {#if e.ip}<span class="ip">{e.ip}</span>{/if}
+            {#if e.undoable}<button class="button small" type="button" disabled={undoing === e.id} onclick={() => (confirmUndo = e)}>{t('activityUndo')}</button>{/if}
+            {#if e.undone}<span class="ip">{t('activityUndone')}</span>{/if}
+            {#if e.ip}<span class="ip">{t('activityFrom', { ip: e.ip })}</span>{/if}
             <time datetime={new Date(e.at * 1000).toISOString()}>{count > 1 ? span(oldest, e.at) : time(e.at)}</time>
           </span>
         </li>
@@ -162,21 +178,21 @@
 {/each}
 
 {#if confirmUndo}
-  <Modal title="Undo This Change?" onClose={() => (confirmUndo = null)}>
+  <Modal title={t('activityUndoTitle')} onClose={() => (confirmUndo = null)}>
     {#snippet children()}
       <p>{describe(confirmUndo).text}</p>
       {#each diffLines(confirmUndo) as line (line)}<p class="muted">{line}</p>{/each}
-      <p class="muted">It puts things back as they were, if nothing has changed them since.</p>
+      <p class="muted">{t('activityUndoBody')}</p>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button text" type="button" onclick={close}>Cancel</button>
-      <button class="button primary" type="button" onclick={() => undo(confirmUndo, close)}>Undo</button>
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button primary" type="button" onclick={() => undo(confirmUndo, close)}>{t('activityUndo')}</button>
     {/snippet}
   </Modal>
 {/if}
 
 {#if more}
-  <div class="more"><button class="button" type="button" disabled={loading} onclick={() => load(true)}>{#if loading}<span class="spinner small" aria-hidden="true"></span>{/if}Load More</button></div>
+  <div class="more"><button class="button" type="button" disabled={loading} onclick={() => load(true)}>{#if loading}<span class="spinner small" aria-hidden="true"></span>{/if}{t('activityMore')}</button></div>
 {/if}
 
 <style>
@@ -187,6 +203,12 @@
     background: var(--accent); animation: refetch 1.1s ease-in-out infinite; }
   @keyframes refetch { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
   :global([data-calm]) .refetch::after { animation: none; width: 100%; opacity: 0.6; }
+  .only { margin: -12px 0 20px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 6px 0 12px; border-radius: 999px;
+    border: 1px solid var(--border-strong); background: var(--surface); font-size: 14px; }
+  .chip .x { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 50%;
+    background: transparent; color: var(--text-2); cursor: pointer; }
+  .chip .x:hover { background: var(--high); color: var(--text); }
   .tools { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
   .search { display: flex; align-items: center; gap: 10px; width: 340px; max-width: 100%; height: 44px; padding: 0 14px;
     border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }

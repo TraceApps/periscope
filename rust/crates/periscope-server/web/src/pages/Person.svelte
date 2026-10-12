@@ -19,6 +19,13 @@
   let { id, onBack, onOpen } = $props();
 
   let p = $state(null);
+
+  // The rest of their activity, in Activity kept to them.
+  function seeAll(e) {
+    e.preventDefault();
+    history.pushState(null, '', `/activity?person=${id}&name=${encodeURIComponent(p?.name ?? '')}`);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }
   let admins = $state(0);
   let computers = $state([]);
   let activity = $state([]);
@@ -141,6 +148,9 @@
           <li><span class="grow">{text}{#if count > 1}<span class="muted"> · {t('activityTimes', { count })}</span>{/if}</span><span class="muted small">{ago(e.at, false)}</span></li>
         {/each}
       </ul>
+      {#if activity.length >= 8}
+        <a class="all" href="/activity?person={id}" onclick={seeAll}>{t('personSeeAllActivity')}</a>
+      {/if}
     {:else}
       <p class="none">{t('personNoActivity')}</p>
     {/if}
@@ -183,7 +193,7 @@
     {#snippet children()}
       <p class="muted">{t('peopleResetBody', { name: p.name })}{resetLink.emailed ? ` ${t('peopleResetEmailed')}` : ''}</p>
       <Copy label={t('peopleResetTitle')} value={resetLink.url} />
-      <p class="muted small">Works once, {until(resetLink.expires)}.</p>
+      <p class="muted small">{t('peopleLinkWorksOnce', { when: until(resetLink.expires) })}</p>
     {/snippet}
     {#snippet footer(close)}<button class="button primary" type="button" onclick={close}>{t('manageDone')}</button>{/snippet}
   </Modal>
@@ -228,6 +238,7 @@
   .list li:last-child { border-bottom: 0; }
   .list li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
   .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .all { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; color: var(--accent); font-weight: 600; font-size: 14px; }
   .none { margin: 0; padding: 14px 16px; border: 1px dashed var(--border); border-radius: var(--r-md); color: var(--text-2); font-size: 14px; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; max-width: 720px; margin-bottom: 8px; }
   .small { font-size: 13px; }

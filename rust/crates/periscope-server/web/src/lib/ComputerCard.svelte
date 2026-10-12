@@ -40,6 +40,8 @@
   // (or asleep with nobody here to wake it), a computer opens its page.
   const toPage = $derived(!!onPage && (off || (asleep && !onWake)));
   const action = $derived(toPage ? t('hostCardOpenPage') : asleep && onWake ? t('hostsWakeAndConnect') : t('commonConnect'));
+  // The same, with its name, for screen readers.
+  const actionFor = $derived(toPage ? t('commandPage', { name: item.name }) : asleep && onWake ? t('computersWakeAndConnectTo', { name: item.name }) : t('commandConnect', { name: item.name }));
   const can = $derived(!item.waking);
   const meta = $derived(item.address || item.system);
 
@@ -73,8 +75,8 @@
 
 {#snippet tags()}
   {#if item.tags?.length}
-    <span class="tags">{#each item.tags as t (t)}<button type="button" class="tag" class:on={tagOn(t)} aria-pressed={tagOn(t)}
-      title="Show Only {t}" onclick={(e) => { e.stopPropagation(); onTag(t); }}>{t}</button>{/each}</span>
+    <span class="tags">{#each item.tags as tag (tag)}<button type="button" class="tag" class:on={tagOn(tag)} aria-pressed={tagOn(tag)}
+      title={t('computersShowOnlyTag', { tag })} onclick={(e) => { e.stopPropagation(); onTag(tag); }}>{tag}</button>{/each}</span>
   {/if}
 {/snippet}
 
@@ -85,7 +87,7 @@
     {:else}
       <span class="name">{item.name}</span>
     {/if}
-    {#if item.favorite}<span class="star" title="Favorite"><Icon name="star-fill" size={14} /><span class="visually-hidden">Favorite</span></span>{/if}
+    {#if item.favorite}<span class="star" title={t('computersFavorite')}><Icon name="star-fill" size={14} /><span class="visually-hidden">{t('computersFavorite')}</span></span>{/if}
   </span>
 {/snippet}
 
@@ -95,7 +97,7 @@
 
 {#snippet pick()}
   {#if onPick}
-    <input class="pick" type="checkbox" aria-label="Select {item.name}" checked={picked} onchange={(e) => onPick(e.currentTarget.checked)}>
+    <input class="pick" type="checkbox" aria-label={t('computersSelectOne', { name: item.name })} checked={picked} onchange={(e) => onPick(e.currentTarget.checked)}>
   {:else if slot && view !== 'grid'}
     <span class="pick" aria-hidden="true"></span>
   {/if}
@@ -105,7 +107,7 @@
   <article class="card" class:picked class:selecting aria-label={item.name} draggable={drag ? 'true' : undefined}
     ondragstart={drag ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.name); drag.start(); } : undefined}
     ondragend={drag ? () => drag.end() : undefined}>
-    <button type="button" class="lens" class:ping class:asleep class:off class:blank={!item.picture || off} aria-label="{action} {item.name}{item.synced ? `, ${t('hostSyncedTip').toLowerCase()}` : ''}" disabled={!can} onclick={(e) => { lensFrom(e.currentTarget); onConnect(); }}>
+    <button type="button" class="lens" class:ping class:asleep class:off class:blank={!item.picture || off} aria-label="{actionFor}{item.synced ? `, ${t('hostSyncedTip').toLowerCase()}` : ''}" disabled={!can} onclick={(e) => { lensFrom(e.currentTarget); onConnect(); }}>
       {#if item.picture && !off}
         <img src={item.picture} alt="" loading="lazy" decoding="async">
       {:else}
@@ -116,11 +118,11 @@
       {#if can}<span class="hint"><span>{action}</span></span>{/if}
     </button>
     {@render pick()}
-    <div class="nm">{@render name()}<span class="end"><MenuButton label="More for {item.name}" items={menu} /></span></div>
+    <div class="nm">{@render name()}<span class="end"><MenuButton label={t('computersMoreFor', { name: item.name })} items={menu} /></span></div>
     <div class="line">{@render status()}
       <!-- Asleep: Wake, the thing to do, where the address would be. -->
       {#if asleep && onWake && !item.waking}
-        <button class="wake" type="button" aria-label="{t('commonWake')} {item.name}" onclick={onWake}><Icon name="lightning" size={14} />{t('commonWake')}</button>
+        <button class="wake" type="button" aria-label={t('commandWake', { name: item.name })} onclick={onWake}><Icon name="lightning" size={14} />{t('commonWake')}</button>
       {:else if meta}<span class="meta">{meta}</span>{/if}
     </div>
     {#if item.owner}<span class="owner">{item.owner}</span>{/if}
@@ -132,7 +134,7 @@
     ondragstart={drag ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.name); drag.start(); } : undefined}
     ondragend={drag ? () => drag.end() : undefined}>
     {@render pick()}
-    <button type="button" class="thumb" class:ping class:asleep class:off class:blank={!item.picture || off} aria-label="{action} {item.name}" disabled={!can} onclick={(e) => { lensFrom(e.currentTarget); onConnect(); }}>
+    <button type="button" class="thumb" class:ping class:asleep class:off class:blank={!item.picture || off} aria-label={actionFor} disabled={!can} onclick={(e) => { lensFrom(e.currentTarget); onConnect(); }}>
       {#if item.picture && !off}<img src={item.picture} alt="" loading="lazy" decoding="async">{:else}{@render mark(28)}{/if}
     </button>
     <div class="text">
@@ -144,9 +146,9 @@
     </div>
     <div class="acts">
       {#if asleep && onWake && !item.waking}
-        <button class="icon" type="button" title={t('commonWake')} aria-label="{t('commonWake')} {item.name}" onclick={onWake}><Icon name="lightning" size={18} /></button>
+        <button class="icon" type="button" title={t('commonWake')} aria-label={t('commandWake', { name: item.name })} onclick={onWake}><Icon name="lightning" size={18} /></button>
       {/if}
-      <MenuButton label="More for {item.name}" items={menu} />
+      <MenuButton label={t('computersMoreFor', { name: item.name })} items={menu} />
     </div>
   </div>
 {:else}
@@ -164,11 +166,11 @@
     <span class="meta" role="cell">{item.lastSeen ?? ''}</span>
     <span class="acts" role="cell">
       {#if asleep && onWake && !item.waking}
-        <button class="icon" type="button" title={t('commonWake')} aria-label="{t('commonWake')} {item.name}" onclick={onWake}><Icon name="lightning" size={18} /></button>
+        <button class="icon" type="button" title={t('commonWake')} aria-label={t('commandWake', { name: item.name })} onclick={onWake}><Icon name="lightning" size={18} /></button>
       {:else if can && !toPage}
         <button class="button small" type="button" onclick={onConnect}>{t('commonConnect')}</button>
       {/if}
-      <MenuButton label="More for {item.name}" items={menu} />
+      <MenuButton label={t('computersMoreFor', { name: item.name })} items={menu} />
     </span>
   </div>
 {/if}
@@ -261,7 +263,6 @@
   .c-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .c-stack { display: flex; flex-direction: column; min-width: 0; }
   .compact .acts { justify-content: flex-end; }
-  .button.small { height: 34px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
   @media (max-width: 900px) {
     .compact { grid-template-columns: 24px minmax(0, 1fr) auto; }
     .compact > :nth-child(3), .compact > :nth-child(4), .compact > :nth-child(6) { display: none; }

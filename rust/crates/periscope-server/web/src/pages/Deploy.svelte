@@ -55,16 +55,18 @@
 
   const mb = (n) => `${(n / 1e6).toFixed(1)} MB`;
   const short = (sha) => sha?.slice(0, 8);
-  const date = (t) => new Date(t * 1000).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+  const date = (at) => new Date(at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+  // A sentence with a value set apart inside it (in code): the words before
+  // and after it, so the sentence stays one string.
+  const MARK = '\u0001';
+  const cut = (text) => text.split(MARK);
 
   async function update(ids) {
     busy = true;
     error = '';
     try {
       const r = await api('POST', '/deploy/update', ids ? { devices: ids } : {});
-      toast(r.sent
-        ? `Told ${r.sent} ${r.sent === 1 ? 'computer' : 'computers'} to update. Each does once nobody's connected to it.`
-        : 'Nothing to update: those computers are offline or up to date.', { ms: 6000 });
+      toast(t('deployUpdateSent', { count: r.sent ?? 0 }), { ms: 6000 });
       await load();
     } catch (e) {
       error = e.message;
@@ -94,7 +96,7 @@
     busy = true;
     try {
       await api('DELETE', `/deploy/keys/${k.token}`);
-      toast(`The deploy key “${k.name}” is off.`);
+      toast(t('deployKeyRevoked', { name: k.name }));
       await load();
     } catch (e) {
       error = e.message;
@@ -123,15 +125,15 @@
 
   /** After the state, what's worth knowing: when an update happens. */
   const note = (d) => {
-    if (!d.online) return ', offline';
-    if (d.state === 'behind' && d.in_use) return ', after the session';
+    if (!d.online) return t('deployNoteOffline');
+    if (d.state === 'behind' && d.in_use) return t('deployNoteAfterSession');
     return '';
   };
 </script>
 
 <div class="head">
-  <h1>Deploy</h1>
-  <p class="muted">Add many computers at once, and keep every agent up to date.</p>
+  <h1>{t('manageDeploy')}</h1>
+  <p class="muted">{t('deployIntro')}</p>
 </div>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -141,13 +143,13 @@
   <section aria-labelledby="agents">
     <div class="section-head">
       <div>
-        <h2 id="agents">Agent Updates</h2>
+        <h2 id="agents">{t('deployUpdates')}</h2>
         <p class="muted">
-          {current} of {data.devices.length} {data.devices.length === 1 ? 'computer is' : 'computers are'} on this server's build.
+          {t('deployOnBuild', { current, count: data.devices.length })}
         </p>
       </div>
       <button class="button primary" type="button" disabled={busy || !behind.length} onclick={() => update(null)}>
-        <Icon name="arrow-circle-up" size={18} />Update All{behind.length ? ` (${behind.length})` : ''}
+        <Icon name="arrow-circle-up" size={18} />{t('deployUpdateAll', { count: behind.length })}
       </button>
     </div>
 
@@ -156,23 +158,24 @@
         <div class="build">
           <span class="arch">{b.label ?? b.arch}</span>
           {#if b.sha256}
-            <span class="sub">Build {short(b.sha256)} · {mb(b.size)} · {date(b.modified)}</span>
+            <span class="sub">{t('deployBuildHash', { sha: short(b.sha256) })} · {t('deployBuildInfo', { size: mb(b.size), when: date(b.modified) })}</span>
           {:else}
-            <span class="sub">None on this server. Put <code>{b.file}</code> in its agents folder.</span>
+            {@const [before, after] = cut(t('deployNoBuildPut', { file: MARK }))}
+            <span class="sub">{before}<code>{b.file}</code>{after}</span>
           {/if}
         </div>
       {/each}
     </div>
 
     {#if data.devices.length}
-      <div class="table" role="table" aria-label="Agents">
+      <div class="table" role="table" aria-label={t('healthAgents')}>
         {#each data.devices as d (d.id)}
           <div class="row" role="row">
             <div class="device" role="cell">
               <OsBadge id={d.os} size={34} />
               <div class="stack">
                 <span class="name">{d.name}</span>
-                <span class="sub">{d.label || d.arch || 'Unknown'}{d.build ? ` · build ${short(d.build)}` : ''}</span>
+                <span class="sub">{t('deployComputerInfo', { label: d.label || d.arch || '?', version: d.version ?? '?' })}</span>
               </div>
             </div>
             <div class="state {d.state}" role="cell">
@@ -180,7 +183,7 @@
             </div>
             <div class="actions" role="cell">
               {#if d.state === 'behind'}
-                <button class="button small" type="button" disabled={busy || !d.online} onclick={() => update([d.id])}>Update</button>
+                <button class="button small" type="button" disabled={busy || !d.online} onclick={() => update([d.id])}>{t('deployUpdateOne')}</button>
               {/if}
             </div>
           </div>
@@ -192,10 +195,10 @@
   <section aria-labelledby="keys">
     <div class="section-head">
       <div>
-        <h2 id="keys">Deploy Keys</h2>
-        <p class="muted">One install command for many computers: for a script, or everyone's laptops.</p>
+        <h2 id="keys">{t('deployKeys')}</h2>
+        <p class="muted">{t('deployKeysBody')}</p>
       </div>
-      <button class="button" type="button" onclick={openMaking}><Icon name="plus" size={18} />New Deploy Key</button>
+      <button class="button" type="button" onclick={openMaking}><Icon name="plus" size={18} />{t('deployKeyNew')}</button>
     </div>
 
     {#if keys.length}
@@ -206,13 +209,13 @@
               <div class="stack">
                 <span class="name">{k.name}</span>
                 <span class="sub">
-                  {k.group} · {k.access === 'ask' ? 'Ask Every Time' : 'Connect Right Away'} ·
-                  {k.uses}{k.max_uses ? ` of ${k.max_uses}` : ''} {k.uses === 1 && !k.max_uses ? 'computer' : 'computers'} added ·
-                  {k.revoked ? 'Turned off' : k.expires ? (k.expires > Date.now() / 1000 ? `works ${until(k.expires)}` : 'Ran out') : 'No end date'}
+                  {k.group} · {k.access === 'ask' ? t('deviceAccessAsk') : t('deviceAccessNow')} ·
+                  {k.max_uses ? t('deployKeyUsesOf', { uses: k.uses, max: k.max_uses }) : t('deployKeyUses', { uses: k.uses })} ·
+                  {k.revoked ? t('deployKeyOff') : k.expires ? (k.expires > Date.now() / 1000 ? t('deployKeyExpires', { when: until(k.expires) }) : t('deployKeyRanOut')) : t('deployKeyNoEnd')}
                 </span>
               </div>
               {#if !k.revoked}
-                <button class="button small" type="button" disabled={busy} onclick={() => revoke(k)}>Turn Off</button>
+                <button class="button small" type="button" disabled={busy} onclick={() => revoke(k)}>{t('deployKeyRevoke')}</button>
               {/if}
             </div>
             {#if !k.revoked}<InstallCommand url={k.url} />{/if}
@@ -220,64 +223,64 @@
         {/each}
       </div>
     {:else}
-      <Empty compact icon="barcode" title="No Deploy Keys Yet">
-        Make one to add many computers with a single install command.
+      <Empty compact icon="barcode" title={t('deployKeysNoneTitle')}>
+        {t('deployKeysNoneBody')}
       </Empty>
     {/if}
     {#if revokedCount}
       <button class="link" type="button" onclick={() => (showRevoked = !showRevoked)}>
-        {showRevoked ? 'Hide' : 'Show'} {revokedCount} turned off
+        {showRevoked ? t('deployKeysHideOff', { count: revokedCount }) : t('deployKeysShowOff', { count: revokedCount })}
       </button>
     {/if}
   </section>
 {/if}
 
 {#if making}
-  <Modal title={made ? 'Deploy Key Ready' : 'New Deploy Key'} onClose={() => (making = false)}>
+  <Modal title={made ? t('deployKeyReady') : t('deployKeyNew')} onClose={() => (making = false)}>
     {#snippet children()}
       {#if made}
-        <p class="muted">Run it on each computer: it installs the agent and joins it here. A management tool runs it as SYSTEM or root, which installs for the whole computer without asking.</p>
+        <p class="muted">{t('deployKeyRunBody')}</p>
         <InstallCommand url={made.url} />
-        <Copy label="Or Open This Link There" value={made.url} />
+        <Copy label={t('deployKeyLink')} value={made.url} />
       {:else}
         <div class="field">
-          <label for="key-name">Name</label>
-          <input id="key-name" bind:value={keyName} placeholder="Office laptops" maxlength="60" autocomplete="off">
+          <label for="key-name">{t('deployKeyName')}</label>
+          <input id="key-name" bind:value={keyName} placeholder={t('deployKeyNameHint')} maxlength="60" autocomplete="off">
         </div>
         <div class="field">
-          <label for="key-group">Group</label>
+          <label for="key-group">{t('deployKeyGroup')}</label>
           <input id="key-group" bind:value={keyGroup} maxlength="60" autocomplete="off">
         </div>
         <fieldset>
-          <legend>When Someone Connects</legend>
+          <legend>{t('addComputerWhenConnects')}</legend>
           <label class="choice" class:on={keyAccess === 'unattended'}>
             <input type="radio" bind:group={keyAccess} value="unattended">
-            <span><strong>Connect Right Away</strong><span class="muted">No one needs to be at the computer.</span></span>
+            <span><strong>{t('deviceAccessNow')}</strong><span class="muted">{t('deviceAccessNowBody')}</span></span>
           </label>
           <label class="choice" class:on={keyAccess === 'ask'}>
             <input type="radio" bind:group={keyAccess} value="ask">
-            <span><strong>Ask Every Time</strong><span class="muted">Whoever's at it lets each connection in.</span></span>
+            <span><strong>{t('deviceAccessAsk')}</strong><span class="muted">{t('deviceAccessAskBody')}</span></span>
           </label>
         </fieldset>
         <div class="pair">
           <div class="field">
-            <label for="key-limit">Computers</label>
-            <input id="key-limit" type="number" min="1" bind:value={keyLimit} placeholder="Any number">
+            <label for="key-limit">{t('deployKeyMaxUses')}</label>
+            <input id="key-limit" type="number" min="1" bind:value={keyLimit} placeholder={t('shareLinkAnyNumber')}>
           </div>
           <div class="field">
-            <label for="key-days">Works For</label>
+            <label for="key-days">{t('deployKeyWorksFor')}</label>
             <Select id="key-days" value={keyDays} onchange={(v) => (keyDays = v)}
-              options={[{ value: '1', label: '1 day' }, { value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '', label: 'Until turned off' }]} />
+              options={[{ value: '1', label: t('deployKeyDaysOption', { count: 1 }) }, { value: '7', label: t('deployKeyDaysOption', { count: 7 }) }, { value: '30', label: t('deployKeyDaysOption', { count: 30 }) }, { value: '', label: t('deployKeyUntilOff') }]} />
           </div>
         </div>
       {/if}
     {/snippet}
     {#snippet footer(close)}
       {#if made}
-        <button class="button primary" type="button" onclick={close}>Done</button>
+        <button class="button primary" type="button" onclick={close}>{t('manageDone')}</button>
       {:else}
-        <button class="button text" type="button" onclick={close}>Cancel</button>
-        <button class="button primary" type="button" disabled={busy || !keyName.trim()} onclick={makeKey}>Make Deploy Key</button>
+        <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+        <button class="button primary" type="button" disabled={busy || !keyName.trim()} onclick={makeKey}>{t('deployKeyMake')}</button>
       {/if}
     {/snippet}
   </Modal>

@@ -5,6 +5,7 @@
      out. Nothing is sent anywhere but as the hosts you import. -->
 <script>
   import { api } from './api.js';
+  import { t } from './i18n.js';
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
   import { toast } from './toast.svelte.js';
@@ -25,7 +26,7 @@
     new Promise((ok, fail) => {
       const r = new FileReader();
       r.onload = () => ok(new Uint8Array(r.result));
-      r.onerror = () => fail(new Error(`Couldn't read ${file.name}.`));
+      r.onerror = () => fail(new Error(t('hostImportReadFailed', { name: file.name })));
       r.readAsArrayBuffer(file);
     });
 
@@ -68,7 +69,7 @@
     }
     busy = false;
     if (!items.some((x) => x.picked && !x.done)) {
-      toast(`Imported ${done} host${done === 1 ? '' : 's'}.`);
+      toast(t('importDone', { count: done }));
       close();
     }
   }
@@ -79,16 +80,16 @@
 <input class="hidden-file" type="file" multiple bind:this={fileInput} tabindex="-1" aria-hidden="true"
   onchange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; choose(f); }}>
 
-<Modal title={step === 'nothing' ? 'Nothing to Import' : 'Import Hosts'} onClose={() => onClose(done)}>
+<Modal title={step === 'nothing' ? t('importNothingTitle') : t('importTitle')} onClose={() => onClose(done)}>
   {#snippet children()}
     {#if step === 'pick'}
-      <p class="muted">From .rdp files, Remmina profiles (.remmina), an SSH config (~/.ssh/config) or a Periscope host list exported here. The files are read in this browser, and nothing is saved until you choose what to import.</p>
+      <p class="muted">{t('hostImportPickBody')}</p>
     {:else if step === 'nothing'}
-      <p class="muted">Periscope can import .rdp files, Remmina profiles (.remmina), SSH configs (~/.ssh/config) and Periscope host lists. These files weren't any of those, or held no hosts.</p>
+      <p class="muted">{t('hostImportNothingBody')}</p>
     {:else}
-      <p class="muted">Found {items.length} host{items.length === 1 ? '' : 's'}.{dupes ? ` ${dupes === 1 ? 'One is' : `${dupes} are`} already in your hosts, so ${dupes === 1 ? "it isn't" : "they aren't"} imported again.` : ''} Passwords and keys are never imported: you type them to sign in.</p>
+      <p class="muted">{t('importFound', { count: items.length })}{dupes ? ` ${t('hostImportDuplicates', { count: dupes })}` : ''} {t('hostImportNoPasswords')}</p>
       {#if choosable.length > 1}
-        <label class="check all"><input type="checkbox" checked={allPicked} onchange={(e) => { for (const x of choosable) x.picked = e.currentTarget.checked; }}> Select All</label>
+        <label class="check all"><input type="checkbox" checked={allPicked} onchange={(e) => { for (const x of choosable) x.picked = e.currentTarget.checked; }}> {t('hostsSelectAll')}</label>
       {/if}
       <ul class="found">
         {#each items as it, i (i)}
@@ -98,8 +99,8 @@
               <span class="stack">
                 <b>{it.host.label}</b>
                 <span class="muted small">{where(it.host)}</span>
-                {#if it.duplicate}<span class="tag-pill">Already in Your Hosts</span>{/if}
-                {#if it.done}<span class="tag-pill accent">Imported</span>{/if}
+                {#if it.duplicate}<span class="tag-pill">{t('importAlready')}</span>{/if}
+                {#if it.done}<span class="tag-pill accent">{t('hostImportImported')}</span>{/if}
                 {#if it.error}<span class="error small" role="alert">{it.error}</span>{/if}
               </span>
             </label>
@@ -109,13 +110,13 @@
     {/if}
   {/snippet}
   {#snippet footer(close)}
-    <button class="button text" type="button" onclick={close}>{done ? 'Close' : 'Cancel'}</button>
+    <button class="button text" type="button" onclick={close}>{done ? t('commonClose') : t('commonCancel')}</button>
     {#if step === 'preview'}
       <button class="button primary" type="button" disabled={busy || !picked.length} onclick={() => run(close)}>
-        {busy ? 'Importing…' : picked.length === 1 ? 'Import 1 Host' : `Import ${picked.length} Hosts`}
+        {busy ? t('hostImportImporting') : t('importAction', { count: picked.length })}
       </button>
     {:else}
-      <button class="button primary" type="button" onclick={() => fileInput?.click()}><Icon name="file-arrow-up" size={18} />{step === 'nothing' ? 'Choose Other Files' : 'Choose Files'}</button>
+      <button class="button primary" type="button" onclick={() => fileInput?.click()}><Icon name="file-arrow-up" size={18} />{step === 'nothing' ? t('hostImportChooseOther') : t('hostImportChoose')}</button>
     {/if}
   {/snippet}
 </Modal>

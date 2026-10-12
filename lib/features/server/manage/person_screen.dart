@@ -11,6 +11,7 @@ import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
+import 'activity_screen.dart';
 import 'computer_screen.dart' show ComputerScreen, FactSheet;
 import 'events.dart';
 import 'manage_common.dart';
@@ -348,6 +349,21 @@ class _PersonScreenState extends State<PersonScreen>
                     : describeEvent(l, a.e).text,
                 subtitle: agoText(context, (a.e['at'] as num?)?.toInt()),
               ),
+          // The page shows the latest few; the rest are in Activity, kept
+          // to this person.
+          if (d.activity.length >= 8)
+            SettingsLink(
+              icon: PsIcons.clockCounterClockwise,
+              title: l.personSeeAllActivity,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ActivityScreen(
+                    person: widget.id,
+                    personName: '${d.person['name'] ?? ''}',
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
       // What an admin can do for them, as labeled buttons.

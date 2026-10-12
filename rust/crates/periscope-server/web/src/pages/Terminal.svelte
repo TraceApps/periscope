@@ -7,6 +7,7 @@
   import { claimArrival, arrival } from '../lib/lens.svelte.js';
   import { api } from '../lib/api.js';
   import Icon from '../lib/Icon.svelte';
+  import { t } from '../lib/i18n.js';
   import TerminalSession from './TerminalSession.svelte';
 
   let { id, onBack } = $props();
@@ -36,8 +37,8 @@
     });
   });
   $effect(() => {
-    const t = tabs.find((x) => x.key === active);
-    if (t?.title) document.title = `${t.title} · Terminal`;
+    const cur = tabs.find((x) => x.key === active);
+    if (cur?.title) document.title = `${cur.title} · ${t('settingsTerminal')}`;
   });
 
   function add(hostId) {
@@ -55,7 +56,7 @@
     if (active === key) active = tabs[Math.max(0, at - 1)].key;
   }
 
-  const labelOf = (hostId) => hosts.find((h) => h.id === hostId)?.label ?? 'Terminal';
+  const labelOf = (hostId) => hosts.find((h) => h.id === hostId)?.label ?? t('settingsTerminal');
   const dot = (stage) => (stage === 'terminal' ? 'on' : stage === 'connecting' ? 'wait' : stage === 'ended' || stage === 'failed' ? 'off' : '');
   const here = $derived(tabs.find((t) => t.key === active));
   // Opened from its card: the first pane is where the lens grows to.
@@ -63,28 +64,28 @@
 </script>
 
 <header class="head">
-  <button class="link" type="button" onclick={onBack}>&larr; Computers</button>
-  <h1>Terminal</h1>
+  <button class="link" type="button" onclick={onBack}>&larr; {t('navHosts')}</button>
+  <h1>{t('settingsTerminal')}</h1>
 </header>
 
 <div class="strip">
 <!-- On a phone, the page's one bar: back, the sessions, and +. -->
-<button class="back" type="button" aria-label="Back to Computers" title="Back to Computers" onclick={onBack}><Icon name="arrow-left" size={20} /></button>
-<div class="tabs" role="tablist" aria-label="Sessions">
-  {#each tabs as t (t.key)}
-    <span class="tab" class:on={t.key === active}>
-      <button type="button" role="tab" aria-selected={t.key === active} onclick={() => (active = t.key)}>
-        <i class="dot {dot(t.stage)}" aria-hidden="true"></i><span class="name">{t.title || labelOf(t.hostId)}</span>
+<button class="back" type="button" aria-label={t('sessionBackToComputers')} title={t('sessionBackToComputers')} onclick={onBack}><Icon name="arrow-left" size={20} /></button>
+<div class="tabs" role="tablist" aria-label={t('navSessions')}>
+  {#each tabs as tab (tab.key)}
+    <span class="tab" class:on={tab.key === active}>
+      <button type="button" role="tab" aria-selected={tab.key === active} onclick={() => (active = tab.key)}>
+        <i class="dot {dot(tab.stage)}" aria-hidden="true"></i><span class="name">{tab.title || labelOf(tab.hostId)}</span>
       </button>
-      <button type="button" class="x" aria-label="Close {t.title || labelOf(t.hostId)}" onclick={() => closeTab(t.key)}><Icon name="x" size={14} /></button>
+      <button type="button" class="x" aria-label={t('terminalCloseTab', { name: tab.title || labelOf(tab.hostId) })} onclick={() => closeTab(tab.key)}><Icon name="x" size={14} /></button>
     </span>
   {/each}
 </div>
   <span class="add">
-    <button type="button" class="plus" aria-label="New Session" aria-haspopup="menu" aria-expanded={adding} onclick={() => (adding = !adding)}><Icon name="plus" size={16} /></button>
+    <button type="button" class="plus" aria-label={t('terminalNewSession')} aria-haspopup="menu" aria-expanded={adding} onclick={() => (adding = !adding)}><Icon name="plus" size={16} /></button>
     {#if adding}
       <div class="menu" role="menu">
-        {#if here}<button type="button" role="menuitem" onclick={() => add(here.hostId)}>Another session on {here.title || labelOf(here.hostId)}</button>{/if}
+        {#if here}<button type="button" role="menuitem" onclick={() => add(here.hostId)}>{t('terminalAnotherSession', { name: here.title || labelOf(here.hostId) })}</button>{/if}
         {#each hosts.filter((h) => h.id !== here?.hostId) as h (h.id)}
           <button type="button" role="menuitem" onclick={() => add(h.id)}>{h.label}<span class="muted small">{h.username ? `${h.username}@` : ''}{h.address}</span></button>
         {/each}
@@ -93,16 +94,16 @@
   </span>
 </div>
 
-{#each tabs as t (t.key)}
-  <div class="pane" class:hidden={t.key !== active} data-lens={arriving && arrival.live && t.key === active ? '' : undefined}
-    style:view-transition-name={arriving && arrival.live && t.key === active ? 'lens' : null}>
+{#each tabs as tab (tab.key)}
+  <div class="pane" class:hidden={tab.key !== active} data-lens={arriving && arrival.live && tab.key === active ? '' : undefined}
+    style:view-transition-name={arriving && arrival.live && tab.key === active ? 'lens' : null}>
     <TerminalSession
-      hostId={t.hostId}
-      active={t.key === active}
-      creds={t.creds ?? signedIn[t.hostId] ?? null}
-      onTitle={(title) => (t.title = title)}
-      onState={(stage) => (t.stage = stage)}
-      onSignedIn={(c) => { signedIn[t.hostId] = c; }}
+      hostId={tab.hostId}
+      active={tab.key === active}
+      creds={tab.creds ?? signedIn[tab.hostId] ?? null}
+      onTitle={(title) => (tab.title = title)}
+      onState={(stage) => (tab.stage = stage)}
+      onSignedIn={(c) => { signedIn[tab.hostId] = c; }}
     />
   </div>
 {/each}
@@ -127,7 +128,7 @@
   .dot.off { background: var(--danger); }
   .add { display: inline-flex; align-items: center; padding-bottom: 4px; }
   .plus { display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--raised); color: var(--text); cursor: pointer; }
-  .menu { position: absolute; top: 100%; right: 0; z-index: 5; display: flex; flex-direction: column; min-width: 240px; max-height: 320px; overflow: auto; padding: 6px; border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--raised); box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); }
+  .menu { position: absolute; top: 100%; right: 0; z-index: 5; display: flex; flex-direction: column; min-width: 240px; max-height: 320px; overflow: auto; padding: 6px; border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--raised); box-shadow: var(--shadow-md); }
   .menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
   .menu button:hover { background: var(--high); }
   .small { font-size: 12.5px; }

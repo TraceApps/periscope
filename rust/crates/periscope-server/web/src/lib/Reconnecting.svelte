@@ -25,7 +25,7 @@
 <style>
   .reconnecting { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; width: min(400px, calc(100% - 32px));
     display: flex; flex-direction: column; gap: 8px; padding: 16px 8px 8px 16px; border-radius: var(--r-lg);
-    background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid var(--border-strong); box-shadow: 0 18px 50px rgb(0 0 0 / 0.4); }
+    background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); }
   p { display: flex; align-items: center; gap: 12px; margin: 0; padding-right: 8px; font-size: 14px; color: var(--text); }
   .actions { display: flex; justify-content: flex-end; gap: 4px; }
 </style>

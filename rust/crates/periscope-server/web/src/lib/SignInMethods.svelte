@@ -2,6 +2,7 @@
      by, and the providers you can sign in with. -->
 <script>
   import { api } from './api.js';
+  import { t } from './i18n.js';
   import { toast } from './toast.svelte.js';
 
   let info = $state(null);
@@ -22,7 +23,7 @@
     // Back from adding one at the provider.
     const q = new URLSearchParams(location.search);
     if (q.has('sso_error')) error = q.get('sso_error');
-    if (q.has('linked')) toast('Added.');
+    if (q.has('linked')) toast(t('accountSignInAddedPlain'));
     if (q.has('sso_error') || q.has('linked')) history.replaceState(null, '', location.pathname);
   });
 
@@ -32,7 +33,7 @@
     error = '';
     try {
       await api('PUT', '/me/email', { email });
-      toast('Saved.');
+      toast(t('manageSaved'));
       await load();
     } catch (err) {
       error = err.message;
@@ -44,7 +45,7 @@
     error = '';
     try {
       await api('DELETE', `/me/sso/${p.id}`);
-      toast(`${p.name} removed.`);
+      toast(t('accountSignInRemoved'));
       await load();
     } catch (e) {
       error = e.message;
@@ -55,46 +56,42 @@
 </script>
 
 {#if info}
-  <section class="card" aria-labelledby="signin">
-    <h2 id="signin">{info.available.length || info.links.length ? 'Email and Sign-In Methods' : 'Email'}</h2>
-    <p class="muted">
-      Your email address is where a forgotten password's reset link goes{info.available.length || info.links.length ? ", and how a sign-in provider finds you once it says the address is verified" : ''}. Only admins here see it.
-    </p>
+  <section class="card panel" aria-labelledby="signin">
+    <h2 id="signin">{info.available.length || info.links.length ? t('accountEmailAndSignIn') : t('accountEmail')}</h2>
+    <p class="muted">{t('accountEmailBody')}</p>
     <form class="mail" onsubmit={saveEmail}>
       <div class="field">
-        <label for="my-email">Email Address</label>
+        <label for="my-email">{t('accountEmailLabel')}</label>
         <input id="my-email" type="email" bind:value={email} autocomplete="email" maxlength="120">
       </div>
-      <button class="button" disabled={busy || email.trim() === (info.email ?? '')}>Save</button>
+      <button class="button" disabled={busy || email.trim() === (info.email ?? '')}>{t('manageSave')}</button>
     </form>
 
     {#if info.links.length}
       <ul class="list">
         {#each info.links as l (l.id)}
           <li><span>{#if l.logo}<img class="logo" src="/sso/{l.logo}.svg" alt="" width="18" height="18" />{/if}<b>{l.name}</b>{#if l.email}<span class="sub"> {l.email}</span>{/if}</span>
-            <button class="button small" type="button" onclick={() => unlink(l)}>Remove</button></li>
+            <button class="button small" type="button" onclick={() => unlink(l)}>{t('manageRemove')}</button></li>
         {/each}
       </ul>
     {/if}
     {#if unlinked.length}
       <div class="add">
         {#each unlinked as a (a.id)}
-          <a class="button" href="/auth/oidc/{a.id}/start?link=1">{#if a.logo}<img class="logo" src="/sso/{a.logo}.svg" alt="" width="18" height="18" />{/if}Add {a.name}</a>
+          <a class="button" href="/auth/oidc/{a.id}/start?link=1">{#if a.logo}<img class="logo" src="/sso/{a.logo}.svg" alt="" width="18" height="18" />{/if}{t('accountSignInAdd', { provider: a.name })}</a>
         {/each}
       </div>
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </section>
 {:else if error}
-  <section class="card">
+  <section class="card panel">
     <p class="error" role="alert">{error}</p>
-    <button class="button" type="button" onclick={load}>Try Again</button>
+    <button class="button" type="button" onclick={load}>{t('commonTryAgain')}</button>
   </section>
 {/if}
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
-    background: var(--surface); }
   .mail { display: flex; gap: 10px; align-items: flex-end; }
   .mail input { min-width: 0; }
   .field { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; font-size: 13px; font-weight: 600; }
@@ -103,5 +100,4 @@
   .list li:last-child { border-bottom: 0; }
   .sub { color: var(--text-2); font-size: 13px; }
   .add { display: flex; gap: 8px; flex-wrap: wrap; }
-  .button.small { height: 34px; padding: 0 14px; font-size: 14px; }
 </style>

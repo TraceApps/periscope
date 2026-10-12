@@ -1,7 +1,7 @@
 <!-- A computer's agent logs (Diagnostics on its page): the list (one for each
      session, one for the time between sessions), fetched once when it opens
      (and again with Refresh); picking one reads it, newest at the bottom,
-     with a filter box, Copy and Download from the same text, as the Server
+     with a filter box, Save (a download) and Copy from the same text, as the Server
      Log has them and the app's computer page shows them. Each log is small
      enough to read whole (256 KB at most). -->
 <script>
@@ -12,6 +12,7 @@
   import LoadError from './LoadError.svelte';
   import { toast } from './toast.svelte.js';
   import { logTitle, logDetail, logFileName } from './logs.js';
+  import { t } from './i18n.js';
 
   let { device, onClose } = $props();
 
@@ -29,7 +30,7 @@
   let asked = 0;
 
   async function fail(res) {
-    throw new Error((await res.json().catch(() => null))?.error ?? `${device.name} didn't send its log.`);
+    throw new Error((await res.json().catch(() => null))?.error ?? t('agentLogNotSent', { name: device.name }));
   }
 
   async function loadList() {
@@ -96,9 +97,9 @@
   async function copy() {
     try {
       await navigator.clipboard.writeText(shown.join('\n') + '\n');
-      toast('Copied.');
+      toast(t('serverLogCopied'));
     } catch {
-      toast("Couldn't copy. Use Download instead.", { error: true });
+      toast(t('serverLogCopyFailedWeb'), { error: true });
     }
   }
 
@@ -111,16 +112,16 @@
   }
 </script>
 
-<Modal title={log ? logTitle(log) : 'Agent Logs'} wide onClose={() => onClose()}>
+<Modal title={log ? logTitle(log) : t('agentLogsTitle')} wide onClose={() => onClose()}>
   {#snippet children()}
     {#if !log}
-      <p class="muted">What the agent on {device.name} logged: one log for each session, and one for the time between them. Pick one to read it.</p>
+      <p class="muted">{t('agentLogsIntro', { name: device.name })}</p>
       {#if listError}
         <LoadError error={listError} onRetry={loadList} {busy} />
       {:else if logs === null}
         <Spinner />
       {:else if !logs.length}
-        <p class="none">No logs yet.</p>
+        <p class="none">{t('agentLogsNone')}</p>
       {:else}
         <ul class="logs">
           {#each logs as l (l.id)}
@@ -128,18 +129,18 @@
               <button type="button" onclick={() => open(l)}>
                 <Icon name={l.kind === 'session' ? 'screencast' : 'scroll'} size={20} />
                 <span class="what"><b>{logTitle(l)}</b><span>{logDetail(l)}</span></span>
-                {#if l.kind === 'session' && !l.ended}<span class="now">Now</span>{/if}
+                {#if l.kind === 'session' && !l.ended}<span class="now">{t('agentLogNow')}</span>{/if}
               </button>
             </li>
           {/each}
         </ul>
       {/if}
     {:else}
-      <p class="muted">{logDetail(log)}. Newest at the bottom. Share it with whoever's helping you.</p>
+      <p class="muted">{t('agentLogReadIntro', { detail: logDetail(log) })}</p>
       <label class="search">
-        <span class="visually-hidden">Filter the log</span>
+        <span class="visually-hidden">{t('serverLogFilter')}</span>
         <Icon name="magnifying-glass" size={18} />
-        <input type="search" placeholder="Filter" bind:value={query}>
+        <input type="search" placeholder={t('serverLogFilter')} bind:value={query}>
       </label>
       {#if loadError}
         <LoadError error={loadError} onRetry={loadLog} {busy} />
@@ -148,19 +149,20 @@
       {:else}
         <!-- Focusable so it scrolls from the keyboard. -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-        <pre class="log" bind:this={box} tabindex="0" aria-label="Agent log">{#if shown.length}{shown.join('\n')}{:else}<span class="none">{query.trim() ? 'No lines match.' : 'Nothing logged yet.'}</span>{/if}</pre>
-        <span class="hint">{shown.length === 1 ? '1 line' : `${shown.length} lines`}</span>
+        <pre class="log" bind:this={box} tabindex="0" aria-label={t('agentLogTitle')}>{#if shown.length}{shown.join('\n')}{:else}<span class="none">{query.trim() ? t('serverLogNoMatch') : t('agentLogNone')}</span>{/if}</pre>
+        <span class="hint">{t('serverLogLines', { count: shown.length })}</span>
       {/if}
     {/if}
   {/snippet}
   {#snippet footer()}
     {#if !log}
-      <button class="button text" type="button" disabled={busy} onclick={loadList}><Icon name="arrow-clockwise" size={18} />Refresh</button>
+      <button class="button text" type="button" disabled={busy} onclick={loadList}><Icon name="arrow-clockwise" size={18} />{t('serverLogRefresh')}</button>
     {:else}
-      <button class="button text back" type="button" onclick={back}><Icon name="arrow-left" size={18} />All Logs</button>
-      <button class="button text" type="button" disabled={busy} onclick={loadLog}><Icon name="arrow-clockwise" size={18} />Refresh</button>
-      <button class="button" type="button" disabled={!shown.length} onclick={copy}><Icon name="copy" size={18} />Copy</button>
-      <button class="button primary" type="button" disabled={!shown.length} onclick={download}><Icon name="download-simple" size={18} />Download</button>
+      <button class="button text back" type="button" onclick={back}><Icon name="arrow-left" size={18} />{t('agentLogAllLogs')}</button>
+      <button class="button text" type="button" disabled={busy} onclick={loadLog}><Icon name="arrow-clockwise" size={18} />{t('serverLogRefresh')}</button>
+      <!-- Copy is what asking for help needs: the main one, last (the app's the same). -->
+      <button class="button" type="button" disabled={!shown.length} onclick={download}><Icon name="download-simple" size={18} />{t('serverLogSave')}</button>
+      <button class="button primary" type="button" disabled={!shown.length} onclick={copy}><Icon name="copy" size={18} />{t('serverLogCopy')}</button>
     {/if}
   {/snippet}
 </Modal>

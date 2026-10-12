@@ -4705,7 +4705,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String accountTwoStepOn(int left) {
-    return 'On. $left recovery codes left.';
+    String _temp0 = intl.Intl.pluralLogic(
+      left,
+      locale: localeName,
+      other: 'On. $left recovery codes left.',
+      one: 'On. 1 recovery code left.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5333,7 +5339,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String bulkRemoveTitle(int count) {
-    return 'Remove $count Computers?';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Remove $count Computers?',
+      one: 'Remove 1 Computer?',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6102,7 +6114,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceRemoveBody =>
-      'It leaves the server and everyone it\'s shared with. Its agent stops connecting.';
+      'It leaves the server and everyone it\'s shared with. Its agent stops connecting. To add it again, make a new install link.';
 
   @override
   String get deviceRemoveUninstall => 'Also uninstall Periscope Agent from it';
@@ -7089,6 +7101,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverLinkJoin => 'Continue to Sign In';
 
   @override
+  String get serverLinkCreateAccount => 'Create Account';
+
+  @override
+  String get serverLinkSetPassword => 'Set Password';
+
+  @override
   String get serverYourName => 'Your Name';
 
   @override
@@ -7677,7 +7695,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hostsImportBody =>
-      'From a file the app, or another app, exported, or a Periscope backup.';
+      'Exported from this app or another, or a Periscope backup.';
 
   @override
   String get hostsFindOnNetwork => 'Find on This Network';
@@ -8649,4 +8667,1459 @@ class AppLocalizationsEn extends AppLocalizations {
   String healthDiskLow(String free, String total) {
     return '$free free of $total. Backups and the database need room to grow.';
   }
+
+  @override
+  String get sessionAuthHint =>
+      'Automatic tries the strongest first. If the host says it can\'t find the user, or refuses, try TLS Only. Save it on the host under Edit.';
+
+  @override
+  String get sessionBrowserRefused => 'The browser didn\'t allow that.';
+
+  @override
+  String get sessionCantRecord => 'This browser can\'t record.';
+
+  @override
+  String get sessionClipboardBlocked =>
+      'The browser didn\'t allow reading your clipboard.';
+
+  @override
+  String get sessionClipboardEmpty => 'Your clipboard has no text.';
+
+  @override
+  String get sessionClipboardSent =>
+      'Clipboard sent. Paste on the computer with Ctrl+V.';
+
+  @override
+  String get sessionConnectionLost => 'The connection was lost.';
+
+  @override
+  String get sessionDomainOptional => 'Domain (Optional)';
+
+  @override
+  String get sessionEndedDetail => 'The session ended.';
+
+  @override
+  String get sessionExitFullScreen => 'Exit Full Screen';
+
+  @override
+  String sessionFilesSentToDrive(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files sent to the Periscope drive on the computer.',
+      one: 'Sent to the Periscope drive on the computer.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sessionFullScreen => 'Full Screen';
+
+  @override
+  String sessionFullScreenFailed(String error) {
+    return 'Couldn\'t go full screen ($error).';
+  }
+
+  @override
+  String get sessionHideToolbar => 'Hide Toolbar';
+
+  @override
+  String get sessionHostGone => 'That host isn\'t there.';
+
+  @override
+  String get sessionInfoComputer => 'Computer';
+
+  @override
+  String get sessionInfoPicture => 'Picture';
+
+  @override
+  String sessionInfoPictureRate(int fps, String rate) {
+    return '$fps fps, $rate from the server';
+  }
+
+  @override
+  String get sessionInfoThroughServer => 'Through the server';
+
+  @override
+  String get sessionInfoThroughServerTls =>
+      'Through the server, encrypted (TLS)';
+
+  @override
+  String get sessionMicBlocked =>
+      'The browser blocked the microphone, so the computer hears nothing.';
+
+  @override
+  String get sessionMicUnavailable => 'No microphone could be opened.';
+
+  @override
+  String get sessionMouseCapturedEsc =>
+      'Mouse captured. Press Esc to let it go.';
+
+  @override
+  String get sessionMouseNotCaptured =>
+      'The browser didn\'t capture the mouse.';
+
+  @override
+  String get sessionMuteMicrophone => 'Mute Microphone';
+
+  @override
+  String get sessionNothingKept =>
+      'Nothing you type here is kept. It goes to the server only to sign in, and stays in this tab only to sign in again if the connection drops.';
+
+  @override
+  String sessionPipFailed(String error) {
+    return 'Couldn\'t start picture-in-picture ($error).';
+  }
+
+  @override
+  String get sessionReconnected => 'Reconnected.';
+
+  @override
+  String get sessionScreenshotDownloaded => 'Screenshot saved.';
+
+  @override
+  String get sessionSendMyClipboard => 'Send My Clipboard';
+
+  @override
+  String sessionSendingFile(String name, String done, String total) {
+    return 'Sending $name: $done of $total';
+  }
+
+  @override
+  String get sessionSharedFilesBody =>
+      'On the computer this is the drive \"Periscope\". It\'s deleted when you disconnect.';
+
+  @override
+  String get sessionSharedFilesEmpty =>
+      'Nothing yet. Files the computer saves to the Periscope drive show up here.';
+
+  @override
+  String get sessionSharedFilesHint =>
+      '(a drive named Periscope on the computer)';
+
+  @override
+  String get sessionTouchDirectHint => 'Direct: touch where you mean.';
+
+  @override
+  String get sessionTouchTrackpadHint =>
+      'Trackpad: drag to move, tap to click, two fingers to right-click or scroll.';
+
+  @override
+  String get sessionTypeOnComputer => 'Type on the Computer';
+
+  @override
+  String get sessionUnmuteMicrophone => 'Unmute Microphone';
+
+  @override
+  String get sessionUploadBrokeOff => 'The upload broke off.';
+
+  @override
+  String get sessionUploadFailed => 'The upload failed.';
+
+  @override
+  String get sshChooseKeyFile => 'Choose Key File';
+
+  @override
+  String get sshNothingKept =>
+      'Nothing you type here is saved. It goes to the server only to sign in.';
+
+  @override
+  String get sshPassphraseOptional => 'Passphrase (If It Has One)';
+
+  @override
+  String get sshPromptAnswer => 'Answer';
+
+  @override
+  String get sshSignInWith => 'Sign In With';
+
+  @override
+  String get sshThisHost => 'this host';
+
+  @override
+  String terminalAnotherSession(String name) {
+    return 'Another Session on $name';
+  }
+
+  @override
+  String terminalCloseTab(String name) {
+    return 'Close $name';
+  }
+
+  @override
+  String get terminalCopyBlocked =>
+      'The browser wouldn\'t copy. Use Ctrl+Shift+C.';
+
+  @override
+  String get terminalFindShortcut => 'Find in Terminal (Ctrl+Shift+F)';
+
+  @override
+  String get terminalFullScreenFailed =>
+      'This browser won\'t go full screen here.';
+
+  @override
+  String get terminalNewSession => 'New Session';
+
+  @override
+  String get terminalNothingKept =>
+      'Nothing you type here is saved. It goes to the server only to sign in, and this page keeps it only to open more sessions to this host until you leave.';
+
+  @override
+  String get terminalPasteBlocked =>
+      'The browser wouldn\'t paste. Use Ctrl+Shift+V.';
+
+  @override
+  String terminalPowerAsk(String action, String host) {
+    return '$action $host? Your sessions to it will end.';
+  }
+
+  @override
+  String terminalPowerBody(String user) {
+    return 'Over this session\'s connection, as $user. The machine needs to be set up to allow it (an administrator, or passwordless sudo, or the password asked for next).';
+  }
+
+  @override
+  String terminalPowerPasswordFor(String user, String action) {
+    return 'Password for $user (the machine asks for it to $action it)';
+  }
+
+  @override
+  String get terminalTextAndColors => 'Text and Colors';
+
+  @override
+  String get wakeFlowCopyFailed => 'Couldn\'t copy.';
+
+  @override
+  String wakeFlowLoginNote(String router) {
+    return '$router wakes it from its own network. Sign in to it; this isn\'t saved.';
+  }
+
+  @override
+  String wakeFlowLoginTitle(String host) {
+    return 'Wake $host';
+  }
+
+  @override
+  String get wakeFlowSignInToWake => 'Sign in to wake it.';
+
+  @override
+  String get wakeFlowTrustAndWake => 'Trust and Wake';
+
+  @override
+  String wakeFlowViaGone(String host) {
+    return 'The host $host is woken through isn\'t there any more. Change Wake Through in Edit.';
+  }
+
+  @override
+  String get addComputerAdded => 'Computer Added';
+
+  @override
+  String get addComputerAdminsOnly => 'Admins';
+
+  @override
+  String get addComputerGroupHint =>
+      'Groups keep computers together: Home, Office, Family.';
+
+  @override
+  String get addComputerMaking => 'Making the install link…';
+
+  @override
+  String get addComputerManyBody =>
+      'A deploy key adds any number of computers with one install command, for a script or everyone\'s laptops. Make one on the Deploy page, where you can also limit how many computers and for how long.';
+
+  @override
+  String get addComputerOpenDeploy => 'Open Deploy';
+
+  @override
+  String get addComputerOrOpenLink => 'Or Open This Link';
+
+  @override
+  String get addComputerOrRunThere => 'Or Run This There';
+
+  @override
+  String get addComputerRunHere =>
+      'Run this on this computer: it downloads the agent and joins this server.';
+
+  @override
+  String get addComputerSendLink =>
+      'Send this link to the other computer, or open it there. The page it opens walks through the rest.';
+
+  @override
+  String get addComputerThis => 'This Computer';
+
+  @override
+  String get addComputerWhenConnects => 'When Someone Connects';
+
+  @override
+  String get addComputerWhich => 'Which Computer';
+
+  @override
+  String addComputerWorksOnce(String until) {
+    return 'Works once, for one computer, $until.';
+  }
+
+  @override
+  String get bulkTagHint =>
+      'Letters, digits, dashes and dots. Tags help you find computers and hosts and act on them together.';
+
+  @override
+  String get bulkUninstallHint =>
+      'An offline one uninstalls itself when it\'s next on.';
+
+  @override
+  String bulkUpdateTitle(String what) {
+    return 'Update Agent on $what';
+  }
+
+  @override
+  String bulkWakeTitle(String what) {
+    return 'Wake $what';
+  }
+
+  @override
+  String bulkWorking(String what) {
+    return 'Working on $what…';
+  }
+
+  @override
+  String get commandBarTitle => 'Command Bar';
+
+  @override
+  String get computersAdminCanUpdate => 'An admin can update it.';
+
+  @override
+  String get computersDeleteHostBody =>
+      'It\'s deleted from the Periscope app too. This can\'t be undone.';
+
+  @override
+  String computersDuplicated(String name) {
+    return 'Duplicated as $name.';
+  }
+
+  @override
+  String get computersFavorite => 'Favorite';
+
+  @override
+  String computersGroupActions(String group) {
+    return '$group Group Actions';
+  }
+
+  @override
+  String computersGroupRenamed(String from, String to) {
+    return 'Renamed $from to $to.';
+  }
+
+  @override
+  String get computersGroupRenameHint =>
+      'Renamed here and in the app, for its computers and saved hosts alike. Who it\'s shared with stays the same.';
+
+  @override
+  String get computersGroupSharedEveryone => 'Hosts Shared With Everyone';
+
+  @override
+  String computersGroupSharedWith(int count) {
+    return 'Hosts Shared With $count';
+  }
+
+  @override
+  String computersGroupUngrouped(String group) {
+    return 'The hosts in $group are ungrouped.';
+  }
+
+  @override
+  String computersHelpSessionFor(String owner) {
+    return 'Help session for $owner';
+  }
+
+  @override
+  String computersHostDeleted(String name) {
+    return '$name deleted.';
+  }
+
+  @override
+  String get computersHostsOff =>
+      'An admin can turn on RDP, VNC and SSH machines here.';
+
+  @override
+  String get computersHostsOffAdmin =>
+      'Turn on the web terminal in Server > Features to add RDP, VNC and SSH machines.';
+
+  @override
+  String get computersKindAll => 'All Kinds';
+
+  @override
+  String computersMoreFor(String name) {
+    return 'More for $name';
+  }
+
+  @override
+  String get computersNotMoved => 'Not moved.';
+
+  @override
+  String get computersSearchTip =>
+      'Words match name, address, system, person, group and tags. Narrow with tag:, group:, os:, owner:, status: (online, asleep, offline, in-use, shared, mine) or agent: (old, current). Put - before one to turn it around. Ctrl+K or / finds anything, anywhere.';
+
+  @override
+  String computersSectionActions(String name) {
+    return '$name Actions';
+  }
+
+  @override
+  String computersSelectedActions(int count) {
+    return 'Actions for the $count Selected';
+  }
+
+  @override
+  String computersSelectOne(String name) {
+    return 'Select $name';
+  }
+
+  @override
+  String get computersSharedWithEveryone => 'Shared with everyone';
+
+  @override
+  String computersSharedWithPeople(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Shared with $count people',
+      one: 'Shared with 1 person',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String computersShowOnlyTag(String tag) {
+    return 'Show Only $tag';
+  }
+
+  @override
+  String get computersUnknownSystem => 'Unknown system';
+
+  @override
+  String computersUpdateAgentFrom(String version) {
+    return 'Update Periscope Agent (Now $version)';
+  }
+
+  @override
+  String get computersUpdateAgentTip => 'Update Periscope Agent';
+
+  @override
+  String get computersUpdateFailedRetry => 'Update Failed: Try Again';
+
+  @override
+  String computersUpdateRetryTip(String detail) {
+    return '$detail Click to try again.';
+  }
+
+  @override
+  String get computersUpdateWhenOnline =>
+      'It can be updated when it\'s online.';
+
+  @override
+  String get computersUpdating => 'Updating…';
+
+  @override
+  String get computersUpdatingAfterSession => 'Updating after the session…';
+
+  @override
+  String computersWakeAndConnectTo(String name) {
+    return 'Wake and Connect to $name';
+  }
+
+  @override
+  String get hostEditorAddressHint =>
+      'The server connects from where it runs, so use an address it can reach, not only one your browser can.';
+
+  @override
+  String get hostEditorAddressNeeded => 'Enter an address to connect to.';
+
+  @override
+  String get hostEditorAddressPlaceholder =>
+      'server.example.com or 192.168.1.20';
+
+  @override
+  String get hostEditorComputersOwn => 'The Computer\'s Own';
+
+  @override
+  String get hostEditorConnectionOptions => 'Connection Options';
+
+  @override
+  String get hostEditorDisplayOptions => 'Display Options';
+
+  @override
+  String get hostEditorEffectsHint =>
+      'Windows computers honor the effects; KDE\'s remote desktop streams its screen as it is.';
+
+  @override
+  String get hostEditorFavorite =>
+      'Add to Favorites (kept at the top of its group)';
+
+  @override
+  String get hostEditorForgetAsk =>
+      'Forget it? The next connection will ask you to check and trust it again. If the app trusts it too, forget it there as well (Settings > Security > Trusted Servers), or the app\'s next sync brings it back.';
+
+  @override
+  String get hostEditorForgetHint =>
+      'Changed on purpose (a reinstall, say)? Forget it and the next connection asks again.';
+
+  @override
+  String get hostEditorKeyFileTooBig =>
+      'That file is too big to be a private key (64 KB at most).';
+
+  @override
+  String get hostEditorKeyFileUnreadable => 'Couldn\'t read that file.';
+
+  @override
+  String hostEditorKeyForgotten(String name) {
+    return 'Forgot the key trusted for $name. The next connection asks again.';
+  }
+
+  @override
+  String hostEditorLastEdited(String when) {
+    return 'Last edited $when, here or in the app. If it changes elsewhere while this is open, saving is refused so nothing is overwritten.';
+  }
+
+  @override
+  String get hostEditorMicrophoneNote => '(when the computer asks for one)';
+
+  @override
+  String get hostEditorNameHint =>
+      'Quick Connect opens it without saving, so a name is only needed to save it.';
+
+  @override
+  String get hostEditorNotesHelp => 'Never a place for passwords.';
+
+  @override
+  String get hostEditorPasswordsNote =>
+      'Passwords, the gateway\'s included, are typed each time and never kept.';
+
+  @override
+  String get hostEditorTagsHint => 'lab, windows, nas';
+
+  @override
+  String get hostEditorTextSize => 'Text Size on the Computer';
+
+  @override
+  String get hostEditorTrustedCertificate => 'Trusted Certificate';
+
+  @override
+  String get hostEditorTrustedKey => 'Trusted Key';
+
+  @override
+  String get hostEditorViewOnlyNote =>
+      '(your mouse, keyboard and clipboard are not sent)';
+
+  @override
+  String get hostEditorVncSizeHint =>
+      'A virtual desktop takes the size chosen here; a real screen keeps its own.';
+
+  @override
+  String get hostEditorWakeThroughHelp =>
+      'A router or another SSH host on its network wakes it (the same setting as in the app). You type that host\'s sign-in when you press Wake; it isn\'t saved.';
+
+  @override
+  String get hostImportChoose => 'Choose Files';
+
+  @override
+  String get hostImportChooseOther => 'Choose Other Files';
+
+  @override
+  String hostImportDuplicates(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count are already in your hosts, so they aren\'t imported again.',
+      one: 'One is already in your hosts, so it isn\'t imported again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get hostImportImported => 'Imported';
+
+  @override
+  String get hostImportImporting => 'Importing…';
+
+  @override
+  String get hostImportNoPasswords =>
+      'Passwords and keys are never imported: you type them to sign in.';
+
+  @override
+  String get hostImportNothingBody =>
+      'Periscope can import .rdp files, Remmina profiles (.remmina), SSH configs (~/.ssh/config) and Periscope host lists. These files weren\'t any of those, or held no hosts.';
+
+  @override
+  String get hostImportPickBody =>
+      'From .rdp files, Remmina profiles (.remmina), an SSH config (~/.ssh/config), a Periscope host list or a Periscope backup. The files are read in this browser, and nothing is saved until you choose what to import.';
+
+  @override
+  String hostImportReadFailed(String name) {
+    return 'Couldn\'t read $name.';
+  }
+
+  @override
+  String get agentLogAllLogs => 'All Logs';
+
+  @override
+  String agentLogNotSent(String name) {
+    return '$name didn\'t send its log.';
+  }
+
+  @override
+  String get deviceGroupChange => 'Change Group';
+
+  @override
+  String get deviceHardwareLater =>
+      'Its hardware shows once its agent is updated and online.';
+
+  @override
+  String get deviceLogsLabel => 'Logs';
+
+  @override
+  String get deviceRemoveUninstallOnline =>
+      'It stops, and nobody can connect to it with Periscope any more.';
+
+  @override
+  String get deviceRemoveUninstallOffline =>
+      'It\'s offline: it uninstalls itself when it\'s next on.';
+
+  @override
+  String deviceRenameNamed(String name) {
+    return 'Rename $name';
+  }
+
+  @override
+  String get deviceTagAddPlaceholder => 'Add a tag: office, laptop';
+
+  @override
+  String deviceTagRemoveNamed(String tag) {
+    return 'Remove $tag';
+  }
+
+  @override
+  String get deviceWakeThroughHint =>
+      'A router or another SSH host on its network can wake it instead: you type that host\'s sign-in when you press Wake; it isn\'t saved.';
+
+  @override
+  String get deviceWatchBodyAdmin =>
+      'A message goes out if it stays offline for a while, and when it\'s back (Server > Notifications).';
+
+  @override
+  String get deviceWatchOff => 'No message if it goes offline.';
+
+  @override
+  String get powerTrust => 'Trust and Continue';
+
+  @override
+  String get serverLogCopyFailedWeb =>
+      'Couldn\'t copy the log. Use Save instead.';
+
+  @override
+  String get shareLinkAnyNumber => 'Any number';
+
+  @override
+  String shareLinkMadeBy(String name) {
+    return 'made by $name';
+  }
+
+  @override
+  String get shareLinkNew => 'New Link';
+
+  @override
+  String get shareLinkOpens => 'Opens (Optional)';
+
+  @override
+  String get shareLinkTurnedOff => 'The link is off.';
+
+  @override
+  String get shareLoadingPeople => 'Loading people…';
+
+  @override
+  String get shareRightControlHint =>
+      'Move the pointer, type, and use game controllers';
+
+  @override
+  String get shareRightFilesHint => 'Send and fetch files';
+
+  @override
+  String get shareRightClipboardHint =>
+      'Copy and paste between their device and it';
+
+  @override
+  String shareRightsOf(String name) {
+    return 'What $name May Do';
+  }
+
+  @override
+  String get accountEmailAndSignIn => 'Email and Sign-In Methods';
+
+  @override
+  String accountIntroAdmin(String username) {
+    return 'You on this server: signed in as $username (admin). How Periscope looks is under Settings.';
+  }
+
+  @override
+  String accountIntroMember(String username) {
+    return 'You on this server: signed in as $username (member). How Periscope looks is under Settings.';
+  }
+
+  @override
+  String get accountNameBody =>
+      'How you show up to others here, and at a computer you connect to.';
+
+  @override
+  String get accountPasswordAgain => 'New Password Again';
+
+  @override
+  String get accountPasswordChangedAlone => 'Password changed.';
+
+  @override
+  String get accountPasswordHintStrong =>
+      'At least 10 characters, and hard to guess.';
+
+  @override
+  String get accountRecoveryCopyFailed =>
+      'Couldn\'t copy them. Download them instead.';
+
+  @override
+  String accountRecoveryFileTitle(String user) {
+    return 'Recovery codes for $user';
+  }
+
+  @override
+  String accountRecoveryFileTitleOn(String user, String server) {
+    return 'Recovery codes for $user on $server';
+  }
+
+  @override
+  String get accountRecoveryFileBody =>
+      'Each signs you in once, in place of a code from your authenticator app.';
+
+  @override
+  String get accountSignInAddedPlain => 'Added.';
+
+  @override
+  String get accountSyncBody =>
+      'The Periscope apps can keep your saved connections here, encrypted with a sync passphrase only you know, to restore on a new device or keep your devices in step. This server can\'t read them. Turn it on in the app, under Account.';
+
+  @override
+  String get accountSyncLast => 'Last Synced';
+
+  @override
+  String accountSyncFrom(String when, String device) {
+    return '$when from $device';
+  }
+
+  @override
+  String get accountSyncSomeDevice => 'a device';
+
+  @override
+  String get accountSyncSize => 'Size';
+
+  @override
+  String get accountSyncVersions => 'Versions Kept';
+
+  @override
+  String accountSyncVersionsValue(int count) {
+    return '$count (the last few, for undoing a bad sync)';
+  }
+
+  @override
+  String get accountSyncNothing => 'Nothing is kept for you yet.';
+
+  @override
+  String get accountTwoStepOpenApp => 'Open in Authenticator App';
+
+  @override
+  String get accountTwoStepTurnedOff => 'Two-step verification is off.';
+
+  @override
+  String get navMain => 'Main';
+
+  @override
+  String get navServerDown =>
+      'The server isn\'t answering. Try again in a moment.';
+
+  @override
+  String navYouAdminOn(String server) {
+    return 'Admin on $server';
+  }
+
+  @override
+  String navYouMemberOn(String server) {
+    return 'Member on $server';
+  }
+
+  @override
+  String navYouMenu(String name) {
+    return 'You, $name: Account, Settings, Sign Out';
+  }
+
+  @override
+  String get settingsAppearanceFollowsWeb =>
+      'Theme, accent and motion follow your account (the app\'s too); text size and spacing are for this browser.';
+
+  @override
+  String get settingsWebIntro =>
+      'How Periscope looks and works in this browser.';
+
+  @override
+  String settingsLicensesIntro(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Periscope is built on $count open source packages.',
+      one: 'Periscope is built on 1 open source package.',
+    );
+    return '$_temp0 Each is listed with the license it comes under.';
+  }
+
+  @override
+  String get settingsLicensesSearch => 'Search packages';
+
+  @override
+  String settingsLicensesNone(String query) {
+    return 'No package called “$query”.';
+  }
+
+  @override
+  String get shortcutsKeysCommandBar => '/ or Ctrl+K';
+
+  @override
+  String get wakeRouterSameList =>
+      'The same list as the app\'s Settings > Wake.';
+
+  @override
+  String get wakeRouterNeedsTerminalAdmin =>
+      'A router is one of your saved SSH hosts, which needs the web terminal on. Turn it on in Server > Features.';
+
+  @override
+  String get wakeRouterNeedsTerminalMember =>
+      'A router is one of your saved SSH hosts, which needs the web terminal on. An admin can turn it on.';
+
+  @override
+  String get wakeRouterNoGuess => 'Detect Networks reads them from the router.';
+
+  @override
+  String wakeRouterMissing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count routers from the app are not among your saved hosts here, so they can\'t be used yet.',
+      one: 'A router from the app is not among your saved hosts here, so it can\'t be used yet.',
+    );
+    return '$_temp0 In the app, turn on Account > Sync > Show My Hosts in the Web Console, and check the router isn\'t set to Keep Off the Web Console.';
+  }
+
+  @override
+  String get wakeRouterNetworksLabel => 'Networks';
+
+  @override
+  String get wakeRouterReadingShort => 'Reading…';
+
+  @override
+  String get wakeRouterTrust => 'Trust and Detect';
+
+  @override
+  String wakeRouterSignInNote(String name) {
+    return 'Sign in to $name to read the networks it\'s on. This isn\'t saved.';
+  }
+
+  @override
+  String get wakeRouterSignInNeeded => 'Sign in to read its networks.';
+
+  @override
+  String activityDiffLine(String label, String was, String now) {
+    return '$label: $was → $now';
+  }
+
+  @override
+  String get activityDiffNone => 'none';
+
+  @override
+  String get activityLoading => 'Loading';
+
+  @override
+  String get activitySearchLabel => 'Search Activity';
+
+  @override
+  String get activityShow => 'Show';
+
+  @override
+  String filesActionsFor(String name) {
+    return 'Actions for $name';
+  }
+
+  @override
+  String get filesAsksFirst =>
+      'Asks someone at the computer first: connect to send files';
+
+  @override
+  String filesBrowseIntro(String name) {
+    return 'Browse, download and send files on $name without opening its screen.';
+  }
+
+  @override
+  String filesComputerOffline(String name) {
+    return '$name is offline. Its files open once it\'s back.';
+  }
+
+  @override
+  String get filesConnecting => 'Connecting…';
+
+  @override
+  String get filesDisconnected => 'Disconnected.';
+
+  @override
+  String get filesEmptyBody =>
+      'A computer with Periscope\'s agent, or a saved SSH host, shows here.';
+
+  @override
+  String get filesEmptyTitle => 'No Files to Open Yet';
+
+  @override
+  String get filesFolder => 'Folder';
+
+  @override
+  String get filesFolderName => 'Folder Name';
+
+  @override
+  String get filesFolderNameHint => 'Folder name';
+
+  @override
+  String get filesHome => 'Home';
+
+  @override
+  String get filesIntro =>
+      'Browse, download and send files, without opening the screen.';
+
+  @override
+  String get filesMachinesLabel => 'Machines with Files';
+
+  @override
+  String get filesNewName => 'New Name';
+
+  @override
+  String filesSentTo(String file, String host) {
+    return '$file sent to $host.';
+  }
+
+  @override
+  String get filesSignInNote =>
+      'Nothing you type here is saved. It goes to the server only to sign in, and the server keeps the connection only while this page is open.';
+
+  @override
+  String peopleAdminsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count admins',
+      one: '1 admin',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String peopleLinkWorksOnce(String when) {
+    return 'Works once, $when.';
+  }
+
+  @override
+  String get peoplePerson => 'Person';
+
+  @override
+  String peopleSummary(String people, String admins) {
+    return '$people, $admins';
+  }
+
+  @override
+  String sessionsDisconnectedFrom(String host) {
+    return 'Disconnected from $host.';
+  }
+
+  @override
+  String get sessionsEndForGood =>
+      'To stop someone for good, share the computer with fewer people or remove their account.';
+
+  @override
+  String get sessionsInAnotherTab => 'In another tab';
+
+  @override
+  String get sessionsIntroAdmin =>
+      'What\'s open now: yours, then everyone else\'s.';
+
+  @override
+  String get sessionsIntroMember =>
+      'What\'s open now: yours, then who is on your computers.';
+
+  @override
+  String get adminAlertsEmailBody =>
+      'Each admin with an address under Account.';
+
+  @override
+  String get adminEmailSaving => 'Saving…';
+
+  @override
+  String get adminEmailSecureBody =>
+      'On for port 465. Off for 587, which upgrades by itself where the server offers it.';
+
+  @override
+  String get adminEmailSending => 'Sending…';
+
+  @override
+  String get adminEmailTestBody =>
+      'Tries what\'s in the form now, without saving it.';
+
+  @override
+  String get adminEmailTestTitle => 'Send a Test Email';
+
+  @override
+  String get adminEmailTurnedOff => 'Email is off.';
+
+  @override
+  String get adminPasswords => 'Passwords';
+
+  @override
+  String get adminServerNameHint => 'Home';
+
+  @override
+  String get adminSsoAddsPeople => 'adds new people';
+
+  @override
+  String adminSsoAdminsBy(String claim) {
+    return 'admins by $claim';
+  }
+
+  @override
+  String get adminSsoAutoRegisterBody =>
+      'Anyone the provider lets in gets a member account, with no password. Leave it off to add people yourself.';
+
+  @override
+  String adminSsoEditName(String name) {
+    return 'Edit $name';
+  }
+
+  @override
+  String get adminSsoEnabledBody =>
+      'Off hides its button, and keeps everything else.';
+
+  @override
+  String get adminSsoIssuerHint =>
+      'The provider\'s address, as it names itself. Periscope finds the rest at that address + /.well-known/openid-configuration.';
+
+  @override
+  String get adminSsoLinkByEmailBody =>
+      'When the provider says an address is verified and it\'s one person\'s here (Account), they\'re signed in as them.';
+
+  @override
+  String get adminSsoLinkedByHand => 'Linked by hand only';
+
+  @override
+  String get adminSsoLinksByEmail => 'Links by verified email';
+
+  @override
+  String get adminSsoLockedTip =>
+      'Set by PERISCOPE_OIDC_... in the server\'s environment';
+
+  @override
+  String adminSsoNameHint(String name) {
+    return 'People see \"Sign in with $name\".';
+  }
+
+  @override
+  String get adminSsoOff => 'Off';
+
+  @override
+  String get adminSsoPreset => 'Provider';
+
+  @override
+  String get adminSsoPresetOther => 'Another';
+
+  @override
+  String get adminSsoRedirect => 'Redirect Address';
+
+  @override
+  String get adminSsoRegisterFirst =>
+      'Register Periscope with the provider first, with this as its redirect address:';
+
+  @override
+  String get backupServerBackingUp => 'Backing Up…';
+
+  @override
+  String backupServerEveryDay(String at) {
+    return 'A backup every day at $at.';
+  }
+
+  @override
+  String backupServerEveryMonth(String at) {
+    return 'A backup on the 1st of every month at $at.';
+  }
+
+  @override
+  String backupServerEverySunday(String at) {
+    return 'A backup every Sunday at $at.';
+  }
+
+  @override
+  String backupServerFolder(String folder) {
+    return 'Kept in $folder.';
+  }
+
+  @override
+  String backupServerFolderInData(String folder) {
+    return 'Kept in $folder, inside the data folder: a copy somewhere else (another disk or machine) is what protects you from losing the disk. Point PERISCOPE_BACKUP_PATH at one, or download them.';
+  }
+
+  @override
+  String backupServerNext(String when) {
+    return 'Next: $when.';
+  }
+
+  @override
+  String backupServerTimeUtc(String utc) {
+    return '$utc UTC';
+  }
+
+  @override
+  String deployBuildHash(String sha) {
+    return 'Build $sha';
+  }
+
+  @override
+  String get deployIntro =>
+      'Add many computers at once, and keep every agent up to date.';
+
+  @override
+  String deployKeyDaysOption(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deployKeyLink => 'Or Open This Link There';
+
+  @override
+  String get deployKeyNameHint => 'Office laptops';
+
+  @override
+  String deployKeyRevoked(String name) {
+    return 'The deploy key “$name” is off.';
+  }
+
+  @override
+  String get deployKeyUntilOff => 'Until turned off';
+
+  @override
+  String get deployKeyWorksFor => 'Works For';
+
+  @override
+  String deployKeysHideOff(int count) {
+    return 'Hide $count Turned Off';
+  }
+
+  @override
+  String get deployKeysNoneBody =>
+      'Make one to add many computers with a single install command.';
+
+  @override
+  String get deployKeysNoneTitle => 'No Deploy Keys Yet';
+
+  @override
+  String deployKeysShowOff(int count) {
+    return 'Show $count Turned Off';
+  }
+
+  @override
+  String deployNoBuildPut(String file) {
+    return 'No build on this server. Put $file in its agents folder.';
+  }
+
+  @override
+  String get deployNoteAfterSession => ', after the session';
+
+  @override
+  String get deployNoteOffline => ', offline';
+
+  @override
+  String deployOnBuild(int current, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$current of $count computers are on this server\'s build.',
+      one: '$current of 1 computer is on this server\'s build.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deployUpdateOne => 'Update';
+
+  @override
+  String get installFor => 'Install For';
+
+  @override
+  String get installPlatform => 'Platform';
+
+  @override
+  String get serverAddressFromPage =>
+      'The one this page came from. Set PERISCOPE_PUBLIC_URL to fix it.';
+
+  @override
+  String get serverAddressSet => 'Set by PERISCOPE_PUBLIC_URL.';
+
+  @override
+  String get serverIntro =>
+      'This server\'s name, who can sign in and how, and what it can do.';
+
+  @override
+  String serverRelayBody(int port) {
+    return 'For computers and viewers that can\'t reach each other directly. UDP port $port has to be open to it.';
+  }
+
+  @override
+  String get serverRelayOffBody =>
+      'Off. Connections only work where the two ends can reach each other directly. To turn it on, forward a UDP port to this server and set PERISCOPE_RELAY_ADDRESS.';
+
+  @override
+  String get serverRelayOnly =>
+      'Every connection is relayed, for testing (PERISCOPE_RELAY_ONLY).';
+
+  @override
+  String serverRelayPort(int port) {
+    return 'Port $port';
+  }
+
+  @override
+  String get toastDismiss => 'Dismiss';
+
+  @override
+  String get apiUnreachable =>
+      'Couldn\'t reach the server. Check your connection and try again.';
+
+  @override
+  String get loginBackToSignIn => 'Back to Sign In';
+
+  @override
+  String get setupCodeFirst => 'Enter the setup code first.';
+
+  @override
+  String get setupRestoring => 'Restoring from the backup.';
+
+  @override
+  String get setupNotBack =>
+      'The server hasn\'t come back. Start it again, then reload this page.';
+
+  @override
+  String setupCodeHint(String command) {
+    return 'It\'s in the server\'s log, with a link that fills it in, so only whoever runs the server can set it up: $command.';
+  }
+
+  @override
+  String get setupCodeFromLink => 'The setup code came with the link.';
+
+  @override
+  String get setupRestoreInstead => 'Restore from a Backup Instead';
+
+  @override
+  String get setupPageLater => 'This part of the server comes in a later step.';
+
+  @override
+  String get joinLinkBadTitle => 'This Link Doesn\'t Work';
+
+  @override
+  String get joinLinkBadBody =>
+      'This server didn\'t make it. Check it was copied whole, or ask for a new one.';
+
+  @override
+  String get joinDoneTitle => 'It\'s In';
+
+  @override
+  String joinDoneBody(String inviter) {
+    return 'The computer that ran the command is in $inviter\'s Periscope. You can close this page; its agent starts on its own from now on.';
+  }
+
+  @override
+  String get joinUsedTitle => 'Already Used';
+
+  @override
+  String joinUsedBody(String inviter) {
+    return 'This link has added a computer already, and each one works once. Ask $inviter for a new one.';
+  }
+
+  @override
+  String get joinExpiredTitle => 'This Link Has Run Out';
+
+  @override
+  String joinExpiredDeployKey(String inviter) {
+    return 'This deploy key is off, or has added all the computers it may. Ask $inviter for a new one.';
+  }
+
+  @override
+  String joinExpiredLink(String inviter) {
+    return 'Install links work for a day. Ask $inviter for a new one.';
+  }
+
+  @override
+  String joinInvitedBody(String inviter) {
+    return '$inviter invited this computer to their Periscope. Once it\'s in, they can reach it from anywhere.';
+  }
+
+  @override
+  String get joinStepPaste =>
+      'Pick who it\'s for, then paste the command. It downloads the agent and joins.';
+
+  @override
+  String get joinStepWindows =>
+      'Its icon appears by the clock, and it\'s reachable from anywhere. That\'s all.';
+
+  @override
+  String get joinStepLinux =>
+      'When your desktop asks to share the screen, allow it. That\'s all.';
+
+  @override
+  String get joinUnsupported =>
+      'Periscope Agent runs on Windows and Linux; macOS is on the way. Open this link on the computer you\'re adding.';
+
+  @override
+  String get joinInstallLink => 'Install Link';
+
+  @override
+  String get joinManual => 'Rather Do It by Hand?';
+
+  @override
+  String get joinDownloadAgent => 'Download the agent:';
+
+  @override
+  String get joinDownloadWindows => 'Windows (x64)';
+
+  @override
+  String get joinWindowsService =>
+      'Then, in the folder it\'s in, install it for the whole computer and join (PowerShell; Windows asks for an administrator):';
+
+  @override
+  String get joinWindowsUser => 'Or, without an administrator, for you only:';
+
+  @override
+  String get joinDownloadForCpu =>
+      'Download the agent for the computer\'s processor:';
+
+  @override
+  String get joinDownloadIntel => 'Intel or AMD (x86_64)';
+
+  @override
+  String get joinDownloadArm => 'ARM (aarch64)';
+
+  @override
+  String get joinLinuxSteps =>
+      'Then, in the folder it\'s in, make it runnable, join and install:';
+
+  @override
+  String get joinMany => 'This link adds computers.';
+
+  @override
+  String joinManyLeft(int count) {
+    return 'This link adds computers, $count more.';
+  }
+
+  @override
+  String joinManyUntil(String expires) {
+    return 'This link adds computers, $expires.';
+  }
+
+  @override
+  String joinManyLeftUntil(int count, String expires) {
+    return 'This link adds computers, $count more, $expires.';
+  }
+
+  @override
+  String joinWorksOnce(String expires) {
+    return 'This link works once, $expires.';
+  }
+
+  @override
+  String get inviteLinkBad =>
+      'This link isn\'t one this server made. Check it was copied whole.';
+
+  @override
+  String get inviteGoToSignIn => 'Go to Sign In';
+
+  @override
+  String get inviteJoinTitle => 'Join Periscope';
+
+  @override
+  String inviteInvitedAdminBody(String by) {
+    return '$by invited you as an admin. Choose how you\'ll sign in.';
+  }
+
+  @override
+  String get helpGetHelpTitle => 'Get Help';
+
+  @override
+  String get helpTypeCode => 'Type the code the person helping you gave you.';
+
+  @override
+  String get helpCodeField => 'Code';
+
+  @override
+  String get helpLinkBadBody =>
+      'It isn\'t a help link from this server. Check it was copied whole, or ask for a new one.';
+
+  @override
+  String helpUsedBody(String inviter) {
+    return 'Each help link works once. If you still need help, ask $inviter for a new one.';
+  }
+
+  @override
+  String helpExpiredBody(String inviter) {
+    return 'Help links work for an hour. Ask $inviter for a new one.';
+  }
+
+  @override
+  String helpFromTitle(String inviter) {
+    return 'Get Help from $inviter';
+  }
+
+  @override
+  String helpFromBody(String inviter) {
+    return '$inviter can see and control this computer, to help, once you allow it. Nothing is installed, and it ends when you close the window it runs in.';
+  }
+
+  @override
+  String get helpStepTerminal =>
+      'Open a terminal (Ctrl+Alt+T on most computers), paste this, and press Enter.';
+
+  @override
+  String get helpCommandField => 'Command';
+
+  @override
+  String helpStepAllow(String inviter) {
+    return 'When your computer asks whether to let $inviter in, choose Allow. First, it may ask to share your screen.';
+  }
+
+  @override
+  String helpStepClose(String inviter) {
+    return 'When you\'re done, close the terminal. $inviter can\'t connect again after that.';
+  }
+
+  @override
+  String get helpLinuxOnly =>
+      'Periscope\'s help works on Linux for now; Windows and macOS are on the way. Open this link on the Linux computer you need help with.';
+
+  @override
+  String get helpWorksOnceHour => 'This link works once, within the hour.';
+
+  @override
+  String activityOnlyPerson(String name) {
+    return 'Only $name';
+  }
+
+  @override
+  String get personSeeAllActivity => 'See All Activity';
 }

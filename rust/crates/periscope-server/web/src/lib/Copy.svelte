@@ -1,6 +1,7 @@
 <!-- Text to copy: a read-only field and a Copy button that says when it did. -->
 <script>
   import Icon from './Icon.svelte';
+  import { t } from './i18n.js';
   let { value, label, mono = true } = $props();
   let copied = $state(false);
   const id = `copy-${Math.random().toString(36).slice(2)}`;
@@ -22,7 +23,7 @@
   <label for={id}>{label}</label>
   <div class="row">
     <input {id} readonly {value} class:mono onfocus={(e) => e.target.select()}>
-    <button type="button" class="button" class:primary={!copied} onclick={copy}><Icon name={copied ? 'check-circle' : 'copy'} size={18} />{copied ? 'Copied' : 'Copy'}</button>
+    <button type="button" class="button" class:primary={!copied} onclick={copy}><Icon name={copied ? 'check-circle' : 'copy'} size={18} />{copied ? t('wakeDetailsCopied') : t('manageCopy')}</button>
   </div>
 </div>
 

@@ -22,7 +22,7 @@
 
 <style>
   .badge { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 50%; background: #fff;
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
+    box-shadow: var(--shadow-sm); }
   .glyph { display: block; width: 62%; height: 62%; }
   .drawn { display: inline-flex; align-items: center; justify-content: center; }
   span.glyph { background: currentColor; mask-size: contain; mask-repeat: no-repeat; mask-position: center;

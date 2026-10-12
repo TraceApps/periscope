@@ -71,24 +71,24 @@
 
   const length = (since) => {
     const s = Math.max(0, Math.floor(now - since));
-    if (s < 60) return `${s} s`;
-    if (s < 3600) return `${Math.floor(s / 60)} min`;
+    if (s < 60) return t('evSeconds', { n: s });
+    if (s < 3600) return t('evMinutes', { n: Math.floor(s / 60) });
     const h = Math.floor(s / 3600);
     const m = Math.floor((s % 3600) / 60);
-    return m ? `${h} h ${m} min` : `${h} h`;
+    return m ? t('evHoursMinutes', { h, m }) : t('evHours', { h });
   };
 
   // One of yours: its tab disconnects, and says it's gone.
   function leave(y) {
     channel?.postMessage({ type: 'end', tab: y.tab });
-    toast(`Disconnected from ${y.name}.`);
+    toast(t('sessionsDisconnectedFrom', { host: y.name }));
   }
 
   async function end(close) {
     busy = true;
     try {
       await api('POST', `/devices/${ending.device_id}/disconnect`);
-      toast(`${ending.viewer}'s session on ${ending.device} ended.`);
+      toast(t('sessionsEnded'));
       close();
       // The computer says it's free a moment later.
       setTimeout(load, 1500);
@@ -103,7 +103,7 @@
 
 <div class="head">
   <h1>{t('navSessions')}</h1>
-  <p class="muted">What's open now: yours, then {admin ? "everyone else's" : 'who is on your computers'}.</p>
+  <p class="muted">{admin ? t('sessionsIntroAdmin') : t('sessionsIntroMember')}</p>
 </div>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -117,7 +117,7 @@
           <span class="tile"><Icon name="screencast" size={20} /></span>
           <div class="what">
             <span class="name">{y.name}</span>
-            <span class="sub">In another tab</span>
+            <span class="sub">{t('sessionsInAnotherTab')}</span>
           </div>
           <span class="time">{length(y.since)}</span>
           <button class="button small" type="button" onclick={() => leave(y)}>{t('commonDisconnect')}</button>
@@ -125,7 +125,7 @@
       {/each}
     </ul>
   {:else}
-    <p class="none">Nothing open. A computer you connect to from this browser shows here while it's open.</p>
+    <p class="none"><strong>{t('sessionsNothingOpen')}</strong> {t('sessionsNothingOpenBody')}</p>
   {/if}
 </section>
 
@@ -142,7 +142,7 @@
           <OsBadge id={s.os} size={40} />
           <div class="what">
             <span class="name">{s.viewer}</span>
-            <span class="sub">on <b>{s.device}</b>{admin ? ` · ${s.owner}` : ''}</span>
+            <span class="sub">{t('sessionsOn', { device: s.device })}{admin ? ` · ${s.owner}` : ''}</span>
           </div>
           <span class="time">{length(s.since)}</span>
           <button class="button small" type="button" onclick={() => (ending = s)}>{t('sessionsEnd')}</button>
@@ -157,7 +157,7 @@
 {#if ending}
   <Modal title={t('sessionsEndTitle')} onClose={() => (ending = null)}>
     {#snippet children()}
-      <p class="muted"><b>{ending.viewer}</b> is let go from <b>{ending.device}</b>. They can connect again; this doesn't block them. To stop someone for good, share the computer with fewer people or remove their account.</p>
+      <p class="muted">{t('sessionsEndBody', { viewer: ending.viewer, device: ending.device })} {t('sessionsEndForGood')}</p>
     {/snippet}
     {#snippet footer(close)}
       <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>

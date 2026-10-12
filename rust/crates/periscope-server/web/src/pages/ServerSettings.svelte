@@ -81,7 +81,7 @@
       await api('PUT', '/settings', { name });
       info.name = name.trim() || null;
       server.name = info.name;
-      toast('Saved.');
+      toast(t('manageSaved'));
     } catch (err) {
       error = err.message;
     }
@@ -94,7 +94,7 @@
       await api('PUT', '/settings', { password_policy: value });
       info.password_policy = value;
       server.strongPasswords = value === 'strong';
-      toast('Saved.');
+      toast(t('manageSaved'));
     } catch (err) {
       error = err.message;
       policy = info.password_policy;
@@ -106,7 +106,7 @@
     try {
       await api('PUT', '/settings', { computer_pictures: pictures });
       info.computer_pictures = pictures;
-      toast(pictures ? 'Computer pictures are on.' : 'Computer pictures are off.');
+      toast(t('manageSaved'));
     } catch (err) {
       error = err.message;
       pictures = info.computer_pictures !== false;
@@ -118,7 +118,7 @@
     try {
       await api('PUT', '/settings', { web_terminal: terminal });
       info.web_terminal = terminal;
-      toast(terminal ? 'The web terminal is on.' : 'The web terminal is off.');
+      toast(t('manageSaved'));
     } catch (err) {
       error = err.message;
       terminal = info.web_terminal === true;
@@ -130,19 +130,19 @@
     if (!info?.relay) return '';
     if (info.relay.address) return info.relay.address;
     try {
-      return `${new URL(info.address).hostname}, UDP port ${info.relay.port}`;
+      return t('adminAboutRelayAt', { address: new URL(info.address).hostname, port: info.relay.port });
     } catch {
-      return `UDP port ${info.relay.port}`;
+      return t('serverRelayPort', { port: info.relay.port });
     }
   });
 </script>
 
 <div class="head">
-  <h1>Server</h1>
-  <p class="muted">This server's name, who can sign in and how, and what it can do.</p>
+  <h1>{t('manageServerSettings')}</h1>
+  <p class="muted">{t('serverIntro')}</p>
 </div>
 
-<div class="tabs" class:more={moreTabs} role="tablist" aria-label="Settings" bind:this={tabsEl} onscroll={measureTabs}>
+<div class="tabs" class:more={moreTabs} role="tablist" aria-label={t('manageServerSettings')} bind:this={tabsEl} onscroll={measureTabs}>
   {#each tabs as t (t.key)}
     <button type="button" role="tab" class="tab" class:on={tab === t.key} aria-selected={tab === t.key} onclick={() => choose(t.key)}>{t.label}</button>
   {/each}
@@ -155,22 +155,22 @@
     {#if tab === 'overview'}
     <ServerOverview onTab={choose} {onGo} />
     {:else if tab === 'general'}
-    <form class="card" onsubmit={save}>
-      <h2>Name</h2>
+    <form class="card panel" onsubmit={save}>
+      <h2>{t('adminServerName')}</h2>
       <p class="muted">{t('adminServerNameBody')}</p>
       <div class="field">
-        <label for="server-name">{t('adminServerName')}</label>
-        <input id="server-name" bind:value={name} placeholder="Home" maxlength="60" autocomplete="off">
+        <label for="server-name">{t('adminServerNameLabel')}</label>
+        <input id="server-name" bind:value={name} placeholder={t('adminServerNameHint')} maxlength="60" autocomplete="off">
         <span class="hint">{t('adminServerNameEmpty')}</span>
       </div>
       <div class="end">
-        <button class="button primary" disabled={busy || name.trim() === (info.name ?? '')}>Save Name</button>
+        <button class="button primary" disabled={busy || name.trim() === (info.name ?? '')}>{t('manageSave')}</button>
       </div>
     </form>
 
     {:else if tab === 'sign-in'}
-    <section class="card" aria-labelledby="security">
-      <h2 id="security">Passwords</h2>
+    <section class="card panel" aria-labelledby="security">
+      <h2 id="security">{t('adminPasswords')}</h2>
       <fieldset>
         <legend>{t('adminPolicy')}</legend>
         <label class="choice" class:on={policy === 'standard'}>
@@ -189,8 +189,8 @@
     <EmailSettings />
     <AlertSettings />
     {:else if tab === 'features'}
-    <section class="card" aria-labelledby="features">
-      <h2 id="features">Features</h2>
+    <section class="card panel" aria-labelledby="features">
+      <h2 id="features">{t('serverSectionFeatures')}</h2>
       <label class="switch">
         <input type="checkbox" role="switch" class="toggle" bind:checked={pictures} onchange={savePictures}>
         <span><b>{t('adminPictures')}</b><span class="muted">{t('adminPicturesBody')}</span></span>
@@ -204,7 +204,7 @@
     <BackupSettings />
     {:else if tab === 'diagnostics'}
     <!-- Where the server keeps its files, for the person at its shell. -->
-    <section class="card" aria-labelledby="files-where">
+    <section class="card panel" aria-labelledby="files-where">
       <h2 id="files-where">{t('adminFolders')}</h2>
       <dl>
         <dt>{t('adminAboutData')}</dt><dd><span class="mono">{info.data.folder}</span><span class="hint">{mb(info.data.size)}</span></dd>
@@ -213,24 +213,24 @@
     </section>
     <ServerLog />
     {:else if tab === 'connection'}
-    <section class="card" aria-labelledby="connections">
-      <h2 id="connections">Connections</h2>
+    <section class="card panel" aria-labelledby="connections">
+      <h2 id="connections">{t('serverSectionConnection')}</h2>
       <dl>
-        <dt>Address</dt>
+        <dt>{t('adminAboutAddress')}</dt>
         <dd>
           <span class="mono">{info.public_url ?? info.address}</span>
-          <span class="hint">{info.public_url ? 'Set by PERISCOPE_PUBLIC_URL.' : 'The one this page came from. Set PERISCOPE_PUBLIC_URL to fix it.'}</span>
+          <span class="hint">{info.public_url ? t('serverAddressSet') : t('serverAddressFromPage')}</span>
         </dd>
-        <dt>Relay</dt>
+        <dt>{t('adminAboutRelay')}</dt>
         <dd>
           {#if info.relay}
             <span class="mono">{relayHost}</span>
             <span class="hint">
-              For computers and viewers that can't reach each other directly. UDP port {info.relay.port} has to be open to it.
+              {t('serverRelayBody', { port: info.relay.port })}
             </span>
-            {#if info.relay.only}<span class="warn">Every connection is relayed, for testing (PERISCOPE_RELAY_ONLY).</span>{/if}
+            {#if info.relay.only}<span class="warn">{t('serverRelayOnly')}</span>{/if}
           {:else}
-            <span class="warn">Off. Connections only work where the two ends can reach each other directly. To turn it on, forward a UDP port to this server and set PERISCOPE_RELAY_ADDRESS.</span>
+            <span class="warn">{t('serverRelayOffBody')}</span>
           {/if}
         </dd>
       </dl>
@@ -256,8 +256,6 @@
   .cards { columns: 440px 2; column-gap: 20px; max-width: 1100px; }
   /* Cards of different heights flow down their column, with no gaps between rows. */
   .cards > :global(*) { break-inside: avoid; margin-bottom: 20px; width: 100%; box-sizing: border-box; }
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
-    background: var(--surface); }
   .card h2 { font-size: 17px; }
   .end { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
   .hint { font-size: 13px; color: var(--text-3); }

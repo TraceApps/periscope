@@ -121,7 +121,7 @@
   }
 </script>
 
-<dialog bind:this={dialog} class="bar" aria-label="Command Bar" onclose={onClose}
+<dialog bind:this={dialog} class="bar" aria-label={t('commandBarTitle')} onclose={onClose}
   onclick={(e) => { if (e.target === dialog) dialog.close(); }}>
   <div class="find">
     <Icon name="magnifying-glass" size={20} />
@@ -150,7 +150,7 @@
 <style>
   .bar { position: fixed; top: 12vh; margin: 0 auto; width: min(640px, calc(100vw / var(--zoom, 1) - 32px)); max-height: 70vh; padding: 0;
     display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: var(--r-lg); background: var(--raised);
-    color: var(--text); box-shadow: 0 16px 32px rgb(0 0 0 / 0.35); }
+    color: var(--text); box-shadow: var(--shadow-lg); }
   .bar:not([open]) { display: none; }
   .bar::backdrop { background: rgb(3 5 8 / 0.45); }
   .find { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--border); color: var(--text-3); }

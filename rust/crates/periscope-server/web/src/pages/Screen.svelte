@@ -190,9 +190,9 @@
         auth = host.auth || 'auto';
         options = { ...(host.options ?? {}) };
         useDrive = options.drive !== false;
-        document.title = `${host.label} · Remote Desktop`;
+        document.title = `${host.label} · ${t('settingsRemoteDesktop')}`;
       } else {
-        error = "That host isn't there.";
+        error = t('sessionHostGone');
       }
     } catch (e) {
       error = e.message;
@@ -256,7 +256,7 @@
       if (gen !== micGen) return;
       console.warn('microphone:', e?.name, e?.message);
       micOn = false;
-      micError = e?.name === 'NotAllowedError' ? 'The browser blocked the microphone, so the computer hears nothing.' : 'No microphone could be opened.';
+      micError = e?.name === 'NotAllowedError' ? t('sessionMicBlocked') : t('sessionMicUnavailable');
     }
   }
 
@@ -306,7 +306,7 @@
   }
 
   const send = (m) => socket?.readyState === 1 && socket.send(JSON.stringify(m));
-  function toggleTouch() { touchMode = touchMode === 'trackpad' ? 'direct' : 'trackpad'; say(touchMode === 'trackpad' ? 'Trackpad: drag to move, tap to click, two fingers to right-click or scroll.' : 'Direct: touch where you mean.'); }
+  function toggleTouch() { touchMode = touchMode === 'trackpad' ? 'direct' : 'trackpad'; say(touchMode === 'trackpad' ? t('sessionTouchTrackpadHint') : t('sessionTouchDirectHint')); }
   // A phone's bar: the name and four (one button for the moment, View Only
   // or the microphone, then Special Keys and More, which takes the rest),
   // as the app's and the browser viewer's.
@@ -364,7 +364,7 @@
       if (typeof e.data === 'string') {
         const m = JSON.parse(e.data);
         if (m.type === 'ready') {
-          if (reconnecting) { reconnecting = false; attempts = 0; say('Reconnected.'); }
+          if (reconnecting) { reconnecting = false; attempts = 0; say(t('sessionReconnected')); }
           if (stage !== 'screen') {
             stage = 'screen';
             password = '';
@@ -400,14 +400,14 @@
     socket.onclose = () => {
       if (mine !== socket || leaving) return;
       if (stage === 'screen') reconnect();
-      else if (stage === 'connecting') { stage = 'failed'; error ||= 'The connection closed.'; }
+      else if (stage === 'connecting') { stage = 'failed'; error ||= t('sessionClosedByServer'); }
     };
   }
 
   // The connection dropped while it was in use: sign in again, a few times,
   // with what was typed, which is only in this tab's memory.
   function reconnect() {
-    if (!creds || attempts >= 3) { reconnecting = false; creds = null; stage = 'ended'; error ||= 'The connection was lost.'; return; }
+    if (!creds || attempts >= 3) { reconnecting = false; creds = null; stage = 'ended'; error ||= t('sessionConnectionLost'); return; }
     attempts++;
     reconnecting = true;
     // The old session's microphone stops with it; the new one asks for it again.
@@ -432,7 +432,7 @@
     reconnecting = false;
     close();
     stage = 'ended';
-    error ||= 'The connection was lost.';
+    error ||= t('sessionConnectionLost');
   }
 
   function resizeTo(width, height) {
@@ -563,11 +563,11 @@
     xhr.onload = () => {
       sending = null;
       const ok = xhr.status === 200;
-      if (!ok) { try { driveError = JSON.parse(xhr.responseText).error; } catch { driveError = 'The upload failed.'; } }
+      if (!ok) { try { driveError = JSON.parse(xhr.responseText).error; } catch { driveError = t('sessionUploadFailed'); } }
       loadFiles();
       then(ok);
     };
-    xhr.onerror = () => { sending = null; driveError = 'The upload broke off.'; then(false); };
+    xhr.onerror = () => { sending = null; driveError = t('sessionUploadBrokeOff'); then(false); };
     xhr.send(file);
   }
   async function removeFile(name) {
@@ -855,8 +855,8 @@
     try {
       const ask = canvas.requestPointerLock({ unadjustedMovement: true });
       // Raw movement isn't everywhere; the plain kind is.
-      ask?.catch?.(() => { try { canvas.requestPointerLock()?.catch?.(() => say("The browser didn't capture the mouse.")); } catch {} });
-    } catch { say("The browser didn't capture the mouse."); }
+      ask?.catch?.(() => { try { canvas.requestPointerLock()?.catch?.(() => say(t('sessionMouseNotCaptured'))); } catch {} });
+    } catch { say(t('sessionMouseNotCaptured')); }
   }
   function releaseMouse() {
     if (document.pointerLockElement && document.pointerLockElement === canvas) document.exitPointerLock?.();
@@ -866,7 +866,7 @@
       const now = !!canvas && document.pointerLockElement === canvas;
       if (now === mouseCaptured) return;
       mouseCaptured = now;
-      if (now) say('Mouse captured. Press Esc to let it go.');
+      if (now) say(t('sessionMouseCapturedEsc'));
       // Let go with a button held: the button too.
       else if (buttons) { buttons = 0; sendPointer(); }
     };
@@ -1032,7 +1032,7 @@
   });
   const KEYS = [
     [['Esc', 'Escape', 'Escape'], ['Tab', 'Tab', 'Tab']],
-    [['@arrow-fat-left', 'ArrowLeft', 'ArrowLeft', 'Left'], ['@arrow-fat-up', 'ArrowUp', 'ArrowUp', 'Up'], ['@arrow-fat-down', 'ArrowDown', 'ArrowDown', 'Down'], ['@arrow-fat-right', 'ArrowRight', 'ArrowRight', 'Right']],
+    [['@arrow-fat-left', 'ArrowLeft', 'ArrowLeft', t('keyLeft')], ['@arrow-fat-up', 'ArrowUp', 'ArrowUp', t('keyUp')], ['@arrow-fat-down', 'ArrowDown', 'ArrowDown', t('keyDown')], ['@arrow-fat-right', 'ArrowRight', 'ArrowRight', t('keyRight')]],
     [['Home', 'Home', 'Home'], ['End', 'End', 'End'], ['PgUp', 'PageUp', 'PageUp'], ['PgDn', 'PageDown', 'PageDown'], ['Ins', 'Insert', 'Insert'], ['Del', 'Delete', 'Delete']],
     Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, `F${i + 1}`, `F${i + 1}`]),
     [['PrtSc', 'PrintScreen', 'PrintScreen']],
@@ -1045,7 +1045,7 @@
         // Alt+Tab, the Windows key and Ctrl+W go to the computer, not the browser.
         try { await navigator.keyboard?.lock?.(); } catch {}
       }
-    } catch (e) { say(`Full screen didn't start (${e?.message || e}).`); }
+    } catch (e) { say(t('sessionFullScreenFailed', { error: e?.message || e })); }
   }
   function screenshot() {
     canvas?.toBlob((b) => {
@@ -1055,22 +1055,22 @@
       a.download = `${host?.label ?? 'desktop'} ${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      say('Screenshot saved.');
+      say(t('sessionScreenshotDownloaded'));
     });
   }
   async function sendMyClipboard() {
     try {
-      const t = await navigator.clipboard.readText();
-      if (t) { send({ t: 'c', text: t }); say('Clipboard sent. Paste on the computer with Ctrl+V.'); }
-      else say('Your clipboard has no text.');
-    } catch { say("The browser didn't allow reading your clipboard."); }
+      const text = await navigator.clipboard.readText();
+      if (text) { send({ t: 'c', text }); say(t('sessionClipboardSent')); }
+      else say(t('sessionClipboardEmpty'));
+    } catch { say(t('sessionClipboardBlocked')); }
   }
   // Type Clipboard Text, as the app's: for places the clipboard can't reach
   // (a sign-in screen, a password prompt), the text is typed, not pasted.
   async function typeClipboard() {
     let text = '';
-    try { text = await navigator.clipboard.readText(); } catch { say("The browser didn't allow reading your clipboard."); return; }
-    if (!text) { say('The clipboard has no text to type.'); return; }
+    try { text = await navigator.clipboard.readText(); } catch { say(t('sessionClipboardBlocked')); return; }
+    if (!text) { say(t('sessionNoClipboardText')); return; }
     mods = { ctrl: false, alt: false, shift: false, meta: false };
     for (const part of text.replace(/\r/g, '').split(/(\n)/)) {
       if (part === '\n') press('Enter', 'Enter');
@@ -1103,16 +1103,16 @@
   function sendNext(done) {
     const file = sendQueue.shift();
     if (!file) {
-      if (done) say(done === 1 ? 'Sent to the Periscope drive on the computer.' : `${done} files sent to the Periscope drive on the computer.`);
+      if (done) say(t('sessionFilesSentToDrive', { count: done }));
       return;
     }
     sendFile([file], (ok) => sendNext(done + (ok ? 1 : 0)));
   }
   async function copyRemote() {
-    try { await navigator.clipboard.writeText(clipboardText); say('Copied.'); } catch { say("The browser didn't allow that."); }
+    try { await navigator.clipboard.writeText(clipboardText); say(t('sessionCopied')); } catch { say(t('sessionBrowserRefused')); }
   }
   function startRecording() {
-    if (!canvas || typeof MediaRecorder === 'undefined') { say("This browser can't record."); return; }
+    if (!canvas || typeof MediaRecorder === 'undefined') { say(t('sessionCantRecord')); return; }
     try {
       const stream = canvas.captureStream(30);
       if (audio) { recDest = audio.createMediaStreamDestination(); recDest.stream.getAudioTracks().forEach((t) => stream.addTrack(t)); }
@@ -1133,8 +1133,8 @@
       recStart = Date.now();
       recording = true;
       recTick = setInterval(() => { const s = Math.floor((Date.now() - recStart) / 1000); recElapsed = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 500);
-      say('Recording. Stop it from the menu; the file is saved here.');
-    } catch (e) { say(`Recording didn't start (${e?.message || e}).`); }
+      say(t('sessionRecording'));
+    } catch (e) { say(t('sessionRecordingFailed', { error: e?.message || e })); }
   }
   function stopRecording() {
     clearInterval(recTick);
@@ -1147,7 +1147,7 @@
       if (!pipVideo) { pipVideo = document.createElement('video'); pipVideo.muted = true; pipVideo.srcObject = canvas.captureStream(30); }
       await pipVideo.play();
       await pipVideo.requestPictureInPicture();
-    } catch (e) { say(`Picture-in-picture didn't start (${e?.message || e}).`); }
+    } catch (e) { say(t('sessionPipFailed', { error: e?.message || e })); }
   }
   $effect(() => {
     const changed = () => { isFull = !!document.fullscreenElement; if (!isFull) { try { navigator.keyboard?.unlock?.(); } catch {} } };
@@ -1165,8 +1165,8 @@
 
 {#if stage === 'form'}
   <header class="head">
-    <button class="link" type="button" onclick={() => { close(); onBack(); }}>&larr; Computers</button>
-    <h1>{host?.label ?? 'Remote Desktop'}</h1>
+    <button class="link" type="button" onclick={() => { close(); onBack(); }}>&larr; {t('navHosts')}</button>
+    <h1>{host?.label ?? t('settingsRemoteDesktop')}</h1>
     {#if host}<span class="muted">{endpoint}</span>{/if}
   </header>
 {/if}
@@ -1178,25 +1178,25 @@
       <HostKeyAsk certificate ask={{ ...ask, changed: ask.changed ?? host.trusted }} endpoint={`${host.address}:${host.port}`}
         onTrust={(fp) => connect(fp)} onDistrust={() => (ask = null)} />
     {/if}
-    <div class="field"><label for="s-user">User{host.protocol === 'vnc' ? ' (If It Asks)' : ''}</label><input id="s-user" bind:value={username} autocapitalize="off" autocomplete="off"></div>
-    <div class="field"><label for="s-pass">Password</label><PasswordInput id="s-pass" bind:value={password} autocomplete="off" /></div>
+    <div class="field"><label for="s-user">{host.protocol === 'vnc' ? t('editorVncUsername') : t('editorUsername')}</label><input id="s-user" bind:value={username} autocapitalize="off" autocomplete="off"></div>
+    <div class="field"><label for="s-pass">{t('editorPassword')}</label><PasswordInput id="s-pass" bind:value={password} autocomplete="off" /></div>
     {#if host.protocol === 'rdp'}
-      <div class="field"><label for="s-domain">Domain (Optional)</label><input id="s-domain" bind:value={domain} autocapitalize="off" autocomplete="off"></div>
-      <div class="field"><label for="s-auth">Authentication</label>
+      <div class="field"><label for="s-domain">{t('sessionDomainOptional')}</label><input id="s-domain" bind:value={domain} autocapitalize="off" autocomplete="off"></div>
+      <div class="field"><label for="s-auth">{t('editorAuth')}</label>
         <Select id="s-auth" value={auth} onchange={(v) => (auth = v)}
-          options={[{ value: 'auto', label: 'Automatic' }, { value: 'tls', label: 'TLS only (KDE and many Linux hosts)' }, { value: 'nla', label: 'NLA / CredSSP (most Windows hosts)' }]} />
-        <span class="hint">Automatic tries the strongest first. If the host says it can't find the user, or refuses, try TLS only. Save it on the host under Edit.</span></div>
+          options={[{ value: 'auto', label: t('commonAutomatic') }, { value: 'tls', label: t('editorAuthTls') }, { value: 'nla', label: t('editorAuthNla') }]} />
+        <span class="hint">{t('sessionAuthHint')}</span></div>
     {/if}
     {#if host.protocol === 'rdp' && options.gateway}
-      <div class="field"><label for="s-gwpass">Gateway Password</label><PasswordInput id="s-gwpass" bind:value={gatewayPassword} autocomplete="off" /></div>
+      <div class="field"><label for="s-gwpass">{t('editorGatewayPassword')}</label><PasswordInput id="s-gwpass" bind:value={gatewayPassword} autocomplete="off" /></div>
     {/if}
     <DisplayOptions bind:value={options} rdp={host.protocol === 'rdp'} serverSize={host.protocol === 'vnc'} />
     {#if host.protocol === 'rdp'}
-      <label class="check"><input type="checkbox" bind:checked={useDrive}> Shared Files <span class="muted small">(a drive named Periscope on the computer)</span></label>
+      <label class="check"><input type="checkbox" bind:checked={useDrive}> {t('sessionSharedFiles')} <span class="muted small">{t('sessionSharedFilesHint')}</span></label>
     {/if}
-    <span class="muted small">Nothing you type here is kept. It goes to the server only to sign in, and stays in this tab only to sign in again if the connection drops.</span>
+    <span class="muted small">{t('sessionNothingKept')}</span>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <div class="row"><button class="button primary">Connect</button>{#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="lightning" size={16} />Wake and Connect</button>{/if}</div>
+    <div class="row"><button class="button primary">{t('commonConnect')}</button>{#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="lightning" size={16} />{t('hostsWakeAndConnect')}</button>{/if}</div>
   </form>
 {/if}
 
@@ -1211,7 +1211,7 @@
 {/if}
 
 {#if host && (stage === 'ended' || stage === 'failed')}
-  <SessionState kind={stage} name={host.label} detail={error || (stage === 'ended' ? 'The session ended.' : '')}
+  <SessionState kind={stage} name={host.label} detail={error || (stage === 'ended' ? t('sessionEndedDetail') : '')}
     onBack={() => { close(); onBack(); }} backLabel={t('sessionBackToComputers')} onRetry={again}
     onWake={stage === 'failed' && host.mine && host.options?.mac ? () => { close(); stage = 'form'; waking = true; } : null}
     onEdit={() => { close(); stage = 'form'; }} editLabel={t('sessionChangeSignIn')} />
@@ -1222,7 +1222,7 @@
   style:top={kbTop ? `${kbTop}px` : null} style:bottom={kbOverlay ? `${kbOverlay}px` : null}>
   <!-- Takes the phone's keyboard: in the viewer, but not seen or touched. -->
   <input type="file" multiple hidden bind:this={sendInput} onchange={(e) => { sendFiles(e.currentTarget.files); e.currentTarget.value = ''; }}>
-  <textarea class="kb-capture" bind:this={kbEl} aria-label="Type on the computer" tabindex="-1" rows="1"
+  <textarea class="kb-capture" bind:this={kbEl} aria-label={t('sessionTypeOnComputer')} tabindex="-1" rows="1"
     inputmode="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send"
     onfocus={() => kbFocus(true)} onblur={() => kbFocus(false)}
     onkeydown={(e) => kbKey(e, true)} onkeyup={(e) => kbKey(e, false)} onpaste={paste}></textarea>
@@ -1232,7 +1232,7 @@
     <canvas
       bind:this={canvas}
       tabindex="0"
-      aria-label="Remote desktop"
+      aria-label={t('settingsRemoteDesktop')}
       class:hidden={stage !== 'screen'}
       class:view-only={viewOnly}
       class:stale={reconnecting}
@@ -1264,10 +1264,10 @@
       onCancel={() => { close(); stage = 'form'; }} />
   {/if}
   {#if stage === 'screen'}
-    <button class="tab" type="button" aria-label={barOpen ? 'Hide the toolbar' : 'Show the toolbar'} aria-expanded={barOpen}
+    <button class="tab" type="button" aria-label={barOpen ? t('sessionHideToolbar') : t('sessionShowToolbar')} aria-expanded={barOpen}
       onclick={() => { barOpen = !barOpen; menuOpen = false; clearTimeout(barTimer); }}></button>
     {#if barOpen}
-      <div class="bar" role="toolbar" aria-label="Remote desktop">
+      <div class="bar" role="toolbar" aria-label={t('settingsRemoteDesktop')}>
         <!-- One order across the app, the viewer and the web console: the
              computer's name, then the view (View Only, Actual Size, Full
              Screen), then input (Touch Mode, the keyboard, Special Keys),
@@ -1276,41 +1276,41 @@
         <span class="host"><i class:live={size.width > 0} aria-hidden="true"></i><span>{host?.label ?? ''}</span></span>
         <span class="divider" aria-hidden="true"></span>
         {#if viewOnly}
-          <button class="icon" type="button" title="View Only (Select to Take Control)" aria-label="View Only (Select to Take Control)" aria-pressed="true"
-            onclick={() => { viewOnly = false; say('Your mouse, keyboard and clipboard reach the computer again.'); }}><Icon name="eyeglasses" size={22} /></button>
+          <button class="icon" type="button" title={t('sessionViewOnlyBadge')} aria-label={t('sessionViewOnlyBadge')} aria-pressed="true"
+            onclick={() => { viewOnly = false; say(t('sessionViewOnlyOff')); }}><Icon name="eyeglasses" size={22} /></button>
         {/if}
         {#if wide}
-        <button class="icon" type="button" title={shown.fitted ? 'Actual Size' : 'Fit to Window'} aria-label={shown.fitted ? 'Actual Size' : 'Fit to Window'}
+        <button class="icon" type="button" title={shown.fitted ? t('sessionActualSize') : t('sessionFitToWindow')} aria-label={shown.fitted ? t('sessionActualSize') : t('sessionFitToWindow')}
           onclick={toggleZoom}><Icon name={shown.fitted ? 'arrows-in' : 'frame-corners'} size={22} /></button>
         {/if}
         {#if canFull && wide}
-          <button class="icon" type="button" title={isFull ? 'Exit Full Screen' : 'Full Screen'} aria-label={isFull ? 'Exit Full Screen' : 'Full Screen'} onclick={fullscreen}>
+          <button class="icon" type="button" title={isFull ? t('sessionExitFullScreen') : t('sessionFullScreen')} aria-label={isFull ? t('sessionExitFullScreen') : t('sessionFullScreen')} onclick={fullscreen}>
             <Icon name={isFull ? 'corners-in' : 'corners-out'} size={22} /></button>
         {/if}
         {#if coarse && wide}
-          <button class="icon" type="button" title={touchMode === 'trackpad' ? 'Touch Mode: Trackpad' : 'Touch Mode: Direct'}
-            aria-label={touchMode === 'trackpad' ? 'Touch Mode: Trackpad' : 'Touch Mode: Direct'} onclick={toggleTouch}>
+          <button class="icon" type="button" title={touchMode === 'trackpad' ? t('sessionTouchTrackpad') : t('sessionTouchDirect')}
+            aria-label={touchMode === 'trackpad' ? t('sessionTouchTrackpad') : t('sessionTouchDirect')} onclick={toggleTouch}>
             <Icon name={touchMode === 'trackpad' ? 'mouse' : 'hand-tap'} size={22} />
           </button>
         {/if}
         {#if touchy && !keysOpen && wide}
           <!-- The key row has its own, by the keys. -->
-          <button class="icon" type="button" title={kbUp ? 'Hide Keyboard' : 'Show Keyboard'} aria-label={kbUp ? 'Hide Keyboard' : 'Show Keyboard'}
+          <button class="icon" type="button" title={kbUp ? t('keyBarHideKeyboard') : t('keyBarShowKeyboard')} aria-label={kbUp ? t('keyBarHideKeyboard') : t('keyBarShowKeyboard')}
             onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
             onclick={toggleKeyboard}><Icon name={kbUp ? 'keyboard-fill' : 'keyboard'} size={22} /></button>
         {/if}
-        <button class="icon" type="button" title={keysOpen ? 'Hide Special Keys' : 'Show Special Keys'} aria-label={keysOpen ? 'Hide Special Keys' : 'Show Special Keys'} aria-pressed={keysOpen}
+        <button class="icon" type="button" title={keysOpen ? t('sessionHideKeys') : t('sessionShowKeys')} aria-label={keysOpen ? t('sessionHideKeys') : t('sessionShowKeys')} aria-pressed={keysOpen}
           onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
           onclick={() => { keysOpen = !keysOpen; refocus(); }}><Icon name="option" size={22} /></button>
         {#if canPip && wide}
-          <button class="icon" type="button" title="Picture-in-Picture" aria-label="Picture-in-Picture" onclick={pip}><Icon name="picture-in-picture" size={22} /></button>
+          <button class="icon" type="button" title={t('sessionPictureInPicture')} aria-label={t('sessionPictureInPicture')} onclick={pip}><Icon name="picture-in-picture" size={22} /></button>
         {/if}
         {#if micShown && (wide || !viewOnly)}
           <!-- The browser's own (the app sends it all session long): on and off here. -->
-          <button class="icon" type="button" title={micError || `Send Microphone (${micMuted ? 'Muted' : micOn ? 'On' : 'Waiting for the Computer to Ask'})`} aria-label="Send Microphone" aria-pressed={micOn && !micMuted}
+          <button class="icon" type="button" title={micError || (micMuted ? t('sessionMicMuted') : micOn ? t('sessionMicOn') : t('sessionMicWaiting'))} aria-label={t('settingsMicrophone')} aria-pressed={micOn && !micMuted}
             onclick={() => { micMuted = !micMuted; }}><Icon name={micMuted || !micOn ? 'microphone-slash' : 'microphone'} size={22} /></button>
         {/if}
-        <button class="icon" type="button" title="More" aria-label="More" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Icon name="dots-three-vertical" size={22} /></button>
+        <button class="icon" type="button" title={t('commonMore')} aria-label={t('commonMore')} aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Icon name="dots-three-vertical" size={22} /></button>
       </div>
       {#if menuOpen}
         <div class="menu" role="menu">
@@ -1318,70 +1318,70 @@
             <!-- On a phone, what the bar leaves out. -->
             {#if coarse}
               <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; toggleTouch(); }}>
-                <Icon name={touchMode === 'trackpad' ? 'hand-tap' : 'mouse'} size={20} />{touchMode === 'trackpad' ? 'Touch Mode: Direct' : 'Touch Mode: Trackpad'}</button>
+                <Icon name={touchMode === 'trackpad' ? 'hand-tap' : 'mouse'} size={20} />{touchMode === 'trackpad' ? t('sessionTouchDirect') : t('sessionTouchTrackpad')}</button>
             {/if}
             {#if touchy && !keysOpen}
               <button class="item" role="menuitem" type="button" onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
-                onclick={() => { menuOpen = false; toggleKeyboard(); }}><Icon name="keyboard" size={20} />{kbUp ? 'Hide Keyboard' : 'Show Keyboard'}</button>
+                onclick={() => { menuOpen = false; toggleKeyboard(); }}><Icon name="keyboard" size={20} />{kbUp ? t('keyBarHideKeyboard') : t('keyBarShowKeyboard')}</button>
             {/if}
             <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; toggleZoom(); }}>
-              <Icon name={shown.fitted ? 'arrows-in' : 'frame-corners'} size={20} />{shown.fitted ? 'Actual Size' : 'Fit to Window'}</button>
+              <Icon name={shown.fitted ? 'arrows-in' : 'frame-corners'} size={20} />{shown.fitted ? t('sessionActualSize') : t('sessionFitToWindow')}</button>
             {#if canFull}
               <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; fullscreen(); }}>
-                <Icon name={isFull ? 'corners-in' : 'corners-out'} size={20} />{isFull ? 'Exit Full Screen' : 'Full Screen'}</button>
+                <Icon name={isFull ? 'corners-in' : 'corners-out'} size={20} />{isFull ? t('sessionExitFullScreen') : t('sessionFullScreen')}</button>
             {/if}
             {#if micShown && viewOnly}
               <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; micMuted = !micMuted; }}>
-                <Icon name={micMuted || !micOn ? 'microphone-slash' : 'microphone'} size={20} />{micMuted ? 'Unmute Microphone' : 'Mute Microphone'}</button>
+                <Icon name={micMuted || !micOn ? 'microphone-slash' : 'microphone'} size={20} />{micMuted ? t('sessionUnmuteMicrophone') : t('sessionMuteMicrophone')}</button>
             {/if}
             <hr>
           {/if}
           <!-- In the app's groups: keys, files, what you see, the machine,
                and leaving. -->
-          <button class="item" role="menuitem" type="button" onclick={() => { viewOnly = !viewOnly; if (viewOnly) releaseMouse(); menuOpen = false; say(viewOnly ? 'View only: your mouse, keyboard and clipboard are not sent.' : 'Your mouse, keyboard and clipboard reach the computer again.'); }}>
-            <Icon name={viewOnly ? 'hand-grabbing' : 'eyeglasses'} size={20} />{viewOnly ? 'Take Control' : 'View Only'}</button>
+          <button class="item" role="menuitem" type="button" onclick={() => { viewOnly = !viewOnly; if (viewOnly) releaseMouse(); menuOpen = false; say(viewOnly ? t('sessionViewOnlyOn') : t('sessionViewOnlyOff')); }}>
+            <Icon name={viewOnly ? 'hand-grabbing' : 'eyeglasses'} size={20} />{viewOnly ? t('sessionTakeControl') : t('sessionViewOnly')}</button>
           {#if canCapture && !viewOnly}
             <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; mouseCaptured ? releaseMouse() : captureMouse(); }}>
-              <Icon name="crosshair" size={20} />{mouseCaptured ? 'Release Mouse' : 'Capture Mouse'}</button>
+              <Icon name="crosshair" size={20} />{mouseCaptured ? t('sessionReleaseMouse') : t('sessionCaptureMouse')}</button>
           {/if}
           <!-- Keys that would go nowhere while only watching. -->
           {#if !viewOnly}
-            <button class="item" role="menuitem" type="button" onclick={() => { ctrlAltDel(); menuOpen = false; }}><Icon name="control" size={20} />Send Ctrl+Alt+Del</button>
+            <button class="item" role="menuitem" type="button" onclick={() => { ctrlAltDel(); menuOpen = false; }}><Icon name="control" size={20} />{t('sessionCtrlAltDel')}</button>
             <!-- Reading the clipboard needs a secure page (HTTPS). -->
             {#if navigator.clipboard?.readText}
-              <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; typeClipboard(); }}><Icon name="clipboard-text" size={20} />Type Clipboard Text</button>
+              <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; typeClipboard(); }}><Icon name="clipboard-text" size={20} />{t('sessionTypeClipboard')}</button>
             {/if}
-            <button class="item" role="menuitem" type="button" onclick={() => { sendMyClipboard(); menuOpen = false; }}><Icon name="share-fat" size={20} />Send My Clipboard</button>
+            <button class="item" role="menuitem" type="button" onclick={() => { sendMyClipboard(); menuOpen = false; }}><Icon name="share-fat" size={20} />{t('sessionSendMyClipboard')}</button>
           {/if}
-          {#if clipboardText}<button class="item" role="menuitem" type="button" onclick={() => { copyRemote(); menuOpen = false; }}><Icon name="copy" size={20} />Copy the Computer's Clipboard</button>{/if}
+          {#if clipboardText}<button class="item" role="menuitem" type="button" onclick={() => { copyRemote(); menuOpen = false; }}><Icon name="copy" size={20} />{t('sessionCopyRemoteClipboard')}</button>{/if}
           <hr>
           <!-- Send Files where the computer has the session's drive to take
                them; the machine's files over SSH; the drive itself. -->
           {#if drive && !viewOnly}
-            <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; sendInput?.click(); }}><Icon name="upload-simple" size={20} />Send Files</button>
+            <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; sendInput?.click(); }}><Icon name="upload-simple" size={20} />{t('fileClipSendFiles')}</button>
           {/if}
-          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; browseFiles(); }}><Icon name="folder-open" size={20} />Browse Files</button>
+          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; browseFiles(); }}><Icon name="folder-open" size={20} />{t('hostCardBrowseFiles')}</button>
           {#if drive}
-            <button class="item" role="menuitem" type="button" onclick={() => { toggleFiles(); menuOpen = false; }}><Icon name="folder-user" size={20} />Shared Files</button>
+            <button class="item" role="menuitem" type="button" onclick={() => { toggleFiles(); menuOpen = false; }}><Icon name="folder-user" size={20} />{t('sessionSharedFiles')}</button>
           {/if}
           <hr>
-          {#if canPip && !wide}<button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; pip(); }}><Icon name="picture-in-picture" size={20} />Picture-in-Picture</button>{/if}
+          {#if canPip && !wide}<button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; pip(); }}><Icon name="picture-in-picture" size={20} />{t('sessionPictureInPicture')}</button>{/if}
           {#if host?.protocol === 'rdp'}
             <button class="item" role="menuitem" type="button" onclick={() => { muted = !muted; audio?.resume?.(); menuOpen = false; }}>
-              <Icon name={muted ? 'speaker-high' : 'speaker-slash'} size={20} />{muted ? 'Unmute' : 'Mute'}</button>
+              <Icon name={muted ? 'speaker-high' : 'speaker-slash'} size={20} />{muted ? t('sessionUnmute') : t('sessionMute')}</button>
           {/if}
-          <button class="item" role="menuitem" type="button" onclick={() => { screenshot(); menuOpen = false; }}><Icon name="camera" size={20} />Save Screenshot</button>
-          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; recording ? stopRecording() : startRecording(); }}><Icon name={recording ? 'video-camera-slash' : 'video-camera'} size={20} />{recording ? 'Stop Recording' : 'Record Session'}</button>
-          <button class="item" role="menuitem" type="button" onclick={() => { showStats(!statsOn); menuOpen = false; }}><Icon name={statsOn ? 'chart-line-up-fill' : 'chart-line-up'} size={20} />{statsOn ? 'Hide Performance' : 'Show Performance'}</button>
-          <button class="item" role="menuitem" type="button" onclick={() => { info = true; menuOpen = false; }}><Icon name="article" size={20} />Session Info</button>
+          <button class="item" role="menuitem" type="button" onclick={() => { screenshot(); menuOpen = false; }}><Icon name="camera" size={20} />{t('sessionSaveScreenshot')}</button>
+          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; recording ? stopRecording() : startRecording(); }}><Icon name={recording ? 'video-camera-slash' : 'video-camera'} size={20} />{recording ? t('sessionStopRecording') : t('sessionRecordSession')}</button>
+          <button class="item" role="menuitem" type="button" onclick={() => { showStats(!statsOn); menuOpen = false; }}><Icon name={statsOn ? 'chart-line-up-fill' : 'chart-line-up'} size={20} />{statsOn ? t('statsHide') : t('statsShow')}</button>
+          <button class="item" role="menuitem" type="button" onclick={() => { info = true; menuOpen = false; }}><Icon name="article" size={20} />{t('sessionInfoTitle')}</button>
           <hr>
           {#if !host?.temporary}
             <!-- Sleep, Restart, Shut Down: over SSH to the same machine. -->
-            <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; releaseMouse(); powerOpen = true; }}><Icon name="plug-charging" size={20} />Power</button>
+            <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; releaseMouse(); powerOpen = true; }}><Icon name="plug-charging" size={20} />{t('powerMenu')}</button>
             <hr>
           {/if}
           <!-- As the app's: the session ends and the computers are back. -->
-          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; close(); onBack(); }}><Icon name="plugs" size={20} />Disconnect</button>
+          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; close(); onBack(); }}><Icon name="plugs" size={20} />{t('commonDisconnect')}</button>
         </div>
       {/if}
     {/if}
@@ -1390,15 +1390,15 @@
       {@const now = statsHistory.at(-1)}
       <!-- Performance, as the app's overlay: frames a second with a half
            minute's trace, bandwidth, and the picture's size. -->
-      <div class="perf" role="group" aria-label="Performance">
+      <div class="perf" role="group" aria-label={t('statsTitle')}>
         <div class="perf-row">
-          <div class="cell"><span class="k">FPS</span><span class="v">{now ? now.fps : '–'}</span></div>
+          <div class="cell"><span class="k">{t('statsFps')}</span><span class="v">{now ? now.fps : '–'}</span></div>
           <svg class="spark" width="64" height="22" viewBox="0 0 64 22" aria-hidden="true">
             {#if spark}<path d={spark.fill} style="fill: color-mix(in srgb, var(--accent) 18%, transparent)" /><path d={spark.line} fill="none" style="stroke: var(--accent)" stroke-width="1.5" stroke-linejoin="round" />{/if}
           </svg>
         </div>
         <div class="perf-row">
-          <div class="cell"><span class="k">Bandwidth</span><span class="v">{now ? kbpsText(now.kbps) : '–'}</span></div>
+          <div class="cell"><span class="k">{t('statsBandwidth')}</span><span class="v">{now ? kbpsText(now.kbps) : '–'}</span></div>
           <!-- Through the server, the connection reports no round trip, so
                none is shown rather than a dash for good. -->
         </div>
@@ -1409,10 +1409,10 @@
     {#if notice}<div class="notice" role="status">{notice}</div>{/if}
     {#if keysOpen}
       <!-- Pressing a key here keeps the phone's keyboard where it is. -->
-      <div class="keybar" role="toolbar" aria-label="Special keys" tabindex="-1"
+      <div class="keybar" role="toolbar" aria-label={t('settingsShowKeyBar')} tabindex="-1"
         onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}>
         {#if touchy}
-          <button type="button" class="kb" title={kbUp ? 'Hide Keyboard' : 'Show Keyboard'} aria-label={kbUp ? 'Hide Keyboard' : 'Show Keyboard'}
+          <button type="button" class="kb" title={kbUp ? t('keyBarHideKeyboard') : t('keyBarShowKeyboard')} aria-label={kbUp ? t('keyBarHideKeyboard') : t('keyBarShowKeyboard')}
             onclick={toggleKeyboard}><Icon name={kbUp ? 'keyboard-fill' : 'keyboard'} size={20} /></button>
           <span class="sep"></span>
         {/if}
@@ -1429,19 +1429,19 @@
       </div>
     {/if}
 {#if filesOpen}
-  <aside class="files" aria-label="Shared files">
+  <aside class="files" aria-label={t('sessionSharedFiles')}>
     <div class="files-head">
-      <b>Shared Files</b>
-      <span class="muted small">On the computer this is the drive "Periscope". It's deleted when you disconnect.</span>
+      <b>{t('sessionSharedFiles')}</b>
+      <span class="muted small">{t('sessionSharedFilesBody')}</span>
     </div>
-    <label class="button small">Send Files<input type="file" multiple hidden onchange={(e) => { sendFiles(e.currentTarget.files); e.currentTarget.value = ''; }}></label>
-    {#if sending}<span class="small">Sending {sending.name}: {bytes(sending.done)} of {bytes(sending.total)}</span>{/if}
+    <label class="button small">{t('fileClipSendFiles')}<input type="file" multiple hidden onchange={(e) => { sendFiles(e.currentTarget.files); e.currentTarget.value = ''; }}></label>
+    {#if sending}<span class="small">{t('sessionSendingFile', { name: sending.name, done: bytes(sending.done), total: bytes(sending.total) })}</span>{/if}
     {#if driveError}<span class="error small" role="alert">{driveError}</span>{/if}
     <ul>
       {#each files as f (f.name)}
-        <li><a href="/api/screen-drive/{drive}/file?name={encodeURIComponent(f.name)}" download={f.name}>{f.name}</a><span class="muted small">{bytes(f.size)}</span><button class="button small" type="button" onclick={() => removeFile(f.name)}>Delete</button></li>
+        <li><a href="/api/screen-drive/{drive}/file?name={encodeURIComponent(f.name)}" download={f.name}>{f.name}</a><span class="muted small">{bytes(f.size)}</span><button class="button small" type="button" onclick={() => removeFile(f.name)}>{t('commonDelete')}</button></li>
       {:else}
-        <li class="muted">Nothing yet. Files the computer saves to the Periscope drive show up here.</li>
+        <li class="muted">{t('sessionSharedFilesEmpty')}</li>
       {/each}
     </ul>
   </aside>
@@ -1450,18 +1450,18 @@
 </div>
 
 {#if info}
-  <Modal title="Session Info" onClose={() => (info = false)}>
+  <Modal title={t('sessionInfoTitle')} onClose={() => (info = false)}>
     {#snippet children(close)}
       <dl class="info">
-        <dt>Computer</dt><dd>{host?.label}</dd>
-        <dt>Address</dt><dd>{host?.address}:{host?.port}</dd>
-        <dt>Protocol</dt><dd>{host?.protocol?.toUpperCase()}</dd>
-        {#if host?.username}<dt>Username</dt><dd>{host.username}</dd>{/if}
-        <dt>Desktop</dt><dd>{size.width} × {size.height}</dd>
-        <dt>Picture</dt><dd>{stats.fps} fps · {stats.kbps >= 1000 ? `${(stats.kbps / 1000).toFixed(1)} Mb/s` : `${stats.kbps} kb/s`} from the server</dd>
-        <dt>Connection</dt><dd>Through the server{host?.protocol === 'rdp' ? ', encrypted (TLS)' : ''}</dd>
+        <dt>{t('sessionInfoComputer')}</dt><dd>{host?.label}</dd>
+        <dt>{t('sessionInfoAddress')}</dt><dd>{host?.address}:{host?.port}</dd>
+        <dt>{t('sessionInfoProtocol')}</dt><dd>{host?.protocol?.toUpperCase()}</dd>
+        {#if host?.username}<dt>{t('editorUsername')}</dt><dd>{host.username}</dd>{/if}
+        <dt>{t('sessionInfoResolution')}</dt><dd>{size.width} × {size.height}</dd>
+        <dt>{t('sessionInfoPicture')}</dt><dd>{t('sessionInfoPictureRate', { fps: stats.fps, rate: stats.kbps >= 1000 ? `${(stats.kbps / 1000).toFixed(1)} Mb/s` : `${stats.kbps} kb/s` })}</dd>
+        <dt>{t('sessionInfoConnection')}</dt><dd>{host?.protocol === 'rdp' ? t('sessionInfoThroughServerTls') : t('sessionInfoThroughServer')}</dd>
       </dl>
-      <div class="row"><button class="button primary" type="button" onclick={close}>Close</button></div>
+      <div class="row"><button class="button primary" type="button" onclick={close}>{t('commonClose')}</button></div>
     {/snippet}
   </Modal>
 {/if}
@@ -1502,7 +1502,7 @@
     color: transparent; background: transparent; caret-color: transparent; pointer-events: none; font-size: 16px; z-index: -1; }
   .cursor { position: absolute; pointer-events: none; z-index: 1; image-rendering: pixelated; }
   .loupe { position: absolute; width: 124px; height: 124px; border-radius: 50%; overflow: hidden; pointer-events: none; z-index: 1;
-    background: var(--surround); box-shadow: 0 0 0 2.5px var(--accent), 0 8px 18px rgba(0, 0, 0, 0.5); }
+    background: var(--surround); box-shadow: 0 0 0 2.5px var(--accent), var(--shadow-lg); }
   .loupe canvas { display: block; width: 100%; height: 100%; }
   canvas.hidden { display: none; }
   /* The picture as it was while it reconnects: still, grayed, softened. */
@@ -1518,7 +1518,7 @@
     background: color-mix(in srgb, var(--accent-fill) 55%, transparent); }
   .tab:hover::before, .tab:focus-visible::before { background: var(--accent-fill); }
   .bar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px;
-    border-radius: var(--r-md); background: color-mix(in srgb, var(--raised) 96%, transparent); border: 1px solid var(--border-strong); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); z-index: 2; max-width: calc(100vw - 16px); box-sizing: border-box; }
+    border-radius: var(--r-md); background: color-mix(in srgb, var(--raised) 96%, transparent); border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); z-index: 2; max-width: calc(100vw - 16px); box-sizing: border-box; }
   .icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-md);
     background: transparent; color: var(--text); cursor: pointer; }
   .icon:hover, .icon[aria-expanded='true'] { background: var(--high); }
@@ -1535,7 +1535,7 @@
   @media (max-width: 519px) { .bar .host span { max-width: 120px; } }
   .icon:focus-visible, .item:focus-visible, .tab:focus-visible, .keybar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .menu { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); min-width: 260px; max-width: calc(100vw - 16px); padding: 6px 0; border-radius: var(--r-md);
-    background: var(--raised); border: 1px solid var(--border-strong); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); z-index: 3; max-height: calc(100dvh - 90px); max-height: min(calc(100dvh - 90px), calc(100% - 76px)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+    background: var(--raised); border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); z-index: 3; max-height: calc(100dvh - 90px); max-height: min(calc(100dvh - 90px), calc(100% - 76px)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
     padding-bottom: calc(6px + env(safe-area-inset-bottom));
     scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent;
     /* A soft edge shows when there is more above or below to scroll to. */
@@ -1559,7 +1559,7 @@
   .perf .k { font: 600 12px var(--font); color: var(--text-2); }
   .perf .v { display: inline-flex; align-items: center; gap: 4px; font: 600 12px var(--font); font-variant-numeric: tabular-nums; color: var(--text); }
   .notice { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 8px 14px; border-radius: var(--r-md);
-    background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid var(--border-strong); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); pointer-events: none; z-index: 2; font-size: 14px; text-align: center; }
+    background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); pointer-events: none; z-index: 2; font-size: 14px; text-align: center; }
   .keybar { display: flex; gap: 6px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); overflow-x: auto; background: color-mix(in srgb, var(--raised) 94%, transparent);
     border-top: 1px solid var(--border); flex: none; -webkit-overflow-scrolling: touch; }
   .keybar button { flex: none; min-width: 44px; height: 38px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--raised); color: var(--text);
@@ -1569,7 +1569,7 @@
   .keybar button.kb { display: inline-flex; align-items: center; justify-content: center; }
   .files { position: absolute; top: 74px; right: 12px; width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 100px); overflow: auto; z-index: 2;
     display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--raised); color: var(--text);
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); }
+    box-shadow: var(--shadow-md); }
   .files-head { display: flex; flex-direction: column; gap: 2px; }
   .files ul { margin: 0; padding: 0; list-style: none; max-height: 200px; overflow: auto; border: 1px solid var(--border-strong); border-radius: var(--r-md); }
   .files li { display: flex; gap: 12px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }

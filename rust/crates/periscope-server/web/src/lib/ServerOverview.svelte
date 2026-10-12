@@ -39,7 +39,7 @@
 {:else if !health}
   <Spinner />
 {:else}
-  <section class="card" aria-labelledby="overview">
+  <section class="card panel" aria-labelledby="overview">
     <h2 id="overview" class="sr-only">{t('serverSectionOverview')}</h2>
     <div class="facts">
       <span class="version">{t('settingsVersion', { version: health.version })}</span>
@@ -72,8 +72,7 @@
 
 <style>
   /* Across both of the page's columns: it's the whole tab. */
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
-    background: var(--surface); column-span: all; }
+  .card { column-span: all; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .facts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--text-2); }
   .version { font-family: var(--mono); font-size: 13px; color: var(--text); }

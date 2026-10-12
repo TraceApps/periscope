@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 
 PATTERN="(Text\(|Tab\(text: |tooltip: |labelText: |hintText: |helperText: |title: |subtitle: |label: |message: |content: )'[A-Za-z][^']*'"
 
-ALLOW="message: 'ready'|Periscope|SSH|RDP|VNC|SFTP|SOCKS|NLA|CredSSP|TLS|Tailscale|tailnet|OpenSSH|krdp|x11vnc|Weblate|JetBrains Mono|Inter'|tskey-|-----BEGIN|monospace|https?://|e\.g\."
+ALLOW="message: 'ready'|Periscope|SSH|RDP|VNC|SFTP|SOCKS|NLA|CredSSP|TLS|Tailscale|tailnet|OpenSSH|krdp|x11vnc|Weblate|JetBrains Mono|Inter'|tskey-|-----BEGIN|monospace|https?://|e\.g\.|Ko-fi|periscope-agent install-service|remote\.example\.com|label: 'Agent'"
 
 matches=$(grep -rnoE "$PATTERN" lib --include='*.dart' 2>/dev/null \
   | grep -vE '/l10n/|/src/rust/|_test\.dart' \

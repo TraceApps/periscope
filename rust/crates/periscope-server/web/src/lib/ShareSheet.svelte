@@ -30,7 +30,7 @@
   // Who could have it, or who does, couldn't be read: nothing to save over.
   let loadFailed = $state(false);
   let saved = false;
-  const KINDS = [[1, t('rightControl'), 'Move the pointer, type, and use game controllers'], [2, t('rightFiles'), 'Send and fetch files'], [4, t('rightClipboard'), 'Copy and paste between their device and it']];
+  const KINDS = [[1, t('rightControl'), t('shareRightControlHint')], [2, t('rightFiles'), t('shareRightFilesHint')], [4, t('rightClipboard'), t('shareRightClipboardHint')]];
   const rightsOf = (id) => rights[id] ?? 7;
   const flip = (id, bit) => (rights = { ...rights, [id]: rightsOf(id) ^ bit });
   const summary = (id) => {
@@ -78,7 +78,7 @@
   {#snippet children()}
     <p class="muted">{body}</p>
     {#if people === null}
-      <Spinner label="Loading people…" />
+      <Spinner label={t('shareLoadingPeople')} />
     {:else}
       {#if everyoneToo}
         <label class="person-pick everyone">
@@ -92,7 +92,7 @@
           <label class="search"><Icon name="magnifying-glass" size={16} /><input type="search" placeholder={t('shareSearch')} aria-label={t('shareSearch')} bind:value={query}></label>
         {/if}
         {#if people.length}
-          <div class="people" role="group" aria-label="People">
+          <div class="people" role="group" aria-label={t('managePeople')}>
             {#each shown as p (p.id)}
               <div class="person" class:on={chosen.includes(p.id)}>
                 <label class="person-pick">
@@ -102,7 +102,7 @@
                   {#if withRights && chosen.includes(p.id)}<span class="level">{summary(p.id)}</span>{/if}
                 </label>
                 {#if withRights && chosen.includes(p.id)}
-                  <div class="kinds" role="group" aria-label="What {p.name} may do">
+                  <div class="kinds" role="group" aria-label={t('shareRightsOf', { name: p.name })}>
                     {#each KINDS as [bit, label, hint] (bit)}
                       <button type="button" class="kind" class:on={rightsOf(p.id) & bit} aria-pressed={!!(rightsOf(p.id) & bit)} title={hint}
                         onclick={() => flip(p.id, bit)}>{label}</button>
@@ -121,7 +121,7 @@
   {/snippet}
   {#snippet footer(close)}
     <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
-    <button class="button primary" type="button" disabled={busy || people === null || loadFailed} onclick={() => save(close)}>Save</button>
+    <button class="button primary" type="button" disabled={busy || people === null || loadFailed} onclick={() => save(close)}>{t('manageSave')}</button>
   {/snippet}
 </Modal>
 

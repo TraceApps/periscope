@@ -152,18 +152,18 @@
       if (r.ask) {
         if (r.ask === 'login') delete typed[h.client];
         if (!signIn) {
-          const t = r.ask === 'hostkey' ? tried : null;
-          signIn = { host: h, username: t?.username || r.username || h.username || '', method: t?.key ? 'key' : 'password', password: t?.password ?? '', key: t?.key ?? '', passphrase: t?.passphrase ?? '', ask: null, error: '', busy: false };
+          const prev = r.ask === 'hostkey' ? tried : null;
+          signIn = { host: h, username: prev?.username || r.username || h.username || '', method: prev?.key ? 'key' : 'password', password: prev?.password ?? '', key: prev?.key ?? '', passphrase: prev?.passphrase ?? '', ask: null, error: '', busy: false };
         }
         signIn.busy = false;
         if (r.ask === 'hostkey') signIn.ask = r;
-        else if (creds) signIn.error = 'Sign in to read its networks.';
+        else if (creds) signIn.error = t('wakeRouterSignInNeeded');
         return;
       }
       if (tried) typed[h.client] = tried;
       signIn = null;
       routers = await loadRouters().catch(() => routers);
-      toast(r.networks?.length ? `${h.label} serves ${r.networks.join(', ')}` : `Couldn't read ${h.label}'s networks. It keeps the ones it had.`);
+      toast(r.networks?.length ? t('wakeRouterNetworksFound', { name: h.label, networks: r.networks.join(', ') }) : t('wakeRouterNoNetworks', { name: h.label }));
     } catch (e) {
       if (e.status === 502 && /sign in/i.test(e.message)) delete typed[h.client];
       if (signIn) {
@@ -184,14 +184,14 @@
 
 <section class="card" aria-labelledby="wake-routers">
   <h2 id="wake-routers">{t('settingsWakeRouters')}</h2>
-  <p class="muted">{t('settingsWakeRouterBody')} The same list as the app's Settings > {t('hostsPointWakeTitle')}.</p>
+  <p class="muted">{t('settingsWakeRouterBody')} {t('wakeRouterSameList')}</p>
   <label class="setting">
-    <span class="what"><span class="label">Confirm Before Waking</span>
-      <span class="hint">Asks before waking a machine, so it never wakes by accident.</span></span>
+    <span class="what"><span class="label">{t('settingsConfirmWake')}</span>
+      <span class="hint">{t('settingsConfirmWakeBody')}</span></span>
     <input type="checkbox" role="switch" class="switch" checked={appearance.confirmWake} onchange={(e) => { appearance.confirmWake = e.currentTarget.checked; saveLook(); chose('confirm_wake'); }}>
   </label>
   {#if !enabled}
-    <p class="muted">A router is one of your saved SSH hosts, which needs the web terminal on. {user.role === 'admin' ? 'Turn it on in Server > Features.' : 'An admin can turn it on.'}</p>
+    <p class="muted">{user.role === 'admin' ? t('wakeRouterNeedsTerminalAdmin') : t('wakeRouterNeedsTerminalMember')}</p>
   {:else if !routers}
     {#if error}<p class="error" role="alert">{error}</p>{:else}<Spinner />{/if}
   {:else}
@@ -202,37 +202,37 @@
           <li>
             <span class="tile" aria-hidden="true"><Icon name="wifi-high" size={20} /></span>
             <span class="stack">
-              <b>{shown.length > 1 && i === 0 ? `${h.label} (default)` : h.label}</b>
+              <b>{shown.length > 1 && i === 0 ? t('wakeRouterDefault', { name: h.label }) : h.label}</b>
               <span class="muted small">
                 {#if entry.networks?.length}{entry.networks.join(', ')}
-                {:else if guessed.length}{guessed.join(', ')}, from its address. Detect Networks reads them from the router.
-                {:else}Detect Networks reads them from the router.{/if}
+                {:else if guessed.length}{t('wakeRouterGuessed', { networks: guessed.join(', ') })}
+                {:else}{t('wakeRouterNoGuess')}{/if}
               </span>
             </span>
-            <MenuButton label="More Actions for {h.label}" items={[
-              { label: 'Edit', icon: 'pencil-simple', run: () => editHost(h) },
-              { label: 'Detect Networks', icon: 'scan', run: () => detect(h) },
-              { label: 'Edit Networks', icon: 'pencil-simple', run: () => editNetworks(entry, h) },
-              ...(i > 0 ? [{ label: 'Make Default', icon: 'bookmark-simple', run: () => makeDefault(entry.id) }] : []),
-              { label: 'Remove as Router', icon: 'minus-circle', run: () => remove(entry.id) },
+            <MenuButton label={t('commonMore')} items={[
+              { label: t('commonEdit'), icon: 'pencil-simple', run: () => editHost(h) },
+              { label: t('wakeRouterDetect'), icon: 'scan', run: () => detect(h) },
+              { label: t('wakeRouterEditNetworks'), icon: 'pencil-simple', run: () => editNetworks(entry, h) },
+              ...(i > 0 ? [{ label: t('wakeRouterMakeDefault'), icon: 'bookmark-simple', run: () => makeDefault(entry.id) }] : []),
+              { label: t('settingsWakeRouterClear'), icon: 'minus-circle', run: () => remove(entry.id) },
             ]} />
           </li>
         {/each}
       </ul>
-      <p class="hint">Each machine wakes through the router on its network, VLANs included, unless its own Wake Through says otherwise. Machines on none of the listed networks use the first router.</p>
+      <p class="hint">{t('settingsWakeRouterFooter')}</p>
     {/if}
     {#if missing}
-      <p class="notice">{missing === 1 ? 'A router from the app is' : `${missing} routers from the app are`} not among your saved hosts here, so {missing === 1 ? "it can't" : "they can't"} be used yet. In the app, turn on Account > Sync > Show My Hosts in the Web Console, and check the router isn't set to Keep Off the Web Console.</p>
+      <p class="notice">{t('wakeRouterMissing', { count: missing })}</p>
     {/if}
-    <div class="row"><button class="button small" type="button" disabled={busy} onclick={startAdd}><Icon name="plus" size={16} />Add Router</button></div>
+    <div class="row"><button class="button small" type="button" disabled={busy} onclick={startAdd}><Icon name="plus" size={16} />{t('wakeRouterAdd')}</button></div>
   {/if}
 </section>
 
 {#if adding}
-  <Modal title="Add a Router" onClose={() => (adding = false)}>
+  <Modal title={t('wakeRouterAddTitle')} onClose={() => (adding = false)}>
     {#snippet children(close)}
       <div class="choices">
-        <button type="button" class="choice" onclick={addNew}><Icon name="plus" size={20} /><span class="stack"><b>A New SSH Host</b></span></button>
+        <button type="button" class="choice" onclick={addNew}><Icon name="plus" size={20} /><span class="stack"><b>{t('wakeRouterAddNew')}</b></span></button>
         {#each addable as h (h.id)}
           <button type="button" class="choice" onclick={() => addExisting(h, close)}>
             <Icon name="wifi-high" size={20} /><span class="stack"><b>{h.label}</b><span class="muted small">{endpoint(h)}</span></span>
@@ -241,39 +241,39 @@
       </div>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button text" type="button" onclick={close}>Cancel</button>
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
     {/snippet}
   </Modal>
 {/if}
 
 {#if editing}
-  <Modal title={`Networks ${editing.host.label} Serves`} onClose={() => (editing = null)}>
+  <Modal title={t('wakeRouterNetworksTitle', { name: editing.host.label })} onClose={() => (editing = null)}>
     {#snippet children(close)}
       <form id="router-networks" class="field" onsubmit={(e) => { e.preventDefault(); saveNetworks(close); }}>
-        <label class="visually-hidden" for="router-nets">Networks</label>
+        <label class="visually-hidden" for="router-nets">{t('wakeRouterNetworksLabel')}</label>
         <textarea id="router-nets" rows="5" bind:value={editing.text} oninput={() => (editing.invalid = false)} spellcheck="false" autocapitalize="off"
           placeholder={'192.168.1.0/24\n192.168.20.0/24'} aria-invalid={editing.invalid} aria-describedby="router-nets-help"></textarea>
         {#if editing.invalid}
-          <span class="error" role="alert">Each line needs a network like 192.168.1.0/24.</span>
+          <span class="error" role="alert">{t('wakeRouterNetworksInvalid')}</span>
         {:else}
-          <span class="hint" id="router-nets-help">One per line, like 192.168.1.0/24. Leave it empty to read them from the router again.</span>
+          <span class="hint" id="router-nets-help">{t('wakeRouterNetworksHelp')}</span>
         {/if}
       </form>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button text" type="button" onclick={close}>Cancel</button>
-      <button class="button primary" form="router-networks" disabled={busy}>Save</button>
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button primary" form="router-networks" disabled={busy}>{t('editorSave')}</button>
     {/snippet}
   </Modal>
 {/if}
 
 {#if signIn}
-  <Modal title="Detect Networks" onClose={() => (signIn = null)}>
+  <Modal title={t('wakeRouterDetect')} onClose={() => (signIn = null)}>
     {#snippet children(close)}
       <SshSignIn plain idPrefix="wr" bind:username={signIn.username} bind:method={signIn.method} bind:password={signIn.password}
         bind:key={signIn.key} bind:passphrase={signIn.passphrase} ask={signIn.ask} error={signIn.error} busy={signIn.busy}
-        submitLabel={signIn.busy ? 'Reading…' : 'Detect Networks'} trustLabel="Trust and Detect"
-        note={`Sign in to ${signIn.host.label} to read the networks it's on. This isn't saved.`}
+        submitLabel={signIn.busy ? t('wakeRouterReadingShort') : t('wakeRouterDetect')} trustLabel={t('wakeRouterTrust')}
+        note={t('wakeRouterSignInNote', { name: signIn.host.label })}
         onSubmit={() => submitSignIn()} onTrust={(fp) => submitSignIn(fp)} onDistrust={() => (signIn.ask = null)} onCancel={close} />
     {/snippet}
   </Modal>
@@ -302,7 +302,6 @@
   .small { font-size: 13px; overflow-wrap: anywhere; }
   .hint { font-size: 13px; color: var(--text-3); }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
-  .button.small { height: 34px; padding: 0 14px; font-size: 14px; }
   .field { display: flex; flex-direction: column; gap: 6px; }
   .field textarea { height: auto; min-height: 120px; font-family: var(--mono); font-size: 13px; }
   .choices { display: flex; flex-direction: column; gap: 4px; }

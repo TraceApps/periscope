@@ -1,12 +1,13 @@
 <!-- Every keyboard shortcut, in one place (?), as the app's list (Ctrl+/). -->
 <script>
+  import { t } from './i18n.js';
   import Modal from './Modal.svelte';
   import { SHORTCUTS } from './shortcuts.js';
 
   let { onClose } = $props();
 </script>
 
-<Modal title="Keyboard Shortcuts" {onClose}>
+<Modal title={t('shortcutsTitle')} {onClose}>
   {#snippet children()}
     {#each SHORTCUTS as group (group.title)}
       <section>
@@ -20,7 +21,7 @@
     {/each}
   {/snippet}
   {#snippet footer(close)}
-    <button class="button text" type="button" onclick={close}>Close</button>
+    <button class="button text" type="button" onclick={close}>{t('commonClose')}</button>
   {/snippet}
 </Modal>
 

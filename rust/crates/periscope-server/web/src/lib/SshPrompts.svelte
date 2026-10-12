@@ -3,13 +3,14 @@
      shown as typed when the host says so or when it asks for a code. -->
 <script>
   import PasswordInput from './PasswordInput.svelte';
+  import { t } from './i18n.js';
 
   // Whether a prompt asks for a one-time code rather than a password (the
   // app's isCodePrompt): shown as typed, with the browser's code autofill.
   const isCodePrompt = (p) => /code|otp|token|verification|one-time|2fa|passcode|pin\b/i.test(p);
 
   // prompts: { name, instructions, prompts: [{ prompt, echo }] }.
-  let { prompts, answers = $bindable([]), title = 'Sign In', idPrefix = 'q', onAnswer, onCancel } = $props();
+  let { prompts, answers = $bindable([]), title = t('sshSignIn'), idPrefix = 'q', onAnswer, onCancel } = $props();
 
   $effect(() => { queueMicrotask(() => document.getElementById(`${idPrefix}-0`)?.focus()); });
 </script>
@@ -19,7 +20,7 @@
   {#if prompts.instructions?.trim()}<p class="muted instructions">{prompts.instructions.trim()}</p>{/if}
   {#each prompts.prompts as p, i (i)}
     {@const code = isCodePrompt(p.prompt)}
-    {@const label = p.prompt.trim().replace(/:\s*$/, '') || 'Answer'}
+    {@const label = p.prompt.trim().replace(/:\s*$/, '') || t('sshPromptAnswer')}
     <div class="field">
       <label for={`${idPrefix}-${i}`}>{label}</label>
       {#if p.echo || code}
@@ -30,7 +31,7 @@
       {/if}
     </div>
   {/each}
-  <div class="row"><button class="button text" type="button" onclick={onCancel}>Cancel</button><button class="button primary">Continue</button></div>
+  <div class="row"><button class="button text" type="button" onclick={onCancel}>{t('commonCancel')}</button><button class="button primary">{t('sshSignIn')}</button></div>
 </form>
 
 <style>

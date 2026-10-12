@@ -76,15 +76,15 @@
 
 <dialog bind:this={dialog} onclose={onClose} aria-labelledby="add-title">
   <header>
-    <h2 id="add-title">{joined ? 'Computer Added' : 'Add a Computer'}</h2>
-    <button class="close" type="button" aria-label="Close" onclick={() => dialog.close()}><Icon name="x" /></button>
+    <h2 id="add-title">{joined ? t('addComputerAdded') : t('computersAdd')}</h2>
+    <button class="close" type="button" aria-label={t('commonClose')} onclick={() => dialog.close()}><Icon name="x" /></button>
   </header>
 
   {#if joined}
     <div class="done">
       <span class="tick"><Icon name="check-circle" size={28} /></span>
-      <p><strong>{joined}</strong> joined and is in your computers now.</p>
-      <p class="muted">Its agent starts on its own from now on, so it's there whenever the computer is on.</p>
+      <p>{t('addComputerJoined', { name: joined })}</p>
+      <p class="muted">{t('firstJoinedBody')}</p>
     </div>
     <footer>
       <button class="button text" type="button" onclick={() => dialog.close()}>{t('manageDone')}</button>
@@ -93,69 +93,66 @@
   {:else if link}
     <div class="body">
       {#if where === 'this'}
-        <p class="muted">Run this on this computer: it downloads the agent and joins this server.</p>
+        <p class="muted">{t('addComputerRunHere')}</p>
         <InstallCommand url={link.url} />
-        <Copy label="Or Open This Link" value={link.url} />
+        <Copy label={t('addComputerOrOpenLink')} value={link.url} />
       {:else}
-        <p class="muted">Send this link to the other computer, or open it there. The page it opens walks through the rest.</p>
-        <Copy label="Install Link" value={link.url} />
-        <InstallCommand url={link.url} label="Or Run This There" />
+        <p class="muted">{t('addComputerSendLink')}</p>
+        <Copy label={t('addComputerLink')} value={link.url} />
+        <InstallCommand url={link.url} label={t('addComputerOrRunThere')} />
       {/if}
-      <p class="hint">Works once, for one computer, {expires}.</p>
+      <p class="hint">{t('addComputerWorksOnce', { until: expires })}</p>
       <div class="waiting" class:spent={expired} role="status">
         {#if expired}
           <Icon name="clock-countdown" size={18} />{t('addComputerExpired')}
         {:else}
-          <span class="pulse"></span>Waiting for the computer to join…
+          <span class="pulse"></span>{t('addComputerWaiting')}
         {/if}
       </div>
     </div>
     <footer>
-      <button class="button" type="button" onclick={() => dialog.close()}>Close</button>
+      <button class="button" type="button" onclick={() => dialog.close()}>{t('commonClose')}</button>
       {#if expired}<button class="button primary" type="button" onclick={makeAnother}>{t('addComputerMakeNew')}</button>{/if}
     </footer>
   {:else}
     <form class="body" onsubmit={make}>
-      <Segmented fill label="Which computer" value={where} onchange={(v) => (where = v)} options={[
-        { value: 'this', label: 'This Computer' },
-        { value: 'other', label: 'Another Computer' },
+      <Segmented fill label={t('addComputerWhich')} value={where} onchange={(v) => (where = v)} options={[
+        { value: 'this', label: t('addComputerThis') },
+        { value: 'other', label: t('firstAnother') },
         user?.role === 'admin'
-          ? { value: 'many', label: 'Many Computers' }
-          : { value: 'many', label: 'Many Computers', note: 'Admins', disabled: true },
+          ? { value: 'many', label: t('firstMany') }
+          : { value: 'many', label: t('firstMany'), note: t('addComputerAdminsOnly'), disabled: true },
       ]} />
 
       {#if where === 'many'}
-        <p class="muted">
-          A deploy key adds any number of computers with one install command, for a script or everyone's laptops. Make one on
-          the Deploy page, where you can also limit how many computers and for how long.
-        </p>
+        <p class="muted">{t('addComputerManyBody')}</p>
       {:else}
       <div class="field">
-        <label for="group">Group</label>
+        <label for="group">{t('addComputerGroup')}</label>
         <input id="group" bind:value={group} maxlength="60" autocomplete="off">
-        <span class="hint">Groups keep computers together: Home, Office, Family.</span>
+        <span class="hint">{t('addComputerGroupHint')}</span>
       </div>
 
       <fieldset>
-        <legend>When Someone Connects</legend>
+        <legend>{t('addComputerWhenConnects')}</legend>
         <label class="choice" class:on={access === 'unattended'}>
           <input type="radio" bind:group={access} value="unattended">
-          <span><strong>Connect Right Away</strong><span class="muted">For your own computers: no one needs to be there.</span></span>
+          <span><strong>{t('deviceAccessNow')}</strong><span class="muted">{t('deviceAccessNowBody')}</span></span>
         </label>
         <label class="choice" class:on={access === 'ask'}>
           <input type="radio" bind:group={access} value="ask">
-          <span><strong>Ask Every Time</strong><span class="muted">Whoever's at the computer lets each connection in.</span></span>
+          <span><strong>{t('deviceAccessAsk')}</strong><span class="muted">{t('deviceAccessAskBody')}</span></span>
         </label>
       </fieldset>
 
       {/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <footer>
-        <button class="button text" type="button" onclick={() => dialog.close()}>Cancel</button>
+        <button class="button text" type="button" onclick={() => dialog.close()}>{t('commonCancel')}</button>
         {#if where === 'many'}
-          <button class="button primary" type="button" onclick={toDeploy}>Open Deploy</button>
+          <button class="button primary" type="button" onclick={toDeploy}>{t('addComputerOpenDeploy')}</button>
         {:else}
-          <button class="button primary" type="submit" disabled={busy}><Icon name="monitor-arrow-up" size={18} />Make Install Link</button>
+          <button class="button primary" type="submit" disabled={busy}><Icon name="monitor-arrow-up" size={18} />{t('addComputerMake')}</button>
         {/if}
       </footer>
     </form>

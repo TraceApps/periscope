@@ -38,7 +38,7 @@
       }
       const res = await fetch('/api/me/picture', { method: 'PUT', body: bytes, credentials: 'same-origin' });
       const r = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(r.error || `The server answered ${res.status}.`);
+      if (!res.ok) throw new Error(r.error || t('serverAnswered', { code: res.status }));
       onChanged?.({ picture: r.picture });
       toast(t('accountPhotoSaved'));
     } catch (err) {
@@ -129,7 +129,7 @@
       } else {
         codes = (await api('POST', '/me/two-step/recovery-codes', { password: confirmPassword })).recovery_codes;
       }
-      if (confirming === 'off') toast('Two-step verification is off.');
+      if (confirming === 'off') toast(t('accountTwoStepTurnedOff'));
       confirming = null;
       confirmPassword = '';
       await refresh();
@@ -140,8 +140,8 @@
   }
 
   function downloadCodes() {
-    const text = `Recovery codes for ${user.username}${server.name ? ` on ${server.name}` : ''}\n`
-      + 'Each signs you in once, in place of a code from your authenticator app.\n\n'
+    const text = (server.name ? t('accountRecoveryFileTitleOn', { user: user.username, server: server.name }) : t('accountRecoveryFileTitle', { user: user.username })) + '\n'
+      + t('accountRecoveryFileBody') + '\n\n'
       + codes.join('\n') + '\n';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
@@ -157,7 +157,7 @@
     try {
       await api('PUT', '/me/name', { name });
       onRenamed(name.trim());
-      toast('Saved.');
+      toast(t('manageSaved'));
     } catch (err) {
       nameError = err.message;
     }
@@ -168,16 +168,14 @@
     e.preventDefault();
     passwordError = '';
     if (password !== again) {
-      passwordError = "The passwords don't match.";
+      passwordError = t('backupPasswordMismatch');
       return;
     }
     busy = true;
     try {
       const r = await api('PUT', '/me/password', { current, password });
       current = password = again = '';
-      toast(r.signed_out
-        ? `Password changed. ${r.signed_out === 1 ? '1 other device was' : `${r.signed_out} other devices were`} signed out.`
-        : 'Password changed.');
+      toast(r.signed_out ? t('accountPasswordChanged') : t('accountPasswordChangedAlone'));
     } catch (err) {
       passwordError = err.message;
     }
@@ -186,13 +184,13 @@
 </script>
 
 <div class="head">
-  <h1>Account</h1>
-  <p class="muted">You on this server: signed in as {user.username} ({user.role === 'admin' ? 'admin' : 'member'}). How Periscope looks is under Settings.</p>
+  <h1>{t('manageAccount')}</h1>
+  <p class="muted">{user.role === 'admin' ? t('accountIntroAdmin', { username: user.username }) : t('accountIntroMember', { username: user.username })}</p>
 </div>
 
 <!-- Side by side on a wide window, as the app's Account (AdaptivePage). -->
 <div class="cards" use:balanced={{ gap: 20 }}>
-  <section class="card" aria-labelledby="photo">
+  <section class="card panel" aria-labelledby="photo">
     <h2 id="photo">{t('accountPhoto')}</h2>
     <div class="photo">
       <button type="button" class="photo-pick" disabled={photoBusy} aria-label={t('accountChangePhoto')} onclick={() => photoInput.click()}>
@@ -211,16 +209,16 @@
     </div>
   </section>
 
-  <form class="card" onsubmit={saveName}>
-    <h2>Name</h2>
-    <p class="muted">How you show up to others here, and at a computer you connect to.</p>
+  <form class="card panel" onsubmit={saveName}>
+    <h2>{t('accountName')}</h2>
+    <p class="muted">{t('accountNameBody')}</p>
     <div class="field">
-      <label for="my-name">Your Name</label>
+      <label for="my-name">{t('accountNameTitle')}</label>
       <input id="my-name" bind:value={name} autocomplete="name" maxlength="80" required>
     </div>
     {#if nameError}<p class="error" role="alert">{nameError}</p>{/if}
     <div class="end">
-      <button class="button primary" disabled={busy || !name.trim() || name.trim() === user.name}>Save Name</button>
+      <button class="button primary" disabled={busy || !name.trim() || name.trim() === user.name}>{t('manageSave')}</button>
     </div>
   </form>
 
@@ -228,110 +226,102 @@
   <SyncCard />
   <WakeRoutersCard {user} />
 
-  <form class="card" onsubmit={savePassword}>
-    <h2>Password</h2>
-    <p class="muted">Changing it signs you out everywhere else.</p>
+  <form class="card panel" onsubmit={savePassword}>
+    <h2>{t('accountPassword')}</h2>
+    <p class="muted">{t('accountPasswordBody')}</p>
     <div class="field">
-      <label for="current">Current Password</label>
+      <label for="current">{t('accountPasswordCurrent')}</label>
       <PasswordInput id="current" bind:value={current} autocomplete="current-password" required />
     </div>
     <div class="field">
-      <label for="new">New Password</label>
+      <label for="new">{t('accountPasswordNew')}</label>
       <PasswordInput id="new" bind:value={password} autocomplete="new-password" minlength="10" required />
-      <span class="hint">At least 10 characters{server.strongPasswords ? ', and hard to guess' : ''}.</span>
+      <span class="hint">{server.strongPasswords ? t('accountPasswordHintStrong') : t('serverPasswordHint')}</span>
       <StrengthMeter {password} mine={[user.name, user.username]} strong={server.strongPasswords} bind:ok={strongEnough} />
     </div>
     <div class="field">
-      <label for="new-again">New Password Again</label>
+      <label for="new-again">{t('accountPasswordAgain')}</label>
       <PasswordInput id="new-again" bind:value={again} autocomplete="new-password" required />
     </div>
     {#if passwordError}<p class="error" role="alert">{passwordError}</p>{/if}
     <div class="end">
-      <button class="button primary" disabled={busy || !strongEnough}>Change Password</button>
+      <button class="button primary" disabled={busy || !strongEnough}>{t('accountPasswordChange')}</button>
     </div>
   </form>
 
-  <section class="card">
-    <h2>Two-Step Verification</h2>
+  <section class="card panel">
+    <h2>{t('accountTwoStep')}</h2>
     {#if twoStep}
-      <p class="muted">
-        <span class="on">On.</span> Signing in asks for a code from your authenticator app as well as your password.
-        {codesLeft === 1 ? '1 recovery code is' : `${codesLeft} recovery codes are`} left.
-      </p>
+      <p class="muted">{t('accountTwoStepOn', { left: codesLeft })}</p>
     {:else}
-      <p class="muted">Ask for a code from an authenticator app when you sign in, so your password alone isn't enough.</p>
+      <p class="muted">{t('accountTwoStepOff')}</p>
     {/if}
     {#if twoStepError && !setup && !confirming}<p class="error" role="alert">{twoStepError}</p>{/if}
     <div class="end">
       {#if twoStep}
-        <button class="button" type="button" onclick={() => { confirming = 'codes'; twoStepError = ''; }}>New Recovery Codes</button>
-        <button class="button" type="button" onclick={() => { confirming = 'off'; twoStepError = ''; }}>Turn Off</button>
+        <button class="button" type="button" onclick={() => { confirming = 'codes'; twoStepError = ''; }}>{t('accountRecoveryNew')}</button>
+        <button class="button" type="button" onclick={() => { confirming = 'off'; twoStepError = ''; }}>{t('manageTurnOff')}</button>
       {:else}
-        <button class="button primary" type="button" onclick={startSetup}>Set Up</button>
+        <button class="button primary" type="button" onclick={startSetup}>{t('manageTurnOn')}</button>
       {/if}
     </div>
   </section>
 </div>
 
 {#if setup}
-  <Modal title="Set Up Two-Step Verification" onClose={() => { setup = null; twoStepError = ''; }}>
+  <Modal title={t('accountTwoStepSetup')} onClose={() => { setup = null; twoStepError = ''; }}>
     {#snippet children()}
-      <p class="muted">Scan this with your authenticator app, then enter the code it shows.</p>
+      <p class="muted">{t('accountTwoStepScan')}</p>
       <div class="qr">{@html setup.qr}</div>
-      {#if touch}<a class="button" href={setup.uri}>Open in Authenticator App</a>{/if}
-      <Copy label="Or Enter This Key" value={setup.secret} />
+      {#if touch}<a class="button" href={setup.uri}>{t('accountTwoStepOpenApp')}</a>{/if}
+      <Copy label={t('accountTwoStepKey')} value={setup.secret} />
       <form id="turn-on" onsubmit={turnOn} class="field">
-        <label for="setup-code">Code</label>
+        <label for="setup-code">{t('serverTwoStepCode')}</label>
         <input id="setup-code" bind:value={setupCode} autocomplete="one-time-code" inputmode="numeric"
           pattern="[0-9 ]*" maxlength="7" placeholder="123456" required>
       </form>
       {#if twoStepError}<p class="error" role="alert">{twoStepError}</p>{/if}
     {/snippet}
     {#snippet footer(close)}
-      <button class="button text" type="button" onclick={close}>Cancel</button>
-      <button class="button primary" form="turn-on" disabled={busy}>Turn On</button>
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button primary" form="turn-on" disabled={busy}>{t('accountTwoStepConfirm')}</button>
     {/snippet}
   </Modal>
 {/if}
 
 {#if codes}
-  <Modal title="Recovery Codes" onClose={() => (codes = null)}>
+  <Modal title={t('accountRecoveryTitle')} onClose={() => (codes = null)}>
     {#snippet children()}
-      <p class="muted">
-        Keep these somewhere safe, apart from your phone. Each signs you in once if you can't use your authenticator
-        app. They're shown only now.
-      </p>
+      <p class="muted">{t('accountRecoveryBody')}</p>
       <ol class="codes">{#each codes as c (c)}<li>{c}</li>{/each}</ol>
       <div class="end">
-        <button class="button" type="button" onclick={() => navigator.clipboard?.writeText(codes.join('\n')).then(() => toast('Copied.'), () => toast("Couldn't copy them. Download them instead.", { error: true }))}><Icon name="copy" size={18} />Copy All</button>
-        <button class="button" type="button" onclick={downloadCodes}><Icon name="download-simple" size={18} />Download</button>
+        <button class="button" type="button" onclick={() => navigator.clipboard?.writeText(codes.join('\n')).then(() => toast(t('manageCopied')), () => toast(t('accountRecoveryCopyFailed'), { error: true }))}><Icon name="copy" size={18} />{t('manageCopy')}</button>
+        <button class="button" type="button" onclick={downloadCodes}><Icon name="download-simple" size={18} />{t('filesDownload')}</button>
       </div>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button primary" type="button" onclick={close}>Done</button>
+      <button class="button primary" type="button" onclick={close}>{t('manageDone')}</button>
     {/snippet}
   </Modal>
 {/if}
 
 {#if confirming}
-  <Modal title={confirming === 'off' ? 'Turn Off Two-Step Verification?' : 'New Recovery Codes'}
+  <Modal title={confirming === 'off' ? t('accountTwoStep') : t('accountRecoveryNew')}
     onClose={() => { confirming = null; confirmPassword = ''; twoStepError = ''; }}>
     {#snippet children()}
       <p class="muted">
-        {confirming === 'off'
-          ? 'Signing in will take only your password. Your recovery codes stop working.'
-          : 'Your old recovery codes stop working.'}
+        {confirming === 'off' ? t('accountTurnOffAsk') : t('accountRecoveryAsk')}
       </p>
       <form id="with-password" onsubmit={withPassword} class="field">
-        <label for="confirm-password">Your Password</label>
+        <label for="confirm-password">{t('accountPassword')}</label>
         <PasswordInput id="confirm-password" bind:value={confirmPassword} autocomplete="current-password" required />
       </form>
       {#if twoStepError}<p class="error" role="alert">{twoStepError}</p>{/if}
     {/snippet}
     {#snippet footer(close)}
-      <button class="button text" type="button" onclick={close}>Cancel</button>
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
       <button class="button {confirming === 'off' ? 'danger' : 'primary'}" form="with-password" disabled={busy}>
-        {confirming === 'off' ? 'Turn Off' : 'Make New Codes'}
+        {confirming === 'off' ? t('manageTurnOff') : t('accountRecoveryNew')}
       </button>
     {/snippet}
   </Modal>
@@ -340,12 +330,9 @@
 <style>
   .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
   .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
-    background: var(--surface); }
   .card h2 { font-size: 17px; }
   .end { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
   .hint { font-size: 13px; color: var(--text-3); }
-  .on { color: var(--online); font-weight: 600; }
   .qr { align-self: center; width: 200px; height: 200px; padding: 8px; border-radius: var(--r-md); background: #fff; }
   .qr :global(svg) { display: block; width: 100%; height: 100%; }
   .codes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 24px; margin: 0; padding: 16px 16px 16px 40px;

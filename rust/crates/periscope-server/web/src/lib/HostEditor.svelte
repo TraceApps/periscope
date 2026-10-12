@@ -58,11 +58,11 @@
   async function quickConnect(close) {
     const address = (editing.address ?? '').trim();
     if (!address) {
-      error = 'Enter an address to connect to.';
+      error = t('hostEditorAddressNeeded');
       return;
     }
     if (editing.options?.mac && !macOf(editing.options.mac)) {
-      error = 'Needs 12 hex digits.';
+      error = t('editorMacInvalid');
       return;
     }
     busy = true;
@@ -80,7 +80,7 @@
 
   async function save() {
     if (editing.options?.mac && !macOf(editing.options.mac)) {
-      error = 'Needs 12 hex digits.';
+      error = t('editorMacInvalid');
       return;
     }
     busy = true;
@@ -124,7 +124,7 @@
       editing.trusted = false;
       editing.fingerprint = null;
       forgetting = false;
-      toast(`Forgot the key trusted for ${editing.label}. The next connection asks again.`);
+      toast(t('hostEditorKeyForgotten', { name: editing.label }));
     } catch (e) {
       toast(e.message, { error: true });
     }
@@ -150,7 +150,7 @@
   }
 </script>
 
-<Modal title={editing.id ? t('editorEditTitle') : router ? 'Add a Router' : t('editorAddTitle')} onClose={() => onClose(editing.id && !host.id ? editing.id : null)}>
+<Modal title={editing.id ? t('editorEditTitle') : router ? t('wakeRouterAddTitle') : t('editorAddTitle')} onClose={() => onClose(editing.id && !host.id ? editing.id : null)}>
   {#snippet children(close)}
     <form class="form" onsubmit={(e) => { e.preventDefault(); save(); }}>
       <!-- As the app's editor, in its order: Protocol, Connection, Display,
@@ -167,15 +167,15 @@
         {/each}
       </div>
       <h3>{t('editorSectionConnection')}</h3>
-      <div class="field"><label for="h-label">Name</label><input id="h-label" bind:value={editing.label} maxlength="60" required>{#if !editing.id && !router}<span class="field-hint">Quick Connect opens it without saving, so a name is only needed to save it.</span>{/if}</div>
-      <div class="field"><label for="h-address">Address</label><input id="h-address" bind:value={editing.address} placeholder="server.example.com or 192.168.1.20" autocapitalize="off" required>
-        <span class="field-hint">The server connects from where it runs, so use an address it can reach, not only one your browser can.</span></div>
+      <div class="field"><label for="h-label">{t('editorName')}</label><input id="h-label" bind:value={editing.label} maxlength="60" required>{#if !editing.id && !router}<span class="field-hint">{t('hostEditorNameHint')}</span>{/if}</div>
+      <div class="field"><label for="h-address">{t('editorAddress')}</label><input id="h-address" bind:value={editing.address} placeholder={t('hostEditorAddressPlaceholder')} autocapitalize="off" required>
+        <span class="field-hint">{t('hostEditorAddressHint')}</span></div>
       <div class="two">
-        <div class="field"><label for="h-port">Port</label><input id="h-port" type="number" min="1" max="65535" bind:value={editing.port}></div>
-        <div class="field"><label for="h-user">Username (Optional)</label><input id="h-user" bind:value={editing.username} autocapitalize="off" maxlength="64"></div>
+        <div class="field"><label for="h-port">{t('editorPort')}</label><input id="h-port" type="number" min="1" max="65535" bind:value={editing.port}></div>
+        <div class="field"><label for="h-user">{t('editorVncUsername')}</label><input id="h-user" bind:value={editing.username} autocapitalize="off" maxlength="64"></div>
       </div>
       {#if editing.protocol === 'rdp'}
-        <div class="field"><label for="h-auth">Authentication</label>
+        <div class="field"><label for="h-auth">{t('editorAuth')}</label>
           <Select id="h-auth" value={editing.auth} onchange={(v) => (editing.auth = v)}
             options={[{ value: 'auto', label: t('commonAutomatic') }, { value: 'tls', label: t('editorAuthTls') }, { value: 'nla', label: t('editorAuthNla') }]} />
           <span class="field-hint">{t('editorAuthHelp')}</span></div>
@@ -184,17 +184,17 @@
         <!-- The key this host showed and was trusted with, as the app's
              Trusted Servers: forgotten, the next connection asks again. -->
         <div class="trusted">
-          <span class="label">{editing.protocol === 'ssh' ? 'Trusted Key' : 'Trusted Certificate'}</span>
+          <span class="label">{editing.protocol === 'ssh' ? t('hostEditorTrustedKey') : t('hostEditorTrustedCertificate')}</span>
           {#if editing.fingerprint}<code>{fingerprintText(editing.fingerprint)}</code>{/if}
           {#if forgetting}
-            <span class="field-hint">Forget it? The next connection will ask you to check and trust it again. If the app trusts it too, forget it there as well (Settings > Security > Trusted Servers), or the app's next sync brings it back.</span>
+            <span class="field-hint">{t('hostEditorForgetAsk')}</span>
             <span class="row-end">
-              <button class="button text small" type="button" onclick={() => (forgetting = false)}>Cancel</button>
-              <button class="button danger small" type="button" disabled={busy} onclick={forgetKey}>Forget</button>
+              <button class="button text small" type="button" onclick={() => (forgetting = false)}>{t('commonCancel')}</button>
+              <button class="button danger small" type="button" disabled={busy} onclick={forgetKey}>{t('trustedForget')}</button>
             </span>
           {:else}
-            <span class="field-hint">Changed on purpose (a reinstall, say)? Forget it and the next connection asks again.</span>
-            <span class="row-end"><button class="button small" type="button" onclick={() => (forgetting = true)}><Icon name="eraser" size={16} />Forget</button></span>
+            <span class="field-hint">{t('hostEditorForgetHint')}</span>
+            <span class="row-end"><button class="button small" type="button" onclick={() => (forgetting = true)}><Icon name="eraser" size={16} />{t('trustedForget')}</button></span>
           {/if}
         </div>
       {/if}
@@ -206,38 +206,38 @@
       {/if}
       {#if editing.mine}
         <h3>{t('editorSectionNetwork')}</h3>
-        <div class="field"><label for="h-mac">MAC Address</label>
+        <div class="field"><label for="h-mac">{t('editorMac')}</label>
           <input id="h-mac" value={editing.options.mac ?? ''} oninput={(e) => (editing.options = { ...editing.options, mac: e.currentTarget.value })} placeholder="aa:bb:cc:dd:ee:ff" autocapitalize="off" spellcheck="false" maxlength="17">
-          <span class="field-hint">Enables Wake-on-LAN. Any separator works.</span></div>
+          <span class="field-hint">{t('editorMacHelp')}</span></div>
         {#if editing.options.mac || editing.options.wake_via}
-          <div class="field"><label for="h-wake-via">Wake Through</label>
+          <div class="field"><label for="h-wake-via">{t('editorWakeThrough')}</label>
             <Select id="h-wake-via" value={editing.options.wake_via ?? ''}
               onchange={(v) => { const o = { ...editing.options }; if (v) o.wake_via = v; else delete o.wake_via; editing.options = o; }}
-              options={[{ value: '', label: 'Automatic (a Periscope agent computer on its network, or this server)' },
+              options={[{ value: '', label: t('deviceWakeThroughAutomatic') },
                 ...(hosts ?? []).filter((x) => x.mine && x.protocol === 'ssh' && x.client && x.id !== editing.id).map((x) => ({ value: x.client, label: x.label })),
-                ...(editing.options.wake_via && !(hosts ?? []).some((x) => x.client === editing.options.wake_via) ? [{ value: editing.options.wake_via, label: 'A host that is no longer here' }] : [])]} />
-            <span class="field-hint">A router or another SSH host on its network wakes it (the same setting as in the app). You type that host's sign-in when you press Wake; it isn't saved.</span></div>
+                ...(editing.options.wake_via && !(hosts ?? []).some((x) => x.client === editing.options.wake_via) ? [{ value: editing.options.wake_via, label: t('deviceWakeThroughGone') }] : [])]} />
+            <span class="field-hint">{t('hostEditorWakeThroughHelp')}</span></div>
         {/if}
       {/if}
       <h3>{t('editorSectionTags')}</h3>
-      <div class="field"><label for="h-group">Group (Optional)</label>
-        <input id="h-group" list="h-groups" bind:value={editing.group} maxlength="60" placeholder="Lab, Home, Clients…">
+      <div class="field"><label for="h-group">{t('editorGroup')}</label>
+        <input id="h-group" list="h-groups" bind:value={editing.group} maxlength="60" placeholder={t('editorGroupHint')}>
         <datalist id="h-groups">{#each [...new Set((hosts ?? []).filter((x) => x.mine && x.group).map((x) => x.group))] as g (g)}<option value={g}></option>{/each}</datalist></div>
       {#if editing.mine}
-        <div class="field"><label for="h-tags">Tags (Optional)</label>
-          <input id="h-tags" bind:value={editing.tagText} placeholder="lab, windows, nas" autocapitalize="off"></div>
-        <label class="check"><input type="checkbox" checked={editing.options.favorite === true} onchange={(e) => (editing.options = { ...editing.options, favorite: e.currentTarget.checked })}> Add to Favorites (kept at the top of its group)</label>
+        <div class="field"><label for="h-tags">{t('hostsTags')}</label>
+          <input id="h-tags" bind:value={editing.tagText} placeholder={t('hostEditorTagsHint')} autocapitalize="off"></div>
+        <label class="check"><input type="checkbox" checked={editing.options.favorite === true} onchange={(e) => (editing.options = { ...editing.options, favorite: e.currentTarget.checked })}> {t('hostEditorFavorite')}</label>
         <h3>{t('editorSectionNotes')}</h3>
-        <div class="field"><label for="h-notes">Notes (Optional)</label>
-          <textarea id="h-notes" rows="3" maxlength="1000" value={editing.options.notes ?? ''} oninput={(e) => (editing.options = { ...editing.options, notes: e.currentTarget.value })} placeholder="Living room PC, BIOS is F2"></textarea>
-          <span class="field-hint">Never a place for passwords.</span></div>
+        <div class="field"><label for="h-notes">{t('editorSectionNotes')}</label>
+          <textarea id="h-notes" rows="3" maxlength="1000" value={editing.options.notes ?? ''} oninput={(e) => (editing.options = { ...editing.options, notes: e.currentTarget.value })} placeholder={t('editorNotesHint')}></textarea>
+          <span class="field-hint">{t('hostEditorNotesHelp')}</span></div>
       {/if}
-      {#if editing.id && editing.modified}<span class="field-hint">Last edited {edited(editing.modified)}, here or in the app. If it changes elsewhere while this is open, saving is refused so nothing is overwritten.</span>{/if}
+      {#if editing.id && editing.modified}<span class="field-hint">{t('hostEditorLastEdited', { when: edited(editing.modified) })}</span>{/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <div class="end">
-        <button class="button text" type="button" onclick={close}>Cancel</button>
-        {#if !editing.id && !router}<button class="button" type="button" disabled={busy} onclick={() => quickConnect(close)}>Quick Connect</button>{/if}
-        <button class="button primary" disabled={busy}>Save</button>
+        <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+        {#if !editing.id && !router}<button class="button" type="button" disabled={busy} onclick={() => quickConnect(close)}>{t('quickTitle')}</button>{/if}
+        <button class="button primary" disabled={busy}>{editing.id ? t('editorSave') : t('editorAdd')}</button>
       </div>
     </form>
   {/snippet}
@@ -256,7 +256,6 @@
   .end { display: flex; justify-content: flex-end; gap: 8px; }
   .field-hint { font-size: 12.5px; font-weight: 400; color: var(--text-3); }
   .small { font-size: 13px; }
-  .button.small { height: 34px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
   h3 { margin: 10px 0 0; font-size: 13px; font-weight: 700; color: var(--text-2); }
   h3:first-child { margin-top: 0; }
   /* The protocols as the app's tiles: a choice you see whole. */

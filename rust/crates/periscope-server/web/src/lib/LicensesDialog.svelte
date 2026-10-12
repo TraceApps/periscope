@@ -46,13 +46,13 @@
     {:else if !entries}
       <Spinner />
     {:else}
-      <p class="muted">Periscope is built on {count} open source packages. Each is listed with the license it comes under.</p>
+      <p class="muted">{t('settingsLicensesIntro', { count })}</p>
       <label class="search">
         <Icon name="magnifying-glass" size={18} />
-        <input type="search" bind:value={query} placeholder="Search packages" aria-label="Search packages" autocomplete="off">
+        <input type="search" bind:value={query} placeholder={t('settingsLicensesSearch')} aria-label={t('settingsLicensesSearch')} autocomplete="off">
       </label>
       {#if shown.length === 0}
-        <p class="muted">No package called “{query.trim()}”.</p>
+        <p class="muted">{t('settingsLicensesNone', { query: query.trim() })}</p>
       {:else}
         <ul>
           {#each shown as e (e.text)}

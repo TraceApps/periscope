@@ -6,6 +6,7 @@
      an hour with nothing asked of it). -->
 <script>
   import { api } from '../lib/api.js';
+  import { t } from '../lib/i18n.js';
   import Icon from '../lib/Icon.svelte';
   import Spinner from '../lib/Spinner.svelte';
   import FileBrowser from '../lib/FileBrowser.svelte';
@@ -13,7 +14,7 @@
   import SshPrompts from '../lib/SshPrompts.svelte';
   import WakeFlow from '../lib/WakeFlow.svelte';
 
-  let { id, onBack, onTerminal, backLabel = 'Computers' } = $props();
+  let { id, onBack, onTerminal, backLabel = t('navHosts') } = $props();
   let host = $state(null);
   // form, connecting, prompts, files or ended.
   let stage = $state('form');
@@ -39,7 +40,7 @@
         if (gone) return;
         host = r;
         username = r.username;
-        document.title = `${r.label} · Files`;
+        document.title = `${r.label} · ${t('navFiles')}`;
       })
       .catch((e) => { if (!gone) error = e.message; });
     return () => { gone = true; close(); };
@@ -98,8 +99,8 @@
       if (mine !== socket) return;
       socket = null;
       session = '';
-      if (stage === 'files') { stage = 'ended'; error ||= 'The connection was lost.'; }
-      else if (stage === 'connecting' || stage === 'prompts') { prompts = null; stage = 'form'; error ||= 'The connection closed.'; }
+      if (stage === 'files') { stage = 'ended'; error ||= t('sessionConnectionLost'); }
+      else if (stage === 'connecting' || stage === 'prompts') { prompts = null; stage = 'form'; error ||= t('sessionClosedByServer'); }
     };
   }
 
@@ -128,11 +129,11 @@
 
 <header class="head">
   <button class="link" type="button" onclick={onBack}>&larr; {backLabel}</button>
-  <h1>{host?.label ?? 'Files'}</h1>
+  <h1>{host?.label ?? t('navFiles')}</h1>
   {#if host && stage === 'files'}
     <span class="end">
-      {#if host.protocol === 'ssh'}<button class="button small" type="button" onclick={() => onTerminal(host)}><Icon name="terminal" size={16} />Open Terminal</button>{/if}
-      <button class="button small" type="button" onclick={() => { close(); stage = 'ended'; error = ''; }}>Disconnect</button>
+      {#if host.protocol === 'ssh'}<button class="button small" type="button" onclick={() => onTerminal(host)}><Icon name="terminal" size={16} />{t('hostCardOpenTerminal')}</button>{/if}
+      <button class="button small" type="button" onclick={() => { close(); stage = 'ended'; error = ''; }}>{t('commonDisconnect')}</button>
     </span>
   {/if}
 </header>
@@ -145,23 +146,23 @@
   {#if error}<p class="error" role="alert">{error}</p>{:else}<Spinner />{/if}
 {:else if stage === 'form'}
   <SshSignIn bind:username bind:method bind:password bind:key bind:passphrase {ask} {error} idPrefix="f-{id}"
-    note="Nothing you type here is saved. It goes to the server only to sign in, and the server keeps the connection only while this page is open."
+    note={t('filesSignInNote')}
     onSubmit={() => connect(null)} onTrust={(fp) => connect(fp)} onDistrust={() => (ask = null)}>
     {#snippet extra()}
-      {#if error && host.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="lightning" size={16} />Wake and Connect</button>{/if}
+      {#if error && host.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="lightning" size={16} />{t('hostsWakeAndConnect')}</button>{/if}
     {/snippet}
   </SshSignIn>
 {:else if stage === 'prompts' && prompts}
-  <SshPrompts {prompts} bind:answers title={`Sign In to ${host.label}`} idPrefix="f-q-{id}" onAnswer={answer} onCancel={cancelPrompts} />
+  <SshPrompts {prompts} bind:answers title={t('sshSignInTo', { host: host.label })} idPrefix="f-q-{id}" onAnswer={answer} onCancel={cancelPrompts} />
 {:else if stage === 'connecting'}
-  <Spinner label="Connecting…" />
+  <Spinner label={t('filesConnecting')} />
 {:else if stage === 'files' && session}
   {#key session}
     <FileBrowser id={0} name={host.label} base={`/terminal/${session}/files`} openNow />
   {/key}
 {:else if stage === 'ended'}
-  <p class:error={!!error} role={error ? 'alert' : undefined}>{error || 'Disconnected.'}</p>
-  <div class="row"><button class="button primary" type="button" onclick={again}>Reconnect</button></div>
+  <p class:error={!!error} role={error ? 'alert' : undefined}>{error || t('filesDisconnected')}</p>
+  <div class="row"><button class="button primary" type="button" onclick={again}>{t('sessionReconnect')}</button></div>
 {/if}
 
 {#if waking}
@@ -175,5 +176,4 @@
   .end { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
   .where { margin: 0 0 12px; font-size: 14px; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
-  .button.small { height: 34px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
 </style>

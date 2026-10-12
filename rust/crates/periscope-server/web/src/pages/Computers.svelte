@@ -120,7 +120,7 @@
   const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
   const SORTS = [['recent', t('hostsSortRecent')], ['name', t('hostsSortName')], ['status', t('hostsSortStatus')], ['added', t('hostsSortAdded')]];
   const VIEWS = [['auto', t('commonAutomatic'), 'arrows-out-simple'], ['grid', t('settingsGrid'), 'grid-four'], ['list', t('settingsList'), 'rows'], ['compact', t('settingsListDense'), 'list-dashes']];
-  const KINDS = [['all', 'All Kinds'], ['agent', 'Agent'], ['rdp', 'RDP'], ['vnc', 'VNC'], ['ssh', 'SSH']];
+  const KINDS = [['all', t('computersKindAll')], ['agent', 'Agent'], ['rdp', 'RDP'], ['vnc', 'VNC'], ['ssh', 'SSH']];
   let sort = $state(SORTS.some(([k]) => k === remembered('periscope-host-sort', '')) ? remembered('periscope-host-sort', '') : 'recent');
   let viewChoice = $state(VIEWS.some(([k]) => k === remembered('periscope-view', '')) ? remembered('periscope-view', '') : 'auto');
   let kind = $state('all');
@@ -145,8 +145,7 @@
   const waking = (d) => !d.online && woke[d.id] && Date.now() - woke[d.id] < 90_000;
   const deviceStatus = (d) => (d.online ? (d.viewer ? 'in-use' : 'online') : d.can_wake ? 'asleep' : 'offline');
   const hostStatus = (h) => (reach[h.id] === undefined ? 'unknown' : reach[h.id] ? 'online' : h.options?.mac ? 'asleep' : 'offline');
-  const system = (d) => systemName(d.about) || 'Unknown system';
-  const people = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
+  const system = (d) => systemName(d.about) || t('computersUnknownSystem');
 
   // Computers that join while the list is open light up once.
   let knownDevices = null;
@@ -165,10 +164,10 @@
 
   // ---- One shape for every card ----
   function deviceItem(d) {
-    const owner = d.temporary ? `Help session for ${d.owner}`
+    const owner = d.temporary ? t('computersHelpSessionFor', { owner: d.owner })
       : !d.mine && !d.manage ? t('hostSharedBy', { owner: d.owner })
       : !d.mine ? t('hostBelongsTo', { owner: d.owner })
-      : d.shared_with ? `Shared with ${people(d.shared_with)}` : null;
+      : d.shared_with ? t('computersSharedWithPeople', { count: d.shared_with }) : null;
     return {
       key: `d:${d.id}`, kind: 'agent', name: d.name, favorite: false, status: deviceStatus(d) === 'in-use' ? 'online' : deviceStatus(d),
       waking: waking(d), viewer: d.online ? d.viewer : null, address: '', system: system(d), os: { id: d.about?.id, kernel: d.about?.kernel },
@@ -178,7 +177,7 @@
   }
   function hostItem(h) {
     const owner = !h.mine ? t('hostSharedBy', { owner: h.owner })
-      : h.shared ? 'Shared with everyone' : h.shared_with?.length ? `Shared with ${people(h.shared_with.length)}` : null;
+      : h.shared ? t('computersSharedWithEveryone') : h.shared_with?.length ? t('computersSharedWithPeople', { count: h.shared_with.length }) : null;
     const port = h.port !== defaults[h.protocol] ? `:${h.port}` : '';
     return {
       key: `h:${h.id}`, kind: h.protocol, name: h.label, favorite: h.options?.favorite === true, status: hostStatus(h),
@@ -331,8 +330,8 @@
     if (woke[d.id] !== since) return;
     woke = { ...woke, [d.id]: 0 };
     loadDevices();
-    if (up) toast(`${d.name} is awake`, { action: { label: 'Connect', run: () => openSession(`/connect/${d.id}`) } });
-    else toast(`${d.name} hasn't answered yet. It may still be starting, or the wake didn't reach it.`, { ms: 10000, action: { label: 'Wake Again', run: () => wakeDevice(d) } });
+    if (up) toast(t('hostsAwake', { host: d.name }), { action: { label: t('commonConnect'), run: () => openSession(`/connect/${d.id}`) } });
+    else toast(t('hostsNotAwake', { host: d.name }), { ms: 10000, action: { label: t('hostsWakeAgain'), run: () => wakeDevice(d) } });
   }
   async function watchHost(h) {
     if (watching[h.id]) return;
@@ -347,8 +346,8 @@
     }
     const { [h.id]: _, ...rest } = watching;
     watching = rest;
-    if (up) toast(`${h.label} is awake`, { action: { label: 'Connect', run: () => onOpenHost(h) } });
-    else toast(`${h.label} hasn't answered yet. It may still be starting, or the wake didn't reach it.`, { ms: 10000, action: { label: 'Wake Again', run: () => wakeHost(h) } });
+    if (up) toast(t('hostsAwake', { host: h.label }), { action: { label: t('commonConnect'), run: () => onOpenHost(h) } });
+    else toast(t('hostsNotAwake', { host: h.label }), { ms: 10000, action: { label: t('hostsWakeAgain'), run: () => wakeHost(h) } });
   }
 
   // The card's own action: Connect, waking it first when it's asleep; a
@@ -416,7 +415,7 @@
     if (add) {
       backTo = '/account';
       routerForm = true;
-      editing = { ...blank(), label: 'Router', address: routerAddressNear(add.near), port: 22, username: 'admin', options: { notes: ROUTER_NOTE } };
+      editing = { ...blank(), label: t('wakeRouterLabel'), address: routerAddressNear(add.near), port: 22, username: 'admin', options: { notes: ROUTER_NOTE } };
     } else if (editId) {
       const h = hosts?.find((x) => x.id === editId && x.mine);
       if (h) {
@@ -456,7 +455,7 @@
       const { id } = await api('POST', '/hosts', { label, protocol: h.protocol, address: h.address, port: h.port, username: h.username ?? '', group: h.group ?? '', auth: h.auth || 'auto', options });
       await loadHosts();
       const copy = hosts?.find((x) => x.id === id);
-      toast(`Duplicated as ${label}.`, copy ? { action: { label: 'Edit', run: () => (editing = copy) } } : {});
+      toast(t('computersDuplicated', { name: label }), copy ? { action: { label: t('commonEdit'), run: () => (editing = copy) } } : {});
     } catch (e) {
       toast(e.message, { error: true });
     }
@@ -465,7 +464,7 @@
     busy = true;
     try {
       await api('DELETE', `/hosts/${h.id}`);
-      toast(`${h.label} deleted.`);
+      toast(t('computersHostDeleted', { name: h.label }));
       await loadHosts();
     } catch (e) {
       toast(e.message, { error: true });
@@ -476,14 +475,14 @@
   // Your hosts as a file (no passwords or keys: the server has none).
   function exportAll() {
     const mine = (hosts ?? []).filter((h) => h.mine);
-    if (!mine.length) return toast('No hosts of yours to export yet.');
+    if (!mine.length) return toast(t('exportHostsNone'));
     const url = URL.createObjectURL(new Blob([exportHosts(mine)], { type: 'application/json' }));
     const a = Object.assign(document.createElement('a'), { href: url, download: `periscope-hosts-${new Date().toISOString().slice(0, 10)}.json` });
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast(`Exported ${mine.length} host${mine.length === 1 ? '' : 's'}.`);
+    toast(t('exportHostsSaved', { count: mine.length }));
   }
 
   // ---- Computers: share, remove, many at once ----
@@ -540,7 +539,7 @@
     const group = sec.group ?? '';
     try {
       const r = await api('POST', '/hosts/bulk', { ids: [h.id], action: 'move', group });
-      if (!r.results[0]?.ok) throw new Error(r.results[0]?.message ?? 'Not moved.');
+      if (!r.results[0]?.ok) throw new Error(r.results[0]?.message ?? t('computersNotMoved'));
       toast(group ? t('bulkMovedTo', { group }) : t('bulkMovedOut'));
       loadHosts();
     } catch (e) {
@@ -572,7 +571,7 @@
         if (close) groupError = why; else toast(why, { error: true });
       } else {
         close?.();
-        toast(to ? `Renamed ${from} to ${to}.` : `The hosts in ${from} are ungrouped.`);
+        toast(to ? t('computersGroupRenamed', { from, to }) : t('computersGroupUngrouped', { group: from }));
       }
     } catch (e) {
       if (close) groupError = e.message;
@@ -593,9 +592,9 @@
     return mine.length ? [{ label: t('hostsMoveAll'), icon: 'squares-four', run: () => moveOne({ hosts: mine }) }] : [];
   }
   function groupMenu(sec) {
-    const items = [{ label: 'Rename Group', icon: 'pencil-simple', run: () => { groupError = ''; renamingGroup = { from: sec.group, to: sec.group }; } }];
+    const items = [{ label: t('hostsGroupRename'), icon: 'pencil-simple', run: () => { groupError = ''; renamingGroup = { from: sec.group, to: sec.group }; } }];
     if (hostsIn(sec.group).length) {
-      items.push({ label: 'Ungroup Hosts', icon: 'selection-slash', run: () => renameGroup(sec.group, '') });
+      items.push({ label: t('hostsGroupUngroup'), icon: 'selection-slash', run: () => renameGroup(sec.group, '') });
       items.push({ label: t('hostsGroupShare'), icon: 'share-network', run: () => shareFolder(sec.group) });
     }
     return items;
@@ -617,7 +616,7 @@
         items.push({ label: t('commonShare'), icon: 'share-network', run: () => (sharing = d) });
       }
       if (admin && d.agent === 'behind' && d.online && !updating[d.id]) items.push({ label: t('bulkUpdate'), icon: 'arrow-circle-up', run: () => update(d) });
-      if (d.manage) items.push('-', { label: d.temporary ? 'End Help Session' : t('bulkRemove'), icon: d.temporary ? 'phone-disconnect' : 'minus-circle', danger: true, run: () => (removing = d) });
+      if (d.manage) items.push('-', { label: d.temporary ? t('hostEndHelpSession') : t('bulkRemove'), icon: d.temporary ? 'phone-disconnect' : 'minus-circle', danger: true, run: () => (removing = d) });
       return items;
     }
     const h = it.host;
@@ -723,22 +722,22 @@
     <!-- Its agent is older than the server's: an admin updates it here (it
          restarts once nobody's using it); anyone sees it. -->
     {#if updateStatus(d.update)?.failed}
-      <button class="badge" type="button" title="{updateStatus(d.update).detail} Click to try again." onclick={() => update(d)}><Icon name="arrow-circle-up" size={14} />Update failed: try again</button>
+      <button class="badge" type="button" title={t('computersUpdateRetryTip', { detail: updateStatus(d.update).detail })} onclick={() => update(d)}><Icon name="arrow-circle-up" size={14} />{t('computersUpdateFailedRetry')}</button>
     {:else if updateStatus(d.update)}
       <span class="badge">{updateStatus(d.update).text}</span>
     {:else if updating[d.id]}
-      <span class="badge">Updating{d.viewer ? ' after the session' : ''}…</span>
+      <span class="badge">{d.viewer ? t('computersUpdatingAfterSession') : t('computersUpdating')}</span>
     {:else if admin && d.online}
-      <button class="badge" type="button" title="Update Periscope Agent{d.agent_version ? ` (now ${d.agent_version})` : ''}" onclick={() => update(d)}><Icon name="arrow-circle-up" size={14} />Update Agent</button>
+      <button class="badge" type="button" title={d.agent_version ? t('computersUpdateAgentFrom', { version: d.agent_version }) : t('computersUpdateAgentTip')} onclick={() => update(d)}><Icon name="arrow-circle-up" size={14} />{t('bulkUpdate')}</button>
     {:else}
-      <span class="badge" title={d.online ? 'An admin can update it' : "It can be updated when it's online"}>{t('agentBehind')}</span>
+      <span class="badge" title={d.online ? t('computersAdminCanUpdate') : t('computersUpdateWhenOnline')}>{t('agentBehind')}</span>
     {/if}
   {/if}
 {/snippet}
 
 <div class="head">
   <div class="title">
-    <h1>Computers</h1>
+    <h1>{t('navHosts')}</h1>
     <p class="muted">{summary}</p>
   </div>
   <div class="head-actions">
@@ -772,10 +771,10 @@
 {:else}
   <div class="tools">
     <label class="search">
-      <span class="visually-hidden">Search</span>
+      <span class="visually-hidden">{t('computersSearch')}</span>
       <Icon name="magnifying-glass" size={18} />
-      <input type="search" placeholder="Search" bind:value={query}
-        title="Words match name, address, system, person, group and tags. Narrow with tag:, group:, os:, owner:, status: (online, asleep, offline, in-use, shared, mine) or agent: (old, current). Put - before one to turn it around. Ctrl+K or / finds anything, anywhere.">
+      <input type="search" placeholder={t('computersSearch')} bind:value={query}
+        title={t('computersSearchTip')}>
     </label>
     <Segmented label={t('hostsStatus')} value={show} onchange={(v) => (show = v)} small
       options={[{ value: 'all', label: t('statusAll') }, { value: 'online', label: t('statusOnline') }, { value: 'in-use', label: t('statusInUse') }, { value: 'asleep', label: t('statusAsleep') }, { value: 'offline', label: t('statusOffline') }]} />
@@ -783,7 +782,7 @@
       <MenuButton label={t('hostsType')} icon="shapes" text={narrow ? '' : kind === 'all' ? t('hostsType') : KINDS.find(([k]) => k === kind)[1]} on={kind !== 'all'} align="start"
         items={KINDS.map(([k, label]) => ({ label, checked: kind === k, run: () => (kind = k) }))} />
       {#if allTags.length > 8}
-        <MenuButton label={t('hostsTags')} icon="tag" text={narrow ? '' : tagsOn ? `${t('hostsTags')} (${tagsOn})` : t('hostsTags')} on={tagsOn > 0} align="start"
+        <MenuButton label={t('hostsTags')} icon="tag" text={narrow ? '' : tagsOn === 1 ? t('hostsTagFilter', { tag: allTags.find(tagOn) }) : tagsOn ? t('hostsTagsCount', { count: tagsOn }) : t('hostsTags')} on={tagsOn > 0} align="start"
           items={allTags.map((tag) => ({ label: tag, checked: tagOn(tag), multi: true, run: () => flipTag(tag) }))} />
       {/if}
       <MenuButton label={t('hostsSort')} icon="sort-ascending" text={narrow ? '' : SORTS.find(([k]) => k === sort)[1]} align="start"
@@ -791,26 +790,26 @@
       <MenuButton label={t('hostsView')} icon={VIEWS.find(([k]) => k === viewChoice)[2]} text={narrow ? '' : VIEWS.find(([k]) => k === viewChoice)[1]} align="start"
         items={VIEWS.map(([k, label, icon]) => ({ label, icon, checked: viewChoice === k, run: () => { viewChoice = k; remember('periscope-view', k); } }))} />
       {#if gateway}
-        <MenuButton label="More" icon="dots-three-vertical" align="start" items={[
+        <MenuButton label={t('commonMore')} icon="dots-three-vertical" align="start" items={[
           { label: t('hostsEmptyImport'), icon: 'tray-arrow-down', run: () => (importing = true) },
-          { label: 'Export Hosts', icon: 'tray-arrow-up', run: exportAll },
+          { label: t('exportHosts'), icon: 'tray-arrow-up', run: exportAll },
         ]} />
       {/if}
     </div>
   </div>
 
   {#if allTags.length && allTags.length <= 8}
-    <div class="chips" role="group" aria-label="Tags">
-      {#each allTags as t (t)}
-        <button type="button" class="chip" class:on={tagOn(t)} aria-pressed={tagOn(t)} onclick={() => flipTag(t)}>{t}</button>
+    <div class="chips" role="group" aria-label={t('hostsTags')}>
+      {#each allTags as tag (tag)}
+        <button type="button" class="chip" class:on={tagOn(tag)} aria-pressed={tagOn(tag)} onclick={() => flipTag(tag)}>{tag}</button>
       {/each}
     </div>
   {/if}
 
   {#if !count}
-    <Empty compact icon="magnifying-glass" title="Nothing Matches">
-      Try other words, or show everything.
-      {#snippet action()}<button class="button" type="button" onclick={clearFilters}>Show All</button>{/snippet}
+    <Empty compact icon="magnifying-glass" title={t('computersNoMatch')}>
+      {t('activityNoMatchBody')}
+      {#snippet action()}<button class="button" type="button" onclick={clearFilters}>{t('hostsClearFilters')}</button>{/snippet}
     </Empty>
   {:else}
     {#each sections as sec (sec.key)}
@@ -824,23 +823,23 @@
           ondrop={(e) => { if (takes(sec)) { e.preventDefault(); dropIn(sec); } }}>
           <h2>
             <button class="fold" type="button" aria-expanded={!shut(sec)} disabled={searching}
-              title={searching ? undefined : shut(sec) ? `Show ${sec.title}` : `Hide ${sec.title}`} onclick={() => fold(sec.key, !shut(sec))}>
+              title={searching ? undefined : shut(sec) ? t('hostsGroupExpand', { group: sec.title }) : t('hostsGroupCollapse', { group: sec.title })} onclick={() => fold(sec.key, !shut(sec))}>
               <span class="chev" class:shut={shut(sec)}><Icon name="caret-down" size={20} /></span>
               <span class="name">{sec.title}</span>
-              <span class="count" aria-label="{sec.items.length} {sec.items.length === 1 ? 'computer' : 'computers'}">{sec.items.length}</span>
+              <span class="count" aria-label={t('hostsCount', { count: sec.items.length })}>{sec.items.length}</span>
             </button>
           </h2>
           {#if sec.group && hostsIn(sec.group).length && (folderOf(sec.group).shared || folderOf(sec.group).shared_with.length)}
-            <span class="pill">{folderOf(sec.group).shared ? 'Hosts Shared With Everyone' : `Hosts Shared With ${folderOf(sec.group).shared_with.length}`}</span>
+            <span class="pill">{folderOf(sec.group).shared ? t('computersGroupSharedEveryone') : t('computersGroupSharedWith', { count: folderOf(sec.group).shared_with.length })}</span>
           {/if}
           <span class="rule" aria-hidden="true"></span>
-          {#if sec.group}<MenuButton label="{sec.group} Group Actions" icon="dots-three-vertical" items={groupMenu(sec)} />
-          {:else if sec.loose && looseMenu(sec).length}<MenuButton label="{sec.title} Actions" icon="dots-three-vertical" items={looseMenu(sec)} />{/if}
+          {#if sec.group}<MenuButton label={t('computersGroupActions', { group: sec.group })} icon="dots-three-vertical" items={groupMenu(sec)} />
+          {:else if sec.loose && looseMenu(sec).length}<MenuButton label={t('computersSectionActions', { name: sec.title })} icon="dots-three-vertical" items={looseMenu(sec)} />{/if}
         </div>
         {#if sec.sub && !shut(sec)}<p class="folder-sub"><Icon name="arrows-clockwise" size={14} /><span>{sec.sub}</span></p>{/if}
       {/if}
       {#if !shut(sec)}
-        <div class={view} role={view === 'compact' ? 'table' : view === 'list' ? 'list' : undefined} aria-label={sec.title || 'Computers'}>
+        <div class={view} role={view === 'compact' ? 'table' : view === 'list' ? 'list' : undefined} aria-label={sec.title || t('navHosts')}>
           {#each sec.items as it (it.key)}
             {@const d = it.device}
             <ComputerCard item={it} {view} menu={menuFor(it)} {selecting} slot={tickable.length + tickableHosts.length > 0}
@@ -860,7 +859,7 @@
 {/if}
 
 {#if selecting}
-  <div class="bar" role="toolbar" aria-label="Actions for the {pickedCount} selected">
+  <div class="bar" role="toolbar" aria-label={t('computersSelectedActions', { count: pickedCount })}>
     <span class="sel">{t('computersSelected', { count: pickedCount })}</span>
     {#if pickedCount < tickable.length + tickableHosts.length}<button class="button small" type="button" onclick={pickAll}>{t('hostsSelectAll')}</button>{/if}
     <!-- What only computers do shows when computers are picked. -->
@@ -892,12 +891,12 @@
     </button>
     <button type="button" class="choice" disabled={!gateway} onclick={() => choose('host')}>
       <span class="ic"><Icon name="plus" size={22} /></span>
-      <span class="ct"><b>{t('hostsAdd')}</b><span>{gateway ? t('hostsAddHostBody') : admin ? 'Turn on the web terminal in Server > Features to add RDP, VNC and SSH machines.' : 'An admin can turn on RDP, VNC and SSH machines here.'}</span></span>
+      <span class="ct"><b>{t('hostsAdd')}</b><span>{gateway ? t('hostsAddHostBody') : admin ? t('computersHostsOffAdmin') : t('computersHostsOff')}</span></span>
     </button>
     {#if gateway}
       <button type="button" class="choice" onclick={() => choose('import')}>
         <span class="ic"><Icon name="tray-arrow-down" size={22} /></span>
-        <span class="ct"><b>{t('hostsEmptyImport')}</b><span>From a file the app, or another app, exported.</span></span>
+        <span class="ct"><b>{t('hostsEmptyImport')}</b><span>{t('hostsImportBody')}</span></span>
       </button>
     {/if}
   </div>
@@ -951,29 +950,29 @@
 {/if}
 
 {#if deleting}
-  <Modal title="Delete Host?" onClose={() => (deleting = null)}>
+  <Modal title={t('hostsDeleteTitle', { host: deleting.label })} onClose={() => (deleting = null)}>
     {#snippet children()}
-      <p class="muted">Delete {deleting.label}? It is removed from the app too.</p>
+      <p class="muted">{t('computersDeleteHostBody')}</p>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button text" type="button" onclick={close}>Cancel</button>
-      <button class="button danger" type="button" disabled={busy} onclick={() => deleteHost(deleting, close)}>Delete</button>
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button danger" type="button" disabled={busy} onclick={() => deleteHost(deleting, close)}>{t('commonDelete')}</button>
     {/snippet}
   </Modal>
 {/if}
 
 {#if renamingGroup}
-  <Modal title={`Rename ${renamingGroup.from}`} onClose={() => (renamingGroup = null)}>
+  <Modal title={t('hostsGroupRenameTitle', { group: renamingGroup.from })} onClose={() => (renamingGroup = null)}>
     {#snippet children(close)}
       <form class="form" onsubmit={(e) => { e.preventDefault(); renameGroup(renamingGroup.from, renamingGroup.to.trim(), close); }}>
-        <div class="field"><label for="g-name">Group Name</label>
+        <div class="field"><label for="g-name">{t('hostsGroupName')}</label>
           <input id="g-name" bind:value={renamingGroup.to} maxlength="40" required autocomplete="off">
-          <span class="field-hint">Renamed here and in the app, for its computers and saved hosts alike. Who it's shared with stays the same.</span>
+          <span class="field-hint">{t('computersGroupRenameHint')}</span>
         </div>
         {#if groupError}<p class="error" role="alert">{groupError}</p>{/if}
         <div class="end">
-          <button class="button text" type="button" onclick={close}>Cancel</button>
-          <button class="button primary" disabled={busy || !renamingGroup.to.trim()}>Rename</button>
+          <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+          <button class="button primary" disabled={busy || !renamingGroup.to.trim()}>{t('commonRename')}</button>
         </div>
       </form>
     {/snippet}
@@ -1058,7 +1057,7 @@
   /* Over the list's end, so it's in reach however far down you are. */
   .bar { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
     width: fit-content; max-width: 100%; margin: 18px auto 0; padding: 8px 10px 8px 16px; border-radius: var(--r-md);
-    background: var(--raised); border: 1px solid var(--border-strong); box-shadow: 0 8px 30px rgb(0 0 0 / 0.35); }
+    background: var(--raised); border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); }
   @media (max-width: 760px) { .bar { bottom: calc(84px + env(safe-area-inset-bottom)); } }
   .sel { margin-right: 6px; font-size: 14px; color: var(--text-2); }
   .sel b { color: var(--text); }

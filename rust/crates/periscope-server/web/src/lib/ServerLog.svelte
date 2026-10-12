@@ -1,7 +1,7 @@
 <!-- Server > Diagnostics (admins): the latest lines the server wrote to its
      log (kept in memory, the last 2,000), newest at the bottom, as the app's
      Server > Server Log shows them. A filter box,
-     Wake Only (the `wake:` lines every wake writes), Copy, Download and
+     Wake Only (the `wake:` lines every wake writes), Save (a download), Copy and
      Refresh. -->
 <script>
   import { tick } from 'svelte';
@@ -9,6 +9,7 @@
   import Spinner from './Spinner.svelte';
   import LoadError from './LoadError.svelte';
   import { toast } from './toast.svelte.js';
+  import { t } from './i18n.js';
 
   let text = $state(null);
   let loadError = $state('');
@@ -24,7 +25,7 @@
       const res = await fetch(`/api/server-log${wakeOnly ? '?filter=wake' : ''}`, { credentials: 'same-origin', cache: 'no-store' });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || `The server answered ${res.status}.`);
+        throw new Error(data.error || t('serverAnswered', { code: res.status }));
       }
       text = await res.text();
       // Newest at the bottom, in view.
@@ -49,9 +50,9 @@
   async function copy() {
     try {
       await navigator.clipboard.writeText(shown.join('\n') + '\n');
-      toast('Copied.');
+      toast(t('serverLogCopied'));
     } catch {
-      toast("Couldn't copy. Use Download instead.", { error: true });
+      toast(t('serverLogCopyFailedWeb'), { error: true });
     }
   }
 
@@ -66,18 +67,18 @@
   }
 </script>
 
-<section class="card" aria-labelledby="server-log">
-  <h2 id="server-log">Server Log</h2>
-  <p class="muted">The latest lines the server wrote, newest at the bottom: every wake (who asked, the MAC and address it went to, the route and what came of it), web terminals and desktops, and errors. Kept in memory only, so a restart clears it. Share it when asking for help with something that doesn't work.</p>
+<section class="card panel" aria-labelledby="server-log">
+  <h2 id="server-log">{t('adminServerLog')}</h2>
+  <p class="muted">{t('serverLogIntro')}</p>
   <div class="tools">
     <label class="search">
-      <span class="visually-hidden">Filter the log</span>
+      <span class="visually-hidden">{t('serverLogFilter')}</span>
       <Icon name="magnifying-glass" size={18} />
-      <input type="search" placeholder="Filter" bind:value={query}>
+      <input type="search" placeholder={t('serverLogFilter')} bind:value={query}>
     </label>
     <label class="switch">
       <input type="checkbox" role="switch" class="toggle" bind:checked={wakeOnly}>
-      <span>Wake Only</span>
+      <span>{t('serverLogWakeOnly')}</span>
     </label>
   </div>
   {#if loadError}
@@ -87,20 +88,19 @@
   {:else}
     <!-- Focusable so it scrolls from the keyboard. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <pre class="log" bind:this={box} tabindex="0" aria-label="Server log">{#if shown.length}{shown.join('\n')}{:else}<span class="none">{query.trim() ? 'No lines match.' : wakeOnly ? 'No wakes since the server started.' : 'Nothing logged since the server started.'}</span>{/if}</pre>
-    <span class="hint">{shown.length === 1 ? '1 line' : `${shown.length} lines`}</span>
+    <pre class="log" bind:this={box} tabindex="0" aria-label={t('adminServerLog')}>{#if shown.length}{shown.join('\n')}{:else}<span class="none">{query.trim() ? t('serverLogNoMatch') : wakeOnly ? t('serverLogNoWakes') : t('serverLogNone')}</span>{/if}</pre>
+    <span class="hint">{t('serverLogLines', { count: shown.length })}</span>
   {/if}
   <div class="end">
     <!-- Copy is what asking for help needs: the main one. -->
-    <button class="button text" type="button" disabled={busy} onclick={load}><Icon name="arrow-clockwise" size={18} />Refresh</button>
-    <button class="button" type="button" disabled={!shown.length} onclick={download}><Icon name="download-simple" size={18} />Download</button>
-    <button class="button primary" type="button" disabled={!shown.length} onclick={copy}><Icon name="copy" size={18} />Copy</button>
+    <button class="button text" type="button" disabled={busy} onclick={load}><Icon name="arrow-clockwise" size={18} />{t('serverLogRefresh')}</button>
+    <button class="button" type="button" disabled={!shown.length} onclick={download}><Icon name="download-simple" size={18} />{t('serverLogSave')}</button>
+    <button class="button primary" type="button" disabled={!shown.length} onclick={copy}><Icon name="copy" size={18} />{t('serverLogCopy')}</button>
   </div>
 </section>
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
-    background: var(--surface); column-span: all; }
+  .card { column-span: all; }
   .tools { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .search { display: flex; align-items: center; gap: 10px; flex: 1 1 240px; max-width: 420px; height: 44px; padding: 0 14px;
     border-radius: var(--r-md); background: var(--raised); border: 1px solid var(--border-strong); color: var(--text-3); }

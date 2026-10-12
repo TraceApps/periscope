@@ -24,14 +24,14 @@
 </script>
 
 <div class="head">
-  <h1>Settings</h1>
-  <p class="muted">How Periscope looks and works in this browser.</p>
+  <h1>{t('navSettings')}</h1>
+  <p class="muted">{t('settingsWebIntro')}</p>
 </div>
 <!-- Side by side on a wide window, as the app's Settings (BalancedColumns). -->
 <div class="cards" use:balanced={{ gap: 20 }}>
   <AppearanceCard />
 
-  <section class="card" aria-labelledby="about">
+  <section class="card panel" aria-labelledby="about">
     <h2 id="about">{t('settingsAbout')}</h2>
     <div class="who">
       <Logo size={64} />
@@ -46,7 +46,7 @@
     </div>
   </section>
 
-  <section class="card" aria-labelledby="support">
+  <section class="card panel" aria-labelledby="support">
     <h2 id="support">{t('settingsSupport')}</h2>
     <div class="lead">
       <span class="heart"><Icon name="hand-heart" size={28} /></span>
@@ -82,8 +82,6 @@
 <style>
   .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
   .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
-    background: var(--surface); }
   .card h2 { font-size: 17px; }
   .who, .lead { display: flex; align-items: flex-start; gap: 16px; }
   .who { align-items: center; }

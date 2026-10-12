@@ -138,7 +138,7 @@
           connect(null);
         }
       } else {
-        error = 'No such host.';
+        error = t('sessionHostGone');
       }
     }).catch((e) => { if (!gone) error = e.message; });
     return () => { gone = true; close(); };
@@ -192,7 +192,7 @@
           onSignedIn(kept);
           prompts = null;
           readyAt = Date.now();
-          if (reconnecting) { reconnecting = false; say('Reconnected.'); }
+          if (reconnecting) { reconnecting = false; say(t('sessionReconnected')); }
           stage = 'terminal';
           // Back after a drop: the same terminal, its scrollback kept.
           if (term) { password = ''; key = ''; passphrase = ''; queueMicrotask(() => { fit?.fit(); sendSize(); if (active) term?.focus(); }); }
@@ -225,7 +225,7 @@
       if (mine !== socket) return;
       if (stage === 'terminal' && !exited) reconnect();
       else if (stage === 'terminal') stage = 'ended';
-      else if (stage === 'connecting' || stage === 'prompts') { prompts = null; stage = 'failed'; error ||= 'The connection closed.'; }
+      else if (stage === 'connecting' || stage === 'prompts') { prompts = null; stage = 'failed'; error ||= t('sessionClosedByServer'); }
     };
   }
 
@@ -240,7 +240,7 @@
     if (!kept || attempts >= 3) {
       reconnecting = false;
       stage = 'ended';
-      error ||= 'The connection was lost.';
+      error ||= t('sessionConnectionLost');
       return;
     }
     attempts++;
@@ -265,7 +265,7 @@
     reconnecting = false;
     close();
     stage = 'ended';
-    error ||= 'The connection was lost.';
+    error ||= t('sessionConnectionLost');
   }
 
   // Reconnect, from the ended session: with what was typed, else the form.
@@ -336,7 +336,7 @@
   // Alt (in the markup), then these.
   const firstKeys = [['Esc', () => '\x1b'], ['Tab', () => '\t']];
   const keys = [
-    ['@arrow-fat-left', () => cursor('D'), 'Left'], ['@arrow-fat-up', () => cursor('A'), 'Up'], ['@arrow-fat-down', () => cursor('B'), 'Down'], ['@arrow-fat-right', () => cursor('C'), 'Right'],
+    ['@arrow-fat-left', () => cursor('D'), t('keyLeft')], ['@arrow-fat-up', () => cursor('A'), t('keyUp')], ['@arrow-fat-down', () => cursor('B'), t('keyDown')], ['@arrow-fat-right', () => cursor('C'), t('keyRight')],
     ['|', () => '|'], ['/', () => '/'], ['~', () => '~'], ['-', () => '-'], ['$', () => '$'], ['*', () => '*'],
     ['Home', () => cursor('H')], ['End', () => cursor('F')], ['PgUp', () => '\x1b[5~'], ['PgDn', () => '\x1b[6~'],
   ];
@@ -367,12 +367,12 @@
     setTimeout(() => { if (note === m) note = ''; }, 2500);
   };
   async function copy() {
-    const t = term?.getSelection();
-    if (!t) return say('Select some text first.');
-    try { await navigator.clipboard.writeText(t); say('Copied.'); } catch { say("The browser wouldn't copy. Use Ctrl+Shift+C.", true); }
+    const text = term?.getSelection();
+    if (!text) return say(t('terminalSelectFirst'));
+    try { await navigator.clipboard.writeText(text); say(t('terminalCopied')); } catch { say(t('terminalCopyBlocked'), true); }
   }
   async function paste() {
-    try { term?.paste(await navigator.clipboard.readText()); } catch { say("The browser wouldn't paste. Use Ctrl+Shift+V.", true); }
+    try { term?.paste(await navigator.clipboard.readText()); } catch { say(t('terminalPasteBlocked'), true); }
     term?.focus();
   }
   const find = (back = false) => {
@@ -387,7 +387,7 @@
   }
   function fullscreen() {
     if (document.fullscreenElement) document.exitFullscreen();
-    else wrap?.requestFullscreen?.().then(() => setTimeout(() => { fit?.fit(); sendSize(); }, 200)).catch(() => say("This browser won't go full screen here."));
+    else wrap?.requestFullscreen?.().then(() => setTimeout(() => { fit?.fit(); sendSize(); }, 200)).catch(() => say(t('terminalFullScreenFailed')));
   }
 
   let powerAsk = $state(null);
@@ -403,8 +403,8 @@
     try {
       const r = await api('POST', `/terminal/${session}/power`, { action: powerAsk.a, password: powerNeeds ? powerPassword : '' });
       if (r.result === 'done') {
-        const verb = { sleep: 'is going to sleep', restart: 'is restarting', shutdown: 'is shutting down' }[powerAsk.a];
-        say(`${host?.label} ${verb}.`);
+        const done = { sleep: t('powerSleeping', { host: host?.label }), restart: t('powerRestarting', { host: host?.label }), shutdown: t('powerShuttingDown', { host: host?.label }) }[powerAsk.a];
+        say(done);
         powerBusy = false;
         powerNeeds = false;
         powerWrong = false;
@@ -418,7 +418,7 @@
         powerPassword = '';
       } else {
         powerWrong = false;
-        powerNote = r.message || `${host?.label} wouldn't do that.`;
+        powerNote = r.message || t('powerFailed', { host: host?.label });
       }
     } catch (e) {
       powerNote = e.message;
@@ -457,19 +457,19 @@
 {/if}
 {#if stage === 'form' && host}
   <SshSignIn bind:username bind:method bind:password bind:key bind:passphrase {ask} {endpoint} {error} idPrefix="t-{id}"
-    note="Nothing you type here is saved. It goes to the server only to sign in, and this page keeps it only to open more sessions to this host until you leave."
+    note={t('terminalNothingKept')}
     onSubmit={() => connect(null)} onTrust={(fp) => connect(fp)} onDistrust={() => (ask = null)}>
     {#snippet extra()}
-      {#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="lightning" size={16} />Wake and Connect</button>{/if}
+      {#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="lightning" size={16} />{t('hostsWakeAndConnect')}</button>{/if}
     {/snippet}
   </SshSignIn>
 {:else if stage === 'prompts' && prompts}
   <!-- The host's own questions (keyboard-interactive), as the app's sign-in dialog. -->
-  <SshPrompts {prompts} bind:answers title={`Sign In to ${host?.label ?? 'the Host'}`} idPrefix="t-q-{id}" onAnswer={answer} onCancel={cancelPrompts} />
+  <SshPrompts {prompts} bind:answers title={host?.label ? t('sshSignInTo', { host: host.label }) : t('sshSignIn')} idPrefix="t-q-{id}" onAnswer={answer} onCancel={cancelPrompts} />
 {:else if stage === 'connecting' && host}
   <SessionState inline kind="connecting" name={host.label} {endpoint} status={t('sessionStageConnecting')} onCancel={cancelPrompts} />
 {:else if (stage === 'ended' || stage === 'failed') && host}
-  <SessionState inline kind={stage} name={host.label} detail={error || (stage === 'ended' ? 'The session ended.' : '')}
+  <SessionState inline kind={stage} name={host.label} detail={error || (stage === 'ended' ? t('sessionEndedDetail') : '')}
     onRetry={stage === 'failed' ? () => connect(null) : again}
     onWake={stage === 'failed' && host.mine && host.options?.mac ? () => { stage = 'form'; waking = true; } : null}
     onEdit={() => { close(); stage = 'form'; }} editLabel={t('sessionChangeSignIn')} />
@@ -478,52 +478,52 @@
 {/if}
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="wrap" class:hidden={stage !== 'terminal'} class:stale={reconnecting} style:--vh={viewHeight ? `${viewHeight}px` : null} bind:this={wrap} style="--term-bg: {THEMES[themeKey].theme.background}" onkeydown={findKey}>
-  <div class="tools" role="toolbar" aria-label="Terminal">
+  <div class="tools" role="toolbar" aria-label={t('settingsTerminal')}>
     <!-- The browser's own: text size and colors (the app's are a pinch and its
          settings), copy, paste and clear. -->
     <!-- Text and colors: in the row on a computer, behind Aa on a phone. -->
     {#snippet textTools()}
-      <button type="button" class="tool" title="Smaller Text" aria-label="Smaller Text" onclick={() => setFont(-1)}>A−</button>
-      <button type="button" class="tool" title="Larger Text" aria-label="Larger Text" onclick={() => setFont(1)}>A+</button>
-      <Select variant="inline" label="Color Scheme" value={themeKey} onchange={setTheme} options={Object.entries(THEMES).map(([k, x]) => ({ value: k, label: x.name }))} />
-      <button type="button" class="tool" title="Clear Screen" aria-label="Clear Screen" onclick={() => { textOpen = false; term?.clear(); term?.focus(); }}>Clear</button>
+      <button type="button" class="tool" title={t('terminalSmallerText')} aria-label={t('terminalSmallerText')} onclick={() => setFont(-1)}>{t('terminalSmallerTextShort')}</button>
+      <button type="button" class="tool" title={t('terminalLargerText')} aria-label={t('terminalLargerText')} onclick={() => setFont(1)}>{t('terminalLargerTextShort')}</button>
+      <Select variant="inline" label={t('terminalColorScheme')} value={themeKey} onchange={setTheme} options={Object.entries(THEMES).map(([k, x]) => ({ value: k, label: x.name }))} />
+      <button type="button" class="tool" title={t('terminalClearScreen')} aria-label={t('terminalClearScreen')} onclick={() => { textOpen = false; term?.clear(); term?.focus(); }}>{t('commonClear')}</button>
     {/snippet}
     <span class="text-tools">{@render textTools()}</span>
     <span class="aa">
-      <button type="button" class="tool" title="Text and Colors" aria-label="Text and Colors" aria-haspopup="dialog" aria-expanded={textOpen}
+      <button type="button" class="tool" title={t('terminalTextAndColors')} aria-label={t('terminalTextAndColors')} aria-haspopup="dialog" aria-expanded={textOpen}
         onclick={() => (textOpen = !textOpen)}>Aa</button>
-      {#if textOpen}<div class="pop" role="dialog" aria-label="Text and Colors">{@render textTools()}</div>{/if}
+      {#if textOpen}<div class="pop" role="dialog" aria-label={t('terminalTextAndColors')}>{@render textTools()}</div>{/if}
     </span>
     <!-- On a touch screen, Copy and Paste are on the key row, by the keys. -->
     {#if !coarse}
-      <button type="button" class="tool" title="Copy Selection" aria-label="Copy Selection" onclick={copy}><Icon name="copy" size={18} /></button>
-      <button type="button" class="tool" title="Paste" aria-label="Paste" onclick={paste}>Paste</button>
+      <button type="button" class="tool" title={t('terminalCopySelection')} aria-label={t('terminalCopySelection')} onclick={copy}><Icon name="copy" size={18} /></button>
+      <button type="button" class="tool" title={t('terminalPaste')} aria-label={t('terminalPaste')} onclick={paste}>{t('terminalPaste')}</button>
     {/if}
     {#if note}<span class="note" role="status">{note}</span>{/if}
     <!-- As the app's title bar: Full Screen, Find in Terminal, Browse Files,
          Power; on a phone the last three wait in More. -->
     <span class="end">
       {#if canFull}
-        <button type="button" class="tool" title={isFull ? 'Exit Full Screen' : 'Full Screen'} aria-label={isFull ? 'Exit Full Screen' : 'Full Screen'} onclick={fullscreen}>
+        <button type="button" class="tool" title={isFull ? t('sessionExitFullScreen') : t('sessionFullScreen')} aria-label={isFull ? t('sessionExitFullScreen') : t('sessionFullScreen')} onclick={fullscreen}>
           <Icon name={isFull ? 'corners-in' : 'corners-out'} size={18} /></button>
       {/if}
       <span class="wide">
-        <button type="button" class="tool" title="Find in Terminal (Ctrl+Shift+F)" aria-label="Find in Terminal" aria-keyshortcuts="Control+Shift+F" onclick={() => { if (finding) closeFind(); else openFind(); }}><Icon name="magnifying-glass" size={18} /></button>
+        <button type="button" class="tool" title={t('terminalFindShortcut')} aria-label={t('terminalFind')} aria-keyshortcuts="Control+Shift+F" onclick={() => { if (finding) closeFind(); else openFind(); }}><Icon name="magnifying-glass" size={18} /></button>
         {#if session}
-          <button type="button" class="tool" class:on={filesOpen} aria-pressed={filesOpen} title="Browse Files" aria-label="Browse Files" onclick={() => { filesOpen = !filesOpen; }}><Icon name="folder-open" size={18} /></button>
-          {#if actions.length}<button type="button" class="tool" title="Power" aria-label="Power" onclick={() => { powerOpen = true; }}><Icon name="plug-charging" size={18} /></button>{/if}
+          <button type="button" class="tool" class:on={filesOpen} aria-pressed={filesOpen} title={t('sshBrowseFiles')} aria-label={t('sshBrowseFiles')} onclick={() => { filesOpen = !filesOpen; }}><Icon name="folder-open" size={18} /></button>
+          {#if actions.length}<button type="button" class="tool" title={t('powerMenu')} aria-label={t('powerMenu')} onclick={() => { powerOpen = true; }}><Icon name="plug-charging" size={18} /></button>{/if}
         {/if}
       </span>
       <span class="more">
-        <button type="button" class="tool" title="More" aria-label="More" aria-haspopup="menu" aria-expanded={moreOpen} onclick={() => { moreOpen = !moreOpen; }}><Icon name="dots-three-vertical" size={18} /></button>
+        <button type="button" class="tool" title={t('commonMore')} aria-label={t('commonMore')} aria-haspopup="menu" aria-expanded={moreOpen} onclick={() => { moreOpen = !moreOpen; }}><Icon name="dots-three-vertical" size={18} /></button>
         {#if moreOpen}
           <div class="menu" role="menu">
-            <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; openFind(); }}><Icon name="magnifying-glass" size={18} /><span>Find in Terminal</span></button>
+            <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; openFind(); }}><Icon name="magnifying-glass" size={18} /><span>{t('terminalFind')}</span></button>
             {#if session}
-              <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; filesOpen = !filesOpen; }}><Icon name="folder-open" size={18} /><span>Browse Files</span></button>
+              <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; filesOpen = !filesOpen; }}><Icon name="folder-open" size={18} /><span>{t('sshBrowseFiles')}</span></button>
               {#if actions.length}
                 <hr>
-                <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; powerOpen = true; }}><Icon name="plug-charging" size={18} /><span>Power</span></button>
+                <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; powerOpen = true; }}><Icon name="plug-charging" size={18} /><span>{t('powerMenu')}</span></button>
               {/if}
             {/if}
           </div>
@@ -534,50 +534,51 @@
   {#if reconnecting}<Reconnecting attempt={attempts} at={retryAt} onCancel={stopRetrying} onNow={retryNow} />{/if}
   {#if finding}
     <div class="find">
-      <input type="search" placeholder="Find in Terminal" bind:value={query} oninput={() => find()} aria-label="Find"
+      <input type="search" placeholder={t('terminalFind')} bind:value={query} oninput={() => find()} aria-label={t('terminalFindHint')}
         onkeydown={(e) => { if (e.key === 'Enter') find(e.shiftKey); if (e.key === 'Escape') closeFind(); }}>
-      <button type="button" class="tool" aria-label="Previous Match" onclick={() => find(true)}>↑</button>
-      <button type="button" class="tool" aria-label="Next Match" onclick={() => find()}>↓</button>
-      <button type="button" class="tool" aria-label="Close Find" onclick={closeFind}><Icon name="x" size={16} /></button>
+      <button type="button" class="tool" aria-label={t('terminalFindOlder')} onclick={() => find(true)}>↑</button>
+      <button type="button" class="tool" aria-label={t('terminalFindNewer')} onclick={() => find()}>↓</button>
+      <button type="button" class="tool" aria-label={t('terminalFindClose')} onclick={closeFind}><Icon name="x" size={16} /></button>
     </div>
   {/if}
   <div class="screen" bind:this={screen}></div>
   {#if filesOpen && session}
-    <div class="files"><FileBrowser id={0} name={host?.label ?? 'this host'} base={`/terminal/${session}/files`} openNow /></div>
+    <div class="files"><FileBrowser id={0} name={host?.label ?? t('sshThisHost')} base={`/terminal/${session}/files`} openNow /></div>
   {/if}
   {#if coarse}
-    <div class="keys" role="toolbar" aria-label="Extra Keys">
+    <div class="keys" role="toolbar" aria-label={t('settingsShowKeyBar')}>
       {#each firstKeys as [label, make] (label)}<button type="button" class="key" onclick={() => press(make)}>{label}</button>{/each}
       <button type="button" class="key" class:on={ctrl !== 'off'} class:locked={ctrl === 'locked'} aria-pressed={ctrl !== 'off'} onclick={() => { ctrl = latch(ctrl); }}>Ctrl</button>
       <button type="button" class="key" class:on={alt !== 'off'} class:locked={alt === 'locked'} aria-pressed={alt !== 'off'} onclick={() => { alt = latch(alt); }}>Alt</button>
       {#each keys as [label, make, name] (label)}<button type="button" class="key" aria-label={name} onclick={() => press(make)}>{#if label.startsWith('@')}<Icon name={label.slice(1)} size={18} />{:else}{label}{/if}</button>{/each}
       <span class="sep" aria-hidden="true"></span>
-      <button type="button" class="key" aria-label="Copy Selection" onclick={copy}><Icon name="copy" size={18} /></button>
-      <button type="button" class="key" onclick={paste}>Paste</button>
+      <button type="button" class="key" aria-label={t('terminalCopySelection')} onclick={copy}><Icon name="copy" size={18} /></button>
+      <button type="button" class="key" onclick={paste}>{t('terminalPaste')}</button>
     </div>
   {/if}
 </div>
 
 {#if powerOpen}
-  <Modal title="Power" onClose={() => { powerOpen = false; powerAsk = null; powerNote = ''; powerPassword = ''; powerBusy = false; powerNeeds = false; powerWrong = false; }}>
+  <Modal title={t('powerMenu')} onClose={() => { powerOpen = false; powerAsk = null; powerNote = ''; powerPassword = ''; powerBusy = false; powerNeeds = false; powerWrong = false; }}>
     {#snippet children(close)}
       {#if powerAsk}
-        <p>{powerAsk.verb} <b>{host?.label}</b>? Your sessions to it will end.</p>
+        {@const askParts = t('terminalPowerAsk', { action: powerAsk.verb, host: '\u0001' }).split('\u0001')}
+        <p>{askParts[0]}<b>{host?.label}</b>{askParts[1] ?? ''}</p>
         {#if powerNeeds}
           <div class="field">
-            <label for="p-pass">{powerWrong ? 'That password was refused. Try again' : `Password for ${username} (the machine asks for it to ${powerAsk.verb.toLowerCase()} it)`}</label>
+            <label for="p-pass">{powerWrong ? t('powerPasswordWrong') : t('terminalPowerPasswordFor', { user: username, action: powerAsk.verb.toLowerCase() })}</label>
             <PasswordInput id="p-pass" bind:value={powerPassword} autocomplete="off" />
           </div>
         {/if}
         {#if powerNote}<p class="error" role="alert">{powerNote}</p>{/if}
         <div class="row">
-          <button class="button text" type="button" onclick={() => { powerAsk = null; powerNeeds = false; powerNote = ''; }} disabled={powerBusy}>Back</button>
-          <button class="button {powerAsk.a === 'sleep' ? 'primary' : 'danger'}" type="button" onclick={() => runPower(close)} disabled={powerBusy || (powerNeeds && !powerPassword)}>{powerBusy ? 'Working…' : powerAsk.verb}</button>
+          <button class="button text" type="button" onclick={() => { powerAsk = null; powerNeeds = false; powerNote = ''; }} disabled={powerBusy}>{t('commonBack')}</button>
+          <button class="button {powerAsk.a === 'sleep' ? 'primary' : 'danger'}" type="button" onclick={() => runPower(close)} disabled={powerBusy || (powerNeeds && !powerPassword)}>{powerBusy ? t('powerWorking', { host: host?.label }) : powerAsk.verb}</button>
         </div>
       {:else}
-        <p class="muted">Over this session's connection, as {username}. The machine needs to be set up to allow it (an administrator, or passwordless sudo, or the password asked for next).</p>
+        <p class="muted">{t('terminalPowerBody', { user: username })}</p>
         <div class="power">
-          {#each [['sleep', 'Sleep', 'Sleep'], ['restart', 'Restart', 'Restart'], ['shutdown', 'Shut Down', 'Shut down']] as [a, label, verb] (a)}
+          {#each [['sleep', t('powerSleep')], ['restart', t('powerRestart')], ['shutdown', t('powerShutDown')]] as [a, label] (a)}
             {#if actions.includes(a)}<button class="button" type="button" onclick={() => { powerAsk = { a, verb: label }; }}>{label}</button>{/if}
           {/each}
         </div>
@@ -610,7 +611,7 @@
   .more { position: relative; display: none; }
   @media (max-width: 599px) { .wide { display: none; } .more { display: inline-flex; } }
   .menu { position: absolute; top: 40px; right: 0; z-index: 5; min-width: 220px; padding: 6px 0; border-radius: var(--r-md); border: 1px solid var(--border-strong);
-    background: var(--raised); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35); }
+    background: var(--raised); box-shadow: var(--shadow-md); }
   .item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 16px; border: 0; background: transparent; color: var(--text);
     font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
   .item:hover { background: var(--accent-muted); }
@@ -626,7 +627,7 @@
   .text-tools { display: contents; }
   .aa { position: relative; display: none; }
   .pop { position: absolute; top: 40px; left: 0; z-index: 5; display: flex; gap: 6px; flex-wrap: wrap; width: max-content; max-width: calc(100vw - 32px);
-    padding: 8px; border-radius: var(--r-md); border: 1px solid var(--border-strong); background: var(--raised); box-shadow: 0 14px 40px rgb(0 0 0 / 0.35); }
+    padding: 8px; border-radius: var(--r-md); border: 1px solid var(--border-strong); background: var(--raised); box-shadow: var(--shadow-md); }
   @media (max-width: 599px) { .text-tools { display: none; } .aa { display: inline-flex; } }
   .keys .sep { flex: none; width: 1px; margin: 4px 2px; background: var(--border-strong); }
   .keys { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }

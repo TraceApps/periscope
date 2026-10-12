@@ -1,6 +1,7 @@
 <!-- A password field with an eye to show what's typed, and hide it again. -->
 <script>
   import Icon from './Icon.svelte';
+  import { t } from './i18n.js';
 
   let { id, value = $bindable(''), autocomplete, minlength, placeholder, required = false, disabled = false } = $props();
   let shown = $state(false);
@@ -9,8 +10,8 @@
 <div class="wrap">
   <input {id} type={shown ? 'text' : 'password'} bind:value {autocomplete} {minlength} {placeholder} {required} {disabled}
     autocapitalize="off" autocorrect="off" spellcheck="false">
-  <button type="button" class="eye" aria-label={shown ? 'Hide Password' : 'Show Password'}
-    aria-pressed={shown} title={shown ? 'Hide Password' : 'Show Password'} {disabled} onclick={() => (shown = !shown)}>
+  <button type="button" class="eye" aria-label={shown ? t('passwordHide') : t('passwordShow')}
+    aria-pressed={shown} title={shown ? t('passwordHide') : t('passwordShow')} {disabled} onclick={() => (shown = !shown)}>
     <Icon name={shown ? 'eye-slash' : 'eye'} size={20} />
   </button>
 </div>

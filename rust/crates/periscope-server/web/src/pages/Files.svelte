@@ -5,6 +5,7 @@
      a desktop host is listed once, under its SSH host. -->
 <script>
   import { api } from '../lib/api.js';
+  import { t } from '../lib/i18n.js';
   import Icon from '../lib/Icon.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
   import StatusDot from '../lib/StatusDot.svelte';
@@ -50,13 +51,13 @@
   });
 
   // Why a computer's files can't be opened from here, if they can't.
-  const why = (d) => (!d.online ? 'Offline' : d.access !== 'unattended' ? 'Asks someone at the computer first: connect to send files' : '');
+  const why = (d) => (!d.online ? t('statusOffline') : d.access !== 'unattended' ? t('filesAsksFirst') : '');
   const hostStatus = (h) => (reach[h.id] === undefined ? 'unknown' : reach[h.id] ? 'online' : h.options?.mac ? 'asleep' : 'offline');
 </script>
 
 <div class="head">
-  <h1>Files</h1>
-  <p class="muted">Browse, download and send files, without opening the screen.</p>
+  <h1>{t('navFiles')}</h1>
+  <p class="muted">{t('filesIntro')}</p>
 </div>
 
 {#if loadError}
@@ -64,11 +65,11 @@
 {:else if !devices}
   <Spinner />
 {:else if !computers.length && !machines.length}
-  <Empty icon="folder-open" title="No Files to Open Yet">
-    A computer with Periscope's agent, or a saved SSH host, shows here.
+  <Empty icon="folder-open" title={t('filesEmptyTitle')}>
+    {t('filesEmptyBody')}
   </Empty>
 {:else}
-  <ul class="list" aria-label="Machines with files">
+  <ul class="list" aria-label={t('filesMachinesLabel')}>
     {#each computers as d (d.id)}
       {@const blocked = why(d)}
       <li>
@@ -77,7 +78,7 @@
           <span class="text">
             <span class="name">{d.name}</span>
             <span class="sub"><StatusDot status={d.viewer ? 'in-use' : d.online ? 'online' : 'offline'} size={8} announce={false} />
-              {blocked || systemName(d.about) || 'Computer'}</span>
+              {blocked || systemName(d.about) || t('sessionInfoComputer')}</span>
           </span>
           {#if !blocked}<Icon name="folder-open" />{/if}
         </button>

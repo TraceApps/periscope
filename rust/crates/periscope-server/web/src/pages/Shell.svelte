@@ -259,7 +259,7 @@
 <!-- A terminal on a phone is the whole page: no header, no bottom tabs. -->
 <div class="shell" class:immersive={!!terminalId}>
   <a class="skip" href="#main" onclick={(e) => { e.preventDefault(); mainEl?.focus(); }}>{t('navSkipToContent')}</a>
-  <nav aria-label="Main" class:slim={!wide}>
+  <nav aria-label={t('navMain')} class:slim={!wide}>
     <!-- As the app's: its mark and name with the button that closes it at
          the end; slim, just the button. -->
     <div class="brand">
@@ -290,7 +290,7 @@
       </a>
     </div>
     <div class="me" class:current={current === account || current === you}>
-      <button class="mine" type="button" bind:this={mineBtn} aria-haspopup="menu" aria-expanded={menuOpen} aria-label="You, {user.name}: Account, Settings, Sign Out"
+      <button class="mine" type="button" bind:this={mineBtn} aria-haspopup="menu" aria-expanded={menuOpen} aria-label={t('navYouMenu', { name: user.name })}
         title={wide ? undefined : user.name} onclick={() => (menuOpen = !menuOpen)}>
         <Avatar name={user.name} id={user.id} picture={user.picture} size={36} />
         <div class="who">
@@ -305,7 +305,7 @@
       {#if menuOpen}
         <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
         <div class="scrim" onclick={() => (menuOpen = false)}></div>
-        <div class="menu" role="menu" aria-label="You" bind:this={menuEl} onkeydown={menuKey}>
+        <div class="menu" role="menu" aria-label={t('navYou')} bind:this={menuEl} onkeydown={menuKey}>
           <a role="menuitem" href="/account" onclick={(e) => go(e, '/account')}><Icon name="user" size={18} />{t('manageAccount')}</a>
           <a role="menuitem" href="/settings" onclick={(e) => go(e, '/settings')}><Icon name="gear" size={18} />{t('navSettings')}</a>
           <button role="menuitem" type="button" onclick={() => { menuOpen = false; showingKeys = true; }}><Icon name="command" size={18} />{t('shortcutsTitle')}</button>
@@ -332,7 +332,7 @@
       <Screen id={screenId} onBack={() => go(null, '/devices')} />
     {:else if (current.path === '/devices' || current.path === '/files') && filesId}
       {#key filesId}
-        <HostFiles id={filesId} backLabel={filesFrom === '/files' ? 'Files' : 'Computers'} onBack={() => go(null, filesFrom)}
+        <HostFiles id={filesId} backLabel={filesFrom === '/files' ? t('navFiles') : t('navHosts')} onBack={() => go(null, filesFrom)}
           onTerminal={(h) => go(null, `/hosts/${h.id}/terminal`)} />
       {/key}
     {:else if computerFilesId}
@@ -459,7 +459,7 @@
   .scrim { position: fixed; inset: 0; z-index: 9; }
   .menu { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 10; min-width: 216px; padding: 6px; display: flex; flex-direction: column;
     background: var(--raised); border: 1px solid var(--border-strong); border-radius: var(--r-md);
-    box-shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 12px 32px -8px rgb(0 0 0 / 0.55); }
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, var(--shadow-md); }
   .menu a, .menu button { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border: 0; border-radius: var(--r-sm);
     background: none; color: var(--text); font: inherit; font-weight: 500; text-decoration: none; text-align: left; cursor: pointer; }
   .menu a:hover, .menu button:hover { background: var(--high); color: var(--text); }

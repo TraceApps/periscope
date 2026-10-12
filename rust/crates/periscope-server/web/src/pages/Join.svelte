@@ -1,6 +1,7 @@
 <!-- An install link, opened on the computer being added: anyone with the
      link sees it, no sign-in. -->
 <script>
+  import { t } from '../lib/i18n.js';
   import InstallCommand from '../lib/InstallCommand.svelte';
   import Spinner from '../lib/Spinner.svelte';
   import { api } from '../lib/api.js';
@@ -50,78 +51,77 @@
   </div>
   <section class="card">
     <!-- Said aloud when it's in: the page changes under whoever's reading. -->
-    <p class="visually-hidden" aria-live="polite">{joinedNow ? "It's In" : ''}</p>
+    <p class="visually-hidden" aria-live="polite">{joinedNow ? t('joinDoneTitle') : ''}</p>
     {#if error === 'missing'}
-      <h1>This Link Doesn't Work</h1>
-      <p class="muted">This server didn't make it. Check it was copied whole, or ask for a new one.</p>
+      <h1>{t('joinLinkBadTitle')}</h1>
+      <p class="muted">{t('joinLinkBadBody')}</p>
     {:else if error}
       <p class="error" role="alert">{error}</p>
     {:else if !info}
       <Spinner />
     {:else if joinedNow}
       <span class="lit" aria-hidden="true"><Icon name="check-circle" size={30} /></span>
-      <h1>It's In</h1>
-      <p class="muted">The computer that ran the command is in {info.inviter}'s Periscope. You can close this page; its agent starts on its own from now on.</p>
+      <h1>{t('joinDoneTitle')}</h1>
+      <p class="muted">{t('joinDoneBody', { inviter: info.inviter })}</p>
     {:else if info.used}
-      <h1>Already Used</h1>
-      <p class="muted">This link has added a computer already, and each one works once. Ask {info.inviter} for a new one.</p>
+      <h1>{t('joinUsedTitle')}</h1>
+      <p class="muted">{t('joinUsedBody', { inviter: info.inviter })}</p>
     {:else if !info.usable}
-      <h1>This Link Has Run Out</h1>
+      <h1>{t('joinExpiredTitle')}</h1>
       <p class="muted">
-        {info.many ? 'This deploy key is off, or has added all the computers it may.' : 'Install links work for a day.'}
-        Ask {info.inviter} for a new one.
+        {info.many ? t('joinExpiredDeployKey', { inviter: info.inviter }) : t('joinExpiredLink', { inviter: info.inviter })}
       </p>
     {:else}
-      <h1>Add This Computer</h1>
-      <p class="muted">{info.inviter} invited this computer to their Periscope. Once it's in, they can reach it from anywhere.</p>
+      <h1>{t('firstTitle')}</h1>
+      <p class="muted">{t('joinInvitedBody', { inviter: info.inviter })}</p>
 
       {#if known}
         <div class="step">
           <span class="n">1</span>
-          <p>Pick who it's for, then paste the command. It downloads the agent and joins.</p>
+          <p>{t('joinStepPaste')}</p>
         </div>
         <InstallCommand {url} platform={windows ? 'windows' : 'linux'} />
         <div class="step">
           <span class="n">2</span>
           {#if windows}
-            <p>Its icon appears by the clock, and it's reachable from anywhere. That's all.</p>
+            <p>{t('joinStepWindows')}</p>
           {:else}
-            <p>When your desktop asks to share the screen, allow it. That's all.</p>
+            <p>{t('joinStepLinux')}</p>
           {/if}
         </div>
       {:else}
         <div class="note">
           <Icon name="terminal" />
-          <p>Periscope Agent runs on Windows and Linux; macOS is on the way. Open this link on the computer you're adding.</p>
+          <p>{t('joinUnsupported')}</p>
         </div>
-        <Copy label="Install Link" value={url} />
+        <Copy label={t('joinInstallLink')} value={url} />
       {/if}
 
       <details>
-        <summary>Rather do it by hand?</summary>
+        <summary>{t('joinManual')}</summary>
         <div class="manual">
           {#if windows}
-            <p class="muted">Download the agent:</p>
+            <p class="muted">{t('joinDownloadAgent')}</p>
             <div class="downloads">
               <a class="button primary" href="/downloads/periscope-agent-windows-x64.exe" download>
-                <Icon name="download-simple" size={18} />Windows (x64)</a>
+                <Icon name="download-simple" size={18} />{t('joinDownloadWindows')}</a>
             </div>
-            <p class="muted">Then, in the folder it's in, install it for the whole computer and join (PowerShell; Windows asks for an administrator):</p>
+            <p class="muted">{t('joinWindowsService')}</p>
             <pre>.\periscope-agent-windows-x64.exe install-service --join {url}</pre>
-            <p class="muted">Or, without an administrator, for you only:</p>
+            <p class="muted">{t('joinWindowsUser')}</p>
             <pre>.\periscope-agent-windows-x64.exe join {url}
 .\periscope-agent-windows-x64.exe install</pre>
           {:else}
-            <p class="muted">Download the agent for the computer's processor:</p>
+            <p class="muted">{t('joinDownloadForCpu')}</p>
             <div class="downloads">
               <a class="button" class:primary={linux && !arm} href="/downloads/periscope-agent-linux-x86_64" download>
-                <Icon name="download-simple" size={18} />Intel or AMD (x86_64)</a>
+                <Icon name="download-simple" size={18} />{t('joinDownloadIntel')}</a>
               <a class="button" class:primary={linux && arm} href="/downloads/periscope-agent-linux-aarch64" download>
-                <Icon name="download-simple" size={18} />ARM (aarch64)</a>
+                <Icon name="download-simple" size={18} />{t('joinDownloadArm')}</a>
               <a class="button" href="/downloads/periscope-agent-windows-x64.exe" download>
-                <Icon name="download-simple" size={18} />Windows (x64)</a>
+                <Icon name="download-simple" size={18} />{t('joinDownloadWindows')}</a>
             </div>
-            <p class="muted">Then, in the folder it's in, make it runnable, join and install:</p>
+            <p class="muted">{t('joinLinuxSteps')}</p>
             <pre>chmod +x periscope-agent-linux-*
 ./periscope-agent-linux-* join {url}
 ./periscope-agent-linux-* install</pre>
@@ -131,9 +131,15 @@
 
       <p class="hint">
         {#if info.many}
-          This link adds computers{info.left != null ? `, ${info.left} more` : ''}{info.expires ? `, ${expires}` : ''}.
+          {info.left != null
+            ? info.expires
+              ? t('joinManyLeftUntil', { count: info.left, expires })
+              : t('joinManyLeft', { count: info.left })
+            : info.expires
+              ? t('joinManyUntil', { expires })
+              : t('joinMany')}
         {:else}
-          This link works once, {expires}.
+          {t('joinWorksOnce', { expires })}
         {/if}
       </p>
     {/if}

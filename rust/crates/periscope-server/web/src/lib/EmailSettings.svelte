@@ -1,6 +1,7 @@
 <!-- Server > Email: the SMTP server the server sends from. Optional:
      without it, password resets and invites are links an admin hands over. -->
 <script>
+  import { t } from './i18n.js';
   import { api } from './api.js';
   import Modal from './Modal.svelte';
   import PasswordInput from './PasswordInput.svelte';
@@ -56,7 +57,7 @@
     error = '';
     try {
       await api('PUT', '/email', body());
-      toast(host ? 'Saved.' : 'Email is off.');
+      toast(host ? t('adminEmailSaved') : t('adminEmailTurnedOff'));
       await load();
     } catch (err) {
       error = err.message;
@@ -78,7 +79,7 @@
     try {
       await api('POST', '/email/test', { to, ...body() });
       close();
-      toast(`Sent to ${to}. If it doesn't arrive, look in the spam folder before suspecting the settings.`, { ms: 7000 });
+      toast(t('adminEmailTestSent'), { ms: 7000 });
     } catch (e) {
       testError = e.message;
     }
@@ -86,42 +87,39 @@
   }
 </script>
 
-<section class="card" aria-labelledby="email">
-  <h2 id="email">Email</h2>
-  <p class="muted">
-    Optional. With an SMTP server, people can reset a forgotten password themselves, and invites can go to an inbox.
-    Without one, both are links you hand over.
-  </p>
+<section class="card panel" aria-labelledby="email">
+  <h2 id="email">{t('adminEmail')}</h2>
+  <p class="muted">{t('adminEmailBody')}</p>
   {#if locked}
-    <p class="lock" role="status">These are set by the server's environment (PERISCOPE_SMTP_...), so they're shown here and can't be changed.</p>
+    <p class="lock" role="status">{t('adminEmailLocked')}</p>
   {/if}
   {#if loaded}
     <form onsubmit={save}>
       <div class="two">
         <div class="field wide">
-          <label for="smtp-host">SMTP Server</label>
+          <label for="smtp-host">{t('adminEmailHost')}</label>
           <input id="smtp-host" bind:value={host} placeholder="smtp.fastmail.com" autocomplete="off" spellcheck="false" disabled={locked}>
         </div>
         <div class="field">
-          <label for="smtp-port">Port</label>
+          <label for="smtp-port">{t('adminEmailPort')}</label>
           <input id="smtp-port" type="number" min="1" max="65535" bind:value={port} disabled={locked}>
         </div>
       </div>
       <label class="row">
         <input type="checkbox" role="switch" class="toggle" bind:checked={secure} disabled={locked}>
-        <span><b>TLS from the Start</b><span class="hint">On for port 465. Off for 587, which upgrades by itself where the server offers it.</span></span>
+        <span><b>{t('adminEmailSecure')}</b><span class="hint">{t('adminEmailSecureBody')}</span></span>
       </label>
       <div class="two">
         <div class="field">
-          <label for="smtp-user">Username</label>
+          <label for="smtp-user">{t('adminEmailUser')}</label>
           <input id="smtp-user" bind:value={username} autocomplete="off" spellcheck="false" disabled={locked}>
         </div>
         <div class="field">
-          <label for="smtp-pass">Password</label>
+          <label for="smtp-pass">{t('adminEmailPass')}</label>
           {#if holding}
             <div class="held">
               <input id="smtp-pass" value={KEPT} readonly disabled>
-              <button class="button small" type="button" disabled={locked} onclick={() => (pass = '')}>Change</button>
+              <button class="button small" type="button" disabled={locked} onclick={() => (pass = '')}>{t('adminEmailPassChange')}</button>
             </div>
           {:else}
             <PasswordInput id="smtp-pass" bind:value={pass} autocomplete="new-password" disabled={locked} />
@@ -129,13 +127,13 @@
         </div>
       </div>
       <div class="field">
-        <label for="smtp-from">From Address</label>
-        <input id="smtp-from" bind:value={from} placeholder="Periscope <noreply@example.com>" autocomplete="off" spellcheck="false" disabled={locked}>
+        <label for="smtp-from">{t('adminEmailFrom')}</label>
+        <input id="smtp-from" bind:value={from} placeholder={t('adminEmailFromHint')} autocomplete="off" spellcheck="false" disabled={locked}>
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <div class="end">
-        <button class="button" type="button" disabled={!host.trim() || !from.trim()} onclick={() => { testing = true; testError = ''; }}>Send Test</button>
-        {#if !locked}<button class="button primary" disabled={busy}>{saving ? 'Saving…' : 'Save'}</button>{/if}
+        <button class="button" type="button" disabled={!host.trim() || !from.trim()} onclick={() => { testing = true; testError = ''; }}>{t('adminEmailTest')}</button>
+        {#if !locked}<button class="button primary" disabled={busy}>{saving ? t('adminEmailSaving') : t('manageSave')}</button>{/if}
       </div>
     </form>
   {:else if loadError}
@@ -146,25 +144,23 @@
 </section>
 
 {#if testing}
-  <Modal title="Send a Test Email" onClose={() => (testing = false)}>
+  <Modal title={t('adminEmailTestTitle')} onClose={() => (testing = false)}>
     {#snippet children()}
-      <p class="muted">Tries what's in the form now, without saving it.</p>
+      <p class="muted">{t('adminEmailTestBody')}</p>
       <div class="field">
-        <label for="test-to">Send It To</label>
+        <label for="test-to">{t('adminEmailTestTo')}</label>
         <input id="test-to" type="email" bind:value={to} autocomplete="email" placeholder="you@example.com" required>
       </div>
       {#if testError}<p class="error" role="alert">{testError}</p>{/if}
     {/snippet}
     {#snippet footer(close)}
-      <button class="button text" type="button" onclick={close}>Cancel</button>
-      <button class="button primary" type="button" disabled={busy || !to.trim()} onclick={() => test(close)}>{busy ? 'Sending…' : 'Send Test'}</button>
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button primary" type="button" disabled={busy || !to.trim()} onclick={() => test(close)}>{busy ? t('adminEmailSending') : t('adminEmailTest')}</button>
     {/snippet}
   </Modal>
 {/if}
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
-    background: var(--surface); }
   form { display: flex; flex-direction: column; gap: 16px; }
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .two:has(.wide) { grid-template-columns: minmax(0, 1fr) 110px; }

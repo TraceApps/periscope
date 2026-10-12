@@ -60,7 +60,7 @@
     error = '';
     try {
       await api('PUT', '/backups/schedule', { schedule: v, time: info.time, retention: info.retention });
-      toast('Saved.');
+      toast(t('manageSaved'));
       await load();
     } catch (err) {
       schedule = was;
@@ -75,7 +75,7 @@
     error = '';
     try {
       await api('PUT', '/backups/schedule', { schedule, time, retention: Number(retention) });
-      toast('Saved.');
+      toast(t('manageSaved'));
       await load();
     } catch (err) {
       error = err.message;
@@ -110,15 +110,15 @@
   // everyone signs in again.
   async function finish(work) {
     error = '';
-    phase = 'Restoring. The server is backing itself up first, then restarting.';
+    phase = t('bkRestoring');
     try {
       await work();
-      phase = 'Restarting the server. This takes a few seconds.';
+      phase = t('bkRestarting');
       if (await whenBack()) {
         location.assign('/');
       } else {
         phase = '';
-        error = "The server hasn't come back. Start it again if it doesn't restart by itself, then reload this page.";
+        error = t('bkNotBack');
       }
     } catch (err) {
       phase = '';
@@ -148,17 +148,26 @@
     const d = new Date();
     return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, m)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   });
-  const cadence = { daily: 'every day', weekly: 'every Sunday', monthly: 'on the 1st of every month' };
+  // When the next one is made, in a sentence: "A backup every day at 03:00
+  // UTC (5:00 AM here). Next: Oct 12, 2026, 5:00 AM."
+  const scheduleHint = $derived.by(() => {
+    const at = local ? t('bkTimeValue', { utc: time, local }) : t('backupServerTimeUtc', { utc: time });
+    const every = schedule === 'daily' ? t('backupServerEveryDay', { at })
+      : schedule === 'weekly' ? t('backupServerEverySunday', { at })
+      : t('backupServerEveryMonth', { at });
+    return info?.next ? `${every} ${t('backupServerNext', { when: when(info.next) })}` : every;
+  });
+  // A sentence with a value set apart inside it (bold, or in code): the
+  // words before and after it, so the sentence stays one string.
+  const MARK = '\u0001';
+  const cut = (text) => text.split(MARK);
 </script>
 
-<section class="card" aria-labelledby="backups">
+<section class="card panel" aria-labelledby="backups">
   <h2 id="backups">{t('manageBackups')}</h2>
-  <p class="muted">
-    A copy of everything this server keeps: people, computers, hosts, settings and Activity, and each person's encrypted synced connections.
-    A backup holds password hashes and sign-in secrets, so treat the files like the server itself.
-  </p>
+  <p class="muted">{t('bkIntro')}</p>
   {#if info?.locked}
-    <p class="lock" role="status">The schedule is set by the server's environment (PERISCOPE_BACKUP_...), so it's shown here and can't be changed.</p>
+    <p class="lock" role="status">{t('bkLocked')}</p>
   {/if}
   {#if phase}
     <p class="phase" role="status">{phase}</p>
@@ -167,38 +176,38 @@
   {#if info}
     <form onsubmit={save}>
       <div class="field">
-        <span class="label">Schedule</span>
-        <Segmented small label="Schedule" value={schedule} disabled={info.locked} onchange={saveSchedule}
-          options={[{ value: 'off', label: 'Off' }, { value: 'daily', label: 'Daily' }, { value: 'weekly', label: 'Weekly' }, { value: 'monthly', label: 'Monthly' }]} />
+        <span class="label">{t('bkSchedule')}</span>
+        <Segmented small label={t('bkSchedule')} value={schedule} disabled={info.locked} onchange={saveSchedule}
+          options={[{ value: 'off', label: t('bkOff') }, { value: 'daily', label: t('bkDaily') }, { value: 'weekly', label: t('bkWeekly') }, { value: 'monthly', label: t('bkMonthly') }]} />
         {#if schedule !== 'off'}
-          <span class="hint">A backup {cadence[schedule]} at {time} UTC{local ? ` (${local} here)` : ''}.{info.next ? ` Next: ${when(info.next)}.` : ''}</span>
+          <span class="hint">{scheduleHint}</span>
         {/if}
       </div>
       {#if schedule !== 'off'}
         <div class="two">
           <div class="field">
-            <label for="backup-time">Time (UTC)</label>
+            <label for="backup-time">{t('bkTime')}</label>
             <input id="backup-time" type="time" bind:value={time} disabled={info.locked} required>
           </div>
           <div class="field">
-            <label for="backup-keep">Keep the Last</label>
+            <label for="backup-keep">{t('bkKeep')}</label>
             <input id="backup-keep" type="number" min="1" max="99" bind:value={retention} disabled={info.locked} required>
           </div>
         </div>
       {/if}
       <div class="end">
-        {#if !info.locked && schedule !== 'off' && (time !== info.time || Number(retention) !== info.retention)}<button class="button primary" disabled={busy}>Save</button>{/if}
+        {#if !info.locked && schedule !== 'off' && (time !== info.time || Number(retention) !== info.retention)}<button class="button primary" disabled={busy}>{t('manageSave')}</button>{/if}
       </div>
     </form>
 
-    {#if info.last_error}<p class="error" role="alert">The last backup failed: {info.last_error}</p>{/if}
+    {#if info.last_error}<p class="error" role="alert">{t('bkFailed', { why: info.last_error })}</p>{/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
     <div class="list-head">
-      <h3>Kept Backups</h3>
+      <h3>{t('bkKept')}</h3>
       <div class="actions">
         <button class="button" type="button" disabled={!!phase} onclick={() => picker.click()}>{t('bkFromFile')}</button>
-        <button class="button primary" type="button" disabled={making || !!phase} onclick={now}>{making ? 'Backing Up…' : 'Back Up Now'}</button>
+        <button class="button primary" type="button" disabled={making || !!phase} onclick={now}>{making ? t('backupServerBackingUp') : t('bkNow')}</button>
       </div>
     </div>
     <input bind:this={picker} type="file" accept=".gz,.db,.sqlite,application/gzip" hidden
@@ -209,20 +218,21 @@
           <li>
             <div class="what">
               <b>{when(b.at)}</b>
-              <span class="hint">{ago(b.at)} · {size(b.size)}</span>
+              <span class="hint">{t('bkRowInfo', { ago: ago(b.at), size: size(b.size) })}</span>
             </div>
             <div class="actions">
-              <a class="button small" href={`/api/backups/${b.name}/download`} download>Download</a>
-              <button class="button small" type="button" disabled={!!phase} onclick={() => (restoring = b)}>Restore</button>
-              <button class="button small danger-text" type="button" disabled={!!phase} onclick={() => (deleting = b)}>Delete</button>
+              <a class="button small" href={`/api/backups/${b.name}/download`} download>{t('bkDownload')}</a>
+              <button class="button small" type="button" disabled={!!phase} onclick={() => (restoring = b)}>{t('bkRestore')}</button>
+              <button class="button small danger-text" type="button" disabled={!!phase} onclick={() => (deleting = b)}>{t('bkDelete')}</button>
             </div>
           </li>
         {/each}
       </ul>
     {:else}
-      <p class="muted">No backups yet. Back up now, or turn on a schedule.</p>
+      <p class="muted">{t('bkNone')}</p>
     {/if}
-    <p class="hint">Kept in <span class="mono">{info.folder}</span>{info.folder.startsWith('/data') ? ', inside the data folder: a copy somewhere else (another disk or machine) is what protects you from losing the disk. Point PERISCOPE_BACKUP_PATH at one, or download them.' : '.'}</p>
+    {@const [before, after] = cut(info.folder.startsWith('/data') ? t('backupServerFolderInData', { folder: MARK }) : t('backupServerFolder', { folder: MARK }))}
+    <p class="hint">{before}<span class="mono">{info.folder}</span>{after}</p>
   {:else if loadError}
     <LoadError error={loadError} onRetry={load} />
   {:else}
@@ -231,46 +241,45 @@
 </section>
 
 {#if restoring}
-  <Modal title="Restore This Backup?" onClose={() => (restoring = null)}>
+  <Modal title={t('bkRestoreTitle')} onClose={() => (restoring = null)}>
     {#snippet children()}
-      <p>Everything on the server goes back to how it was on <b>{when(restoring.at)}</b>: people, computers, hosts and settings. Anything changed since is lost, and everyone is signed out (computers reconnect by themselves).</p>
-      <p class="muted">The server backs itself up first, so this can be undone by restoring that one. It restarts for a few seconds; it needs to be set to restart on its own (Docker's <span class="mono">unless-stopped</span>).</p>
+      {@const [before, after] = cut(t('bkRestoreBody', { when: MARK }))}
+      <p>{before}<b>{when(restoring.at)}</b>{after}</p>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button text" type="button" onclick={close}>Cancel</button>
-      <button class="button primary" type="button" onclick={() => restore(restoring.name)}>Restore</button>
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button primary" type="button" onclick={() => restore(restoring.name)}>{t('bkRestore')}</button>
     {/snippet}
   </Modal>
 {/if}
 
 {#if chosen}
-  <Modal title="Restore from This File?" onClose={() => (chosen = null)}>
+  <Modal title={t('bkRestoreFileTitle')} onClose={() => (chosen = null)}>
     {#snippet children()}
-      <p>Everything on the server is replaced with what's in <b>{chosen.name}</b> ({size(chosen.size)}). Anything changed since it was made is lost, and everyone is signed out.</p>
-      <p class="muted">The server backs itself up first, checks the file before it does anything, and restarts for a few seconds.</p>
+      {@const [before, after] = cut(t('bkRestoreFileBody', { name: MARK, size: size(chosen.size) }))}
+      <p>{before}<b>{chosen.name}</b>{after}</p>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button text" type="button" onclick={close}>Cancel</button>
-      <button class="button primary" type="button" onclick={fromFile}>Restore</button>
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button primary" type="button" onclick={fromFile}>{t('bkRestore')}</button>
     {/snippet}
   </Modal>
 {/if}
 
 {#if deleting}
-  <Modal title="Delete This Backup?" onClose={() => (deleting = null)}>
+  <Modal title={t('bkDeleteTitle')} onClose={() => (deleting = null)}>
     {#snippet children()}
-      <p>The backup from <b>{when(deleting.at)}</b> is removed from the server for good.</p>
+      {@const [before, after] = cut(t('bkDeleteBody', { when: MARK }))}
+      <p>{before}<b>{when(deleting.at)}</b>{after}</p>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button text" type="button" onclick={close}>Cancel</button>
-      <button class="button danger" type="button" onclick={() => remove(deleting.name)}>Delete</button>
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button danger" type="button" onclick={() => remove(deleting.name)}>{t('bkDelete')}</button>
     {/snippet}
   </Modal>
 {/if}
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
-    background: var(--surface); }
   form { display: flex; flex-direction: column; gap: 16px; }
   .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 600; min-width: 0; }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }

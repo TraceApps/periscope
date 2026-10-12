@@ -7,6 +7,7 @@
   import Copy from './Copy.svelte';
   import Icon from './Icon.svelte';
   import { toast } from './toast.svelte.js';
+  import { t } from './i18n.js';
 
   let { id, name } = $props();
   let links = $state([]);
@@ -47,7 +48,7 @@
     try {
       await api('DELETE', `/share-links/${token}`);
       if (made?.token === token) made = null;
-      toast('The link is off.');
+      toast(t('shareLinkTurnedOff'));
       await load();
     } catch (e) {
       error = e.message;
@@ -56,37 +57,35 @@
 </script>
 
 <section class="card" aria-labelledby="share-links">
-  <h2 id="share-links">Share Links</h2>
-  <p class="muted small">
-    A link to watch {name}, for someone with no account. They see the screen and can't touch it. It stops working when time is up, and a session made through it ends then.
-  </p>
+  <h2 id="share-links">{t('shareLinkTitle')}</h2>
+  <p class="muted small">{t('shareLinkBody', { name })}</p>
   <form onsubmit={make}>
     <div class="grid">
       <div class="field">
-        <label for="share-for">Works For</label>
+        <label for="share-for">{t('shareLinkWorksFor')}</label>
         <Select id="share-for" value={minutes} onchange={(v) => (minutes = v)}
-          options={[{ value: 15, label: '15 minutes' }, { value: 60, label: '1 hour' }, { value: 480, label: '8 hours' }, { value: 1440, label: '1 day' }, { value: 10080, label: '7 days' }]} />
+          options={[{ value: 15, label: t('shareFor15') }, { value: 60, label: t('shareFor1h') }, { value: 480, label: t('shareFor8h') }, { value: 1440, label: t('shareFor1d') }, { value: 10080, label: t('shareFor7d') }]} />
       </div>
       <div class="field">
-        <label for="share-uses">Opens (Optional)</label>
-        <input id="share-uses" type="number" min="1" max="1000" placeholder="Any number" bind:value={uses}>
+        <label for="share-uses">{t('shareLinkOpens')}</label>
+        <input id="share-uses" type="number" min="1" max="1000" placeholder={t('shareLinkAnyNumber')} bind:value={uses}>
       </div>
     </div>
     <label class="switch">
       <input type="checkbox" role="switch" class="toggle" bind:checked={ask}>
-      <span><b>Ask at the Computer First</b><span class="muted small">Someone there allows each viewer. Turn it off for a computer nobody sits at.</span></span>
+      <span><b>{t('shareLinkAsk')}</b><span class="muted small">{t('shareLinkAskBody')}</span></span>
     </label>
-    <div><button class="button primary small" disabled={busy}><Icon name="link" size={16} />Make a Link</button></div>
+    <div><button class="button primary small" disabled={busy}><Icon name="link" size={16} />{t('shareLinkMake')}</button></div>
   </form>
   {#if made}
-    <Copy label="New Link" value={made.url} />
+    <Copy label={t('shareLinkNew')} value={made.url} />
   {/if}
   {#if links.length}
     <ul class="list">
       {#each links as l (l.token)}
         <li>
-          <span class="link"><span class="mono">…{l.token.slice(-6)}</span> <span class="muted small">{until(l.expires)}{l.uses_left != null ? `, ${l.uses_left} left` : ''}{l.ask ? '' : ', no asking'}, made by {l.by}</span></span>
-          <button class="button small" type="button" onclick={() => revoke(l.token)}><Icon name="toggle-left" size={16} />Turn Off</button>
+          <span class="link"><span class="mono">…{l.token.slice(-6)}</span> <span class="muted small">{[until(l.expires), l.uses_left != null ? t('shareLinkUsesLeft', { n: l.uses_left }) : '', l.ask ? '' : t('shareLinkNoAsk'), t('shareLinkMadeBy', { name: l.by })].filter(Boolean).join(', ')}</span></span>
+          <button class="button small" type="button" onclick={() => revoke(l.token)}><Icon name="toggle-left" size={16} />{t('shareLinkOff')}</button>
         </li>
       {/each}
     </ul>

@@ -3,7 +3,9 @@
      Only for a computer that lets people in right away. -->
 <script>
   import { api } from './api.js';
+  import { t } from './i18n.js';
   import { ago } from './time.js';
+  import { bytes } from './health.js';
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
   import MenuButton from './MenuButton.svelte';
@@ -65,13 +67,8 @@
   }
   $effect(() => { if (openNow && !open) start(); });
 
-  const size = (n) => {
-    if (n == null) return '';
-    if (n < 1e3) return `${n} B`;
-    if (n < 1e6) return `${Math.round(n / 1e3)} KB`;
-    if (n < 1e9) return `${(n / 1e6).toFixed(1)} MB`;
-    return `${(n / 1e9).toFixed(2)} GB`;
-  };
+  // In powers of 1024, as the app's formatBytes.
+  const size = (n) => (n == null ? '' : bytes(n));
 
   // The name of a new folder is asked in a row of its own.
   let making = $state(false);
@@ -111,7 +108,7 @@
   async function remove(entry, close) {
     close();
     await change({ op: 'delete', path: join(path, entry.name) });
-    if (!error) toast(`${entry.name} deleted.`);
+    if (!error) toast(t('computersHostDeleted', { name: entry.name }));
   }
 
   function upload(files) {
@@ -123,11 +120,11 @@
       xhr.onload = async () => {
         progress = null;
         if (xhr.status !== 200) {
-          try { error = JSON.parse(xhr.responseText).error; } catch { error = `The upload failed (${xhr.status}).`; }
-        } else toast(`${file.name} sent to ${name}.`);
+          try { error = JSON.parse(xhr.responseText).error; } catch { error = t('filesUploadFailed', { error: `${xhr.status}` }); }
+        } else toast(t('filesSentTo', { file: file.name, host: name }));
         await load(path);
       };
-      xhr.onerror = () => { progress = null; error = 'The upload broke off.'; };
+      xhr.onerror = () => { progress = null; error = t('sessionUploadBrokeOff'); };
       xhr.send(file);
       break;
     }
@@ -135,30 +132,30 @@
 </script>
 
 <section class="card" aria-labelledby="files-title">
-  <h2 id="files-title">Files</h2>
+  <h2 id="files-title">{t('navFiles')}</h2>
   {#if !open}
-    <p class="muted small">Browse, download and send files on {name} without opening its screen.</p>
-    <div><button class="button small" type="button" onclick={start}><Icon name="folder-open" size={16} />Browse Files</button></div>
+    <p class="muted small">{t('filesBrowseIntro', { name })}</p>
+    <div><button class="button small" type="button" onclick={start}><Icon name="folder-open" size={16} />{t('hostCardBrowseFiles')}</button></div>
   {:else}
-    <nav class="crumbs" aria-label="Folder">
-      <button type="button" class="link" onclick={() => load('')}>Home</button>
+    <nav class="crumbs" aria-label={t('filesFolder')}>
+      <button type="button" class="link" onclick={() => load('')}>{t('filesHome')}</button>
       {#each crumbs as c (c.to)}<span aria-hidden="true">/</span><button type="button" class="link" onclick={() => load(c.to)}>{c.label}</button>{/each}
     </nav>
     <div class="bar">
-      {#if parent}<button class="button small" type="button" onclick={() => load(parent)} disabled={busy}><Icon name="arrow-elbow-left-up" size={16} />Up One Level</button>{/if}
-      <button class="button small" type="button" onclick={() => (making = !making)} disabled={busy}><Icon name="folder-plus" size={16} />New Folder</button>
-      <button class="button small" type="button" onclick={() => fileInput.click()} disabled={busy || progress}><Icon name="upload-simple" size={16} />Upload Files</button>
+      {#if parent}<button class="button small" type="button" onclick={() => load(parent)} disabled={busy}><Icon name="arrow-elbow-left-up" size={16} />{t('filesUp')}</button>{/if}
+      <button class="button small" type="button" onclick={() => (making = !making)} disabled={busy}><Icon name="folder-plus" size={16} />{t('filesNewFolder')}</button>
+      <button class="button small" type="button" onclick={() => fileInput.click()} disabled={busy || progress}><Icon name="upload-simple" size={16} />{t('filesUpload')}</button>
       <input bind:this={fileInput} type="file" hidden onchange={(e) => { upload(e.currentTarget.files); e.currentTarget.value = ''; }}>
     </div>
     {#if making}
       <form class="inline" onsubmit={makeFolder}>
-        <input aria-label="Folder Name" placeholder="Folder name" bind:value={madeName} maxlength="200" required>
-        <button class="button small text" type="button" onclick={() => { making = false; madeName = ''; }}>Cancel</button>
-        <button class="button primary small">Create</button>
+        <input aria-label={t('filesFolderName')} placeholder={t('filesFolderNameHint')} bind:value={madeName} maxlength="200" required>
+        <button class="button small text" type="button" onclick={() => { making = false; madeName = ''; }}>{t('commonCancel')}</button>
+        <button class="button primary small">{t('filesCreate')}</button>
       </form>
     {/if}
     {#if progress}
-      <p class="small">Sending {progress.name}: {size(progress.done)} of {size(progress.total)}</p>
+      <p class="small">{t('sessionSendingFile', { name: progress.name, done: size(progress.done), total: size(progress.total) })}</p>
       <div class="meter" aria-hidden="true"><span style="width: {progress.total ? (progress.done / progress.total) * 100 : 0}%"></span></div>
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -167,9 +164,9 @@
         <li>
           {#if renaming?.name === e.name}
             <form class="inline grow" onsubmit={rename}>
-              <input aria-label="New Name" bind:value={newName} maxlength="200" required>
-              <button class="button small text" type="button" onclick={() => (renaming = null)}>Cancel</button>
-              <button class="button primary small">Rename</button>
+              <input aria-label={t('filesNewName')} bind:value={newName} maxlength="200" required>
+              <button class="button small text" type="button" onclick={() => (renaming = null)}>{t('commonCancel')}</button>
+              <button class="button primary small">{t('filesRename')}</button>
             </form>
           {:else}
             {#if e.dir}
@@ -179,28 +176,28 @@
             {/if}
             <span class="meta muted small">{e.dir ? '' : size(e.size)}{e.modified ? ` ${e.dir ? '' : '· '}${ago(e.modified, false)}` : ''}</span>
             <!-- A row's menu, as the app's: Rename, then Delete apart, in red. -->
-            <MenuButton label="Actions for {e.name}" icon="dots-three-vertical" items={[
-              { label: 'Rename', icon: 'pencil-simple', run: () => { renaming = e; newName = e.name; } },
+            <MenuButton label={t('filesActionsFor', { name: e.name })} icon="dots-three-vertical" items={[
+              { label: t('filesRename'), icon: 'pencil-simple', run: () => { renaming = e; newName = e.name; } },
               '-',
-              { label: 'Delete', icon: 'trash', danger: true, run: () => (confirming = e) },
+              { label: t('commonDelete'), icon: 'trash', danger: true, run: () => (confirming = e) },
             ]} />
           {/if}
         </li>
       {:else}
-        <li class="muted">{#if busy}<Spinner small />{:else}This folder is empty.{/if}</li>
+        <li class="muted">{#if busy}<Spinner small />{:else}{t('filesEmptyFolder')}{/if}</li>
       {/each}
     </ul>
   {/if}
 </section>
 
 {#if confirming}
-  <Modal title="Delete {confirming.name}?" onClose={() => (confirming = null)}>
+  <Modal title={confirming.dir ? t('filesDeleteFolderTitle') : t('filesDeleteFileTitle')} onClose={() => (confirming = null)}>
     {#snippet children()}
-      <p class="muted">{confirming.dir ? 'The folder and everything in it are deleted from' : 'It is deleted from'} {name}. This can't be undone.</p>
+      <p class="muted">{confirming.dir ? t('filesDeleteFolderBody', { name: confirming.name, host: name }) : t('filesDeleteFileBody', { name: confirming.name, host: name })}</p>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button text" type="button" onclick={close}>Cancel</button>
-      <button class="button danger" type="button" onclick={() => remove(confirming, close)}>Delete</button>
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button danger" type="button" onclick={() => remove(confirming, close)}>{t('commonDelete')}</button>
     {/snippet}
   </Modal>
 {/if}

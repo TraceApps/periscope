@@ -48,7 +48,7 @@
     if (!people) return '';
     const n = people.length;
     const admins = people.filter((p) => p.role === 'admin').length;
-    return `${n} ${n === 1 ? 'person' : 'people'} · ${admins} ${admins === 1 ? 'admin' : 'admins'}`;
+    return t('peopleSummary', { people: t('healthPeople', { count: n }), admins: t('peopleAdminsCount', { count: admins }) });
   });
 
   async function act(fn) {
@@ -69,7 +69,7 @@
 
   const cancelInvite = (token) => act(async () => {
     await api('DELETE', `/invites/${token}`);
-    toast('Invite canceled.');
+    toast(t('peopleInviteCanceled'));
     await load();
   });
 
@@ -77,11 +77,11 @@
 
 <div class="head">
   <div class="title">
-    <h1>People</h1>
+    <h1>{t('managePeople')}</h1>
     <p class="muted">{summary}</p>
   </div>
   <button class="button primary" type="button" onclick={() => { inviting = true; made = null; role = 'member'; }}>
-    <Icon name="user-plus" size={18} />Invite Person
+    <Icon name="user-plus" size={18} />{t('peopleInvite')}
   </button>
 </div>
 
@@ -90,15 +90,15 @@
 
 {#if invites.length}
   <section class="invites" aria-labelledby="waiting">
-    <h2 id="waiting">Invites Waiting</h2>
+    <h2 id="waiting">{t('peopleInvites')}</h2>
     {#each invites as i (i.token)}
       <div class="invite">
         <div class="stack">
-          <span>{i.role === 'admin' ? 'Admin' : 'Member'} invite</span>
-          <span class="sub">Made by {i.by}, works {until(i.expires)}</span>
+          <span>{t('peopleInviteFor', { role: i.role === 'admin' ? t('evRoleAdmin') : t('evRoleMember') })}</span>
+          <span class="sub">{t('peopleInviteExpires', { by: i.by, when: until(i.expires) })}</span>
         </div>
-        <div class="inline-copy"><Copy label="Invite Link" value={i.url} /></div>
-        <button class="button small" type="button" disabled={busy} onclick={() => cancelInvite(i.token)}>Cancel</button>
+        <div class="inline-copy"><Copy label={t('peopleInviteLink')} value={i.url} /></div>
+        <button class="button small" type="button" disabled={busy} onclick={() => cancelInvite(i.token)}>{t('peopleInviteCancel')}</button>
       </div>
     {/each}
   </section>
@@ -112,7 +112,7 @@
        the eye, and each row says what they label. -->
   <div class="table">
     <div class="row header" aria-hidden="true">
-      <span>Person</span><span>{t('peopleRole')}</span>
+      <span>{t('peoplePerson')}</span><span>{t('peopleRole')}</span>
       <span>{t('peopleComputersLabel')}</span><span>{t('peopleLastActiveLabel')}</span>
       <span></span>
     </div>
@@ -135,27 +135,27 @@
 {/if}
 
 {#if inviting}
-  <Modal title="Invite Person" onClose={() => (inviting = false)}>
+  <Modal title={t('peopleInvite')} onClose={() => (inviting = false)}>
     {#snippet children()}
       {#if made}
-        <p class="muted">{made.emailed ? `Sent to ${inviteEmail}. You can also send this link yourself.` : 'Send this link to them.'} They choose their own username and password.</p>
-        <Copy label="Invite Link" value={made.url} />
-        <p class="hint">Works once, {until(made.expires)}.</p>
+        <p class="muted">{t('peopleInviteBody')}{made.emailed ? ` ${t('peopleInviteEmailed')}` : ''}</p>
+        <Copy label={t('peopleInviteLink')} value={made.url} />
+        <p class="hint">{t('peopleLinkWorksOnce', { when: until(made.expires) })}</p>
       {:else}
         <fieldset>
-          <legend>As</legend>
+          <legend>{t('peopleRole')}</legend>
           <label class="choice" class:on={role === 'member'}>
             <input type="radio" bind:group={role} value="member">
-            <span><strong>Member</strong><span class="muted">Their own computers, and any shared with them.</span></span>
+            <span><strong>{t('peopleRoleMember')}</strong><span class="muted">{t('peopleRoleMemberBody')}</span></span>
           </label>
           <label class="choice" class:on={role === 'admin'}>
             <input type="radio" bind:group={role} value="admin">
-            <span><strong>Admin</strong><span class="muted">Every computer and person, and the server's settings.</span></span>
+            <span><strong>{t('peopleRoleAdmin')}</strong><span class="muted">{t('peopleRoleAdminBody')}</span></span>
           </label>
         </fieldset>
         {#if canEmail}
           <div class="field">
-            <label for="invite-email">Email It To (Optional)</label>
+            <label for="invite-email">{t('peopleInviteEmail')}</label>
             <input id="invite-email" type="email" bind:value={inviteEmail} autocomplete="off" placeholder="them@example.com">
           </div>
         {/if}
@@ -163,11 +163,11 @@
     {/snippet}
     {#snippet footer(close)}
       {#if made}
-        <button class="button primary" type="button" onclick={close}>Done</button>
+        <button class="button primary" type="button" onclick={close}>{t('manageDone')}</button>
       {:else}
-        <button class="button text" type="button" onclick={close}>Cancel</button>
+        <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
         <button class="button primary" type="button" disabled={busy} onclick={makeInvite}>
-          <Icon name="user-plus" size={18} />Make Invite Link</button>
+          <Icon name="user-plus" size={18} />{t('peopleInviteMake')}</button>
       {/if}
     {/snippet}
   </Modal>

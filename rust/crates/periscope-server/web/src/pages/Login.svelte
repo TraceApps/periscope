@@ -1,5 +1,6 @@
 <script>
   import { tick } from 'svelte';
+  import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
   import { sixDigits } from '../lib/codes.js';
   import AuthCard from './AuthCard.svelte';
@@ -109,21 +110,21 @@
   }
 </script>
 
-<AuthCard title={forgetting ? 'Reset Your Password' : asking ? 'Two-Step Verification' : 'Sign In'}>
+<AuthCard title={forgetting ? t('serverForgotTitle') : asking ? t('serverTwoStepTitle') : t('serverSignIn')}>
   {#if forgetting}
     <form onsubmit={forgot} style="display: flex; flex-direction: column; gap: 16px">
       {#if sent}
         <p class="muted" role="status">{sent}</p>
-        <button type="button" class="button" onclick={() => { forgetting = false; sent = ''; who = ''; }}>Back to Sign In</button>
+        <button type="button" class="button" onclick={() => { forgetting = false; sent = ''; who = ''; }}>{t('loginBackToSignIn')}</button>
       {:else}
-        <p class="muted">Enter your username or email address, and a link to choose a new password is sent to the address on your account.</p>
+        <p class="muted">{t('serverForgotBody')}</p>
         <div class="field">
-          <label for="who">Username or Email</label>
+          <label for="who">{t('serverForgotWho')}</label>
           <input id="who" bind:value={who} autocomplete="username" autocapitalize="off" required>
         </div>
         {#if error}<p class="error" role="alert">{error}</p>{/if}
-        <button class="button primary" disabled={busy || !who.trim()}>Send Link</button>
-        <div class="links"><button type="button" class="link" onclick={() => { forgetting = false; error = ''; }}>Back</button></div>
+        <button class="button primary" disabled={busy || !who.trim()}>{t('serverForgotSend')}</button>
+        <div class="links"><button type="button" class="link" onclick={() => { forgetting = false; error = ''; }}>{t('commonBack')}</button></div>
       {/if}
     </form>
   {:else}
@@ -131,11 +132,11 @@
     {#if asking}
       <p class="muted">
         {recovery
-          ? 'Enter one of the recovery codes you kept when you turned this on. Each works once.'
-          : 'Enter the 6-digit code from your authenticator app.'}
+          ? t('serverTwoStepRecoveryBody')
+          : t('serverTwoStepBody')}
       </p>
       <div class="field">
-        <label for="code">{recovery ? 'Recovery Code' : 'Code'}</label>
+        <label for="code">{recovery ? t('serverRecoveryCode') : t('serverTwoStepCode')}</label>
         {#if recovery}
           <input id="code" bind:this={codeInput} bind:value={code} autocomplete="off" autocapitalize="characters"
             spellcheck="false" maxlength="11" placeholder="XXXXX-XXXXX" required>
@@ -145,33 +146,33 @@
         {/if}
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
-      <button class="button primary" disabled={busy}>Verify</button>
+      <button class="button primary" disabled={busy}>{t('serverVerify')}</button>
       <button type="button" class="link" onclick={other}>
-        {recovery ? 'Use the Authenticator App' : 'Use a Recovery Code'}
+        {recovery ? t('serverUseAuthenticator') : t('serverUseRecoveryCode')}
       </button>
       <!-- Back, quietly under the rest, not a second link beside the first. -->
-      <button type="button" class="link back" onclick={back}>Back</button>
+      <button type="button" class="link back" onclick={back}>{t('commonBack')}</button>
     {:else}
       {#if providers.length}
         <div class="sso">
           {#each providers as p (p.id)}
-            <a class="button provider" href="/auth/oidc/{p.id}/start">{#if p.logo}<img src="/sso/{p.logo}.svg" alt="" width="20" height="20" />{/if}<span>Continue with {p.name}</span></a>
+            <a class="button provider" href="/auth/oidc/{p.id}/start">{#if p.logo}<img src="/sso/{p.logo}.svg" alt="" width="20" height="20" />{/if}<span>{t('serverSsoContinue', { provider: p.name })}</span></a>
           {/each}
         </div>
-        {#if passwords || forced}<div class="or"><span>or</span></div>{/if}
+        {#if passwords || forced}<div class="or"><span>{t('serverSsoOr')}</span></div>{/if}
       {/if}
       {#if passwords || forced || !providers.length}
       <div class="field">
-        <label for="username">Username</label>
+        <label for="username">{t('serverUsername')}</label>
         <input id="username" bind:value={username} autocomplete="username" autocapitalize="off" required>
       </div>
       <div class="field">
-        <label for="password">Password</label>
+        <label for="password">{t('serverPasswordLabel')}</label>
         <PasswordInput id="password" bind:value={password} autocomplete="current-password" required />
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
-      <button class="button primary" disabled={busy}>Sign In</button>
-      {#if canReset}<div class="links"><button type="button" class="link" onclick={() => { forgetting = true; error = ''; }}>Forgot Password?</button></div>{/if}
+      <button class="button primary" disabled={busy}>{t('serverSignIn')}</button>
+      {#if canReset}<div class="links"><button type="button" class="link" onclick={() => { forgetting = true; error = ''; }}>{t('serverForgotPassword')}</button></div>{/if}
       {:else if error}
         <p class="error" role="alert">{error}</p>
       {/if}

@@ -33,11 +33,11 @@
     ? t('pickedBoth', { computers: t('pickedComputers', { count: ds.length }), hosts: t('pickedHosts', { count: hs.length }) })
     : ds.length ? t('pickedComputers', { count: ds.length }) : t('pickedHosts', { count: hs.length });
   const titles = {
-    wake: `Wake ${what}`,
-    update: `Update Agent On ${what}`,
-    tag_add: `Add a Tag to ${what}`,
-    tag_remove: `Remove a Tag from ${what}`,
-    remove: `Remove ${what}`,
+    wake: t('bulkWakeTitle', { what }),
+    update: t('bulkUpdateTitle', { what }),
+    tag_add: t('bulkTagTitle'),
+    tag_remove: t('bulkUntagTitle'),
+    remove: t('bulkRemoveTitle', { count: ds.length }),
     delete: t('bulkDeleteTitle', { what }),
   };
   // svelte-ignore state_referenced_locally
@@ -135,7 +135,7 @@
             <form class="new" onsubmit={(e) => { e.preventDefault(); if (ready) run(); }}>
               <label class="field">
                 <span>{t('hostNewGroup')}</span>
-                <input bind:this={newName} bind:value={group} maxlength="40" autocomplete="off" placeholder="Home, Office, Family">
+                <input bind:this={newName} bind:value={group} maxlength="40" autocomplete="off" placeholder={t('editorGroupHint')}>
               </label>
             </form>
           {:else}
@@ -146,17 +146,17 @@
         </div>
       {:else if action === 'tag_add' || action === 'tag_remove'}
         <label class="field">
-          <span>Tag</span>
-          <input list="bulk-tags" bind:value={tag} maxlength="24" autocomplete="off" placeholder="office, laptop, kiosk">
+          <span>{t('deviceTagLabel')}</span>
+          <input list="bulk-tags" bind:value={tag} maxlength="24" autocomplete="off" placeholder={t('deviceTagHint')}>
           <datalist id="bulk-tags">{#each tags as tg (tg)}<option value={tg}></option>{/each}</datalist>
-          <span class="hint">Letters, digits, dashes and dots. Tags help you find computers and hosts and act on them together.</span>
+          <span class="hint">{t('bulkTagHint')}</span>
         </label>
       {:else if action === 'remove'}
-        <p class="muted">They leave the server and everyone they're shared with. Their agents stop connecting to this server. To add one again, make a new install link.</p>
+        <p class="muted">{t('bulkRemoveBody')}</p>
         <label class="check">
           <input type="checkbox" bind:checked={uninstall}>
-          <span>Also uninstall Periscope Agent from them
-            <span class="hint">An offline one uninstalls itself when it's next on.</span></span>
+          <span>{t('bulkUninstall')}
+            <span class="hint">{t('bulkUninstallHint')}</span></span>
         </label>
       {:else if action === 'delete'}
         <p class="muted">{synced ? t('bulkDeleteBodySynced') : t('bulkDeleteBody')}</p>
@@ -165,7 +165,7 @@
         <ul class="names">{#each names.slice(0, 6) as name, i (i)}<li>{name}</li>{/each}{#if names.length > 6}<li class="more">{t('bulkAndMore', { count: names.length - 6 })}</li>{/if}</ul>
       {/if}
     {:else if phase === 'run'}
-      <Spinner label="Working on {what.toLowerCase()}…" />
+      <Spinner label={t('bulkWorking', { what: what.toLowerCase() })} />
     {:else}
       <p class="summary" class:bad={ok < results.length}>
         <Icon name={icons[action]} size={18} />{t('bulkResultTitle', { ok, total: results.length, failed: results.length - ok })}
@@ -187,11 +187,11 @@
       <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
       {#if action !== 'move' || naming}
         <button class="button" class:danger={action === 'remove' || action === 'delete'} class:primary={action !== 'remove' && action !== 'delete'} type="button" disabled={!ready} onclick={run}>
-          <Icon name={icons[action]} size={18} />{action === 'remove' ? 'Remove' : action === 'delete' ? t('bulkDelete') : action === 'move' ? t('commonMove') : action === 'tag_add' ? 'Add Tag' : 'Remove Tag'}
+          <Icon name={icons[action]} size={18} />{action === 'remove' ? t('bulkRemove') : action === 'delete' ? t('bulkDelete') : action === 'move' ? t('commonMove') : action === 'tag_add' ? t('bulkTag') : t('bulkUntag')}
         </button>
       {/if}
     {:else if phase === 'done'}
-      <button class="button primary" type="button" onclick={close}>Done</button>
+      <button class="button primary" type="button" onclick={close}>{t('manageDone')}</button>
     {/if}
   {/snippet}
 </Modal>

@@ -449,45 +449,51 @@ EventLine describeEvent(
 }
 
 /// What a change was, as "was -> now" lines, for entries that kept what they
-/// changed from.
-List<String> diffLines(Map<String, Object?> e) {
+/// changed from: the same labels and words as the web console's diffLines
+/// (by the same keys), never the raw detail keys.
+List<String> diffLines(AppLocalizations l, Map<String, Object?> e) {
   final d = (e['detail'] as Map?)?.cast<String, Object?>() ?? const {};
   final from = d['from'];
-  const arrow = ' \u2192 ';
   String show(Object? v) => v is List
-      ? (v.isEmpty ? 'none' : v.join(', '))
-      : (v == null || v == '' ? 'none' : '$v');
+      ? (v.isEmpty ? l.activityDiffNone : v.join(', '))
+      : (v == null || v == '' ? l.activityDiffNone : '$v');
   final kind = e['kind'];
   if (kind == 'device_changed' && from is Map) {
-    // The same friendly labels and words the web console's diffLines uses,
-    // never the raw detail keys.
-    const labels = <String, String>{
-      'name': 'Name',
-      'group': 'Group',
-      'access': 'Connecting',
-      'tags': 'Tags',
-      'watch': 'Offline Alerts',
+    final labels = <String, String>{
+      'name': l.deviceName,
+      'group': l.deviceGroup,
+      'access': l.deviceConnecting,
+      'tags': l.deviceTags,
+      'watch': l.deviceWatch,
     };
     String word(String k, Object? v) => switch (k) {
-      'access' => v == 'ask' ? 'Ask Every Time' : 'Connect Right Away',
-      'watch' => v == true ? 'On' : 'Off',
+      'access' => v == 'ask' ? l.deviceAccessAsk : l.deviceAccessNow,
+      'watch' => v == true ? l.peopleOn : l.peopleOff,
       _ => show(v),
     };
     return <String>[
       for (final k in from.keys.cast<String>())
-        '${labels[k] ?? k}: ${word(k, from[k])}$arrow${word(k, d[k])}',
+        l.activityDiffLine(labels[k] ?? k, word(k, from[k]), word(k, d[k])),
     ];
   }
   if (kind == 'role_changed' && from is String) {
-    String role(Object? v) => v == 'admin' ? 'Admin' : 'Member';
-    return <String>['Role: ${role(from)}$arrow${role(d['role'])}'];
+    String role(Object? v) =>
+        v == 'admin' ? l.peopleRoleAdmin : l.peopleRoleMember;
+    return <String>[
+      l.activityDiffLine(l.peopleRole, role(from), role(d['role'])),
+    ];
   }
   if (kind == 'server_renamed' && from != null) {
-    return <String>['Name: ${show(from)}$arrow${show(d['to'])}'];
+    return <String>[
+      l.activityDiffLine(l.deviceName, show(from), show(d['to'])),
+    ];
   }
   if (kind == 'password_policy' && from != null) {
-    String policy(Object? p) => p == 'strong' ? 'Strong' : 'Standard';
-    return <String>['Password Policy: ${policy(from)}$arrow${policy(d['policy'])}'];
+    String policy(Object? p) =>
+        p == 'strong' ? l.evPolicyStrong : l.evPolicyStandard;
+    return <String>[
+      l.activityDiffLine(l.adminPolicy, policy(from), policy(d['policy'])),
+    ];
   }
   return const <String>[];
 }

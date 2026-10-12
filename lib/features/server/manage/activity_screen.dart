@@ -20,7 +20,12 @@ import 'manage_common.dart';
 /// to a name. Admins only. The same entries, worded the same, as the web
 /// console's Activity page.
 class ActivityScreen extends StatefulWidget {
-  const ActivityScreen({super.key});
+  const ActivityScreen({this.person, this.personName, super.key});
+
+  /// Only what this person did, from their page's See All Activity; the
+  /// filter shows as a chip that clears it.
+  final int? person;
+  final String? personName;
 
   @override
   State<ActivityScreen> createState() => _ActivityScreenState();
@@ -126,6 +131,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
   String? _error;
   String _filter = 'all';
   Timer? _typing;
+  late int? _person = widget.person;
 
   PeriscopeServer get _server => AppScope.of(context).server!;
 
@@ -157,6 +163,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
         query: <String, String>{
           if (kinds.isNotEmpty) 'kinds': kinds.join(','),
           if (q.isNotEmpty) 'q': q,
+          if (_person != null) 'person': '$_person',
           if (append && (_events?.isNotEmpty ?? false))
             'before': '${_events!.last['id']}',
         },
@@ -254,6 +261,22 @@ class _ActivityScreenState extends State<ActivityScreen> {
                         );
                       },
                     ),
+                    if (_person != null) ...<Widget>[
+                      const SizedBox(height: Tk.s3),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: InputChip(
+                          avatar: const Icon(PsIcons.user, size: 18),
+                          label: Text(
+                            l.activityOnlyPerson(widget.personName ?? ''),
+                          ),
+                          onDeleted: () {
+                            setState(() => _person = null);
+                            unawaited(_load());
+                          },
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: Tk.s3),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
@@ -385,7 +408,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
       }
       final rows = out.last.rows;
       final plain =
-          e['undoable'] != true && e['undone'] != true && diffLines(e).isEmpty;
+          e['undoable'] != true &&
+          e['undone'] != true &&
+          diffLines(l, e).isEmpty;
       final sig = plain
           ? '${e['kind']}|${e['ip'] ?? ''}|${describeEvent(l, e).text}'
           : null;
@@ -409,7 +434,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
   }) {
     final line = describeEvent(l, e);
     final ip = e['ip'] as String?;
-    final diff = diffLines(e);
+    final diff = diffLines(l, e);
     final at = (e['at'] as num?)?.toInt() ?? 0;
     // The time of day (the day is the group's); a run, from first to last.
     final when =

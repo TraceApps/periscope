@@ -1,14 +1,15 @@
 <!-- A load that failed: why, in the app's words, and a way to try again. -->
 <script>
   import Icon from './Icon.svelte';
+  import { t } from './i18n.js';
   let { error, onRetry, busy = false } = $props();
 </script>
 
 <div class="load-error" role="alert">
   <span class="mark"><Icon name="warning-circle" size={20} /></span>
-  <p>Couldn't load this: {error}</p>
+  <p>{t('manageLoadFailed', { error })}</p>
   {#if onRetry}
-    <button class="button" type="button" disabled={busy} onclick={onRetry}><Icon name="arrow-counter-clockwise" size={18} />Try Again</button>
+    <button class="button" type="button" disabled={busy} onclick={onRetry}><Icon name="arrow-counter-clockwise" size={18} />{t('manageTryAgain')}</button>
   {/if}
 </div>
 

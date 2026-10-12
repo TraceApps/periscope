@@ -832,7 +832,13 @@ class _JoinDialogState extends State<_JoinDialog> {
                   dimension: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Text(asking ? l.commonContinue : l.serverLinkJoin),
+              : Text(
+                  asking
+                      ? l.commonContinue
+                      : _reset
+                      ? l.serverLinkSetPassword
+                      : l.serverLinkCreateAccount,
+                ),
         ),
       ],
     );

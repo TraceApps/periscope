@@ -5,6 +5,7 @@
 // change winning, so the app and this page follow each other.
 
 import { api } from './api.js';
+import { t } from './i18n.js';
 
 /** When the list was last changed, as the server last said. */
 let keptAt = 0;
@@ -86,7 +87,7 @@ export function routerAddressNear(address) {
 }
 
 /** What the router form says in its notes, as the app's (wakeRouterNote). */
-export const ROUTER_NOTE = "Wakes machines and finds their addresses. Turn on SSH in the router's settings (on ASUS: Administration > System).";
+export const ROUTER_NOTE = t('wakeRouterNote');
 
 /** Between Account and the hosts' form, which is on Computers: a router to
  *  add as a new host (`add: { near }`), or a router's host to edit (`edit`,

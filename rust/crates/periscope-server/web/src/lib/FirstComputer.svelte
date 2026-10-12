@@ -101,7 +101,7 @@
       {:else if error}
         <LoadError {error} onRetry={start} />
       {:else}
-        <span class="spinner" role="status" aria-label="Making the install link"></span>
+        <span class="spinner" role="status" aria-label={t('addComputerMaking')}></span>
       {/if}
     </div>
     <div class="other">

@@ -7903,7 +7903,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountTwoStepOn.
   ///
   /// In en, this message translates to:
-  /// **'On. {left} recovery codes left.'**
+  /// **'{left, plural, =1{On. 1 recovery code left.} other{On. {left} recovery codes left.}}'**
   String accountTwoStepOn(int left);
 
   /// No description provided for @accountTwoStepOff.
@@ -8803,7 +8803,7 @@ abstract class AppLocalizations {
   /// No description provided for @bulkRemoveTitle.
   ///
   /// In en, this message translates to:
-  /// **'Remove {count} Computers?'**
+  /// **'{count, plural, =1{Remove 1 Computer?} other{Remove {count} Computers?}}'**
   String bulkRemoveTitle(int count);
 
   /// No description provided for @bulkRemoveBody.
@@ -10033,7 +10033,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceRemoveBody.
   ///
   /// In en, this message translates to:
-  /// **'It leaves the server and everyone it\'s shared with. Its agent stops connecting.'**
+  /// **'It leaves the server and everyone it\'s shared with. Its agent stops connecting. To add it again, make a new install link.'**
   String get deviceRemoveBody;
 
   /// No description provided for @deviceRemoveUninstall.
@@ -11650,6 +11650,18 @@ abstract class AppLocalizations {
   /// **'Continue to Sign In'**
   String get serverLinkJoin;
 
+  /// No description provided for @serverLinkCreateAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Account'**
+  String get serverLinkCreateAccount;
+
+  /// No description provided for @serverLinkSetPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Password'**
+  String get serverLinkSetPassword;
+
   /// No description provided for @serverYourName.
   ///
   /// In en, this message translates to:
@@ -12583,7 +12595,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsImportBody.
   ///
   /// In en, this message translates to:
-  /// **'From a file the app, or another app, exported, or a Periscope backup.'**
+  /// **'Exported from this app or another, or a Periscope backup.'**
   String get hostsImportBody;
 
   /// No description provided for @hostsFindOnNetwork.
@@ -14078,6 +14090,2214 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{free} free of {total}. Backups and the database need room to grow.'**
   String healthDiskLow(String free, String total);
+
+  /// No description provided for @sessionAuthHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic tries the strongest first. If the host says it can\'t find the user, or refuses, try TLS Only. Save it on the host under Edit.'**
+  String get sessionAuthHint;
+
+  /// No description provided for @sessionBrowserRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The browser didn\'t allow that.'**
+  String get sessionBrowserRefused;
+
+  /// No description provided for @sessionCantRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'This browser can\'t record.'**
+  String get sessionCantRecord;
+
+  /// No description provided for @sessionClipboardBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The browser didn\'t allow reading your clipboard.'**
+  String get sessionClipboardBlocked;
+
+  /// No description provided for @sessionClipboardEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Your clipboard has no text.'**
+  String get sessionClipboardEmpty;
+
+  /// No description provided for @sessionClipboardSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Clipboard sent. Paste on the computer with Ctrl+V.'**
+  String get sessionClipboardSent;
+
+  /// No description provided for @sessionConnectionLost.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection was lost.'**
+  String get sessionConnectionLost;
+
+  /// No description provided for @sessionDomainOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Domain (Optional)'**
+  String get sessionDomainOptional;
+
+  /// No description provided for @sessionEndedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The session ended.'**
+  String get sessionEndedDetail;
+
+  /// No description provided for @sessionExitFullScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit Full Screen'**
+  String get sessionExitFullScreen;
+
+  /// No description provided for @sessionFilesSentToDrive.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Sent to the Periscope drive on the computer.} other{{count} files sent to the Periscope drive on the computer.}}'**
+  String sessionFilesSentToDrive(int count);
+
+  /// No description provided for @sessionFullScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Full Screen'**
+  String get sessionFullScreen;
+
+  /// No description provided for @sessionFullScreenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t go full screen ({error}).'**
+  String sessionFullScreenFailed(String error);
+
+  /// No description provided for @sessionHideToolbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Toolbar'**
+  String get sessionHideToolbar;
+
+  /// No description provided for @sessionHostGone.
+  ///
+  /// In en, this message translates to:
+  /// **'That host isn\'t there.'**
+  String get sessionHostGone;
+
+  /// No description provided for @sessionInfoComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer'**
+  String get sessionInfoComputer;
+
+  /// No description provided for @sessionInfoPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture'**
+  String get sessionInfoPicture;
+
+  /// No description provided for @sessionInfoPictureRate.
+  ///
+  /// In en, this message translates to:
+  /// **'{fps} fps, {rate} from the server'**
+  String sessionInfoPictureRate(int fps, String rate);
+
+  /// No description provided for @sessionInfoThroughServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Through the server'**
+  String get sessionInfoThroughServer;
+
+  /// No description provided for @sessionInfoThroughServerTls.
+  ///
+  /// In en, this message translates to:
+  /// **'Through the server, encrypted (TLS)'**
+  String get sessionInfoThroughServerTls;
+
+  /// No description provided for @sessionMicBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The browser blocked the microphone, so the computer hears nothing.'**
+  String get sessionMicBlocked;
+
+  /// No description provided for @sessionMicUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No microphone could be opened.'**
+  String get sessionMicUnavailable;
+
+  /// No description provided for @sessionMouseCapturedEsc.
+  ///
+  /// In en, this message translates to:
+  /// **'Mouse captured. Press Esc to let it go.'**
+  String get sessionMouseCapturedEsc;
+
+  /// No description provided for @sessionMouseNotCaptured.
+  ///
+  /// In en, this message translates to:
+  /// **'The browser didn\'t capture the mouse.'**
+  String get sessionMouseNotCaptured;
+
+  /// No description provided for @sessionMuteMicrophone.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute Microphone'**
+  String get sessionMuteMicrophone;
+
+  /// No description provided for @sessionNothingKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing you type here is kept. It goes to the server only to sign in, and stays in this tab only to sign in again if the connection drops.'**
+  String get sessionNothingKept;
+
+  /// No description provided for @sessionPipFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start picture-in-picture ({error}).'**
+  String sessionPipFailed(String error);
+
+  /// No description provided for @sessionReconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnected.'**
+  String get sessionReconnected;
+
+  /// No description provided for @sessionScreenshotDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenshot saved.'**
+  String get sessionScreenshotDownloaded;
+
+  /// No description provided for @sessionSendMyClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Send My Clipboard'**
+  String get sessionSendMyClipboard;
+
+  /// No description provided for @sessionSendingFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending {name}: {done} of {total}'**
+  String sessionSendingFile(String name, String done, String total);
+
+  /// No description provided for @sessionSharedFilesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'On the computer this is the drive \"Periscope\". It\'s deleted when you disconnect.'**
+  String get sessionSharedFilesBody;
+
+  /// No description provided for @sessionSharedFilesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing yet. Files the computer saves to the Periscope drive show up here.'**
+  String get sessionSharedFilesEmpty;
+
+  /// No description provided for @sessionSharedFilesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'(a drive named Periscope on the computer)'**
+  String get sessionSharedFilesHint;
+
+  /// No description provided for @sessionTouchDirectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct: touch where you mean.'**
+  String get sessionTouchDirectHint;
+
+  /// No description provided for @sessionTouchTrackpadHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Trackpad: drag to move, tap to click, two fingers to right-click or scroll.'**
+  String get sessionTouchTrackpadHint;
+
+  /// No description provided for @sessionTypeOnComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Type on the Computer'**
+  String get sessionTypeOnComputer;
+
+  /// No description provided for @sessionUnmuteMicrophone.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute Microphone'**
+  String get sessionUnmuteMicrophone;
+
+  /// No description provided for @sessionUploadBrokeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'The upload broke off.'**
+  String get sessionUploadBrokeOff;
+
+  /// No description provided for @sessionUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The upload failed.'**
+  String get sessionUploadFailed;
+
+  /// No description provided for @sshChooseKeyFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Key File'**
+  String get sshChooseKeyFile;
+
+  /// No description provided for @sshNothingKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing you type here is saved. It goes to the server only to sign in.'**
+  String get sshNothingKept;
+
+  /// No description provided for @sshPassphraseOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase (If It Has One)'**
+  String get sshPassphraseOptional;
+
+  /// No description provided for @sshPromptAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer'**
+  String get sshPromptAnswer;
+
+  /// No description provided for @sshSignInWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In With'**
+  String get sshSignInWith;
+
+  /// No description provided for @sshThisHost.
+  ///
+  /// In en, this message translates to:
+  /// **'this host'**
+  String get sshThisHost;
+
+  /// No description provided for @terminalAnotherSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Another Session on {name}'**
+  String terminalAnotherSession(String name);
+
+  /// No description provided for @terminalCloseTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Close {name}'**
+  String terminalCloseTab(String name);
+
+  /// No description provided for @terminalCopyBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The browser wouldn\'t copy. Use Ctrl+Shift+C.'**
+  String get terminalCopyBlocked;
+
+  /// No description provided for @terminalFindShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in Terminal (Ctrl+Shift+F)'**
+  String get terminalFindShortcut;
+
+  /// No description provided for @terminalFullScreenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This browser won\'t go full screen here.'**
+  String get terminalFullScreenFailed;
+
+  /// No description provided for @terminalNewSession.
+  ///
+  /// In en, this message translates to:
+  /// **'New Session'**
+  String get terminalNewSession;
+
+  /// No description provided for @terminalNothingKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing you type here is saved. It goes to the server only to sign in, and this page keeps it only to open more sessions to this host until you leave.'**
+  String get terminalNothingKept;
+
+  /// No description provided for @terminalPasteBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The browser wouldn\'t paste. Use Ctrl+Shift+V.'**
+  String get terminalPasteBlocked;
+
+  /// No description provided for @terminalPowerAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'{action} {host}? Your sessions to it will end.'**
+  String terminalPowerAsk(String action, String host);
+
+  /// No description provided for @terminalPowerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Over this session\'s connection, as {user}. The machine needs to be set up to allow it (an administrator, or passwordless sudo, or the password asked for next).'**
+  String terminalPowerBody(String user);
+
+  /// No description provided for @terminalPowerPasswordFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Password for {user} (the machine asks for it to {action} it)'**
+  String terminalPowerPasswordFor(String user, String action);
+
+  /// No description provided for @terminalTextAndColors.
+  ///
+  /// In en, this message translates to:
+  /// **'Text and Colors'**
+  String get terminalTextAndColors;
+
+  /// No description provided for @wakeFlowCopyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t copy.'**
+  String get wakeFlowCopyFailed;
+
+  /// No description provided for @wakeFlowLoginNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{router} wakes it from its own network. Sign in to it; this isn\'t saved.'**
+  String wakeFlowLoginNote(String router);
+
+  /// No description provided for @wakeFlowLoginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake {host}'**
+  String wakeFlowLoginTitle(String host);
+
+  /// No description provided for @wakeFlowSignInToWake.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to wake it.'**
+  String get wakeFlowSignInToWake;
+
+  /// No description provided for @wakeFlowTrustAndWake.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust and Wake'**
+  String get wakeFlowTrustAndWake;
+
+  /// No description provided for @wakeFlowViaGone.
+  ///
+  /// In en, this message translates to:
+  /// **'The host {host} is woken through isn\'t there any more. Change Wake Through in Edit.'**
+  String wakeFlowViaGone(String host);
+
+  /// No description provided for @addComputerAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer Added'**
+  String get addComputerAdded;
+
+  /// No description provided for @addComputerAdminsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Admins'**
+  String get addComputerAdminsOnly;
+
+  /// No description provided for @addComputerGroupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups keep computers together: Home, Office, Family.'**
+  String get addComputerGroupHint;
+
+  /// No description provided for @addComputerMaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Making the install link…'**
+  String get addComputerMaking;
+
+  /// No description provided for @addComputerManyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A deploy key adds any number of computers with one install command, for a script or everyone\'s laptops. Make one on the Deploy page, where you can also limit how many computers and for how long.'**
+  String get addComputerManyBody;
+
+  /// No description provided for @addComputerOpenDeploy.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Deploy'**
+  String get addComputerOpenDeploy;
+
+  /// No description provided for @addComputerOrOpenLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Or Open This Link'**
+  String get addComputerOrOpenLink;
+
+  /// No description provided for @addComputerOrRunThere.
+  ///
+  /// In en, this message translates to:
+  /// **'Or Run This There'**
+  String get addComputerOrRunThere;
+
+  /// No description provided for @addComputerRunHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Run this on this computer: it downloads the agent and joins this server.'**
+  String get addComputerRunHere;
+
+  /// No description provided for @addComputerSendLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Send this link to the other computer, or open it there. The page it opens walks through the rest.'**
+  String get addComputerSendLink;
+
+  /// No description provided for @addComputerThis.
+  ///
+  /// In en, this message translates to:
+  /// **'This Computer'**
+  String get addComputerThis;
+
+  /// No description provided for @addComputerWhenConnects.
+  ///
+  /// In en, this message translates to:
+  /// **'When Someone Connects'**
+  String get addComputerWhenConnects;
+
+  /// No description provided for @addComputerWhich.
+  ///
+  /// In en, this message translates to:
+  /// **'Which Computer'**
+  String get addComputerWhich;
+
+  /// No description provided for @addComputerWorksOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Works once, for one computer, {until}.'**
+  String addComputerWorksOnce(String until);
+
+  /// No description provided for @bulkTagHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Letters, digits, dashes and dots. Tags help you find computers and hosts and act on them together.'**
+  String get bulkTagHint;
+
+  /// No description provided for @bulkUninstallHint.
+  ///
+  /// In en, this message translates to:
+  /// **'An offline one uninstalls itself when it\'s next on.'**
+  String get bulkUninstallHint;
+
+  /// No description provided for @bulkUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Agent on {what}'**
+  String bulkUpdateTitle(String what);
+
+  /// No description provided for @bulkWakeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake {what}'**
+  String bulkWakeTitle(String what);
+
+  /// No description provided for @bulkWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Working on {what}…'**
+  String bulkWorking(String what);
+
+  /// No description provided for @commandBarTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Command Bar'**
+  String get commandBarTitle;
+
+  /// No description provided for @computersAdminCanUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'An admin can update it.'**
+  String get computersAdminCanUpdate;
+
+  /// No description provided for @computersDeleteHostBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s deleted from the Periscope app too. This can\'t be undone.'**
+  String get computersDeleteHostBody;
+
+  /// No description provided for @computersDuplicated.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicated as {name}.'**
+  String computersDuplicated(String name);
+
+  /// No description provided for @computersFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite'**
+  String get computersFavorite;
+
+  /// No description provided for @computersGroupActions.
+  ///
+  /// In en, this message translates to:
+  /// **'{group} Group Actions'**
+  String computersGroupActions(String group);
+
+  /// No description provided for @computersGroupRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Renamed {from} to {to}.'**
+  String computersGroupRenamed(String from, String to);
+
+  /// No description provided for @computersGroupRenameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Renamed here and in the app, for its computers and saved hosts alike. Who it\'s shared with stays the same.'**
+  String get computersGroupRenameHint;
+
+  /// No description provided for @computersGroupSharedEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosts Shared With Everyone'**
+  String get computersGroupSharedEveryone;
+
+  /// No description provided for @computersGroupSharedWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosts Shared With {count}'**
+  String computersGroupSharedWith(int count);
+
+  /// No description provided for @computersGroupUngrouped.
+  ///
+  /// In en, this message translates to:
+  /// **'The hosts in {group} are ungrouped.'**
+  String computersGroupUngrouped(String group);
+
+  /// No description provided for @computersHelpSessionFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Help session for {owner}'**
+  String computersHelpSessionFor(String owner);
+
+  /// No description provided for @computersHostDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} deleted.'**
+  String computersHostDeleted(String name);
+
+  /// No description provided for @computersHostsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'An admin can turn on RDP, VNC and SSH machines here.'**
+  String get computersHostsOff;
+
+  /// No description provided for @computersHostsOffAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on the web terminal in Server > Features to add RDP, VNC and SSH machines.'**
+  String get computersHostsOffAdmin;
+
+  /// No description provided for @computersKindAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All Kinds'**
+  String get computersKindAll;
+
+  /// No description provided for @computersMoreFor.
+  ///
+  /// In en, this message translates to:
+  /// **'More for {name}'**
+  String computersMoreFor(String name);
+
+  /// No description provided for @computersNotMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Not moved.'**
+  String get computersNotMoved;
+
+  /// No description provided for @computersSearchTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Words match name, address, system, person, group and tags. Narrow with tag:, group:, os:, owner:, status: (online, asleep, offline, in-use, shared, mine) or agent: (old, current). Put - before one to turn it around. Ctrl+K or / finds anything, anywhere.'**
+  String get computersSearchTip;
+
+  /// No description provided for @computersSectionActions.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} Actions'**
+  String computersSectionActions(String name);
+
+  /// No description provided for @computersSelectedActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions for the {count} Selected'**
+  String computersSelectedActions(int count);
+
+  /// No description provided for @computersSelectOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Select {name}'**
+  String computersSelectOne(String name);
+
+  /// No description provided for @computersSharedWithEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared with everyone'**
+  String get computersSharedWithEveryone;
+
+  /// No description provided for @computersSharedWithPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Shared with 1 person} other{Shared with {count} people}}'**
+  String computersSharedWithPeople(int count);
+
+  /// No description provided for @computersShowOnlyTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Only {tag}'**
+  String computersShowOnlyTag(String tag);
+
+  /// No description provided for @computersUnknownSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown system'**
+  String get computersUnknownSystem;
+
+  /// No description provided for @computersUpdateAgentFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Periscope Agent (Now {version})'**
+  String computersUpdateAgentFrom(String version);
+
+  /// No description provided for @computersUpdateAgentTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Periscope Agent'**
+  String get computersUpdateAgentTip;
+
+  /// No description provided for @computersUpdateFailedRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Failed: Try Again'**
+  String get computersUpdateFailedRetry;
+
+  /// No description provided for @computersUpdateRetryTip.
+  ///
+  /// In en, this message translates to:
+  /// **'{detail} Click to try again.'**
+  String computersUpdateRetryTip(String detail);
+
+  /// No description provided for @computersUpdateWhenOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'It can be updated when it\'s online.'**
+  String get computersUpdateWhenOnline;
+
+  /// No description provided for @computersUpdating.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating…'**
+  String get computersUpdating;
+
+  /// No description provided for @computersUpdatingAfterSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating after the session…'**
+  String get computersUpdatingAfterSession;
+
+  /// No description provided for @computersWakeAndConnectTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake and Connect to {name}'**
+  String computersWakeAndConnectTo(String name);
+
+  /// No description provided for @hostEditorAddressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The server connects from where it runs, so use an address it can reach, not only one your browser can.'**
+  String get hostEditorAddressHint;
+
+  /// No description provided for @hostEditorAddressNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an address to connect to.'**
+  String get hostEditorAddressNeeded;
+
+  /// No description provided for @hostEditorAddressPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'server.example.com or 192.168.1.20'**
+  String get hostEditorAddressPlaceholder;
+
+  /// No description provided for @hostEditorComputersOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'The Computer\'s Own'**
+  String get hostEditorComputersOwn;
+
+  /// No description provided for @hostEditorConnectionOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection Options'**
+  String get hostEditorConnectionOptions;
+
+  /// No description provided for @hostEditorDisplayOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Display Options'**
+  String get hostEditorDisplayOptions;
+
+  /// No description provided for @hostEditorEffectsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows computers honor the effects; KDE\'s remote desktop streams its screen as it is.'**
+  String get hostEditorEffectsHint;
+
+  /// No description provided for @hostEditorFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Favorites (kept at the top of its group)'**
+  String get hostEditorFavorite;
+
+  /// No description provided for @hostEditorForgetAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Forget it? The next connection will ask you to check and trust it again. If the app trusts it too, forget it there as well (Settings > Security > Trusted Servers), or the app\'s next sync brings it back.'**
+  String get hostEditorForgetAsk;
+
+  /// No description provided for @hostEditorForgetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed on purpose (a reinstall, say)? Forget it and the next connection asks again.'**
+  String get hostEditorForgetHint;
+
+  /// No description provided for @hostEditorKeyFileTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'That file is too big to be a private key (64 KB at most).'**
+  String get hostEditorKeyFileTooBig;
+
+  /// No description provided for @hostEditorKeyFileUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read that file.'**
+  String get hostEditorKeyFileUnreadable;
+
+  /// No description provided for @hostEditorKeyForgotten.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot the key trusted for {name}. The next connection asks again.'**
+  String hostEditorKeyForgotten(String name);
+
+  /// No description provided for @hostEditorLastEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'Last edited {when}, here or in the app. If it changes elsewhere while this is open, saving is refused so nothing is overwritten.'**
+  String hostEditorLastEdited(String when);
+
+  /// No description provided for @hostEditorMicrophoneNote.
+  ///
+  /// In en, this message translates to:
+  /// **'(when the computer asks for one)'**
+  String get hostEditorMicrophoneNote;
+
+  /// No description provided for @hostEditorNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Connect opens it without saving, so a name is only needed to save it.'**
+  String get hostEditorNameHint;
+
+  /// No description provided for @hostEditorNotesHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Never a place for passwords.'**
+  String get hostEditorNotesHelp;
+
+  /// No description provided for @hostEditorPasswordsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords, the gateway\'s included, are typed each time and never kept.'**
+  String get hostEditorPasswordsNote;
+
+  /// No description provided for @hostEditorTagsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'lab, windows, nas'**
+  String get hostEditorTagsHint;
+
+  /// No description provided for @hostEditorTextSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Text Size on the Computer'**
+  String get hostEditorTextSize;
+
+  /// No description provided for @hostEditorTrustedCertificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted Certificate'**
+  String get hostEditorTrustedCertificate;
+
+  /// No description provided for @hostEditorTrustedKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted Key'**
+  String get hostEditorTrustedKey;
+
+  /// No description provided for @hostEditorViewOnlyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'(your mouse, keyboard and clipboard are not sent)'**
+  String get hostEditorViewOnlyNote;
+
+  /// No description provided for @hostEditorVncSizeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A virtual desktop takes the size chosen here; a real screen keeps its own.'**
+  String get hostEditorVncSizeHint;
+
+  /// No description provided for @hostEditorWakeThroughHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'A router or another SSH host on its network wakes it (the same setting as in the app). You type that host\'s sign-in when you press Wake; it isn\'t saved.'**
+  String get hostEditorWakeThroughHelp;
+
+  /// No description provided for @hostImportChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Files'**
+  String get hostImportChoose;
+
+  /// No description provided for @hostImportChooseOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Other Files'**
+  String get hostImportChooseOther;
+
+  /// No description provided for @hostImportDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{One is already in your hosts, so it isn\'t imported again.} other{{count} are already in your hosts, so they aren\'t imported again.}}'**
+  String hostImportDuplicates(int count);
+
+  /// No description provided for @hostImportImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported'**
+  String get hostImportImported;
+
+  /// No description provided for @hostImportImporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing…'**
+  String get hostImportImporting;
+
+  /// No description provided for @hostImportNoPasswords.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords and keys are never imported: you type them to sign in.'**
+  String get hostImportNoPasswords;
+
+  /// No description provided for @hostImportNothingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope can import .rdp files, Remmina profiles (.remmina), SSH configs (~/.ssh/config) and Periscope host lists. These files weren\'t any of those, or held no hosts.'**
+  String get hostImportNothingBody;
+
+  /// No description provided for @hostImportPickBody.
+  ///
+  /// In en, this message translates to:
+  /// **'From .rdp files, Remmina profiles (.remmina), an SSH config (~/.ssh/config), a Periscope host list or a Periscope backup. The files are read in this browser, and nothing is saved until you choose what to import.'**
+  String get hostImportPickBody;
+
+  /// No description provided for @hostImportReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read {name}.'**
+  String hostImportReadFailed(String name);
+
+  /// No description provided for @agentLogAllLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'All Logs'**
+  String get agentLogAllLogs;
+
+  /// No description provided for @agentLogNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} didn\'t send its log.'**
+  String agentLogNotSent(String name);
+
+  /// No description provided for @deviceGroupChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Group'**
+  String get deviceGroupChange;
+
+  /// No description provided for @deviceHardwareLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Its hardware shows once its agent is updated and online.'**
+  String get deviceHardwareLater;
+
+  /// No description provided for @deviceLogsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs'**
+  String get deviceLogsLabel;
+
+  /// No description provided for @deviceRemoveUninstallOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'It stops, and nobody can connect to it with Periscope any more.'**
+  String get deviceRemoveUninstallOnline;
+
+  /// No description provided for @deviceRemoveUninstallOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s offline: it uninstalls itself when it\'s next on.'**
+  String get deviceRemoveUninstallOffline;
+
+  /// No description provided for @deviceRenameNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename {name}'**
+  String deviceRenameNamed(String name);
+
+  /// No description provided for @deviceTagAddPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a tag: office, laptop'**
+  String get deviceTagAddPlaceholder;
+
+  /// No description provided for @deviceTagRemoveNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {tag}'**
+  String deviceTagRemoveNamed(String tag);
+
+  /// No description provided for @deviceWakeThroughHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A router or another SSH host on its network can wake it instead: you type that host\'s sign-in when you press Wake; it isn\'t saved.'**
+  String get deviceWakeThroughHint;
+
+  /// No description provided for @deviceWatchBodyAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'A message goes out if it stays offline for a while, and when it\'s back (Server > Notifications).'**
+  String get deviceWatchBodyAdmin;
+
+  /// No description provided for @deviceWatchOff.
+  ///
+  /// In en, this message translates to:
+  /// **'No message if it goes offline.'**
+  String get deviceWatchOff;
+
+  /// No description provided for @powerTrust.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust and Continue'**
+  String get powerTrust;
+
+  /// No description provided for @serverLogCopyFailedWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t copy the log. Use Save instead.'**
+  String get serverLogCopyFailedWeb;
+
+  /// No description provided for @shareLinkAnyNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Any number'**
+  String get shareLinkAnyNumber;
+
+  /// No description provided for @shareLinkMadeBy.
+  ///
+  /// In en, this message translates to:
+  /// **'made by {name}'**
+  String shareLinkMadeBy(String name);
+
+  /// No description provided for @shareLinkNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New Link'**
+  String get shareLinkNew;
+
+  /// No description provided for @shareLinkOpens.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens (Optional)'**
+  String get shareLinkOpens;
+
+  /// No description provided for @shareLinkTurnedOff.
+  ///
+  /// In en, this message translates to:
+  /// **'The link is off.'**
+  String get shareLinkTurnedOff;
+
+  /// No description provided for @shareLoadingPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading people…'**
+  String get shareLoadingPeople;
+
+  /// No description provided for @shareRightControlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the pointer, type, and use game controllers'**
+  String get shareRightControlHint;
+
+  /// No description provided for @shareRightFilesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Send and fetch files'**
+  String get shareRightFilesHint;
+
+  /// No description provided for @shareRightClipboardHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy and paste between their device and it'**
+  String get shareRightClipboardHint;
+
+  /// No description provided for @shareRightsOf.
+  ///
+  /// In en, this message translates to:
+  /// **'What {name} May Do'**
+  String shareRightsOf(String name);
+
+  /// No description provided for @accountEmailAndSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Email and Sign-In Methods'**
+  String get accountEmailAndSignIn;
+
+  /// No description provided for @accountIntroAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'You on this server: signed in as {username} (admin). How Periscope looks is under Settings.'**
+  String accountIntroAdmin(String username);
+
+  /// No description provided for @accountIntroMember.
+  ///
+  /// In en, this message translates to:
+  /// **'You on this server: signed in as {username} (member). How Periscope looks is under Settings.'**
+  String accountIntroMember(String username);
+
+  /// No description provided for @accountNameBody.
+  ///
+  /// In en, this message translates to:
+  /// **'How you show up to others here, and at a computer you connect to.'**
+  String get accountNameBody;
+
+  /// No description provided for @accountPasswordAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'New Password Again'**
+  String get accountPasswordAgain;
+
+  /// No description provided for @accountPasswordChangedAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'Password changed.'**
+  String get accountPasswordChangedAlone;
+
+  /// No description provided for @accountPasswordHintStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 10 characters, and hard to guess.'**
+  String get accountPasswordHintStrong;
+
+  /// No description provided for @accountRecoveryCopyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t copy them. Download them instead.'**
+  String get accountRecoveryCopyFailed;
+
+  /// No description provided for @accountRecoveryFileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery codes for {user}'**
+  String accountRecoveryFileTitle(String user);
+
+  /// No description provided for @accountRecoveryFileTitleOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery codes for {user} on {server}'**
+  String accountRecoveryFileTitleOn(String user, String server);
+
+  /// No description provided for @accountRecoveryFileBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Each signs you in once, in place of a code from your authenticator app.'**
+  String get accountRecoveryFileBody;
+
+  /// No description provided for @accountSignInAddedPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Added.'**
+  String get accountSignInAddedPlain;
+
+  /// No description provided for @accountSyncBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The Periscope apps can keep your saved connections here, encrypted with a sync passphrase only you know, to restore on a new device or keep your devices in step. This server can\'t read them. Turn it on in the app, under Account.'**
+  String get accountSyncBody;
+
+  /// No description provided for @accountSyncLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last Synced'**
+  String get accountSyncLast;
+
+  /// No description provided for @accountSyncFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{when} from {device}'**
+  String accountSyncFrom(String when, String device);
+
+  /// No description provided for @accountSyncSomeDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'a device'**
+  String get accountSyncSomeDevice;
+
+  /// No description provided for @accountSyncSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get accountSyncSize;
+
+  /// No description provided for @accountSyncVersions.
+  ///
+  /// In en, this message translates to:
+  /// **'Versions Kept'**
+  String get accountSyncVersions;
+
+  /// No description provided for @accountSyncVersionsValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} (the last few, for undoing a bad sync)'**
+  String accountSyncVersionsValue(int count);
+
+  /// No description provided for @accountSyncNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is kept for you yet.'**
+  String get accountSyncNothing;
+
+  /// No description provided for @accountTwoStepOpenApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Authenticator App'**
+  String get accountTwoStepOpenApp;
+
+  /// No description provided for @accountTwoStepTurnedOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step verification is off.'**
+  String get accountTwoStepTurnedOff;
+
+  /// No description provided for @navMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Main'**
+  String get navMain;
+
+  /// No description provided for @navServerDown.
+  ///
+  /// In en, this message translates to:
+  /// **'The server isn\'t answering. Try again in a moment.'**
+  String get navServerDown;
+
+  /// No description provided for @navYouAdminOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin on {server}'**
+  String navYouAdminOn(String server);
+
+  /// No description provided for @navYouMemberOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Member on {server}'**
+  String navYouMemberOn(String server);
+
+  /// No description provided for @navYouMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'You, {name}: Account, Settings, Sign Out'**
+  String navYouMenu(String name);
+
+  /// No description provided for @settingsAppearanceFollowsWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme, accent and motion follow your account (the app\'s too); text size and spacing are for this browser.'**
+  String get settingsAppearanceFollowsWeb;
+
+  /// No description provided for @settingsWebIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'How Periscope looks and works in this browser.'**
+  String get settingsWebIntro;
+
+  /// No description provided for @settingsLicensesIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Periscope is built on 1 open source package.} other{Periscope is built on {count} open source packages.}} Each is listed with the license it comes under.'**
+  String settingsLicensesIntro(int count);
+
+  /// No description provided for @settingsLicensesSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search packages'**
+  String get settingsLicensesSearch;
+
+  /// No description provided for @settingsLicensesNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No package called “{query}”.'**
+  String settingsLicensesNone(String query);
+
+  /// No description provided for @shortcutsKeysCommandBar.
+  ///
+  /// In en, this message translates to:
+  /// **'/ or Ctrl+K'**
+  String get shortcutsKeysCommandBar;
+
+  /// No description provided for @wakeRouterSameList.
+  ///
+  /// In en, this message translates to:
+  /// **'The same list as the app\'s Settings > Wake.'**
+  String get wakeRouterSameList;
+
+  /// No description provided for @wakeRouterNeedsTerminalAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'A router is one of your saved SSH hosts, which needs the web terminal on. Turn it on in Server > Features.'**
+  String get wakeRouterNeedsTerminalAdmin;
+
+  /// No description provided for @wakeRouterNeedsTerminalMember.
+  ///
+  /// In en, this message translates to:
+  /// **'A router is one of your saved SSH hosts, which needs the web terminal on. An admin can turn it on.'**
+  String get wakeRouterNeedsTerminalMember;
+
+  /// No description provided for @wakeRouterNoGuess.
+  ///
+  /// In en, this message translates to:
+  /// **'Detect Networks reads them from the router.'**
+  String get wakeRouterNoGuess;
+
+  /// No description provided for @wakeRouterMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{A router from the app is not among your saved hosts here, so it can\'t be used yet.} other{{count} routers from the app are not among your saved hosts here, so they can\'t be used yet.}} In the app, turn on Account > Sync > Show My Hosts in the Web Console, and check the router isn\'t set to Keep Off the Web Console.'**
+  String wakeRouterMissing(int count);
+
+  /// No description provided for @wakeRouterNetworksLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Networks'**
+  String get wakeRouterNetworksLabel;
+
+  /// No description provided for @wakeRouterReadingShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading…'**
+  String get wakeRouterReadingShort;
+
+  /// No description provided for @wakeRouterTrust.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust and Detect'**
+  String get wakeRouterTrust;
+
+  /// No description provided for @wakeRouterSignInNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to {name} to read the networks it\'s on. This isn\'t saved.'**
+  String wakeRouterSignInNote(String name);
+
+  /// No description provided for @wakeRouterSignInNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to read its networks.'**
+  String get wakeRouterSignInNeeded;
+
+  /// No description provided for @activityDiffLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}: {was} → {now}'**
+  String activityDiffLine(String label, String was, String now);
+
+  /// No description provided for @activityDiffNone.
+  ///
+  /// In en, this message translates to:
+  /// **'none'**
+  String get activityDiffNone;
+
+  /// No description provided for @activityLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading'**
+  String get activityLoading;
+
+  /// No description provided for @activitySearchLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Search Activity'**
+  String get activitySearchLabel;
+
+  /// No description provided for @activityShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get activityShow;
+
+  /// No description provided for @filesActionsFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions for {name}'**
+  String filesActionsFor(String name);
+
+  /// No description provided for @filesAsksFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Asks someone at the computer first: connect to send files'**
+  String get filesAsksFirst;
+
+  /// No description provided for @filesBrowseIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse, download and send files on {name} without opening its screen.'**
+  String filesBrowseIntro(String name);
+
+  /// No description provided for @filesComputerOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is offline. Its files open once it\'s back.'**
+  String filesComputerOffline(String name);
+
+  /// No description provided for @filesConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
+  String get filesConnecting;
+
+  /// No description provided for @filesDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected.'**
+  String get filesDisconnected;
+
+  /// No description provided for @filesEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A computer with Periscope\'s agent, or a saved SSH host, shows here.'**
+  String get filesEmptyBody;
+
+  /// No description provided for @filesEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No Files to Open Yet'**
+  String get filesEmptyTitle;
+
+  /// No description provided for @filesFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get filesFolder;
+
+  /// No description provided for @filesFolderName.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder Name'**
+  String get filesFolderName;
+
+  /// No description provided for @filesFolderNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder name'**
+  String get filesFolderNameHint;
+
+  /// No description provided for @filesHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get filesHome;
+
+  /// No description provided for @filesIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse, download and send files, without opening the screen.'**
+  String get filesIntro;
+
+  /// No description provided for @filesMachinesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Machines with Files'**
+  String get filesMachinesLabel;
+
+  /// No description provided for @filesNewName.
+  ///
+  /// In en, this message translates to:
+  /// **'New Name'**
+  String get filesNewName;
+
+  /// No description provided for @filesSentTo.
+  ///
+  /// In en, this message translates to:
+  /// **'{file} sent to {host}.'**
+  String filesSentTo(String file, String host);
+
+  /// No description provided for @filesSignInNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing you type here is saved. It goes to the server only to sign in, and the server keeps the connection only while this page is open.'**
+  String get filesSignInNote;
+
+  /// No description provided for @peopleAdminsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 admin} other{{count} admins}}'**
+  String peopleAdminsCount(int count);
+
+  /// No description provided for @peopleLinkWorksOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Works once, {when}.'**
+  String peopleLinkWorksOnce(String when);
+
+  /// No description provided for @peoplePerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Person'**
+  String get peoplePerson;
+
+  /// No description provided for @peopleSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{people}, {admins}'**
+  String peopleSummary(String people, String admins);
+
+  /// No description provided for @sessionsDisconnectedFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected from {host}.'**
+  String sessionsDisconnectedFrom(String host);
+
+  /// No description provided for @sessionsEndForGood.
+  ///
+  /// In en, this message translates to:
+  /// **'To stop someone for good, share the computer with fewer people or remove their account.'**
+  String get sessionsEndForGood;
+
+  /// No description provided for @sessionsInAnotherTab.
+  ///
+  /// In en, this message translates to:
+  /// **'In another tab'**
+  String get sessionsInAnotherTab;
+
+  /// No description provided for @sessionsIntroAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s open now: yours, then everyone else\'s.'**
+  String get sessionsIntroAdmin;
+
+  /// No description provided for @sessionsIntroMember.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s open now: yours, then who is on your computers.'**
+  String get sessionsIntroMember;
+
+  /// No description provided for @adminAlertsEmailBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Each admin with an address under Account.'**
+  String get adminAlertsEmailBody;
+
+  /// No description provided for @adminEmailSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get adminEmailSaving;
+
+  /// No description provided for @adminEmailSecureBody.
+  ///
+  /// In en, this message translates to:
+  /// **'On for port 465. Off for 587, which upgrades by itself where the server offers it.'**
+  String get adminEmailSecureBody;
+
+  /// No description provided for @adminEmailSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get adminEmailSending;
+
+  /// No description provided for @adminEmailTestBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tries what\'s in the form now, without saving it.'**
+  String get adminEmailTestBody;
+
+  /// No description provided for @adminEmailTestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a Test Email'**
+  String get adminEmailTestTitle;
+
+  /// No description provided for @adminEmailTurnedOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Email is off.'**
+  String get adminEmailTurnedOff;
+
+  /// No description provided for @adminPasswords.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords'**
+  String get adminPasswords;
+
+  /// No description provided for @adminServerNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get adminServerNameHint;
+
+  /// No description provided for @adminSsoAddsPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'adds new people'**
+  String get adminSsoAddsPeople;
+
+  /// No description provided for @adminSsoAdminsBy.
+  ///
+  /// In en, this message translates to:
+  /// **'admins by {claim}'**
+  String adminSsoAdminsBy(String claim);
+
+  /// No description provided for @adminSsoAutoRegisterBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone the provider lets in gets a member account, with no password. Leave it off to add people yourself.'**
+  String get adminSsoAutoRegisterBody;
+
+  /// No description provided for @adminSsoEditName.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit {name}'**
+  String adminSsoEditName(String name);
+
+  /// No description provided for @adminSsoEnabledBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Off hides its button, and keeps everything else.'**
+  String get adminSsoEnabledBody;
+
+  /// No description provided for @adminSsoIssuerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The provider\'s address, as it names itself. Periscope finds the rest at that address + /.well-known/openid-configuration.'**
+  String get adminSsoIssuerHint;
+
+  /// No description provided for @adminSsoLinkByEmailBody.
+  ///
+  /// In en, this message translates to:
+  /// **'When the provider says an address is verified and it\'s one person\'s here (Account), they\'re signed in as them.'**
+  String get adminSsoLinkByEmailBody;
+
+  /// No description provided for @adminSsoLinkedByHand.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked by hand only'**
+  String get adminSsoLinkedByHand;
+
+  /// No description provided for @adminSsoLinksByEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Links by verified email'**
+  String get adminSsoLinksByEmail;
+
+  /// No description provided for @adminSsoLockedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Set by PERISCOPE_OIDC_... in the server\'s environment'**
+  String get adminSsoLockedTip;
+
+  /// No description provided for @adminSsoNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'People see \"Sign in with {name}\".'**
+  String adminSsoNameHint(String name);
+
+  /// No description provided for @adminSsoOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get adminSsoOff;
+
+  /// No description provided for @adminSsoPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider'**
+  String get adminSsoPreset;
+
+  /// No description provided for @adminSsoPresetOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Another'**
+  String get adminSsoPresetOther;
+
+  /// No description provided for @adminSsoRedirect.
+  ///
+  /// In en, this message translates to:
+  /// **'Redirect Address'**
+  String get adminSsoRedirect;
+
+  /// No description provided for @adminSsoRegisterFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Register Periscope with the provider first, with this as its redirect address:'**
+  String get adminSsoRegisterFirst;
+
+  /// No description provided for @backupServerBackingUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Backing Up…'**
+  String get backupServerBackingUp;
+
+  /// No description provided for @backupServerEveryDay.
+  ///
+  /// In en, this message translates to:
+  /// **'A backup every day at {at}.'**
+  String backupServerEveryDay(String at);
+
+  /// No description provided for @backupServerEveryMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'A backup on the 1st of every month at {at}.'**
+  String backupServerEveryMonth(String at);
+
+  /// No description provided for @backupServerEverySunday.
+  ///
+  /// In en, this message translates to:
+  /// **'A backup every Sunday at {at}.'**
+  String backupServerEverySunday(String at);
+
+  /// No description provided for @backupServerFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept in {folder}.'**
+  String backupServerFolder(String folder);
+
+  /// No description provided for @backupServerFolderInData.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept in {folder}, inside the data folder: a copy somewhere else (another disk or machine) is what protects you from losing the disk. Point PERISCOPE_BACKUP_PATH at one, or download them.'**
+  String backupServerFolderInData(String folder);
+
+  /// No description provided for @backupServerNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next: {when}.'**
+  String backupServerNext(String when);
+
+  /// No description provided for @backupServerTimeUtc.
+  ///
+  /// In en, this message translates to:
+  /// **'{utc} UTC'**
+  String backupServerTimeUtc(String utc);
+
+  /// No description provided for @deployBuildHash.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {sha}'**
+  String deployBuildHash(String sha);
+
+  /// No description provided for @deployIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Add many computers at once, and keep every agent up to date.'**
+  String get deployIntro;
+
+  /// No description provided for @deployKeyDaysOption.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String deployKeyDaysOption(int count);
+
+  /// No description provided for @deployKeyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Or Open This Link There'**
+  String get deployKeyLink;
+
+  /// No description provided for @deployKeyNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Office laptops'**
+  String get deployKeyNameHint;
+
+  /// No description provided for @deployKeyRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'The deploy key “{name}” is off.'**
+  String deployKeyRevoked(String name);
+
+  /// No description provided for @deployKeyUntilOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Until turned off'**
+  String get deployKeyUntilOff;
+
+  /// No description provided for @deployKeyWorksFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Works For'**
+  String get deployKeyWorksFor;
+
+  /// No description provided for @deployKeysHideOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide {count} Turned Off'**
+  String deployKeysHideOff(int count);
+
+  /// No description provided for @deployKeysNoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Make one to add many computers with a single install command.'**
+  String get deployKeysNoneBody;
+
+  /// No description provided for @deployKeysNoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No Deploy Keys Yet'**
+  String get deployKeysNoneTitle;
+
+  /// No description provided for @deployKeysShowOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {count} Turned Off'**
+  String deployKeysShowOff(int count);
+
+  /// No description provided for @deployNoBuildPut.
+  ///
+  /// In en, this message translates to:
+  /// **'No build on this server. Put {file} in its agents folder.'**
+  String deployNoBuildPut(String file);
+
+  /// No description provided for @deployNoteAfterSession.
+  ///
+  /// In en, this message translates to:
+  /// **', after the session'**
+  String get deployNoteAfterSession;
+
+  /// No description provided for @deployNoteOffline.
+  ///
+  /// In en, this message translates to:
+  /// **', offline'**
+  String get deployNoteOffline;
+
+  /// No description provided for @deployOnBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{current} of 1 computer is on this server\'s build.} other{{current} of {count} computers are on this server\'s build.}}'**
+  String deployOnBuild(int current, int count);
+
+  /// No description provided for @deployUpdateOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get deployUpdateOne;
+
+  /// No description provided for @installFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Install For'**
+  String get installFor;
+
+  /// No description provided for @installPlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'Platform'**
+  String get installPlatform;
+
+  /// No description provided for @serverAddressFromPage.
+  ///
+  /// In en, this message translates to:
+  /// **'The one this page came from. Set PERISCOPE_PUBLIC_URL to fix it.'**
+  String get serverAddressFromPage;
+
+  /// No description provided for @serverAddressSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Set by PERISCOPE_PUBLIC_URL.'**
+  String get serverAddressSet;
+
+  /// No description provided for @serverIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'This server\'s name, who can sign in and how, and what it can do.'**
+  String get serverIntro;
+
+  /// No description provided for @serverRelayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'For computers and viewers that can\'t reach each other directly. UDP port {port} has to be open to it.'**
+  String serverRelayBody(int port);
+
+  /// No description provided for @serverRelayOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. Connections only work where the two ends can reach each other directly. To turn it on, forward a UDP port to this server and set PERISCOPE_RELAY_ADDRESS.'**
+  String get serverRelayOffBody;
+
+  /// No description provided for @serverRelayOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Every connection is relayed, for testing (PERISCOPE_RELAY_ONLY).'**
+  String get serverRelayOnly;
+
+  /// No description provided for @serverRelayPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Port {port}'**
+  String serverRelayPort(int port);
+
+  /// No description provided for @toastDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get toastDismiss;
+
+  /// No description provided for @apiUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the server. Check your connection and try again.'**
+  String get apiUnreachable;
+
+  /// No description provided for @loginBackToSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Sign In'**
+  String get loginBackToSignIn;
+
+  /// No description provided for @setupCodeFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the setup code first.'**
+  String get setupCodeFirst;
+
+  /// No description provided for @setupRestoring.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring from the backup.'**
+  String get setupRestoring;
+
+  /// No description provided for @setupNotBack.
+  ///
+  /// In en, this message translates to:
+  /// **'The server hasn\'t come back. Start it again, then reload this page.'**
+  String get setupNotBack;
+
+  /// No description provided for @setupCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s in the server\'s log, with a link that fills it in, so only whoever runs the server can set it up: {command}.'**
+  String setupCodeHint(String command);
+
+  /// No description provided for @setupCodeFromLink.
+  ///
+  /// In en, this message translates to:
+  /// **'The setup code came with the link.'**
+  String get setupCodeFromLink;
+
+  /// No description provided for @setupRestoreInstead.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from a Backup Instead'**
+  String get setupRestoreInstead;
+
+  /// No description provided for @setupPageLater.
+  ///
+  /// In en, this message translates to:
+  /// **'This part of the server comes in a later step.'**
+  String get setupPageLater;
+
+  /// No description provided for @joinLinkBadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This Link Doesn\'t Work'**
+  String get joinLinkBadTitle;
+
+  /// No description provided for @joinLinkBadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This server didn\'t make it. Check it was copied whole, or ask for a new one.'**
+  String get joinLinkBadBody;
+
+  /// No description provided for @joinDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s In'**
+  String get joinDoneTitle;
+
+  /// No description provided for @joinDoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer that ran the command is in {inviter}\'s Periscope. You can close this page; its agent starts on its own from now on.'**
+  String joinDoneBody(String inviter);
+
+  /// No description provided for @joinUsedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Already Used'**
+  String get joinUsedTitle;
+
+  /// No description provided for @joinUsedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This link has added a computer already, and each one works once. Ask {inviter} for a new one.'**
+  String joinUsedBody(String inviter);
+
+  /// No description provided for @joinExpiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This Link Has Run Out'**
+  String get joinExpiredTitle;
+
+  /// No description provided for @joinExpiredDeployKey.
+  ///
+  /// In en, this message translates to:
+  /// **'This deploy key is off, or has added all the computers it may. Ask {inviter} for a new one.'**
+  String joinExpiredDeployKey(String inviter);
+
+  /// No description provided for @joinExpiredLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Install links work for a day. Ask {inviter} for a new one.'**
+  String joinExpiredLink(String inviter);
+
+  /// No description provided for @joinInvitedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{inviter} invited this computer to their Periscope. Once it\'s in, they can reach it from anywhere.'**
+  String joinInvitedBody(String inviter);
+
+  /// No description provided for @joinStepPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick who it\'s for, then paste the command. It downloads the agent and joins.'**
+  String get joinStepPaste;
+
+  /// No description provided for @joinStepWindows.
+  ///
+  /// In en, this message translates to:
+  /// **'Its icon appears by the clock, and it\'s reachable from anywhere. That\'s all.'**
+  String get joinStepWindows;
+
+  /// No description provided for @joinStepLinux.
+  ///
+  /// In en, this message translates to:
+  /// **'When your desktop asks to share the screen, allow it. That\'s all.'**
+  String get joinStepLinux;
+
+  /// No description provided for @joinUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope Agent runs on Windows and Linux; macOS is on the way. Open this link on the computer you\'re adding.'**
+  String get joinUnsupported;
+
+  /// No description provided for @joinInstallLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Link'**
+  String get joinInstallLink;
+
+  /// No description provided for @joinManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Rather Do It by Hand?'**
+  String get joinManual;
+
+  /// No description provided for @joinDownloadAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the agent:'**
+  String get joinDownloadAgent;
+
+  /// No description provided for @joinDownloadWindows.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows (x64)'**
+  String get joinDownloadWindows;
+
+  /// No description provided for @joinWindowsService.
+  ///
+  /// In en, this message translates to:
+  /// **'Then, in the folder it\'s in, install it for the whole computer and join (PowerShell; Windows asks for an administrator):'**
+  String get joinWindowsService;
+
+  /// No description provided for @joinWindowsUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Or, without an administrator, for you only:'**
+  String get joinWindowsUser;
+
+  /// No description provided for @joinDownloadForCpu.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the agent for the computer\'s processor:'**
+  String get joinDownloadForCpu;
+
+  /// No description provided for @joinDownloadIntel.
+  ///
+  /// In en, this message translates to:
+  /// **'Intel or AMD (x86_64)'**
+  String get joinDownloadIntel;
+
+  /// No description provided for @joinDownloadArm.
+  ///
+  /// In en, this message translates to:
+  /// **'ARM (aarch64)'**
+  String get joinDownloadArm;
+
+  /// No description provided for @joinLinuxSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Then, in the folder it\'s in, make it runnable, join and install:'**
+  String get joinLinuxSteps;
+
+  /// No description provided for @joinMany.
+  ///
+  /// In en, this message translates to:
+  /// **'This link adds computers.'**
+  String get joinMany;
+
+  /// No description provided for @joinManyLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'This link adds computers, {count} more.'**
+  String joinManyLeft(int count);
+
+  /// No description provided for @joinManyUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'This link adds computers, {expires}.'**
+  String joinManyUntil(String expires);
+
+  /// No description provided for @joinManyLeftUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'This link adds computers, {count} more, {expires}.'**
+  String joinManyLeftUntil(int count, String expires);
+
+  /// No description provided for @joinWorksOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'This link works once, {expires}.'**
+  String joinWorksOnce(String expires);
+
+  /// No description provided for @inviteLinkBad.
+  ///
+  /// In en, this message translates to:
+  /// **'This link isn\'t one this server made. Check it was copied whole.'**
+  String get inviteLinkBad;
+
+  /// No description provided for @inviteGoToSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Sign In'**
+  String get inviteGoToSignIn;
+
+  /// No description provided for @inviteJoinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Join Periscope'**
+  String get inviteJoinTitle;
+
+  /// No description provided for @inviteInvitedAdminBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{by} invited you as an admin. Choose how you\'ll sign in.'**
+  String inviteInvitedAdminBody(String by);
+
+  /// No description provided for @helpGetHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Help'**
+  String get helpGetHelpTitle;
+
+  /// No description provided for @helpTypeCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the code the person helping you gave you.'**
+  String get helpTypeCode;
+
+  /// No description provided for @helpCodeField.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get helpCodeField;
+
+  /// No description provided for @helpLinkBadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It isn\'t a help link from this server. Check it was copied whole, or ask for a new one.'**
+  String get helpLinkBadBody;
+
+  /// No description provided for @helpUsedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Each help link works once. If you still need help, ask {inviter} for a new one.'**
+  String helpUsedBody(String inviter);
+
+  /// No description provided for @helpExpiredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Help links work for an hour. Ask {inviter} for a new one.'**
+  String helpExpiredBody(String inviter);
+
+  /// No description provided for @helpFromTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Help from {inviter}'**
+  String helpFromTitle(String inviter);
+
+  /// No description provided for @helpFromBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{inviter} can see and control this computer, to help, once you allow it. Nothing is installed, and it ends when you close the window it runs in.'**
+  String helpFromBody(String inviter);
+
+  /// No description provided for @helpStepTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a terminal (Ctrl+Alt+T on most computers), paste this, and press Enter.'**
+  String get helpStepTerminal;
+
+  /// No description provided for @helpCommandField.
+  ///
+  /// In en, this message translates to:
+  /// **'Command'**
+  String get helpCommandField;
+
+  /// No description provided for @helpStepAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'When your computer asks whether to let {inviter} in, choose Allow. First, it may ask to share your screen.'**
+  String helpStepAllow(String inviter);
+
+  /// No description provided for @helpStepClose.
+  ///
+  /// In en, this message translates to:
+  /// **'When you\'re done, close the terminal. {inviter} can\'t connect again after that.'**
+  String helpStepClose(String inviter);
+
+  /// No description provided for @helpLinuxOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope\'s help works on Linux for now; Windows and macOS are on the way. Open this link on the Linux computer you need help with.'**
+  String get helpLinuxOnly;
+
+  /// No description provided for @helpWorksOnceHour.
+  ///
+  /// In en, this message translates to:
+  /// **'This link works once, within the hour.'**
+  String get helpWorksOnceHour;
+
+  /// No description provided for @activityOnlyPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Only {name}'**
+  String activityOnlyPerson(String name);
+
+  /// No description provided for @personSeeAllActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'See All Activity'**
+  String get personSeeAllActivity;
 }
 
 class _AppLocalizationsDelegate

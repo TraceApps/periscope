@@ -78,69 +78,69 @@
   }
 </script>
 
-<Modal title={editing ? 'Edit Provider' : 'Add a Sign-In Provider'} onClose={() => onClose(done)}>
+<Modal title={editing ? t('adminSsoEdit') : t('adminSsoAdd')} onClose={() => onClose(done)}>
   {#snippet children()}
-    <p class="muted">Register Periscope with the provider first, with this as its redirect address:</p>
-    <Copy label="Redirect Address" value={redirectUrl} />
+    <p class="muted">{t('adminSsoRegisterFirst')}</p>
+    <Copy label={t('adminSsoRedirect')} value={redirectUrl} />
 
     {#if !editing}
       <div class="field">
-        <label for="sso-preset">Provider</label>
-        <Select id="sso-preset" value={preset} onchange={pick} options={PRESETS.map(([n]) => ({ value: n, label: n }))} />
+        <label for="sso-preset">{t('adminSsoPreset')}</label>
+        <Select id="sso-preset" value={preset} onchange={pick} options={PRESETS.map(([n]) => ({ value: n, label: n === 'Another' ? t('adminSsoPresetOther') : n }))} />
       </div>
     {/if}
     <div class="field">
-      <label for="sso-name">Name (on the Button)</label>
+      <label for="sso-name">{t('adminSsoName')}</label>
       <input id="sso-name" bind:value={name} maxlength="40" placeholder="Authentik" required>
-      <span class="hint">People see "Sign in with {name || '…'}".</span>
+      <span class="hint">{t('adminSsoNameHint', { name: name || '…' })}</span>
     </div>
     <div class="field">
-      <label for="sso-issuer">Issuer Address</label>
+      <label for="sso-issuer">{t('adminSsoIssuer')}</label>
       <input id="sso-issuer" bind:value={issuer} placeholder={example} autocomplete="off" spellcheck="false" required>
-      <span class="hint">The provider's address, as it names itself. Periscope finds the rest at that address + /.well-known/openid-configuration.</span>
+      <span class="hint">{t('adminSsoIssuerHint')}</span>
     </div>
     <div class="field">
-      <label for="sso-id">Client ID</label>
+      <label for="sso-id">{t('adminSsoClientId')}</label>
       <input id="sso-id" bind:value={clientId} autocomplete="off" spellcheck="false" required>
     </div>
     <div class="field">
-      <label for="sso-secret">Client Secret</label>
+      <label for="sso-secret">{t('adminSsoClientSecret')}</label>
       <PasswordInput id="sso-secret" bind:value={clientSecret} autocomplete="new-password"
-        placeholder={editing ? 'Leave empty to keep it' : ''} required={!editing} />
+        placeholder={editing ? t('adminSsoSecretKeep') : ''} required={!editing} />
     </div>
 
     <label class="row">
       <input type="checkbox" role="switch" class="toggle" bind:checked={linkByEmail}>
       <span><b>{t('adminSsoLinkByEmail')}</b>
-        <span class="hint">When the provider says an address is verified and it's one person's here (Account), they're signed in as them.</span></span>
+        <span class="hint">{t('adminSsoLinkByEmailBody')}</span></span>
     </label>
     <label class="row">
       <input type="checkbox" role="switch" class="toggle" bind:checked={autoRegister}>
       <span><b>{t('adminSsoAutoRegister')}</b>
-        <span class="hint">Anyone the provider lets in gets a member account, with no password. Leave it off to add people yourself.</span></span>
+        <span class="hint">{t('adminSsoAutoRegisterBody')}</span></span>
     </label>
 
     <details>
-      <summary>More</summary>
+      <summary>{t('commonMore')}</summary>
       <div class="more">
         <div class="field">
-          <label for="sso-scopes">Scopes</label>
+          <label for="sso-scopes">{t('adminSsoScopes')}</label>
           <input id="sso-scopes" bind:value={scopes} autocomplete="off" spellcheck="false">
         </div>
         <div class="two">
           <div class="field">
-            <label for="sso-claim">Make Admins by Claim</label>
+            <label for="sso-claim">{t('adminSsoAdminClaim')}</label>
             <input id="sso-claim" bind:value={adminClaim} placeholder="groups" autocomplete="off" spellcheck="false">
           </div>
           <div class="field">
-            <label for="sso-value">When It Has</label>
+            <label for="sso-value">{t('adminSsoAdminValue')}</label>
             <input id="sso-value" bind:value={adminValue} placeholder="periscope-admins" autocomplete="off" spellcheck="false">
           </div>
         </div>
-        <span class="hint">People it matches are made admins. They're never made members again by it, so the provider can't lock the last admin out.</span>
+        <span class="hint">{t('adminSsoAdminHint')}</span>
         <label class="row">
           <input type="checkbox" role="switch" class="toggle" bind:checked={enabled}>
-          <span><b>On</b><span class="hint">Off hides its button, and keeps everything else.</span></span>
+          <span><b>{t('adminSsoEnabled')}</b><span class="hint">{t('adminSsoEnabledBody')}</span></span>
         </label>
       </div>
     </details>
@@ -149,16 +149,16 @@
   {/snippet}
   {#snippet footer(close)}
     {#if editing && confirmRemove}
-      <span class="ask left">Remove this sign-in?</span>
-      <button class="button text" type="button" onclick={() => (confirmRemove = false)}>Keep It</button>
-      <button class="button danger" type="button" disabled={busy} onclick={() => remove(close)}>Remove It</button>
+      <span class="ask left">{t('adminSsoRemoveTitle', { name: provider.name })}</span>
+      <button class="button text" type="button" onclick={() => (confirmRemove = false)}>{t('commonCancel')}</button>
+      <button class="button danger" type="button" disabled={busy} onclick={() => remove(close)}>{t('manageRemove')}</button>
     {:else}
       {#if editing}
-        <button class="button danger-text left" type="button" onclick={() => (confirmRemove = true)}>Remove</button>
+        <button class="button danger-text left" type="button" onclick={() => (confirmRemove = true)}>{t('manageRemove')}</button>
       {/if}
-      <button class="button text" type="button" onclick={close}>Cancel</button>
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
       <button class="button primary" type="button" disabled={busy || !name.trim() || !issuer.trim() || !clientId.trim() || (!editing && !clientSecret.trim())}
-        onclick={() => save(close)}>{editing ? 'Save' : 'Add Provider'}</button>
+        onclick={() => save(close)}>{t('manageSave')}</button>
     {/if}
   {/snippet}
 </Modal>

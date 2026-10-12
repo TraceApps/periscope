@@ -2,6 +2,7 @@
      server's log prints, the setup code comes after # (never sent to a proxy
      or an access log): filled in and out of the way. -->
 <script>
+  import { t } from '../lib/i18n.js';
   import { api, sendFile, whenBack } from '../lib/api.js';
   import { setupCodeFrom } from '../lib/codes.js';
   import PasswordInput from '../lib/PasswordInput.svelte';
@@ -28,19 +29,19 @@
     if (!file) return;
     error = '';
     if (!code.trim()) {
-      error = 'Enter the setup code first.';
+      error = t('setupCodeFirst');
       return;
     }
     busy = true;
-    restoring = 'Restoring from the backup.';
+    restoring = t('setupRestoring');
     try {
       await sendFile('PUT', '/setup/restore', file, { headers: { 'x-setup-code': code.trim() } });
-      restoring = 'Restarting the server. This takes a few seconds.';
+      restoring = t('bkRestarting');
       if (await whenBack()) {
         location.assign('/');
         return;
       }
-      error = "The server hasn't come back. Start it again, then reload this page.";
+      error = t('setupNotBack');
     } catch (err) {
       error = err.message;
       // A link from an earlier start (the code is new each time): the
@@ -67,35 +68,36 @@
   }
 </script>
 
-<AuthCard title="Set Up This Server" lead="You're the first one here, so this account runs the server: people, computers and settings.">
+<AuthCard title={t('serverSetupTitle')} lead={t('serverSetupBody')}>
   <form onsubmit={submit} style="display: flex; flex-direction: column; gap: 16px">
     {#if editingCode}
+      {@const [before, after] = t('setupCodeHint', { command: '\u0000' }).split('\u0000')}
       <div class="field">
-        <label for="code">Setup Code</label>
+        <label for="code">{t('serverSetupCode')}</label>
         <input id="code" bind:value={code} autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-        <span class="hint">It's in the server's log, with a link that fills it in, so only whoever runs the server can set it up: <code>docker logs periscope</code>.</span>
+        <span class="hint">{before}<code>docker logs periscope</code>{after}</span>
       </div>
     {:else}
-      <p class="hint">The setup code came with the link. <button class="link" type="button" onclick={() => (editingCode = true)}>Change</button></p>
+      <p class="hint">{t('setupCodeFromLink')} <button class="link" type="button" onclick={() => (editingCode = true)}>{t('manageChange')}</button></p>
     {/if}
     <div class="field">
-      <label for="name">Your Name</label>
+      <label for="name">{t('serverYourName')}</label>
       <input id="name" bind:value={name} autocomplete="name" required>
     </div>
     <div class="field">
-      <label for="username">Username</label>
+      <label for="username">{t('serverUsername')}</label>
       <input id="username" bind:value={username} autocomplete="username" autocapitalize="off" required>
     </div>
     <div class="field">
-      <label for="password">Password</label>
+      <label for="password">{t('serverPasswordLabel')}</label>
       <PasswordInput id="password" bind:value={password} autocomplete="new-password" minlength="10" required />
       <StrengthMeter {password} mine={[name, username]} />
-      <span class="hint">At least 10 characters.</span>
+      <span class="hint">{t('serverPasswordHint')}</span>
     </div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if restoring}<p class="hint" role="status">{restoring}</p>{/if}
-    <button class="button primary" disabled={busy}>Create Account</button>
-    <button class="link quiet" type="button" disabled={busy} onclick={() => picker.click()}>Restore from a Backup Instead</button>
+    <button class="button primary" disabled={busy}>{t('serverLinkCreateAccount')}</button>
+    <button class="link quiet" type="button" disabled={busy} onclick={() => picker.click()}>{t('setupRestoreInstead')}</button>
     <input bind:this={picker} type="file" accept=".gz,.db,.sqlite,application/gzip" hidden
       onchange={(e) => { const f = e.currentTarget.files[0]; e.currentTarget.value = ''; fromBackup(f); }}>
   </form>

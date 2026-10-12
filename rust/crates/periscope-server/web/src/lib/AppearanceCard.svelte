@@ -2,11 +2,21 @@
      app's Appearance settings. Each change shows at once. -->
 <script>
   import CustomColorDialog from './CustomColorDialog.svelte';
+  import { t } from './i18n.js';
   import Icon from './Icon.svelte';
   import Segmented from './Segmented.svelte';
   import { ACCENTS, appearance, chose, resolvedTheme, save } from './appearance.svelte.js';
 
-  const themes = [{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }];
+  const themes = [{ value: 'system', label: t('settingsThemeSystem') }, { value: 'light', label: t('settingsThemeLight') }, { value: 'dark', label: t('settingsThemeDark') }];
+  // A preset's name in the app's words, from its name in design/tokens.json
+  // (the app's accentName).
+  const ACCENT_NAMES = {
+    Brass: t('settingsAccentDefault'), Mint: t('settingsAccentMint'), Blue: t('settingsAccentBlue'), Red: t('settingsAccentRed'),
+    Purple: t('settingsAccentPurple'), Orange: t('settingsAccentOrange'), Teal: t('settingsAccentTeal'), Pink: t('settingsAccentPink'),
+    Yellow: t('settingsAccentYellow'), Indigo: t('settingsAccentIndigo'), Lime: t('settingsAccentLime'), Rose: t('settingsAccentRose'),
+    Cyan: t('settingsAccentCyan'), Graphite: t('settingsAccentGraphite'),
+  };
+  const accentName = (name) => ACCENT_NAMES[name] ?? name;
   // Periscope's own accent is the first; none chosen is it too.
   const accent = $derived(appearance.accent ?? ACCENTS[0][0]);
   const custom = $derived(!ACCENTS.some(([hex]) => hex === accent));
@@ -31,44 +41,44 @@
   }
 </script>
 
-<section class="card">
-  <h2>Appearance</h2>
-  <p class="muted">Theme, accent and motion follow your account (the app's too); text size and spacing are for this browser.</p>
+<section class="card panel">
+  <h2>{t('settingsAppearance')}</h2>
+  <p class="muted">{t('settingsAppearanceFollowsWeb')}</p>
 
   <div class="setting">
-    <span class="label">Theme</span>
-    <Segmented label="Theme" options={themes} value={appearance.theme} onchange={(v) => set('theme', v)} />
+    <span class="label">{t('settingsTheme')}</span>
+    <Segmented label={t('settingsTheme')} options={themes} value={appearance.theme} onchange={(v) => set('theme', v)} />
   </div>
 
   <div class="setting column">
-    <span class="label" id="accent-label">Accent</span>
+    <span class="label" id="accent-label">{t('settingsAccent')}</span>
     <div class="swatches" role="radiogroup" aria-labelledby="accent-label">
       {#each ACCENTS as [hex, name], i (hex)}
         <button type="button" role="radio" class="swatch" class:on={accent === hex} aria-checked={accent === hex}
-          title={name} aria-label={name} style:--swatch={hex} style:--mark={onSwatch(hex)}
+          title={accentName(name)} aria-label={accentName(name)} style:--swatch={hex} style:--mark={onSwatch(hex)}
           onclick={() => set('accent', i === 0 ? null : hex)}>{#if accent === hex}<Icon name="check" size={18} />{/if}</button>
       {/each}
       {#if custom}
-        <button type="button" role="radio" class="swatch on" aria-checked="true" title="Custom Color ({accent.toUpperCase()})"
-          aria-label="Custom Color" style:--swatch={accent} style:--mark={onSwatch(accent)}
+        <button type="button" role="radio" class="swatch on" aria-checked="true" title={t('settingsAccentCustom')}
+          aria-label={t('settingsAccentCustom')} style:--swatch={accent} style:--mark={onSwatch(accent)}
           onclick={() => (picking = true)}><Icon name="check" size={18} /></button>
       {/if}
       <!-- Any color, by hue, saturation and brightness. -->
-      <button type="button" class="swatch rainbow" title="Custom Color" aria-label="Custom Color" aria-haspopup="dialog"
+      <button type="button" class="swatch rainbow" title={t('settingsAccentCustom')} aria-label={t('settingsAccentCustom')} aria-haspopup="dialog"
         onclick={() => (picking = true)}><Icon name="eyedropper" size={18} /></button>
     </div>
-    <span class="hint">Buttons, links and what's selected take it, as in the app.</span>
+    <span class="hint">{t('settingsAccentFooter')}</span>
   </div>
 
   <label class="setting">
-    <span class="what"><span class="label">Pure Black</span>
-      <span class="hint">{dark ? 'True black in the dark, for OLED screens.' : 'For the dark theme.'}</span></span>
+    <span class="what"><span class="label">{t('settingsPureBlack')}</span>
+      <span class="hint">{t('settingsPureBlackBody')}</span></span>
     <input type="checkbox" role="switch" class="switch" checked={appearance.black} disabled={!dark}
       onchange={(e) => set('black', e.currentTarget.checked)}>
   </label>
 
   <div class="setting">
-    <label class="label" for="text-size">Text Size</label>
+    <label class="label" for="text-size">{t('settingsTextSize')}</label>
     <div class="slider">
       <input id="text-size" type="range" min="0.85" max="1.3" step="0.05" value={appearance.scale}
         onchange={(e) => set('scale', Number(e.currentTarget.value))}>
@@ -77,14 +87,14 @@
   </div>
 
   <label class="setting">
-    <span class="what"><span class="label">Tight Spacing</span>
-      <span class="hint">Tighter spacing, more on screen.</span></span>
+    <span class="what"><span class="label">{t('settingsCompact')}</span>
+      <span class="hint">{t('settingsCompactBody')}</span></span>
     <input type="checkbox" role="switch" class="switch" checked={appearance.compact} onchange={(e) => set('compact', e.currentTarget.checked)}>
   </label>
 
   <label class="setting">
-    <span class="what"><span class="label">Reduce Motion</span>
-      <span class="hint">No sliding or fading, on top of the system's setting.</span></span>
+    <span class="what"><span class="label">{t('settingsReduceMotion')}</span>
+      <span class="hint">{t('settingsReduceMotionBody')}</span></span>
     <input type="checkbox" role="switch" class="switch" checked={appearance.calm} onchange={(e) => set('calm', e.currentTarget.checked)}>
   </label>
 </section>
@@ -94,8 +104,6 @@
 {/if}
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
-    background: var(--surface); }
   .setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
   .setting.column { flex-direction: column; align-items: flex-start; gap: 10px; }
   .what { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }

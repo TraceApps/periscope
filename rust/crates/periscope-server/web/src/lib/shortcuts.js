@@ -2,22 +2,25 @@
 // with keys a browser leaves free: one key on its own where the app uses Ctrl
 // (Ctrl+K and Ctrl+N are the browser's own).
 
+import { t } from './i18n.js';
+
+// In the app's order and words (its list's).
 export const SHORTCUTS = [
   {
-    title: 'Periscope',
+    title: t('shortcutsApp'),
     rows: [
-      ['/ or Ctrl+K', 'Find a computer, a page or something to do'],
-      ['N', 'Add a host'],
-      ['Ctrl+B', 'Open or close the sidebar'],
-      ['Ctrl+,', 'Settings'],
-      ['?', 'This list'],
+      [t('shortcutsKeysCommandBar'), t('shortcutsCommandBar')],
+      ['N', t('shortcutsAddHost')],
+      ['Ctrl+,', t('shortcutsSettings')],
+      ['Ctrl+B', t('shortcutsSidebar')],
+      ['?', t('shortcutsThisList')],
     ],
   },
   {
-    title: 'Terminal',
+    title: t('shortcutsTerminal'),
     rows: [
-      ['Ctrl+Shift+F', 'Find'],
-      ['Enter / Shift+Enter', 'Next / previous match'],
+      ['Ctrl+Shift+F', t('shortcutsFind')],
+      ['Enter / Shift+Enter', t('shortcutsFindNext')],
     ],
   },
 ];

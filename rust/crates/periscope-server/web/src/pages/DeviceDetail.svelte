@@ -67,7 +67,7 @@
   });
 
   $effect(() => {
-    if (d) document.title = `${d.name} · Computers`;
+    if (d) document.title = `${d.name} · ${t('navHosts')}`;
   });
 
   // Editing, a field at a time: the name, the group, the notes.
@@ -99,7 +99,7 @@
       error = '';
       if (field === 'notes') {
         notesDirty = false;
-        toast('Notes saved.');
+        toast(t('manageSaved'));
       }
       load();
     } catch (e) {
@@ -160,7 +160,7 @@
     try {
       const r = await api('PUT', `/devices/${id}/wake-via`, { via: value || null });
       d.wake_via = r.wake_via ?? null;
-      toast('Saved.');
+      toast(t('manageSaved'));
     } catch (e) {
       toast(e.message, { error: true });
     }
@@ -187,8 +187,8 @@
     }
     waking = false;
     load();
-    if (up) toast(`${name} is awake`, { action: { label: 'Connect', run: () => openSession(`/connect/${id}`) } });
-    else toast(`${name} hasn't answered yet. It may still be starting, or the wake didn't reach it.`, { ms: 10000, action: { label: 'Wake Again', run: wake } });
+    if (up) toast(t('hostsAwake', { host: name }), { action: { label: t('commonConnect'), run: () => openSession(`/connect/${id}`) } });
+    else toast(t('hostsNotAwake', { host: name }), { ms: 10000, action: { label: t('hostsWakeAgain'), run: wake } });
   }
 
   // Whether whoever's at the computer is told who connects and leaves: its
@@ -246,7 +246,7 @@
     askingUpgrade = true;
     try {
       await api('POST', `/devices/${d.id}/upgrade`);
-      toast('Asked it to upgrade to full access.');
+      toast(t('deviceUpgradeAsked'));
       await load();
     } catch (e) {
       toast(e.message, { error: true });
@@ -313,9 +313,9 @@
     const days = Math.floor(s / 86400);
     const h = Math.floor((s % 86400) / 3600);
     const min = Math.floor((s % 3600) / 60);
-    if (days) return `${days} day${days === 1 ? '' : 's'}, ${h} h`;
-    if (h) return `${h} h ${min} min`;
-    return `${min} min`;
+    if (days) return t('deviceUptimeDays', { days, hours: h });
+    if (h) return t('deviceUptimeHours', { hours: h, minutes: min });
+    return t('deviceUptimeMinutes', { minutes: min });
   };
   const agentLabel = {
     current: t('agentCurrent'),
@@ -339,15 +339,15 @@
     <div class="title">
       {#if editing === 'name'}
         <form class="inline" onsubmit={(e) => { e.preventDefault(); save('name', draft.trim()); }}>
-          <input aria-label="Name" bind:value={draft} maxlength="64" required>
+          <input aria-label={t('deviceName')} bind:value={draft} maxlength="64" required>
           <button class="button small text" type="button" onclick={() => (editing = null)}>{t('commonCancel')}</button>
-          <button class="button primary small" disabled={saving || !draft.trim()}>Save</button>
+          <button class="button primary small" disabled={saving || !draft.trim()}>{t('manageSave')}</button>
         </form>
       {:else}
         <h1>
           {d.name}
           {#if d.manage && !d.temporary}
-            <button class="icon" type="button" aria-label="Rename {d.name}" title="Rename" onclick={() => edit('name')}><Icon name="pencil-simple" size={18} /></button>
+            <button class="icon" type="button" aria-label={t('deviceRenameNamed', { name: d.name })} title={t('commonRename')} onclick={() => edit('name')}><Icon name="pencil-simple" size={18} /></button>
           {/if}
         </h1>
       {/if}
@@ -363,7 +363,7 @@
         {:else}
           <StatusDot status="offline" announce={false} /><span class="muted">{seen(t('statusOffline'))}</span>
         {/if}
-        {#if d.temporary}<span class="tag-pill accent">Help Session</span>{/if}
+        {#if d.temporary}<span class="tag-pill accent">{t('computerHelpSession')}</span>{/if}
       </div>
     </div>
   </header>
@@ -372,9 +372,9 @@
     {#if d.online}
       <a class="button primary" href="/connect/{d.id}" target={sessionTarget()} rel="noopener"><Icon name="plugs-connected" size={18} />{t('commonConnect')}</a>
     {:else if canWake}
-      <button class="button primary" type="button" disabled={waking || wakeFlow} onclick={wake}><Icon name="lightning" size={18} />Wake and Connect</button>
+      <button class="button primary" type="button" disabled={waking || wakeFlow} onclick={wake}><Icon name="lightning" size={18} />{t('hostsWakeAndConnect')}</button>
     {:else}
-      <button class="button primary" type="button" disabled title="It's offline"><Icon name="plugs-connected" size={18} />{t('commonConnect')}</button>
+      <button class="button primary" type="button" disabled title={t('statusOffline')}><Icon name="plugs-connected" size={18} />{t('commonConnect')}</button>
     {/if}
     {#if d.online && d.about?.files && d.access === 'unattended' && !d.temporary}
       <button class="button" type="button" onclick={onOpenFiles}><Icon name="folder-open" size={18} />{t('navFiles')}</button>
@@ -410,117 +410,117 @@
         {/each}
       </dl>
     {/each}
-    {#if !m.cpu && !m.memory}<p class="muted small">Its hardware shows once its agent is updated and online.</p>{/if}
+    {#if !m.cpu && !m.memory}<p class="muted small">{t('deviceHardwareLater')}</p>{/if}
   </section>
 
   <!-- How it's reached and kept: one list. -->
   {#if !d.temporary}
     <section>
-      <h2>Settings</h2>
+      <h2>{t('navSettings')}</h2>
       <div class="rows">
         <div class="row">
-          <span class="label">Group</span>
+          <span class="label">{t('deviceGroup')}</span>
           <span class="value">
             {#if editing === 'group'}
               <form class="inline" onsubmit={(e) => { e.preventDefault(); save('group', draft.trim()); }}>
-                <input aria-label="Group" bind:value={draft} maxlength="40" required>
+                <input aria-label={t('deviceGroup')} bind:value={draft} maxlength="40" required>
                 <button class="button small text" type="button" onclick={() => (editing = null)}>{t('commonCancel')}</button>
-                <button class="button primary small" disabled={saving || !draft.trim()}>Save</button>
+                <button class="button primary small" disabled={saving || !draft.trim()}>{t('manageSave')}</button>
               </form>
             {:else}
               {d.group}
-              {#if d.manage}<button class="icon" type="button" aria-label="Change Group" title="Change Group" onclick={() => edit('group')}><Icon name="squares-four" size={16} /></button>{/if}
+              {#if d.manage}<button class="icon" type="button" aria-label={t('deviceGroupChange')} title={t('deviceGroupChange')} onclick={() => edit('group')}><Icon name="squares-four" size={16} /></button>{/if}
             {/if}
           </span>
         </div>
         <div class="row">
-          <span class="label">Tags</span>
+          <span class="label">{t('deviceTags')}</span>
           <span class="value tags">
             {#each d.tags ?? [] as tg (tg)}
-              <span class="tag-pill tag">{tg}{#if d.manage}<button type="button" aria-label="Remove {tg}" title="Remove Tag" onclick={() => dropTag(tg)}><Icon name="minus-circle" size={12} /></button>{/if}</span>
+              <span class="tag-pill tag">{tg}{#if d.manage}<button type="button" aria-label={t('deviceTagRemoveNamed', { tag: tg })} title={t('bulkUntag')} onclick={() => dropTag(tg)}><Icon name="minus-circle" size={12} /></button>{/if}</span>
             {/each}
             {#if d.manage}
               <form class="tag-add" onsubmit={addTag}>
-                <input aria-label="Add a Tag" placeholder={d.tags?.length ? 'Add' : 'Add a tag: office, laptop'} bind:value={tagDraft} maxlength="24" disabled={saving}>
+                <input aria-label={t('deviceTagAdd')} placeholder={d.tags?.length ? t('manageAdd') : t('deviceTagAddPlaceholder')} bind:value={tagDraft} maxlength="24" disabled={saving}>
               </form>
             {:else if !d.tags?.length}
-              None
+              {t('deviceTagsNone')}
             {/if}
           </span>
         </div>
         <div class="row">
-          <span class="label">Connecting</span>
+          <span class="label">{t('deviceConnecting')}</span>
           <span class="value">
             {#if d.manage}
-              <Select variant="inline" label="Connecting" value={d.access} onchange={(v) => save('access', v)}
-                options={[{ value: 'unattended', label: 'Connect Right Away' }, { value: 'ask', label: 'Ask Every Time' }]} />
+              <Select variant="inline" label={t('deviceConnecting')} value={d.access} onchange={(v) => save('access', v)}
+                options={[{ value: 'unattended', label: t('deviceAccessNow') }, { value: 'ask', label: t('deviceAccessAsk') }]} />
             {:else}
-              {d.access === 'ask' ? 'Ask Every Time' : 'Connect Right Away'}
+              {d.access === 'ask' ? t('deviceAccessAsk') : t('deviceAccessNow')}
             {/if}
           </span>
-          <span class="hint">{d.access === 'ask' ? 'Someone at the computer lets each connection in.' : 'Nobody needs to be there.'}</span>
+          <span class="hint">{d.access === 'ask' ? t('deviceAccessAskBody') : t('deviceAccessNowBody')}</span>
         </div>
         {#if d.manage}
           <div class="row">
-            <span class="label">Offline Alerts</span>
-            <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={!!d.watch} onchange={(e) => save('watch', e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">Offline Alerts</span></label></span>
-            <span class="hint">{d.watch ? `A message goes out if it stays offline for a while, and when it's back${user.role === 'admin' ? ' (Server > Notifications)' : ''}.` : 'No message if it goes offline.'}</span>
+            <span class="label">{t('deviceWatch')}</span>
+            <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={!!d.watch} onchange={(e) => save('watch', e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">{t('deviceWatch')}</span></label></span>
+            <span class="hint">{d.watch ? (user.role === 'admin' ? t('deviceWatchBodyAdmin') : t('deviceWatchBody')) : t('deviceWatchOff')}</span>
           </div>
         {/if}
         {#if d.manage && d.about?.connection_notices != null}
           <div class="row">
-            <span class="label">Connection Notices</span>
+            <span class="label">{t('deviceConnectionNotices')}</span>
             <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={d.about.connection_notices} disabled={noticing || !d.online}
-              onchange={(e) => setConnectionNotices(e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">Connection Notices</span></label></span>
+              onchange={(e) => setConnectionNotices(e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">{t('deviceConnectionNotices')}</span></label></span>
             <span class="hint">{!d.online
-              ? "It can be changed when it's online."
+              ? t('deviceConnectionNoticesOffline')
               : d.about.connection_notices
-                ? "Whoever's at the computer gets a notification when someone connects and leaves."
-                : "No notification. Its tray icon still shows who's connected."}</span>
+                ? t('deviceConnectionNoticesOn')
+                : t('deviceConnectionNoticesOff')}</span>
           </div>
         {/if}
         {#if canPickVia}
           <div class="row">
-            <label class="label" for="d-wake-via">Wake Through</label>
+            <label class="label" for="d-wake-via">{t('editorWakeThrough')}</label>
             <span class="value">
               {#key `${d.wake_via}|${viaHosts?.length}`}
-                <Select variant="inline" id="d-wake-via" label="Wake Through" value={d.wake_via ?? ''} disabled={savingVia} onchange={setWakeVia}
-                  options={[{ value: '', label: 'Automatic' }, ...(viaHosts ?? []).map((x) => ({ value: x.client, label: x.label })),
-                    ...(d.wake_via && viaHosts && !viaHosts.some((x) => x.client === d.wake_via) ? [{ value: d.wake_via, label: 'A host that is no longer here' }] : [])]} />
+                <Select variant="inline" id="d-wake-via" label={t('editorWakeThrough')} value={d.wake_via ?? ''} disabled={savingVia} onchange={setWakeVia}
+                  options={[{ value: '', label: t('deviceWakeThroughAutomatic') }, ...(viaHosts ?? []).map((x) => ({ value: x.client, label: t('editorThroughItem', { name: x.label }) })),
+                    ...(d.wake_via && viaHosts && !viaHosts.some((x) => x.client === d.wake_via) ? [{ value: d.wake_via, label: t('deviceWakeThroughGone') }] : [])]} />
               {/key}
             </span>
-            <span class="hint">Automatic is a Periscope computer on its network, this server, or your Wake Routers. A router or another SSH host on its network can wake it instead: you type that host's sign-in when you press Wake; it isn't saved.</span>
+            <span class="hint">{t('deviceWakeThroughHint')}</span>
           </div>
         {/if}
         {#if d.manage}
           <div class="row">
-            <span class="label">Detailed Logging</span>
+            <span class="label">{t('deviceDiag')}</span>
             <span class="value">
-              <Select variant="inline" label="Detailed Logging" value={diagnostics} disabled={diagnosing} onchange={(v) => setDiagnostics(v)}
-                options={[{ value: 'off', label: 'Off' }, { value: 'hour', label: 'For an Hour' }, { value: 'keep', label: 'Keep On' }]} />
+              <Select variant="inline" label={t('deviceDiag')} value={diagnostics} disabled={diagnosing} onchange={(v) => setDiagnostics(v)}
+                options={[{ value: 'off', label: t('deviceDiagOff') }, { value: 'hour', label: t('deviceDiagOn') }, { value: 'keep', label: t('deviceDiagKeep') }]} />
             </span>
             <span class="hint">{diagnostics === 'keep'
-              ? `On until turned off. ${d.about?.id === 'windows' ? 'Kept to the last 10 MB.' : 'The system journal limits its size.'}`
+              ? (d.about?.id === 'windows' ? t('deviceDiagKept') : t('deviceDiagKeptJournal'))
               : diagnostics === 'hour'
-                ? `On until ${until(d.diagnostics_until)}, then off by itself.`
-                : "Each second's numbers (picture, input, sound, network) in its log, for working out a problem."}</span>
+                ? t('deviceDiagUntil', { when: until(d.diagnostics_until) })
+                : t('deviceDiagBody')}</span>
           </div>
           <div class="row">
-            <span class="label">Logs</span>
-            <span class="value"><button class="button small" type="button" disabled={!d.online} onclick={() => (readingLog = true)}><Icon name="scroll" size={16} />Get Logs</button></span>
-            <span class="hint">{d.online ? 'Its logs, one for each session, to read, copy or download.' : "They can be fetched when it's online."}</span>
+            <span class="label">{t('deviceLogsLabel')}</span>
+            <span class="value"><button class="button small" type="button" disabled={!d.online} onclick={() => (readingLog = true)}><Icon name="scroll" size={16} />{t('deviceLog')}</button></span>
+            <span class="hint">{d.online ? t('deviceLogBody') : t('deviceLogOffline')}</span>
           </div>
         {/if}
         {#if d.manage || d.notes}
           <div class="row notes-row">
-            <span class="label">Notes</span>
+            <span class="label">{t('deviceNotes')}</span>
             {#if d.manage}
-              <textarea aria-label="Notes" rows="3" maxlength="4000" placeholder="Where it is, what it's for, what to know before connecting"
+              <textarea aria-label={t('deviceNotes')} rows="3" maxlength="4000" placeholder={t('deviceNotesNone')}
                 bind:value={d.notes} oninput={() => (notesDirty = true)}></textarea>
               {#if notesDirty}
                 <div class="note-actions">
                   <button class="button small text" type="button" onclick={() => { notesDirty = false; load(); }}>{t('commonCancel')}</button>
-                  <button class="button primary small" type="button" disabled={saving} onclick={() => save('notes', d.notes)}>Save</button>
+                  <button class="button primary small" type="button" disabled={saving} onclick={() => save('notes', d.notes)}>{t('manageSave')}</button>
                 </div>
               {/if}
             {:else}
@@ -535,22 +535,22 @@
   {/if}
 
   <section>
-    <h2>Periscope Agent</h2>
+    <h2>{t('deviceAgent')}</h2>
     <dl class="facts">
-      {#if d.agent_version}<div><dt>Version</dt><dd>{d.agent_version}</dd></div>{/if}
+      {#if d.agent_version}<div><dt>{t('deviceAgentVersion')}</dt><dd>{d.agent_version}</dd></div>{/if}
       {#if d.agent}
-        <div><dt>Build</dt>
+        <div><dt>{t('deviceAgentBuild')}</dt>
           <dd>
             <span class:behind={d.agent === 'behind'}>{agentLabel[d.agent] ?? d.agent}</span>
             {#if d.agent === 'behind' && user.role === 'admin' && d.online}
               <button class="button small" type="button" disabled={updating && !updateStatus(d.update)?.failed} onclick={update}>
-                {updateStatus(d.update)?.failed ? 'Try Again' : updating ? `Updating${d.viewer ? ' after the session' : ''}…` : t('bulkUpdate')}
+                {updateStatus(d.update)?.failed ? t('commonTryAgain') : updating ? (d.viewer ? t('computersUpdatingAfterSession') : t('computersUpdating')) : t('deviceUpdateAgent')}
               </button>
             {/if}
           </dd></div>
         {#if updateStatus(d.update) && d.agent === 'behind'}
           {@const u = updateStatus(d.update)}
-          <div><dt>Update</dt>
+          <div><dt>{t('deviceUpdateTitle')}</dt>
             <dd class="upd" class:failed={u.failed}>
               <span>{u.text}</span>
               {#if u.percent != null}<span class="bar" aria-hidden="true"><span style="width: {u.percent}%"></span></span>{/if}
@@ -560,35 +560,35 @@
       {/if}
       {#if d.runs_as === 'service' || d.runs_as === 'person'}
         <!-- The app's computer page says the same (deviceRunsAs). -->
-        <div class="span"><dt>Runs As</dt>
+        <div class="span"><dt>{t('deviceRunsAs')}</dt>
           <dd class="upd">
-            <span class:behind={d.runs_as === 'person'}>{d.runs_as === 'service' ? 'Service: from startup, including the sign-in and lock screens and admin prompts.' : 'This Person: limited, only while someone is signed in, with no sign-in screen, lock screen or admin prompts.'}</span>
+            <span class:behind={d.runs_as === 'person'}>{d.runs_as === 'service' ? t('deviceRunsAsService') : t('deviceRunsAsPerson')}</span>
             {#if d.runs_as === 'person'}
               {#if d.about?.id === 'windows' && user.role === 'admin' && d.online}
                 <button class="button small" type="button" disabled={askingUpgrade || upgradeUnderWay} onclick={upgradeAgent}>
-                  {upgradeUnderWay ? 'Waiting for Approval…' : d.upgrade?.state === 'failed' ? 'Try Again' : 'Upgrade to Full Access'}
+                  {upgradeUnderWay ? t('deviceUpgradeWaiting') : d.upgrade?.state === 'failed' ? t('commonTryAgain') : t('deviceUpgrade')}
                 </button>
               {:else if d.about?.id && d.about.id !== 'windows'}
-                <span class="muted small">To upgrade, run <code>periscope-agent install-service</code> in a terminal at the computer.</span>
+                <span class="muted small">{t('deviceUpgradeLinux')}: <code>periscope-agent install-service</code></span>
               {/if}
               {#if upgradeUnderWay}
-                <span class="muted small">Someone at {d.name} approves it in Windows' prompt. The computer then reconnects as the service.</span>
+                <span class="muted small">{t('deviceUpgradeApproval', { name: d.name })}</span>
               {:else if d.upgrade?.state === 'failed'}
-                <span class="muted small">Couldn't upgrade{d.upgrade.detail ? `: ${d.upgrade.detail}` : ''}.</span>
+                <span class="muted small">{d.upgrade.detail ? t('deviceUpgradeFailed', { why: d.upgrade.detail }) : t('deviceUpgradeFailedPlain')}</span>
               {/if}
             {/if}
           </dd></div>
       {/if}
       {#if d.runs_as === 'service' && d.online && d.manage}
         <!-- Restart and Reconnect; the app's computer page has the same. -->
-        <div class="span"><dt>Restart</dt>
+        <div class="span"><dt>{t('powerRestart')}</dt>
           <dd class="upd">
             <span class="muted small">{t('deviceRestartBody')}</span>
             {#if confirmingRestart}
               <span>{t('deviceRestartConfirm', { pc: d.name })}</span>
               <div style="display: flex; gap: 8px;">
                 <button class="button small text" type="button" onclick={() => (confirmingRestart = false)}>{t('commonCancel')}</button>
-                <button class="button small primary" type="button" disabled={restarting} onclick={restart}>{t('powerRestart')}</button>
+                <button class="button small danger" type="button" disabled={restarting} onclick={restart}>{t('powerRestart')}</button>
               </div>
             {:else}
               <button class="button small" type="button" onclick={() => (confirmingRestart = true)}><Icon name="repeat" size={16} />{t('deviceRestart')}</button>
@@ -598,30 +598,30 @@
       {#if d.about?.id === 'windows'}
         {@const cs = controllerSupportStatus(d.controller_support, d.name)}
         {@const ds = displaySupportStatus(d.display_support)}
-        <div><dt>Controller Support</dt>
+        <div><dt>{t('deviceControllerSupport')}</dt>
           <dd class="upd">
-            <span>{d.about.gamepad_driver ? `ViGEmBus ${d.about.gamepad_driver}` : d.about.gamepads ? 'Installed' : 'Not installed'}</span>
+            <span>{d.about.gamepad_driver ? t('deviceControllerSupportVersion', { version: d.about.gamepad_driver }) : d.about.gamepads ? t('deviceControllerSupportInstalled') : t('deviceControllerSupportNone')}</span>
             {#if d.about.gamepad_driver_action && user.role === 'admin' && d.online}
               <button class="button small" type="button" disabled={askingControllers || cs?.running} onclick={installControllers}>
-                {cs?.failed ? 'Try Again' : d.about.gamepad_driver_action === 'update' ? 'Update Controller Support' : 'Install Controller Support'}
+                {cs?.failed ? t('commonTryAgain') : d.about.gamepad_driver_action === 'update' ? t('deviceControllerSupportUpdate') : t('deviceControllerSupportInstall')}
               </button>
             {/if}
             {#if cs}<span class:failed={cs.failed}>{cs.text}</span>{#if cs.detail}<span class="muted small">{cs.detail}</span>{/if}{/if}
           </dd></div>
-        <div><dt>Virtual Display</dt>
+        <div><dt>{t('deviceVirtualDisplay')}</dt>
           <dd class="upd">
-            <span class:behind={!d.about.display_driver && d.runs_as === 'person'}>{d.about.display_driver ? `Virtual Display Driver ${d.about.display_driver}` : d.runs_as === 'person' ? 'Needs Full Access' : 'Not installed'}</span>
+            <span class:behind={!d.about.display_driver && d.runs_as === 'person'}>{d.about.display_driver ? t('deviceVirtualDisplayVersion', { version: d.about.display_driver }) : d.runs_as === 'person' ? t('deviceVirtualDisplayNeedsFullAccess') : t('deviceVirtualDisplayNone')}</span>
             {#if d.about.display_driver_action && user.role === 'admin' && d.online}
               <button class="button small" type="button" disabled={askingDisplays || ds?.running} onclick={installDisplays}>
-                {ds?.failed ? 'Try Again' : d.about.display_driver_action === 'update' ? 'Update Virtual Display' : 'Install Virtual Display'}
+                {ds?.failed ? t('commonTryAgain') : d.about.display_driver_action === 'update' ? t('deviceVirtualDisplayUpdate') : t('deviceVirtualDisplayInstall')}
               </button>
             {/if}
             {#if ds}<span class:failed={ds.failed}>{ds.text}</span>{#if ds.detail}<span class="muted small">{ds.detail}</span>{/if}{/if}
           </dd></div>
       {/if}
-      <div class="span"><dt>It Can</dt>
+      <div class="span"><dt>{t('deviceFeatures')}</dt>
         <dd class="can">
-          {#each [['files', 'Files'], ['gamepads', 'Game Controllers'], ['virtual_display', 'Virtual Display']] as [key, label] (key)}
+          {#each [['files', t('deviceCanFiles')], ['gamepads', t('deviceCanGamepads')], ['virtual_display', t('deviceCanVirtualDisplay')]] as [key, label] (key)}
             <span class="chip" class:on={d.about?.[key]}><Icon name={d.about?.[key] ? 'check' : 'prohibit'} size={14} />{label}</span>
           {/each}
         </dd></div>
@@ -629,18 +629,18 @@
   </section>
 
   <section>
-    <h2>Access</h2>
+    <h2>{t('deviceAccess')}</h2>
     <dl class="facts">
-      <div><dt>Owner</dt><dd>{d.owner}</dd></div>
+      <div><dt>{t('deviceOwner')}</dt><dd>{d.owner}</dd></div>
       {#if !d.temporary}
-        <div><dt>Shared With</dt><dd>{d.shared_names?.length ? d.shared_names.join(', ') : 'Nobody'}</dd></div>
+        <div><dt>{t('deviceSharedWith')}</dt><dd>{d.shared_names?.length ? d.shared_names.join(', ') : t('deviceNobody')}</dd></div>
       {/if}
     </dl>
   </section>
 
   {#if d.manage}
     <section>
-      <h2>History</h2>
+      <h2>{t('deviceHistory')}</h2>
       {#if d.history?.length}
         <ol class="history">
           {#each allHistory ? d.history : d.history.slice(0, 8) as e, i (i)}
@@ -653,22 +653,20 @@
           {/each}
         </ol>
         {#if d.history.length > 8 && !allHistory}
-          <button class="button small more" type="button" onclick={() => (allHistory = true)}>Show All ({d.history.length})</button>
+          <button class="button small more" type="button" onclick={() => (allHistory = true)}>{t('deviceShowAll', { count: d.history.length })}</button>
         {/if}
       {:else}
-        <p class="muted small">Nothing yet: connections, updates and changes show here.</p>
+        <p class="muted small">{t('deviceHistoryEmpty')}</p>
       {/if}
     </section>
 
     <!-- Apart, at the end, alone: nothing everyday sits beside it. -->
     <section class="danger-zone">
-      <h2>{d.temporary ? 'End This Help Session' : 'Remove This Computer'}</h2>
+      <h2>{d.temporary ? t('computerEndHelpTitle') : t('computerRemoveTitle')}</h2>
       <div class="dz">
-        <p class="muted small">{d.temporary
-          ? 'It goes from the list, and nobody can connect to it again.'
-          : "It goes from the server and from everyone's list. Its agent can be uninstalled too."}</p>
+        <p class="muted small">{d.temporary ? t('computerEndHelpBody') : t('deviceRemoveBody')}</p>
         <button class="button danger" type="button" onclick={() => (removing = true)}>
-          <Icon name={d.temporary ? 'phone-disconnect' : 'minus-circle'} size={18} />{d.temporary ? 'End Help Session' : t('bulkRemove')}
+          <Icon name={d.temporary ? 'phone-disconnect' : 'minus-circle'} size={18} />{d.temporary ? t('hostEndHelpSession') : t('manageRemove')}
         </button>
       </div>
     </section>

@@ -36,9 +36,9 @@
   }
 </script>
 
-<section class="card" aria-labelledby="sso">
-  <h2 id="sso">Single Sign-On</h2>
-  <p class="muted">Let people sign in with an account they already have: Authentik, Authelia, Keycloak, Pocket ID, Google, or any provider that speaks OpenID Connect.</p>
+<section class="card panel" aria-labelledby="sso">
+  <h2 id="sso">{t('adminSso')}</h2>
+  <p class="muted">{data ? t('adminSsoBody', { redirect: data.redirect_url }) : ''}</p>
 
   {#if data}
     {#if data.providers.length}
@@ -46,16 +46,16 @@
         {#each data.providers as p (p.id)}
           <li>
             <span class="stack">
-              <span class="name">{#if p.logo}<img class="logo" src="/sso/{p.logo}.svg" alt="" width="18" height="18" />{/if}{p.name}{#if !p.enabled}<span class="off">Off</span>{/if}</span>
+              <span class="name">{#if p.logo}<img class="logo" src="/sso/{p.logo}.svg" alt="" width="18" height="18" />{/if}{p.name}{#if !p.enabled}<span class="off">{t('adminSsoOff')}</span>{/if}</span>
               <span class="sub">{p.issuer}</span>
               <span class="sub">
-                {p.link_by_email ? 'Links by verified email' : 'Linked by hand only'}{p.auto_register ? ' · adds new people' : ''}{p.admin_claim ? ` · admins by ${p.admin_claim}` : ''}
+                {[p.link_by_email ? t('adminSsoLinksByEmail') : t('adminSsoLinkedByHand'), p.auto_register ? t('adminSsoAddsPeople') : '', p.admin_claim ? t('adminSsoAdminsBy', { claim: p.admin_claim }) : ''].filter(Boolean).join(' · ')}
               </span>
             </span>
             {#if p.locked}
-              <span class="env" title="Set by PERISCOPE_OIDC_... in the server's environment">Set by the environment</span>
+              <span class="env" title={t('adminSsoLockedTip')}>{t('adminSsoLocked')}</span>
             {:else}
-              <button class="icon" type="button" aria-label="Edit {p.name}" title="Edit Provider" onclick={() => (dialog = p)}><Icon name="pencil-simple" size={18} /></button>
+              <button class="icon" type="button" aria-label={t('adminSsoEditName', { name: p.name })} title={t('adminSsoEdit')} onclick={() => (dialog = p)}><Icon name="pencil-simple" size={18} /></button>
             {/if}
           </li>
         {/each}
@@ -69,10 +69,10 @@
           <span class="hint">{data.password_login_locked ? t('adminPasswordLoginLocked') : t('adminPasswordLoginBody')}</span></span>
       </label>
     {:else}
-      <p class="muted none">No providers yet.</p>
+      <p class="muted none">{t('adminSsoNone')}</p>
     {/if}
     <div class="end">
-      <button class="button primary" type="button" onclick={() => (dialog = 'new')}><Icon name="plus" size={18} />Add Provider</button>
+      <button class="button primary" type="button" onclick={() => (dialog = 'new')}><Icon name="plus" size={18} />{t('adminSsoAdd')}</button>
     </div>
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -84,8 +84,6 @@
 {/if}
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md);
-    background: var(--surface); }
   .list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; border: 1px solid var(--border);
     border-radius: var(--r-md); }
   .list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
