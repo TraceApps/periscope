@@ -207,6 +207,15 @@
     path;
     if (!routed) { routed = true; return; }
     mainEl?.focus({ preventScroll: true });
+    // The new page fades in, as the app's routes move (the quick motion
+    // token). Opacity only: a transform here would unpin the session
+    // screens' fixed layers, and those have the lens instead. Not with
+    // motion turned down.
+    const calm = document.documentElement.hasAttribute('data-calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!calm && !screenId && !terminalId && mainEl?.animate) {
+      const quick = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--quick')) || 160;
+      mainEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: quick, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+    }
   });
 
   // The address names the page shown: one this person can't open (an admin

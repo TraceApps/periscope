@@ -3743,6 +3743,8 @@
   "filesMachinesLabel": "Machines with Files",
   "filesNewName": "New Name",
   "filesSentTo": "{file} sent to {host}.",
+  "filesDropHere": "Drop to send to {host}",
+  "@filesDropHere": {"placeholders": {"host": {"type": "String"}}},
   "@filesSentTo": {"placeholders": {"file": {"type": "String"}, "host": {"type": "String"}}},
   "filesSignInNote": "Nothing you type here is saved. It goes to the server only to sign in, and the server keeps the connection only while this page is open.",
   "peopleAdminsCount": "{count, plural, =1{1 admin} other{{count} admins}}",

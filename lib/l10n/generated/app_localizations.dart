@@ -15525,6 +15525,12 @@ abstract class AppLocalizations {
   /// **'{file} sent to {host}.'**
   String filesSentTo(String file, String host);
 
+  /// No description provided for @filesDropHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop to send to {host}'**
+  String filesDropHere(String host);
+
   /// No description provided for @filesSignInNote.
   ///
   /// In en, this message translates to:

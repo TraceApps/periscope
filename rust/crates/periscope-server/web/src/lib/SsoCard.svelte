@@ -5,17 +5,22 @@
   import { api } from './api.js';
   import Icon from './Icon.svelte';
   import SsoDialog from './SsoDialog.svelte';
+  import Spinner from './Spinner.svelte';
+  import LoadError from './LoadError.svelte';
 
   let data = $state(null);
   let error = $state('');
+  let loadError = $state('');
   let dialog = $state(null);
   let busy = $state(false);
 
   async function load() {
     try {
       data = await api('GET', '/oidc/providers');
+      loadError = '';
     } catch (e) {
-      error = e.message;
+      if (data) error = e.message;
+      else loadError = e.message;
     }
   }
   $effect(() => {
@@ -74,6 +79,10 @@
     <div class="end">
       <button class="button primary" type="button" onclick={() => (dialog = 'new')}><Icon name="plus" size={18} />{t('adminSsoAdd')}</button>
     </div>
+  {:else if loadError}
+    <LoadError error={loadError} onRetry={load} />
+  {:else}
+    <Spinner />
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 </section>

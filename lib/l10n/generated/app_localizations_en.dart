@@ -9603,6 +9603,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String filesDropHere(String host) {
+    return 'Drop to send to $host';
+  }
+
+  @override
   String get filesSignInNote =>
       'Nothing you type here is saved. It goes to the server only to sign in, and the server keeps the connection only while this page is open.';
 

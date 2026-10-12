@@ -1,0 +1,110 @@
+<!-- The snippets: pick one to send it to this terminal, or add, edit and
+     delete them. The app's snippets sheet, in the same words; kept in this
+     browser (snippets.svelte.js). onSend(text): what to type. -->
+<script>
+  import { t } from './i18n.js';
+  import Modal from './Modal.svelte';
+  import Icon from './Icon.svelte';
+  import MenuButton from './MenuButton.svelte';
+  import { snippets, addSnippet, updateSnippet, removeSnippet, payload } from './snippets.svelte.js';
+
+  let { onSend = null, onClose } = $props();
+
+  // The one being written: null, a blank new one, or one being edited.
+  let editing = $state(null);
+  let name = $state('');
+  let command = $state('');
+  let run = $state(true);
+
+  function edit(s) {
+    editing = s ?? { id: null };
+    name = s?.name ?? '';
+    command = s?.command ?? '';
+    run = s?.run ?? true;
+  }
+
+  function save(close) {
+    if (editing.id) updateSnippet(editing.id, name, command, run);
+    else addSnippet(name, command, run);
+    close();
+  }
+
+  function send(s, close) {
+    close();
+    onSend?.(payload(s));
+  }
+
+  const ready = $derived(name.trim() !== '' && command.trim() !== '');
+</script>
+
+{#if editing}
+  <Modal title={editing.id ? t('snippetsEdit') : t('snippetsNew')} onClose={() => (editing = null)}>
+    {#snippet children()}
+      <div class="field">
+        <label for="snip-name">{t('snippetsName')}</label>
+        <input id="snip-name" bind:value={name} maxlength="60" autocomplete="off" autofocus={!editing.id}>
+      </div>
+      <div class="field">
+        <label for="snip-cmd">{t('snippetsCommand')}</label>
+        <textarea id="snip-cmd" rows="4" bind:value={command} placeholder={t('snippetsCommandHint')} spellcheck="false"></textarea>
+      </div>
+      <label class="switch">
+        <input type="checkbox" role="switch" class="toggle" bind:checked={run}>
+        <span><b>{t('snippetsRun')}</b><span class="muted">{t('snippetsRunBody')}</span></span>
+      </label>
+    {/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button primary" type="button" disabled={!ready} onclick={() => save(close)}>{t('editorSave')}</button>
+    {/snippet}
+  </Modal>
+{:else}
+  <Modal title={t('snippetsTitle')} {onClose}>
+    {#snippet children(close)}
+      <div class="head">
+        <p class="muted">{onSend ? t('snippetsSendBody') : t('snippetsManageBody')}</p>
+        <button class="button small" type="button" onclick={() => edit(null)}><Icon name="plus" size={16} />{t('snippetsNew')}</button>
+      </div>
+      {#if snippets.list.length}
+        <ul class="list">
+          {#each snippets.list as s (s.id)}
+            <li>
+              <button class="pick" type="button" onclick={() => (onSend ? send(s, close) : edit(s))}>
+                <span class="glyph"><Icon name={s.run ? 'arrow-elbow-down-left' : 'text-align-left'} size={20} /></span>
+                <span class="what"><b>{s.name}</b><span class="cmd">{s.command}</span></span>
+              </button>
+              <MenuButton label={t('commonMore')} items={[
+                { label: t('commonEdit'), icon: 'pencil-simple', run: () => edit(s) },
+                { label: t('commonDelete'), icon: 'trash', danger: true, run: () => removeSnippet(s.id) },
+              ]} />
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="empty">{t('snippetsEmpty')}</p>
+      {/if}
+    {/snippet}
+  </Modal>
+{/if}
+
+<style>
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .head p { margin: 0; flex: 1 1 220px; }
+  .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 600; }
+  textarea { resize: vertical; min-height: 96px; font-family: var(--mono); font-size: 13px; }
+  .switch { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 12px; align-items: flex-start; cursor: pointer; }
+  .switch > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+  .switch .muted { font-size: 13px; }
+  .switch .toggle { margin-top: 3px; }
+  .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; }
+  .list li { display: flex; align-items: center; gap: 4px; padding-right: 6px; border-bottom: 1px solid var(--border); }
+  .list li:last-child { border-bottom: 0; }
+  .pick { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: var(--min-tap); padding: 10px 12px;
+    border: 0; background: none; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+  .pick:hover { background: var(--high); }
+  .glyph { display: inline-flex; color: var(--accent); flex: none; }
+  .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .cmd { font-family: var(--mono); font-size: 12px; color: var(--text-2); overflow: hidden; display: -webkit-box;
+    -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .empty { margin: 0; padding: 14px 16px; border: 1px dashed var(--border); border-radius: var(--r-md); color: var(--text-2); font-size: 14px; }
+</style>

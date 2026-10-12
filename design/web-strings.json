@@ -1628,5 +1628,18 @@
   "keyCapPrintScreen",
   "keyCapShift",
   "keyCapTab",
-  "serverBannerSignedOut"
+  "serverBannerSignedOut",
+  "snippetsCommand",
+  "snippetsCommandHint",
+  "snippetsEdit",
+  "snippetsEmpty",
+  "snippetsManageBody",
+  "snippetsName",
+  "snippetsNew",
+  "snippetsRun",
+  "snippetsRunBody",
+  "snippetsSendBody",
+  "snippetsTitle",
+  "fileClipSent",
+  "filesDropHere"
 ]

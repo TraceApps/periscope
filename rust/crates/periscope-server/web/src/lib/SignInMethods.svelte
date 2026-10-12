@@ -5,6 +5,8 @@
   import { t } from './i18n.js';
   import { toast } from './toast.svelte.js';
   import Modal from './Modal.svelte';
+  import Spinner from './Spinner.svelte';
+  import LoadError from './LoadError.svelte';
 
   let info = $state(null);
   let email = $state('');
@@ -90,9 +92,10 @@
   </section>
 {:else if error}
   <section class="card panel">
-    <p class="error" role="alert">{error}</p>
-    <button class="button" type="button" onclick={load}>{t('commonTryAgain')}</button>
+    <LoadError {error} onRetry={load} />
   </section>
+{:else}
+  <section class="card panel"><Spinner /></section>
 {/if}
 
 

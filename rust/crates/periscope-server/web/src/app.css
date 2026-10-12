@@ -182,3 +182,13 @@ details[open] > summary::before { transform: rotate(45deg); }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* Every dialog arrives rather than appears: up a little and in, its
+   backdrop fading with it (the move token, eased out), as the app's
+   dialogs. Not with motion turned down. */
+dialog[open] { animation: dialog-in var(--move) var(--ease); }
+dialog[open]::backdrop { animation: backdrop-in var(--move) var(--ease); }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
+@keyframes backdrop-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { dialog[open], dialog[open]::backdrop { animation: none; } }
+:root[data-calm] dialog[open], :root[data-calm] dialog[open]::backdrop { animation: none; }

@@ -111,27 +111,56 @@
     if (!error) toast(t('computersHostDeleted', { name: entry.name }));
   }
 
-  function upload(files) {
-    for (const file of files) {
+  // One file after another into this folder, one progress line; from the
+  // picker (several at once) or dropped on the list.
+  function sendOne(file, folder) {
+    return new Promise((resolve) => {
       progress = { name: file.name, done: 0, total: file.size };
       const xhr = new XMLHttpRequest();
-      xhr.open('PUT', `/api${base}/upload?path=${encodeURIComponent(join(path, file.name))}`);
+      xhr.open('PUT', `/api${base}/upload?path=${encodeURIComponent(join(folder, file.name))}`);
       xhr.upload.onprogress = (e) => { progress = { ...progress, done: e.loaded }; };
-      xhr.onload = async () => {
-        progress = null;
-        if (xhr.status !== 200) {
-          try { error = JSON.parse(xhr.responseText).error; } catch { error = t('filesUploadFailed', { error: `${xhr.status}` }); }
-        } else toast(t('filesSentTo', { file: file.name, host: name }));
-        await load(path);
+      xhr.onload = () => {
+        if (xhr.status === 200) return resolve(true);
+        try { error = JSON.parse(xhr.responseText).error; } catch { error = t('filesUploadFailed', { error: `${xhr.status}` }); }
+        resolve(false);
       };
-      xhr.onerror = () => { progress = null; error = t('sessionUploadBrokeOff'); };
+      xhr.onerror = () => { error = t('sessionUploadBrokeOff'); resolve(false); };
       xhr.send(file);
-      break;
+    });
+  }
+
+  async function upload(list) {
+    const files = [...(list ?? [])].filter((f) => f.size || f.type);
+    if (!files.length || progress) return;
+    error = '';
+    const folder = path;
+    let sent = 0;
+    for (const file of files) {
+      if (!(await sendOne(file, folder))) break;
+      sent++;
     }
+    progress = null;
+    if (sent === 1) toast(t('filesSentTo', { file: files[0].name, host: name }));
+    else if (sent > 1) toast(t('fileClipSent', { count: sent }));
+    await load(path);
+  }
+
+  let dropping = $state(false);
+  function dragOver(e) {
+    if (!open || ![...(e.dataTransfer?.types ?? [])].includes('Files')) return;
+    e.preventDefault();
+    dropping = true;
+  }
+  function drop(e) {
+    if (!open) return;
+    e.preventDefault();
+    dropping = false;
+    upload(e.dataTransfer?.files);
   }
 </script>
 
-<section class="card" aria-labelledby="files-title">
+<section class="card" class:dropping aria-labelledby="files-title" ondragover={dragOver} ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) dropping = false; }} ondrop={drop}>
+  {#if dropping}<div class="drop" aria-hidden="true"><Icon name="upload-simple" size={28} />{t('filesDropHere', { host: name })}</div>{/if}
   <h2 id="files-title">{t('navFiles')}</h2>
   {#if !open}
     <p class="muted small">{t('filesBrowseIntro', { name })}</p>
@@ -145,7 +174,7 @@
       {#if parent}<button class="button small" type="button" onclick={() => load(parent)} disabled={busy}><Icon name="arrow-elbow-left-up" size={16} />{t('filesUp')}</button>{/if}
       <button class="button small" type="button" onclick={() => (making = !making)} disabled={busy}><Icon name="folder-plus" size={16} />{t('filesNewFolder')}</button>
       <button class="button small" type="button" onclick={() => fileInput.click()} disabled={busy || progress}><Icon name="upload-simple" size={16} />{t('filesUpload')}</button>
-      <input bind:this={fileInput} type="file" hidden onchange={(e) => { upload(e.currentTarget.files); e.currentTarget.value = ''; }}>
+      <input bind:this={fileInput} type="file" multiple hidden onchange={(e) => { upload(e.currentTarget.files); e.currentTarget.value = ''; }}>
     </div>
     {#if making}
       <form class="inline" onsubmit={makeFolder}>
@@ -203,7 +232,11 @@
 {/if}
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 12px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); min-width: 0; }
+  .card { display: flex; flex-direction: column; gap: 12px; padding: 24px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); min-width: 0; position: relative; }
+  .card.dropping { border-color: var(--accent); }
+  .drop { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    border-radius: inherit; background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--accent); font-weight: 600;
+    border: 2px dashed var(--accent); pointer-events: none; }
   h2 { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-3); }
   .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 14px; color: var(--text-3); }
   .link { background: none; border: 0; padding: 2px 4px; color: var(--accent); font: inherit; cursor: pointer; border-radius: 4px; }

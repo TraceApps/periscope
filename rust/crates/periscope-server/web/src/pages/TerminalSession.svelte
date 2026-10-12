@@ -18,6 +18,7 @@
   import Reconnecting from '../lib/Reconnecting.svelte';
   import { t } from '../lib/i18n.js';
   import { menuKeys } from '../lib/menu-keys.js';
+  import SnippetsDialog from '../lib/SnippetsDialog.svelte';
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { toast } from '../lib/toast.svelte.js';
   import { THEMES, DEFAULT_THEME } from '../lib/terminal-themes.js';
@@ -80,6 +81,7 @@
   let isFull = $state(false);
   let moreOpen = $state(false);
   let moreBtn = $state(null);
+  let snippetsOpen = $state(false);
   // Text and Colors, open (a phone's Aa).
   let textOpen = $state(false);
   // The height the phone's keyboard leaves, so the terminal and its keys sit
@@ -488,7 +490,6 @@
       <button type="button" class="tool" title={t('terminalSmallerText')} aria-label={t('terminalSmallerText')} onclick={() => setFont(-1)}>{t('terminalSmallerTextShort')}</button>
       <button type="button" class="tool" title={t('terminalLargerText')} aria-label={t('terminalLargerText')} onclick={() => setFont(1)}>{t('terminalLargerTextShort')}</button>
       <Select variant="inline" label={t('terminalColorScheme')} value={themeKey} onchange={setTheme} options={Object.entries(THEMES).map(([k, x]) => ({ value: k, label: x.name }))} />
-      <button type="button" class="tool" title={t('terminalClearScreen')} aria-label={t('terminalClearScreen')} onclick={() => { textOpen = false; term?.clear(); term?.focus(); }}>{t('commonClear')}</button>
     {/snippet}
     <span class="text-tools">{@render textTools()}</span>
     <span class="aa">
@@ -501,6 +502,8 @@
       <button type="button" class="tool" title={t('terminalCopySelection')} aria-label={t('terminalCopySelection')} onclick={copy}><Icon name="copy" size={18} /></button>
       <button type="button" class="tool" title={t('terminalPaste')} aria-label={t('terminalPaste')} onclick={paste}>{t('terminalPaste')}</button>
     {/if}
+    <!-- Last, as in the app's tool bar. -->
+    <button type="button" class="tool" title={t('terminalClearScreen')} aria-label={t('terminalClearScreen')} onclick={() => { textOpen = false; term?.clear(); term?.focus(); }}>{t('commonClear')}</button>
     {#if note}<span class="note" role="status">{note}</span>{/if}
     <!-- As the app's title bar: Full Screen, Find in Terminal, Browse Files,
          Power; on a phone the last three wait in More. -->
@@ -511,6 +514,7 @@
       {/if}
       <span class="wide">
         <button type="button" class="tool" title={t('terminalFindShortcut')} aria-label={t('terminalFind')} aria-keyshortcuts="Control+Shift+F" onclick={() => { if (finding) closeFind(); else openFind(); }}><Icon name="magnifying-glass" size={18} /></button>
+        <button type="button" class="tool" title={t('snippetsTitle')} aria-label={t('snippetsTitle')} aria-haspopup="dialog" onclick={() => (snippetsOpen = true)}><Icon name="notepad" size={18} /></button>
         {#if session}
           <button type="button" class="tool" class:on={filesOpen} aria-pressed={filesOpen} title={t('sshBrowseFiles')} aria-label={t('sshBrowseFiles')} onclick={() => { filesOpen = !filesOpen; }}><Icon name="folder-open" size={18} /></button>
           {#if actions.length}<button type="button" class="tool" title={t('powerMenu')} aria-label={t('powerMenu')} onclick={() => { powerOpen = true; }}><Icon name="plug-charging" size={18} /></button>{/if}
@@ -521,6 +525,7 @@
         {#if moreOpen}
           <div class="menu" role="menu" tabindex="-1" aria-label={t('commonMore')} use:menuKeys={{ onClose: () => (moreOpen = false), back: moreBtn }}>
             <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; openFind(); }}><Icon name="magnifying-glass" size={18} /><span>{t('terminalFind')}</span></button>
+            <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; snippetsOpen = true; }}><Icon name="notepad" size={18} /><span>{t('snippetsTitle')}</span></button>
             {#if session}
               <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; filesOpen = !filesOpen; }}><Icon name="folder-open" size={18} /><span>{t('sshBrowseFiles')}</span></button>
               {#if actions.length}
@@ -538,8 +543,8 @@
     <div class="find">
       <input type="search" placeholder={t('terminalFind')} bind:value={query} oninput={() => find()} aria-label={t('terminalFindHint')}
         onkeydown={(e) => { if (e.key === 'Enter') find(e.shiftKey); if (e.key === 'Escape') closeFind(); }}>
-      <button type="button" class="tool" aria-label={t('terminalFindOlder')} onclick={() => find(true)}>↑</button>
-      <button type="button" class="tool" aria-label={t('terminalFindNewer')} onclick={() => find()}>↓</button>
+      <button type="button" class="tool" aria-label={t('terminalFindOlder')} title={t('terminalFindOlder')} onclick={() => find(true)}><Icon name="caret-up" size={16} /></button>
+      <button type="button" class="tool" aria-label={t('terminalFindNewer')} title={t('terminalFindNewer')} onclick={() => find()}><Icon name="caret-down" size={16} /></button>
       <button type="button" class="tool" aria-label={t('terminalFindClose')} onclick={closeFind}><Icon name="x" size={16} /></button>
     </div>
   {/if}
@@ -549,6 +554,7 @@
   {/if}
   {#if coarse}
     <div class="keys" role="toolbar" aria-label={t('settingsShowKeyBar')}>
+      <button type="button" class="key" aria-label={t('snippetsTitle')} title={t('snippetsTitle')} onclick={() => (snippetsOpen = true)}><Icon name="notepad" size={18} /></button>
       {#each firstKeys as [label, make] (label)}<button type="button" class="key" onclick={() => press(make)}>{label}</button>{/each}
       <button type="button" class="key" class:on={ctrl !== 'off'} class:locked={ctrl === 'locked'} aria-pressed={ctrl !== 'off'} onclick={() => { ctrl = latch(ctrl); }}>{t('keyCapCtrl')}</button>
       <button type="button" class="key" class:on={alt !== 'off'} class:locked={alt === 'locked'} aria-pressed={alt !== 'off'} onclick={() => { alt = latch(alt); }}>{t('keyCapAlt')}</button>
@@ -593,6 +599,11 @@
   <WakeFlow {host} mode="connect" ask={false} onDone={(r) => { waking = false; if (r === 'up' || r === 'anyway') connect(null); }} />
 {/if}
 
+
+{#if snippetsOpen}
+  <!-- A snippet goes as typed text, Enter after it when it runs (the app's). -->
+  <SnippetsDialog onSend={(text) => { send(text); term?.focus(); }} onClose={() => { snippetsOpen = false; term?.focus(); }} />
+{/if}
 <style>
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
