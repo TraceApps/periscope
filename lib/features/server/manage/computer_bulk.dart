@@ -300,7 +300,9 @@ class _AddComputerState extends State<_AddComputer> {
     final token = _link?['token'];
     try {
       final body = await widget.server.api('GET', '/join-links/$token') as Map;
-      if (!mounted) return;
+      // A reply about a link since replaced (Make a New Link) says nothing
+      // about this one.
+      if (!mounted || _link?['token'] != token) return;
       if (body['joined'] is String) {
         _poll?.cancel();
         setState(() => _joined = body['joined'] as String);

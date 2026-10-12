@@ -36,4 +36,14 @@ void main() {
     expect(line('wake_sent', {'asked': <String>[], 'unicast': '198.51.100.159', 'network': '198.51.100.255'}), 'Jay woke WIN-DESKTOP, to its network and straight to its address');
     expect(line('wake_sent', {'asked': <String>[], 'unicast': '192.0.2.106'}), 'Jay woke WIN-DESKTOP, straight to its address');
   });
+
+  // The web console's events.test.mjs expects the same lines.
+  test('a session ending names who stopped using what', () {
+    expect(line('session_end', {'viewer': 'Jo', 'seconds': 300}), 'Jo stopped using WIN-DESKTOP, after 5 min');
+  });
+
+  test('a failure with no reason ends at the failure, not a colon', () {
+    expect(line('controller_support_failed', {'why': null}), 'Installing controller support on WIN-DESKTOP failed.');
+    expect(line('agent_update_failed', {'why': ''}), 'The update of WIN-DESKTOP failed.');
+  });
 }

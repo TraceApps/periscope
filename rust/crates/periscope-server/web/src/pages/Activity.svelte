@@ -67,7 +67,11 @@
     load();
   }
 
+  // Which request is the newest: one that answers late (a Load More from
+  // before the filter changed) is dropped, as the app's.
+  let generation = 0;
   async function load(append = false) {
+    const mine = ++generation;
     loading = true;
     try {
       const params = new URLSearchParams();
@@ -77,10 +81,12 @@
       if (person) params.set('person', person);
       if (append && events?.length) params.set('before', events[events.length - 1].id);
       const r = await api('GET', `/activity?${params}`);
+      if (mine !== generation) return;
       events = append ? [...events, ...r.events] : r.events;
       more = r.more;
       loadError = '';
     } catch (e) {
+      if (mine !== generation) return;
       loadError = e.message;
     }
     loading = false;

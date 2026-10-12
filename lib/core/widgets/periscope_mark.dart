@@ -39,8 +39,10 @@ class PeriscopeMark extends StatefulWidget {
   State<PeriscopeMark> createState() => _PeriscopeMarkState();
 }
 
+// TickerProviderStateMixin: the clock is made again whenever motion is
+// turned back on.
 class _PeriscopeMarkState extends State<PeriscopeMark>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   // A long run so every part's own period (3 s pings, 8 s and 11 s water)
   // divides it, and the loop wraps with no jump. 264 = lcm(3, 8, 11).
   static const Duration _cycle = Duration(seconds: 264);

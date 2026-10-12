@@ -166,7 +166,11 @@ class _RemoteAccessSettingsState extends State<RemoteAccessSettings> {
     }
   }
 
+  /// What the switch was last asked to do, for Try Again to do again.
+  bool? _wanted;
+
   Future<void> _set(bool on) async {
+    _wanted = on;
     setState(() {
       _busy = true;
       _error = null;
@@ -259,9 +263,15 @@ class _RemoteAccessSettingsState extends State<RemoteAccessSettings> {
                 ),
                 if (_error != null && bundled)
                   TextButton(
+                    // Does again what failed, rather than only looking again.
                     onPressed: () {
-                      setState(() => _error = null);
-                      unawaited(_load());
+                      final again = _wanted;
+                      if (again != null) {
+                        unawaited(_set(again));
+                      } else {
+                        setState(() => _error = null);
+                        unawaited(_load());
+                      }
                     },
                     child: Text(l.manageTryAgain),
                   ),

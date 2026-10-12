@@ -1442,8 +1442,8 @@ class _ShareLinksState extends State<_ShareLinks> {
       }
     } on ServerException catch (e) {
       if (mounted) setState(() => _error = e.message);
-    } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+    } catch (_) {
+      if (mounted) setState(() => _error = context.l10n.commonSomethingWrong);
     }
   }
 

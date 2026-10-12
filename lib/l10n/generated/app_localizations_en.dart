@@ -262,9 +262,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hostsAdd => 'Add Host';
 
   @override
-  String get hostsNoMatches => 'No hosts match';
-
-  @override
   String get hostsClearFilters => 'Clear Filters';
 
   @override
@@ -1747,7 +1744,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wakeDetailsCopy => 'Copy';
 
   @override
-  String get wakeDetailsCopied => 'Copied';
+  String get wakeDetailsCopied => 'Copied.';
 
   @override
   String get wakeConnectAnyway => 'Connect Anyway';
@@ -2534,6 +2531,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupFailed => 'Something went wrong. Nothing was changed.';
+
+  @override
+  String get commonSomethingWrong => 'Something went wrong.';
 
   @override
   String get backupFileType => 'Periscope Backup';
@@ -5216,7 +5216,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Add one with an install link, then run its command on the computer.';
 
   @override
-  String get computersNoMatch => 'No computers match';
+  String get computersNoMatch => 'No Computers Match';
 
   @override
   String get computersAdd => 'Add Computer';
@@ -5939,6 +5939,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String evUpgradeFailedPlain(String pc) {
+    return 'Upgrading $pc to full access failed.';
+  }
+
+  @override
   String evUpgradeFailed(String pc, String why) {
     return 'Upgrading $pc to full access failed: $why';
   }
@@ -6095,7 +6100,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Its logs, one for each session, to read, copy or save.';
 
   @override
-  String get deviceLogOffline => 'It can be fetched when it\'s online.';
+  String get deviceLogOffline => 'They can be fetched when it\'s online.';
 
   @override
   String get deviceLogFileType => 'Log';
@@ -6865,6 +6870,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceUpdateTitle => 'Update';
 
   @override
+  String evUpdateFailedPlain(String pc) {
+    return 'The update of $pc failed.';
+  }
+
+  @override
   String evUpdateFailed(String pc, String why) {
     return 'The update of $pc failed: $why';
   }
@@ -6882,6 +6892,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String evControllerSupportDone(String pc) {
     return '$pc installed controller support';
+  }
+
+  @override
+  String evControllerSupportFailedPlain(String pc) {
+    return 'Installing controller support on $pc failed.';
   }
 
   @override
@@ -6946,6 +6961,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String evDisplaySupportDone(String pc) {
     return '$pc installed its virtual display';
+  }
+
+  @override
+  String evDisplaySupportFailedPlain(String pc) {
+    return 'Installing the virtual display on $pc failed.';
   }
 
   @override
@@ -9601,6 +9621,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String filesDropHere(String host) {
     return 'Drop to send to $host';
   }
+
+  @override
+  String get filesFoldersSkipped =>
+      'Folders were left out: send the files in them instead.';
 
   @override
   String get filesSignInNote =>

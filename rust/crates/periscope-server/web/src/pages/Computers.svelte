@@ -11,6 +11,7 @@
   import { commandIntent } from '../lib/command-intent.svelte.js';
   import { t } from '../lib/i18n.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
+  import { wakeAddress } from '../lib/facts.js';
   import { api } from '../lib/api.js';
   import { ago } from '../lib/time.js';
   import Icon from '../lib/Icon.svelte';
@@ -65,10 +66,12 @@
   let rechecking = $state(false);
   async function recheckAll() {
     rechecking = true;
+    const before = reach;
     reach = {};
     await Promise.all([
       loadDevices(),
-      gateway ? api('GET', '/hosts-reachable').then((x) => (reach = { ...x })).catch(() => {}) : null,
+      // Couldn't ask: the dots go back to what they last said, not Checking.
+      gateway ? api('GET', '/hosts-reachable').then((x) => (reach = { ...x })).catch(() => (reach = before)) : (reach = before),
     ]);
     rechecking = false;
   }
@@ -622,7 +625,12 @@
   async function powerDevice(d) {
     try {
       const full = await api('GET', `/devices/${d.id}`);
-      powering = { id: `computer-${d.id}`, label: d.name, address: full.address ?? '', protocol: 'agent', group: '', mine: false };
+      // Its own address on its network (as wake picks it), not the one it
+      // reaches the server from, so a saved SSH login on that network matches.
+      const lan = wakeAddress(full.machine);
+      const mac = (full.machine?.addresses ?? []).find((x) => x.address === lan)?.mac ?? null;
+      powering = { id: `computer-${d.id}`, label: d.name, address: lan ?? full.address ?? '', protocol: 'agent', group: '', mine: false,
+        options: mac ? { mac } : {} };
     } catch (e) {
       toast(e.message, { error: true });
     }

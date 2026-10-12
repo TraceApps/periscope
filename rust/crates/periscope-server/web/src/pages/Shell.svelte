@@ -10,7 +10,8 @@
   import { untrack } from 'svelte';
   import { t } from '../lib/i18n.js';
   import { menuKeys } from '../lib/menu-keys.js';
-  import { api } from '../lib/api.js';
+  import { clearPreviews } from '../lib/term-preview-store.js';
+  import { api, session } from '../lib/api.js';
   import Logo from '../lib/Logo.svelte';
   import Icon from '../lib/Icon.svelte';
   import { ICONS } from '../lib/icons.g.js';
@@ -117,7 +118,9 @@
   let menuOpen = $state(false);
   let mainEl = $state(null);
   let mineBtn = $state(null);
-  let routed = false;
+  // Set by a person's own navigation (a click, Back or Forward), so a
+  // redirect on the first load doesn't pull focus past the skip link.
+  let navigated = false;
 
 
   // The current place's highlight: one shape that slides to whichever place
@@ -181,6 +184,7 @@
     e?.preventDefault();
     menuOpen = false;
     const change = () => {
+      navigated = true;
       scrollTo(0, 0);
       if (from) filesFrom = from;
       history.pushState(from ? { from } : null, '', to);
@@ -194,6 +198,7 @@
 
   $effect(() => {
     const back = () => {
+      navigated = true;
       path = location.pathname;
       filesFrom = history.state?.from ?? '/devices';
     };
@@ -205,7 +210,8 @@
   // content so keyboard and screen-reader users land where it is.
   $effect(() => {
     path;
-    if (!routed) { routed = true; return; }
+    if (!navigated) return;
+    navigated = false;
     mainEl?.focus({ preventScroll: true });
     // The new page fades in, as the app's routes move (the quick motion
     // token). Opacity only: a transform here would unpin the session
@@ -244,6 +250,8 @@
   });
 
   async function signOut() {
+    session.leaving = true;
+    clearPreviews();
     await api('POST', '/logout').catch(() => {});
     onSignedOut();
   }
@@ -298,7 +306,7 @@
       {#if menuOpen}
         <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
         <div class="scrim" onclick={() => (menuOpen = false)}></div>
-        <div class="menu" role="menu" tabindex="-1" aria-label={t('navYou')} use:menuKeys={{ onClose: () => (menuOpen = false), back: mineBtn }}>
+        <div class="menu" role="menu" tabindex="-1" aria-label={t('navYou')} use:menuKeys={{ onClose: () => (menuOpen = false), trigger: mineBtn }}>
           <a role="menuitem" href="/account" onclick={(e) => go(e, '/account')}><Icon name="user" size={18} />{t('manageAccount')}</a>
           <a role="menuitem" href="/settings" onclick={(e) => go(e, '/settings')}><Icon name="gear" size={18} />{t('navSettings')}</a>
           <button role="menuitem" type="button" onclick={() => { menuOpen = false; showingKeys = true; }}><Icon name="command" size={18} />{t('shortcutsTitle')}</button>

@@ -1315,7 +1315,7 @@
         <button class="icon" type="button" title={t('commonMore')} aria-label={t('commonMore')} aria-haspopup="menu" aria-expanded={menuOpen} bind:this={moreBtn} onclick={() => (menuOpen = !menuOpen)}><Icon name="dots-three-vertical" size={22} /></button>
       </div>
       {#if menuOpen}
-        <div class="menu" role="menu" tabindex="-1" aria-label={t('commonMore')} use:menuKeys={{ onClose: () => (menuOpen = false), back: canvas ?? moreBtn }}>
+        <div class="menu" role="menu" tabindex="-1" aria-label={t('commonMore')} use:menuKeys={{ onClose: () => (menuOpen = false), trigger: moreBtn, back: kbUp ? kbEl : canvas }}>
           {#if !wide}
             <!-- On a phone, what the bar leaves out. -->
             {#if coarse}

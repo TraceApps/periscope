@@ -2,6 +2,9 @@
 // carries the server's sentence for a person.
 import { t } from './i18n.js';
 
+// Leaving on purpose (Sign Out): a poll's 401 on the way out isn't news.
+export const session = { leaving: false };
+
 export async function api(method, path, body) {
   let res;
   try {
@@ -23,7 +26,7 @@ export async function api(method, path, body) {
     error.data = data;
     // Signed out on the server (expired, or ended elsewhere): the page goes
     // back to signing in, rather than offering a Try Again that can't work.
-    if (res.status === 401) dispatchEvent(new CustomEvent('periscope-signed-out'));
+    if (res.status === 401 && !session.leaving) dispatchEvent(new CustomEvent('periscope-signed-out'));
     throw error;
   }
   return data;

@@ -15,12 +15,13 @@
     if (!open) return;
     const away = (e) => { if (!wrap?.contains(e.target)) open = false; };
     const key = (e) => {
-      if (e.key === 'Escape') { open = false; wrap?.querySelector('button')?.focus(); }
+      // Escape closes the menu only, not a dialog it sits in.
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); open = false; wrap?.querySelector('button')?.focus(); }
     };
     document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', key);
+    document.addEventListener('keydown', key, true);
     queueMicrotask(() => wrap?.querySelector('[role^="menuitem"]')?.focus());
-    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', key); };
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', key, true); };
   });
 
   // Up and down move between the choices, as a menu's do.

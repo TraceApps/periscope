@@ -179,6 +179,7 @@ class _WakeDialogState extends State<WakeDialog>
       sendPacket: job.send,
       isUp: job.isUp,
       log: job.log.add,
+      noRoute: context.l10n.wakeSendFailed,
     );
     _sub = waiter.run().listen((p) {
       if (!mounted) return;

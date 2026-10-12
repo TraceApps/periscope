@@ -152,7 +152,12 @@ class _ActivityScreenState extends State<ActivityScreen> {
     super.dispose();
   }
 
+  /// Which request is the newest: an older one that answers late (a Load
+  /// More from before the filter changed) is dropped.
+  int _generation = 0;
+
   Future<void> _load({bool append = false}) async {
+    final generation = ++_generation;
     setState(() => _loading = true);
     try {
       final kinds = _filters[_filter]!;
@@ -172,7 +177,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
         for (final e in body['events'] as List)
           (e as Map).cast<String, Object?>(),
       ];
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _events = append ? <Map<String, Object?>>[...?_events, ...got] : got;
         _more = body['more'] == true;
@@ -180,7 +185,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
         _loading = false;
       });
     } on ServerException catch (e) {
-      if (mounted) {
+      if (mounted && generation == _generation) {
         setState(() {
           _error = e.message;
           _loading = false;

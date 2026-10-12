@@ -151,6 +151,8 @@
           {t('deployOnBuild', { current, count: data.devices.length })}
         </p>
       </div>
+      <!-- Nothing behind: says so, as the app's row does, beside the button. -->
+      {#if !behind.length}<span class="muted small">{t('deployUpdateNone')}</span>{/if}
       <button class="button primary" type="button" disabled={busy || !behind.length} onclick={() => update(null)}>
         <Icon name="arrow-circle-up" size={18} />{t('deployUpdateAll', { count: behind.length })}
       </button>

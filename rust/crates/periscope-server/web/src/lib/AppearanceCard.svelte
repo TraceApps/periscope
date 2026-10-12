@@ -44,7 +44,8 @@
   // app's swatches are the same choices).
   function swatchKey(e) {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (!step) return;
+    // Only among the colors: the Custom Color button beside them isn't one.
+    if (!step || e.target.getAttribute('role') !== 'radio') return;
     const all = [...e.currentTarget.querySelectorAll('[role="radio"]')];
     const at = all.findIndex((b) => b.getAttribute('aria-checked') === 'true');
     const next = all[(at + step + all.length) % all.length];

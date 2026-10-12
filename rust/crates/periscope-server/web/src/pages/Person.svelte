@@ -35,6 +35,7 @@
   let unlocking = $state(false);
   let removing = $state(false);
   let resetLink = $state(null);
+  let moreActivity = $state(false);
 
   async function load() {
     try {
@@ -57,6 +58,9 @@
         else folded.push({ e, text, count: 1 });
       }
       activity = folded.slice(0, 8);
+      // More than shown: folded past the page's few lines, or more on the
+      // server than it sent (the app's the same).
+      moreActivity = folded.length > 8 || (events.person === id && events.more === true);
       loadError = p ? '' : t('personGone');
     } catch (e) {
       loadError = e.message;
@@ -148,8 +152,8 @@
           <li><span class="grow">{text}{#if count > 1}<span class="muted"> · {t('activityTimes', { count })}</span>{/if}</span><span class="muted small">{ago(e.at, false)}</span></li>
         {/each}
       </ul>
-      {#if activity.length >= 8}
-        <a class="all" href="/activity?person={id}" onclick={seeAll}>{t('personSeeAllActivity')}</a>
+      {#if moreActivity}
+        <a class="all" href="/activity?person={id}&name={encodeURIComponent(p?.name ?? '')}" onclick={seeAll}>{t('personSeeAllActivity')}</a>
       {/if}
     {:else}
       <p class="none">{t('personNoActivity')}</p>

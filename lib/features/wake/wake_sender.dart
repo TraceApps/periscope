@@ -259,7 +259,9 @@ Future<WakeResult> wakeThroughShell(
       return WakeResult(
         targets: const <String>[],
         arpCaveat: false,
-        error: errors.isEmpty ? tr.wakeRelayFailed(relay.label) : errors,
+        // The router's own error output is in the log above; the dialog
+        // says it in a sentence.
+        error: tr.wakeRelayFailed(relay.label),
       );
     }
     return WakeResult(

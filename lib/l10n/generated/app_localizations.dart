@@ -490,12 +490,6 @@ abstract class AppLocalizations {
   /// **'Add Host'**
   String get hostsAdd;
 
-  /// No description provided for @hostsNoMatches.
-  ///
-  /// In en, this message translates to:
-  /// **'No hosts match'**
-  String get hostsNoMatches;
-
   /// No description provided for @hostsClearFilters.
   ///
   /// In en, this message translates to:
@@ -3073,7 +3067,7 @@ abstract class AppLocalizations {
   /// No description provided for @wakeDetailsCopied.
   ///
   /// In en, this message translates to:
-  /// **'Copied'**
+  /// **'Copied.'**
   String get wakeDetailsCopied;
 
   /// No description provided for @wakeConnectAnyway.
@@ -4359,6 +4353,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Nothing was changed.'**
   String get backupFailed;
+
+  /// No description provided for @commonSomethingWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong.'**
+  String get commonSomethingWrong;
 
   /// No description provided for @backupFileType.
   ///
@@ -8587,7 +8587,7 @@ abstract class AppLocalizations {
   /// No description provided for @computersNoMatch.
   ///
   /// In en, this message translates to:
-  /// **'No computers match'**
+  /// **'No Computers Match'**
   String get computersNoMatch;
 
   /// No description provided for @computersAdd.
@@ -9730,6 +9730,12 @@ abstract class AppLocalizations {
   /// **'{pc} upgraded to full access: its agent runs as the service now'**
   String evUpgradeDone(String pc);
 
+  /// No description provided for @evUpgradeFailedPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrading {pc} to full access failed.'**
+  String evUpgradeFailedPlain(String pc);
+
   /// No description provided for @evUpgradeFailed.
   ///
   /// In en, this message translates to:
@@ -10003,7 +10009,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceLogOffline.
   ///
   /// In en, this message translates to:
-  /// **'It can be fetched when it\'s online.'**
+  /// **'They can be fetched when it\'s online.'**
   String get deviceLogOffline;
 
   /// No description provided for @deviceLogFileType.
@@ -11278,6 +11284,12 @@ abstract class AppLocalizations {
   /// **'Update'**
   String get deviceUpdateTitle;
 
+  /// No description provided for @evUpdateFailedPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'The update of {pc} failed.'**
+  String evUpdateFailedPlain(String pc);
+
   /// No description provided for @evUpdateFailed.
   ///
   /// In en, this message translates to:
@@ -11301,6 +11313,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{pc} installed controller support'**
   String evControllerSupportDone(String pc);
+
+  /// No description provided for @evControllerSupportFailedPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing controller support on {pc} failed.'**
+  String evControllerSupportFailedPlain(String pc);
 
   /// No description provided for @evControllerSupportFailed.
   ///
@@ -11403,6 +11421,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{pc} installed its virtual display'**
   String evDisplaySupportDone(String pc);
+
+  /// No description provided for @evDisplaySupportFailedPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing the virtual display on {pc} failed.'**
+  String evDisplaySupportFailedPlain(String pc);
 
   /// No description provided for @evDisplaySupportFailed.
   ///
@@ -15524,6 +15548,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Drop to send to {host}'**
   String filesDropHere(String host);
+
+  /// No description provided for @filesFoldersSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders were left out: send the files in them instead.'**
+  String get filesFoldersSkipped;
 
   /// No description provided for @filesSignInNote.
   ///

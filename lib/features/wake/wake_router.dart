@@ -108,7 +108,10 @@ Future<void> detectRouterNetworks(BuildContext context, Host router) async {
   if (client == null) return;
   // Connecting and reading the interfaces can take several seconds: say so
   // while it happens, and clear it before the result.
-  final reading = messenger?.showSnackBar(
+  // Shown at once (an earlier result would queue it), and cleared below
+  // by hiding what's current, which is this.
+  messenger?.clearSnackBars();
+  messenger?.showSnackBar(
     SnackBar(
       duration: const Duration(minutes: 1),
       content: Row(
@@ -134,7 +137,7 @@ Future<void> detectRouterNetworks(BuildContext context, Host router) async {
     interfaces = const <RouterInterface>[];
   } finally {
     client.close();
-    reading?.close();
+    messenger?.hideCurrentSnackBar();
   }
   debugPrint('ROUTER ${router.label}: interfaces ${interfaces.join(', ')}');
   final nets = lanNetworks(interfaces);

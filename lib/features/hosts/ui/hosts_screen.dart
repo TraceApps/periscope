@@ -1637,7 +1637,26 @@ class _HostsScreenState extends State<HostsScreen> {
           );
         }
       case HostAction.power:
-        final done = await showPower(context, host);
+        // A server's computer: its own address on its network (as wake
+        // picks it), not the server's, so a saved SSH login there matches.
+        var target = host;
+        if (host.fromServer && scope.server != null) {
+          final id = host.id.substring(PeriscopeServer.hostPrefix.length);
+          try {
+            final d = await scope.server!.api('GET', '/devices/$id');
+            final machine = d is Map ? d['machine'] : null;
+            final (address, mac) = deviceWakeAddress(
+              machine is Map ? machine['addresses'] : null,
+            );
+            if (address != null) {
+              target = host.copyWith(address: address, macAddress: mac);
+            }
+          } on ServerException {
+            // Asked with what the card knows; the sheet says what it finds.
+          }
+          if (!mounted) return;
+        }
+        final done = await showPower(context, target);
         // Give it a moment to go, then show where it stands.
         if (done != null && mounted) {
           await Future<void>.delayed(const Duration(seconds: 8));
@@ -2578,7 +2597,7 @@ class _NoMatches extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Text(context.l10n.hostsNoMatches, style: t.titleMedium),
+          Text(context.l10n.computersNoMatch, style: t.titleMedium),
           const SizedBox(height: Tk.s2),
           TextButton(
             onPressed: onClear,
@@ -3479,8 +3498,10 @@ class _ColdLoad extends StatelessWidget {
           final wide = box.maxWidth >= 720;
           final pad = wide ? Tk.s5 : Tk.s4;
           final columns = (box.maxWidth / 300).floor().clamp(1, 4);
-          final cell =
-              (box.maxWidth - pad * 2 - Tk.s4 * (columns - 1)) / columns;
+          final cell = math.max(
+            0.0,
+            (box.maxWidth - pad * 2 - Tk.s4 * (columns - 1)) / columns,
+          );
           return SingleChildScrollView(
             physics: const NeverScrollableScrollPhysics(),
             padding: EdgeInsets.all(pad),

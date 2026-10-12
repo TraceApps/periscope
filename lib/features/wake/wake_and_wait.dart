@@ -57,6 +57,7 @@ class WakeAndWait {
     this.resendEvery = const Duration(seconds: 15),
     this.timeout = const Duration(minutes: 2),
     this.log,
+    this.noRoute = 'no route to send the packet',
   });
 
   final Future<WakeResult> Function() sendPacket;
@@ -68,6 +69,10 @@ class WakeAndWait {
   /// Where each send, resend and the ending are written (the wake's
   /// [WakeLog]), if anywhere.
   final void Function(String line)? log;
+
+  /// What a first send that went nowhere, with no reason of its own, is
+  /// said as (the dialog passes it in its language).
+  final String noRoute;
 
   Stream<WakeProgress> run() async* {
     // From package:clock so tests can run the whole wait in fake time.
@@ -90,10 +95,10 @@ class WakeAndWait {
 
     var last = await send();
     if (!last.sent) {
-      log?.call('failed: ${last.error ?? 'no route to send the packet'}');
+      log?.call('failed: ${last.error ?? noRoute}');
       yield WakeFailed(
         watch.elapsed,
-        last.error ?? 'no route to send the packet',
+        last.error ?? noRoute,
       );
       return;
     }

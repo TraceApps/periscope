@@ -18,13 +18,23 @@ import 'manage_common.dart';
 import '../../../core/widgets/person_avatar.dart';
 
 class _Person {
-  const _Person(this.person, this.admins, this.computers, this.activity);
+  const _Person(
+    this.person,
+    this.admins,
+    this.computers,
+    this.activity, {
+    this.moreActivity = false,
+  });
   final Map<String, Object?> person;
   final int admins;
   final List<Map<String, Object?>> computers;
 
   /// What they did, the same thing in a row as one line with a count.
   final List<({Map<String, Object?> e, int count})> activity;
+
+  /// More than the page shows: folded past its few lines, or more on the
+  /// server than it sent.
+  final bool moreActivity;
 }
 
 /// One person, as the web console's page has them: their role, the facts
@@ -86,6 +96,9 @@ class _PersonScreenState extends State<PersonScreen>
       people.where((p) => p['role'] == 'admin').length,
       devices.toList(),
       folded.take(8).toList(),
+      moreActivity:
+          folded.length > 8 ||
+          (answer['person'] == widget.id && answer['more'] == true),
     );
   }
 
@@ -351,7 +364,7 @@ class _PersonScreenState extends State<PersonScreen>
               ),
           // The page shows the latest few; the rest are in Activity, kept
           // to this person.
-          if (d.activity.length >= 8)
+          if (d.moreActivity)
             SettingsLink(
               icon: PsIcons.clockCounterClockwise,
               title: l.personSeeAllActivity,

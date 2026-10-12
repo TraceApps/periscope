@@ -129,18 +129,26 @@
     });
   }
 
+  // Files waiting their turn: a second pick or drop joins the queue.
+  let queue = [];
+  let sending = false;
   async function upload(list) {
-    const files = [...(list ?? [])].filter((f) => f.size || f.type);
-    if (!files.length || progress) return;
+    queue.push(...(list ?? []));
+    if (sending || !queue.length) return;
+    sending = true;
     error = '';
     const folder = path;
     let sent = 0;
-    for (const file of files) {
-      if (!(await sendOne(file, folder))) break;
+    let first = null;
+    while (queue.length) {
+      const file = queue.shift();
+      if (!(await sendOne(file, folder))) { queue = []; break; }
+      first ??= file.name;
       sent++;
     }
+    sending = false;
     progress = null;
-    if (sent === 1) toast(t('filesSentTo', { file: files[0].name, host: name }));
+    if (sent === 1) toast(t('filesSentTo', { file: first, host: name }));
     else if (sent > 1) toast(t('fileClipSent', { count: sent }));
     await load(path);
   }
@@ -155,7 +163,13 @@
     if (!open) return;
     e.preventDefault();
     dropping = false;
-    upload(e.dataTransfer?.files);
+    // Files only: a dropped folder can't be sent as one (an empty file can).
+    const items = [...(e.dataTransfer?.items ?? [])];
+    const files = items.length
+      ? items.filter((it) => it.kind === 'file' && it.webkitGetAsEntry?.()?.isDirectory !== true).map((it) => it.getAsFile()).filter(Boolean)
+      : [...(e.dataTransfer?.files ?? [])];
+    if (items.some((it) => it.webkitGetAsEntry?.()?.isDirectory)) toast(t('filesFoldersSkipped'));
+    upload(files);
   }
 </script>
 
@@ -173,7 +187,7 @@
     <div class="bar">
       {#if parent}<button class="button small" type="button" onclick={() => load(parent)} disabled={busy}><Icon name="arrow-elbow-left-up" size={16} />{t('filesUp')}</button>{/if}
       <button class="button small" type="button" onclick={() => (making = !making)} disabled={busy}><Icon name="folder-plus" size={16} />{t('filesNewFolder')}</button>
-      <button class="button small" type="button" onclick={() => fileInput.click()} disabled={busy || progress}><Icon name="upload-simple" size={16} />{t('filesUpload')}</button>
+      <button class="button small" type="button" onclick={() => fileInput.click()} disabled={busy}><Icon name="upload-simple" size={16} />{t('filesUpload')}</button>
       <input bind:this={fileInput} type="file" multiple hidden onchange={(e) => { upload(e.currentTarget.files); e.currentTarget.value = ''; }}>
     </div>
     {#if making}

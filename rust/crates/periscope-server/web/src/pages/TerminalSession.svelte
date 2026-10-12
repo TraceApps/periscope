@@ -21,7 +21,8 @@
   import SnippetsDialog from '../lib/SnippetsDialog.svelte';
   import LoadError from '../lib/LoadError.svelte';
   import Spinner from '../lib/Spinner.svelte';
-  import { snapshot, savePreview } from '../lib/term-preview.js';
+  import { snapshot } from '../lib/term-preview.js';
+  import { savePreview } from '../lib/term-preview-store.js';
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { toast } from '../lib/toast.svelte.js';
   import { THEMES, DEFAULT_THEME } from '../lib/terminal-themes.js';
@@ -553,7 +554,7 @@
       <span class="more">
         <button type="button" class="tool" title={t('commonMore')} aria-label={t('commonMore')} aria-haspopup="menu" aria-expanded={moreOpen} bind:this={moreBtn} onclick={() => { moreOpen = !moreOpen; }}><Icon name="dots-three-vertical" size={18} /></button>
         {#if moreOpen}
-          <div class="menu" role="menu" tabindex="-1" aria-label={t('commonMore')} use:menuKeys={{ onClose: () => (moreOpen = false), back: moreBtn }}>
+          <div class="menu" role="menu" tabindex="-1" aria-label={t('commonMore')} use:menuKeys={{ onClose: () => (moreOpen = false), trigger: moreBtn }}>
             <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; openFind(); }}><Icon name="magnifying-glass" size={18} /><span>{t('terminalFind')}</span></button>
             <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; snippetsOpen = true; }}><Icon name="notepad" size={18} /><span>{t('snippetsTitle')}</span></button>
             {#if session}

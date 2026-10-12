@@ -12,7 +12,8 @@
   import MenuButton from './MenuButton.svelte';
   import { untrack } from 'svelte';
   import { lensFrom } from './lens.svelte.js';
-  import { loadPreview, promptParts } from './term-preview.js';
+  import { promptParts } from './term-preview.js';
+  import { loadPreview } from './term-preview-store.js';
 
   // item: { key, kind, name, favorite, status, waking, viewer, address,
   //   system, os, picture, owner, tags, lastSeen, page }

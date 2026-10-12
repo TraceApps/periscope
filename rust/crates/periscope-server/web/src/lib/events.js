@@ -99,21 +99,21 @@ export function describe(e) {
     case 'upgrade_done':
       return { icon: 'shield-star', text: t('evUpgradeDone', { pc }) };
     case 'upgrade_failed':
-      return { icon: 'shield-star', warn: true, text: t('evUpgradeFailed', { pc, why: s('why') }) };
+      return { icon: 'shield-star', warn: true, text: (has('why') ? t('evUpgradeFailed', { pc, why: s('why') }) : t('evUpgradeFailedPlain', { pc })) };
     case 'display_support':
       return { icon: 'rectangle-dashed', text: d.action === 'update' ? t('evDisplaySupportUpdate', { who, pc }) : t('evDisplaySupport', { who, pc }) };
     case 'display_support_done':
       return { icon: 'rectangle-dashed', text: has('note') ? `${t('evDisplaySupportDone', { pc })}. ${s('note')}` : t('evDisplaySupportDone', { pc }) };
     case 'display_support_failed':
-      return { icon: 'rectangle-dashed', warn: true, text: t('evDisplaySupportFailed', { pc, why: s('why') }) };
+      return { icon: 'rectangle-dashed', warn: true, text: (has('why') ? t('evDisplaySupportFailed', { pc, why: s('why') }) : t('evDisplaySupportFailedPlain', { pc })) };
     case 'controller_support':
       return { icon: 'game-controller', text: d.action === 'update' ? t('evControllerSupportUpdate', { who, pc }) : t('evControllerSupport', { who, pc }) };
     case 'controller_support_done':
       return { icon: 'game-controller', text: has('note') ? `${t('evControllerSupportDone', { pc })}. ${s('note')}` : t('evControllerSupportDone', { pc }) };
     case 'controller_support_failed':
-      return { icon: 'game-controller', warn: true, text: t('evControllerSupportFailed', { pc, why: s('why') }) };
+      return { icon: 'game-controller', warn: true, text: (has('why') ? t('evControllerSupportFailed', { pc, why: s('why') }) : t('evControllerSupportFailedPlain', { pc })) };
     case 'agent_update_failed':
-      return { icon: 'arrow-circle-up', warn: true, text: t('evUpdateFailed', { pc, why: s('why') }) };
+      return { icon: 'arrow-circle-up', warn: true, text: (has('why') ? t('evUpdateFailed', { pc, why: s('why') }) : t('evUpdateFailedPlain', { pc })) };
     case 'device_rejoined':
       return { icon: 'monitor-arrow-up', text: t('evRejoined', { pc, who }) };
     case 'device_removed':

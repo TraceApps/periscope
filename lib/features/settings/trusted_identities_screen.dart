@@ -41,8 +41,8 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
     try {
       await Future.wait(<Future<void>>[_ssh.load(), _rdp.load()]);
       if (mounted) setState(() => _loaded = true);
-    } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+    } catch (_) {
+      if (mounted) setState(() => _error = context.l10n.commonSomethingWrong);
     }
   }
 

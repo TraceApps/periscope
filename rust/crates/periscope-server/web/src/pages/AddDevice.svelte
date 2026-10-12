@@ -55,6 +55,8 @@
     const every = setInterval(async () => {
       try {
         const status = await api('GET', `/join-links/${token}`);
+        // A reply about a link since replaced says nothing about this one.
+        if (link?.token !== token) return;
         if (status.joined) { joined = status.joined; joinedId = status.device; }
         else if (status.usable === false) { expired = true; }
       } catch {}

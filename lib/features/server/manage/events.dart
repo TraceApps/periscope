@@ -68,8 +68,8 @@ EventLine describeEvent(
       return EventLine(
         PsIcons.plugs,
         l.evSessionEnd(
-          pc,
           s('viewer'),
+          pc,
           _duration(l, (d['seconds'] as num?)?.toInt() ?? 0),
         ),
       );
@@ -217,7 +217,7 @@ EventLine describeEvent(
     case 'agent_update_failed':
       return EventLine(
         PsIcons.arrowCircleUp,
-        l.evUpdateFailed(pc, s('why')),
+        has('why') ? l.evUpdateFailed(pc, s('why')) : l.evUpdateFailedPlain(pc),
         warn: true,
       );
     case 'agent_update':
@@ -231,7 +231,7 @@ EventLine describeEvent(
     case 'upgrade_failed':
       return EventLine(
         PsIcons.shieldStar,
-        l.evUpgradeFailed(pc, s('why')),
+        has('why') ? l.evUpgradeFailed(pc, s('why')) : l.evUpgradeFailedPlain(pc),
         warn: true,
       );
     case 'display_support':
@@ -251,7 +251,7 @@ EventLine describeEvent(
     case 'display_support_failed':
       return EventLine(
         PsIcons.rectangleDashed,
-        l.evDisplaySupportFailed(pc, s('why')),
+        has('why') ? l.evDisplaySupportFailed(pc, s('why')) : l.evDisplaySupportFailedPlain(pc),
         warn: true,
       );
     case 'controller_support':
@@ -271,7 +271,7 @@ EventLine describeEvent(
     case 'controller_support_failed':
       return EventLine(
         PsIcons.gameController,
-        l.evControllerSupportFailed(pc, s('why')),
+        has('why') ? l.evControllerSupportFailed(pc, s('why')) : l.evControllerSupportFailedPlain(pc),
         warn: true,
       );
     case 'device_rejoined':

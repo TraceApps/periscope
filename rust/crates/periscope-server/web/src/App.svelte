@@ -1,6 +1,6 @@
 <!-- Which screen: first-run setup, signing in, or the app itself. -->
 <script>
-  import { api } from './lib/api.js';
+  import { api, session } from './lib/api.js';
   import { t } from './lib/i18n.js';
   import { server } from './lib/server.svelte.js';
   import Setup from './pages/Setup.svelte';
@@ -11,6 +11,7 @@
   import Help from './pages/Help.svelte';
   import Toast from './lib/Toast.svelte';
   import { toast } from './lib/toast.svelte.js';
+  import { clearPreviews } from './lib/term-preview-store.js';
   import Spinner from './lib/Spinner.svelte';
 
   // An install link's page needs no sign-in.
@@ -35,6 +36,8 @@
         return;
       }
       user = await api('GET', '/me');
+      server.userId = user.id;
+      session.leaving = false;
       state = 'in';
     } catch (e) {
       state = e.status === 401 ? 'login' : 'down';
@@ -46,6 +49,8 @@
   $effect(() => {
     const out = () => {
       if (state !== 'in') return;
+      clearPreviews();
+      server.userId = null;
       user = null;
       state = 'login';
       toast(t('serverBannerSignedOut', { server: server.name ?? 'Periscope' }), { ms: 7000 });

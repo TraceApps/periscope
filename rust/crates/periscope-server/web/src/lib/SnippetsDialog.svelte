@@ -96,7 +96,10 @@
   .switch > span { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-body); }
   .switch .muted { font-size: var(--fs-meta); }
   .switch .toggle { margin-top: 3px; }
-  .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; }
+  /* No overflow clipping: each row's menu opens past the list's edge. */
+  .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); }
+  .list li:first-child .pick { border-top-left-radius: var(--r-md); }
+  .list li:last-child .pick { border-bottom-left-radius: var(--r-md); }
   .list li { display: flex; align-items: center; gap: var(--s1); padding-right: 6px; border-bottom: 1px solid var(--border); }
   .list li:last-child { border-bottom: 0; }
   .pick { display: flex; align-items: center; gap: var(--s3); flex: 1; min-width: 0; min-height: var(--min-tap); padding: 10px var(--s3);

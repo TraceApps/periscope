@@ -1,0 +1,17 @@
+// node --test: Activity lines, as the app's describeEvent words them
+// (test/controller_support_events_test.dart expects the same).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { describe } from '../src/lib/events.js';
+
+const line = (kind, detail) => describe({ kind, actor: 'Jay', device: 'WIN-DESKTOP', detail }).text;
+
+test('a session ending names who stopped using what', () => {
+  assert.equal(line('session_end', { viewer: 'Jo', seconds: 300 }), 'Jo stopped using WIN-DESKTOP, after 5 min');
+});
+
+test('a failure with no reason ends at the failure, not a colon', () => {
+  assert.equal(line('controller_support_failed', { why: null }), 'Installing controller support on WIN-DESKTOP failed.');
+  assert.equal(line('agent_update_failed', { why: '' }), 'The update of WIN-DESKTOP failed.');
+  assert.equal(line('controller_support_failed', { why: 'declined' }), 'Installing controller support on WIN-DESKTOP failed: declined');
+});

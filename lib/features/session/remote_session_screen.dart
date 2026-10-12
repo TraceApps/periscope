@@ -701,6 +701,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// does the same).
   Timer? _qualityStale;
 
+  /// The level forgotten when reports stopped, so the notices compare the
+  /// next report with it ("Full quality again") rather than with nothing.
+  rust.BridgeEvent_AgentQuality? _qualityBefore;
+
   /// The sign-in or lock screen (or an admin prompt) is up on an agent
   /// computer whose agent runs for one person, so it can't show it.
   bool _signInOutOfReach = false;
@@ -2132,12 +2136,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _signInOutOfReach = false;
         });
       case final rust.BridgeEvent_AgentQuality q:
-        final was = _quality;
+        final was = _quality ?? _qualityBefore;
+        _qualityBefore = null;
         setState(() => _quality = q);
         _sayQuality(was, q);
         _qualityStale?.cancel();
         _qualityStale = Timer(const Duration(seconds: 25), () {
-          if (mounted) setState(() => _quality = null);
+          if (!mounted) return;
+          _qualityBefore = _quality;
+          setState(() => _quality = null);
         });
       case rust.BridgeEvent_Stats(
         :final fps,

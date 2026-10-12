@@ -30,7 +30,8 @@ export function healthWhen(at, now = new Date()) {
   if (days === 1) return t('timeYesterday').toLowerCase();
   if (days < 7) return t('timeDaysAgo', { count: days });
   const year = when.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' };
-  return when.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...year });
+  // In this browser's language, as time.js's dates are.
+  return when.toLocaleDateString([], { month: 'short', day: 'numeric', ...year });
 }
 
 const LABELS = { 'x86_64': 'Linux x86_64', aarch64: 'Linux aarch64', 'windows-x64': 'Windows x64' };

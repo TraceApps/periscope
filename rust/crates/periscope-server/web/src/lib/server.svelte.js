@@ -1,3 +1,4 @@
 // What every page may show about the server: its name, once an admin has
 // given it one (Settings), from the setup check the app starts with.
-export const server = $state({ name: null, strongPasswords: false });
+// userId: who is signed in here, for what this browser keeps per person.
+export const server = $state({ name: null, strongPasswords: false, userId: null });
