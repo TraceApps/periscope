@@ -573,7 +573,7 @@ export const STRINGS = {
   "editorAuthNla": "NLA / CredSSP",
   "editorAuthTls": "TLS Only",
   "editorEditTitle": "Edit Host",
-  "editorEffectByQuality": "As Quality has it",
+  "editorEffectByQuality": "Set by Quality",
   "editorFontSmoothing": "Font Smoothing",
   "editorGateway": "Gateway Address",
   "editorGatewayPassword": "Gateway Password",

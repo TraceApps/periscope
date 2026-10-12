@@ -7165,7 +7165,7 @@ abstract class AppLocalizations {
   /// No description provided for @editorEffectByQuality.
   ///
   /// In en, this message translates to:
-  /// **'As Quality has it'**
+  /// **'Set by Quality'**
   String get editorEffectByQuality;
 
   /// No description provided for @sessionInfoDesktopName.
@@ -10701,12 +10701,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Relay'**
   String get adminAboutRelay;
-
-  /// No description provided for @adminAboutRelayOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Relay only, port {port}'**
-  String adminAboutRelayOnly(int port);
 
   /// No description provided for @adminAboutRelayAt.
   ///

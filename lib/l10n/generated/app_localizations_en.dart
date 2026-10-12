@@ -4286,7 +4286,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorDesktopEffects => 'Desktop Effects';
 
   @override
-  String get editorEffectByQuality => 'As Quality has it';
+  String get editorEffectByQuality => 'Set by Quality';
 
   @override
   String get sessionInfoDesktopName => 'Desktop';
@@ -6533,11 +6533,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminAboutRelay => 'Relay';
-
-  @override
-  String adminAboutRelayOnly(int port) {
-    return 'Relay only, port $port';
-  }
 
   @override
   String adminAboutRelayAt(String address, int port) {

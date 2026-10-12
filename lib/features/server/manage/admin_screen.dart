@@ -667,14 +667,11 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
             SettingsRow(
               icon: PsIcons.path,
               title: l.adminAboutRelay,
-              subtitle: relay == null
-                  ? l.adminAboutRelayOff
-                  : relay['address'] == null
-                  ? l.adminAboutRelayOnly((relay['port'] as num).toInt())
-                  : l.adminAboutRelayAt(
-                      '${relay['address']}',
-                      (relay['port'] as num).toInt(),
-                    ),
+              subtitle: relayText(
+                l,
+                relay?.cast<String, Object?>(),
+                '${s['address']}',
+              ),
             ),
           ],
         ),
@@ -1191,4 +1188,25 @@ class _ProviderDialogState extends State<_ProviderDialog> {
       ],
     );
   }
+}
+
+/// Where connections are relayed, as the web console's Server page says
+/// it: the relay address an admin set, as given; otherwise the server's own
+/// host with the relay's port; and the testing mode that relays everything,
+/// when it's on. Null [relay]: off.
+String relayText(
+  AppLocalizations l,
+  Map<String, Object?>? relay,
+  String serverAddress,
+) {
+  if (relay == null) return l.adminAboutRelayOff;
+  final port = (relay['port'] as num?)?.toInt() ?? 0;
+  final set = relay['address'] as String?;
+  final host = Uri.tryParse(serverAddress)?.host ?? '';
+  final where = set != null && set.isNotEmpty
+      ? set
+      : host.isNotEmpty
+      ? l.adminAboutRelayAt(host, port)
+      : l.serverRelayPort(port);
+  return relay['only'] == true ? '$where\n${l.serverRelayOnly}' : where;
 }
