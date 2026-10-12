@@ -181,7 +181,6 @@ class InviteLink {
   bool get used => info['used'] == true;
   String get by => (info['by'] as String?) ?? '';
   String get person => (info['person'] as String?) ?? '';
-  bool get asAdmin => info['role'] == 'admin';
 
   InviteLink withInfo(Map<String, Object?> info) =>
       InviteLink(base, token, info);

@@ -430,12 +430,6 @@ abstract class AppLocalizations {
   /// **'Wake'**
   String get commonWake;
 
-  /// No description provided for @hostsRecheck.
-  ///
-  /// In en, this message translates to:
-  /// **'Recheck'**
-  String get hostsRecheck;
-
   /// No description provided for @hostsNeedsUsername.
   ///
   /// In en, this message translates to:
@@ -471,12 +465,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remote desktops, terminals and files'**
   String get hostsTagline;
-
-  /// No description provided for @hostsFind.
-  ///
-  /// In en, this message translates to:
-  /// **'Find Hosts'**
-  String get hostsFind;
 
   /// No description provided for @hostsRecheckAll.
   ///
@@ -1287,12 +1275,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remote desktops, terminals and files, in one place.'**
   String get settingsAboutTagline;
-
-  /// No description provided for @settingsFindHostsBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Look for machines on this network and your tailnet.'**
-  String get settingsFindHostsBody;
 
   /// No description provided for @settingsLicenses.
   ///
@@ -3634,12 +3616,6 @@ abstract class AppLocalizations {
   /// **'Dev'**
   String get updateChannelDev;
 
-  /// No description provided for @updateAutomatic.
-  ///
-  /// In en, this message translates to:
-  /// **'Automatic Checks'**
-  String get updateAutomatic;
-
   /// No description provided for @updateAutoCheck.
   ///
   /// In en, this message translates to:
@@ -5175,12 +5151,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{host} closed the connection as it opened. The server may not speak this protocol on that port.'**
   String netReset(String host);
-
-  /// No description provided for @sshReconnect.
-  ///
-  /// In en, this message translates to:
-  /// **'Try Again'**
-  String get sshReconnect;
 
   /// No description provided for @snippetsCommandHint.
   ///
@@ -7570,18 +7540,6 @@ abstract class AppLocalizations {
   /// **'Username'**
   String get serverUsername;
 
-  /// No description provided for @serverConnect.
-  ///
-  /// In en, this message translates to:
-  /// **'Connect'**
-  String get serverConnect;
-
-  /// No description provided for @serverOffline.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} is offline.'**
-  String serverOffline(String name);
-
   /// No description provided for @serverHelpSession.
   ///
   /// In en, this message translates to:
@@ -7834,12 +7792,6 @@ abstract class AppLocalizations {
   /// **'{server} doesn\'t have this yet: it needs a newer Periscope Server. Update the server, then Try Again.'**
   String manageNeedsNewerServer(String server);
 
-  /// No description provided for @manageAdminsOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Only admins can see this.'**
-  String get manageAdminsOnly;
-
   /// No description provided for @accountName.
   ///
   /// In en, this message translates to:
@@ -8037,12 +7989,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign-In Methods'**
   String get accountSignIn;
-
-  /// No description provided for @accountSignInLinked.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}'**
-  String accountSignInLinked(String name);
 
   /// No description provided for @accountSignInAdd.
   ///
@@ -8656,12 +8602,6 @@ abstract class AppLocalizations {
   /// **'No computers yet'**
   String get computersNone;
 
-  /// No description provided for @computersNoneBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Add one with an install link, then run its command on the computer.'**
-  String get computersNoneBody;
-
   /// No description provided for @computersNoMatch.
   ///
   /// In en, this message translates to:
@@ -8788,23 +8728,11 @@ abstract class AppLocalizations {
   /// **'Help Session'**
   String get computerHelpSession;
 
-  /// No description provided for @computerSharedBy.
-  ///
-  /// In en, this message translates to:
-  /// **'Shared with you by {owner}'**
-  String computerSharedBy(String owner);
-
   /// No description provided for @computersSelected.
   ///
   /// In en, this message translates to:
   /// **'{count} selected'**
   String computersSelected(int count);
-
-  /// No description provided for @computersSelect.
-  ///
-  /// In en, this message translates to:
-  /// **'Select'**
-  String get computersSelect;
 
   /// No description provided for @computersClearSelection.
   ///
@@ -8847,12 +8775,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove'**
   String get bulkRemove;
-
-  /// No description provided for @bulkMoveTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Move to Group'**
-  String get bulkMoveTitle;
 
   /// No description provided for @bulkTagTitle.
   ///
@@ -9273,12 +9195,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'System'**
   String get deviceSystem;
-
-  /// No description provided for @deviceHardware.
-  ///
-  /// In en, this message translates to:
-  /// **'Hardware'**
-  String get deviceHardware;
 
   /// No description provided for @deviceKernel.
   ///
@@ -9706,12 +9622,6 @@ abstract class AppLocalizations {
   /// **'Couldn\'t sign in to {router} to check it.'**
   String probeRouterUnreachable(String router);
 
-  /// No description provided for @deviceAddress.
-  ///
-  /// In en, this message translates to:
-  /// **'Connects From'**
-  String get deviceAddress;
-
   /// No description provided for @deviceAgent.
   ///
   /// In en, this message translates to:
@@ -9927,12 +9837,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nobody'**
   String get deviceNobody;
-
-  /// No description provided for @deviceShare.
-  ///
-  /// In en, this message translates to:
-  /// **'Share'**
-  String get deviceShare;
 
   /// No description provided for @shareTitle.
   ///
@@ -10233,12 +10137,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You'**
   String get peopleYou;
-
-  /// No description provided for @peopleComputers.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =0{No computers} =1{1 computer} other{{count} computers}}'**
-  String peopleComputers(int count);
 
   /// No description provided for @peopleLastActive.
   ///
@@ -10612,18 +10510,6 @@ abstract class AppLocalizations {
   /// **'It stops working. Computers already added stay.'**
   String get deployKeyRevokeBody;
 
-  /// No description provided for @deployKeysNone.
-  ///
-  /// In en, this message translates to:
-  /// **'No keys yet.'**
-  String get deployKeysNone;
-
-  /// No description provided for @activityTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Activity'**
-  String get activityTitle;
-
   /// No description provided for @activitySearch.
   ///
   /// In en, this message translates to:
@@ -10911,12 +10797,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not set up'**
   String get adminEmailOff;
-
-  /// No description provided for @adminEmailEdit.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit'**
-  String get adminEmailEdit;
 
   /// No description provided for @adminSso.
   ///
@@ -11734,12 +11614,6 @@ abstract class AppLocalizations {
   /// **'For {person}. You\'re signed out everywhere else once it\'s set.'**
   String serverLinkResetBody(String person);
 
-  /// No description provided for @serverLinkJoin.
-  ///
-  /// In en, this message translates to:
-  /// **'Continue to Sign In'**
-  String get serverLinkJoin;
-
   /// No description provided for @serverLinkCreateAccount.
   ///
   /// In en, this message translates to:
@@ -11829,12 +11703,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Agent Builds'**
   String get adminAboutBuilds;
-
-  /// No description provided for @adminDiagnostics.
-  ///
-  /// In en, this message translates to:
-  /// **'Diagnostics'**
-  String get adminDiagnostics;
 
   /// No description provided for @adminServerLog.
   ///
@@ -12226,12 +12094,6 @@ abstract class AppLocalizations {
   /// **'Merge changes with the server after you make them, when the app opens and every few minutes. Hosts edited on two devices are both kept.'**
   String get syncAutoBody;
 
-  /// No description provided for @syncStatusNever.
-  ///
-  /// In en, this message translates to:
-  /// **'Not synced yet'**
-  String get syncStatusNever;
-
   /// No description provided for @syncStatusAt.
   ///
   /// In en, this message translates to:
@@ -12249,12 +12111,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not synced: {why}'**
   String syncStatusFailed(String why);
-
-  /// No description provided for @syncNow.
-  ///
-  /// In en, this message translates to:
-  /// **'Sync Now'**
-  String get syncNow;
 
   /// No description provided for @syncTurnOn.
   ///
@@ -12754,12 +12610,6 @@ abstract class AppLocalizations {
   /// **'Server Addresses'**
   String get serverAddressesTitle;
 
-  /// No description provided for @serverAddressesBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Home and remote, and which one is in use'**
-  String get serverAddressesBody;
-
   /// No description provided for @serverAddressHomeLabel.
   ///
   /// In en, this message translates to:
@@ -12849,12 +12699,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Computer Page'**
   String get hostComputerPage;
-
-  /// No description provided for @serverOfflineWake.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} is offline. Wake it?'**
-  String serverOfflineWake(String name);
 
   /// No description provided for @filesHomeServer.
   ///
@@ -13922,12 +13766,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Overview'**
   String get serverSectionOverview;
-
-  /// No description provided for @serverSectionOverviewBody.
-  ///
-  /// In en, this message translates to:
-  /// **'How it\'s doing, and what needs you'**
-  String get serverSectionOverviewBody;
 
   /// No description provided for @healthNeedsYou.
   ///
@@ -15602,12 +15440,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Browse, download and send files, without opening the screen.'**
   String get filesIntro;
-
-  /// No description provided for @filesMachinesLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Machines with Files'**
-  String get filesMachinesLabel;
 
   /// No description provided for @filesNewName.
   ///

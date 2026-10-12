@@ -53,13 +53,6 @@ enum HostAction {
   remove,
 }
 
-/// Whether [host] is a server's computer this person can pick to act on
-/// with others (Wake, Move, Tag, Update Agent, Remove): one they manage.
-bool canSelectHost(BuildContext context, Host host) {
-  final d = AppScope.of(context).server?.deviceFor(host);
-  return d != null && d.manage && !d.temporary;
-}
-
 /// The menu a server's computer has beyond its session, as the web
 /// console's: Share, Update Agent and Select for one this person manages,
 /// and Remove (or End Help Session) last, in red.

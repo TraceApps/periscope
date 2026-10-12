@@ -718,11 +718,10 @@ class _HostsScreenState extends State<HostsScreen> {
     if (help.isNotEmpty) {
       final name = tr.hostsHelpSessions;
       more.add(
-        _Section(null, name, help, collapsed.contains(name), 0, help: true),
+        _Section(null, name, help, collapsed.contains(name), help: true),
       );
     }
-    final saved = _savedSections(hosts, collapsed, help.length);
-    var start = help.length + saved.fold<int>(0, (n, s) => n + s.hosts.length);
+    final saved = _savedSections(hosts, collapsed);
     // An admin sees others' computers too: each person's under their name.
     final owners = <String>{
       for (final h in others) _device(h)?.owner ?? '',
@@ -731,29 +730,14 @@ class _HostsScreenState extends State<HostsScreen> {
       final list = others.where((h) => _device(h)?.owner == owner).toList();
       final name = tr.hostsOwnersComputers(owner);
       more.add(
-        _Section(
-          null,
-          name,
-          list,
-          collapsed.contains(name),
-          start,
-          others: true,
-        ),
+        _Section(null, name, list, collapsed.contains(name), others: true),
       );
-      start += list.length;
     }
     // Others' hosts last, in their own section, by who shared them.
     if (shared.isNotEmpty) {
       final name = tr.hostsSharedWithYou;
       more.add(
-        _Section(
-          null,
-          name,
-          shared,
-          collapsed.contains(name),
-          start,
-          shared: true,
-        ),
+        _Section(null, name, shared, collapsed.contains(name), shared: true),
       );
     }
     if (more.isEmpty) return saved;
@@ -790,11 +774,7 @@ class _HostsScreenState extends State<HostsScreen> {
         shared.heldFor(scope.settings.serverKey);
   }
 
-  List<_Section> _savedSections(
-    List<Host> hosts,
-    Set<String> collapsed, [
-    int first = 0,
-  ]) {
+  List<_Section> _savedSections(List<Host> hosts, Set<String> collapsed) {
     final groups = _allGroups();
     final scope = AppScope.of(context);
     // This device's hosts in no group, kept in step with the web console:
@@ -821,28 +801,18 @@ class _HostsScreenState extends State<HostsScreen> {
             loose,
             hosts,
             collapsed.contains(loose),
-            first,
             note: note,
           ),
         ];
       }
-      return <_Section>[_Section(null, null, hosts, false, first)];
+      return <_Section>[_Section(null, null, hosts, false)];
     }
     final out = <_Section>[];
-    var start = first;
     void add(String? group, String name, List<Host> list, [String? note]) {
       if (list.isEmpty) return;
       out.add(
-        _Section(
-          group,
-          name,
-          list,
-          collapsed.contains(name),
-          start,
-          note: note,
-        ),
+        _Section(group, name, list, collapsed.contains(name), note: note),
       );
-      start += list.length;
     }
 
     for (final g in groups) {
@@ -2981,8 +2951,7 @@ class _Section {
     this.group,
     this.name,
     this.hosts,
-    this.collapsed,
-    this.start, {
+    this.collapsed, {
     this.help = false,
     this.shared = false,
     this.others = false,
@@ -3010,9 +2979,6 @@ class _Section {
   final String? name;
   final List<Host> hosts;
   final bool collapsed;
-
-  /// The index of its first host in the whole list, for the entrance.
-  final int start;
 }
 
 /// A group's heading: its name and size, folding it away on a tap.

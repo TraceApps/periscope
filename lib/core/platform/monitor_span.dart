@@ -110,8 +110,6 @@ class MonitorSpan {
   bool? _supported;
   bool _spanned = false;
 
-  bool get spanned => _spanned;
-
   Future<bool> get supported async {
     if (kIsWeb || !(Platform.isLinux || Platform.isWindows)) return false;
     return _supported ??= await () async {

@@ -50,9 +50,6 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
 
   Timer? _timer;
 
-  /// The running version, e.g. `1.0.0-dev02`; null until read.
-  String? get currentVersion => _currentVersion;
-
   /// The version with its build number, e.g. `1.0.0-dev02 (66)`, which tells
   /// apart two builds published under the same version.
   String? get displayVersion {

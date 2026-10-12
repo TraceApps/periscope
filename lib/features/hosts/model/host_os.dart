@@ -60,17 +60,6 @@ class HostOs {
   final OsSource source;
   final DateTime checked;
 
-  HostOs withChecked(DateTime when) => HostOs(
-    id: id,
-    name: name,
-    source: source,
-    checked: when,
-    version: version,
-    kernel: kernel,
-    arch: arch,
-    desktop: desktop,
-  );
-
   /// Whether [next] should replace this: a better or equal source, or this
   /// one only guessed a family [next] narrows down.
   bool supersededBy(HostOs next) {

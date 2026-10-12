@@ -40,11 +40,6 @@ class ModifierLatch extends ChangeNotifier {
 
   bool get any => _state.values.any((s) => s != LatchState.off);
 
-  /// Modifiers currently held, in the order they were defined.
-  List<RemoteKey> get held => modifiers
-      .where((m) => _state[m] != LatchState.off)
-      .toList(growable: false);
-
   bool isHeld(RemoteKey key) => stateOf(key) != LatchState.off;
 
   void cycle(RemoteKey key) {

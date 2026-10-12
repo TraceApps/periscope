@@ -232,9 +232,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonWake => 'Wake';
 
   @override
-  String get hostsRecheck => 'Recheck';
-
-  @override
   String get hostsNeedsUsername => 'Set a username on this host first';
 
   @override
@@ -251,9 +248,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hostsTagline => 'Remote desktops, terminals and files';
-
-  @override
-  String get hostsFind => 'Find Hosts';
 
   @override
   String get hostsRecheckAll => 'Recheck All Hosts';
@@ -706,10 +700,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsAboutTagline =>
       'Remote desktops, terminals and files, in one place.';
-
-  @override
-  String get settingsFindHostsBody =>
-      'Look for machines on this network and your tailnet.';
 
   @override
   String get settingsLicenses => 'Open Source Licenses';
@@ -2099,9 +2089,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateChannelDev => 'Dev';
 
   @override
-  String get updateAutomatic => 'Automatic Checks';
-
-  @override
   String get updateAutoCheck => 'Automatic Update Checks';
 
   @override
@@ -3059,9 +3046,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String netReset(String host) {
     return '$host closed the connection as it opened. The server may not speak this protocol on that port.';
   }
-
-  @override
-  String get sshReconnect => 'Try Again';
 
   @override
   String get snippetsCommandHint => 'sudo systemctl restart nginx';
@@ -4528,14 +4512,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverUsername => 'Username';
 
   @override
-  String get serverConnect => 'Connect';
-
-  @override
-  String serverOffline(String name) {
-    return '$name is offline.';
-  }
-
-  @override
   String get serverHelpSession => 'Help Session';
 
   @override
@@ -4678,9 +4654,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get manageAdminsOnly => 'Only admins can see this.';
-
-  @override
   String get accountName => 'Name';
 
   @override
@@ -4794,11 +4767,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountSignIn => 'Sign-In Methods';
-
-  @override
-  String accountSignInLinked(String name) {
-    return '$name';
-  }
 
   @override
   String accountSignInAdd(String provider) {
@@ -5262,10 +5230,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get computersNone => 'No computers yet';
 
   @override
-  String get computersNoneBody =>
-      'Add one with an install link, then run its command on the computer.';
-
-  @override
   String get computersNoMatch => 'No Computers Match';
 
   @override
@@ -5338,17 +5302,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get computerHelpSession => 'Help Session';
 
   @override
-  String computerSharedBy(String owner) {
-    return 'Shared with you by $owner';
-  }
-
-  @override
   String computersSelected(int count) {
     return '$count selected';
   }
-
-  @override
-  String get computersSelect => 'Select';
 
   @override
   String get computersClearSelection => 'Clear Selection';
@@ -5370,9 +5326,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bulkRemove => 'Remove';
-
-  @override
-  String get bulkMoveTitle => 'Move to Group';
 
   @override
   String get bulkTagTitle => 'Add a Tag';
@@ -5648,9 +5601,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceSystem => 'System';
 
   @override
-  String get deviceHardware => 'Hardware';
-
-  @override
   String get deviceKernel => 'Kernel';
 
   @override
@@ -5924,9 +5874,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deviceAddress => 'Connects From';
-
-  @override
   String get deviceAgent => 'Periscope Agent';
 
   @override
@@ -6057,9 +6004,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceNobody => 'Nobody';
-
-  @override
-  String get deviceShare => 'Share';
 
   @override
   String shareTitle(String name) {
@@ -6236,18 +6180,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get peopleYou => 'You';
-
-  @override
-  String peopleComputers(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count computers',
-      one: '1 computer',
-      zero: 'No computers',
-    );
-    return '$_temp0';
-  }
 
   @override
   String peopleLastActive(String when) {
@@ -6494,12 +6426,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'It stops working. Computers already added stay.';
 
   @override
-  String get deployKeysNone => 'No keys yet.';
-
-  @override
-  String get activityTitle => 'Activity';
-
-  @override
   String get activitySearch => 'Search names, computers, addresses';
 
   @override
@@ -6657,9 +6583,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminEmailOff => 'Not set up';
-
-  @override
-  String get adminEmailEdit => 'Edit';
 
   @override
   String get adminSso => 'Single Sign-On';
@@ -7160,9 +7083,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get serverLinkJoin => 'Continue to Sign In';
-
-  @override
   String get serverLinkCreateAccount => 'Create Account';
 
   @override
@@ -7211,9 +7131,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminAboutBuilds => 'Agent Builds';
-
-  @override
-  String get adminDiagnostics => 'Diagnostics';
 
   @override
   String get adminServerLog => 'Server Log';
@@ -7460,9 +7377,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Merge changes with the server after you make them, when the app opens and every few minutes. Hosts edited on two devices are both kept.';
 
   @override
-  String get syncStatusNever => 'Not synced yet';
-
-  @override
   String syncStatusAt(String when) {
     return 'Synced $when';
   }
@@ -7474,9 +7388,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String syncStatusFailed(String why) {
     return 'Not synced: $why';
   }
-
-  @override
-  String get syncNow => 'Sync Now';
 
   @override
   String get syncTurnOn => 'Turn On';
@@ -7798,9 +7709,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverAddressesTitle => 'Server Addresses';
 
   @override
-  String get serverAddressesBody => 'Home and remote, and which one is in use';
-
-  @override
   String get serverAddressHomeLabel => 'Home Address';
 
   @override
@@ -7853,11 +7761,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hostComputerPage => 'Computer Page';
-
-  @override
-  String serverOfflineWake(String name) {
-    return '$name is offline. Wake it?';
-  }
 
   @override
   String filesHomeServer(String server) {
@@ -8506,9 +8409,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverSectionOverview => 'Overview';
-
-  @override
-  String get serverSectionOverviewBody => 'How it\'s doing, and what needs you';
 
   @override
   String healthNeedsYou(int count) {
@@ -9656,9 +9556,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get filesIntro =>
       'Browse, download and send files, without opening the screen.';
-
-  @override
-  String get filesMachinesLabel => 'Machines with Files';
 
   @override
   String get filesNewName => 'New Name';

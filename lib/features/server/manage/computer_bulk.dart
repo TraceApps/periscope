@@ -120,47 +120,6 @@ Future<bool> runBulk(
   return true;
 }
 
-/// Move [ids] to a group, asked for.
-Future<bool> bulkMove(
-  BuildContext context,
-  PeriscopeServer server,
-  List<int> ids,
-) async {
-  final l = context.l10n;
-  final group = await askText(
-    context,
-    title: l.bulkMoveTitle,
-    label: l.deviceGroup,
-    maxLength: 40,
-  );
-  if (group == null || !context.mounted) return false;
-  return runBulk(context, server, ids, 'move', group: group);
-}
-
-/// Tag (or untag) [ids], with a tag asked for.
-Future<bool> bulkTag(
-  BuildContext context,
-  PeriscopeServer server,
-  List<int> ids, {
-  required bool add,
-}) async {
-  final l = context.l10n;
-  final tag = await askText(
-    context,
-    title: add ? l.bulkTagTitle : l.bulkUntagTitle,
-    label: l.deviceTagLabel,
-    maxLength: 24,
-  );
-  if (tag == null || !context.mounted) return false;
-  return runBulk(
-    context,
-    server,
-    ids,
-    add ? 'tag_add' : 'tag_remove',
-    tag: tag,
-  );
-}
-
 /// Remove [ids], after asking (and whether to uninstall their agents).
 Future<bool> bulkRemove(
   BuildContext context,

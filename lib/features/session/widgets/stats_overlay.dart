@@ -78,8 +78,6 @@ class StatsHistory extends ValueNotifier<List<SessionStats>> {
     final next = <SessionStats>[...value, s];
     value = next.length > keep ? next.sublist(next.length - keep) : next;
   }
-
-  void clear() => value = const <SessionStats>[];
 }
 
 /// "4.2 Mb/s", "830 kb/s".

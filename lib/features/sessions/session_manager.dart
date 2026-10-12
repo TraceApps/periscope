@@ -56,9 +56,6 @@ class SessionManager extends ChangeNotifier {
   List<OpenSession> get sessions => List<OpenSession>.unmodifiable(_sessions);
   String? get selectedId => _selectedId;
 
-  OpenSession? get selected =>
-      _sessions.where((s) => s.id == _selectedId).firstOrNull;
-
   /// Whether Sessions shows the list of them (yours, then everyone's on the
   /// server) rather than one: until a tab is picked or another opens.
   bool get overview => _overview || _sessions.isEmpty;

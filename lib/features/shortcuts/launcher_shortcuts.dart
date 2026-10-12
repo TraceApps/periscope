@@ -67,11 +67,6 @@ class LauncherShortcuts {
     _update();
   }
 
-  void dispose() {
-    hosts.removeListener(_update);
-    settings.removeListener(_update);
-  }
-
   /// Up to three recent hosts to connect to, and one to wake: Android shows
   /// four or five, and a wake is the one thing worth doing without looking.
   @visibleForTesting
