@@ -361,7 +361,7 @@ class _BackupsScreenState extends State<BackupsScreen>
                     ),
                     PopupMenuItem<String>(
                       value: 'delete',
-                      child: Text(l.bkDelete),
+                      child: Text(l.bkDelete, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                     ),
                   ],
                 ),

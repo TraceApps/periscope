@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/format.dart';
 import '../../../app/app_scope.dart';
+import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/password_field.dart';
 import '../../../l10n/l10n.dart';
@@ -242,12 +243,7 @@ Future<bool> confirmAction(
           child: Text(ctx.l10n.commonCancel),
         ),
         FilledButton(
-          style: danger
-              ? FilledButton.styleFrom(
-                  backgroundColor: Theme.of(ctx).colorScheme.error,
-                  foregroundColor: Theme.of(ctx).colorScheme.onError,
-                )
-              : null,
+          style: danger ? dangerButtonStyle(ctx) : null,
           onPressed: () => Navigator.of(ctx).pop(true),
           child: Text(action),
         ),

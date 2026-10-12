@@ -51,6 +51,7 @@ ThemeData buildTheme(
         secondaryContainer: ps.accentMuted,
         onSecondaryContainer: ps.accent,
         error: ps.danger,
+        onError: ps.onDanger,
         errorContainer: ps.dangerMuted,
         outline: ps.borderStrong,
         outlineVariant: ps.border,

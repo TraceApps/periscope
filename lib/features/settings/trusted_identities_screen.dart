@@ -45,6 +45,7 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
             child: Text(context.l10n.commonCancel),
           ),
           FilledButton(
+            style: dangerButtonStyle(ctx),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(context.l10n.trustedForget),
           ),

@@ -499,10 +499,7 @@ class _ComputerScreenState extends State<ComputerScreen>
             child: Text(l.commonCancel),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-              foregroundColor: Theme.of(ctx).colorScheme.onError,
-            ),
+            style: dangerButtonStyle(ctx),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(l.manageRemove),
           ),
