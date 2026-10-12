@@ -327,7 +327,6 @@
     border-top-color: var(--accent-fill); animation: spin 0.8s linear infinite; flex: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
   #ended .detail, #ended .hint { margin: var(--s1) 0 0; font-size: var(--fs-body); color: var(--text-2); user-select: text; }
-  #ended .hint { font-size: var(--fs-body); }
   #ended .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); margin-top: var(--s4); }
   #ended .actions button { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 40px; font: inherit; font-weight: 600;
     padding: var(--s2) var(--s4); border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: transparent; color: var(--text); cursor: pointer; }
@@ -485,7 +484,7 @@
     max-width: calc(100vw - 32px); padding: 6px 6px 6px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--raised) 96%, transparent);
     border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); z-index: 2; }
   #copied[hidden] { display: none; }
-  #copied > svg { width: 20px; height: 20px; fill: var(--accent); flex-shrink: 0; }
+  #copiedIcon svg { width: 20px; height: 20px; fill: var(--accent); flex-shrink: 0; }
   #copiedText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #rowMenu .danger { color: var(--danger); }
   /* Files dragged over the picture: where they'll go. */
@@ -610,7 +609,7 @@
 <div id="ended" hidden>
   <img class="backdrop" id="stateBackdrop" alt="" hidden>
   <div class="scrim"></div>
-  <div class="body" id="stateBody" aria-labelledby="endedTitle">
+  <div class="body" aria-labelledby="endedTitle">
     <div class="lens" id="stateLens" hidden><img alt="" id="stateLensImg"><svg class="sweep" viewBox="0 0 160 100" preserveAspectRatio="none" aria-hidden="true"><rect x="1" y="1" width="158" height="98" rx="8" ry="8" pathLength="100" /></svg></div>
     <span id="stateMark" hidden><svg viewBox="0 0 100 100" aria-hidden="true">
       <defs>
@@ -718,7 +717,7 @@ function openBar() {
 }
 function closeMenus() {
   for (const m of menus()) m.hidden = true;
-  for (const b of bar.querySelectorAll('[aria-haspopup]')) b.setAttribute('aria-expanded', 'false');
+  for (const b of document.querySelectorAll('#bar [aria-haspopup], #filesOptions')) b.setAttribute('aria-expanded', 'false');
 }
 function closeBar() {
   closeMenus();
@@ -1635,7 +1634,8 @@ function updateKeysButton() {
   document.getElementById('keybar').hidden = !keysShown;
   document.body.classList.toggle('keys', keysShown);
   if (keysShown) placeKeyBar();
-  if (typeof clampView === 'function') { clampView(); applyView(); }
+  clampView();
+  applyView();
 }
 keysBtn.addEventListener('click', () => {
   keysShown = !keysShown;
@@ -2060,10 +2060,6 @@ function place(line) {
   if (placed) cursor = { ...placed };
   drawPointer();
 }
-document.addEventListener('fullscreenchange', () => {
-  if (document.fullscreenElement) navigator.keyboard?.lock?.().catch(() => {});
-  else navigator.keyboard?.unlock?.();
-});
 
 // Browsers let a page make sound only once it's been used: the sound comes
 // on with the first click, tap or key. Sound plays from its own element, so
@@ -3826,7 +3822,7 @@ async function open(ready, bridge = useBridge) {
       else if (line.startsWith('i ')) {
         try { about = JSON.parse(line.slice(2)); } catch {}
         for (const k of document.querySelectorAll('#keybar [data-meta]')) k.textContent = metaLabel();
-        if (typeof sayPads === 'function') sayPads();
+        sayPads();
         // Shared with less than everything: it's held to that at the
         // computer; here, the page just says so and doesn't offer it.
         // Allowed again (control turned on at a phone being helped):
@@ -3881,7 +3877,7 @@ async function open(ready, bridge = useBridge) {
     c.media.addTrack(e.track);
     (e.track.kind === 'audio' ? c.sound : c.picture).addTrack(e.track);
     // A new connection is a new stream: what was being recorded is saved first.
-    if (conn === c) { if (typeof recorder !== 'undefined' && recorder) stopRecording(); attach(c); }
+    if (conn === c) { if (recorder) stopRecording(); attach(c); }
   };
   let answer, offerSdp;
   if (bridge) {
@@ -4585,8 +4581,6 @@ async function connect() {
   // Taking a while: said in words, so a stuck connection doesn't look like a
   // frozen page.
   showConnecting('Connecting');
-  const slow = 0;
-  video.addEventListener('playing', () => clearTimeout(slow), { once: true });
   // Not in after half a minute: said plainly, with a way to try again, rather
   // than left on "Still working" for good. (The connection that never got in
   // is closed so it can't join later, behind a new one.)
@@ -4601,7 +4595,6 @@ async function connect() {
     gaveUp = true;
     failEarly = null;
     clearTimeout(giveUp);
-    clearTimeout(slow);
     const cutShort = Boolean(pendingPc?.reached);
     try { pendingPc?.close(); } catch {}
     pendingPc = null;
