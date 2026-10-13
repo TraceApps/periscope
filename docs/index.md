@@ -5,7 +5,7 @@
 # Periscope
 
 **Every computer you look after, from anywhere.**
-<small>From [TraceApps](https://github.com/TraceApps).</small>
+<small>From [TraceApps](https://traceapps.github.io/docs/).</small>
 
 Periscope reaches the computers you look after from your phone, tablet or
 computer. It speaks **RDP** (Windows, and Linux desktops such as GNOME and KDE
