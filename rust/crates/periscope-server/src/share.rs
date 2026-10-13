@@ -146,9 +146,13 @@ pub fn resume(app: &Arc<App>) {
 }
 
 /// Visits (a page load of the link: its token and the visit's own key) that
-/// have used a use of it, lately: the page's direct connection and its
-/// fallback through the server (bridge.rs) are one use, not two.
-static VISITS: LazyLock<Mutex<HashMap<(String, String), Instant>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// have used a use of it, lately, and how many times they've opened: the
+/// page's direct connection and its fallback through the server (bridge.rs)
+/// are one use, not two, and that's all a use opens.
+static VISITS: LazyLock<Mutex<HashMap<(String, String), (Instant, u8)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// What one use opens: the direct connection and its fallback.
+const VISIT_OPENS: u8 = 2;
 
 /// How long a visit's use covers its fallback.
 const VISIT_LASTS: Duration = Duration::from_secs(600);
@@ -160,11 +164,15 @@ pub struct Visit {
     pub visit: String,
 }
 
-/// Whether [visit] of [token] used a use of it lately.
-fn visited(token: &str, visit: &str) -> bool {
+/// How many times [visit] of [token] opened on the use it took lately
+/// (none: it took none).
+fn opened(token: &str, visit: &str) -> u8 {
     let mut visits = VISITS.lock().unwrap();
-    visits.retain(|_, at| at.elapsed() < VISIT_LASTS);
-    !visit.is_empty() && visits.contains_key(&(token.to_owned(), visit.to_owned()))
+    visits.retain(|_, (at, _)| at.elapsed() < VISIT_LASTS);
+    if visit.is_empty() {
+        return 0;
+    }
+    visits.get(&(token.to_owned(), visit.to_owned())).map_or(0, |(_, n)| *n)
 }
 
 /// One use of the link, once a visit's session opened: none more for the
@@ -174,11 +182,14 @@ fn use_once(app: &App, token: &str, visit: &str) {
 }
 
 fn spend(db: &rusqlite::Connection, token: &str, visit: &str) {
-    if visited(token, visit) {
+    if opened(token, visit) > 0 {
+        if let Some((_, n)) = VISITS.lock().unwrap().get_mut(&(token.to_owned(), visit.to_owned())) {
+            *n = n.saturating_add(1);
+        }
         return;
     }
     if !visit.is_empty() {
-        VISITS.lock().unwrap().insert((token.to_owned(), visit.to_owned()), Instant::now());
+        VISITS.lock().unwrap().insert((token.to_owned(), visit.to_owned()), (Instant::now(), 1));
     }
     let _ = db.execute(
         "UPDATE share_links SET uses_left = uses_left - 1 WHERE token = ?1 AND uses_left IS NOT NULL",
@@ -198,7 +209,11 @@ fn usable_for(app: &App, token: &str, visit: &str) -> Option<(i64, String, bool)
 }
 
 fn usable_for_in(db: &rusqlite::Connection, token: &str, visit: &str) -> Option<(i64, String, bool)> {
-    usable_in(db, token, true).or_else(|| if visited(token, visit) { usable_in(db, token, false) } else { None })
+    // The use it took covers one more open (its fallback), not any number.
+    usable_in(db, token, true).or_else(|| {
+        let n = opened(token, visit);
+        if n > 0 && n < VISIT_OPENS { usable_in(db, token, false) } else { None }
+    })
 }
 
 fn usable_in(db: &rusqlite::Connection, token: &str, uses: bool) -> Option<(i64, String, bool)> {
@@ -314,13 +329,19 @@ mod tests {
         assert_eq!(usable_for_in(&db, "T", "visit-a"), Some((7, "pc".to_owned(), true)));
         spend(&db, "T", "visit-a");
         assert_eq!(uses(&db), 0);
+        // A third open on the same visit (its key copied from the page into
+        // another tab, say): no.
+        assert_eq!(usable_for_in(&db, "T", "visit-a"), None);
         // Anyone else (another page load, or no visit at all) finds it used.
         assert_eq!(usable_for_in(&db, "T", "visit-b"), None);
         assert_eq!(usable_for_in(&db, "T", ""), None);
         assert_eq!(usable_in(&db, "T", true), None);
-        // Run out by time, not even the visit gets in.
+        // Run out by time, not even a visit with its fallback to come gets in.
+        db.execute("UPDATE share_links SET uses_left = 1", []).unwrap();
+        spend(&db, "T", "visit-c");
+        assert!(usable_for_in(&db, "T", "visit-c").is_some());
         db.execute("UPDATE share_links SET expires = 1", []).unwrap();
-        assert_eq!(usable_for_in(&db, "T", "visit-a"), None);
+        assert_eq!(usable_for_in(&db, "T", "visit-c"), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
