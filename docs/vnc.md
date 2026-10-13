@@ -69,5 +69,5 @@ VNC has no standard way to carry sound or files. For files, use the
 
 VNC only knows where the pointer is, not how the mouse moved, so **Capture
 Mouse** moves the pointer by as much as the mouse goes and stops at the
-screen's edges. Games that turn the view with the mouse need an agent or
-RDP.
+screen's edges. Games that turn the view with the mouse need an agent (RDP
+carries only where the pointer is too, for now).

@@ -153,8 +153,10 @@ copied and the link fails.
 - **Tests never touch the real network:** test hosts use documentation
   addresses only (192.0.2.x, 198.51.100.x, 203.0.113.x)
 - **Generated files** (tokens, icons, the web's strings, l10n, the bridge's
-  bindings) are never edited by hand; their generators run with `--check`
-  in the tests
+  bindings) are never edited by hand. The tokens, icons and web strings
+  generators run with `--check` in the tests; after changing the ARB or the
+  bridge's Rust, run `flutter gen-l10n` or `flutter_rust_bridge_codegen
+  generate` yourself
 - **Comments:** state the non-obvious constraint or say nothing
 
 ## Build & Release

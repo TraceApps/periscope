@@ -4714,7 +4714,6 @@ dependencies = [
 name = "periscope-core"
 version = "1.0.0-dev11"
 dependencies = [
- "anyhow",
  "aws-lc-rs",
  "libc",
  "rustls",

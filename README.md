@@ -15,9 +15,9 @@ Self-hosted, end-to-end encrypted, no accounts with anyone but you.</p>
   <a href="https://github.com/traceapps/periscope/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/traceapps/periscope?include_prereleases&label=release&color=orange"></a>
   <a href="https://github.com/traceapps/periscope/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/traceapps/periscope/total?label=downloads&color=brightgreen"></a>
   <a href="https://github.com/traceapps/periscope/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/traceapps/periscope?style=social"></a>
-  <a href="https://traceapps.github.io/periscope/install/"><img alt="Platform" src="https://img.shields.io/badge/platform-Android%20%7C%20Linux%20%7C%20Windows%20%7C%20Docker-lightgrey"></a>
+  <a href="docs/install.md"><img alt="Platform" src="https://img.shields.io/badge/platform-Android%20%7C%20Linux%20%7C%20Windows%20%7C%20Docker-lightgrey"></a>
   <br/>
-  <a href="https://traceapps.github.io/periscope/"><img alt="Documentation" src="https://img.shields.io/badge/docs-traceapps.github.io-8A2BE2?logo=readthedocs&logoColor=white"></a>
+  <a href="docs/index.md"><img alt="Documentation" src="https://img.shields.io/badge/docs-traceapps.github.io-8A2BE2?logo=readthedocs&logoColor=white"></a>
   <a href="https://github.com/traceapps/periscope/pkgs/container/periscope-server"><img alt="GHCR" src="https://img.shields.io/badge/ghcr.io-traceapps%2Fperiscope--server-181717?logo=github&logoColor=white"></a>
 </p>
 
@@ -28,7 +28,7 @@ Self-hosted, end-to-end encrypted, no accounts with anyone but you.</p>
 
 ---
 
-**Jump to:** [What it is](#what-periscope-is) · [Status](#status) · [Install](#install) · [Env vars](#env-vars) · [Docs](https://traceapps.github.io/periscope/)
+**Jump to:** [What it is](#what-periscope-is) · [Status](#status) · [Install](#install) · [Env vars](#env-vars) · [Docs](docs/index.md)
 
 ---
 
@@ -217,7 +217,7 @@ the agent and server are newer, working daily, and changing fast.
 ## Apps
 
 - **Android.** Signed APK on the [Releases page](https://github.com/traceapps/periscope/releases/latest), Android 8.0 and up. It updates itself.
-- **Linux.** An AppImage on the Releases page (x86_64). It updates itself.
+- **Linux.** An AppImage on the Releases page (x86_64 and aarch64). It updates itself.
 - **Windows.** An installer, or a zip to run without installing, on the Releases page. It updates itself.
 - **Any browser.** The server's web page is a full client: computers, remote desktops (agent, RDP and VNC), terminals and files, with nothing to install.
 - **macOS and iOS.** Not yet available (see Support).
