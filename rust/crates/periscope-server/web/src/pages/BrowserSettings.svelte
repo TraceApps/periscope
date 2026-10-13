@@ -37,9 +37,9 @@
       <Logo size={64} />
       <div class="what">
         <span class="name">Periscope</span>
+        <a class="maker" href={TRACEAPPS} target="_blank" rel="noopener">{t('settingsFromTraceApps')}</a>
         {#if user?.server_version}<span class="version">{t('settingsVersion', { version: user.server_version })}</span>{/if}
         <span class="hint">{t('settingsAboutTagline')}</span>
-        <a class="maker" href={TRACEAPPS} target="_blank" rel="noopener">{t('settingsFromTraceApps')}</a>
       </div>
     </div>
     <div>
@@ -90,7 +90,7 @@
   .name { font-size: var(--fs-title); font-weight: 700; }
   .version { font-family: var(--mono); font-size: var(--fs-meta); color: var(--text-2); }
   .hint { font-size: var(--fs-meta); color: var(--text-3); }
-  .maker { align-self: flex-start; font-size: var(--fs-meta); color: var(--accent); text-decoration: none; }
+  .maker { align-self: flex-start; font-size: var(--fs-meta); color: var(--text-2); text-decoration: none; }
   .maker:hover { text-decoration: underline; }
   .heart { display: inline-flex; flex: none; color: var(--accent); }
   .lead p { font-size: var(--fs-body); }

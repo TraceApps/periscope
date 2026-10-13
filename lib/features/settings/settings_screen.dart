@@ -1497,6 +1497,21 @@ class _SectionBody extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text('Periscope', style: t.headlineSmall),
+                      // Who makes it, as a byline, as the web console's
+                      // About has it.
+                      Semantics(
+                        link: true,
+                        child: InkWell(
+                          onTap: SupportScreen.openTraceApps,
+                          borderRadius: BorderRadius.circular(Tk.radiusSm),
+                          child: Text(
+                            context.l10n.settingsFromTraceApps,
+                            style: t.bodySmall?.copyWith(
+                              color: PsColors.of(context).textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 2),
                       Text(
                         context.l10n.settingsVersion(appVersion),
@@ -1506,21 +1521,6 @@ class _SectionBody extends StatelessWidget {
                       Text(
                         context.l10n.settingsAboutTagline,
                         style: t.bodySmall,
-                      ),
-                      const SizedBox(height: Tk.s1),
-                      // Who makes it, as the web console's About says.
-                      Semantics(
-                        link: true,
-                        child: InkWell(
-                          onTap: SupportScreen.openTraceApps,
-                          borderRadius: BorderRadius.circular(Tk.radiusSm),
-                          child: Text(
-                            context.l10n.settingsFromTraceApps,
-                            style: t.bodySmall?.copyWith(
-                              color: PsColors.of(context).accent,
-                            ),
-                          ),
-                        ),
                       ),
                     ],
                   ),
