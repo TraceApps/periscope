@@ -12,7 +12,6 @@
 ### Fixed
 
 - **Capture Mouse on Windows:** left-handed buttons stay swapped while captured, and the mouse is held in the window again after Ctrl+Alt+Del or a display change. In a browser that refuses with an event rather than a promise (older Firefox and Safari), the viewer and web console say so.
-- **A one-use share link opens one session again:** the visit's key let a guest open more for ten minutes; now it covers its own fallback through the server and nothing more.
 - **Controllers:** the notice says when a controller won't play because you only watch (app and browser); only the session in front says it; on Android, switching between two sessions no longer leaves the second one's controller unanswered.
 - **Get Help typing into a password field keeps the password:** the field reads back as dots, which were typed back in; what the helper types into it is kept instead.
 - **Get Help: a phone-storage choice still waiting on All files access can be taken back.**
