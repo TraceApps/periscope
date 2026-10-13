@@ -21,6 +21,8 @@
 
 ### Changed
 
+- **The Android app is signed with the TraceApps key**, as the Trace apps are. A phone with an earlier build installed can't update over it: back up your hosts (Settings > Backup and Import), uninstall, install this one, and restore.
+- **The README follows the Trace apps' layout**; contributor notes moved to ARCHITECTURE.md and CONTRIBUTING.md.
 - **Support is its own section in the app's Settings, before About**, which comes last, as in the Trace apps; the web console's Settings has the same order.
 - **Periscope is from TraceApps:** About (app and web console) and the sign-in page say so. The project lives at github.com/TraceApps/periscope, and the server image is now `ghcr.io/traceapps/periscope-server` (change `image:` in your compose file).
 - **The Linux app no longer carries data over from dev05 and earlier** (when its app ID was `app.periscope.periscope`).

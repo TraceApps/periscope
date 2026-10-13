@@ -1,0 +1,112 @@
+# Contributing to Periscope
+
+Thanks for your interest in Periscope.
+
+## Reporting bugs
+
+- Open an issue at [github.com/traceapps/periscope/issues](https://github.com/traceapps/periscope/issues).
+- Include your version (Settings > About), the platform (Android, Linux,
+  Windows, or a browser), what you connected to (RDP, VNC, SSH or a
+  Periscope computer), what you expected, and what you saw.
+- A log helps most: in the app, **Settings > About > Diagnostics**, turn on
+  **Diagnostic Logging**, reproduce, then share the log. A computer's own log
+  is on its page in the web console (**Get Logs**). Read it before posting
+  publicly: it names your computers and their addresses.
+
+## Suggesting features
+
+- Open an issue describing the use case before writing code; it helps avoid
+  building something that won't get merged.
+- Check [BACKLOG.md](BACKLOG.md) first; the feature may already be planned or
+  deliberately left out.
+
+## Pull requests
+
+- **Target the `dev` branch, not `main`.** All work lands on `dev` first,
+  gets tested there, and goes to `main` at release time.
+- Keep changes focused, one concern per PR.
+- **The app and the web console are one product:** a change to something
+  both have is made on both, with the same words, icons and states (see
+  [ARCHITECTURE.md](ARCHITECTURE.md)).
+- Run what CI doesn't: `flutter analyze`, `flutter test`,
+  `cd rust && cargo test --workspace`, and `npm test` in
+  `rust/crates/periscope-server/web`. Don't run `cargo fmt`; the code keeps
+  long lines.
+- Update `CHANGELOG.md` under Unreleased if your change is user-visible, and
+  the user guide in `docs/` where it describes what you changed.
+- No DCO or CLA required.
+
+## Translating
+
+Periscope is translated with Flutter's `gen_l10n` and ARB files.
+`lib/l10n/app_en.arb` is the English source and the only language edited in
+this repository; other languages arrive as `app_<code>.arb` files, through a
+pull request adding one. Keys are stable names (`settingsPureBlack`), and
+anything with a number uses ICU plurals, so a translation can get "1 host"
+and "5 hosts" right in its own grammar. The web console uses the same words.
+
+- Add English copy to `app_en.arb` in the same commit as the UI that uses it,
+  then `flutter gen-l10n` (it also runs on every build). Generated code in
+  `lib/l10n/generated/` is committed.
+- Widgets use `context.l10n.someKey`; code with no `BuildContext` uses `tr`.
+- A string the web console says too is listed in `design/web-strings.json`
+  and used there as `t('key')`; then `python3 tool/strings.py`.
+- `tool/i18n_guard.sh` fails on user-facing literals left in `lib/`.
+
+## Test fixtures
+
+Throwaway Docker servers back the end-to-end tests that need a real peer.
+Nothing in the normal test run needs Docker; these tests skip unless their
+environment variable is set. Tests use documentation addresses only, never a
+real machine on your network.
+
+| Fixture | Used by | Run |
+|---|---|---|
+| `test/fixtures/sshd` | SSH keys, SFTP, port forwarding | `PERISCOPE_SSHD=127.0.0.1:2222` |
+| `rust/crates/periscope-vnc/tests/fixtures/vnc-color` | VNC color order, clipboard | `cargo test -p periscope-vnc --test color_order -- --ignored` |
+| `rust/crates/periscope-vnc/tests/fixtures/vnc-tiger` | VNC decoders, CPU use | `cargo test --release -p periscope-vnc --test live_tiger -- --ignored --test-threads=1` (port 5910) |
+| A libvncserver of your own on port 5905 | Tight with JPEG | `cargo test -p periscope-vnc --test tight_jpeg -- --ignored` |
+| IronRDP's own server, in process | RDP everything | `cargo test -p periscope-rdp` |
+
+The SSH fixture enables `AllowTcpForwarding`, which Alpine's default
+`sshd_config` turns off. For the Connect Through test, put both containers on
+one Docker network, publish only sshd, and set
+`PERISCOPE_TUNNEL_TARGET=periscope-vnc-color:5900`.
+
+For an RDP server Periscope won't talk to, `cargo run -p periscope-rdp
+--example probe` connects and reports what happens (see its header for the
+settings).
+
+## Testing a session without the UI
+
+Both desktop protocols can be exercised from a script:
+
+```bash
+# Frame pipeline throughput
+PERISCOPE_PIPELINE_TEST=1 PERISCOPE_TEST_WIDTH=1920 PERISCOPE_TEST_HEIGHT=1080 \
+  ./build/linux/x64/release/bundle/periscope   # grep PIPELINE
+
+# A real VNC or RDP session
+PERISCOPE_VNC_TEST=127.0.0.1:5901 PERISCOPE_TEST_PASSWORD=secret \
+  ./build/linux/x64/debug/bundle/periscope     # grep SESSIONEVENT
+
+PERISCOPE_RDP_TEST=host:3389 PERISCOPE_TEST_USER=user \
+  PERISCOPE_TEST_PASSWORD=secret PERISCOPE_TEST_AUTH=tls \
+  ./build/linux/x64/debug/bundle/periscope
+```
+
+`SESSIONEVENT BridgeEvent_FirstFrame` is the one that matters: it fires only
+after pixels have been decoded and committed, so it tells a working session
+from a handshake that succeeded and delivered nothing.
+
+## Screenshots
+
+README screenshots live in `docs/screenshots/` (numbered prefix for sort
+order), rendered by the visual test harness in `test_visual/` with demo data,
+never taken from real machines. If your PR changes the UI shown in one,
+render it again at the same size and theme (dark).
+
+## License
+
+By contributing you agree that your contribution is licensed under
+[AGPL-3.0](LICENSE), the same license as the rest of Periscope.

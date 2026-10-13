@@ -18,14 +18,14 @@ abstract final class SupportSettings {
   static const repoPublic = false;
 
   /// Who makes Periscope ("from TraceApps", in About).
-  static const traceApps = 'https://github.com/TraceApps';
+  static const traceApps = 'https://traceapps.github.io/docs/';
   static const _kofi = 'https://ko-fi.com/traceapps';
   static const _sponsors =
       'https://github.com/sponsors/TraceApps?metadata_app=periscope&metadata_from=app';
   static const _repo = 'https://github.com/TraceApps/periscope';
   static const _newIssue = 'https://github.com/TraceApps/periscope/issues/new';
   static const _translate =
-      'https://github.com/TraceApps/periscope#translating';
+      'https://github.com/TraceApps/periscope/blob/main/CONTRIBUTING.md#translating';
 
   static void _open(String url) =>
       launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);

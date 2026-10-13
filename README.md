@@ -1,7 +1,7 @@
 <h1 align="center">Periscope</h1>
 
 <p align="center"><b>Every computer you look after, from anywhere</b><br/>
-<sub>from <a href="https://github.com/TraceApps">TraceApps</a></sub></p>
+<sub>from <a href="https://traceapps.github.io/docs/">TraceApps</a></sub></p>
 
 <p align="center">Remote desktops, terminals and files in one app, and your own remote access platform to go with it.<br/>
 Self-hosted, end-to-end encrypted, no accounts with anyone but you.</p>
@@ -12,9 +12,13 @@ Self-hosted, end-to-end encrypted, no accounts with anyone but you.</p>
 
 <p align="center">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
-  <img alt="Platform" src="https://img.shields.io/badge/app-Android%20%7C%20Linux%20%7C%20Windows-lightgrey">
-  <img alt="Agent" src="https://img.shields.io/badge/agent-Linux%20%7C%20Windows-lightgrey">
-  <img alt="Server" src="https://img.shields.io/badge/server-Docker-lightgrey">
+  <a href="https://github.com/traceapps/periscope/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/traceapps/periscope?include_prereleases&label=release&color=orange"></a>
+  <a href="https://github.com/traceapps/periscope/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/traceapps/periscope/total?label=downloads&color=brightgreen"></a>
+  <a href="https://github.com/traceapps/periscope/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/traceapps/periscope?style=social"></a>
+  <a href="https://traceapps.github.io/periscope/install/"><img alt="Platform" src="https://img.shields.io/badge/platform-Android%20%7C%20Linux%20%7C%20Windows%20%7C%20Docker-lightgrey"></a>
+  <br/>
+  <a href="https://traceapps.github.io/periscope/"><img alt="Documentation" src="https://img.shields.io/badge/docs-traceapps.github.io-8A2BE2?logo=readthedocs&logoColor=white"></a>
+  <a href="https://github.com/traceapps/periscope/pkgs/container/periscope-server"><img alt="GHCR" src="https://img.shields.io/badge/ghcr.io-traceapps%2Fperiscope--server-181717?logo=github&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -24,7 +28,7 @@ Self-hosted, end-to-end encrypted, no accounts with anyone but you.</p>
 
 ---
 
-**Jump to:** [What it is](#what-periscope-is) · [Who it's for](#who-its-for) · [How it fits together](#how-it-fits-together) · [Status](#status) · [Install](#install) · [User guide](docs/index.md)
+**Jump to:** [What it is](#what-periscope-is) · [Status](#status) · [Install](#install) · [Env vars](#env-vars) · [Docs](https://traceapps.github.io/periscope/)
 
 ---
 
@@ -60,7 +64,7 @@ Desktop**, **Remmina**, **Termius** and **bVNC** as the app you reach them
 with. The app is fully useful without a server: point it at an RDP, VNC or
 SSH host and go.
 
-## Who it's for
+**Who it's for:**
 
 - **People who look after their own computers:** a home lab, a desktop
   left at home, a media server, a Raspberry Pi in a cupboard.
@@ -70,19 +74,7 @@ SSH host and go.
   the people who need them, and an activity log of who connected where.
 - **Coming later:** fleets of computers.
 
-## Principles
-
-- **Self-hosting is and will remain free.** The app, the agent, the server
-  and their source code will never be paywalled.
-- **No trackers, no analytics, no telemetry.** Nothing phones home.
-- **Your connections are yours.** Every agent connection is encrypted end to
-  end (WebRTC, DTLS) between the device and the computer; each side's
-  identity is pinned, so not even your own server can read or alter a
-  session it relays.
-- **Open source under AGPL-3.0.** Every line that touches your screen,
-  your files and your passwords is readable.
-
-## How it fits together
+### How it fits together
 
 ```mermaid
 flowchart LR
@@ -106,6 +98,24 @@ flowchart LR
 The server brokers each connection and relays it only when the two ends
 can't reach each other; the picture, sound, input and files go straight
 between device and computer whenever they can.
+
+## Principles
+
+- **Self-hosting is and will remain free.** The app, the agent, the server
+  and their source code will never be paywalled.
+- **No trackers, no analytics, no telemetry.** Nothing phones home.
+- **Your connections are yours.** Every agent connection is encrypted end to
+  end (WebRTC, DTLS) between the device and the computer; each side's
+  identity is pinned, so not even your own server can read or alter a
+  session it relays.
+- **Open source under AGPL-3.0.** Every line that touches your screen,
+  your files and your passwords is readable.
+
+---
+
+![Periscope's Computers page: five computers as cards with their last picture or terminal screen, online, asleep and offline, with Kind, Tags and sort filters](docs/screenshots/01-computers.png)
+
+---
 
 ## Status
 
@@ -202,254 +212,104 @@ the agent and server are newer, working daily, and changing fast.
 | Recording a session (the app: MP4 with the agent's sound; the browser: WebM) | Working |
 | Fleets | Planned |
 
+---
+
+## Apps
+
+- **Android.** Signed APK on the [Releases page](https://github.com/traceapps/periscope/releases/latest), Android 8.0 and up. It updates itself.
+- **Linux.** An AppImage on the Releases page (x86_64). It updates itself.
+- **Windows.** An installer, or a zip to run without installing, on the Releases page. It updates itself.
+- **Any browser.** The server's web page is a full client: computers, remote desktops (agent, RDP and VNC), terminals and files, with nothing to install.
+- **macOS and iOS.** Not yet available (see Support).
+
+---
+
 ## Install
 
-- **The app:** Android APK, Linux AppImage and a Windows installer from the
-  releases; see [Install](docs/install.md). It updates itself.
-- **Periscope Server:** one container on an always-on machine, behind HTTPS
-  (a Cloudflare Tunnel or any reverse proxy), with one UDP port forwarded
-  for the relay. [Running Periscope Server](rust/crates/periscope-server/DEPLOY.md)
-  has the compose file and every step; [Periscope Server](docs/server.md)
-  in the user guide covers using it.
-- **Periscope Agent:** from the server's web page, **Add Computer** gives a
-  one-line install command for the computer. Without a server,
-  `periscope-agent install` on the computer, then add it in the app as an
-  **Agent** host. See [Periscope Agent](docs/agent.md).
+**The app** needs nothing else: point it at an RDP, VNC or SSH host and go. See [Install](docs/install.md).
 
-## Architecture
+**Periscope Server** is one container on an always-on machine, behind HTTPS (a Cloudflare Tunnel or any reverse proxy), with one UDP port forwarded for the relay. Published to `ghcr.io/traceapps/periscope-server`. Minimal `compose.yml`:
 
-Flutter for the interface, Rust for the protocol work, bridged with
-`flutter_rust_bridge`. The split exists because there is no usable RDP
-implementation in Dart, while Rust has maintained ones.
-
-```
-lib/                  Flutter: UI, host management, SSH, Wake-on-LAN
-rust/crates/
-  periscope-core      protocol-agnostic session types
-  periscope-api       the bridge surface Dart calls, plus the texture pipeline
-  periscope-rdp       IronRDP backend
-  periscope-vnc       vnc-rs backend
-  periscope-stream    the agent protocol over WebRTC (str0m), shared by the
-                      app and the agent: peers, messages, pairing, files
-  periscope-agent     Periscope Agent: capture (PipeWire), encoding (VA-API
-                      or OpenH264), input, sound, clipboard, files; its
-                      browser viewer
-  periscope-server    Periscope Server: accounts, devices, relay, and its
-                      web interface (Svelte, built into the binary)
+```yaml
+services:
+  periscope:
+    image: ghcr.io/traceapps/periscope-server:dev
+    container_name: periscope
+    restart: unless-stopped
+    ports:
+      - "28740:28740"      # web page, the app, the agents (HTTPS via your proxy)
+      - "28740:28740/udp"  # the relay
+    environment:
+      PUID: 1000
+      PGID: 1000
+      PERISCOPE_PUBLIC_URL: https://periscope.example.com
+      PERISCOPE_RELAY_ADDRESS: relay.example.com:28740
+    volumes:
+      - periscope-data:/data
+volumes:
+  periscope-data:
 ```
 
-Decoded frames never cross the Dart FFI boundary. Rust writes them into a
-platform texture (`irondash_texture`) that Flutter composites directly, because
-copying 1080p frames across the bridge at 60fps would mean pushing roughly half
-a gigabyte a second through it. Diagnostics has a **Frame Pipeline Test** that
-renders an animated pattern from a Rust thread and reports produced versus
-rasterized frame counts, so the path can be measured rather than assumed.
+```bash
+docker compose up -d
+```
 
-The crate is named `periscope_api` with an underscore on purpose: cargokit
-looks for the built library using the package name verbatim, while Rust
-converts hyphens to underscores in the filename, so a hyphenated crate name
-means the `.so` is silently never copied and the link fails.
+On first start the log (`docker compose logs periscope`) shows a setup link with a one-time code; open it to create the first admin account. [DEPLOY.md](rust/crates/periscope-server/DEPLOY.md) has every step, and [Periscope Server](docs/server.md) in the user guide covers using it.
 
-SSH is handled in Dart rather than Rust on purpose. A terminal emulator widget
-is needed either way, so routing SSH through Rust would add a bridge hop and
-gain nothing.
+**Periscope Agent** goes on each computer. From the server's web page, **Add Computer** gives a one-line install command for it (Linux or Windows). Without a server, run `periscope-agent install` on the computer, then add it in the app as an **Agent** host. See [Periscope Agent](docs/agent.md).
 
-## Design decisions worth knowing
+---
 
-**Wake-on-LAN sends more than a broadcast.** A broadcast magic packet cannot
-cross a router, but a unicast one can, because a NIC armed with `wol g` wakes on
-the payload regardless of how the frame was addressed. Periscope sends both. The
-unicast route depends on the last-hop router still holding an ARP entry for a
-sleeping host, and the app says so rather than silently failing, because that is
-exactly why wake "works sometimes" in other tools.
+## Env vars
 
-**Authentication mode is per host.** KDE's krdp rejects NLA-only clients because
-it compares a cleartext password that NLA never supplies, while most Windows
-hosts expect NLA. One global default cannot serve both, and guessing wrong looks
-like an unexplained instant disconnect.
+The server's settings, all optional but the first two:
 
-**Host keys are verified.** `dartssh2` accepts any host key unless told
-otherwise, which leaves the connection encrypted but unauthenticated. Periscope
-keeps its own known-hosts file, prompts on first contact, and refuses to
-silently accept a changed key. A damaged known-hosts file fails closed.
-
-**RDP certificates are pinned.** Remote desktop servers nearly always sign
-their own certificates, so there is no authority to check them against, and
-most clients either accept anything or nag on every connection. Periscope asks
-once, shows the SHA-256 fingerprint, and remembers the answer per host and
-port; a different certificate later is called out as a change. The question is
-asked after the TLS handshake and before any credentials are sent, so declining
-means the server never sees the password, and a test proves it. The handshake
-signatures are verified properly: a pin is only meaningful if the server has to
-hold the certificate's private key. For krdp, compare against
-`openssl x509 -in ~/.local/share/krdpserver/krdp.crt -noout -fingerprint -sha256`.
-
-**SSH keys stay in the keychain.** Private keys live beside passwords in the
-system keychain; `keys.json` holds only public keys and fingerprints. An
-encrypted key is unlocked once at import. Install on Host appends the public key
-to `authorized_keys` and sets the permissions OpenSSH insists on (it silently
-ignores a group-writable file, which is the usual reason a key "does not work").
-Keys are tested against the real `ssh-keygen` and an OpenSSH server, not only
-against the library that made them.
-
-**Passwords are not in the config file.** `hosts.json` is plain text by design so
-it can be read, diffed and backed up. Secrets live in the platform keychain.
-
-**Connected is not the same as working.** A session can complete a handshake,
-report success and never deliver a frame, so the session layer signals the first
-frame separately from connection state.
-
-## Test fixtures
-
-Throwaway Docker servers back the end-to-end tests that need a real
-peer. Nothing in the normal test run needs Docker; these tests skip unless
-their environment variable is set.
-
-| Fixture | Used by | Run |
+| Variable | Default | Purpose |
 |---|---|---|
-| `test/fixtures/sshd` | SSH keys, SFTP, port forwarding | `PERISCOPE_SSHD=127.0.0.1:2222` |
-| `rust/crates/periscope-vnc/tests/fixtures/vnc-color` | VNC color order, clipboard | `cargo test -p periscope-vnc --test color_order -- --ignored` |
-| `rust/crates/periscope-vnc/tests/fixtures/vnc-tiger` | VNC decoders, CPU use | `cargo test --release -p periscope-vnc --test live_tiger -- --ignored --test-threads=1` (port 5910) |
-| A libvncserver of your own on port 5905 | Tight with JPEG | `cargo test -p periscope-vnc --test tight_jpeg -- --ignored` |
-| IronRDP's own server, in process | RDP everything | `cargo test -p periscope-rdp` |
+| `PERISCOPE_PUBLIC_URL` | - | The address people open, e.g. `https://periscope.example.com`. Also decides whether cookies need HTTPS. |
+| `PERISCOPE_RELAY_ADDRESS` | - | The relay's address and UDP port from outside, or `off` behind a tunnel that carries no UDP. |
+| `PERISCOPE_PORT` | `28740` | The web page, the API, and the relay on UDP. |
+| `PERISCOPE_DATA` | `/data` | The data folder: one SQLite file plus backups. |
+| `PERISCOPE_STUN` | Cloudflare's and Google's | Public address services for direct connections across the internet, or `off`. |
+| `PERISCOPE_SMTP_*` | - | Email for invites, password resets and alerts. |
+| `PERISCOPE_OIDC_*` | - | A single sign-on provider (Authentik, Authelia, Keycloak, Pocket ID, Google). |
+| `PERISCOPE_ALERT_WEBHOOK` | - | Where alerts go when a watched computer goes offline (ntfy, Gotify, Apprise, Discord, Slack). |
+| `PERISCOPE_BACKUP_SCHEDULE` | - | Server backups: `off`, `daily`, `weekly` or `monthly`. |
 
-For an RDP server Periscope won't talk to, `cargo run -p periscope-rdp
---example probe` connects and reports what happens (see its header for the
-settings).
+Env values take priority over the web page's Server settings and lock them there. The full list, with every option, is in [Settings from the environment](docs/server.md#settings-from-the-environment).
 
-The SSH fixture enables `AllowTcpForwarding`, which Alpine's default
-`sshd_config` turns off. For the Connect Through test, put both containers on
-one Docker network, publish only sshd, and set
-`PERISCOPE_TUNNEL_TARGET=periscope-vnc-color:5900`.
+---
 
-## Testing a session without the UI
+## Data persistence
 
-Both protocols can be exercised from a script, which is how the pipeline and
-protocol work was verified:
+Everything the server keeps is one SQLite file in its data folder, with its backups beside it. Mount `/data` and the container is otherwise stateless. The app keeps its hosts in its own folder and its passwords and keys in the system keychain.
 
-```bash
-# Frame pipeline throughput
-PERISCOPE_PIPELINE_TEST=1 PERISCOPE_TEST_WIDTH=1920 PERISCOPE_TEST_HEIGHT=1080 \
-  ./build/linux/x64/release/bundle/periscope   # grep PIPELINE
-
-# A real VNC or RDP session
-PERISCOPE_VNC_TEST=127.0.0.1:5901 PERISCOPE_TEST_PASSWORD=secret \
-  ./build/linux/x64/debug/bundle/periscope     # grep SESSIONEVENT
-
-PERISCOPE_RDP_TEST=host:3389 PERISCOPE_TEST_USER=user \
-  PERISCOPE_TEST_PASSWORD=secret PERISCOPE_TEST_AUTH=tls \
-  ./build/linux/x64/debug/bundle/periscope
-```
-
-`SESSIONEVENT BridgeEvent_FirstFrame` is the one that matters: it only fires
-after pixels have actually been decoded and committed, so it distinguishes a
-working session from a handshake that succeeded and delivered nothing.
-
-## Color order
-
-The texture layer (`irondash_texture`) is RGBA on every platform, so both
-backends produce RGBA directly: VNC asks the server for it and RDP decodes into
-it. They once produced BGRA, which swapped red and blue on every frame and was
-invisible to every unit test. `crates/periscope-vnc/tests/color_order.rs`
-guards it against a solid-red VNC server and is verified to fail under the old
-format.
-
-RDP has the same guard without needing anything external:
-`crates/periscope-rdp/tests/loopback.rs` starts IronRDP's own server in the test
-process with a red desktop, connects the real client to it, checks the pixels,
-then sends a move, a click and a key and checks the server received them in
-order. It is what caught the handshake running under the 8ms input polling
-timeout, which would have failed every RDP connection with more than 8ms of
-round trip, meaning every connection over a VPN.
-
-## Android notes
-
-The minimum is Android 8.0 (API 26). Remote audio plays through AAudio, which
-the NDK only ships from that level, so the Rust library does not link below it.
-Two further fixes live in the build rather than the code: cpal reaches Java
-through `ndk-context`, which nothing in a Flutter app initializes, so the
-bridge does it the first time it has an engine handle
-(`crates/periscope-api/src/android.rs`); and the vendored cargokit exports
-`ANDROID_NDK_ROOT` so CMake-built C dependencies such as libopus can find the
-NDK.
-
-## H.264
-
-RDP's graphics pipeline decodes H.264 (AVC420) with OpenH264, built from
-source into the Rust library. H.264 is advertised to the server only when the
-decoder started: IronRDP's default capabilities advertise it unconditionally,
-which would let a Windows host choose a codec the client then cannot show.
-OpenH264's 32-bit x86 assembly is not position independent, so the vendored
-cargokit sets `OPENH264_NO_ASM` for the `i686-linux-android` target only (the
-x86 emulator); OpenH264's build script does not track that variable, so after
-changing it, delete `build/periscope_api/build/i686-linux-android`.
-
-Cisco's patent license for H.264 covers only the OpenH264 binaries Cisco
-distributes, not builds from source. Distributing Periscope with H.264
-compiled in is a decision to make knowingly; the `openh264-libloading`
-feature of `ironrdp-egfx` is the alternative, loading Cisco's binary at run
-time instead.
-
-## Translating
-
-Periscope is translated the same way as Fathom: Flutter's `gen_l10n` with ARB
-files. `lib/l10n/app_en.arb` is the English source and the only language
-edited in this repository; other languages arrive as `app_<code>.arb` files,
-through Weblate or a pull request adding one. Keys are stable names
-(`settingsPureBlack`), and anything with a number uses ICU plurals, so a
-translation can get "1 host" and "5 hosts" right in its own grammar.
-
-- Add English copy to `app_en.arb`, then `flutter gen-l10n` (it also runs on
-  every build). Generated code in `lib/l10n/generated/` is committed.
-- Widgets use `context.l10n.someKey`; code with no `BuildContext` uses `tr`.
-- `tool/i18n_guard.sh` fails on user-facing literals left in `lib/`.
-- `lib/l10n/untranslated_messages.txt` lists what each language still lacks.
-
-## Building
+## Updating
 
 ```bash
-flutter pub get
-flutter run -d linux        # or -d android
-flutter test
-cd rust && cargo check
+docker compose pull
+docker compose up -d
 ```
 
-An AppImage, as the releases carry (CI builds them from a `v*` tag, or from
-a push to a `ci/` branch to try a change to the build):
+The database migrates on start. Agents update from the server (**Deploy**, **Update All**), and the app updates itself.
 
-```bash
-tool/build_appimage.sh      # build/Periscope-x86_64.AppImage
-```
+---
 
-To install a Linux release build for the current user, with a menu entry
-and icon:
+## Tech stack
 
-```bash
-flutter build linux --release
-linux/packaging/install.sh
-```
+Flutter app (Android, Linux, Windows) · Rust for the protocols (IronRDP, vnc-rs, str0m WebRTC) bridged with flutter_rust_bridge · Periscope Agent in Rust (PipeWire, VA-API, DXGI, NVENC/AMF/Media Foundation) · Periscope Server in Rust (axum, SQLite) with a Svelte 5 web console built in · Docker via GitHub Container Registry.
 
-A release APK is built and stamped with its version (the in-app updater
-compares it with release tags) by:
+---
 
-```bash
-tool/build_android.sh 1.0.0-devNN
-```
+## From TraceApps
 
-Before publishing an APK, check that every native library it needs is in the
-APK or part of Android (a missing one installs fine and then opens to a black
-screen):
+Periscope is from **TraceApps**, the maker of [NutriTrace](https://github.com/traceapps/nutritrace), [LiftTrace](https://github.com/traceapps/lifttrace), [CookTrace](https://github.com/traceapps/cooktrace) and [NoteTrace](https://github.com/traceapps/notetrace). Same principles, its own job: the Trace apps keep a record of your life, and Periscope reaches your computers. Docs for the family at [traceapps.github.io/docs](https://traceapps.github.io/docs/).
 
-```bash
-tool/check_android_libs.sh build/app/outputs/flutter-apk/app-release.apk
-```
+---
 
-The app icons (Android legacy and adaptive, Linux, Windows) are drawn by the
-same `MarkPainter` the app uses. After changing it, regenerate them with:
+## More
 
-```bash
-flutter test tool/icons/render_icons_test.dart
-```
+[ARCHITECTURE.md](ARCHITECTURE.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md)
 
 ## Support
 
@@ -457,10 +317,10 @@ Periscope is free and open source, and always will be. No paid tier, nothing beh
 
 **The current goal is a Mac and an iPhone.** Building Periscope for macOS or iOS needs the Mac, and testing on a real phone needs the iPhone. The same fund covers Fathom and the Trace apps, which need the same hardware, so it's one goal rather than several. The itemised breakdown is on the [Support page](https://traceapps.github.io/docs/support/).
 
-Helping doesn't have to cost anything: starring the repo, reporting bugs with detail, and translating (see [Translating](#translating)) all count.
+Helping doesn't have to cost anything: starring the repo, reporting bugs with detail, and translating (see [CONTRIBUTING.md](CONTRIBUTING.md#translating)) all count.
 
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Toward_a_Mac_and_iPhone-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/traceapps) [![GitHub Sponsors](https://img.shields.io/badge/GitHub_Sponsors-Sponsor_monthly-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/TraceApps?metadata_app=periscope&metadata_from=readme)
 
 ## License
 
-AGPL-3.0-only.
+[AGPL-3.0](LICENSE): the app, the agent, the server and the web console.

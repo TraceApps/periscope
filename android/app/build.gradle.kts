@@ -7,7 +7,8 @@ plugins {
 }
 
 // Release signing comes from android/key.properties (gitignored), pointing at
-// Periscope's own keystore. Without it, release builds fall back to the debug
+// the TraceApps keystore the whole family signs with
+// (~/.android/traceapps-release.keystore). Without it, release builds fall back to the debug
 // key so `flutter run --release` still works; such a build cannot update one
 // signed with the release key.
 val keyProperties = Properties().apply {

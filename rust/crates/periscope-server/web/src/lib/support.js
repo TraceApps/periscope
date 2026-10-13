@@ -6,9 +6,9 @@
 export const REPO_PUBLIC = false;
 
 // Who makes Periscope ("from TraceApps", in About and under the sign-in card).
-export const TRACEAPPS = 'https://github.com/TraceApps';
+export const TRACEAPPS = 'https://traceapps.github.io/docs/';
 export const KOFI = 'https://ko-fi.com/traceapps';
 export const SPONSORS = 'https://github.com/sponsors/TraceApps?metadata_app=periscope&metadata_from=web';
 export const REPO = 'https://github.com/TraceApps/periscope';
 export const NEW_ISSUE = 'https://github.com/TraceApps/periscope/issues/new';
-export const TRANSLATE = 'https://github.com/TraceApps/periscope#translating';
+export const TRANSLATE = 'https://github.com/TraceApps/periscope/blob/main/CONTRIBUTING.md#translating';

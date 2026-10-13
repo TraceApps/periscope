@@ -39,8 +39,11 @@ grep -q '^io.flutter.view.TextureRegistry -> io.flutter.view.TextureRegistry:' \
   { echo "R8 renamed TextureRegistry: every connection would crash"; exit 1; }
 
 apksigner=$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/build-tools/*/apksigner | sort -V | tail -1)
-"$apksigner" verify --print-certs "$apk" | grep -q 'CN=Periscope' ||
-  { echo "Not signed with Periscope's release key (android/key.properties)"; exit 1; }
+# The TraceApps family key, the one NutriTrace, CookTrace and LiftTrace sign
+# with (android/key.properties points at ~/.android/traceapps-release.keystore).
+"$apksigner" verify --print-certs "$apk" |
+  grep -q 'certificate SHA-256 digest: 3a48b7ac46a209d5d1cc1bf66ae1e6a0188fefe802df0b21718b7ba5fbbde4c6' ||
+  { echo "Not signed with the TraceApps release key (android/key.properties)"; exit 1; }
 
 aapt=$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/build-tools/*/aapt2 | sort -V | tail -1)
 "$aapt" dump badging "$apk" | grep -o "versionCode='[0-9]*' versionName='[^']*'"

@@ -3,7 +3,9 @@ site_description: >-
   Remote desktops, terminals and files in one app: RDP, VNC, SSH, SFTP and
   Wake-on-LAN, on Android, Linux and Windows, with its own self-hosted agent
   and server.
-# site_url is set once the docs have a home (the repository is private).
+# Published with the repository at 1.0, beside the family docs
+# (traceapps.github.io/docs).
+site_url: https://traceapps.github.io/periscope/
 repo_url: https://github.com/TraceApps/periscope
 repo_name: TraceApps/periscope
 edit_uri: edit/dev/docs/
