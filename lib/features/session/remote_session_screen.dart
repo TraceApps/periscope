@@ -611,8 +611,30 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   void _watchPads(bool want) {
     if (!Platform.isAndroid || want == _padsWatched) return;
     _padsWatched = want;
-    _listenToPads();
-    unawaited(_padsChannel.invokeMethod<void>('watch', want));
+    if (want) {
+      _padsOwner = this;
+      _listenToPads();
+      unawaited(_padsChannel.invokeMethod<void>('watch', true));
+    } else if (identical(_padsOwner, this)) {
+      // Only while it's this session's: another in front keeps it.
+      unawaited(_padsChannel.invokeMethod<void>('watch', false));
+      _letPadsGo();
+    }
+  }
+
+  /// Whether this session is the one shown (not a tab behind another, or
+  /// the app put away).
+  bool _inFront = true;
+
+  /// The session the controllers' channel answers to (Android has one for
+  /// the app): the one in front, never one hidden or gone.
+  static Object? _padsOwner;
+
+  /// The channel let go once this session neither watches nor plays.
+  void _letPadsGo() {
+    if (!identical(_padsOwner, this) || _padsWatched || _padsOn) return;
+    _padsChannel.setMethodCallHandler(null);
+    _padsOwner = null;
   }
 
   /// A controller touched for the first time this session: said (whether it
@@ -620,14 +642,19 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// computer's log what this device found.
   void _controllerSeen(String description) {
     final id = _textureId;
-    if (id == null || !mounted) return;
+    // Said by the session in front only (each of a computer's sessions
+    // watches the controllers): a hidden one's would be about another.
+    if (id == null || !mounted || !_inFront) return;
     if (!_aboutHeard) {
       _padsToSay.add(description);
       return;
     }
     final takes = _agentGamepads;
     try {
-      agent.agentNote(textureId: id, text: 'controller seen: $description${takes ? '' : ', not offered by the computer'}');
+      agent.agentNote(
+        textureId: id,
+        text: 'controller seen: $description${!takes ? ', not offered by the computer' : _viewOnly ? ', only watching' : ''}',
+      );
     } catch (_) {
       // The session's over.
     }
@@ -638,7 +665,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       ..showSnackBar(
         SnackBar(
           content: Text(
-            takes
+            takes && _viewOnly
+                ? l.sessionControllerViewOnly(name)
+                : takes
                 ? l.sessionControllerConnected(name)
                 : _agentOsId == 'windows'
                 ? l.sessionControllerNeedsDriver(name)
@@ -687,8 +716,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       return;
     }
     _padsOn = want;
-    unawaited(_padsChannel.invokeMethod<void>('enable', want));
-    if (want) _listenToPads();
+    if (want) {
+      _padsOwner = this;
+      _listenToPads();
+      unawaited(_padsChannel.invokeMethod<void>('enable', true));
+    } else if (identical(_padsOwner, this)) {
+      unawaited(_padsChannel.invokeMethod<void>('enable', false));
+      _letPadsGo();
+    }
   }
 
   /// The mouse captured for games (Android's pointer capture; on Windows its
@@ -3016,6 +3051,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       // their first touch is said while it's in front, taken or not.
       _updateGamepads(_agentGamepads && !hidden && !_viewOnly);
       _watchPads(!hidden);
+      _inFront = !hidden;
     } catch (_) {
       // Not started yet, or already over: the next build tries again.
     }

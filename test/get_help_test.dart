@@ -436,6 +436,32 @@ void main() {
       await s.end();
     });
 
+    test('a storage choice waiting on All files access can be taken back', () async {
+      var storage = false;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(HelpDevice.channel, (call) async {
+        calls.add(call.method);
+        return switch (call.method) {
+          'device' => <String, Object?>{'model': 'Pixel 9', 'sdk': 36},
+          'storageAccess' => storage,
+          'askStorage' => false,
+          'storagePaths' => <String, String>{'root': '/storage/emulated/0', 'downloads': '/storage/emulated/0/Download'},
+          _ => null,
+        };
+      });
+      final bridge = _Bridge();
+      final s = await _waiting(bridge, device: true);
+      await s.setFilesScope(HelpFilesScope.browse);
+      expect(s.storageWanted, HelpFilesScope.browse);
+      // Changed their mind before granting it.
+      await s.setFilesScope(HelpFilesScope.picked);
+      expect(s.storageWanted, isNull);
+      // Granted later anyway: what they chose last stays.
+      storage = true;
+      await s.refreshControl();
+      expect(s.filesScope, HelpFilesScope.picked);
+      await s.end();
+    });
+
     test('ended while Android asks to share the screen: the share stops as it starts', () async {
       final asked = Completer<bool>();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(HelpDevice.channel, (call) async {

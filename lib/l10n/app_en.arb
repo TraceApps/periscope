@@ -1938,6 +1938,8 @@
   "@sessionControllerNeedsDriver": {"placeholders": {"computer": {"type": "String"}}},
   "sessionControllerUnsupported": "{computer} can't take controllers: its agent can't make them there",
   "@sessionControllerUnsupported": {"placeholders": {"computer": {"type": "String"}}},
+  "sessionControllerViewOnly": "Controller connected: it doesn't play on {computer} while you only watch",
+  "@sessionControllerViewOnly": {"placeholders": {"computer": {"type": "String"}}},
   "sessionMouseWayland": "This desktop doesn't let apps capture the mouse (it has no Wayland pointer lock).",
   "sessionMouseRefused": "Couldn't capture the mouse. Another app may be holding it.",
   "sessionUnmute": "Unmute",

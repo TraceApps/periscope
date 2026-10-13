@@ -4400,8 +4400,9 @@ function sayPads() {
   if (!('gamepads' in about) || !conn || conn.dc.readyState !== 'open') return;
   for (const gp of padsToSay) {
     // In the computer's log too: what this browser found, and whether it goes.
-    send(`t controller seen: ${gp.id} (${gp.mapping || 'own'} layout, ${gp.buttons.length} buttons, ${gp.axes.length} axes)${about.gamepads ? '' : ', not offered by the computer'}`);
-    notice(about.gamepads ? `Controller connected: it plays on ${COMPUTER}`
+    send(`t controller seen: ${gp.id} (${gp.mapping || 'own'} layout, ${gp.buttons.length} buttons, ${gp.axes.length} axes)${!about.gamepads ? ', not offered by the computer' : viewOnly ? ', only watching' : ''}`);
+    notice(about.gamepads && viewOnly ? `Controller connected: it doesn't play on ${COMPUTER} while you only watch`
+      : about.gamepads ? `Controller connected: it plays on ${COMPUTER}`
       : about.id === 'windows' ? `${COMPUTER} can't take controllers until controller support (the ViGEmBus driver) is installed there: its page on the server has Install Controller Support`
       : `${COMPUTER} can't take controllers: its agent can't make them there`);
   }

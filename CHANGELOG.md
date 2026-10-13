@@ -11,6 +11,9 @@
 
 ### Fixed
 
+- **Controllers:** the notice says when a controller won't play because you only watch (app and browser); only the session in front says it; on Android, switching between two sessions no longer leaves the second one's controller unanswered.
+- **Get Help typing into a password field keeps the password:** the field reads back as dots, which were typed back in; what the helper types into it is kept instead.
+- **Get Help: a phone-storage choice still waiting on All files access can be taken back.**
 - **Linux computers whose graphics driver can't encode H.264 now encode in software too** (Fedora's own Mesa, say). The software fallback was used only with no graphics card at all; now the card's captured pictures are copied out for it.
 - **Browse Files opens a folder of thousands of files** (a phone's camera roll, a busy Downloads). Its list was too big for one message, and the files connection stopped until the next one; a long list now comes in parts, put back together in the app and the browser.
 - **Get Help: a helper back after a dropped connection is let straight back in only within 30 seconds**, as long as the phone keeps its screen shared for them (it was two minutes, with control, unasked); the phone shows them as they were let in, watching only or with control. Ending the session while Android asks to share the screen no longer leaves the screen shared once the person taps Start Now.

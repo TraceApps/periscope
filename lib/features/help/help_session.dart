@@ -630,7 +630,16 @@ class HelpSession extends ChangeNotifier {
   /// files access first: asked for, and taken up on coming back with it
   /// ([refreshControl]).
   Future<void> setFilesScope(HelpFilesScope scope) async {
-    if (!canChooseFiles || scope == filesScope) return;
+    if (!canChooseFiles) return;
+    if (scope == filesScope) {
+      // Back to what it is: a choice still waiting on All files access is
+      // withdrawn, so granting it later doesn't bring it back.
+      if (storageWanted != null) {
+        storageWanted = null;
+        notifyListeners();
+      }
+      return;
+    }
     if (scope != HelpFilesScope.picked && !await HelpDevice.storageAccess()) {
       storageWanted = scope;
       notifyListeners();

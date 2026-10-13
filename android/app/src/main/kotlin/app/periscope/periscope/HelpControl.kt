@@ -90,7 +90,7 @@ class HelpControl : AccessibilityService() {
         "recents" -> performGlobalAction(GLOBAL_ACTION_RECENTS)
         "notifications" -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
         "quicksettings" -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
-        "backspace" -> edit { text, start, end ->
+        "backspace" -> edit(unknownSecret = false) { text, start, end ->
             if (start != end) Triple(text.removeRange(start, end), start, start)
             else if (start > 0) Triple(text.removeRange(start - 1, start), start - 1, start - 1)
             else null
@@ -100,7 +100,7 @@ class HelpControl : AccessibilityService() {
     }
 
     /** Typed at the cursor of the field with the focus. */
-    fun text(typed: String): Boolean = edit { text, start, end ->
+    fun text(typed: String): Boolean = edit(unknownSecret = true) { text, start, end ->
         Triple(text.substring(0, start) + typed + text.substring(end), start + typed.length, start + typed.length)
     }
 
@@ -116,12 +116,28 @@ class HelpControl : AccessibilityService() {
     private fun focused(): AccessibilityNodeInfo? =
         rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable }
 
+    /** A password field reads back as dots, never its text: what's been
+     *  typed into the one with the focus is kept here for the next key. */
+    private var secretField: AccessibilityNodeInfo? = null
+    private var secret = ""
+
     /** Changes the focused field's text: [change] gets its text and
-     *  selection and gives the new text and cursor (or null for none). */
-    private fun edit(change: (String, Int, Int) -> Triple<String, Int, Int>?): Boolean {
+     *  selection and gives the new text and cursor (or null for none). In a
+     *  password field holding text typed before Periscope saw it,
+     *  [unknownSecret] says whether to start it afresh (typing) or leave
+     *  it (Backspace can't know what it would take away). */
+    private fun edit(unknownSecret: Boolean, change: (String, Int, Int) -> Triple<String, Int, Int>?): Boolean {
         val node = focused() ?: return false
         val showingHint = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && node.isShowingHintText
-        val text = if (showingHint) "" else node.text?.toString() ?: ""
+        val shown = if (showingHint) 0 else node.text?.length ?: 0
+        val text = when {
+            showingHint -> ""
+            !node.isPassword -> node.text?.toString() ?: ""
+            node == secretField && shown == secret.length -> secret
+            shown == 0 -> ""
+            unknownSecret -> ""
+            else -> return false
+        }""
         var start = node.textSelectionStart
         var end = node.textSelectionEnd
         if (start < 0 || end < 0 || start > text.length || end > text.length) {
@@ -129,6 +145,10 @@ class HelpControl : AccessibilityService() {
             end = text.length
         }
         val (next, cursorStart, cursorEnd) = change(text, min(start, end), max(start, end)) ?: return false
+        if (node.isPassword) {
+            secretField = node
+            secret = next
+        }
         val set = node.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
             Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, next) },

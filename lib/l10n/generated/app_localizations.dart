@@ -6994,6 +6994,12 @@ abstract class AppLocalizations {
   /// **'{computer} can\'t take controllers: its agent can\'t make them there'**
   String sessionControllerUnsupported(String computer);
 
+  /// No description provided for @sessionControllerViewOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Controller connected: it doesn\'t play on {computer} while you only watch'**
+  String sessionControllerViewOnly(String computer);
+
   /// No description provided for @sessionMouseWayland.
   ///
   /// In en, this message translates to:

@@ -4191,6 +4191,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sessionControllerViewOnly(String computer) {
+    return 'Controller connected: it doesn\'t play on $computer while you only watch';
+  }
+
+  @override
   String get sessionMouseWayland =>
       'This desktop doesn\'t let apps capture the mouse (it has no Wayland pointer lock).';
 
