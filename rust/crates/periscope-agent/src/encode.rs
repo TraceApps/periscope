@@ -62,7 +62,7 @@ pub struct Encoder {
     /// OpenH264 in software, where VA-API isn't there; [sw_frame] is then
     /// YUV 4:2:0 for it, and [ctx] unused.
     #[cfg(target_os = "linux")]
-    soft: Option<openh264::encoder::Encoder>,
+    soft: Option<(openh264::encoder::Encoder, Instant)>,
     /// FFmpeg's name for the encoder in use ("h264_vaapi", "h264_nvenc").
     name: &'static str,
     codec: VideoCodec,
@@ -194,7 +194,9 @@ impl Encoder {
     ) -> Result<Self> {
         match Self::build_vaapi(width, height, fps, bitrate, profile, max, buffered, codec) {
             Ok(e) => Ok(e),
-            Err(e) if codec == VideoCodec::H264 && crate::gpu::gpu().is_none() => {
+            // No render node, or a driver that can't encode H.264 (Fedora's
+            // Mesa has it taken out): GPU frames are copied out for it.
+            Err(e) if codec == VideoCodec::H264 => {
                 logln!("no VA-API H.264 ({e:#}): encoding in software (OpenH264)");
                 Self::build_soft(width, height, fps, bitrate, max)
             }
@@ -246,7 +248,7 @@ impl Encoder {
                 width,
                 out: (ow, oh),
                 vpp: None,
-                soft: Some(soft),
+                soft: Some((soft, Instant::now())),
                 name: "openh264",
                 codec: VideoCodec::H264,
             })
@@ -691,6 +693,10 @@ impl Encoder {
         pts: i64,
         keyframe: bool,
     ) -> Result<EncodeStats> {
+        // Encoding in software: the pictures copied out of the GPU first.
+        if self.soft.is_some() {
+            return self.encode_placed_soft(placed, canvas, keyframe);
+        }
         let Some(gpu) = crate::gpu::gpu() else {
             bail!("no GPU for GPU frames");
         };
@@ -732,6 +738,22 @@ impl Encoder {
         }
     }
 
+    /// GPU frames for the software encoder: each copied out to its place
+    /// in a BGRA canvas (the rest black), then encoded as one from memory.
+    #[cfg(target_os = "linux")]
+    fn encode_placed_soft(&mut self, placed: &[crate::gpu::Placed], canvas: (u32, u32), keyframe: bool) -> Result<EncodeStats> {
+        let t0 = Instant::now();
+        let stride = canvas.0 * 4;
+        let mut bgra = vec![0u8; (stride * canvas.1) as usize];
+        for p in placed {
+            p.frame.copy_bgra_into(&mut bgra, stride, p.at, p.size)?;
+        }
+        let copy_ms = t0.elapsed().as_secs_f64() * 1e3;
+        let mut stats = self.encode_soft(&bgra, stride as i32, keyframe)?;
+        stats.convert_ms += copy_ms;
+        Ok(stats)
+    }
+
     /// Converts and encodes one BGRA frame with OpenH264.
     #[cfg(target_os = "linux")]
     fn encode_soft(&mut self, bgra: &[u8], stride: i32, keyframe: bool) -> Result<EncodeStats> {
@@ -755,12 +777,15 @@ impl Encoder {
             )
         };
         let convert_ms = t0.elapsed().as_secs_f64() * 1e3;
-        let Some(soft) = self.soft.as_mut() else { bail!("no software encoder") };
+        let Some((soft, started)) = self.soft.as_mut() else { bail!("no software encoder") };
         if keyframe {
             soft.force_intra_frame();
         }
         let yuv = openh264::formats::YUVSlices::new((y, u, v), (ow as usize, oh as usize), strides);
-        let encoded = soft.encode(&yuv).map_err(|e| anyhow::anyhow!("encode: {e}"))?.to_vec();
+        // When it was taken, for the rate control: the screen sends a frame
+        // only when it changes, so frames aren't a fixed time apart.
+        let at = openh264::Timestamp::from_millis(started.elapsed().as_millis() as u64);
+        let encoded = soft.encode_at(&yuv, at).map_err(|e| anyhow::anyhow!("encode: {e}"))?.to_vec();
         let bytes = encoded.len();
         Ok(EncodeStats { convert_ms, bytes, packets: if encoded.is_empty() { Vec::new() } else { vec![encoded] } })
     }
@@ -1025,6 +1050,32 @@ mod tests {
         // Scaled down where the picture is too big to send whole.
         let enc = Encoder::build_soft(3840, 2160, 30, 2_000_000, MAX_OUTPUT).expect("OpenH264 starts");
         assert_eq!(enc.output_size(), (2560, 1440));
+    }
+
+    #[test]
+    fn gpu_frames_are_encoded_in_software_where_the_driver_cant() {
+        // A card whose driver has no H.264 encoder (Fedora's Mesa) still
+        // captures to GPU surfaces: they're copied out for OpenH264.
+        let Some(gpu) = crate::gpu::gpu() else { return };
+        let (w, h) = (320u32, 240u32);
+        let mut enc = Encoder::build_soft(w, h, 30, 2_000_000, MAX_OUTPUT).expect("OpenH264 starts");
+        let pool = crate::gpu::Pool::new(gpu, 160, 120).expect("a surface pool");
+        // Red (BT.601), filling the right half; the left stays black.
+        let red = std::sync::Arc::new(crate::gpu::GpuFrame::filled(&pool, (81, 90, 240)).expect("a red surface"));
+        let placed = [crate::gpu::Placed { frame: red, size: (160, 240), at: (160, 0) }];
+        let stats = enc.encode_placed(&placed, (w, h), 0, false).expect("encodes");
+        let nal = stats.packets.concat();
+        let types = nal_types(&nal);
+        assert!(types.contains(&7) && types.contains(&5), "{types:?}");
+        let mut dec = openh264::decoder::Decoder::new().expect("a decoder");
+        let yuv = dec.decode(&nal).expect("decodes").expect("a picture");
+        let mut rgb = vec![0u8; (w * h * 3) as usize];
+        yuv.write_rgb8(&mut rgb);
+        let px = |x: u32, y: u32| { let i = ((y * w + x) * 3) as usize; (rgb[i], rgb[i + 1], rgb[i + 2]) };
+        let (r, g, b) = px(240, 120);
+        assert!(r > 180 && g < 70 && b < 70, "right half {:?}", (r, g, b));
+        let (r, g, b) = px(80, 120);
+        assert!(r < 40 && g < 40 && b < 40, "left half {:?}", (r, g, b));
     }
 }
 

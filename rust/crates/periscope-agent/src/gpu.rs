@@ -422,6 +422,76 @@ impl GpuFrame {
             Ok((rgb, w as u32, h as u32))
         }
     }
+
+    /// The picture copied out of the GPU into [canvas] (BGRA, rows [stride]
+    /// bytes apart) at [at], scaled to [size]: for the software encoder,
+    /// which can't read the GPU's surfaces.
+    pub fn copy_bgra_into(&self, canvas: &mut [u8], stride: u32, at: (u32, u32), size: (u32, u32)) -> Result<()> {
+        let (w, h) = size;
+        let end = (u64::from(at.1) + u64::from(h).saturating_sub(1)) * u64::from(stride) + (u64::from(at.0) + u64::from(w)) * 4;
+        if w == 0 || h == 0 || end > canvas.len() as u64 {
+            bail!("the picture doesn't fit where it goes");
+        }
+        unsafe {
+            let (fw, fh) = ((*self.0).width, (*self.0).height);
+            let mut sw = av_frame_alloc();
+            (*sw).format = AVPixelFormat::AV_PIX_FMT_NV12 as i32;
+            (*sw).width = fw;
+            (*sw).height = fh;
+            if av_frame_get_buffer(sw, 32) < 0 || av_hwframe_transfer_data(sw, self.0, 0) < 0 {
+                av_frame_free(&mut sw);
+                bail!("couldn't copy the picture out of the GPU");
+            }
+            let ctx = sws_getContext(
+                fw,
+                fh,
+                AVPixelFormat::AV_PIX_FMT_NV12,
+                w as i32,
+                h as i32,
+                AVPixelFormat::AV_PIX_FMT_BGRA,
+                2, // SWS_BILINEAR
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null(),
+            );
+            if ctx.is_null() {
+                av_frame_free(&mut sw);
+                bail!("couldn't convert the picture");
+            }
+            let dst = [canvas.as_mut_ptr().add((at.1 * stride + at.0 * 4) as usize), ptr::null_mut(), ptr::null_mut(), ptr::null_mut()];
+            let strides = [stride as i32, 0, 0, 0];
+            sws_scale(ctx, (*sw).data.as_ptr() as *const *const u8, (*sw).linesize.as_ptr(), 0, fh, dst.as_ptr(), strides.as_ptr());
+            sws_freeContext(ctx);
+            av_frame_free(&mut sw);
+        }
+        Ok(())
+    }
+
+    /// A surface from [pool] filled with one colour (Y, U, V): for tests.
+    #[cfg(test)]
+    pub fn filled(pool: &Pool, yuv: (u8, u8, u8)) -> Result<Self> {
+        let frame = pool.get()?;
+        unsafe {
+            let mut sw = av_frame_alloc();
+            (*sw).format = AVPixelFormat::AV_PIX_FMT_NV12 as i32;
+            (*sw).width = pool.width as i32;
+            (*sw).height = pool.height as i32;
+            if av_frame_get_buffer(sw, 32) < 0 {
+                av_frame_free(&mut sw);
+                bail!("no frame");
+            }
+            ptr::write_bytes((*sw).data[0], yuv.0, ((*sw).linesize[0] as u32 * pool.height) as usize);
+            for i in 0..((*sw).linesize[1] as u32 * pool.height / 2) as usize {
+                *(*sw).data[1].add(i) = if i % 2 == 0 { yuv.1 } else { yuv.2 };
+            }
+            let ok = av_hwframe_transfer_data(frame.0, sw, 0) >= 0;
+            av_frame_free(&mut sw);
+            if !ok {
+                bail!("couldn't upload the picture");
+            }
+        }
+        Ok(frame)
+    }
 }
 
 impl Drop for GpuFrame {
