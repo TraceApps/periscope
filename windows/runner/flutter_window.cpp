@@ -590,6 +590,13 @@ void FlutterWindow::OnRawMouse(LPARAM lparam) {
     return;
   }
   const RAWMOUSE& m = raw.data.mouse;
+  // The clip can be lost to Windows (Ctrl+Alt+Del, a display change, a
+  // secure desktop) while the window stays in front: held again.
+  RECT clip, area;
+  if (GetClipCursor(&clip) && GetClientRect(GetHandle(), &area)) {
+    MapWindowPoints(GetHandle(), nullptr, reinterpret_cast<POINT*>(&area), 2);
+    if (!EqualRect(&clip, &area)) ClipCursor(&area);
+  }
   if (m.usFlags & MOUSE_MOVE_ABSOLUTE) {
     const bool desktop = (m.usFlags & MOUSE_VIRTUAL_DESKTOP) != 0;
     const LONG width = GetSystemMetrics(desktop ? SM_CXVIRTUALSCREEN : SM_CXSCREEN);
@@ -615,9 +622,12 @@ void FlutterWindow::OnRawMouse(LPARAM lparam) {
     if (flags & down) mask |= bit;
     if (flags & up) mask &= ~bit;
   };
-  button(RI_MOUSE_LEFT_BUTTON_DOWN, RI_MOUSE_LEFT_BUTTON_UP, 1);
+  // Raw input's buttons are where they are on the mouse: swapped for the
+  // left-handed, as Windows swaps them everywhere else.
+  const bool swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+  button(RI_MOUSE_LEFT_BUTTON_DOWN, RI_MOUSE_LEFT_BUTTON_UP, swapped ? 4 : 1);
   button(RI_MOUSE_MIDDLE_BUTTON_DOWN, RI_MOUSE_MIDDLE_BUTTON_UP, 2);
-  button(RI_MOUSE_RIGHT_BUTTON_DOWN, RI_MOUSE_RIGHT_BUTTON_UP, 4);
+  button(RI_MOUSE_RIGHT_BUTTON_DOWN, RI_MOUSE_RIGHT_BUTTON_UP, swapped ? 1 : 4);
   button(RI_MOUSE_BUTTON_4_DOWN, RI_MOUSE_BUTTON_4_UP, 1 << 7);
   button(RI_MOUSE_BUTTON_5_DOWN, RI_MOUSE_BUTTON_5_UP, 1 << 8);
   if (mask != mouse_buttons_) {

@@ -2039,6 +2039,8 @@ function captureMouse() {
     const ask = video.requestPointerLock({ unadjustedMovement: true });
     // Raw movement isn't everywhere; the plain kind is.
     if (ask && ask.catch) ask.catch(() => { try { video.requestPointerLock()?.catch?.(notCaptured); } catch { notCaptured(); } });
+    // A browser that answers with an event, not a promise (Firefox, Safari).
+    else document.addEventListener('pointerlockerror', notCaptured, { once: true });
   } catch { notCaptured(); }
 }
 document.addEventListener('pointerlockchange', () => {

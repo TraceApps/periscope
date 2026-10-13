@@ -939,7 +939,10 @@
     try {
       const ask = canvas.requestPointerLock({ unadjustedMovement: true });
       // Raw movement isn't everywhere; the plain kind is.
-      ask?.catch?.(() => { try { canvas.requestPointerLock()?.catch?.(() => say(t('sessionMouseNotCaptured'))); } catch {} });
+      if (ask?.catch) ask.catch(() => { try { canvas.requestPointerLock()?.catch?.(() => say(t('sessionMouseNotCaptured'))); } catch {} });
+      // A browser that answers with an event, not a promise (Firefox,
+      // Safari); said only if this ask is what it refused.
+      else document.addEventListener('pointerlockerror', () => { if (!mouseCaptured) say(t('sessionMouseNotCaptured')); }, { once: true });
     } catch { say(t('sessionMouseNotCaptured')); }
   }
   function releaseMouse() {
