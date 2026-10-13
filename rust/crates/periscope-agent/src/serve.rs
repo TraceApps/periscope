@@ -673,6 +673,26 @@ pub fn listening() -> bool {
     LISTENING.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// How far the sound's clock may fall behind real time before it's moved
+/// up to it (48 kHz samples: a quarter of a second).
+const SOUND_SLACK: u64 = 12_000;
+
+/// The sound's RTP clock ([samples] counted so far) kept with real time: a
+/// Windows computer captures nothing while nothing plays, and Linux's
+/// capture starts its count again when it restarts, so the count stands
+/// still or goes back. Fallen behind, it's moved up to real time (a whole
+/// packet's worth), as an RTP clock goes on through a silence: a viewer or a
+/// recording then knows the sound after it came later.
+pub fn sound_clock(samples: u64) -> u64 {
+    static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    let real = START.get_or_init(Instant::now).elapsed().as_micros() as u64 * 48 / 1000;
+    sound_clock_at(samples, real)
+}
+
+fn sound_clock_at(samples: u64, real: u64) -> u64 {
+    if real > samples + SOUND_SLACK { real / 480 * 480 } else { samples }
+}
+
 /// How long the picture stays the same before it's sharpened, and how many
 /// times the still picture is sent for it.
 const SHARPEN_AFTER: Duration = Duration::from_millis(120);
@@ -2027,6 +2047,16 @@ fn stream(
         {
             while ch.buffered_amount() < FILES_BUFFER {
                 let Some(out) = v.files_held.take().or_else(|| work.next()) else { break };
+                // One the channel can never take (it holds no more than
+                // this): dropped, rather than holding up everything after it.
+                let size = match &out {
+                    files::Out::Text(t) => t.len(),
+                    files::Out::Binary(b) => b.len(),
+                };
+                if size > periscope_stream::files::MESSAGE_MOST {
+                    logln!("files: a message of {size} bytes is too big to send; dropped");
+                    continue;
+                }
                 let taken = match &out {
                     files::Out::Text(t) => ch.write(false, t.as_bytes()),
                     files::Out::Binary(b) => ch.write(true, b),
@@ -2038,8 +2068,7 @@ fn stream(
                         v.files_held = Some(out);
                         break;
                     }
-                    // One the channel can never take (too big): dropped,
-                    // rather than holding up everything after it.
+                    // The channel's gone or going: nothing more to send.
                     Err(e) => logln!("files: a message couldn't be sent: {e}"),
                 }
             }
@@ -2471,5 +2500,22 @@ mod boost_tests {
         assert_eq!(content_rate(&mut changes, now + Duration::from_millis(240)), 60.0);
         // Gone still: nothing after a second.
         assert_eq!(content_rate(&mut changes, now + Duration::from_secs(3)), 0.0);
+    }
+}
+
+#[cfg(test)]
+mod sound_clock_tests {
+    use super::sound_clock_at;
+
+    #[test]
+    fn the_sound_clock_goes_on_through_a_silence_but_not_with_jitter() {
+        // In step, or a little behind (the sound card's own pace): as it is.
+        assert_eq!(sound_clock_at(48_000, 48_000), 48_000);
+        assert_eq!(sound_clock_at(48_000, 48_000 + 4_800), 48_000);
+        // Three seconds with nothing captured: moved up to real time, a
+        // whole packet's worth.
+        assert_eq!(sound_clock_at(48_000, 48_000 + 144_123), 192_000);
+        // Started over (Linux's capture again): never back.
+        assert_eq!(sound_clock_at(0, 1_000_000), 999_840);
     }
 }

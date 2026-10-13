@@ -320,8 +320,8 @@ mod tests {
 
     #[test]
     fn sound_after_a_silence_stays_with_its_pictures() {
-        // A Windows computer sends no sound while nothing plays, and its
-        // sound clock (the samples it captured) stands still meanwhile.
+        // A computer sends no sound while nothing plays; its sound clock
+        // goes on meanwhile (the agent keeps it with real time).
         let path = std::env::temp_dir().join(format!("periscope-recording-silence-{}.mp4", std::process::id()));
         let tap = RecordTap::new(Recorder::create(&path).unwrap());
         let (w, h) = (320u32, 240u32);
@@ -336,7 +336,7 @@ mod tests {
         let start = std::time::Instant::now();
         let at = |ms: u64| start + std::time::Duration::from_millis(ms);
         let mut out = vec![0u8; 4000];
-        let mut clock = 5_000u64;
+        let clock0 = 5_000u64;
         let mut n = 0u64;
         for i in 0..120u32 {
             let rgba: Vec<u8> = (0..w * h).flat_map(|p| [((p % w + i * 8) % 256) as u8, (p / w) as u8, 128, 255]).collect();
@@ -358,8 +358,7 @@ mod tests {
                     .collect();
                 n += 1;
                 let len = opus.encode_float(&pcm, &mut out).unwrap();
-                tap.push_sound(&out[..len], clock, at(sound_ms));
-                clock += 480;
+                tap.push_sound(&out[..len], clock0 + sound_ms * 48, at(sound_ms));
             }
         }
         tap.finish().unwrap();
@@ -387,6 +386,64 @@ mod tests {
         if let Ok(dir) = std::env::var("PERISCOPE_KEEP_RECORDING") {
             let _ = std::fs::copy(&path, std::path::Path::new(&dir).join("silence.mp4"));
         }
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn sound_held_back_by_the_network_stays_where_its_clock_says() {
+        // A Wi-Fi stall: packets sent on time, arriving 400 ms late in a
+        // burst. The tone goes on unbroken in the file.
+        let path = std::env::temp_dir().join(format!("periscope-recording-stall-{}.mp4", std::process::id()));
+        let tap = RecordTap::new(Recorder::create(&path).unwrap());
+        let (w, h) = (320u32, 240u32);
+        let config = EncoderConfig::new()
+            .bitrate(BitRate::from_bps(bitrate(w, h)))
+            .usage_type(UsageType::ScreenContentRealTime)
+            .skip_frames(false)
+            .adaptive_quantization(false)
+            .background_detection(false);
+        let mut enc = Encoder::with_api_config(OpenH264API::from_source(), config).unwrap();
+        let mut opus = opus2::Encoder::new(48_000, opus2::Channels::Stereo, opus2::Application::LowDelay).unwrap();
+        let start = std::time::Instant::now();
+        let at = |ms: u64| start + std::time::Duration::from_millis(ms);
+        let mut out = vec![0u8; 4000];
+        let mut n = 0u64;
+        for i in 0..90u32 {
+            let rgba: Vec<u8> = (0..w * h).flat_map(|p| [((p % w + i * 8) % 256) as u8, (p / w) as u8, 128, 255]).collect();
+            let yuv = YUVBuffer::from_rgb_source(RgbaSliceU8::new(&rgba, (w as usize, h as usize)));
+            let ms = u64::from(i) * 33;
+            let bits = enc.encode_at(&yuv, Timestamp::from_millis(ms)).unwrap();
+            tap.push(&bits.to_vec(), Codec::H264, ms * 1000, Some((w, h)), at(ms));
+            for p in 0..3u64 {
+                let sound_ms = ms + p * 10;
+                if !(500..2800).contains(&sound_ms) {
+                    continue;
+                }
+                let pcm: Vec<f32> = (0..480)
+                    .flat_map(|s| {
+                        let v = ((n * 480 + s) as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin() * 0.3;
+                        [v, v]
+                    })
+                    .collect();
+                n += 1;
+                let len = opus.encode_float(&pcm, &mut out).unwrap();
+                // Sent from 1.5 s to 1.9 s, they come at 1.9 s.
+                let came = if (1500..1900).contains(&sound_ms) { 1900 } else { sound_ms };
+                tap.push_sound(&out[..len], 9_000 + sound_ms * 48, at(came));
+            }
+        }
+        tap.finish().unwrap();
+        let Some(pcm) = decoded_sound(&path) else {
+            let _ = std::fs::remove_file(&path);
+            return;
+        };
+        // From where it starts to where it ends, never quiet for long.
+        let first = sound_from(&pcm, 0.0).unwrap();
+        assert!((0.45..=0.62).contains(&first), "tone starts at {first}");
+        let from = (first * 48_000.0) as usize;
+        let to = (2.7 * 48_000.0) as usize;
+        let quiet = pcm[from..to.min(pcm.len())].windows(4800).filter(|w| w.iter().all(|v| v.unsigned_abs() < 1000)).count();
+        assert_eq!(quiet, 0, "a silence of 100 ms or more inside the tone");
         let _ = std::fs::remove_file(&path);
     }
 }

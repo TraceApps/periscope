@@ -143,6 +143,7 @@ fn run(tx: SyncSender<Packet>, encoder: opus2::Encoder) -> Result<()> {
                 return;
             }
             while state.pending.len() >= PACKET * CHANNELS {
+                state.samples = crate::serve::sound_clock(state.samples);
                 let frame: Vec<f32> = state.pending.drain(..PACKET * CHANNELS).collect();
                 let Ok(n) = state.encoder.encode_float(&frame, &mut state.out) else {
                     continue;

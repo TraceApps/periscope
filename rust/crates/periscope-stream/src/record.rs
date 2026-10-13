@@ -40,12 +40,6 @@ const SOUND_PACKET: u64 = 480;
 /// (the sound comes in mid-stream, so its decoder starts cold).
 const SOUND_PRE_SKIP: u16 = 3840;
 
-/// How far behind the time it came the sound's own clock may fall before
-/// the sound is placed by when it came instead (a Windows computer sends
-/// none while nothing plays, and its clock stands still meanwhile). Past
-/// a network's jitter, short of a silence anyone would notice.
-const SOUND_RESYNC: u64 = SOUND_RATE / 4;
-
 /// Opus packets with no frame (decoded as silence: a frame lost, or not
 /// sent), to fill a gap in the sound: 20 ms and 10 ms, CELT full band,
 /// stereo (RFC 6716, section 3.1).
@@ -661,16 +655,13 @@ impl Recorder {
             return;
         }
         let Some(first) = self.first_arrived else { return };
-        // When it came, in packets from the first picture.
+        // The first placed by when it came, in packets from the first
+        // picture; the rest by its clock, which goes on through a silence
+        // (the agent keeps it with real time) and isn't moved by the
+        // network holding packets back.
         let came = arrived.saturating_duration_since(first).as_micros() as u64 * SOUND_RATE / 1_000_000 / SOUND_PACKET * SOUND_PACKET;
         let (base, start) = *self.sound_base.get_or_insert((clock, came));
         let mut time = start + clock.saturating_sub(base) / SOUND_PACKET * SOUND_PACKET;
-        // Its clock fell behind (none sent through a silence, its clock
-        // standing still): placed by when it came, and counted from there.
-        if came > time + SOUND_RESYNC {
-            time = came;
-            self.sound_base = Some((clock, came));
-        }
         // Always forward, by a packet at least.
         if let Some(last) = self.sound_last {
             time = time.max(last + SOUND_PACKET);

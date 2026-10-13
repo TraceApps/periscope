@@ -78,6 +78,7 @@ impl Out {
             return;
         }
         while self.pending.len() >= PACKET * CHANNELS {
+            self.samples = crate::serve::sound_clock(self.samples);
             let frame: Vec<f32> = self.pending.drain(..PACKET * CHANNELS).collect();
             let Ok(n) = self.encoder.encode_float(&frame, &mut self.buf) else { continue };
             if self.tx.try_send(Packet { data: self.buf[..n].to_vec(), captured, samples: self.samples }).is_ok() {
