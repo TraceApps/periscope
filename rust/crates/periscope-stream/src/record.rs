@@ -35,9 +35,22 @@ const SOUND_RATE: u64 = 48_000;
 /// between two is allowed to say.
 const SOUND_PACKET: u64 = 480;
 
-/// The agent's encoder's lookahead (Opus restricted low delay: 2.5 ms),
-/// which a player skips at the start.
-const SOUND_PRE_SKIP: u16 = 120;
+/// What a player decodes and drops at the start, and before wherever it
+/// seeks to: 80 ms, the least the Opus in ISOBMFF encapsulation allows
+/// (the sound comes in mid-stream, so its decoder starts cold).
+const SOUND_PRE_SKIP: u16 = 3840;
+
+/// How far behind the time it came the sound's own clock may fall before
+/// the sound is placed by when it came instead (a Windows computer sends
+/// none while nothing plays, and its clock stands still meanwhile). Past
+/// a network's jitter, short of a silence anyone would notice.
+const SOUND_RESYNC: u64 = SOUND_RATE / 4;
+
+/// Opus packets with no frame (decoded as silence: a frame lost, or not
+/// sent), to fill a gap in the sound: 20 ms and 10 ms, CELT full band,
+/// stereo (RFC 6716, section 3.1).
+const SILENCE_20MS: [u8; 1] = [31 << 3 | 1 << 2];
+const SILENCE_10MS: [u8; 1] = [30 << 3 | 1 << 2];
 
 /// The NAL units of an Annex B access unit, without their start codes.
 pub fn nal_units(data: &[u8]) -> Vec<&[u8]> {
@@ -171,8 +184,21 @@ impl Mp4Writer {
     }
 
     /// One Opus packet, at [time] in [SOUND_RATE] units from the first
-    /// picture.
+    /// picture (a whole number of packets), any gap before it filled with
+    /// silence, so each sample lasts what its packet does.
     fn push_sound(&mut self, packet: &[u8], time: u64) -> std::io::Result<()> {
+        if let Some(last) = self.sound.last() {
+            let mut at = last.time + SOUND_PACKET;
+            while at + SOUND_PACKET <= time {
+                let filler: &[u8] = if at + 2 * SOUND_PACKET <= time { &SILENCE_20MS } else { &SILENCE_10MS };
+                self.write_sound(filler, at)?;
+                at += if filler == SILENCE_20MS { 2 * SOUND_PACKET } else { SOUND_PACKET };
+            }
+        }
+        self.write_sound(packet, time)
+    }
+
+    fn write_sound(&mut self, packet: &[u8], time: u64) -> std::io::Result<()> {
         self.out.write_all(packet)?;
         self.sound.push(Sample { size: packet.len() as u32, time, key: true, offset: self.at });
         self.at += packet.len() as u64;
@@ -230,8 +256,8 @@ fn moov(c: &Config, samples: &[Sample], sound: &[Sample], last: u64) -> Vec<u8> 
     }
     let duration: u64 = deltas.iter().map(|d| u64::from(*d)).sum();
     let millis = duration * 1000 / TIMESCALE;
-    // The sound: each packet until the next (a gap, while the sound was
-    // off, says so), the last its own length.
+    // The sound: each packet until the next (gaps were filled with
+    // silence), the last its own length.
     let mut sound_deltas: Vec<u32> = sound
         .windows(2)
         .map(|w| (w[1].time.saturating_sub(w[0].time)).clamp(1, u64::from(u32::MAX)) as u32)
@@ -242,6 +268,8 @@ fn moov(c: &Config, samples: &[Sample], sound: &[Sample], last: u64) -> Vec<u8> 
     let sound_duration: u64 = sound_deltas.iter().map(|d| u64::from(*d)).sum();
     let sound_start_ms = sound.first().map_or(0, |s| s.time * 1000 / SOUND_RATE);
     let sound_ms = sound_duration * 1000 / SOUND_RATE;
+    // The pre-skip's first: what's presented starts that far in.
+    let pre_skip_ms = u64::from(SOUND_PRE_SKIP) * 1000 / SOUND_RATE;
     let movie_ms = millis.max(sound_start_ms + sound_ms);
 
     let mut mvhd = Vec::new();
@@ -270,7 +298,8 @@ fn moov(c: &Config, samples: &[Sample], sound: &[Sample], last: u64) -> Vec<u8> 
         deltas: &deltas,
         samples,
         keys: true,
-        start_ms: 0,
+        edit: None,
+        roll: None,
     });
     let mut traks = vec![mvhd, video];
     if !sound.is_empty() {
@@ -289,7 +318,10 @@ fn moov(c: &Config, samples: &[Sample], sound: &[Sample], last: u64) -> Vec<u8> 
             deltas: &sound_deltas,
             samples: sound,
             keys: false,
-            start_ms: sound_start_ms,
+            // Each packet presented when it came: the decoded pre-skip
+            // dropped, so the track starts that much later.
+            edit: Some(Edit { empty_ms: sound_start_ms + pre_skip_ms, media_time: u32::from(SOUND_PRE_SKIP), ms: sound_ms.saturating_sub(pre_skip_ms) }),
+            roll: Some(-((u64::from(SOUND_PRE_SKIP) / SOUND_PACKET) as i16)),
         }));
     }
     boxed(b"moov", &traks.concat())
@@ -313,8 +345,19 @@ struct Track<'a> {
     /// Whether it says which samples are keyframes (pictures; every sound
     /// packet is one).
     keys: bool,
-    /// Where it starts in the movie, after the first picture.
-    start_ms: u64,
+    /// Its edit list: none plays it from the movie's start.
+    edit: Option<Edit>,
+    /// The sound's roll recovery: how many packets before a seek's target
+    /// a player decodes first (negative).
+    roll: Option<i16>,
+}
+
+/// An edit list of an empty stretch, then the track from [media_time] (in
+/// its own units) for [ms].
+struct Edit {
+    empty_ms: u64,
+    media_time: u32,
+    ms: u64,
 }
 
 fn track(t: Track) -> Vec<u8> {
@@ -322,7 +365,8 @@ fn track(t: Track) -> Vec<u8> {
     tkhd.extend_from_slice(&[0u8; 8]);
     tkhd.extend_from_slice(&t.id.to_be_bytes());
     tkhd.extend_from_slice(&[0u8; 4]);
-    tkhd.extend_from_slice(&((t.start_ms + t.millis).min(u64::from(u32::MAX)) as u32).to_be_bytes());
+    let presented = t.edit.as_ref().map_or(t.millis, |e| e.empty_ms + e.ms);
+    tkhd.extend_from_slice(&(presented.min(u64::from(u32::MAX)) as u32).to_be_bytes());
     tkhd.extend_from_slice(&[0u8; 8]);
     // Layer, alternate group, volume (full for sound), reserved.
     tkhd.extend_from_slice(&[0u8; 4]);
@@ -336,13 +380,13 @@ fn track(t: Track) -> Vec<u8> {
     let tkhd = full(b"tkhd", 0, 3, &tkhd);
 
     // Starting after the first picture: that long empty first.
-    let edts = (t.start_ms > 0).then(|| {
+    let edts = t.edit.as_ref().map(|e| {
         let mut elst = 2u32.to_be_bytes().to_vec();
-        elst.extend_from_slice(&(t.start_ms.min(u64::from(u32::MAX)) as u32).to_be_bytes());
+        elst.extend_from_slice(&(e.empty_ms.min(u64::from(u32::MAX)) as u32).to_be_bytes());
         elst.extend_from_slice(&(-1i32).to_be_bytes());
         elst.extend_from_slice(&0x0001_0000u32.to_be_bytes());
-        elst.extend_from_slice(&(t.millis.min(u64::from(u32::MAX)) as u32).to_be_bytes());
-        elst.extend_from_slice(&0i32.to_be_bytes());
+        elst.extend_from_slice(&(e.ms.min(u64::from(u32::MAX)) as u32).to_be_bytes());
+        elst.extend_from_slice(&e.media_time.to_be_bytes());
         elst.extend_from_slice(&0x0001_0000u32.to_be_bytes());
         boxed(b"edts", &full(b"elst", 0, 0, &elst))
     });
@@ -397,7 +441,19 @@ fn track(t: Track) -> Vec<u8> {
     t.samples.iter().for_each(|s| co64.extend_from_slice(&s.offset.to_be_bytes()));
     let co64 = full(b"co64", 0, 0, &co64);
 
-    let stbl = boxed(b"stbl", &[t.stsd, stts, stss.unwrap_or_default(), stsz, stsc, co64].concat());
+    // Every sound packet in one roll recovery group.
+    let roll = t.roll.map(|distance| {
+        let mut sgpd = b"roll".to_vec();
+        sgpd.extend_from_slice(&2u32.to_be_bytes()); // each entry's length
+        sgpd.extend_from_slice(&1u32.to_be_bytes());
+        sgpd.extend_from_slice(&distance.to_be_bytes());
+        let mut sbgp = b"roll".to_vec();
+        sbgp.extend_from_slice(&1u32.to_be_bytes());
+        sbgp.extend_from_slice(&(t.samples.len() as u32).to_be_bytes());
+        sbgp.extend_from_slice(&1u32.to_be_bytes());
+        [full(b"sgpd", 1, 0, &sgpd), full(b"sbgp", 0, 0, &sbgp)].concat()
+    });
+    let stbl = boxed(b"stbl", &[t.stsd, stts, stss.unwrap_or_default(), stsz, stsc, co64, roll.unwrap_or_default()].concat());
     let minf = boxed(b"minf", &[t.header, dinf, stbl].concat());
     let mdia = boxed(b"mdia", &[mdhd, hdlr, minf].concat());
     boxed(b"trak", &[tkhd, edts.unwrap_or_default(), mdia].concat())
@@ -605,10 +661,16 @@ impl Recorder {
             return;
         }
         let Some(first) = self.first_arrived else { return };
-        let (base, start) = *self
-            .sound_base
-            .get_or_insert_with(|| (clock, arrived.saturating_duration_since(first).as_micros() as u64 * SOUND_RATE / 1_000_000));
-        let mut time = start + clock.saturating_sub(base);
+        // When it came, in packets from the first picture.
+        let came = arrived.saturating_duration_since(first).as_micros() as u64 * SOUND_RATE / 1_000_000 / SOUND_PACKET * SOUND_PACKET;
+        let (base, start) = *self.sound_base.get_or_insert((clock, came));
+        let mut time = start + clock.saturating_sub(base) / SOUND_PACKET * SOUND_PACKET;
+        // Its clock fell behind (none sent through a silence, its clock
+        // standing still): placed by when it came, and counted from there.
+        if came > time + SOUND_RESYNC {
+            time = came;
+            self.sound_base = Some((clock, came));
+        }
         // Always forward, by a packet at least.
         if let Some(last) = self.sound_last {
             time = time.max(last + SOUND_PACKET);

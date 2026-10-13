@@ -294,7 +294,98 @@ mod tests {
                 .output()
                 .unwrap();
             let start: f64 = String::from_utf8_lossy(&start.stdout).trim().parse().unwrap_or(-1.0);
-            assert!((0.45..=0.56).contains(&start), "sound starts at {start}");
+            // Half a second in, plus the 80 ms the decoder warms up on.
+            assert!((0.53..=0.64).contains(&start), "sound starts at {start}");
+        }
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// The sound's decoded samples (mono, 16-bit, 48 kHz) as the file plays
+    /// them, edit list and all.
+    fn decoded_sound(path: &std::path::Path) -> Option<Vec<i16>> {
+        let out = std::process::Command::new("ffmpeg")
+            .args(["-v", "error", "-i"])
+            .arg(path)
+            .args(["-map", "0:a", "-af", "aresample=async=1:first_pts=0", "-ac", "1", "-ar", "48000", "-f", "s16le", "-"])
+            .output()
+            .ok()?;
+        out.status.success().then(|| out.stdout.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect())
+    }
+
+    /// Where loud sound first is at or after [from] seconds, in seconds.
+    fn sound_from(pcm: &[i16], from: f64) -> Option<f64> {
+        let at = (from * 48_000.0) as usize;
+        pcm.iter().skip(at).position(|v| v.unsigned_abs() > 3000).map(|i| (at + i) as f64 / 48_000.0)
+    }
+
+    #[test]
+    fn sound_after_a_silence_stays_with_its_pictures() {
+        // A Windows computer sends no sound while nothing plays, and its
+        // sound clock (the samples it captured) stands still meanwhile.
+        let path = std::env::temp_dir().join(format!("periscope-recording-silence-{}.mp4", std::process::id()));
+        let tap = RecordTap::new(Recorder::create(&path).unwrap());
+        let (w, h) = (320u32, 240u32);
+        let config = EncoderConfig::new()
+            .bitrate(BitRate::from_bps(bitrate(w, h)))
+            .usage_type(UsageType::ScreenContentRealTime)
+            .skip_frames(false)
+            .adaptive_quantization(false)
+            .background_detection(false);
+        let mut enc = Encoder::with_api_config(OpenH264API::from_source(), config).unwrap();
+        let mut opus = opus2::Encoder::new(48_000, opus2::Channels::Stereo, opus2::Application::LowDelay).unwrap();
+        let start = std::time::Instant::now();
+        let at = |ms: u64| start + std::time::Duration::from_millis(ms);
+        let mut out = vec![0u8; 4000];
+        let mut clock = 5_000u64;
+        let mut n = 0u64;
+        for i in 0..120u32 {
+            let rgba: Vec<u8> = (0..w * h).flat_map(|p| [((p % w + i * 8) % 256) as u8, (p / w) as u8, 128, 255]).collect();
+            let yuv = YUVBuffer::from_rgb_source(RgbaSliceU8::new(&rgba, (w as usize, h as usize)));
+            let ms = u64::from(i) * 33;
+            let bits = enc.encode_at(&yuv, Timestamp::from_millis(ms)).unwrap();
+            tap.push(&bits.to_vec(), Codec::H264, ms * 1000, Some((w, h)), at(ms));
+            for p in 0..3u64 {
+                let sound_ms = ms + p * 10;
+                // A tone from 0.5 s to 1 s, nothing at all, then from 2.5 s.
+                if !(500..1000).contains(&sound_ms) && !(2500..3500).contains(&sound_ms) {
+                    continue;
+                }
+                let pcm: Vec<f32> = (0..480)
+                    .flat_map(|s| {
+                        let v = ((n * 480 + s) as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin() * 0.3;
+                        [v, v]
+                    })
+                    .collect();
+                n += 1;
+                let len = opus.encode_float(&pcm, &mut out).unwrap();
+                tap.push_sound(&out[..len], clock, at(sound_ms));
+                clock += 480;
+            }
+        }
+        tap.finish().unwrap();
+        let Some(pcm) = decoded_sound(&path) else {
+            let _ = std::fs::remove_file(&path);
+            return;
+        };
+        let first = sound_from(&pcm, 0.0).unwrap();
+        assert!((0.45..=0.62).contains(&first), "first tone at {first}");
+        // The second tone where it came, with its pictures, not straight
+        // after the first.
+        let second = sound_from(&pcm, 1.2).unwrap();
+        assert!((2.4..=2.62).contains(&second), "second tone at {second}");
+        // No sample longer than an Opus packet can be.
+        let probe = std::process::Command::new("ffprobe")
+            .args(["-v", "error", "-select_streams", "a:0", "-show_entries", "packet=duration", "-of", "csv=p=0"])
+            .arg(&path)
+            .output()
+            .unwrap();
+        let longest = String::from_utf8_lossy(&probe.stdout).lines().filter_map(|l| l.trim().parse::<u64>().ok()).max().unwrap();
+        assert!(longest <= 960, "a sound sample lasts {longest}");
+        let decode = std::process::Command::new("ffmpeg").args(["-v", "error", "-i"]).arg(&path).args(["-f", "null", "-"]).output().unwrap();
+        assert!(decode.status.success() && decode.stderr.is_empty(), "ffmpeg: {}", String::from_utf8_lossy(&decode.stderr));
+        // Kept to try in other players: PERISCOPE_KEEP_RECORDING=<folder>.
+        if let Ok(dir) = std::env::var("PERISCOPE_KEEP_RECORDING") {
+            let _ = std::fs::copy(&path, std::path::Path::new(&dir).join("silence.mp4"));
         }
         let _ = std::fs::remove_file(&path);
     }
