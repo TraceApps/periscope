@@ -137,7 +137,7 @@ class HelpControl : AccessibilityService() {
             shown == 0 -> ""
             unknownSecret -> ""
             else -> return false
-        }""
+        }
         var start = node.textSelectionStart
         var end = node.textSelectionEnd
         if (start < 0 || end < 0 || start > text.length || end > text.length) {
