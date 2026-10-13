@@ -19,6 +19,37 @@ pub const CHUNK: usize = 60 * 1024;
 /// How long an answer may take.
 const ANSWER_WITHIN: Duration = Duration::from_secs(30);
 
+/// The most an answer may be in one message: well inside what a browser
+/// takes on a data channel (Chrome's limit is 256 KiB).
+pub const ANSWER_MOST: usize = 128 * 1024;
+
+/// [answer] as the messages it goes in: one, or for a folder too long for
+/// one, its entries over several with the same id, each but the last
+/// saying `"more": true` (the asking side puts them back together).
+pub fn answer_parts(answer: Value) -> Vec<String> {
+    let whole = answer.to_string();
+    let Some(entries) = answer["entries"].as_array().filter(|_| whole.len() > ANSWER_MOST) else { return vec![whole] };
+    let mut parts = Vec::new();
+    let mut chunk: Vec<Value> = Vec::new();
+    let mut size = 0;
+    for e in entries {
+        let len = e.to_string().len() + 1;
+        if !chunk.is_empty() && size + len > ANSWER_MOST - 256 {
+            let mut part = answer.clone();
+            part["entries"] = Value::Array(std::mem::take(&mut chunk));
+            part["more"] = json!(true);
+            parts.push(part.to_string());
+            size = 0;
+        }
+        size += len;
+        chunk.push(e.clone());
+    }
+    let mut last = answer;
+    last["entries"] = Value::Array(chunk);
+    parts.push(last.to_string());
+    parts
+}
+
 /// Something copied on the computer, as its agent says: a file or folder.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Copied {
@@ -46,6 +77,8 @@ enum Piece {
 #[derive(Default)]
 struct Waiting {
     answers: HashMap<u32, Sender<Value>>,
+    /// A long folder's entries so far (see [answer_parts]).
+    partial: HashMap<u32, Vec<Value>>,
     reads: HashMap<u32, Sender<Piece>>,
     /// Writes the agent gave up on, and why.
     failed_writes: HashMap<u32, String>,
@@ -150,7 +183,18 @@ impl FilesLink {
             }
             return None;
         }
+        if v["more"].as_bool() == Some(true) && w.answers.contains_key(&id) {
+            // More to come: kept until the last part.
+            let part = v["entries"].as_array().cloned().unwrap_or_default();
+            w.partial.entry(id).or_default().extend(part);
+            return None;
+        }
         if let Some(tx) = w.answers.remove(&id) {
+            let mut v = v;
+            if let Some(mut entries) = w.partial.remove(&id) {
+                entries.extend(v["entries"].as_array().cloned().unwrap_or_default());
+                v["entries"] = Value::Array(entries);
+            }
             let _ = tx.send(v);
         } else if let Some(e) = v["error"].as_str() {
             w.failed_writes.insert(id, e.to_owned());
@@ -163,6 +207,7 @@ impl FilesLink {
     pub fn interrupted(&self) {
         let mut w = self.waiting.lock().unwrap();
         w.answers.clear();
+        w.partial.clear();
         for (_, r) in w.reads.drain() {
             let _ = r.send(Piece::Failed("the connection dropped".into()));
         }
@@ -175,6 +220,7 @@ impl FilesLink {
         self.closed.store(true, Ordering::Relaxed);
         let mut w = self.waiting.lock().unwrap();
         w.answers.clear();
+        w.partial.clear();
         for (_, r) in w.reads.drain() {
             let _ = r.send(Piece::Failed("the session has ended".into()));
         }
@@ -306,4 +352,44 @@ impl FilesLink {
 /// A new link, for [crate::Me::files].
 pub fn link() -> Arc<FilesLink> {
     Arc::new(FilesLink::default())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_folder_in_parts_is_one_answer() {
+        let link = Arc::new(FilesLink::default());
+        let asking = {
+            let link = link.clone();
+            std::thread::spawn(move || link.ask(json!({ "op": "list", "path": "/big" })))
+        };
+        // The request goes out; the agent answers it in parts.
+        let id = loop {
+            if let Some((false, data)) = link.next_out() {
+                break serde_json::from_slice::<Value>(&data).unwrap()["id"].as_u64().unwrap();
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        };
+        let entries: Vec<Value> = (0..3000).map(|i| json!({ "name": format!("file-{i:05}-with-a-longish-name.jpg"), "dir": false, "size": i })).collect();
+        let parts = answer_parts(json!({ "id": id, "entries": entries }));
+        assert!(parts.len() > 1);
+        for part in &parts {
+            assert!(link.incoming(false, part.as_bytes()).is_none());
+        }
+        let answer = asking.join().unwrap().unwrap();
+        let got = answer["entries"].as_array().unwrap();
+        assert_eq!(got.len(), 3000);
+        assert_eq!(got[2999]["name"], "file-02999-with-a-longish-name.jpg");
+        assert!(answer.get("more").is_none() || answer["more"] != true);
+    }
+
+    #[test]
+    fn a_short_answer_is_one_message_as_it_was() {
+        let v = json!({ "id": 1, "entries": [{ "name": "a" }] });
+        assert_eq!(answer_parts(v.clone()), vec![v.to_string()]);
+        let v = json!({ "id": 2, "ok": true });
+        assert_eq!(answer_parts(v.clone()), vec![v.to_string()]);
+    }
 }

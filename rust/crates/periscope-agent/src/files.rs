@@ -177,7 +177,8 @@ fn work(
     let mut reading: HashMap<u32, Arc<AtomicBool>> = HashMap::new();
     let answer = |id: u32, mut v: Value| {
         v["id"] = json!(id);
-        give(&out, Out::Text(v.to_string())).is_ok()
+        // A folder too long for one message goes in several.
+        periscope_stream::files::answer_parts(v).into_iter().all(|part| give(&out, Out::Text(part)).is_ok())
     };
     while let Ok(msg) = requests.recv() {
         match msg {
@@ -521,6 +522,30 @@ mod tests {
             Out::Text(t) => serde_json::from_str(&t).unwrap(),
             Out::Binary(_) => panic!("binary where an answer was due"),
         }
+    }
+
+    #[test]
+    fn a_folder_too_long_for_one_message_comes_in_parts() {
+        let dir = std::env::temp_dir().join(format!("periscope-files-big-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for i in 0..4000 {
+            std::fs::write(dir.join(format!("IMG_{i:06}_a_longish_photo_name.jpg")), b"").unwrap();
+        }
+        let files = Files::start(None);
+        files.text(&json!({"op":"list","id":3,"path":dir}).to_string());
+        let mut names = 0;
+        loop {
+            let part = answer(&files);
+            assert_eq!(part["id"], 3);
+            assert!(part.to_string().len() <= periscope_stream::files::ANSWER_MOST);
+            names += part["entries"].as_array().unwrap().len();
+            if part["more"] != true {
+                break;
+            }
+        }
+        assert_eq!(names, 4000);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

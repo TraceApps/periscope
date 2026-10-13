@@ -2031,9 +2031,16 @@ fn stream(
                     files::Out::Text(t) => ch.write(false, t.as_bytes()),
                     files::Out::Binary(b) => ch.write(true, b),
                 };
-                if !matches!(taken, Ok(true)) {
-                    v.files_held = Some(out);
-                    break;
+                match taken {
+                    Ok(true) => {}
+                    // No room yet: it waits for the next turn.
+                    Ok(false) => {
+                        v.files_held = Some(out);
+                        break;
+                    }
+                    // One the channel can never take (too big): dropped,
+                    // rather than holding up everything after it.
+                    Err(e) => logln!("files: a message couldn't be sent: {e}"),
                 }
             }
         }

@@ -2604,8 +2604,14 @@ class FileLink {
       return;
     }
     const w = this.waiting.get(m.id);
+    if (w && m.more) {
+      // A folder too long for one message: its entries kept until the last.
+      (w.entries ??= []).push(...(m.entries || []));
+      return;
+    }
     if (w) {
       this.waiting.delete(m.id);
+      if (w.entries && m.entries) m.entries = w.entries.concat(m.entries);
       if (m.error) w.fail(new Error(m.error)); else w.ok(m);
     } else if (m.error && this.writes.has(m.id)) {
       this.writes.get(m.id).error = m.error;

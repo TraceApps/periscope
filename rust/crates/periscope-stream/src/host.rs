@@ -933,13 +933,21 @@ fn send_file(v: &mut Viewer, out: host_files::Out) {
 /// Written, or handed back when the channel had no room.
 fn write_file(peer: &mut Peer, id: ChannelId, out: host_files::Out) -> Result<(), host_files::Out> {
     let Some(mut ch) = peer.rtc.channel(id) else { return Ok(()) };
-    let ok = match &out {
+    let written = match &out {
         host_files::Out::Text(t) => ch.write(false, t.as_bytes()),
         host_files::Out::Binary(b) => ch.write(true, b),
-    }
-    .unwrap_or(false);
+    };
     let _ = peer.rtc.handle_input(Input::Timeout(Instant::now()));
-    if ok { Ok(()) } else { Err(out) }
+    match written {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(out),
+        // One the channel can never take (too big): dropped, rather than
+        // holding up everything after it.
+        Err(e) => {
+            tracing::warn!("help: a files message couldn't be sent: {e}");
+            Ok(())
+        }
+    }
 }
 
 fn send(v: &mut Viewer, line: &str) -> bool {

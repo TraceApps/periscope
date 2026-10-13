@@ -94,6 +94,9 @@ pub struct Shelf {
     /// What the helper made in [drop_to] this session (files sent,
     /// folders made), theirs to change when the rest is read only.
     made: HashSet<PathBuf>,
+    /// The rest of an answer too long for one message, sent before any
+    /// file's next piece.
+    more: VecDeque<Out>,
 }
 
 impl Shelf {
@@ -119,6 +122,7 @@ impl Shelf {
             received: Vec::new(),
             fetched: Vec::new(),
             made: HashSet::new(),
+            more: VecDeque::new(),
         })
     }
 
@@ -274,7 +278,17 @@ impl Shelf {
             "clipboard-images" | "clipboard-files" => return None,
             _ => Err("That isn't something a phone does".into()),
         };
-        Some(answer(id, reply))
+        // A folder too long for one message goes in several.
+        let mut parts = match reply {
+            Ok(mut v) => {
+                v["id"] = json!(id);
+                crate::files::answer_parts(v).into_iter().map(Out::Text).collect::<VecDeque<_>>()
+            }
+            Err(e) => VecDeque::from([answer(id, Err(e))]),
+        };
+        let first = parts.pop_front();
+        self.more.extend(parts);
+        first
     }
 
     /// A piece of a file the viewer sends; an answer if it went wrong.
@@ -301,6 +315,9 @@ impl Shelf {
     /// The next piece of a file being read (each read in turn), its end,
     /// or nothing while none is.
     pub fn next_chunk(&mut self) -> Option<Out> {
+        if let Some(out) = self.more.pop_front() {
+            return Some(out);
+        }
         let (id, mut file, path) = self.reading.pop_front()?;
         let mut buf = vec![0u8; 4 + CHUNK];
         buf[..4].copy_from_slice(&id.to_be_bytes());
@@ -316,9 +333,9 @@ impl Shelf {
         }
     }
 
-    /// Whether a file is being read.
+    /// Whether a file is being read, or an answer's rest is to send.
     pub fn reading(&self) -> bool {
-        !self.reading.is_empty()
+        !self.reading.is_empty() || !self.more.is_empty()
     }
 
     /// Files the helper finished sending since last asked.
@@ -718,5 +735,28 @@ mod tests {
         assert_eq!(r["size"], 4);
         assert!(s.text(r#"{"op":"cancel","id":1}"#).is_none());
         assert_eq!(s.take_fetched(), vec![photo]);
+    }
+
+    #[test]
+    fn a_folder_too_long_for_one_message_comes_in_parts() {
+        let (mut s, root) = storage(false);
+        let big = root.join("DCIM").join("Camera");
+        std::fs::create_dir_all(&big).unwrap();
+        for i in 0..4000 {
+            std::fs::write(big.join(format!("PXL_20261012_{i:06}_with_a_longish_name.jpg")), b"").unwrap();
+        }
+        let mut parts = vec![reply(s.text(&format!(r#"{{"op":"list","id":9,"path":"{}"}}"#, big.display())))];
+        while let Some(out) = s.next_chunk() {
+            parts.push(reply(Some(out)));
+        }
+        assert!(parts.len() > 1, "{} part(s)", parts.len());
+        let mut names = 0;
+        for (i, part) in parts.iter().enumerate() {
+            assert_eq!(part["id"], 9);
+            assert_eq!(part["more"].as_bool() == Some(true), i + 1 < parts.len());
+            assert!(part.to_string().len() <= crate::files::ANSWER_MOST);
+            names += part["entries"].as_array().unwrap().len();
+        }
+        assert_eq!(names, 4000);
     }
 }

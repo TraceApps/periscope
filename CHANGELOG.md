@@ -11,6 +11,7 @@
 
 ### Fixed
 
+- **Browse Files opens a folder of thousands of files** (a phone's camera roll, a busy Downloads). Its list was too big for one message, and the files connection stopped until the next one; a long list now comes in parts, put back together in the app and the browser.
 - **Get Help: a helper back after a dropped connection is let straight back in only within 30 seconds**, as long as the phone keeps its screen shared for them (it was two minutes, with control, unasked); the phone shows them as they were let in, watching only or with control. Ending the session while Android asks to share the screen no longer leaves the screen shared once the person taps Start Now.
 - **A recording's sound stays with its pictures after a silence.** A Windows computer sends no sound while nothing plays, and the sound after it was placed straight after the sound before; now it's placed by when it came, gaps are filled with silence (each sample as long as its packet), and the Opus track follows its encapsulation's rules (80 ms pre-skip in an edit list, roll recovery for seeking).
 - **Get Help, This Phone to Look At: the phone's Download folder stays as it was.** A helper could delete, rename or replace files already there; now only what they send is theirs to change, and a file sent by a name already used lands beside it. A download shows in the phone's list as it starts, even if it's cancelled.
