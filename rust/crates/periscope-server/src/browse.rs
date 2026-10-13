@@ -101,13 +101,17 @@ impl Call {
     /// The next JSON answer (data frames are skipped); an error from the
     /// agent becomes one here.
     async fn text(&mut self) -> ApiResult<Value> {
+        let mut parts = Vec::new();
         loop {
             match tokio::time::timeout(ANSWER_WITHIN, self.rx.recv()).await {
                 Ok(Some(Frame::Text(v))) => {
                     if let Some(e) = v["error"].as_str() {
                         return Err(ApiError::new(StatusCode::BAD_REQUEST, e.to_owned()));
                     }
-                    return Ok(v);
+                    match whole(&mut parts, v) {
+                        Some(v) => return Ok(v),
+                        None => continue,
+                    }
                 }
                 Ok(Some(Frame::Bin(_))) => continue,
                 Ok(None) => return Err(ApiError::new(StatusCode::BAD_GATEWAY, "The computer stopped answering.")),
@@ -115,6 +119,21 @@ impl Call {
             }
         }
     }
+}
+
+/// A long folder's answer put back together (the agent sends one too long
+/// for a message in parts, each but the last saying "more"): None while
+/// more is to come.
+fn whole(parts: &mut Vec<Value>, mut v: Value) -> Option<Value> {
+    let entries = v.get_mut("entries").and_then(Value::as_array_mut).map(std::mem::take).unwrap_or_default();
+    parts.extend(entries);
+    if v["more"].as_bool() == Some(true) {
+        return None;
+    }
+    if v.get("entries").is_some() {
+        v["entries"] = Value::Array(std::mem::take(parts));
+    }
+    Some(v)
 }
 
 /// The computer's name, if [user] may browse its files without a session.
@@ -302,4 +321,22 @@ pub async fn change(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(
     let detail = if c.op == "rename" { json!({ "from": c.from, "to": c.to }) } else { json!({ "path": c.path }) };
     activity::record(&app.db.lock().unwrap(), Actor::User(&user), kind, Some((id, &name)), detail, &ip);
     Ok(Json(json!({ "ok": true })))
+}
+
+#[cfg(test)]
+mod whole_tests {
+    use super::whole;
+    use serde_json::json;
+
+    #[test]
+    fn a_long_folder_in_parts_is_listed_whole() {
+        let mut parts = Vec::new();
+        assert!(whole(&mut parts, json!({ "id": 1, "entries": [{ "name": "a" }], "more": true })).is_none());
+        assert!(whole(&mut parts, json!({ "id": 1, "entries": [{ "name": "b" }], "more": true })).is_none());
+        let v = whole(&mut parts, json!({ "id": 1, "entries": [{ "name": "c" }] })).unwrap();
+        let names: Vec<&str> = v["entries"].as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect();
+        assert_eq!(names, ["a", "b", "c"]);
+        // Anything else as it came.
+        assert_eq!(whole(&mut Vec::new(), json!({ "id": 2, "ok": true })), Some(json!({ "id": 2, "ok": true })));
+    }
 }

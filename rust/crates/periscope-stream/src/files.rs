@@ -19,34 +19,50 @@ pub const CHUNK: usize = 60 * 1024;
 /// How long an answer may take.
 const ANSWER_WITHIN: Duration = Duration::from_secs(30);
 
-/// The most an answer may be in one message: well inside what a browser
-/// takes on a data channel (Chrome's limit is 256 KiB).
-pub const ANSWER_MOST: usize = 128 * 1024;
+/// The most an answer may be in one message: half what str0m holds for a
+/// data channel at once (128 KiB across its streams, unacknowledged data
+/// included), so a part always fits beside a file's chunk.
+pub const ANSWER_MOST: usize = 60 * 1024;
+
+/// The most any message on the files channel may be: one bigger than this
+/// can never be taken (str0m holds no more), so it's dropped rather than
+/// holding up everything behind it.
+pub const MESSAGE_MOST: usize = 120 * 1024;
 
 /// [answer] as the messages it goes in: one, or for a folder too long for
 /// one, its entries over several with the same id, each but the last
 /// saying `"more": true` (the asking side puts them back together).
-pub fn answer_parts(answer: Value) -> Vec<String> {
+pub fn answer_parts(mut answer: Value) -> Vec<String> {
     let whole = answer.to_string();
-    let Some(entries) = answer["entries"].as_array().filter(|_| whole.len() > ANSWER_MOST) else { return vec![whole] };
+    if whole.len() <= ANSWER_MOST || !answer["entries"].is_array() {
+        return vec![whole];
+    }
+    // The entries taken out once, the rest of the answer kept as it is.
+    let entries = match answer.get_mut("entries").map(Value::take) {
+        Some(Value::Array(entries)) => entries,
+        _ => return vec![whole],
+    };
+    let part = |chunk: Vec<Value>, more: bool| {
+        let mut part = answer.clone();
+        part["entries"] = Value::Array(chunk);
+        if more {
+            part["more"] = json!(true);
+        }
+        part.to_string()
+    };
     let mut parts = Vec::new();
     let mut chunk: Vec<Value> = Vec::new();
     let mut size = 0;
     for e in entries {
         let len = e.to_string().len() + 1;
         if !chunk.is_empty() && size + len > ANSWER_MOST - 256 {
-            let mut part = answer.clone();
-            part["entries"] = Value::Array(std::mem::take(&mut chunk));
-            part["more"] = json!(true);
-            parts.push(part.to_string());
+            parts.push(part(std::mem::take(&mut chunk), true));
             size = 0;
         }
         size += len;
-        chunk.push(e.clone());
+        chunk.push(e);
     }
-    let mut last = answer;
-    last["entries"] = Value::Array(chunk);
-    parts.push(last.to_string());
+    parts.push(part(chunk, false));
     parts
 }
 
@@ -250,14 +266,29 @@ impl FilesLink {
         self.waiting.lock().unwrap().answers.insert(id, tx);
         request["id"] = json!(id);
         self.send(false, request.to_string().into_bytes())?;
-        let answer = rx.recv_timeout(ANSWER_WITHIN).map_err(|_| {
-            self.waiting.lock().unwrap().answers.remove(&id);
-            if self.closed.load(Ordering::Relaxed) {
-                "the session has ended".to_owned()
-            } else {
-                "the computer didn't answer".to_owned()
+        // Waited for while it answers: a long folder's parts, still coming,
+        // give it longer.
+        let mut had = 0;
+        let answer = loop {
+            match rx.recv_timeout(ANSWER_WITHIN) {
+                Ok(answer) => break answer,
+                Err(_) => {
+                    let mut w = self.waiting.lock().unwrap();
+                    let now = w.partial.get(&id).map_or(0, Vec::len);
+                    if now > had && !self.closed.load(Ordering::Relaxed) {
+                        had = now;
+                        continue;
+                    }
+                    w.answers.remove(&id);
+                    w.partial.remove(&id);
+                    return Err(if self.closed.load(Ordering::Relaxed) {
+                        "the session has ended".to_owned()
+                    } else {
+                        "the computer didn't answer".to_owned()
+                    });
+                }
             }
-        })?;
+        };
         match answer["error"].as_str() {
             Some(e) => Err(e.to_owned()),
             None => Ok(answer),

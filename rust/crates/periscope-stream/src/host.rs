@@ -933,6 +933,16 @@ fn send_file(v: &mut Viewer, out: host_files::Out) {
 /// Written, or handed back when the channel had no room.
 fn write_file(peer: &mut Peer, id: ChannelId, out: host_files::Out) -> Result<(), host_files::Out> {
     let Some(mut ch) = peer.rtc.channel(id) else { return Ok(()) };
+    // One the channel can never take (it holds no more than this): dropped,
+    // rather than holding up everything after it.
+    let size = match &out {
+        host_files::Out::Text(t) => t.len(),
+        host_files::Out::Binary(b) => b.len(),
+    };
+    if size > crate::files::MESSAGE_MOST {
+        tracing::warn!("help: a files message of {size} bytes is too big to send; dropped");
+        return Ok(());
+    }
     let written = match &out {
         host_files::Out::Text(t) => ch.write(false, t.as_bytes()),
         host_files::Out::Binary(b) => ch.write(true, b),
@@ -941,8 +951,7 @@ fn write_file(peer: &mut Peer, id: ChannelId, out: host_files::Out) -> Result<()
     match written {
         Ok(true) => Ok(()),
         Ok(false) => Err(out),
-        // One the channel can never take (too big): dropped, rather than
-        // holding up everything after it.
+        // The channel's gone or going.
         Err(e) => {
             tracing::warn!("help: a files message couldn't be sent: {e}");
             Ok(())
