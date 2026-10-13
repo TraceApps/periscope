@@ -21,6 +21,7 @@
 
 ### Changed
 
+- **Support is its own section in the app's Settings, before About**, which comes last, as in the Trace apps; the web console's Settings has the same order.
 - **Periscope is from TraceApps:** About (app and web console) and the sign-in page say so. The project lives at github.com/TraceApps/periscope, and the server image is now `ghcr.io/traceapps/periscope-server` (change `image:` in your compose file).
 - **The Linux app no longer carries data over from dev05 and earlier** (when its app ID was `app.periscope.periscope`).
 - **The web console's remote desktop shows the last picture while connecting, and Details when it can't connect** (the reason as the connection gave it), as the app does.

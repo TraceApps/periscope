@@ -190,7 +190,7 @@
   "settingsTouchInputSummary": "Trackpad, pointer speed and keys",
   "settingsTerminalSummary": "Snippets, colors and font size",
   "settingsSecuritySummary": "App lock, SSH keys and trusted servers",
-  "settingsAboutSummary": "Version, updates, diagnostics and support",
+  "settingsAboutSummary": "Version, updates and diagnostics",
   "settingsHelp": "Help and Support",
   "settingsVersion": "Version {version}",
   "@settingsVersion": {
@@ -1728,7 +1728,8 @@
   "settingsKeywordsTerminal": "ssh snippets commands colors theme font size",
   "settingsKeywordsSecurity": "pin lock password fingerprint face biometric keys ssh trusted certificates fingerprints keychain secrets",
   "settingsKeywordsBackup": "export import restore move phone migrate rdp remmina ardp",
-  "settingsKeywordsAbout": "version update channel dev stable beta github token automatic logs diagnostics bug report licenses open source engine rust input log support donate donation ko-fi fund",
+  "settingsKeywordsAbout": "version update channel dev stable beta github token automatic logs diagnostics licenses open source engine rust input log traceapps",
+  "settingsKeywordsSupport": "support donate donation ko-fi sponsor github sponsors fund star bug report translate",
   "hostsType": "Kind",
   "settingsHardwareDecode": "Hardware Video Decoding",
   "settingsHardwareDecodeBody": "Decode video on this device's hardware for less battery and heat, falling back if it misbehaves.",

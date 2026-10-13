@@ -21,9 +21,9 @@ void main() {
     expect(appUrls, hasLength(6));
     expect(urls(web), appUrls);
     expect(
-      web.contains('export const REPO_PUBLIC = ${SupportScreen.repoPublic};'),
+      web.contains('export const REPO_PUBLIC = ${SupportSettings.repoPublic};'),
       isTrue,
-      reason: 'REPO_PUBLIC in support.js and SupportScreen.repoPublic differ',
+      reason: 'REPO_PUBLIC in support.js and SupportSettings.repoPublic differ',
     );
   });
 }

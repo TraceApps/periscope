@@ -59,6 +59,7 @@ enum _Section {
   thisComputer,
   security,
   backup,
+  support,
   about,
 
   /// Not a section here: what moved to Account (signing in, sync, the
@@ -85,6 +86,7 @@ enum _Section {
     thisComputer => PsIcons.laptop,
     security => PsIcons.shield,
     backup => PsIcons.archive,
+    support => PsIcons.handHeart,
     about => PsIcons.info,
     account => PsIcons.user,
   };
@@ -99,6 +101,7 @@ enum _Section {
     thisComputer => l.settingsThisComputer,
     security => l.settingsSecurity,
     backup => l.settingsBackup,
+    support => l.settingsSupport,
     about => l.settingsAbout,
     account => l.manageAccount,
   };
@@ -114,6 +117,7 @@ enum _Section {
     thisComputer => l.settingsKeywordsThisComputer,
     security => l.settingsKeywordsSecurity,
     backup => l.settingsKeywordsBackup,
+    support => l.settingsKeywordsSupport,
     about => l.settingsKeywordsAbout,
     account => '',
   };
@@ -128,6 +132,7 @@ enum _Section {
     thisComputer => l.settingsThisComputerSummary,
     security => l.settingsSecuritySummary,
     backup => l.settingsBackupSummary,
+    support => l.settingsSupportSubtitle,
     about => l.settingsAboutSummary,
     account => '',
   };
@@ -482,7 +487,7 @@ List<_Entry> _searchIndex(
     _Entry(_Section.about, l.settingsEngine, null, l.diagnosticsTitle),
     if (HelpDevice.supported)
       _Entry(_Section.about, l.helpGetHelpTitle, l.getHelpEntryBody),
-    _Entry(_Section.about, l.settingsSupport, l.settingsSupportSubtitle),
+    _Entry(_Section.support, l.settingsSupport, l.settingsSupportSubtitle),
     _Entry(_Section.about, l.settingsLicenses),
   ];
 }
@@ -809,6 +814,7 @@ class _SectionBody extends StatelessWidget {
                         RemoteAccessSettings(),
                       ],
                       _Section.security => _security(context),
+                      _Section.support => SupportSettings.groups(context),
                       _Section.about => _about(context),
                       _Section.backup || _Section.account => const <Widget>[],
                     },
@@ -1502,7 +1508,7 @@ class _SectionBody extends StatelessWidget {
                       Semantics(
                         link: true,
                         child: InkWell(
-                          onTap: SupportScreen.openTraceApps,
+                          onTap: SupportSettings.openTraceApps,
                           borderRadius: BorderRadius.circular(Tk.radiusSm),
                           child: Text(
                             context.l10n.settingsFromTraceApps,
@@ -1558,14 +1564,6 @@ class _SectionBody extends StatelessWidget {
               subtitle: context.l10n.getHelpEntryBody,
               onTap: () => unawaited(showGetHelp(context)),
             ),
-          SettingsLink(
-            icon: PsIcons.handHeart,
-            title: context.l10n.settingsSupport,
-            subtitle: context.l10n.settingsSupportSubtitle,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const SupportScreen()),
-            ),
-          ),
           SettingsLink(
             icon: PsIcons.fileText,
             title: context.l10n.settingsLicenses,

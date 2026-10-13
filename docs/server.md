@@ -186,14 +186,14 @@ picked by hue, saturation and brightness or typed as hex or RGB, as in the app),
 for the dark theme on OLED screens, **Text Size**, **Tight Spacing**, and
 **Reduce Motion**. Each browser keeps its own.
 
-### About and Support
+### Support and About
 
-**Settings > About** shows the server's version (the web console is part of
-the server, so it's the console's too) and **Open Source Licenses**: every
-package the server ships, the agent's and the web page's included, with the
-license each comes under, searchable by name. **Settings > Support** has
-Ko-fi and GitHub Sponsors, as the app's Support page does. Supporting is
-optional and never unlocks anything.
+**Settings > Support** has Ko-fi and GitHub Sponsors, as the app's does.
+Supporting is optional and never unlocks anything. **Settings > About**, last
+as in the app, shows the server's version (the web console is part of the
+server, so it's the console's too) and **Open Source Licenses**: every package
+the server ships, the agent's and the web page's included, with the license
+each comes under, searchable by name.
 
 ### On your home screen
 

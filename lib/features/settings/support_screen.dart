@@ -3,17 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/tokens.dart';
-import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 
-/// Settings > Support. The only place the app asks for support: no banners,
-/// popups or reminders anywhere else. Money and free ways to help share the
-/// page, so everyone who opens it has something to do. Same layout as the
-/// Support page in Fathom and the Trace apps, and the same places as the
-/// web console's Support (web/src/lib/support.js; a test keeps them in step).
-class SupportScreen extends StatelessWidget {
-  const SupportScreen({super.key});
+/// Settings > Support, the section before About, as the Trace apps have it.
+/// The only place the app asks for support: no banners, popups or reminders
+/// anywhere else. Money and free ways to help share the section, so everyone
+/// who opens it has something to do. The same places as the web console's
+/// Support (web/src/lib/support.js; a test keeps them in step).
+abstract final class SupportSettings {
 
   /// The project's GitHub page is private for now: starring, reporting a
   /// bug and translating stay out of sight until it isn't.
@@ -34,17 +32,14 @@ class SupportScreen extends StatelessWidget {
 
   static void openTraceApps() => _open(traceApps);
 
-  @override
-  Widget build(BuildContext context) {
+  /// The section's groups.
+  static List<Widget> groups(BuildContext context) {
     final l = context.l10n;
     final c = PsColors.of(context);
     final text = Theme.of(context).textTheme;
     Widget openIcon() =>
         Icon(PsIcons.arrowSquareOut, size: 18, color: c.textFaint);
-    return Scaffold(
-      appBar: AppBar(title: Text(l.settingsSupport)),
-      body: AdaptivePage(
-        children: <Widget>[
+    return <Widget>[
           SettingsGroup(
             children: <Widget>[
               Padding(
@@ -113,9 +108,7 @@ class SupportScreen extends StatelessWidget {
                 ),
               ],
             ),
-        ],
-      ),
-    );
+    ];
   }
 }
 

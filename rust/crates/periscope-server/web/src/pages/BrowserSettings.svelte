@@ -31,21 +31,6 @@
 <div class="cards" use:balanced={{ gap: 20 }}>
   <AppearanceCard />
 
-  <section class="card panel" aria-labelledby="about">
-    <h2 id="about">{t('settingsAbout')}</h2>
-    <div class="who">
-      <Logo size={64} />
-      <div class="what">
-        <span class="name">Periscope</span>
-        <a class="maker" href={TRACEAPPS} target="_blank" rel="noopener">{t('settingsFromTraceApps')}</a>
-        {#if user?.server_version}<span class="version">{t('settingsVersion', { version: user.server_version })}</span>{/if}
-        <span class="hint">{t('settingsAboutTagline')}</span>
-      </div>
-    </div>
-    <div>
-      <button class="button" type="button" onclick={() => (licenses = true)}><Icon name="file-text" size={18} />{t('settingsLicenses')}</button>
-    </div>
-  </section>
 
   <section class="card panel" aria-labelledby="support">
     <h2 id="support">{t('settingsSupport')}</h2>
@@ -75,6 +60,22 @@
         </ul>
       </div>
     {/if}
+  </section>
+
+  <section class="card panel" aria-labelledby="about">
+    <h2 id="about">{t('settingsAbout')}</h2>
+    <div class="who">
+      <Logo size={64} />
+      <div class="what">
+        <span class="name">Periscope</span>
+        <a class="maker" href={TRACEAPPS} target="_blank" rel="noopener">{t('settingsFromTraceApps')}</a>
+        {#if user?.server_version}<span class="version">{t('settingsVersion', { version: user.server_version })}</span>{/if}
+        <span class="hint">{t('settingsAboutTagline')}</span>
+      </div>
+    </div>
+    <div>
+      <button class="button" type="button" onclick={() => (licenses = true)}><Icon name="file-text" size={18} />{t('settingsLicenses')}</button>
+    </div>
   </section>
 </div>
 

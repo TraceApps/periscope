@@ -379,8 +379,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'App lock, SSH keys and trusted servers';
 
   @override
-  String get settingsAboutSummary =>
-      'Version, updates, diagnostics and support';
+  String get settingsAboutSummary => 'Version, updates and diagnostics';
 
   @override
   String get settingsHelp => 'Help and Support';
@@ -3565,7 +3564,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeywordsAbout =>
-      'version update channel dev stable beta github token automatic logs diagnostics bug report licenses open source engine rust input log support donate donation ko-fi fund';
+      'version update channel dev stable beta github token automatic logs diagnostics licenses open source engine rust input log traceapps';
+
+  @override
+  String get settingsKeywordsSupport =>
+      'support donate donation ko-fi sponsor github sponsors fund star bug report translate';
 
   @override
   String get hostsType => 'Kind';

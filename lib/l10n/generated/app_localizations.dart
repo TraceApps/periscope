@@ -715,7 +715,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAboutSummary.
   ///
   /// In en, this message translates to:
-  /// **'Version, updates, diagnostics and support'**
+  /// **'Version, updates and diagnostics'**
   String get settingsAboutSummary;
 
   /// No description provided for @settingsHelp.
@@ -5959,8 +5959,14 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeywordsAbout.
   ///
   /// In en, this message translates to:
-  /// **'version update channel dev stable beta github token automatic logs diagnostics bug report licenses open source engine rust input log support donate donation ko-fi fund'**
+  /// **'version update channel dev stable beta github token automatic logs diagnostics licenses open source engine rust input log traceapps'**
   String get settingsKeywordsAbout;
+
+  /// No description provided for @settingsKeywordsSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'support donate donation ko-fi sponsor github sponsors fund star bug report translate'**
+  String get settingsKeywordsSupport;
 
   /// No description provided for @hostsType.
   ///
