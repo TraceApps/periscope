@@ -53,9 +53,11 @@ pub(crate) fn watch(controls: super::agent::ControlLine, on: std::sync::Arc<std:
             // Woken by the first change, or every so often to notice the
             // session's gone.
             let first = gilrs.next_event_blocking(Some(Duration::from_millis(200)));
-            let mut touched: Vec<gilrs::GamepadId> = first.into_iter().map(|e| e.id).collect();
+            let mut touched: Vec<gilrs::GamepadId> = first.into_iter().filter(|e| pressed(&e.event)).map(|e| e.id).collect();
             while let Some(e) = gilrs.next_event() {
-                touched.push(e.id);
+                if pressed(&e.event) {
+                    touched.push(e.id);
+                }
             }
             // The first time each is touched, as a browser finds them: the
             // app says whether it plays there, whatever [on] is.
@@ -114,4 +116,26 @@ pub(crate) fn watch(controls: super::agent::ControlLine, on: std::sync::Arc<std:
             });
         }
     });
+}
+
+/// Whether [event] is someone using the controller (a button, a stick
+/// pushed well over), not one plugged in or out or a stick's drift: what
+/// "touched" means to the notice, as a browser finds a controller only
+/// once it's used.
+fn pressed(event: &gilrs::EventType) -> bool {
+    match event {
+        gilrs::EventType::ButtonPressed(..) => true,
+        gilrs::EventType::ButtonChanged(_, v, _) | gilrs::EventType::AxisChanged(_, v, _) => v.abs() > 0.5,
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn plugging_in_or_out_isnt_using_it() {
+        for e in [gilrs::EventType::Connected, gilrs::EventType::Disconnected, gilrs::EventType::Dropped] {
+            assert!(!super::pressed(&e), "{e:?}");
+        }
+    }
 }
