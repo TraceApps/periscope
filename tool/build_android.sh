@@ -51,4 +51,26 @@ aapt=$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/build-tools/*/aapt2 | sort -V 
 # Released under the name the other apps use: Periscope-<version>.apk.
 named="build/Periscope-$version.apk"
 cp "$apk" "$named"
+
+# Periscope signed with a key of its own before 1.0: a phone with such a
+# build updates over this one because the APK carries the old key's handover
+# to the TraceApps key (APK Signature Scheme v3 rotation; Android 9 and
+# later, and Android 8 still sees the old key). The lineage and the old
+# key's properties live beside the keystores, never in the repository.
+lineage="$HOME/.android/periscope-to-traceapps.lineage"
+old_props="${PERISCOPE_OLD_KEY_PROPERTIES:-$HOME/.android/periscope-key.properties.bak-2026-10-12}"
+if [ -f "$lineage" ] && [ -f "$old_props" ]; then
+  prop() { grep -o "^$2=.*" "$1" | cut -d= -f2-; }
+  export OSP="$(prop "$old_props" storePassword)" OKP="$(prop "$old_props" keyPassword)"
+  export NSP="$(prop android/key.properties storePassword)" NKP="$(prop android/key.properties keyPassword)"
+  "$apksigner" sign \
+    --ks "$(prop "$old_props" storeFile)" --ks-key-alias "$(prop "$old_props" keyAlias)" --ks-pass env:OSP --key-pass env:OKP \
+    --next-signer --ks "$(prop android/key.properties storeFile)" --ks-key-alias "$(prop android/key.properties keyAlias)" --ks-pass env:NSP --key-pass env:NKP \
+    --lineage "$lineage" --rotation-min-sdk-version 28 "$named"
+  "$apksigner" lineage --in "$named" --print-certs | grep -q '3a48b7ac46a209d5d1cc1bf66ae1e6a0188fefe802df0b21718b7ba5fbbde4c6' ||
+    { echo "The rotation to the TraceApps key isn't in $named"; exit 1; }
+  echo "Signed with the old key's handover to the TraceApps key"
+else
+  echo "No key rotation (no $lineage): earlier builds can't update over this one"
+fi
 echo "Built $named"
