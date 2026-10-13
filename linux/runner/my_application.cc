@@ -270,6 +270,9 @@ static gboolean grab_pointer(MyApplication* self) {
   GdkWindow* window = self->window != nullptr ? gtk_widget_get_window(GTK_WIDGET(self->window)) : nullptr;
   if (window == nullptr) return FALSE;
   GdkDisplay* display = gdk_window_get_display(window);
+  // X11's only: Wayland's capture is the compositor's pointer lock, and a
+  // GDK grab there would leave its blank cursor behind after release.
+  if (!GDK_IS_X11_DISPLAY(display)) return FALSE;
   GdkDevice* pointer = gdk_seat_get_pointer(gdk_display_get_default_seat(display));
   g_autoptr(GdkCursor) blank = gdk_cursor_new_for_display(display, GDK_BLANK_CURSOR);
   G_GNUC_BEGIN_IGNORE_DEPRECATIONS
@@ -529,6 +532,13 @@ static gboolean capture_mouse(MyApplication* self) {
   self->mouse_dx = self->mouse_dy = 0;
   self->mouse_buttons = 0;
   return TRUE;
+}
+
+// The window gone (closed while the mouse was captured, say): the mouse let
+// go while it's still there, and the window never touched after.
+static void window_destroyed_cb(GtkWidget*, MyApplication* self) {
+  release_mouse(self, FALSE);
+  self->window = nullptr;
 }
 
 static void release_mouse(MyApplication* self, gboolean tell) {
@@ -1039,6 +1049,7 @@ static void my_application_activate(GApplication* application) {
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   self->window = window;
+  g_signal_connect(window, "destroy", G_CALLBACK(window_destroyed_cb), self);
 
   // No system title bar: Periscope draws its own, with minimize, maximize
   // and close (lib/core/widgets/window_frame.dart). An empty custom title bar

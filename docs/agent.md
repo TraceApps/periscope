@@ -331,8 +331,10 @@ In a session:
 - **Capture Mouse** (the session menu: on Android with a mouse plugged in,
   on Windows, and on Linux) keeps the mouse in the session and sends its
   own movement as it comes, before the system's acceleration, for games
-  that turn the view with it. **Ctrl+Alt+Shift+Z**, **Release Mouse** or
-  switching to another window lets it go. On Wayland it needs the desktop's
+  that turn the view with it. **Ctrl+Alt+Shift+Z**, switching to another
+  window, or the session ending lets it go (on Android, **Release Mouse** in
+  the menu too). Meanwhile nothing in the window takes clicks, the title
+  bar included. On Wayland it needs the desktop's
   pointer lock (KDE, GNOME and Sway have it); the app says when a desktop
   doesn't.
 - **Game Mode** (the session menu) puts smooth motion and the least delay

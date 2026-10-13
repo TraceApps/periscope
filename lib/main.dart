@@ -14,6 +14,7 @@ import 'app/app_shell.dart';
 import 'core/diagnostics.dart';
 import 'core/platform/picture_in_picture.dart';
 import 'core/platform/full_screen.dart';
+import 'core/platform/mouse_capture.dart';
 import 'core/platform/desktop_integration.dart';
 import 'core/platform/keep_alive.dart';
 import 'core/widgets/window_frame.dart';
@@ -263,15 +264,17 @@ class PeriscopeApp extends StatelessWidget {
             ),
             // Periscope's own title bar on computers, over everything,
             // the lock screen included.
-            child: WindowFrame(
-              child: HingeAwareDialogs(
-                child: lock == null
-                    ? child!
-                    : LockGate(
-                        lock: lock,
-                        onErase: onErase ?? () async {},
-                        child: child!,
-                      ),
+            child: MouseCaptureShield(
+              child: WindowFrame(
+                child: HingeAwareDialogs(
+                  child: lock == null
+                      ? child!
+                      : LockGate(
+                          lock: lock,
+                          onErase: onErase ?? () async {},
+                          child: child!,
+                        ),
+                ),
               ),
             ),
           );

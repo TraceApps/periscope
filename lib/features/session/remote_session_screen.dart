@@ -15,6 +15,7 @@ import 'package:irondash_engine_context/irondash_engine_context.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/platform/clipboard_files.dart';
+import '../../core/platform/mouse_capture.dart';
 import '../../core/platform/clipboard_image.dart';
 import '../../core/platform/device_name.dart';
 import '../../core/platform/full_screen.dart';
@@ -735,6 +736,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final input = _input;
     if (got && !_isAgent && input != null) _mouseAt.value = _viewport.toScreen(input.position);
     setState(() => _mouseCaptured = on && got);
+    mouseCaptured.value = _mouseCaptured && !Platform.isAndroid;
     if (!on) return;
     final l = context.l10n;
     ScaffoldMessenger.of(context)
@@ -761,6 +763,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final id = _textureId;
     final args = call.arguments;
     if (call.method == 'released') {
+      mouseCaptured.value = false;
       if (mounted) setState(() => _mouseCaptured = false);
       return;
     }
@@ -1156,6 +1159,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _virtualResize?.cancel();
     _chat.dispose();
     if (_mouseCaptured) {
+      mouseCaptured.value = false;
       unawaited(_mouseChannel.invokeMethod<bool>('capture', false));
     }
     PictureInPicture.instance.removeListener(_onPictureInPicture);
@@ -1221,6 +1225,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// Ends the current session and releases its texture.
   void _teardown() {
     _connectGeneration++;
+    // The session's gone: the mouse with it, or its pointer would stay
+    // hidden and held with nothing to send to (and Reconnect unclickable).
+    unawaited(_captureMouse(false));
     // A session that ends before it has been up a while hasn't earned a
     // fresh set of retries.
     _stableTimer?.cancel();
@@ -2123,6 +2130,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       case rust.BridgeEvent_Disconnected(:final reason):
         // Why it ended, for the log: what decides whether it reconnects.
         debugPrint('SESSIONEND $reason');
+        // Nothing to send the mouse to: it's let go, reconnecting or not.
+        unawaited(_captureMouse(false));
         // What was recorded is saved, whether or not it connects again.
         unawaited(_finishRecording());
         _closeAgentAuth();
@@ -2193,6 +2202,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _technical = reason != null && _status != reason ? reason : null;
         });
       case rust.BridgeEvent_Error(:final message):
+        unawaited(_captureMouse(false));
         _closeAgentAuth();
         unawaited(_finishRecording());
         if (_retryAfterTrust) {
@@ -2698,15 +2708,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    final input = _input;
-    if (input == null) return KeyEventResult.ignored;
-    if (_imeFocus.hasFocus) return _onSoftKey(input, event);
-    // Computer shortcuts of Periscope's own, as Microsoft's Remote Desktop
-    // has them: Ctrl+Alt+End for the Ctrl+Alt+Del no app can take from
-    // Windows, and Ctrl+Alt+Home to give the system keys back.
-    if (event is KeyUpEvent && _swallowUp.remove(event.physicalKey)) {
-      return KeyEventResult.handled;
-    }
+    // Letting the mouse go comes first: it works with the session gone too.
     if (event is KeyDownEvent &&
         _mouseCaptured &&
         event.logicalKey == LogicalKeyboardKey.keyZ) {
@@ -2716,6 +2718,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         unawaited(_captureMouse(false));
         return KeyEventResult.handled;
       }
+    }
+    final input = _input;
+    if (input == null) return KeyEventResult.ignored;
+    if (_imeFocus.hasFocus) return _onSoftKey(input, event);
+    // Computer shortcuts of Periscope's own, as Microsoft's Remote Desktop
+    // has them: Ctrl+Alt+End for the Ctrl+Alt+Del no app can take from
+    // Windows, and Ctrl+Alt+Home to give the system keys back.
+    if (event is KeyUpEvent && _swallowUp.remove(event.physicalKey)) {
+      return KeyEventResult.handled;
     }
     if (event is KeyDownEvent && !_isTouchPlatform) {
       final keys = HardwareKeyboard.instance;
