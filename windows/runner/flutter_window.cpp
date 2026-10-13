@@ -592,10 +592,19 @@ void FlutterWindow::OnRawMouse(LPARAM lparam) {
   const RAWMOUSE& m = raw.data.mouse;
   // The clip can be lost to Windows (Ctrl+Alt+Del, a display change, a
   // secure desktop) while the window stays in front: held again.
-  RECT clip, area;
+  // Compared as Windows keeps it, held to the screens (a window reaching
+  // past them is clipped to what's on them), or it would be set again on
+  // every move.
+  RECT clip, area, screens, wanted;
   if (GetClipCursor(&clip) && GetClientRect(GetHandle(), &area)) {
     MapWindowPoints(GetHandle(), nullptr, reinterpret_cast<POINT*>(&area), 2);
-    if (!EqualRect(&clip, &area)) ClipCursor(&area);
+    const int left = GetSystemMetrics(SM_XVIRTUALSCREEN);
+    const int top = GetSystemMetrics(SM_YVIRTUALSCREEN);
+    SetRect(&screens, left, top, left + GetSystemMetrics(SM_CXVIRTUALSCREEN),
+            top + GetSystemMetrics(SM_CYVIRTUALSCREEN));
+    if (IntersectRect(&wanted, &area, &screens) && !EqualRect(&clip, &wanted)) {
+      ClipCursor(&area);
+    }
   }
   if (m.usFlags & MOUSE_MOVE_ABSOLUTE) {
     const bool desktop = (m.usFlags & MOUSE_VIRTUAL_DESKTOP) != 0;

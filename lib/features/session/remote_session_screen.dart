@@ -2754,15 +2754,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         return KeyEventResult.handled;
       }
     }
+    // A shortcut's own key let go: never the computer's, session or not
+    // (a release key pressed with the session gone is let go after it).
+    if (event is KeyUpEvent && _swallowUp.remove(event.physicalKey)) {
+      return KeyEventResult.handled;
+    }
     final input = _input;
     if (input == null) return KeyEventResult.ignored;
     if (_imeFocus.hasFocus) return _onSoftKey(input, event);
     // Computer shortcuts of Periscope's own, as Microsoft's Remote Desktop
     // has them: Ctrl+Alt+End for the Ctrl+Alt+Del no app can take from
     // Windows, and Ctrl+Alt+Home to give the system keys back.
-    if (event is KeyUpEvent && _swallowUp.remove(event.physicalKey)) {
-      return KeyEventResult.handled;
-    }
     if (event is KeyDownEvent && !_isTouchPlatform) {
       final keys = HardwareKeyboard.instance;
       final chord =
