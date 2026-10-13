@@ -150,11 +150,11 @@ return point(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String by,  String code)?  asking,TResult Function( String? by)?  watching,TResult Function( double x,  double y)?  tap,TResult Function( double x,  double y,  int ms)?  longPress,TResult Function( Float64List xs,  Float64List ys,  int ms)?  swipe,TResult Function( double x,  double y,  int dx,  int dy)?  scroll,TResult Function( String text)?  text,TResult Function( String key)?  key,TResult Function( String from,  String text)?  chat,TResult Function( String path)?  received,TResult Function( String path)?  fetched,TResult Function( double x,  double y)?  point,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String by,  String code)?  asking,TResult Function( String? by,  bool viewOnly)?  watching,TResult Function( double x,  double y)?  tap,TResult Function( double x,  double y,  int ms)?  longPress,TResult Function( Float64List xs,  Float64List ys,  int ms)?  swipe,TResult Function( double x,  double y,  int dx,  int dy)?  scroll,TResult Function( String text)?  text,TResult Function( String key)?  key,TResult Function( String from,  String text)?  chat,TResult Function( String path)?  received,TResult Function( String path)?  fetched,TResult Function( double x,  double y)?  point,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case HelpEvent_Asking() when asking != null:
 return asking(_that.by,_that.code);case HelpEvent_Watching() when watching != null:
-return watching(_that.by);case HelpEvent_Tap() when tap != null:
+return watching(_that.by,_that.viewOnly);case HelpEvent_Tap() when tap != null:
 return tap(_that.x,_that.y);case HelpEvent_LongPress() when longPress != null:
 return longPress(_that.x,_that.y,_that.ms);case HelpEvent_Swipe() when swipe != null:
 return swipe(_that.xs,_that.ys,_that.ms);case HelpEvent_Scroll() when scroll != null:
@@ -182,11 +182,11 @@ return point(_that.x,_that.y);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String by,  String code)  asking,required TResult Function( String? by)  watching,required TResult Function( double x,  double y)  tap,required TResult Function( double x,  double y,  int ms)  longPress,required TResult Function( Float64List xs,  Float64List ys,  int ms)  swipe,required TResult Function( double x,  double y,  int dx,  int dy)  scroll,required TResult Function( String text)  text,required TResult Function( String key)  key,required TResult Function( String from,  String text)  chat,required TResult Function( String path)  received,required TResult Function( String path)  fetched,required TResult Function( double x,  double y)  point,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String by,  String code)  asking,required TResult Function( String? by,  bool viewOnly)  watching,required TResult Function( double x,  double y)  tap,required TResult Function( double x,  double y,  int ms)  longPress,required TResult Function( Float64List xs,  Float64List ys,  int ms)  swipe,required TResult Function( double x,  double y,  int dx,  int dy)  scroll,required TResult Function( String text)  text,required TResult Function( String key)  key,required TResult Function( String from,  String text)  chat,required TResult Function( String path)  received,required TResult Function( String path)  fetched,required TResult Function( double x,  double y)  point,}) {final _that = this;
 switch (_that) {
 case HelpEvent_Asking():
 return asking(_that.by,_that.code);case HelpEvent_Watching():
-return watching(_that.by);case HelpEvent_Tap():
+return watching(_that.by,_that.viewOnly);case HelpEvent_Tap():
 return tap(_that.x,_that.y);case HelpEvent_LongPress():
 return longPress(_that.x,_that.y,_that.ms);case HelpEvent_Swipe():
 return swipe(_that.xs,_that.ys,_that.ms);case HelpEvent_Scroll():
@@ -210,11 +210,11 @@ return point(_that.x,_that.y);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String by,  String code)?  asking,TResult? Function( String? by)?  watching,TResult? Function( double x,  double y)?  tap,TResult? Function( double x,  double y,  int ms)?  longPress,TResult? Function( Float64List xs,  Float64List ys,  int ms)?  swipe,TResult? Function( double x,  double y,  int dx,  int dy)?  scroll,TResult? Function( String text)?  text,TResult? Function( String key)?  key,TResult? Function( String from,  String text)?  chat,TResult? Function( String path)?  received,TResult? Function( String path)?  fetched,TResult? Function( double x,  double y)?  point,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String by,  String code)?  asking,TResult? Function( String? by,  bool viewOnly)?  watching,TResult? Function( double x,  double y)?  tap,TResult? Function( double x,  double y,  int ms)?  longPress,TResult? Function( Float64List xs,  Float64List ys,  int ms)?  swipe,TResult? Function( double x,  double y,  int dx,  int dy)?  scroll,TResult? Function( String text)?  text,TResult? Function( String key)?  key,TResult? Function( String from,  String text)?  chat,TResult? Function( String path)?  received,TResult? Function( String path)?  fetched,TResult? Function( double x,  double y)?  point,}) {final _that = this;
 switch (_that) {
 case HelpEvent_Asking() when asking != null:
 return asking(_that.by,_that.code);case HelpEvent_Watching() when watching != null:
-return watching(_that.by);case HelpEvent_Tap() when tap != null:
+return watching(_that.by,_that.viewOnly);case HelpEvent_Tap() when tap != null:
 return tap(_that.x,_that.y);case HelpEvent_LongPress() when longPress != null:
 return longPress(_that.x,_that.y,_that.ms);case HelpEvent_Swipe() when swipe != null:
 return swipe(_that.xs,_that.ys,_that.ms);case HelpEvent_Scroll() when scroll != null:
@@ -306,10 +306,11 @@ as String,
 
 
 class HelpEvent_Watching extends HelpEvent {
-  const HelpEvent_Watching({this.by}): super._();
+  const HelpEvent_Watching({this.by, required this.viewOnly}): super._();
   
 
  final  String? by;
+ final  bool viewOnly;
 
 /// Create a copy of HelpEvent
 /// with the given fields replaced by the non-null parameter values.
@@ -321,18 +322,18 @@ $HelpEvent_WatchingCopyWith<HelpEvent_Watching> get copyWith => _$HelpEvent_Watc
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is HelpEvent_Watching&&(identical(other.by, by) || other.by == by));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HelpEvent_Watching&&(identical(other.by, by) || other.by == by)&&(identical(other.viewOnly, viewOnly) || other.viewOnly == viewOnly));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,by);
+    return Object.hash(runtimeType,by,viewOnly);
 }
 
 @override
 String toString() {
-    return 'HelpEvent.watching(by: $by)';
+    return 'HelpEvent.watching(by: $by, viewOnly: $viewOnly)';
 }
 
 
@@ -343,7 +344,7 @@ abstract mixin class $HelpEvent_WatchingCopyWith<$Res> implements $HelpEventCopy
   factory $HelpEvent_WatchingCopyWith(HelpEvent_Watching value, $Res Function(HelpEvent_Watching) _then) = _$HelpEvent_WatchingCopyWithImpl;
 @useResult
 $Res call({
- String? by
+ String? by, bool viewOnly
 });
 
 
@@ -360,10 +361,11 @@ class _$HelpEvent_WatchingCopyWithImpl<$Res>
 
 /// Create a copy of HelpEvent
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? by = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? by = freezed,Object? viewOnly = null,}) {
   return _then(HelpEvent_Watching(
 by: freezed == by ? _self.by : by // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,viewOnly: null == viewOnly ? _self.viewOnly : viewOnly // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

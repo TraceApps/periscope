@@ -165,7 +165,8 @@ class HelpSession extends ChangeNotifier {
   int _asks = 0;
 
   /// The screen kept shared for a moment after the helper's connection
-  /// dropped, so coming straight back doesn't ask Android again.
+  /// dropped, so coming straight back doesn't ask Android again: as long
+  /// as the Rust side lets them straight back in (host.rs BACK_WITHIN).
   Timer? _shareGrace;
   static const Duration _shareKept = Duration(seconds: 30);
 
@@ -439,8 +440,11 @@ class HelpSession extends ChangeNotifier {
         asking = (by: by, code: code);
         viewOnly = false;
         _set(HelpStage.asking);
-      case rust.HelpEvent_Watching(:final by):
+      case rust.HelpEvent_Watching(:final by, :final viewOnly):
         watcher = by;
+        // As they were let in: a helper back after a drop keeps what
+        // they had, whatever was asked of whoever came between.
+        if (by != null) this.viewOnly = viewOnly;
         _status(by);
         if (by != null) {
           _shareGrace?.cancel();
@@ -453,10 +457,15 @@ class HelpSession extends ChangeNotifier {
               text: tr.getHelpSharingBody,
               stop: tr.getHelpStop,
             );
+            // Ended while Android asked: nothing left to share with.
+            if (_over) {
+              if (shared) await HelpDevice.stopCapture();
+              return;
+            }
             if (!shared) return end();
           }
           // Gone again while Android asked.
-          if (_over || watcher != by) return;
+          if (watcher != by) return;
           _set(HelpStage.watching);
         } else {
           // Nobody watching, or the one asking gone: the question too.
@@ -535,8 +544,13 @@ class HelpSession extends ChangeNotifier {
         text: tr.getHelpSharingBody,
         stop: tr.getHelpStop,
       );
+      // Ended while Android asked: nothing left to share with.
+      if (_over) {
+        if (shared) await HelpDevice.stopCapture();
+        return;
+      }
       // They gave up while Android asked: nobody to share with.
-      if (_over || asks != _asks) {
+      if (asks != _asks) {
         if (shared && watcher == null) _keepSharingAMoment();
         return;
       }
@@ -551,12 +565,17 @@ class HelpSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Sharing stopped unless the helper's back within a moment.
+  /// Sharing stopped unless the helper's back within a moment (or at
+  /// once, the session over).
   void _keepSharingAMoment() {
     _shareGrace?.cancel();
+    if (_over) {
+      unawaited(HelpDevice.stopCapture());
+      return;
+    }
     _shareGrace = Timer(_shareKept, () {
       _shareGrace = null;
-      if (watcher == null && !_over) unawaited(HelpDevice.stopCapture());
+      if (watcher == null || _over) unawaited(HelpDevice.stopCapture());
     });
   }
 

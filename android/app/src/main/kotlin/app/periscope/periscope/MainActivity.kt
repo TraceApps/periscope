@@ -1025,6 +1025,10 @@ class MainActivity : FlutterFragmentActivity() {
                 startActivityForResult(ask, HELP_CAPTURE_REQUEST)
             }
             "stopCapture" -> {
+                // Asked while Android still asks the person: the share is
+                // off before it starts (Start Now then does nothing).
+                pendingCapture?.first?.success(false)
+                pendingCapture = null
                 HelpPointer.remove()
                 HelpCaptureService.stop(this)
                 result.success(null)

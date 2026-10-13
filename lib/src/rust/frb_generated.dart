@@ -3601,7 +3601,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           code: dco_decode_String(raw[2]),
         );
       case 1:
-        return HelpEvent_Watching(by: dco_decode_opt_String(raw[1]));
+        return HelpEvent_Watching(
+          by: dco_decode_opt_String(raw[1]),
+          viewOnly: dco_decode_bool(raw[2]),
+        );
       case 2:
         return HelpEvent_Tap(
           x: dco_decode_f_64(raw[1]),
@@ -4374,7 +4377,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         return HelpEvent_Asking(by: var_by, code: var_code);
       case 1:
         var var_by = sse_decode_opt_String(deserializer);
-        return HelpEvent_Watching(by: var_by);
+        var var_viewOnly = sse_decode_bool(deserializer);
+        return HelpEvent_Watching(by: var_by, viewOnly: var_viewOnly);
       case 2:
         var var_x = sse_decode_f_64(deserializer);
         var var_y = sse_decode_f_64(deserializer);
@@ -5255,9 +5259,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_i_32(0, serializer);
         sse_encode_String(by, serializer);
         sse_encode_String(code, serializer);
-      case HelpEvent_Watching(by: final by):
+      case HelpEvent_Watching(by: final by, viewOnly: final viewOnly):
         sse_encode_i_32(1, serializer);
         sse_encode_opt_String(by, serializer);
+        sse_encode_bool(viewOnly, serializer);
       case HelpEvent_Tap(x: final x, y: final y):
         sse_encode_i_32(2, serializer);
         sse_encode_f_64(x, serializer);

@@ -143,7 +143,7 @@ fn main() -> Result<()> {
                         host.answer(a);
                     }
                 }
-                HostEvent::Watching(who) => {
+                HostEvent::Watching(who, _) => {
                     log(&format!("watching: {who:?}"));
                     ws.send(Message::text(json!({ "type": "status", "viewer": who }).to_string()))?;
                 }

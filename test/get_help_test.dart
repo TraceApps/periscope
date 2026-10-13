@@ -152,7 +152,7 @@ void main() {
     await s.answer(allow: true);
     expect(bridge.calls.last, 'answer yes');
 
-    bridge.events.add(const rust.HelpEvent.watching(by: 'Jo (Chrome on Linux)'));
+    bridge.events.add(const rust.HelpEvent.watching(by: 'Jo (Chrome on Linux)', viewOnly: false));
     await pumpEventQueue();
     expect(s.stage, HelpStage.watching);
     expect(s.watcher, 'Jo (Chrome on Linux)');
@@ -163,7 +163,7 @@ void main() {
     s.say('Done');
     expect(bridge.calls.last, 'chat Done');
 
-    bridge.events.add(const rust.HelpEvent.watching());
+    bridge.events.add(const rust.HelpEvent.watching(viewOnly: false));
     await pumpEventQueue();
     expect(s.stage, HelpStage.waiting);
 
@@ -233,7 +233,7 @@ void main() {
     final s = await _waiting(bridge);
     bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '111 222'));
     await pumpEventQueue();
-    bridge.events.add(const rust.HelpEvent.watching());
+    bridge.events.add(const rust.HelpEvent.watching(viewOnly: false));
     await pumpEventQueue();
     expect(s.asking, isNull);
     expect(s.stage, HelpStage.waiting);
@@ -270,7 +270,7 @@ void main() {
     bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '123 456'));
     await pumpEventQueue();
     await s.answer(allow: true, viewOnly: true);
-    bridge.events.add(const rust.HelpEvent.watching(by: 'Jo'));
+    bridge.events.add(const rust.HelpEvent.watching(by: 'Jo', viewOnly: true));
     await pumpEventQueue();
     expect(s.canShareFiles, isFalse);
     Directory('${dir.path}/Shared').createSync(recursive: true);
@@ -324,7 +324,7 @@ void main() {
       bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '123 456'));
       await pumpEventQueue();
       await s.answer(allow: true);
-      bridge.events.add(const rust.HelpEvent.watching(by: 'Jo'));
+      bridge.events.add(const rust.HelpEvent.watching(by: 'Jo', viewOnly: false));
       await pumpEventQueue();
       expect(s.canShareSound, isTrue);
       expect(s.soundOn, isFalse);
@@ -429,10 +429,50 @@ void main() {
       await s.refreshControl();
       expect(s.viewOnly, isTrue);
       expect(s.canControl, isFalse);
-      bridge.events.add(const rust.HelpEvent.watching(by: 'Jo'));
+      bridge.events.add(const rust.HelpEvent.watching(by: 'Jo', viewOnly: true));
       bridge.events.add(const rust.HelpEvent.tap(x: 0.5, y: 0.5));
       await pumpEventQueue();
       expect(calls, isNot(contains('gesture')));
+      await s.end();
+    });
+
+    test('ended while Android asks to share the screen: the share stops as it starts', () async {
+      final asked = Completer<bool>();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(HelpDevice.channel, (call) async {
+        calls.add(call.method);
+        return switch (call.method) {
+          'device' => <String, Object?>{'model': 'Pixel 9', 'sdk': 36},
+          'startCapture' => asked.future,
+          _ => null,
+        };
+      });
+      final bridge = _Bridge();
+      final s = await _waiting(bridge, device: true);
+      bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '123 456'));
+      await pumpEventQueue();
+      final answering = s.answer(allow: true);
+      await pumpEventQueue();
+      // The helper ends it while the person still has Android's prompt.
+      await s.end(byHelper: true);
+      final before = calls.length;
+      // Then they tap Start Now.
+      asked.complete(true);
+      await answering;
+      await pumpEventQueue();
+      expect(calls.sublist(before), contains('stopCapture'));
+      expect(bridge.calls, isNot(contains('answer yes')));
+    });
+
+    test('a helper let straight back in is shown as they were: watching only, or with control', () async {
+      final bridge = _Bridge();
+      final s = await _waiting(bridge, device: true);
+      bridge.events.add(const rust.HelpEvent.watching(by: 'Jo', viewOnly: true));
+      await pumpEventQueue();
+      expect(s.viewOnly, isTrue);
+      bridge.events.add(const rust.HelpEvent.watching(viewOnly: false));
+      bridge.events.add(const rust.HelpEvent.watching(by: 'Jo', viewOnly: false));
+      await pumpEventQueue();
+      expect(s.viewOnly, isFalse);
       await s.end();
     });
 
@@ -446,18 +486,18 @@ void main() {
         async.flushMicrotasks();
         s.answer(allow: true);
         async.flushMicrotasks();
-        bridge.events.add(const rust.HelpEvent.watching(by: 'Jo'));
+        bridge.events.add(const rust.HelpEvent.watching(by: 'Jo', viewOnly: false));
         async.flushMicrotasks();
         // Dropped, then back within the moment: still shared.
-        bridge.events.add(const rust.HelpEvent.watching());
+        bridge.events.add(const rust.HelpEvent.watching(viewOnly: false));
         async.elapse(const Duration(seconds: 10));
         expect(calls, isNot(contains('stopCapture')));
-        bridge.events.add(const rust.HelpEvent.watching(by: 'Jo'));
+        bridge.events.add(const rust.HelpEvent.watching(by: 'Jo', viewOnly: false));
         async.elapse(const Duration(minutes: 1));
         expect(calls, isNot(contains('stopCapture')));
         expect(s.stage, HelpStage.watching);
         // Gone for good: sharing stops.
-        bridge.events.add(const rust.HelpEvent.watching());
+        bridge.events.add(const rust.HelpEvent.watching(viewOnly: false));
         async.elapse(const Duration(seconds: 31));
         expect(calls, contains('stopCapture'));
         s.end();
@@ -491,7 +531,7 @@ void main() {
     bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '111 222'));
     await settle();
     expect(find.text('111 222'), findsOneWidget);
-    bridge.events.add(const rust.HelpEvent.watching());
+    bridge.events.add(const rust.HelpEvent.watching(viewOnly: false));
     await settle();
     expect(find.text('111 222'), findsNothing);
     expect(find.byType(AlertDialog), findsNothing);
@@ -499,7 +539,7 @@ void main() {
     bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '333 444'));
     await settle();
     // Replaced while asked: the old question goes and the new one shows.
-    bridge.events.add(const rust.HelpEvent.watching());
+    bridge.events.add(const rust.HelpEvent.watching(viewOnly: false));
     bridge.events.add(const rust.HelpEvent.asking(by: 'Sam', code: '555 666'));
     await settle();
     expect(find.text('333 444'), findsNothing);

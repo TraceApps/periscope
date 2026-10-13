@@ -3510,7 +3510,11 @@ impl SseDecode for crate::api::help::HelpEvent {
             }
             1 => {
                 let mut var_by = <Option<String>>::sse_decode(deserializer);
-                return crate::api::help::HelpEvent::Watching { by: var_by };
+                let mut var_viewOnly = <bool>::sse_decode(deserializer);
+                return crate::api::help::HelpEvent::Watching {
+                    by: var_by,
+                    view_only: var_viewOnly,
+                };
             }
             2 => {
                 let mut var_x = <f64>::sse_decode(deserializer);
@@ -4582,9 +4586,12 @@ impl flutter_rust_bridge::IntoDart for crate::api::help::HelpEvent {
                 code.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::help::HelpEvent::Watching { by } => {
-                [1.into_dart(), by.into_into_dart().into_dart()].into_dart()
-            }
+            crate::api::help::HelpEvent::Watching { by, view_only } => [
+                1.into_dart(),
+                by.into_into_dart().into_dart(),
+                view_only.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             crate::api::help::HelpEvent::Tap { x, y } => [
                 2.into_dart(),
                 x.into_into_dart().into_dart(),
@@ -5244,9 +5251,10 @@ impl SseEncode for crate::api::help::HelpEvent {
                 <String>::sse_encode(by, serializer);
                 <String>::sse_encode(code, serializer);
             }
-            crate::api::help::HelpEvent::Watching { by } => {
+            crate::api::help::HelpEvent::Watching { by, view_only } => {
                 <i32>::sse_encode(1, serializer);
                 <Option<String>>::sse_encode(by, serializer);
+                <bool>::sse_encode(view_only, serializer);
             }
             crate::api::help::HelpEvent::Tap { x, y } => {
                 <i32>::sse_encode(2, serializer);

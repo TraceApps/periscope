@@ -590,8 +590,8 @@ where to tap, and nothing is pressed. Pointing needs control on, or
 
 Back on the phone (theirs or yours) puts Periscope behind and the session
 carries on; **Cancel** or **Stop Sharing** ends it. If your connection
-drops for a moment, coming back doesn't ask them to share the screen
-again. Nothing stays behind but the files you sent (in their Downloads):
+drops, coming back within 30 seconds lets you straight back in as you
+were, without asking them again; later, they're asked again. Nothing stays behind but the files you sent (in their Downloads):
 when either of you ends it, the phone forgets the server, leaves the list,
 and what they shared is gone from Periscope.
 

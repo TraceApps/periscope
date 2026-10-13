@@ -39,8 +39,9 @@ pub enum HelpEvent {
     /// Someone asks to see the screen: answer with [help_answer], showing
     /// [code], which they see too.
     Asking { by: String, code: String },
-    /// Who's watching now, or nobody: the server is told (In Use).
-    Watching { by: Option<String> },
+    /// Who's watching now, or nobody: the server is told (In Use). With
+    /// whether they only watch, as they were let in.
+    Watching { by: Option<String>, view_only: bool },
     Tap { x: f64, y: f64 },
     LongPress { x: f64, y: f64, ms: u32 },
     Swipe { xs: Vec<f64>, ys: Vec<f64>, ms: u32 },
@@ -167,7 +168,7 @@ pub fn help_set_files(root: String, received: String, shared: String, writable: 
 fn event(e: HostEvent) -> HelpEvent {
     match e {
         HostEvent::Asking { by, code } => HelpEvent::Asking { by, code },
-        HostEvent::Watching(by) => HelpEvent::Watching { by },
+        HostEvent::Watching(by, view_only) => HelpEvent::Watching { by, view_only },
         HostEvent::Chat { from, text } => HelpEvent::Chat { from, text },
         HostEvent::Received { path } => HelpEvent::Received { path },
         HostEvent::Fetched { path } => HelpEvent::Fetched { path },

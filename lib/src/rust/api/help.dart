@@ -92,8 +92,10 @@ sealed class HelpEvent with _$HelpEvent {
   const factory HelpEvent.asking({required String by, required String code}) =
       HelpEvent_Asking;
 
-  /// Who's watching now, or nobody: the server is told (In Use).
-  const factory HelpEvent.watching({String? by}) = HelpEvent_Watching;
+  /// Who's watching now, or nobody: the server is told (In Use). With
+  /// whether they only watch, as they were let in.
+  const factory HelpEvent.watching({String? by, required bool viewOnly}) =
+      HelpEvent_Watching;
   const factory HelpEvent.tap({required double x, required double y}) =
       HelpEvent_Tap;
   const factory HelpEvent.longPress({

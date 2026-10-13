@@ -96,8 +96,9 @@ pub enum HostEvent {
     Asking { by: String, code: String },
     /// Who's watching now (the server is told, for In Use), or nobody;
     /// nobody also withdraws an [HostEvent::Asking] (they gave up, or
-    /// another device came instead).
-    Watching(Option<String>),
+    /// another device came instead). With whether they only watch (no
+    /// control), which a viewer let straight back in may (as before).
+    Watching(Option<String>, bool),
     Gesture(Gesture),
     Chat { from: String, text: String },
     /// A file the helper sent, whole, at [path].
@@ -151,8 +152,10 @@ struct Arrival {
 }
 
 /// A viewer let in lately, who's let straight back in after a dropped
-/// connection (as the agent's joining.rs).
-const BACK_WITHIN: Duration = Duration::from_secs(120);
+/// connection, as they were: as long as the phone keeps its screen shared
+/// for them (`_shareKept` in lib/features/help/help_session.dart). Later,
+/// they ask again, and the person answers again.
+pub const BACK_WITHIN: Duration = Duration::from_secs(30);
 /// How long someone may wait to be let in.
 const JOINING_WITHIN: Duration = Duration::from_secs(180);
 /// A viewer heard nothing from this long is gone (as the agent's).
@@ -513,7 +516,7 @@ impl Session {
             send(&mut old, &wire::ended_message("replaced"));
             let _ = old.peer.run_until(Instant::now() + Duration::from_millis(50));
             if matches!(old.stage, Stage::In | Stage::Asking) {
-                self.emit(HostEvent::Watching(None));
+                self.emit(HostEvent::Watching(None, false));
             }
         }
         match a.peer.waker() {
@@ -596,7 +599,8 @@ impl Session {
         send_binary(v, &wire::cursor_message(None));
         v.needs_key = true;
         let by = v.by.clone();
-        self.emit(HostEvent::Watching(Some(by)));
+        let view_only = v.rights & rights::CONTROL == 0;
+        self.emit(HostEvent::Watching(Some(by), view_only));
         self.wish_keyframe();
     }
 
@@ -886,7 +890,7 @@ impl Session {
         if let Some(v) = self.viewer.take()
             && matches!(v.stage, Stage::In | Stage::Asking)
         {
-            self.emit(HostEvent::Watching(None));
+            self.emit(HostEvent::Watching(None, false));
         }
         self.bell.set(None);
     }
