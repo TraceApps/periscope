@@ -15,6 +15,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::UNIX_EPOCH;
 
 use serde::Deserialize;
@@ -27,6 +28,19 @@ pub const CHUNK: usize = 60 * 1024;
 pub const RECEIVED: &str = "Received";
 /// What the person here shares.
 pub const SHARED: &str = "Shared";
+
+/// What a helper made where the rest is read only (files sent, folders
+/// made), theirs to change; and their folders sent whole that landed beside
+/// one of the person's by the same name. Kept by the session across the
+/// helper's connections.
+#[derive(Default)]
+pub struct Made {
+    paths: HashSet<PathBuf>,
+    landed: HashMap<PathBuf, PathBuf>,
+}
+
+/// [Made], shared with the session that keeps it.
+pub type Remembered = Arc<Mutex<Made>>;
 
 /// Said when the helper may look, not change.
 const LOOK_ONLY: &str = "They can look here, not change anything";
@@ -91,9 +105,9 @@ pub struct Shelf {
     /// Files the helper finished sending, and fetching, not yet told.
     received: Vec<PathBuf>,
     fetched: Vec<PathBuf>,
-    /// What the helper made in [drop_to] this session (files sent,
-    /// folders made), theirs to change when the rest is read only.
-    made: HashSet<PathBuf>,
+    /// What the helper made in [drop_to] this session, kept across their
+    /// connections (see [Made]).
+    made: Remembered,
     /// The rest of an answer too long for one message, sent before any
     /// file's next piece.
     more: VecDeque<Out>,
@@ -121,9 +135,21 @@ impl Shelf {
             writing: HashMap::new(),
             received: Vec::new(),
             fetched: Vec::new(),
-            made: HashSet::new(),
+            made: Remembered::default(),
             more: VecDeque::new(),
         })
+    }
+
+    /// As [new], with what the helper made kept from before (a connection
+    /// made again, the scope changed): theirs still.
+    pub fn sharing(scope: &Scope, made: Remembered) -> std::io::Result<Self> {
+        let mut shelf = Self::new(scope)?;
+        shelf.made = made;
+        Ok(shelf)
+    }
+
+    fn made(&self) -> MutexGuard<'_, Made> {
+        self.made.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Whether [path] may be changed (renamed, deleted, written over):
@@ -146,7 +172,7 @@ impl Shelf {
             if !at.starts_with(&self.drop_to) {
                 break;
             }
-            if at == self.drop_to || self.made.contains(at) {
+            if at == self.drop_to || self.made().paths.contains(at) {
                 return Ok(());
             }
             // The person's own folder: theirs, not the helper's.
@@ -159,12 +185,15 @@ impl Shelf {
 
     /// Whether the helper made [path], or the folder it's in.
     fn theirs(&self, path: &Path) -> bool {
-        path.starts_with(&self.drop_to) && path != self.drop_to && path.ancestors().any(|a| self.made.contains(a))
+        let made = self.made();
+        path.starts_with(&self.drop_to) && path != self.drop_to && path.ancestors().any(|a| made.paths.contains(a))
     }
 
     /// [path] and everything under it no longer the helper's (gone).
     fn forget(&mut self, path: &Path) {
-        self.made.retain(|m| !m.starts_with(path));
+        let mut made = self.made();
+        made.paths.retain(|m| !m.starts_with(path));
+        made.landed.retain(|_, to| !to.starts_with(path));
     }
 
     /// The root and its own folders, which stay, whatever the case of
@@ -174,11 +203,39 @@ impl Shelf {
         same(&self.root) || same(&self.drop_to) || self.shared.as_deref().is_some_and(same)
     }
 
+    /// A file of a folder sent whole, the folder named as one of the
+    /// person's own in [drop_to]: the helper's lands beside it ("Documents
+    /// (2)"), every file of it there, rather than in theirs.
+    fn beside(&self, to: PathBuf) -> PathBuf {
+        let Ok(rest) = to.strip_prefix(&self.drop_to) else { return to };
+        let mut parts = rest.components();
+        let (Some(Component::Normal(top)), Some(_)) = (parts.next(), parts.clone().next()) else { return to };
+        let folder = self.drop_to.join(top);
+        let landed = {
+            let mut made = self.made();
+            if let Some(at) = made.landed.get(&folder) {
+                at.clone()
+            } else if folder.symlink_metadata().is_err() || made.paths.contains(&folder) {
+                return to;
+            } else {
+                let name = top.to_string_lossy().into_owned();
+                let at = (2..).map(|n| self.drop_to.join(format!("{name} ({n})"))).find(|p| p.symlink_metadata().is_err()).unwrap_or(folder.clone());
+                made.landed.insert(folder.clone(), at.clone());
+                at
+            }
+        };
+        landed.join(parts.as_path())
+    }
+
     /// Where a file sent to [to] goes: there, or beside it ("name (2).ext")
     /// when the person's own file has that name and isn't the helper's to
     /// replace.
     fn landing(&self, to: PathBuf) -> PathBuf {
-        if self.writable || to.symlink_metadata().is_err() || self.theirs(&to) {
+        if self.writable {
+            return to;
+        }
+        let to = self.beside(to);
+        if to.symlink_metadata().is_err() || self.theirs(&to) {
             return to;
         }
         let (Some(dir), Some(stem)) = (to.parent(), to.file_stem().map(|s| s.to_string_lossy().into_owned())) else { return to };
@@ -201,7 +258,7 @@ impl Shelf {
             "list" => self.inside(&r.path).and_then(|p| list(&p)),
             "mkdir" => match self.inside(&r.path) {
                 Ok(p) => self.makeable(&p).and_then(|()| std::fs::create_dir(&p).map_err(|e| said(&e))).map(|()| {
-                    self.made.insert(p);
+                    self.made().paths.insert(p);
                     ok(())
                 }),
                 Err(e) => Err(e),
@@ -211,10 +268,11 @@ impl Shelf {
                 (Ok(from), Ok(to)) => self.changeable(&from).and(self.makeable(&to)).and_then(|()| rename(&from, &to)).map(|()| {
                     // Still theirs, by its new name.
                     if !self.writable {
-                        let moved: Vec<PathBuf> = self.made.iter().filter(|m| m.starts_with(&from)).cloned().collect();
+                        let moved: Vec<PathBuf> = self.made().paths.iter().filter(|m| m.starts_with(&from)).cloned().collect();
                         self.forget(&from);
-                        self.made.extend(moved.iter().filter_map(|m| m.strip_prefix(&from).ok().map(|rest| to.join(rest))));
-                        self.made.insert(to);
+                        let mut made = self.made();
+                        made.paths.extend(moved.iter().filter_map(|m| m.strip_prefix(&from).ok().map(|rest| to.join(rest))));
+                        made.paths.insert(to);
                     }
                     ok(())
                 }),
@@ -245,7 +303,7 @@ impl Shelf {
                     let allowed = if p.symlink_metadata().is_ok() { self.changeable(&p) } else { self.makeable(&p) };
                     allowed.and_then(|()| start_writing(&p, r.size)).map(|(w, folders)| {
                         if !self.writable {
-                            self.made.extend(folders);
+                            self.made().paths.extend(folders);
                         }
                         self.writing.insert(id, w);
                         json!({ "ready": true })
@@ -258,7 +316,7 @@ impl Shelf {
                     let to = w.to.clone();
                     finish(w).map(|()| {
                         if !self.writable {
-                            self.made.insert(to.clone());
+                            self.made().paths.insert(to.clone());
                         }
                         self.received.push(to);
                         json!({ "done": true })
@@ -758,5 +816,39 @@ mod tests {
             names += part["entries"].as_array().unwrap().len();
         }
         assert_eq!(names, 4000);
+    }
+
+    #[test]
+    fn a_folder_sent_by_a_name_the_person_uses_lands_beside_theirs() {
+        let (mut s, root) = storage(false);
+        let download = root.join("Download");
+        std::fs::create_dir_all(download.join("Documents")).unwrap();
+        std::fs::write(download.join("Documents").join("tax.pdf"), b"theirs").unwrap();
+        // The helper sends their own "Documents" folder, file by file.
+        assert_eq!(send(&mut s, 1, &download.join("Documents").join("a.txt"), b"a")["done"], true);
+        assert_eq!(send(&mut s, 2, &download.join("Documents").join("Inner").join("b.txt"), b"b")["done"], true);
+        assert_eq!(std::fs::read(download.join("Documents (2)").join("a.txt")).unwrap(), b"a");
+        assert_eq!(std::fs::read(download.join("Documents (2)").join("Inner").join("b.txt")).unwrap(), b"b");
+        // Theirs untouched, and nothing of the helper's in it.
+        assert_eq!(std::fs::read(download.join("Documents").join("tax.pdf")).unwrap(), b"theirs");
+        assert!(!download.join("Documents").join("a.txt").exists());
+    }
+
+    #[test]
+    fn what_the_helper_sent_is_still_theirs_after_they_connect_again() {
+        let (s0, root) = storage(false);
+        let scope = Scope { root: root.clone(), received: root.join("Download"), shared: None, writable: false };
+        drop(s0);
+        let made = Remembered::default();
+        let download = root.join("Download");
+        let mut s = Shelf::sharing(&scope, made.clone()).unwrap();
+        assert_eq!(send(&mut s, 1, &download.join("notes.txt"), b"one")["done"], true);
+        drop(s);
+        // A new connection, a new shelf, the same session.
+        let mut s = Shelf::sharing(&scope, made).unwrap();
+        assert_eq!(send(&mut s, 2, &download.join("notes.txt"), b"two")["done"], true);
+        assert_eq!(std::fs::read(download.join("notes.txt")).unwrap(), b"two");
+        let r = reply(s.text(&format!(r#"{{"op":"delete","id":3,"path":"{}/notes.txt"}}"#, download.display())));
+        assert_eq!(r["ok"], true);
     }
 }

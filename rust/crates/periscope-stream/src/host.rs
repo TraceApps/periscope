@@ -414,6 +414,9 @@ struct Session {
     viewer: Option<Viewer>,
     /// Let in lately: (fingerprint, by, rights, when).
     lately: VecDeque<(String, String, u8, Instant)>,
+    /// What helpers made in the phone's files where the rest is read
+    /// only, theirs still when they connect again.
+    made: host_files::Remembered,
     start: Instant,
     stopping: bool,
 }
@@ -439,6 +442,7 @@ impl Session {
             own,
             viewer: None,
             lately: VecDeque::new(),
+            made: host_files::Remembered::default(),
             start: Instant::now(),
             stopping: false,
         }
@@ -503,7 +507,7 @@ impl Session {
                 if let Some(v) = self.viewer.as_mut().filter(|v| v.files.is_some() && v.rights & rights::FILES != 0) {
                     // What was under way was under the old scope.
                     v.held.clear();
-                    v.shelf = shelf_for(self.files.as_ref());
+                    v.shelf = shelf_for(self.files.as_ref(), &self.made);
                 }
             }
             Command::Stop => self.stopping = true,
@@ -706,7 +710,7 @@ impl Session {
                     v.files = Some(id);
                     // Only for a helper let in with files, once let in.
                     if v.rights & rights::FILES != 0 {
-                        v.shelf = shelf_for(self.files.as_ref());
+                        v.shelf = shelf_for(self.files.as_ref(), &self.made);
                     }
                 }
                 Event::ChannelOpen(_, label) if label == "moves" => {}
@@ -890,6 +894,10 @@ impl Session {
         if let Some(v) = self.viewer.take()
             && matches!(v.stage, Stage::In | Stage::Asking)
         {
+            // Back within the moment counts from now, when they dropped.
+            if v.stage == Stage::In {
+                left_now(&mut self.lately, &v.fingerprint, &v.by, Instant::now());
+            }
             self.emit(HostEvent::Watching(None, false));
         }
         self.bell.set(None);
@@ -913,8 +921,16 @@ fn about_for(about: &About, rights: u8) -> About {
 }
 
 /// An answer or a piece of a file, on the viewer's files channel.
-fn shelf_for(scope: Option<&Scope>) -> Option<Shelf> {
-    Shelf::new(scope?).map_err(|e| tracing::warn!("help: no files folder: {e}")).ok()
+/// The time a viewer let in lately ([fingerprint], [by]) left, so being let
+/// straight back in counts from the drop, not from when they came.
+fn left_now(lately: &mut VecDeque<(String, String, u8, Instant)>, fingerprint: &str, by: &str, now: Instant) {
+    for e in lately.iter_mut().filter(|e| e.0 == fingerprint && e.1 == by) {
+        e.3 = now;
+    }
+}
+
+fn shelf_for(scope: Option<&Scope>, made: &host_files::Remembered) -> Option<Shelf> {
+    Shelf::sharing(scope?, made.clone()).map_err(|e| tracing::warn!("help: no files folder: {e}")).ok()
 }
 
 /// An answer, after anything held back, so it never overtakes the file it
@@ -1312,5 +1328,25 @@ mod tests {
         let helping = about_for(&about, rights::CONTROL | rights::FILES);
         assert!(helping.limits.is_empty());
         assert!(helping.files);
+    }
+}
+
+#[cfg(test)]
+mod back_tests {
+    use super::*;
+
+    #[test]
+    fn back_within_the_moment_counts_from_the_drop() {
+        let came = Instant::now();
+        let mut lately = VecDeque::from([("fp".to_owned(), "Jo".to_owned(), rights::CONTROL | rights::FILES, came)]);
+        // Watching for a minute, then dropped.
+        let dropped = came + Duration::from_secs(60);
+        left_now(&mut lately, "fp", "Jo", dropped);
+        let back = dropped + Duration::from_secs(20);
+        lately.retain(|(.., at)| back.duration_since(*at) < BACK_WITHIN);
+        assert_eq!(lately.len(), 1, "still let straight back in");
+        // Someone else's entry is theirs alone.
+        left_now(&mut lately, "other", "Jo", back);
+        assert_eq!(lately[0].3, dropped);
     }
 }
