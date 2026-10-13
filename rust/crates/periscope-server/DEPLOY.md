@@ -56,7 +56,9 @@ copies the image straight across over SSH and does this step too.)
 
 - **Cloudflare Tunnel**: add a public hostname (`periscope.example.com`)
   whose service is `http://<this machine>:28740`. WebSockets are on by
-  default; nothing else to set.
+  default; nothing else to set. Leave Cloudflare Access (or any other login
+  page) off this hostname: the agents, the app and the links you send can't
+  get past it. See [No login page in front of it](https://github.com/TraceApps/periscope/blob/dev/docs/server.md#no-login-page-in-front-of-it).
 - **Router**: forward **UDP** port 28740 to this machine (ASUS: WAN →
   Virtual Server / Port Forwarding, protocol UDP).
 

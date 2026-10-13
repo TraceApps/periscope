@@ -59,6 +59,29 @@ PERISCOPE_RELAY_ADDRESS=yourname.example.net:28740
 The step-by-step guide, with the tunnel, the router and every setting, is
 [Running Periscope Server](https://github.com/TraceApps/periscope/blob/dev/rust/crates/periscope-server/DEPLOY.md).
 
+### No login page in front of it
+
+Don't put a login page in front of Periscope Server: Cloudflare Access,
+Authelia or Authentik as forward auth, or basic auth at your reverse proxy.
+Most of what reaches the server can't get past that page:
+
+- the agents on your computers, which connect to `/api/agent`;
+- the Periscope app, which signs in to the server itself and sends its own
+  sign-in with every request;
+- people you send a link to, who have no account with your proxy: Help
+  Someone (`/help`), share links (`/share/`), invites and password resets
+  (`/invite/`, `/reset/`), and install links (`/join/`, which download the
+  agent from `/downloads/`).
+
+Each of those gets the proxy's sign-in page instead of Periscope. Leaving
+their paths open means leaving `/api/` open, which is nearly the whole
+server, so the proxy's login would add nothing.
+
+Periscope guards its own door: its sign-in, two-step verification, and
+wrong tries held back (see [Security](#security)). To sign in with the
+account you already have in Authelia, Authentik or Keycloak, add it under
+[Single sign-on](#single-sign-on) instead.
+
 ## Settings from the environment
 
 Everything here is optional except the first two, and works from a `.env`

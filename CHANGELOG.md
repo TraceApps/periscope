@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **The server guide says to keep any login page off Periscope Server** (Cloudflare Access, Authelia or Authentik as forward auth, basic auth at the proxy): the agents, the app and the links you send (Help Someone, share, invite, install) can't get past one, and leaving their paths open leaves nearly the whole server open. Single Sign-On is how to use the same account instead.
+
 ## [1.0.0-dev12] - 2026-10-13
 
 ### Added
