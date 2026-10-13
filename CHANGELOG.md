@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0-dev12] - 2026-10-13
+
 ### Added
 
 - **Capture Mouse in the Windows and Linux app** (X11, and Wayland where the desktop has pointer lock: KDE, GNOME, Sway), as on Android and in the browser: the mouse's own movement goes to the computer, before the system's acceleration, with the pointer hidden (and held in the window on Windows); Ctrl+Alt+Shift+Z, leaving the window or the session ending lets it go (Release Mouse in the menu on Android), and nothing in the window takes clicks meanwhile, the title bar included. RDP and VNC sessions in the app have it too, moving the pointer by as much as the mouse goes, as the web console's do.
