@@ -11,6 +11,7 @@
 
 ### Fixed
 
+- **Get Help, This Phone to Look At: the phone's Download folder stays as it was.** A helper could delete, rename or replace files already there; now only what they send is theirs to change, and a file sent by a name already used lands beside it. A download shows in the phone's list as it starts, even if it's cancelled.
 - **A computer that asks you to sign in keeps your saved codec, Game Mode and virtual display:** what the viewer or app said while it signed in was dropped, so they applied only once changed again.
 - **The server's `compose.yml` starts again:** it listed `PERISCOPE_PASSWORD_LOGIN` twice, and Docker Compose refuses a file with a repeated key.
 - **Send Microphone says when no microphone could be opened,** as the web console's does, instead of waiting for the computer to ask forever.

@@ -603,8 +603,9 @@ reach, and can change it at any time:
 - **Only Files I Share** (the default): the files they pick with **Share
   Files With** show in **Browse Files**, in Shared. Nothing else.
 - **This Phone, to Look At**: you browse and download anything in the
-  phone's storage, but can't change anything (what you send still lands
-  in Download).
+  phone's storage, but can't change anything. What you send still lands in
+  Download, beside what's there and never over it, and only what you sent
+  is yours to rename or delete.
 - **This Phone, to Change Too**: you can also rename and delete files, and
   put them anywhere.
 
