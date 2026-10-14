@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- **A Windows computer woken over the network shows its screen:** Windows leaves the display off and the session locked without its lock screen, and refuses everyone the screen until the display is on, so a session waited for its first picture forever. The agent turns the display on (the pointer moved a pixel and back) when the screen is refused, and keeps the computer and its display awake while it's watched, so it isn't put back to sleep two minutes after waking.
 - **The app's connecting screen no longer tints the window around it:** the computer's last picture, blurred behind it, spread its colors over the tab bar, the title bar and the sidebar.
 - **A Linux AppImage installs its new icon even when it's the same size as the old one.**
 

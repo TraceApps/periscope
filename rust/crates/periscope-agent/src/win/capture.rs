@@ -198,12 +198,15 @@ fn duplicate(
     // Since when the screen's been refused, and whether the sessions have
     // been said for it.
     let mut refused: Option<(Instant, bool)> = None;
+    let mut nudged: Option<Instant> = None;
+    let _awake = super::desktop::KeptAwake::new();
     while alive.load(Ordering::Relaxed) {
         // On the desktop that has the input (UAC and the lock screen have
         // their own, which only a SYSTEM agent can reach).
         super::desktop::follow_input();
         match Duplication::new(&o) {
             Ok(mut d) => {
+                nudged = None;
                 if let Some((since, _)) = refused.take() {
                     logln!("watching {} after {} s refused", o.name, since.elapsed().as_secs());
                 }
@@ -251,6 +254,16 @@ fn duplicate(
                 // or another desktop apart.
                 if denied {
                     let (since, told) = refused.get_or_insert((Instant::now(), false));
+                    // Past a desktop switching (a second): the display may
+                    // be off (woken over the network), so it's turned on,
+                    // every 2 s while refused.
+                    if since.elapsed() >= Duration::from_secs(1) && nudged.is_none_or(|n| n.elapsed() >= Duration::from_secs(2)) {
+                        if nudged.is_none() {
+                            logln!("turning the display on (refused while it may be off)");
+                        }
+                        nudged = Some(Instant::now());
+                        super::desktop::wake_display();
+                    }
                     if !*told && since.elapsed() >= Duration::from_secs(3) {
                         *told = true;
                         logln!("{} refused for 3 s: {}", o.name, super::desktop::sessions_said());

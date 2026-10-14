@@ -172,3 +172,40 @@ pub fn sessions_said() -> String {
     said.push_str(&format!("; input on {}", input_name()));
     said
 }
+
+/// Keeps the computer and its display awake while the screen is watched,
+/// until dropped: a computer woken over the network is otherwise put back
+/// to sleep after a couple of minutes with nobody at it, viewer or not, and
+/// its display may be left off.
+pub struct KeptAwake;
+
+impl KeptAwake {
+    pub fn new() -> Self {
+        use windows::Win32::System::Power::{ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED, SetThreadExecutionState};
+        // SAFETY: this thread's own request, undone when dropped.
+        unsafe { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED) };
+        Self
+    }
+}
+
+impl Drop for KeptAwake {
+    fn drop(&mut self) {
+        use windows::Win32::System::Power::{ES_CONTINUOUS, SetThreadExecutionState};
+        // SAFETY: as above.
+        unsafe { SetThreadExecutionState(ES_CONTINUOUS) };
+    }
+}
+
+/// Turns the display on, as someone at the computer would: the pointer
+/// moved a pixel and back. Woken over the network, Windows leaves the
+/// display off and the session locked without showing its lock screen,
+/// and refuses everyone the screen (the service too) until it's on.
+pub fn wake_display() {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_MOVE, MOUSEINPUT, SendInput};
+    let mv = |dx: i32| INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 { mi: MOUSEINPUT { dx, dy: 0, mouseData: 0, dwFlags: MOUSEEVENTF_MOVE, time: 0, dwExtraInfo: 0 } },
+    };
+    // SAFETY: two inputs, sized as asked.
+    unsafe { SendInput(&[mv(1), mv(-1)], std::mem::size_of::<INPUT>() as i32) };
+}
