@@ -12,9 +12,9 @@ import 'dart:io';
 ///
 /// Rewrites only what changed, and never fails startup. Does nothing except
 /// in an AppImage.
-Future<void> integrateAppImage() async {
+Future<void> integrateAppImage({Map<String, String>? environment}) async {
   if (!Platform.isLinux) return;
-  final env = Platform.environment;
+  final env = environment ?? Platform.environment;
   final appImage = env['APPIMAGE']; // set only inside a running AppImage
   final appDir = env['APPDIR']; // where it is mounted
   final home = env['HOME'];
@@ -34,7 +34,9 @@ Future<void> integrateAppImage() async {
     );
     if (appDir != null && icon.existsSync()) {
       final target = File('$data/icons/hicolor/256x256/apps/$appId.png');
-      if (!target.existsSync() || target.lengthSync() != icon.lengthSync()) {
+      // By content: a new icon can be the same size as the old one.
+      final bytes = icon.readAsBytesSync();
+      if (!target.existsSync() || !_same(target.readAsBytesSync(), bytes)) {
         target.parent.createSync(recursive: true);
         icon.copySync(target.path);
         iconChanged = true;
@@ -97,4 +99,12 @@ Future<void> integrateAppImage() async {
   } catch (_) {
     // A nicety; never a reason for Periscope not to start.
   }
+}
+
+bool _same(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }

@@ -5,6 +5,12 @@
 ### Changed
 
 - **The server guide says to keep any login page off Periscope Server** (Cloudflare Access, Authelia or Authentik as forward auth, basic auth at the proxy): the agents, the app and the links you send (Help Someone, share, invite, install) can't get past one, and leaving their paths open leaves nearly the whole server open. Single Sign-On is how to use the same account instead.
+- **A Windows computer whose screen Windows keeps refusing says why in its log:** after 3 seconds, one line with the agent's session and the one on the monitor (at the computer or by Remote Desktop, locked or not, who's signed in) and the desktop with the input, then a line once it's watched again.
+
+### Fixed
+
+- **The app's connecting screen no longer tints the window around it:** the computer's last picture, blurred behind it, spread its colors over the tab bar, the title bar and the sidebar.
+- **A Linux AppImage installs its new icon even when it's the same size as the old one.**
 
 ## [1.0.0-dev12] - 2026-10-13
 

@@ -173,57 +173,62 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
 
     final backdrop = widget.backdrop;
     if (widget.retrying && !ended) return _retryingView(context, c, t, l);
-    return Stack(
-      fit: StackFit.expand,
-      children: <Widget>[
-        ColoredBox(color: c.canvas),
-        if (backdrop != null)
-          ImageFiltered(
-            imageFilter: ui.ImageFilter.blur(
-              sigmaX: 36,
-              sigmaY: 36,
-              tileMode: TileMode.clamp,
-            ),
-            child: Opacity(
-              opacity: ended ? 0.25 : 0.55,
-              child: Image.memory(
-                backdrop,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
+    // Clipped: a blur paints past its child's edges (about three times its
+    // sigma), which put the last picture's colors over the tab bar and the
+    // sidebar. The web console's container clips the same way.
+    return ClipRect(
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          ColoredBox(color: c.canvas),
+          if (backdrop != null)
+            ImageFiltered(
+              imageFilter: ui.ImageFilter.blur(
+                sigmaX: 36,
+                sigmaY: 36,
+                tileMode: TileMode.clamp,
+              ),
+              child: Opacity(
+                opacity: ended ? 0.25 : 0.55,
+                child: Image.memory(
+                  backdrop,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                ),
               ),
             ),
-          ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: const Alignment(0, -0.2),
-              radius: 1.1,
-              colors: <Color>[
-                Color.lerp(
-                  c.canvas,
-                  ended ? c.danger : c.accent,
-                  0.08,
-                )!.withValues(alpha: backdrop == null ? 1 : 0.55),
-                c.canvas.withValues(alpha: backdrop == null ? 1 : 0.85),
-              ],
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(0, -0.2),
+                radius: 1.1,
+                colors: <Color>[
+                  Color.lerp(
+                    c.canvas,
+                    ended ? c.danger : c.accent,
+                    0.08,
+                  )!.withValues(alpha: backdrop == null ? 1 : 0.55),
+                  c.canvas.withValues(alpha: backdrop == null ? 1 : 0.85),
+                ],
+              ),
             ),
-          ),
-          child: _OffTheCrease(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(Tk.s5),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: AnimatedSwitcher(
-                  duration: Tk.move,
-                  child: ended
-                      ? _ended(context, c, t, l)
-                      : _connecting(context, c, t, l),
+            child: _OffTheCrease(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(Tk.s5),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: AnimatedSwitcher(
+                    duration: Tk.move,
+                    child: ended
+                        ? _ended(context, c, t, l)
+                        : _connecting(context, c, t, l),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -235,96 +240,98 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
   ) {
     final backdrop = widget.backdrop;
     final counting = widget.stage == SessionStage.reconnecting;
-    return Stack(
-      fit: StackFit.expand,
-      children: <Widget>[
-        ColoredBox(color: c.surround),
-        // The picture as it was, held still, grayed and softened, so it
-        // reads as not live (the web console and the browser viewer do the
-        // same).
-        if (backdrop != null)
-          ImageFiltered(
-            imageFilter: ui.ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-            child: ColorFiltered(
-              colorFilter: const ColorFilter.matrix(<double>[
-                0.2126, 0.7152, 0.0722, 0, 0, //
-                0.2126, 0.7152, 0.0722, 0, 0, //
-                0.2126, 0.7152, 0.0722, 0, 0, //
-                0, 0, 0, 1, 0,
-              ]),
-              child: Opacity(
-                opacity: 0.4,
-                child: Image.memory(
-                  backdrop,
-                  fit: BoxFit.contain,
-                  gaplessPlayback: true,
+    return ClipRect(
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          ColoredBox(color: c.surround),
+          // The picture as it was, held still, grayed and softened, so it
+          // reads as not live (the web console and the browser viewer do the
+          // same).
+          if (backdrop != null)
+            ImageFiltered(
+              imageFilter: ui.ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+              child: ColorFiltered(
+                colorFilter: const ColorFilter.matrix(<double>[
+                  0.2126, 0.7152, 0.0722, 0, 0, //
+                  0.2126, 0.7152, 0.0722, 0, 0, //
+                  0.2126, 0.7152, 0.0722, 0, 0, //
+                  0, 0, 0, 1, 0,
+                ]),
+                child: Opacity(
+                  opacity: 0.4,
+                  child: Image.memory(
+                    backdrop,
+                    fit: BoxFit.contain,
+                    gaplessPlayback: true,
+                  ),
                 ),
               ),
             ),
-          ),
-        _OffTheCrease(
-          child: Padding(
-            padding: const EdgeInsets.all(Tk.s4),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: c.surfaceRaised.withValues(alpha: 0.94),
-                  borderRadius: BorderRadius.circular(Tk.radiusLg),
-                  border: Border.all(color: c.borderStrong),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    Tk.s4,
-                    Tk.s4,
-                    Tk.s2,
-                    Tk.s2,
+          _OffTheCrease(
+            child: Padding(
+              padding: const EdgeInsets.all(Tk.s4),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 400),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: c.surfaceRaised.withValues(alpha: 0.94),
+                    borderRadius: BorderRadius.circular(Tk.radiusLg),
+                    border: Border.all(color: c.borderStrong),
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                          const SizedBox(width: Tk.s3),
-                          Expanded(
-                            child: Text(
-                              widget.detail,
-                              style: t.bodyMedium?.copyWith(
-                                color: c.textPrimary,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Tk.s4,
+                      Tk.s4,
+                      Tk.s2,
+                      Tk.s2,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            const SizedBox(width: Tk.s3),
+                            Expanded(
+                              child: Text(
+                                widget.detail,
+                                style: t.bodyMedium?.copyWith(
+                                  color: c.textPrimary,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: Tk.s2),
-                        ],
-                      ),
-                      const SizedBox(height: Tk.s2),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: <Widget>[
-                          TextButton(
-                            onPressed: widget.onClose,
-                            child: Text(l.commonCancel),
-                          ),
-                          if (counting)
+                            const SizedBox(width: Tk.s2),
+                          ],
+                        ),
+                        const SizedBox(height: Tk.s2),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: <Widget>[
                             TextButton(
-                              onPressed: widget.onReconnect,
-                              child: Text(l.sessionReconnectNow),
+                              onPressed: widget.onClose,
+                              child: Text(l.commonCancel),
                             ),
-                        ],
-                      ),
-                    ],
+                            if (counting)
+                              TextButton(
+                                onPressed: widget.onReconnect,
+                                child: Text(l.sessionReconnectNow),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
