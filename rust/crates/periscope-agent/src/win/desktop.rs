@@ -83,3 +83,92 @@ pub fn follow_input() -> bool {
         moved
     }
 }
+
+/// The input desktop's name ("Default", "Winlogon", "Screen-saver"), or
+/// "?" when it can't be opened.
+fn input_name() -> String {
+    // SAFETY: opened, named and closed here; the buffer's length is given.
+    unsafe {
+        let Ok(input) = OpenInputDesktop(DESKTOP_CONTROL_FLAGS(0), false, DESKTOP_ACCESS_FLAGS(0x0001)) else {
+            return "?".to_owned();
+        };
+        let mut name = [0u16; 128];
+        let mut needed = 0u32;
+        let _ = GetUserObjectInformationW(HANDLE(input.0), UOI_NAME, Some(name.as_mut_ptr().cast()), (name.len() * 2) as u32, Some(&mut needed));
+        let _ = CloseDesktop(input);
+        from_wide(&name)
+    }
+}
+
+/// What Windows says about the sessions, for a log line when the screen is
+/// refused: this process's session and the one on the monitor, how each is
+/// connected (at the computer or by Remote Desktop, locked or not), any
+/// other active session, and the desktop with the input.
+pub fn sessions_said() -> String {
+    use windows::Win32::System::RemoteDesktop::{
+        ProcessIdToSessionId, WTS_CURRENT_SERVER_HANDLE, WTS_SESSION_INFOW, WTSActive, WTSClientProtocolType, WTSEnumerateSessionsW, WTSFreeMemory,
+        WTSGetActiveConsoleSessionId, WTSINFOEXW, WTSQuerySessionInformationW, WTSSessionInfoEx,
+    };
+    use windows::Win32::System::Threading::GetCurrentProcessId;
+    use windows::core::PWSTR;
+    let describe = |session: u32| -> String {
+        // SAFETY: Windows' own buffers, read once and freed.
+        unsafe {
+            let mut buf = PWSTR::null();
+            let mut len = 0u32;
+            let mut parts = Vec::new();
+            if WTSQuerySessionInformationW(Some(WTS_CURRENT_SERVER_HANDLE), session, WTSSessionInfoEx, &mut buf, &mut len).is_ok() && !buf.is_null() {
+                let info = &*(buf.0 as *const WTSINFOEXW);
+                if info.Level == 1 {
+                    let l1 = info.Data.WTSInfoExLevel1;
+                    // WTS_CONNECTSTATE_CLASS: 0 active, 1 connected, 4 disconnected ...
+                    let state = match l1.SessionState.0 {
+                        0 => "active".to_owned(),
+                        1 => "connected".to_owned(),
+                        4 => "disconnected".to_owned(),
+                        n => format!("state {n}"),
+                    };
+                    parts.push(state);
+                    // WTS_SESSIONSTATE_LOCK 0, _UNLOCK 1, _UNKNOWN -1.
+                    parts.push(match l1.SessionFlags { 0 => "locked", 1 => "unlocked", _ => "lock unknown" }.to_owned());
+                    let user = from_wide(&l1.UserName);
+                    parts.push(if user.is_empty() { "nobody signed in".to_owned() } else { format!("{user} signed in") });
+                }
+                WTSFreeMemory(buf.0 as *mut _);
+            }
+            let mut buf = PWSTR::null();
+            if WTSQuerySessionInformationW(Some(WTS_CURRENT_SERVER_HANDLE), session, WTSClientProtocolType, &mut buf, &mut len).is_ok() && !buf.is_null() {
+                // 0 at the computer, 2 Remote Desktop.
+                let kind = *(buf.0 as *const u16);
+                parts.push(match kind { 0 => "at the computer", 2 => "Remote Desktop", _ => "other" }.to_owned());
+                WTSFreeMemory(buf.0 as *mut _);
+            }
+            format!("session {session} ({})", parts.join(", "))
+        }
+    };
+    let mut mine = u32::MAX;
+    // SAFETY: plain queries.
+    let (console, _) = unsafe { (WTSGetActiveConsoleSessionId(), ProcessIdToSessionId(GetCurrentProcessId(), &mut mine)) };
+    let mut said = format!("this agent in {}", describe(mine));
+    if console != mine {
+        said.push_str(&format!("; on the monitor: {}", if console == u32::MAX { "no session".to_owned() } else { describe(console) }));
+    } else {
+        said.push_str("; it's the one on the monitor");
+    }
+    // Others active (someone in by Remote Desktop).
+    let mut list: *mut WTS_SESSION_INFOW = std::ptr::null_mut();
+    let mut count = 0u32;
+    // SAFETY: Windows fills the list and its length; freed below.
+    unsafe {
+        if WTSEnumerateSessionsW(Some(WTS_CURRENT_SERVER_HANDLE), 0, 1, &mut list, &mut count).is_ok() && !list.is_null() {
+            for s in std::slice::from_raw_parts(list, count as usize) {
+                if s.State == WTSActive && s.SessionId != mine && s.SessionId != console && s.SessionId != 0 {
+                    said.push_str(&format!("; also active: {}", describe(s.SessionId)));
+                }
+            }
+            WTSFreeMemory(list.cast());
+        }
+    }
+    said.push_str(&format!("; input on {}", input_name()));
+    said
+}

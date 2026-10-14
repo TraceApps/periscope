@@ -195,12 +195,18 @@ fn duplicate(
     alive: Arc<AtomicBool>,
 ) {
     let mut said = String::new();
+    // Since when the screen's been refused, and whether the sessions have
+    // been said for it.
+    let mut refused: Option<(Instant, bool)> = None;
     while alive.load(Ordering::Relaxed) {
         // On the desktop that has the input (UAC and the lock screen have
         // their own, which only a SYSTEM agent can reach).
         super::desktop::follow_input();
         match Duplication::new(&o) {
             Ok(mut d) => {
+                if let Some((since, _)) = refused.take() {
+                    logln!("watching {} after {} s refused", o.name, since.elapsed().as_secs());
+                }
                 said.clear();
                 super::desktop::OUT_OF_REACH.store(false, Ordering::Relaxed);
                 if d.size != size {
@@ -238,6 +244,17 @@ fn duplicate(
                 if e != said {
                     logln!("can't watch {}: {e}", o.name);
                     said = e;
+                }
+                // Refused for a while (not a desktop switching): what
+                // Windows says about the sessions, once, so the log tells
+                // a Remote Desktop session, a locked or disconnected one,
+                // or another desktop apart.
+                if denied {
+                    let (since, told) = refused.get_or_insert((Instant::now(), false));
+                    if !*told && since.elapsed() >= Duration::from_secs(3) {
+                        *told = true;
+                        logln!("{} refused for 3 s: {}", o.name, super::desktop::sessions_said());
+                    }
                 }
                 std::thread::sleep(Duration::from_millis(250));
             }
