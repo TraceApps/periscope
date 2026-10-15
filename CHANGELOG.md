@@ -2,11 +2,6 @@
 
 ## [Unreleased]
 
-### Changed
-
-- **The server guide says to keep any login page off Periscope Server** (Cloudflare Access, Authelia or Authentik as forward auth, basic auth at the proxy): the agents, the app and the links you send (Help Someone, share, invite, install) can't get past one, and leaving their paths open leaves nearly the whole server open. Single Sign-On is how to use the same account instead.
-- **A Windows computer whose screen Windows keeps refusing says why in its log:** after 3 seconds, one line with the agent's session and the one on the monitor (at the computer or by Remote Desktop, locked or not, who's signed in) and the desktop with the input, then a line once it's watched again.
-
 ### Added
 
 - **Wake-on-LAN in the web console,** from the lightning button on Computers, as in the app: what can be woken with a Wake button each (Online once it answers), saved hosts that still need a MAC address with Add MAC, and how to find one. The app's Wake-on-LAN screen now lists the server's computers you may wake too, as the web's does.
@@ -20,6 +15,8 @@
 
 - **A computer's menu has the same items in the same order in the app and the web console:** Connect, Files, Wake, Power, then the rest. The app's menu gains Connect, and Files and the Power menu for the server's computers; the web's gains Select.
 - **The Kind filter matches:** only the kinds you have, each with its icon, in the same order (Agent, RDP, VNC, SSH, SFTP), and only when there are two or more to choose from.
+- **The server guide says to keep any login page off Periscope Server** (Cloudflare Access, Authelia or Authentik as forward auth, basic auth at the proxy): the agents, the app and the links you send (Help Someone, share, invite, install) can't get past one, and leaving their paths open leaves nearly the whole server open. Single Sign-On is how to use the same account instead.
+- **A Windows computer whose screen Windows keeps refusing says why in its log:** after 3 seconds, one line with the agent's session and the one on the monitor (at the computer or by Remote Desktop, locked or not, who's signed in) and the desktop with the input, then a line once it's watched again.
 
 ### Fixed
 
