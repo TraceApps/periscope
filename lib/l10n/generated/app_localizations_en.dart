@@ -7035,7 +7035,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsVideoCodecBody =>
-      'For Periscope computers. H.265 sends the same picture in less bandwidth where this phone and the computer both support it; if it won\'t decode here, H.264 takes over by itself.';
+      'For Periscope computers. H.265 sends the same picture in less bandwidth where this device and the computer both support it; if it won\'t decode here, H.264 takes over by itself.';
 
   @override
   String get settingsVideoCodecH264 => 'H.264';

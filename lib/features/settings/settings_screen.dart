@@ -1147,9 +1147,11 @@ class _SectionBody extends StatelessWidget {
             title: context.l10n.settingsVideoCodec,
             subtitle: context.l10n.settingsVideoCodecBody,
             value: s.videoCodec,
+            // Automatic first, as the session's Video menu and the
+            // browser's settings order them.
             options: <String, String>{
-              'h264': context.l10n.settingsVideoCodecH264,
               'auto': context.l10n.settingsVideoCodecAuto,
+              'h264': context.l10n.settingsVideoCodecH264,
               'h265': context.l10n.settingsVideoCodecH265,
             },
             onChanged: s.setVideoCodec,

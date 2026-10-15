@@ -1664,5 +1664,22 @@
   "filesTransfers",
   "filesCanceled",
   "filesCancelTransfer",
-  "filesFailed"
+  "filesFailed",
+  "settingsVideoCodec",
+  "settingsVideoCodecBody",
+  "settingsVideoCodecAuto",
+  "settingsVideoCodecH264",
+  "settingsVideoCodecH265",
+  "settingsStatsBody",
+  "settingsChooseSendFolder",
+  "settingsChooseSendFolderBody",
+  "settingsChooseSaveFolder",
+  "settingsChooseSaveFolderBody",
+  "settingsTouchMode",
+  "settingsTouchTrackpad",
+  "settingsTouchDirect",
+  "settingsTouchTrackpadBody",
+  "settingsTouchDirectBody",
+  "filesRefresh",
+  "filesOpenFailed"
 ]

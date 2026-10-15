@@ -4,6 +4,7 @@
      settings (admins) under Server. -->
 <script>
   import AppearanceCard from '../lib/AppearanceCard.svelte';
+  import RemoteDesktopCard from '../lib/RemoteDesktopCard.svelte';
   import { balanced } from '../lib/balanced.js';
   import { t } from '../lib/i18n.js';
   import Icon from '../lib/Icon.svelte';
@@ -30,6 +31,7 @@
 <!-- Side by side on a wide window, as the app's Settings (BalancedColumns). -->
 <div class="cards" use:balanced={{ gap: 20 }}>
   <AppearanceCard />
+  <RemoteDesktopCard />
 
 
   <section class="card panel" aria-labelledby="support">

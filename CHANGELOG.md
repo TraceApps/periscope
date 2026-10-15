@@ -9,6 +9,9 @@
 
 ### Added
 
+- **Remote Desktop settings in the web console:** Video Codec, Show Performance, Choose Where to Send and Choose Where to Save (and Touch Mode on a touch screen), kept in the browser and used by its sessions, as the app's Remote Desktop settings are for that device. Before, they could only be changed from inside a session.
+- **Copy the Computer's Clipboard in the browser viewer's More menu,** as the app and the web console have it.
+- **The web console's file browser has Refresh, Download in each file's menu, and a folder that won't open says so with Try Again,** as the app's does.
 - **Cancel for file transfers,** in the app and the browser alike: each running row in Transfers (Browse Files, and SFTP in the app) has a Cancel button, and so do the notices for files dropped into a Periscope computer's session or saved from it, and the web console's uploads (its file browser and Shared Files). A stopped transfer says Canceled and leaves nothing half-written behind, here or on the computer.
 
 ### Fixed

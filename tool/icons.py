@@ -88,6 +88,7 @@ VIEWER_NAMES = [
     "check-circle",
     "clipboard-text",
     "control",
+    "copy",
     "corners-in",
     "corners-out",
     "crosshair",

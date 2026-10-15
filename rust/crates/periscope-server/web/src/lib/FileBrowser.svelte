@@ -51,6 +51,9 @@
     return out;
   });
 
+  // A folder that wouldn't open: said in place of the list with Try
+  // Again, as the app says it (the folder shown stays the last that opened).
+  let openFailed = $state(null);
   async function load(to) {
     busy = true;
     error = '';
@@ -58,10 +61,19 @@
       const r = await api('GET', `${base}${to ? `?path=${encodeURIComponent(to)}` : ''}`);
       path = r.path;
       entries = r.entries;
+      openFailed = null;
     } catch (e) {
-      error = e.message;
+      openFailed = { to, why: t('filesOpenFailed', { path: to || t('filesHome'), error: e.message }) };
     }
     busy = false;
+  }
+
+  // A file saved here, from its row's menu as from its name.
+  function download(e) {
+    const a = document.createElement('a');
+    a.href = `/api${base}/download?path=${encodeURIComponent(join(path, e.name))}`;
+    a.download = e.name;
+    a.click();
   }
 
   function start() {
@@ -203,6 +215,7 @@
       <button class="button small" type="button" onclick={() => (making = !making)} disabled={busy}><Icon name="folder-plus" size={16} />{t('filesNewFolder')}</button>
       <button class="button small" type="button" onclick={() => fileInput.click()} disabled={busy}><Icon name="upload-simple" size={16} />{t('filesUpload')}</button>
       <input bind:this={fileInput} type="file" multiple hidden onchange={(e) => { upload(e.currentTarget.files); e.currentTarget.value = ''; }}>
+      <button class="button small" type="button" onclick={() => load(path)} disabled={busy}><Icon name="arrow-clockwise" size={16} />{t('filesRefresh')}</button>
     </div>
     {#if making}
       <form class="inline" onsubmit={makeFolder}>
@@ -233,6 +246,13 @@
       </section>
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if openFailed}
+      <div class="failed" role="alert">
+        <Icon name="folder-dashed" size={36} />
+        <p>{openFailed.why}</p>
+        <button class="button small" type="button" onclick={() => load(openFailed.to)} disabled={busy}><Icon name="arrow-counter-clockwise" size={16} />{t('commonTryAgain')}</button>
+      </div>
+    {:else}
     <ul class="list">
       {#each entries as e (e.name)}
         <li>
@@ -251,6 +271,7 @@
             <span class="meta muted small">{e.dir ? '' : size(e.size)}{e.modified ? ` ${e.dir ? '' : '· '}${ago(e.modified, false)}` : ''}</span>
             <!-- A row's menu, as the app's: Rename, then Delete apart, in red. -->
             <MenuButton label={t('filesActionsFor', { name: e.name })} icon="dots-three-vertical" items={[
+              ...(e.dir ? [] : [{ label: t('filesDownload'), icon: 'download-simple', run: () => download(e) }]),
               { label: t('filesRename'), icon: 'pencil-simple', run: () => { renaming = e; newName = e.name; } },
               '-',
               { label: t('commonDelete'), icon: 'trash', danger: true, run: () => (confirming = e) },
@@ -261,6 +282,7 @@
         <li class="muted">{#if busy}<Spinner small />{:else}{t('filesEmptyFolder')}{/if}</li>
       {/each}
     </ul>
+    {/if}
   {/if}
 </section>
 
@@ -312,6 +334,8 @@
   .transfer .amount { font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-3); }
   .icon-button { display: inline-flex; padding: var(--s1); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); cursor: pointer; }
   .icon-button:hover { background: var(--high); }
+  .failed { display: flex; flex-direction: column; align-items: center; gap: var(--s3); padding: var(--s5); text-align: center; color: var(--text-3); }
+  .failed p { margin: 0; color: var(--text-2); }
   .meter { height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
   .meter span { display: block; height: 100%; background: var(--accent-fill); }
   .small { font-size: var(--fs-meta); }

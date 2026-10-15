@@ -11539,7 +11539,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsVideoCodecBody.
   ///
   /// In en, this message translates to:
-  /// **'For Periscope computers. H.265 sends the same picture in less bandwidth where this phone and the computer both support it; if it won\'t decode here, H.264 takes over by itself.'**
+  /// **'For Periscope computers. H.265 sends the same picture in less bandwidth where this device and the computer both support it; if it won\'t decode here, H.264 takes over by itself.'**
   String get settingsVideoCodecBody;
 
   /// No description provided for @settingsVideoCodecH264.
