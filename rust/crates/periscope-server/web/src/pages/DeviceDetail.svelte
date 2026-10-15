@@ -573,8 +573,8 @@
           </dd></div>
       {/if}
       {#if d.runs_as === 'service' && d.online && d.manage}
-        <!-- Restart and Reconnect; the app's computer page has the same. -->
-        <div class="span"><dt>{t('powerRestart')}</dt>
+        <!-- Restart and Reconnect, its button Restart, as the app's row. -->
+        <div class="span"><dt>{t('deviceRestart')}</dt>
           <dd class="upd">
             <span class="muted small">{t('deviceRestartBody')}</span>
             {#if confirmingRestart}
@@ -584,7 +584,7 @@
                 <button class="button small danger" type="button" disabled={restarting} onclick={restart}>{t('powerRestart')}</button>
               </div>
             {:else}
-              <button class="button small" type="button" onclick={() => (confirmingRestart = true)}><Icon name="repeat" size={16} />{t('deviceRestart')}</button>
+              <button class="button small" type="button" onclick={() => (confirmingRestart = true)}><Icon name="repeat" size={16} />{t('powerRestart')}</button>
             {/if}
           </dd></div>
       {/if}

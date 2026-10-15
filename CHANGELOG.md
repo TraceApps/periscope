@@ -16,6 +16,8 @@
 
 ### Changed
 
+- **Files lists the same in the app and the web console:** the server's computers that send files, on ones first, with a status dot; one that's off or asks first is shown with why it can't be opened. Saved hosts have status dots and favorites first on both, and the web says how their files are reached, as the app does.
+- **A computer's page matches:** the Agent section in the same order (version, build and an update under way, how it runs, then Restart and Reconnect, its button Restart, on both), the Update button saying Try Again or Updating… as it goes, a Help Session label, Notify When Offline saying whether it's on, and a note while its hardware isn't known yet, in the app as on the web.
 - **The app's Deploy page matches the web console's:** how many computers are on the server's build, each build with its hash, an Update button on each computer behind (with when it'll happen), install keys that work for 1, 7 or 30 days or until turned off (30 to start, as on the web), turned-off keys kept out of the way until shown, and a message when one is turned off.
 - **The app's People list matches the web console's:** "3 people, 1 admin" at the top, invites waiting first, You and Two-step on beside a name, and each person's computers and when they were last active ("Never" when never).
 - **A computer's menu has the same items in the same order in the app and the web console:** Connect, Files, Wake, Power, then the rest. The app's menu gains Connect, and Files and the Power menu for the server's computers; the web's gains Select.

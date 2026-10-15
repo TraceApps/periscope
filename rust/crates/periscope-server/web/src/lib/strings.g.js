@@ -791,6 +791,7 @@ export const STRINGS = {
   "filesFolderNameHint": "Folder name",
   "filesFoldersSkipped": "Folders were left out: send the files in them instead.",
   "filesHome": "Home",
+  "filesHomeFooter": "Files are browsed over SSH (SFTP). A desktop host uses the same machine's saved SSH host if there is one, otherwise port 22 with the host's own sign-in.",
   "filesHomeMachines": "Saved Hosts",
   "filesHomeServer": "On {server}",
   "filesIntro": "Browse, download and send files, without opening the screen.",

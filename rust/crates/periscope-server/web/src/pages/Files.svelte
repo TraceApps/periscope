@@ -48,7 +48,8 @@
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
-    }).sort((a, b) => a.label.localeCompare(b.label));
+    // Favorites first, then by name, as the app's list.
+    }).sort((a, b) => Number(!!b.options?.favorite) - Number(!!a.options?.favorite) || a.label.localeCompare(b.label));
   });
 
   // Why a computer's files can't be opened from here, if they can't.
@@ -106,10 +107,13 @@
       </li>
     {/each}
     </ul>
+    <!-- How a saved host's files are reached, as the app's footer says. -->
+    <p class="foot">{t('filesHomeFooter')}</p>
   {/if}
 {/if}
 
 <style>
+  .foot { max-width: 760px; margin: 0; font-size: var(--fs-meta); color: var(--text-3); }
   .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s5); }
   .group { margin: 0 0 var(--s2); font-size: var(--fs-meta); font-weight: 600; color: var(--text-3); }
   .list { list-style: none; margin: 0 0 28px; padding: 0; max-width: 760px; border-top: 1px solid var(--border); }

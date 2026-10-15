@@ -936,14 +936,28 @@ void main() {
     expect(find.text('Pixel'), findsOneWidget);
   });
 
-  testWidgets('Files lists the server\'s computers that are on', (
+  testWidgets('Files lists the server\'s computers, on ones first', (
     tester,
   ) async {
     await open(tester, const FilesHome());
     expect(find.text('On Home Lab'), findsOneWidget);
-    // The one that is on, not the one that is off.
-    expect(find.text('Desk'), findsOneWidget);
-    expect(find.text('Laptop'), findsNothing);
+    // Both, as the web console lists them: the one that's on opens, the
+    // one that's off is shown with why it can't.
+    final desk = tester.widget<ListTile>(
+      find.ancestor(of: find.text('Desk'), matching: find.byType(ListTile)),
+    );
+    final laptop = tester.widget<ListTile>(
+      find.ancestor(of: find.text('Laptop'), matching: find.byType(ListTile)),
+    );
+    expect(desk.enabled, isTrue);
+    expect(laptop.enabled, isFalse);
+    expect(find.textContaining('Offline'), findsOneWidget);
+    final order = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data)
+        .where((d) => d == 'Desk' || d == 'Laptop')
+        .toList();
+    expect(order, <String>['Desk', 'Laptop']);
   });
 
   testWidgets('a saved host and its server computer offer each other', (

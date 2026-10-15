@@ -559,6 +559,11 @@ class _ComputerScreenState extends State<ComputerScreen>
     final admin = _server.role == 'admin';
     final temporary = d['temporary'] == true;
     final online = d['online'] == true;
+    // An agent update: under way, or failed (the web's button says so).
+    final updateState = (d['update'] as Map?)?['state'];
+    final updateFailed = updateState == 'failed';
+    final updating =
+        updateState != null && updateState != 'failed' && updateState != 'done';
     final viewer = d['viewer'] as String?;
     final about = (d['about'] as Map?)?.cast<String, Object?>() ?? const {};
     final machine = (d['machine'] as Map?)?.cast<String, Object?>();
@@ -661,6 +666,27 @@ class _ComputerScreenState extends State<ComputerScreen>
                           ),
                         ),
                       ),
+                      // As the web's page marks it.
+                      if (temporary) ...<Widget>[
+                        const SizedBox(width: Tk.s2),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Tk.s2,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.accentMuted,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            l.computerHelpSession,
+                            style: t.labelSmall?.copyWith(
+                              color: colors.accent,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ],
@@ -736,6 +762,16 @@ class _ComputerScreenState extends State<ComputerScreen>
               ),
             ),
           ),
+          // No hardware reported yet (an older agent, or never online):
+          // said, as the web's page says it.
+          if ((machine?['cpu'] == null) && (machine?['memory'] == null))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Tk.s4, 0, Tk.s4, Tk.s3),
+              child: Text(
+                l.deviceHardwareLater,
+                style: t.bodySmall?.copyWith(color: colors.textSecondary),
+              ),
+            ),
         ],
       ),
       // How it's reached and kept: one list.
@@ -795,7 +831,10 @@ class _ComputerScreenState extends State<ComputerScreen>
               SettingsRow(
                 icon: PsIcons.bellRinging,
                 title: l.deviceWatch,
-                subtitle: l.deviceWatchBody,
+                // On (for an admin, everyone's), or off: the web's words.
+                subtitle: d['watch'] == true
+                    ? (admin ? l.deviceWatchBodyAdmin : l.deviceWatchBody)
+                    : l.deviceWatchOff,
                 trailing: Switch(
                   value: d['watch'] == true,
                   onChanged: (v) => unawaited(_patch({'watch': v})),
@@ -887,8 +926,8 @@ class _ComputerScreenState extends State<ComputerScreen>
         ),
       if (manage && !temporary)
         _ShareLinks(server: _server, id: widget.id, name: '${d['name']}'),
-      if (!temporary)
-        SettingsGroup(
+      // A help session's too, as the web shows it (what runs there).
+      SettingsGroup(
           title: l.deviceAgent,
           children: <Widget>[
             if (d['agent_version'] != null)
@@ -898,6 +937,36 @@ class _ComputerScreenState extends State<ComputerScreen>
                 subtitle: '${d['agent_version']}',
               ),
             // Service or this person (the web console's Runs As).
+            // As the web console's: version, build (and an update under
+            // way), how it runs, then Restart and Reconnect.
+            SettingsRow(
+              icon: d['agent'] == 'behind'
+                  ? PsIcons.arrowCircleUp
+                  : PsIcons.checkCircle,
+              iconColor: d['agent'] == 'behind' ? colors.accent : null,
+              title: l.deviceAgentBuild,
+              subtitle: _agentLabel(l, d['agent'] as String?),
+              // As the web's button: Try Again after a failure, Updating…
+              // (after the session) while it runs, else Update Agent.
+              trailing: d['agent'] == 'behind' && admin && online
+                  ? FilledButton.tonal(
+                      onPressed: _busy || (updating && !updateFailed)
+                          ? null
+                          : () => unawaited(_update()),
+                      child: Text(
+                        updateFailed
+                            ? l.commonTryAgain
+                            : updating
+                            ? (d['viewer'] != null
+                                  ? l.computersUpdatingAfterSession
+                                  : l.computersUpdating)
+                            : l.deviceUpdateAgent,
+                      ),
+                    )
+                  : null,
+            ),
+            if (d['update'] is Map && d['agent'] == 'behind')
+              _updateRow(l, (d['update'] as Map).cast<String, Object?>()),
             if (d['runs_as'] == 'service' || d['runs_as'] == 'person')
               SettingsRow(
                 icon: d['runs_as'] == 'service'
@@ -951,20 +1020,6 @@ class _ComputerScreenState extends State<ComputerScreen>
                         '${(d['upgrade'] as Map)['detail']}',
                       ),
               ),
-            SettingsRow(
-              icon: d['agent'] == 'behind'
-                  ? PsIcons.arrowCircleUp
-                  : PsIcons.checkCircle,
-              iconColor: d['agent'] == 'behind' ? colors.accent : null,
-              title: l.deviceAgentBuild,
-              subtitle: _agentLabel(l, d['agent'] as String?),
-              trailing: d['agent'] == 'behind' && admin && online
-                  ? FilledButton.tonal(
-                      onPressed: _busy ? null : () => unawaited(_update()),
-                      child: Text(l.deviceUpdateAgent),
-                    )
-                  : null,
-            ),
             if (manage && online && d['runs_as'] == 'service')
               SettingsRow(
                 icon: PsIcons.repeat,
@@ -975,8 +1030,6 @@ class _ComputerScreenState extends State<ComputerScreen>
                   child: Text(l.powerRestart),
                 ),
               ),
-            if (d['update'] is Map && d['agent'] == 'behind')
-              _updateRow(l, (d['update'] as Map).cast<String, Object?>()),
             if (about['id'] == 'windows') ...<Widget>[
               _controllerSupportRow(l, d, about, admin && online),
               if (d['controller_support'] is Map)
