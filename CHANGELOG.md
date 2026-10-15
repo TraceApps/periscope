@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- **A computer that wakes shows as online sooner:** a Windows agent didn't notice it had slept (the timer it compared the clock with ran on through the sleep), so it found its connection to the server gone only at its next ping, up to half a minute later. It now uses Windows' own count of time awake. After waking, the agent also tries the server every second for half a minute, while the network comes back, instead of waiting longer after each failed try.
 - **A Windows computer woken over the network shows its screen:** Windows leaves the display off and the session locked without its lock screen, and refuses everyone the screen until the display is on, so a session waited for its first picture forever. The agent turns the display on (the pointer moved a pixel and back) when the screen is refused, and keeps the computer and its display awake while it's watched, so it isn't put back to sleep two minutes after waking.
 - **The app's connecting screen no longer tints the window around it:** the computer's last picture, blurred behind it, spread its colors over the tab bar, the title bar and the sidebar.
 - **A Linux AppImage installs its new icon even when it's the same size as the old one.**

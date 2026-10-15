@@ -102,24 +102,27 @@ pub fn enroll(link: &str, identity: &Identity, about: &About) -> Result<Enrollme
 /// the computer, and ends the program when the server ends the session.
 pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, door: Arc<Door>, help: bool) {
     let _ = std::thread::Builder::new().name("server".into()).spawn(move || {
-        let mut wait = Duration::from_secs(1);
+        let mut retry = Retry::default();
         loop {
-            let began = std::time::Instant::now();
+            let began = awake_time();
             let result = run(&enrollment, &about, &status, &door, help);
-            // A connection that held a good while, then dropped (the
-            // computer slept, the network changed): tried again at once, not
-            // after the waits grown by failures long ago. One dropped soon
-            // after (a proxy that lets no pings through, say) waits longer
-            // each time, as a failure does.
-            if began.elapsed() > Duration::from_secs(300) {
-                wait = Duration::from_secs(1);
+            // A connection that held a good while (awake), or that the
+            // computer's sleep ended: the computer slept or the network
+            // changed, and it's tried again every second for a while (the
+            // network comes back a few seconds after waking), not after the
+            // waits grown by failures long ago. One dropped soon after (a
+            // proxy that lets no pings through, say) waits longer each
+            // time, as a failure does.
+            let slept = result.as_ref().is_err_and(|e| e.to_string().contains(SLEPT));
+            if slept || awake_time().saturating_sub(began) > Duration::from_secs(300) {
+                retry.dropped(awake_time());
             }
             // Not reached (from the start too, before ever connecting).
             if result.is_err() {
                 status.lock().unwrap().server = Some(false);
             }
             match result {
-                Ok(()) => wait = Duration::from_secs(1),
+                Ok(()) => retry.dropped(awake_time()),
                 Err(e) if help && e.to_string().contains("401") => {
                     println!("The help session is over. You can close this window.");
                     crate::logs::exit(0);
@@ -139,10 +142,46 @@ pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, d
                 }
                 Err(e) => logln!("server: {e:#}"),
             }
-            std::thread::sleep(wait);
-            wait = (wait * 2).min(Duration::from_secs(60));
+            std::thread::sleep(retry.next(awake_time()));
         }
     });
+}
+
+/// The waits between tries at the server: a second at first, twice as long
+/// after each failure up to a minute, except for half a minute after a
+/// connection that held drops (the computer woke, the network changed),
+/// when it's tried every second.
+#[derive(Debug)]
+struct Retry {
+    wait: Duration,
+    quick_until: Duration,
+}
+
+impl Default for Retry {
+    fn default() -> Self {
+        Self { wait: Duration::from_secs(1), quick_until: Duration::ZERO }
+    }
+}
+
+/// How long after a connection drops it's tried every second.
+const QUICK_FOR: Duration = Duration::from_secs(30);
+
+impl Retry {
+    /// A connection that held dropped, at [now] (an [awake_time]).
+    fn dropped(&mut self, now: Duration) {
+        self.wait = Duration::from_secs(1);
+        self.quick_until = now + QUICK_FOR;
+    }
+
+    /// How long to wait before the next try, at [now].
+    fn next(&mut self, now: Duration) -> Duration {
+        if now < self.quick_until {
+            return Duration::from_secs(1);
+        }
+        let wait = self.wait;
+        self.wait = (self.wait * 2).min(Duration::from_secs(60));
+        wait
+    }
 }
 
 /// One connection, until it drops.
@@ -224,12 +263,12 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
     // next thing sent fails.
     let mut heard = std::time::Instant::now();
     let mut pinged = std::time::Instant::now();
-    let mut clock = (std::time::SystemTime::now(), std::time::Instant::now());
+    let mut clock = (std::time::SystemTime::now(), awake_time());
     loop {
         if slept(clock.0, clock.1) {
-            anyhow::bail!("the computer slept: connecting again");
+            anyhow::bail!("{SLEPT}: connecting again");
         }
-        clock = (std::time::SystemTime::now(), std::time::Instant::now());
+        clock = (std::time::SystemTime::now(), awake_time());
         if pinged.elapsed() > PING_EVERY {
             ws.send(Message::Ping(Vec::new().into()))?;
             pinged = std::time::Instant::now();
@@ -333,12 +372,38 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
 const PING_EVERY: Duration = Duration::from_secs(30);
 const SILENT_FOR: Duration = Duration::from_secs(75);
 
-/// Whether the computer slept between [wall] and [mono] (the clock and this
-/// process's timer, read together) and now: the clock moved on much further
-/// than the timer, which doesn't count time asleep (Linux).
-fn slept(wall: std::time::SystemTime, mono: std::time::Instant) -> bool {
+/// What a connection the computer's sleep ended says.
+const SLEPT: &str = "the computer slept";
+
+/// Whether the computer slept between [wall] and [awake] (the clock and
+/// [awake_time], read together) and now: the clock moved on much further
+/// than the time awake.
+fn slept(wall: std::time::SystemTime, awake: Duration) -> bool {
     let on_clock = std::time::SystemTime::now().duration_since(wall).unwrap_or_default();
-    asleep_between(on_clock, mono.elapsed())
+    asleep_between(on_clock, awake_time().saturating_sub(awake))
+}
+
+/// The time the computer has been awake, which stands still while it
+/// sleeps: on Windows, its unbiased interrupt time (documented to leave out
+/// sleep and hibernation; Rust's timer there can count them, so the clock
+/// never ran ahead of it and a sleep went unnoticed until the next ping, up
+/// to half a minute after waking); elsewhere this process's timer (Linux's
+/// monotonic clock, which leaves out suspend).
+fn awake_time() -> Duration {
+    #[cfg(windows)]
+    {
+        let mut hundred_ns = 0u64;
+        // SAFETY: writes the count to the u64 given.
+        unsafe {
+            let _ = windows::Win32::System::WindowsProgramming::QueryUnbiasedInterruptTime(&mut hundred_ns);
+        }
+        Duration::from_nanos(hundred_ns.saturating_mul(100))
+    }
+    #[cfg(not(windows))]
+    {
+        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        START.get_or_init(std::time::Instant::now).elapsed()
+    }
 }
 
 /// [slept], from how far the clock and the timer each moved.
@@ -581,5 +646,34 @@ mod sleep_tests {
         // Awake: both moved alike, give or take a clock nudge.
         assert!(!asleep_between(Duration::from_secs(61), Duration::from_secs(60)));
         assert!(!asleep_between(Duration::from_secs(5), Duration::from_secs(1)));
+    }
+
+    #[test]
+    fn awake_time_moves_with_the_clock_while_awake() {
+        let (wall, awake) = (std::time::SystemTime::now(), awake_time());
+        std::thread::sleep(Duration::from_millis(50));
+        let moved = awake_time() - awake;
+        assert!(moved >= Duration::from_millis(40) && moved < Duration::from_secs(5), "{moved:?}");
+        assert!(!slept(wall, awake));
+    }
+
+    #[test]
+    fn after_waking_it_tries_every_second_then_backs_off() {
+        let s = Duration::from_secs;
+        let mut r = Retry::default();
+        // Failures from the start: 1, 2, 4 ... up to a minute.
+        assert_eq!([r.next(s(0)), r.next(s(1)), r.next(s(3)), r.next(s(7))], [s(1), s(2), s(4), s(8)]);
+        for _ in 0..10 {
+            r.next(s(100));
+        }
+        assert_eq!(r.next(s(100)), s(60));
+        // The computer woke at 1000 s: every second for half a minute,
+        // however many tries fail (the network isn't back yet) ...
+        r.dropped(s(1000));
+        for t in 1000..1029 {
+            assert_eq!(r.next(s(t)), s(1), "at {t} s");
+        }
+        // ... then longer again.
+        assert_eq!([r.next(s(1031)), r.next(s(1032)), r.next(s(1034))], [s(1), s(2), s(4)]);
     }
 }
