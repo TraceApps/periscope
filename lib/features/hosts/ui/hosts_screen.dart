@@ -2571,17 +2571,30 @@ class _NoMatches extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final c = PsColors.of(context);
+    // As the web console's: a magnifier, what to try, and Clear Filters.
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Text(context.l10n.computersNoMatch, style: t.titleMedium),
-          const SizedBox(height: Tk.s2),
-          TextButton(
-            onPressed: onClear,
-            child: Text(context.l10n.hostsClearFilters),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.all(Tk.s5),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(PsIcons.magnifyingGlass, size: 36, color: c.textFaint),
+            const SizedBox(height: Tk.s3),
+            Text(context.l10n.computersNoMatch, style: t.titleMedium),
+            const SizedBox(height: Tk.s1),
+            Text(
+              context.l10n.activityNoMatchBody,
+              textAlign: TextAlign.center,
+              style: t.bodyMedium?.copyWith(color: c.textSecondary),
+            ),
+            const SizedBox(height: Tk.s3),
+            OutlinedButton(
+              onPressed: onClear,
+              child: Text(context.l10n.hostsClearFilters),
+            ),
+          ],
+        ),
       ),
     );
   }

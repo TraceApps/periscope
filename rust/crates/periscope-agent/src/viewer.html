@@ -2370,8 +2370,10 @@ function phoneRows() {
   const chat = document.getElementById('chatBtn');
   const rows = [
     // A guest only watches: nothing to touch or type.
-    ...(shown(touchBtn) && !GUEST ? [{ label: touchBtn.title, icon: touch?.mode === 'trackpad' ? 'mouse' : 'hand-tap', act: () => touchBtn.click() }] : []),
-    ...(shown(keyboardBtn) && !GUEST ? [{ label: keyboardBtn.title, icon: keyboardShown() ? 'keyboard-fill' : 'keyboard', act: () => keyboardBtn.click() }] : []),
+    // The mode a tap switches to, with its icon, as the app's item.
+    ...(shown(touchBtn) && !GUEST ? [{ label: touch?.mode === 'trackpad' ? 'Touch Mode: Direct' : 'Touch Mode: Trackpad',
+      icon: touch?.mode === 'trackpad' ? 'hand-tap' : 'mouse', act: () => touchBtn.click() }] : []),
+    ...(shown(keyboardBtn) && !GUEST ? [{ label: keyboardBtn.title, icon: 'keyboard', act: () => keyboardBtn.click() }] : []),
     ...(shown(monitorsBtn) ? [{ label: 'Monitors', icon: 'television-simple', act: () => setTimeout(() => monitorsBtn.click()) }] : []),
     { label: document.getElementById('fitBtn').title, icon: view.s === 1 ? 'arrows-in' : 'frame-corners', act: () => document.getElementById('fitBtn').click() },
     ...(shown(full) ? [{ label: full.title, icon: document.fullscreenElement ? 'corners-in' : 'corners-out', act: () => full.click() }] : []),
@@ -3376,16 +3378,26 @@ async function sessionInfo(pc) {
   if (about.encoder) rows.push(['Video', about.encoder]);
   const report = await pc.getStats();
   let pair = null;
+  let size = '';
   report.forEach(s => {
-    if (s.type === 'inbound-rtp' && s.kind === 'video' && s.frameWidth) rows.push(['Resolution', `${s.frameWidth}×${s.frameHeight}`]);
+    if (s.type === 'inbound-rtp' && s.kind === 'video' && s.frameWidth) size = `${s.frameWidth}×${s.frameHeight}`;
     if (s.type === 'transport' && s.selectedCandidatePairId) pair = report.get(s.selectedCandidatePairId);
   });
+  // In the app's order: the connection, then the picture, then security.
   if (pair) {
     const remote = report.get(pair.remoteCandidateId);
     const relayed = remote && remote.foundation === 'psrelay';
     rows.push(['Connection', PATHS[quality?.path] || (relayed ? "Through the server's relay" : 'Direct')]);
     if (pair.currentRoundTripTime != null) rows.push(['Round Trip', ms(Math.round(pair.currentRoundTripTime * 1000))]);
   }
+  if (size) rows.push(['Resolution', size]);
+  // Screen pixels per computer pixel, as the app's Zoom: the fit to the
+  // window, the zoom past it, and this display's density.
+  if (video.videoWidth && video.clientWidth) {
+    const fit = Math.min(video.clientWidth / video.videoWidth, video.clientHeight / video.videoHeight);
+    rows.push(['Zoom', `${Math.round(fit * view.s * devicePixelRatio * 100)}%`]);
+  }
+  rows.push(['Security', "Encrypted (WebRTC). This computer's identity is checked against the one you first connected to."]);
   const list = document.getElementById('infoList');
   list.replaceChildren();
   for (const [k, v] of rows) {
@@ -4397,7 +4409,7 @@ function startRecording() {
   const said = pill.querySelector('span');
   recordTick = setInterval(() => { said.textContent = `Recording ${recordedFor()}`; }, 500);
   said.textContent = 'Recording 0:00';
-  notice('Recording. The computer shows a notice that you are. Stop it from the More menu; the file is saved here.');
+  notice('Recording. The computer shows a notice that you are. Stop it from the More menu; the file is saved on this device.');
 }
 function stopRecording() {
   if (!recorder) return;
@@ -4640,7 +4652,8 @@ setInterval(async () => {
       // What's slow, in words: the worst thing that's wrong.
       let why = '';
       const loss = q ? q.loss / 10 : 0;
-      rows.push(row(cell('Bandwidth', kbpsText(mbps * 1000)), ...(q ? [cell('Round Trip', ms(q.rtt), grade(q.rtt ?? 0, 30, 80))] : [])));
+      // Round Trip from the start, a dash until it's known, as the app's.
+      rows.push(row(cell('Bandwidth', kbpsText(mbps * 1000)), cell('Round Trip', q ? ms(q.rtt) : '–', q ? grade(q.rtt ?? 0, 30, 80) : '')));
       if (q) rows.push(row(cell('Loss', `${loss.toFixed(1)}%`, grade(loss, 0.5, 2)), cell('Path', PATHS[q.path] || 'Direct', q.path?.startsWith('relay') ? 'plain' : 'ok')));
       rows.push(row(cell('Dropped', `${dropped}/s`, dropped >= 10 ? 'bad' : dropped ? 'warn' : 'ok'),
         cell('Gaps', `${gaps}/s`, gaps > 5 ? 'bad' : gaps ? 'warn' : 'ok')));

@@ -65,6 +65,14 @@
     <Segmented label={t('settingsTheme')} options={themes} value={appearance.theme} onchange={(v) => set('theme', v)} />
   </div>
 
+  <!-- Pure Black under Theme, which it belongs to, as the app's. -->
+  <label class="setting">
+    <span class="what"><span class="label">{t('settingsPureBlack')}</span>
+      <span class="hint">{t('settingsPureBlackBody')}</span></span>
+    <input type="checkbox" role="switch" class="switch" checked={appearance.black} disabled={!dark}
+      onchange={(e) => set('black', e.currentTarget.checked)}>
+  </label>
+
   <div class="setting column">
     <span class="label" id="accent-label">{t('settingsAccent')}</span>
     <div class="swatches" role="radiogroup" aria-labelledby="accent-label" tabindex="-1" onkeydown={swatchKey}>
@@ -84,13 +92,6 @@
     </div>
     <span class="hint">{t('settingsAccentFooter')}</span>
   </div>
-
-  <label class="setting">
-    <span class="what"><span class="label">{t('settingsPureBlack')}</span>
-      <span class="hint">{t('settingsPureBlackBody')}</span></span>
-    <input type="checkbox" role="switch" class="switch" checked={appearance.black} disabled={!dark}
-      onchange={(e) => set('black', e.currentTarget.checked)}>
-  </label>
 
   <div class="setting">
     <label class="label" for="text-size">{t('settingsTextSize')}</label>

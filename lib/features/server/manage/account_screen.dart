@@ -489,6 +489,33 @@ class _AccountScreenState extends State<AccountScreen>
           ),
         ],
       ),
+      // Sign-in methods beside the email they match, as the web's page.
+      if (links.isNotEmpty || available.isNotEmpty)
+        SettingsGroup(
+          title: l.accountSignIn,
+          children: <Widget>[
+            for (final link in links)
+              SettingsRow(
+                icon: PsIcons.sealCheck,
+                leading: providerLogo(link['logo']),
+                title: link['name'] as String,
+                subtitle: link['email'] as String?,
+                // Taking one away: a plain button (it asks first), not a
+                // link in the accent.
+                trailing: OutlinedButton(
+                  onPressed: () => unawaited(_removeSignIn(link)),
+                  child: Text(l.manageRemove),
+                ),
+              ),
+            for (final p in available)
+              SettingsLink(
+                icon: PsIcons.plus,
+                leading: providerLogo(p['logo']),
+                title: l.accountSignInAdd(p['name'] as String),
+                onTap: () => unawaited(_addSignIn(p)),
+              ),
+          ],
+        ),
       SettingsGroup(
         title: l.accountPassword,
         children: <Widget>[
@@ -535,32 +562,6 @@ class _AccountScreenState extends State<AccountScreen>
           ],
         ],
       ),
-      if (links.isNotEmpty || available.isNotEmpty)
-        SettingsGroup(
-          title: l.accountSignIn,
-          children: <Widget>[
-            for (final link in links)
-              SettingsRow(
-                icon: PsIcons.sealCheck,
-                leading: providerLogo(link['logo']),
-                title: link['name'] as String,
-                subtitle: link['email'] as String?,
-                // Taking one away: a plain button (it asks first), not a
-                // link in the accent.
-                trailing: OutlinedButton(
-                  onPressed: () => unawaited(_removeSignIn(link)),
-                  child: Text(l.manageRemove),
-                ),
-              ),
-            for (final p in available)
-              SettingsLink(
-                icon: PsIcons.plus,
-                leading: providerLogo(p['logo']),
-                title: l.accountSignInAdd(p['name'] as String),
-                onTap: () => unawaited(_addSignIn(p)),
-              ),
-          ],
-        ),
     ];
   }
 }

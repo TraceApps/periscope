@@ -68,6 +68,20 @@
     busy = false;
   }
 
+  // A file's icon by its kind, as the app's file list draws it.
+  const KINDS = [
+    [['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'], 'file-image'],
+    [['mp4', 'mkv', 'mov', 'webm'], 'file-video'],
+    [['mp3', 'flac', 'ogg', 'wav', 'm4a'], 'music-note'],
+    [['zip', 'gz', 'xz', 'zst', 'tar', '7z'], 'file-zip'],
+    [['sh', 'py', 'rs', 'dart', 'js', 'ts', 'c', 'go'], 'code'],
+    [['pdf'], 'file-pdf'],
+  ];
+  function fileIcon(name) {
+    const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
+    return KINDS.find(([exts]) => exts.includes(ext))?.[1] ?? 'file';
+  }
+
   // A file saved here, from its row's menu as from its name.
   function download(e) {
     const a = document.createElement('a');
@@ -266,7 +280,7 @@
             {#if e.dir}
               <button type="button" class="name dir" onclick={() => load(join(path, e.name))}><Icon name="folder" size={16} /><span>{e.name}</span></button>
             {:else}
-              <a class="name" href="/api{base}/download?path={encodeURIComponent(join(path, e.name))}" download={e.name}><Icon name="file" size={16} /><span>{e.name}</span></a>
+              <a class="name" href="/api{base}/download?path={encodeURIComponent(join(path, e.name))}" download={e.name}><Icon name={fileIcon(e.name)} size={16} /><span>{e.name}</span></a>
             {/if}
             <span class="meta muted small">{e.dir ? '' : size(e.size)}{e.modified ? ` ${e.dir ? '' : '· '}${ago(e.modified, false)}` : ''}</span>
             <!-- A row's menu, as the app's: Rename, then Delete apart, in red. -->

@@ -4117,6 +4117,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         : hosts.where((h) => h.id == host.jumpHostId).firstOrNull;
     final r = _viewport.remote;
     final rows = <(String, String)>[
+      // The computer first, as the web's Session Info.
+      (l.sessionInfoComputer, host.label),
       (l.sessionInfoProtocol, host.protocol.label),
       (l.sessionInfoAddress, host.endpoint),
       if (_isVnc && !_isAgent && _desktopName != null)
@@ -4369,6 +4371,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   PsIcons.televisionSimple,
                   l.sessionMonitors,
                 ),
+              // Fit first, then Full Screen, as the web's menus order them.
+              item(
+                _SessionAction.fit,
+                _viewport.isFitted ? PsIcons.arrowsIn : PsIcons.frameCorners,
+                _viewport.isFitted ? l.sessionActualSize : l.sessionFitToWindow,
+              ),
               // A narrow window on a computer: its Full Screen is here.
               if (!_isTouchPlatform && FullScreen.supported)
                 item(
@@ -4380,20 +4388,18 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                       ? l.fullScreenExit
                       : l.fullScreenEnter,
                 ),
-              item(
-                _SessionAction.fit,
-                _viewport.isFitted ? PsIcons.arrowsIn : PsIcons.frameCorners,
-                _viewport.isFitted ? l.sessionActualSize : l.sessionFitToWindow,
-              ),
               if (chatBtn != null && contextual != chatBtn)
                 item(_SessionAction.chat, PsIcons.chatCircle, l.sessionChat),
               if (micBtn != null && contextual != micBtn)
+                // What it does, as the web's item says it.
                 item(
                   _SessionAction.microphone,
                   _micMuted || !_micOpen
                       ? PsIcons.microphoneSlash
                       : PsIcons.microphone,
-                  microphoneTooltip(l, muted: _micMuted, open: _micOpen, failed: _micFailed),
+                  _micMuted
+                      ? l.sessionUnmuteMicrophone
+                      : l.sessionMuteMicrophone,
                 ),
             ],
           // A phone's own buttons, being helped (Back, Home and Recent

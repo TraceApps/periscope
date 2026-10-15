@@ -659,19 +659,23 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
       'connection' => <Widget>[
         SettingsGroup(
           children: <Widget>[
+            // As the web's page: the address, and whether it's set (or
+            // taken from how the server was reached).
             SettingsRow(
               icon: PsIcons.mapPin,
               title: l.adminAboutAddress,
-              subtitle: '${s['address']}',
+              subtitle: s['public_url'] is String
+                  ? '${s['public_url']}\n${l.serverAddressSet}'
+                  : '${s['address']}',
             ),
+            // The relay, and what it's for (or how to turn it on).
             SettingsRow(
               icon: PsIcons.path,
               title: l.adminAboutRelay,
-              subtitle: relayText(
-                l,
-                relay?.cast<String, Object?>(),
-                '${s['address']}',
-              ),
+              subtitle: relay == null
+                  ? l.serverRelayOffBody
+                  : '${relayText(l, relay.cast<String, Object?>(), '${s['address']}')}\n'
+                        '${l.serverRelayBody((relay['port'] as num?)?.toInt() ?? 0)}',
             ),
           ],
         ),
@@ -681,18 +685,6 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
         // the person at its shell).
         SettingsGroup(
           children: <Widget>[
-            SettingsLink(
-              icon: PsIcons.scroll,
-              title: l.adminServerLog,
-              subtitle: l.adminServerLogBody,
-              onTap: () => unawaited(
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ServerLogScreen(),
-                  ),
-                ),
-              ),
-            ),
             if (s['data'] case final Map data)
               SettingsRow(
                 icon: PsIcons.database,
@@ -708,6 +700,19 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
                 title: l.adminAboutBuilds,
                 subtitle: '${s['agents_folder']}',
               ),
+            // Then the log, as the web's page orders them.
+            SettingsLink(
+              icon: PsIcons.scroll,
+              title: l.adminServerLog,
+              subtitle: l.adminServerLogBody,
+              onTap: () => unawaited(
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ServerLogScreen(),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ],

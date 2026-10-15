@@ -481,9 +481,10 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
                 ? l.commonTryAgain
                 : l.sessionReconnect;
             final wake = widget.onWakeAndConnect;
+            // The web console's words for the way out.
             final close = TextButton(
               onPressed: widget.onClose,
-              child: Text(l.commonClose),
+              child: Text(l.sessionBackToComputers),
             );
             final retry = wake != null
                 ? OutlinedButton.icon(

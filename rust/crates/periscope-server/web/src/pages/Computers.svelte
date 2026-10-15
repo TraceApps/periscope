@@ -950,6 +950,8 @@
 
 {#if selecting}
   <div class="bar" role="toolbar" aria-label={t('computersSelectedActions', { count: pickedCount })}>
+    <!-- Clear first, then the count, as the app's bar (Cancel comes first). -->
+    <button class="icon clear" type="button" aria-label={t('computersClearSelection')} title={t('computersClearSelection')} onclick={clearPicks}><Icon name="x-circle" size={18} /></button>
     <span class="sel">{t('computersSelected', { count: pickedCount })}</span>
     {#if pickedCount < tickable.length + tickableHosts.length}<button class="button small" type="button" onclick={pickAll}>{t('hostsSelectAll')}</button>{/if}
     <!-- What only computers do shows when computers are picked. -->
@@ -969,7 +971,6 @@
     {:else}
       <button class="button small danger-text" type="button" onclick={() => (bulk = 'delete')}><Icon name="trash" size={16} />{t('bulkDelete')}</button>
     {/if}
-    <button class="icon clear" type="button" aria-label={t('computersClearSelection')} title={t('computersClearSelection')} onclick={clearPicks}><Icon name="x-circle" size={18} /></button>
   </div>
 {/if}
 

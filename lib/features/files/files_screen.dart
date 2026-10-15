@@ -22,6 +22,7 @@ import '../transfer/transfer_folder.dart';
 import 'downloads.dart';
 import 'local_browser.dart';
 import 'agent_files.dart';
+import '../../core/format.dart';
 import 'sftp_browser.dart';
 import 'transfer_cancel.dart';
 import '../lock/app_lock.dart';
@@ -672,6 +673,8 @@ class _FilesScreenState extends State<FilesScreen> {
             await local.delete(entry);
             await _openLocal(_localPath);
           }
+          // Said, as the web console's file browser says it.
+          _toast(tr.computersHostDeleted(entry.name));
         } catch (e) {
           _toast(tr.filesDeleteFailed('$e'));
         }
@@ -1121,7 +1124,8 @@ class _Pane extends StatelessWidget {
           final e = entries[atRoot ? i : i - 1];
           final meta = <String>[
             if (!e.isDirectory && e.size != null) formatBytes(e.size!),
-            if (e.modified != null) _date(context, e.modified!),
+            // "5 min ago", as the web console's list says it.
+            if (e.modified != null) timeAgo(e.modified!, context.l10n),
           ].join('  ·  ');
           final actions = actionsFor(e);
           final Widget tile = ListTile(
@@ -1208,21 +1212,6 @@ class _Pane extends StatelessWidget {
 
   /// The time for today, the day for this year, the date before that: as
   /// a file manager says when something changed.
-  static String _date(BuildContext context, DateTime d) {
-    final m = MaterialLocalizations.of(context);
-    final now = DateTime.now();
-    final local = d.toLocal();
-    if (local.year == now.year &&
-        local.month == now.month &&
-        local.day == now.day) {
-      return m.formatTimeOfDay(
-        TimeOfDay.fromDateTime(local),
-        alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
-      );
-    }
-    if (local.year == now.year) return m.formatShortMonthDay(local);
-    return m.formatShortDate(local);
-  }
 
   static IconData _iconFor(String name) {
     final ext = name.contains('.') ? name.split('.').last.toLowerCase() : '';

@@ -1553,11 +1553,14 @@
   <Modal title={t('sessionInfoTitle')} onClose={() => (info = false)}>
     {#snippet children(close)}
       <dl class="info">
+        <!-- In the app's order: the computer, how it's reached, the picture. -->
         <dt>{t('sessionInfoComputer')}</dt><dd>{host?.label}</dd>
-        <dt>{t('sessionInfoAddress')}</dt><dd>{host?.address}:{host?.port}</dd>
         <dt>{t('sessionInfoProtocol')}</dt><dd>{host?.protocol?.toUpperCase()}</dd>
+        <dt>{t('sessionInfoAddress')}</dt><dd>{host?.address}:{host?.port}</dd>
         {#if host?.username}<dt>{t('editorUsername')}</dt><dd>{host.username}</dd>{/if}
         <dt>{t('sessionInfoResolution')}</dt><dd>{size.width} × {size.height}</dd>
+        <!-- Screen pixels per computer pixel, as the app's Zoom. -->
+        <dt>{t('sessionInfoZoom')}</dt><dd>{Math.round((view.scale || 1) * (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1) * 100)}%</dd>
         <dt>{t('sessionInfoPicture')}</dt><dd>{t('sessionInfoPictureRate', { fps: stats.fps, rate: stats.kbps >= 1000 ? `${(stats.kbps / 1000).toFixed(1)} Mb/s` : `${stats.kbps} kb/s` })}</dd>
         <dt>{t('sessionInfoConnection')}</dt><dd>{host?.protocol === 'rdp' ? t('sessionInfoThroughServerTls') : t('sessionInfoThroughServer')}</dd>
       </dl>

@@ -1326,6 +1326,7 @@ export const STRINGS = {
   "sessionInfoThroughServer": "Through the server",
   "sessionInfoThroughServerTls": "Through the server, encrypted (TLS)",
   "sessionInfoTitle": "Session Info",
+  "sessionInfoZoom": "Zoom",
   "sessionMicBlocked": "The browser blocked the microphone, so the computer hears nothing.",
   "sessionMicMuted": "Send Microphone (Muted)",
   "sessionMicOn": "Send Microphone (On)",
