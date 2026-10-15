@@ -1,0 +1,21 @@
+[package]
+name = "periscope-hwdec"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+# The desktop app's hardware video decoder, as a library of its own that the
+# app loads when it can (periscope-rdp's video_hw.rs): FFmpeg inside it, on
+# the graphics card through VA-API (Linux) or Direct3D 11 (Windows). A
+# computer without VA-API (no libva) can't load it, and the app decodes in
+# software as before; the app itself never links FFmpeg.
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+# FFmpeg linked in statically (the release builds: tool/build_hwdec.sh).
+portable = ["ffmpeg-next/static"]
+
+[dependencies]
+ffmpeg-next = { version = "9", default-features = false, features = ["codec", "format", "software-scaling"] }

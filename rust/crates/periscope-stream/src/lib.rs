@@ -1399,7 +1399,15 @@ fn offer_h265(hardware_decode: bool, sink: &dyn FrameSink) -> bool {
             && sink.video_surface().is_some()
             && periscope_rdp::h264_surface::hevc_available()
     }
-    #[cfg(not(target_os = "android"))]
+    // The computer's graphics card, where it decodes H.265 (tried once).
+    #[cfg(any(target_os = "linux", windows))]
+    {
+        VIDEO_PREF.load(Ordering::Relaxed) != 0
+            && !HEVC_FAILED.load(Ordering::Relaxed)
+            && hardware_decode
+            && periscope_rdp::video_hw::hevc_available()
+    }
+    #[cfg(not(any(target_os = "android", target_os = "linux", windows)))]
     {
         false
     }
@@ -1506,28 +1514,46 @@ fn spawn_decoder(
             };
             let mut first_frame = true;
             let mut failed_in_a_row = 0u32;
+            // H.265 on the computer's graphics card, made at its first unit.
+            #[cfg(any(target_os = "linux", windows))]
+            let mut hevc: Option<periscope_rdp::video_hw::FfmpegDecoder> = None;
             // Ends when the network loop drops its sender.
             while let Ok(job) = jobs.recv() {
                 if shared.generation.load(Ordering::Relaxed) != generation {
                     return;
                 }
-                let data = match job {
+                let (data, video) = match job {
                     Job::Screen(w, h) => {
                         screen = Some((w, h));
                         shared.done.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
-                    Job::Frame(data, Video::H264) => data,
-                    // Nothing here decodes H.265: the agent is asked for H.264
-                    // and what's sent in the meantime is dropped.
-                    Job::Frame(_, Video::H265) => {
+                    Job::Frame(data, video) => (data, video),
+                };
+                let start = Instant::now();
+                let (decoded, hardware) = match video {
+                    Video::H264 => (decoder.decode_rgba(&data), decoder.on_hardware()),
+                    #[cfg(any(target_os = "linux", windows))]
+                    Video::H265 if hardware_decode && periscope_rdp::video_hw::hevc_available() => {
+                        if hevc.is_none() {
+                            match periscope_rdp::video_hw::FfmpegDecoder::new(periscope_rdp::video_hw::Codec::H265) {
+                                Ok(d) => hevc = Some(d),
+                                Err(e) => tracing::warn!("H.265: {e}"),
+                            }
+                        }
+                        match hevc.as_mut() {
+                            Some(d) => (d.decode_rgba(&data), true),
+                            None => (None, false),
+                        }
+                    }
+                    // Nothing here decodes H.265: the agent is asked for
+                    // H.264 and what's sent in the meantime is dropped.
+                    Video::H265 => {
                         shared.h265_failed.store(true, Ordering::Relaxed);
                         shared.done.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
                 };
-                let start = Instant::now();
-                let decoded = decoder.decode_rgba(&data);
                 if shared.generation.load(Ordering::Relaxed) != generation {
                     // Replaced while stuck in there: its picture is stale.
                     return;
@@ -1536,13 +1562,21 @@ fn spawn_decoder(
                 {
                     let mut s = shared.stats.lock().unwrap();
                     s.1 += start.elapsed();
-                    s.2 = decoder.on_hardware();
+                    s.2 = hardware;
                 }
                 // Several in a row that wouldn't decode (one alone can be
                 // the decoder settling): start again from a keyframe.
                 failed_in_a_row = if decoded.is_some() { 0 } else { failed_in_a_row + 1 };
                 if failed_in_a_row >= 3 {
                     shared.want_keyframe.store(true, Ordering::Relaxed);
+                }
+                // H.265 that still won't decode after keyframes: H.264.
+                #[cfg(any(target_os = "linux", windows))]
+                if video == Video::H265 && failed_in_a_row >= 30 {
+                    tracing::warn!("H.265 isn't decoding on this graphics card; asking for H.264");
+                    shared.h265_failed.store(true, Ordering::Relaxed);
+                    hevc = None;
+                    failed_in_a_row = 0;
                 }
                 let Some((rgba, w, h)) = decoded else { continue };
                 shared.stats.lock().unwrap().0 += 1;

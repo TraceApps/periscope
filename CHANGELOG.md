@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Hardware video decoding in the Windows and Linux app:** a Periscope computer's picture is decoded on the graphics card (VA-API on Linux, Direct3D 11 on Windows), for H.264 and H.265, using a fraction of the processor it took (about 0.7 ms a frame at 1080p, from 5 to 9 ms). H.265 is now asked for where this computer's card decodes it, so the same picture takes less bandwidth; Show Performance says "H.265, hardware". H.264 from the card is checked against the software decoder before it's used, as on a phone, and anything the card can't do stays in software. Video Codec and Hardware Video Decoding are in Settings on Linux and Windows too, and Video Codec starts at Automatic, as the browser's does. On a Linux computer without VA-API, the app decodes in software as before.
 - **A share link can be limited to a number of opens in the app,** as in the web console; its list reads the same on both ("until 7:44 PM, 3 opens left, made by Jay"), and turning one off says so.
 - **Share for Help Someone's link in the web console,** where the browser can share (most phones), as the app has.
 - **Two-step verification in the app:** recovery codes can be saved as a file (Download, as on the web), turning it off says so, and on a phone the setup offers Open in Authenticator App.

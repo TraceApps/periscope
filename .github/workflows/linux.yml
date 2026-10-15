@@ -75,7 +75,11 @@ jobs:
       # The agent, standalone: in a Debian 12 container, so it runs on any
       # Linux from Debian 12 on. The AppImage carries it (Settings > This
       # Computer), and the release has it on its own too.
+      # And the app's hardware decoder library beside it, from the same
+      # FFmpeg; the AppImage carries it.
       - name: Build the agent
+        env:
+          WITH_HWDEC: '1'
         run: ./tool/build_agent.sh
 
       - name: Build the AppImage

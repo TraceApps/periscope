@@ -44,6 +44,8 @@ pub mod h264;
 mod h264_android;
 #[cfg(target_os = "android")]
 pub mod h264_surface;
+#[cfg(any(target_os = "linux", windows))]
+pub mod video_hw;
 mod mic;
 mod monitors;
 mod platform;

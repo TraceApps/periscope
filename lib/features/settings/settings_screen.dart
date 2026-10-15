@@ -1133,7 +1133,7 @@ class _SectionBody extends StatelessWidget {
           },
           onChanged: s.setQuality,
         ),
-        if (Theme.of(context).platform == TargetPlatform.android)
+        if (_decodesVideo(Theme.of(context).platform))
           SettingsSwitch(
             icon: PsIcons.filmSlate,
             title: context.l10n.settingsHardwareDecode,
@@ -1141,7 +1141,7 @@ class _SectionBody extends StatelessWidget {
             value: s.hardwareDecode,
             onChanged: s.setHardwareDecode,
           ),
-        if (Theme.of(context).platform == TargetPlatform.android)
+        if (_decodesVideo(Theme.of(context).platform))
           SettingsChoice<String>(
             icon: PsIcons.filmStrip,
             title: context.l10n.settingsVideoCodec,
@@ -2268,3 +2268,11 @@ class _EngineStatusState extends State<EngineStatus> {
     );
   }
 }
+
+/// Where the app decodes a Periscope computer's picture on the device's own
+/// hardware (and so where H.265 can be chosen): Android, and the graphics
+/// card on Linux and Windows.
+bool _decodesVideo(TargetPlatform p) =>
+    p == TargetPlatform.android ||
+    p == TargetPlatform.linux ||
+    p == TargetPlatform.windows;

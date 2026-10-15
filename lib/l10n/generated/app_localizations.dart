@@ -6001,7 +6001,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsHardwareDecodeBody.
   ///
   /// In en, this message translates to:
-  /// **'Decode video on this device\'s hardware for less battery and heat, falling back if it misbehaves.'**
+  /// **'Decode video on this device\'s hardware (the graphics card on a computer) for less CPU, battery and heat, falling back if it misbehaves.'**
   String get settingsHardwareDecodeBody;
 
   /// No description provided for @settingsAccentIndigo.

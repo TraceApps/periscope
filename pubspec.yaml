@@ -101,6 +101,7 @@ flutter:
     - assets/sso/
     # The Rust crates' licenses, from tool/rust_licenses.py.
     - assets/licenses/rust.json.gz
+    - assets/licenses/FFmpeg-LGPL-2.1.txt
 
   fonts:
     - family: Atkinson Hyperlegible Next

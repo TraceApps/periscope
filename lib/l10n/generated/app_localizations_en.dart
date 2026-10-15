@@ -3591,7 +3591,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsHardwareDecodeBody =>
-      'Decode video on this device\'s hardware for less battery and heat, falling back if it misbehaves.';
+      'Decode video on this device\'s hardware (the graphics card on a computer) for less CPU, battery and heat, falling back if it misbehaves.';
 
   @override
   String get settingsAccentIndigo => 'Indigo';

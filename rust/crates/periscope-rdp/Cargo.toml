@@ -62,6 +62,11 @@ nix = { version = "0.31", features = ["fs", "dir"] }
 fuser = { version = "0.18", default-features = false }
 nix = { version = "0.31", features = ["fs", "dir", "user"] }
 
+# The desktop's hardware decoder, loaded at run time when it's there
+# (src/video_hw.rs, the periscope-hwdec library): no FFmpeg in the app.
+[target.'cfg(any(target_os = "linux", windows))'.dependencies]
+libloading = "0.8"
+
 # The phone's hardware H.264 decoder (MediaCodec).
 [target.'cfg(target_os = "android")'.dependencies]
 ndk = { version = "0.9", default-features = false, features = ["media", "api-level-26"] }

@@ -57,7 +57,8 @@ void main() {
     final a = SettingsStore(directoryOverride: tmp);
     await a.load();
     expect(a.framePacing, 'lowest');
-    expect(a.videoCodec, 'h264');
+    // Automatic, as the browser viewer's: H.265 where both ends do it.
+    expect(a.videoCodec, 'auto');
     await a.setFramePacing('smooth');
     await a.setVideoCodec('h265');
 
@@ -76,6 +77,6 @@ void main() {
     final s = SettingsStore(directoryOverride: tmp);
     await s.load();
     expect(s.framePacing, 'lowest');
-    expect(s.videoCodec, 'h264');
+    expect(s.videoCodec, 'auto');
   });
 }

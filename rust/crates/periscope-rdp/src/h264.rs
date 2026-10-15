@@ -614,7 +614,12 @@ fn platform_decoder() -> Option<Box<dyn HwDecoder>> {
     }
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(any(target_os = "linux", windows))]
+fn platform_decoder() -> Option<Box<dyn HwDecoder>> {
+    crate::video_hw::h264_decoder()
+}
+
+#[cfg(not(any(target_os = "android", target_os = "linux", windows)))]
 fn platform_decoder() -> Option<Box<dyn HwDecoder>> {
     None
 }

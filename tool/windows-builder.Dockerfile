@@ -34,7 +34,8 @@ RUN mkdir -p /tmp/nv && cd /tmp/nv && \
       --enable-w32threads --enable-mediafoundation --enable-d3d11va \
       --enable-amf --enable-ffnvcodec --enable-nvenc \
       --enable-encoder=h264_mf,hevc_mf,h264_amf,hevc_amf,h264_nvenc,hevc_nvenc \
-      --enable-decoder=h264 --enable-parser=h264 \
+      --enable-decoder=h264,hevc --enable-parser=h264,hevc \
+      --enable-hwaccel=h264_d3d11va,h264_d3d11va2,hevc_d3d11va,hevc_d3d11va2 \
       --enable-muxer=h264 --enable-protocol=file \
       --enable-avcodec --enable-avformat --enable-avutil --enable-swscale >/tmp/configure.log && \
     make -j"$(nproc)" >/dev/null && make install >/dev/null && \

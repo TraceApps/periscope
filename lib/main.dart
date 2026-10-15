@@ -88,6 +88,7 @@ Future<void> main(List<String> args) async {
   });
   LicenseRegistry.addLicense(_fontLicenses);
   LicenseRegistry.addLicense(_rustLicenses);
+  LicenseRegistry.addLicense(_ffmpegLicense);
 
   // Brings up the Rust core. Everything protocol-related lives behind this,
   // so it has to succeed before the first screen builds.
@@ -366,4 +367,13 @@ Stream<LicenseEntry> _fontLicenses() async* {
       family,
     ], await rootBundle.loadString(file));
   }
+}
+
+/// FFmpeg, inside the desktop's hardware decoder library (periscope-hwdec):
+/// LGPL 2.1 or later, built without its GPL parts.
+Stream<LicenseEntry> _ffmpegLicense() async* {
+  if (!Platform.isLinux && !Platform.isWindows) return;
+  yield LicenseEntryWithLineBreaks(<String>[
+    'FFmpeg',
+  ], await rootBundle.loadString('assets/licenses/FFmpeg-LGPL-2.1.txt'));
 }

@@ -44,6 +44,24 @@ if [ "$MODE" = "check" ]; then
   cargo check --profile quick --target x86_64-pc-windows-gnu -p periscope-agent --features portable
   exit 0
 fi
+# The app's hardware decoder library (periscope-hwdec), from the same FFmpeg:
+# a DLL with a plain C interface, which the Windows app (built with MSVC in
+# CI) loads beside its exe -> build/periscope_hwdec.dll.
+if [ "$MODE" = "hwdec" ]; then
+  PROFILE="${PROFILE:-release}"
+  cargo rustc --profile "$PROFILE" --target x86_64-pc-windows-gnu -p periscope-hwdec --features portable --crate-type cdylib \
+    -- -C link-arg=-ladvapi32 -C link-arg=-lmingwex -C link-arg=-lmsvcrt \
+       -C link-arg=-lstrmiids -C link-arg=-lmfuuid -C link-arg=-lole32 -C link-arg=-lbcrypt
+  out=../build/periscope_hwdec.dll
+  mkdir -p ../build
+  cp "/target/x86_64-pc-windows-gnu/$PROFILE/periscope_hwdec.dll" "$out"
+  x86_64-w64-mingw32-strip "$out" || true
+  chown "$HOST_UID:$HOST_GID" ../build "$out"
+  echo "What it needs from Windows:"
+  x86_64-w64-mingw32-objdump -p "$out" | awk '/DLL Name/ {print "  " $3}'
+  ls -la "$out"
+  exit 0
+fi
 # Rebuild libopus with the flags above once, when its cached object predates
 # them (a marker says it's been done); not on every build, which cost a
 # C compile of the whole library each time.

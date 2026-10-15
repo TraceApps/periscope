@@ -4523,7 +4523,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             item(_SessionAction.info, PsIcons.article, l.sessionInfoTitle),
           ],
           // A Periscope computer's picture: how it's paced and coded, as
-          // the browser viewer's. Only a phone decodes H.265.
+          // the browser viewer's. H.265 is decoded on Android and on the
+          // graphics card on Linux and Windows.
           if (_isAgent)
             <PopupMenuEntry<_SessionAction>>[
               item(
@@ -4533,7 +4534,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   FramePacing.parse(settings.framePacing).label(l),
                 ),
               ),
-              if (Platform.isAndroid)
+              if (Platform.isAndroid || Platform.isLinux || Platform.isWindows)
                 item(
                   _SessionAction.video,
                   PsIcons.filmStrip,

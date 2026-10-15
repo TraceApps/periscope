@@ -4723,6 +4723,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "periscope-hwdec"
+version = "1.0.0-dev12"
+dependencies = [
+ "ffmpeg-next",
+]
+
+[[package]]
 name = "periscope-rdp"
 version = "1.0.0-dev12"
 dependencies = [
@@ -4747,6 +4754,7 @@ dependencies = [
  "ironrdp-rdpsnd-native",
  "ironrdp-server",
  "ironrdp-svc",
+ "libloading",
  "ndk",
  "nix 0.31.3",
  "openh264",

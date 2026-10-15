@@ -17,9 +17,26 @@ on:
     branches: ['ci/**']
 
 jobs:
+  # The app's hardware decoder (periscope-hwdec, FFmpeg on Direct3D 11): a
+  # DLL cross-built with MinGW beside the Windows agent's FFmpeg
+  # (tool/build_agent_windows.sh), which the app loads from beside its exe.
+  hwdec:
+    name: Hardware decoder (x64)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the DLL
+        run: ./tool/build_agent_windows.sh hwdec
+      - uses: actions/upload-artifact@v4
+        with:
+          name: periscope-hwdec-windows-x64
+          path: build/periscope_hwdec.dll
+          if-no-files-found: error
+
   windows:
     name: Windows (x64)
     runs-on: windows-latest
+    needs: hwdec
     permissions:
       contents: write
     env:
@@ -63,6 +80,12 @@ jobs:
           flutter pub get
           flutter gen-l10n
           flutter build windows --release
+
+      # The hardware decoder beside the exe, where the app looks for it.
+      - uses: actions/download-artifact@v4
+        with:
+          name: periscope-hwdec-windows-x64
+          path: build/windows/x64/runner/Release
 
       # The MSVC runtime beside the exe, so it runs without the VC++
       # redistributable installed.

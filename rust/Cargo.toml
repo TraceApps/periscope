@@ -4,6 +4,7 @@ members = [
     "crates/periscope-agent",
     "crates/periscope-api",
     "crates/periscope-core",
+    "crates/periscope-hwdec",
     "crates/periscope-rdp",
     "crates/periscope-server",
     "crates/periscope-stream",

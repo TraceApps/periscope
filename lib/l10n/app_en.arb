@@ -1737,7 +1737,7 @@
   "settingsKeywordsSupport": "support donate donation ko-fi sponsor github sponsors fund star bug report translate",
   "hostsType": "Kind",
   "settingsHardwareDecode": "Hardware Video Decoding",
-  "settingsHardwareDecodeBody": "Decode video on this device's hardware for less battery and heat, falling back if it misbehaves.",
+  "settingsHardwareDecodeBody": "Decode video on this device's hardware (the graphics card on a computer) for less CPU, battery and heat, falling back if it misbehaves.",
   "settingsAccentIndigo": "Indigo",
   "settingsAccentMint": "Mint",
   "settingsAccentBlue": "Blue",

@@ -463,19 +463,20 @@ class SettingsStore extends ChangeNotifier {
       _set('touchMode', v.name, touchMode.name);
 
   /// Trackpad cursor speed, 0.5 to 2.
-  /// Let the device's video hardware decode H.264 (Android), after checking
-  /// it decodes correctly and on time. Off keeps decoding on the CPU.
+  /// Let the device's video hardware decode (Android's, or the graphics card
+  /// on Linux and Windows), after checking it decodes correctly and on time.
+  /// Off keeps decoding on the CPU.
   bool get hardwareDecode => _get('hardwareDecode', true);
   Future<void> setHardwareDecode(bool v) =>
       _set('hardwareDecode', v, hardwareDecode);
 
-  /// The video codec to ask a Periscope computer for (Android): "h264",
-  /// "auto" for H.265 where this phone's hardware and the computer both do
-  /// it, or "h265". This device's own, as the browser viewer keeps it per
-  /// browser.
+  /// The video codec to ask a Periscope computer for: "auto" (the default,
+  /// as the browser viewer's) for H.265 where this device's hardware and the
+  /// computer both do it, "h264", or "h265". This device's own, as the
+  /// browser viewer keeps it per browser.
   String get videoCodec {
-    final v = _get('videoCodec', 'h264');
-    return const <String>{'h264', 'auto', 'h265'}.contains(v) ? v : 'h264';
+    final v = _get('videoCodec', 'auto');
+    return const <String>{'h264', 'auto', 'h265'}.contains(v) ? v : 'auto';
   }
 
   Future<void> setVideoCodec(String v) => _set('videoCodec', v, videoCodec);

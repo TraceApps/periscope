@@ -11,6 +11,10 @@
 # WITH_SERVER=1 builds Periscope Server beside it (for its image, see
 # tool/build_server_image.sh) -> build/periscope-server-linux-<arch>.
 #
+# WITH_HWDEC=1 builds the app's hardware decoder library beside it (the
+# AppImage carries it, see tool/build_appimage.sh)
+# -> build/libperiscope_hwdec-linux-<arch>.so.
+#
 # In a Debian 12 container, so a build here matches one in CI. The Rust
 # build and downloads are kept in Docker volumes between runs.
 set -euo pipefail
@@ -23,7 +27,7 @@ if [ -z "${IN_CONTAINER:-}" ]; then
   # keeps the image, so this is instant after the first time.
   docker build -q -t periscope-linux-builder -f tool/linux-builder.Dockerfile tool >/dev/null
   exec docker run --rm \
-    -e IN_CONTAINER=1 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e WITH_SERVER -e PROFILE -e CARGO_BUILD_JOBS \
+    -e IN_CONTAINER=1 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e WITH_SERVER -e WITH_HWDEC -e PROFILE -e CARGO_BUILD_JOBS \
     -v "$PWD":/src -w /src \
     -v periscope-agent-cargo:/root/.cargo \
     -v periscope-agent-rustup:/root/.rustup \
@@ -45,9 +49,12 @@ elif [ -z "$(find /root/.rustup/.updated -mtime -7 2>/dev/null)" ]; then
 fi
 touch /root/.rustup/.updated
 
-# FFmpeg, just the parts the agent uses: VAAPI's H.264 encoder, the H.264
-# decoder (benchmarks), scaling, and raw H.264 files (the dump command).
-if [ ! -f "/opt/ffmpeg/$FFMPEG/lib/libavcodec.a" ]; then
+# FFmpeg, just the parts used: VAAPI's H.264 and H.265 encoders (the agent),
+# the H.264 and H.265 decoders with VAAPI's decoding (the app's hardware
+# decoder library; the agent's benchmarks), scaling, and raw H.264 files
+# (the dump command). Built again when this list changes (the marker).
+FFMPEG_PARTS=2
+if [ ! -f "/opt/ffmpeg/$FFMPEG/lib/libavcodec.a" ] || [ "$(cat "/opt/ffmpeg/$FFMPEG/.parts" 2>/dev/null)" != "$FFMPEG_PARTS" ]; then
   echo "Building FFmpeg $FFMPEG"
   rm -rf /tmp/ffmpeg && mkdir -p /tmp/ffmpeg
   curl -sSL "https://ffmpeg.org/releases/ffmpeg-$FFMPEG.tar.xz" | tar xJ -C /tmp/ffmpeg --strip-components=1
@@ -58,12 +65,14 @@ if [ ! -f "/opt/ffmpeg/$FFMPEG/lib/libavcodec.a" ]; then
       --disable-programs --disable-doc --disable-network --disable-autodetect \
       --disable-everything \
       --enable-vaapi --enable-libdrm \
-      --enable-encoder=h264_vaapi,hevc_vaapi --enable-decoder=h264 --enable-parser=h264 \
+      --enable-encoder=h264_vaapi,hevc_vaapi --enable-decoder=h264,hevc --enable-parser=h264,hevc \
+      --enable-hwaccel=h264_vaapi,hevc_vaapi \
       --enable-muxer=h264 --enable-protocol=file \
       --enable-avcodec --enable-avformat --enable-avutil --enable-swscale >/dev/null
     make -j"$(nproc)" >/dev/null
     make install >/dev/null
   )
+  echo "$FFMPEG_PARTS" > "/opt/ffmpeg/$FFMPEG/.parts"
 fi
 
 # PROFILE=image (dev server images) builds fast; release by default.
@@ -93,4 +102,19 @@ if [ -n "${WITH_SERVER:-}" ]; then
   strip "$server"
   chown "$HOST_UID:$HOST_GID" "$server"
   ls -la "$server"
+fi
+
+# The app's hardware decoder library, from the same FFmpeg: libva and libdrm
+# from the system (an AppImage on a computer without them just doesn't load
+# it, and decodes in software).
+if [ -n "${WITH_HWDEC:-}" ]; then
+  echo "Building the hardware decoder library"
+  (cd rust && cargo build --profile "$PROFILE" -p periscope-hwdec --features portable)
+  hwdec="build/libperiscope_hwdec-linux-$arch.so"
+  cp "/target/$PROFILE/libperiscope_hwdec.so" "$hwdec"
+  strip "$hwdec"
+  chown "$HOST_UID:$HOST_GID" "$hwdec"
+  echo "What it needs from the system:"
+  ldd "$hwdec" | awk '{print "  " $1}'
+  ls -la "$hwdec"
 fi

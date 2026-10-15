@@ -110,6 +110,17 @@ else
   echo "WARNING: no agent at $agent; Settings > This Computer won't work." >&2
 fi
 
+# The hardware decoder library (tool/build_agent.sh with WITH_HWDEC=1), in
+# the bundle's lib folder where the app looks for it. After linuxdeploy, as
+# the agent: it takes libva and libdrm from the computer (they must match
+# its graphics driver), and where they're missing it simply isn't loaded.
+hwdec="$root/build/libperiscope_hwdec-linux-$ARCH.so"
+if [[ -f "$hwdec" ]]; then
+  cp "$hwdec" "$appdir/usr/bin/lib/libperiscope_hwdec.so"
+else
+  echo "WARNING: no hardware decoder at $hwdec; the app decodes in software." >&2
+fi
+
 # 5. Package. No update information: Periscope updates itself in the app.
 export ARCH
 out="${OUT:-$root/build/Periscope-$ARCH.AppImage}"
