@@ -1635,6 +1635,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filesFailed => 'Failed';
 
   @override
+  String get filesCanceled => 'Canceled';
+
+  @override
+  String filesCancelTransfer(String name) {
+    return 'Cancel $name';
+  }
+
+  @override
   String get tunnelsListeningServer => 'Listening on the server';
 
   @override
@@ -3211,6 +3219,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String fileClipSaving(int current, int total) {
     return 'Saving $current of $total';
+  }
+
+  @override
+  String fileClipSendingPercent(String host, int percent) {
+    return 'Sending to $host: $percent%';
   }
 
   @override

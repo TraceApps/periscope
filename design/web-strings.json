@@ -1660,5 +1660,9 @@
   "evUpdateFailedPlain",
   "evUpgradeFailedPlain",
   "deployUpdateNone",
-  "filesFoldersSkipped"
+  "filesFoldersSkipped",
+  "filesTransfers",
+  "filesCanceled",
+  "filesCancelTransfer",
+  "filesFailed"
 ]

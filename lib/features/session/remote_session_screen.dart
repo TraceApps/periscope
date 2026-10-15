@@ -63,6 +63,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../server/periscope_server.dart';
 import '../../l10n/l10n.dart';
 import '../files/agent_files.dart';
+import '../files/transfer_cancel.dart';
 import '../files/downloads.dart';
 import '../files/files_host.dart';
 import '../files/files_screen.dart';
@@ -3595,15 +3596,32 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final l = context.l10n;
     final input = _input;
     if (input == null) return;
+    // How far along, with Cancel, as the browser viewer's notice.
+    final cancel = TransferCancel();
+    final said = ValueNotifier<String>(
+      l.fileClipSendingTo(paths.length, _host.label),
+    );
     messenger.showSnackBar(
       SnackBar(
-        content: Text(l.fileClipSendingTo(paths.length, _host.label)),
+        content: ValueListenableBuilder<String>(
+          valueListenable: said,
+          builder: (_, text, _) => Text(text),
+        ),
         duration: const Duration(minutes: 5),
+        action: SnackBarAction(label: l.commonCancel, onPressed: cancel.cancel),
       ),
     );
     try {
       final files = AgentFiles(id);
-      await files.paste(await files.sendForPaste(paths));
+      final there = await files.sendForPaste(
+        paths,
+        cancel: cancel,
+        onProgress: (done, total) => said.value = l.fileClipSendingPercent(
+          _host.label,
+          total == 0 ? 100 : done * 100 ~/ total,
+        ),
+      );
+      await files.paste(there);
       if (!mounted) return;
       input
         ..moveTo(_viewport.toRemote(at))
@@ -3618,7 +3636,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     } catch (e) {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(l.fileClipFailed('$e'))));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              e is TransferCancelled || cancel.cancelled
+                  ? l.filesCanceled
+                  : l.fileClipFailed('$e'),
+            ),
+          ),
+        );
+    } finally {
+      said.dispose();
     }
   }
 
@@ -3677,10 +3705,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final messenger = ScaffoldMessenger.of(context);
     final l = context.l10n;
     final choose = AppScope.of(context).settings.chooseSaveFolder;
+    // With Cancel, as the browser viewer's notice: what's half saved goes.
+    final cancel = TransferCancel();
     messenger.showSnackBar(
       SnackBar(
         content: Text(l.fileClipSaving(1, files.length)),
         duration: const Duration(minutes: 5),
+        action: SnackBarAction(label: l.commonCancel, onPressed: cancel.cancel),
       ),
     );
     try {
@@ -3692,7 +3723,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           messenger.hideCurrentSnackBar();
           return;
         }
-        await agent.fetchInto(<String>[for (final f in files) f.path], dir);
+        await agent.fetchInto(<String>[
+          for (final f in files) f.path,
+        ], dir, cancel: cancel);
         messenger
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(content: Text(l.filesSaved(dir))));
@@ -3706,7 +3739,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       _fileStaging.add(staging);
       await agent.fetchInto(<String>[
         for (final f in files) f.path,
-      ], staging.path);
+      ], staging.path, cancel: cancel);
       String? where;
       for (final e in staging.listSync(recursive: true, followLinks: false)) {
         if (e is! File) continue;
@@ -3728,7 +3761,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     } catch (e) {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(l.fileClipFailed('$e'))));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              e is TransferCancelled || cancel.cancelled
+                  ? l.filesCanceled
+                  : l.fileClipFailed('$e'),
+            ),
+          ),
+        );
     }
   }
 

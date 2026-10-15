@@ -6,6 +6,7 @@ import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/features/files/downloads.dart';
 import 'package:periscope/features/files/sftp_browser.dart';
+import 'package:periscope/features/files/transfer_cancel.dart';
 
 /// Path helpers run everywhere; the rest needs the sshd fixture
 /// (test/fixtures/sshd) and PERISCOPE_SSHD=host:port.
@@ -157,5 +158,86 @@ void main() {
       RemoteEntry(name: 'x', path: dir, isDirectory: true, isLink: false),
     );
     expect((await browser.list(home)).where((e) => e.path == dir), isEmpty);
+  }, skip: skip);
+
+  // An upload goes to a part file and takes the name only once all of it
+  // is there: one that replaces a file replaces it whole, and one stopped
+  // part way leaves the file as it was, with no part file behind.
+  test('uploads replace whole, and Cancel leaves the old file', () async {
+    final parts = target!.split(':');
+    final client = SSHClient(
+      await SSHSocket.connect(parts.first, int.parse(parts.last)),
+      username: 'periscope',
+      onPasswordRequest: () => 'periscope',
+      onVerifyHostKey: (_, _) => true,
+    );
+    addTearDown(client.close);
+    final browser = SftpBrowser(await client.sftp());
+    final dir = SftpBrowser.join(
+      await browser.home(),
+      'periscope-cancel-${DateTime.now().microsecondsSinceEpoch}',
+    );
+    await browser.mkdir(dir);
+    addTearDown(
+      () => browser.delete(
+        RemoteEntry(name: 'x', path: dir, isDirectory: true, isLink: false),
+      ),
+    );
+    final path = SftpBrowser.join(dir, 'f.bin');
+    Future<List<int>> read() async {
+      final out = <int>[];
+      final sink = StreamController<List<int>>();
+      final done = sink.stream.listen(out.addAll).asFuture<void>();
+      await browser.download(path, sink.sink);
+      await sink.close();
+      await done;
+      return out;
+    }
+
+    await browser.upload(Stream<Uint8List>.value(Uint8List(10)), path);
+    // Replaced: the server lets a finished part file take the name.
+    final second = Uint8List.fromList(List<int>.filled(20, 7));
+    await browser.upload(Stream<Uint8List>.value(second), path);
+    expect(await read(), second);
+
+    // Stopped after its first chunk: the old file stays, whole.
+    final cancel = TransferCancel();
+    Stream<Uint8List> chunks() async* {
+      yield Uint8List(64 * 1024);
+      cancel.cancel();
+      yield Uint8List(64 * 1024);
+      yield Uint8List(64 * 1024);
+    }
+
+    await expectLater(
+      browser.upload(chunks(), path, cancel: cancel),
+      throwsA(isA<TransferCancelled>()),
+    );
+    expect(await read(), second);
+    expect(
+      (await browser.list(dir)).map((e) => e.name),
+      <String>['f.bin'],
+      reason: 'no part file left behind',
+    );
+
+    // A download stopped part way ends with Canceled.
+    await browser.upload(Stream<Uint8List>.value(Uint8List(2000000)), path);
+    final stop = TransferCancel();
+    final sink = StreamController<List<int>>();
+    sink.stream.listen((_) {});
+    var got = 0;
+    await expectLater(
+      browser.download(
+        path,
+        sink.sink,
+        cancel: stop,
+        onProgress: (n) {
+          got = n;
+          if (n > 100000) stop.cancel();
+        },
+      ),
+      throwsA(isA<TransferCancelled>()),
+    );
+    expect(got, lessThan(2000000));
   }, skip: skip);
 }

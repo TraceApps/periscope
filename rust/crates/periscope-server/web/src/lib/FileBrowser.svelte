@@ -20,7 +20,10 @@
   let entries = $state([]);
   let error = $state('');
   let busy = $state(false);
-  let progress = $state(null);
+  // Uploads, a row each, as the app's Transfers: going, done, failed or
+  // canceled; Cancel while one runs, Clear once all have ended.
+  let transfers = $state([]);
+  const settled = (x) => x.state !== 'going' && x.state !== 'waiting';
   let renaming = $state(null);
   let newName = $state('');
   let confirming = $state(null);
@@ -111,43 +114,54 @@
     if (!error) toast(t('computersHostDeleted', { name: entry.name }));
   }
 
-  // One file after another into this folder, one progress line; from the
-  // picker (several at once) or dropped on the list.
-  function sendOne(file, folder) {
+  // One file into [folder], on its row. Cancel aborts it, and the server
+  // tells the computer to drop what it half wrote.
+  function sendOne(row, folder) {
     return new Promise((resolve) => {
-      progress = { name: file.name, done: 0, total: file.size };
+      row.state = 'going';
       const xhr = new XMLHttpRequest();
-      xhr.open('PUT', `/api${base}/upload?path=${encodeURIComponent(join(folder, file.name))}`);
-      xhr.upload.onprogress = (e) => { progress = { ...progress, done: e.loaded }; };
+      row.stop = () => xhr.abort();
+      xhr.open('PUT', `/api${base}/upload?path=${encodeURIComponent(join(folder, row.name))}`);
+      xhr.upload.onprogress = (e) => { row.done = e.loaded; };
       xhr.onload = () => {
-        if (xhr.status === 200) return resolve(true);
-        try { error = JSON.parse(xhr.responseText).error; } catch { error = t('filesUploadFailed', { error: `${xhr.status}` }); }
+        if (xhr.status === 200) { row.state = 'done'; row.done = row.total; return resolve(true); }
+        row.state = 'failed';
+        try { row.why = JSON.parse(xhr.responseText).error; } catch { row.why = t('filesUploadFailed', { error: `${xhr.status}` }); }
         resolve(false);
       };
-      xhr.onerror = () => { error = t('sessionUploadBrokeOff'); resolve(false); };
-      xhr.send(file);
+      xhr.onerror = () => { row.state = 'failed'; row.why = t('sessionUploadBrokeOff'); resolve(false); };
+      xhr.onabort = () => { row.state = 'canceled'; resolve(false); };
+      xhr.send(row.file);
     });
   }
 
-  // Files waiting their turn: a second pick or drop joins the queue.
-  let queue = [];
+  function cancel(row) {
+    if (row.state === 'going') row.stop?.();
+    else if (row.state === 'waiting') row.state = 'canceled';
+  }
+
+  // Files waiting their turn: a second pick or drop joins the queue. One
+  // that fails doesn't stop the rest, as in the app.
   let sending = false;
   async function upload(list) {
-    queue.push(...(list ?? []));
-    if (sending || !queue.length) return;
+    for (const file of list ?? []) {
+      transfers.push({ name: file.name, total: file.size, done: 0, state: 'waiting', file, why: '', stop: null });
+    }
+    if (sending) return;
     sending = true;
     error = '';
     const folder = path;
     let sent = 0;
     let first = null;
-    while (queue.length) {
-      const file = queue.shift();
-      if (!(await sendOne(file, folder))) { queue = []; break; }
-      first ??= file.name;
-      sent++;
+    for (;;) {
+      const row = transfers.find((x) => x.state === 'waiting');
+      if (!row) break;
+      if (await sendOne(row, folder)) {
+        first ??= row.name;
+        sent++;
+      }
     }
     sending = false;
-    progress = null;
     if (sent === 1) toast(t('filesSentTo', { file: first, host: name }));
     else if (sent > 1) toast(t('fileClipSent', { count: sent }));
     await load(path);
@@ -197,9 +211,26 @@
         <button class="button primary small">{t('filesCreate')}</button>
       </form>
     {/if}
-    {#if progress}
-      <p class="small">{t('sessionSendingFile', { name: progress.name, done: size(progress.done), total: size(progress.total) })}</p>
-      <div class="meter" aria-hidden="true"><span style="width: {progress.total ? (progress.done / progress.total) * 100 : 0}%"></span></div>
+    {#if transfers.length}
+      <section class="transfers" aria-label={t('filesTransfers')}>
+        <div class="transfers-head">
+          <h3>{t('filesTransfers')}</h3>
+          {#if transfers.every(settled)}<button class="button small text" type="button" onclick={() => (transfers = [])}>{t('commonClear')}</button>{/if}
+        </div>
+        {#each transfers as x, i (i)}
+          <div class="transfer {x.state}" title={x.why || null}>
+            <Icon name={x.state === 'failed' ? 'warning-circle' : x.state === 'canceled' ? 'x-circle' : x.state === 'done' ? 'check-circle' : 'upload-simple'} size={18} />
+            <div class="what">
+              <span class="name">{x.name}</span>
+              <div class="meter" aria-hidden="true"><span style="width: {x.total ? Math.min(1, x.done / x.total) * 100 : (x.state === 'done' ? 100 : 0)}%"></span></div>
+            </div>
+            <span class="amount">{x.state === 'failed' ? t('filesFailed') : x.state === 'canceled' ? t('filesCanceled') : size(x.done)}</span>
+            {#if !settled(x)}
+              <button class="icon-button" type="button" title={t('filesCancelTransfer', { name: x.name })} aria-label={t('filesCancelTransfer', { name: x.name })} onclick={() => cancel(x)}><Icon name="x" size={16} /></button>
+            {/if}
+          </div>
+        {/each}
+      </section>
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <ul class="list">
@@ -268,6 +299,19 @@
   a.name:hover, .dir:hover { color: var(--accent); }
   .dir { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; cursor: pointer; }
   .meta { white-space: nowrap; }
+  .transfers { display: flex; flex-direction: column; gap: var(--s1); padding-top: var(--s2); border-top: 1px solid var(--border); }
+  .transfers-head { display: flex; align-items: center; justify-content: space-between; }
+  .transfers h3 { margin: 0; font-size: var(--fs-body); }
+  .transfer { display: flex; align-items: center; gap: var(--s2); color: var(--accent); }
+  .transfer.done { color: var(--online); }
+  .transfer.failed { color: var(--danger); }
+  .transfer.canceled { color: var(--text-3); }
+  .transfer .what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; color: var(--text); }
+  .transfer .name { font-size: var(--fs-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .transfer .meter { height: 3px; }
+  .transfer .amount { font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-3); }
+  .icon-button { display: inline-flex; padding: var(--s1); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); cursor: pointer; }
+  .icon-button:hover { background: var(--high); }
   .meter { height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
   .meter span { display: block; height: 100%; background: var(--accent-fill); }
   .small { font-size: var(--fs-meta); }

@@ -631,6 +631,9 @@
     if (!file || !drive) return;
     sending = { name: file.name, done: 0, total: file.size };
     const xhr = new XMLHttpRequest();
+    // Cancel: this file stops (the server drops what it half wrote), and
+    // the next waiting goes on.
+    sendingStop = () => xhr.abort();
     xhr.open('PUT', `/api/screen-drive/${drive}/file?name=${encodeURIComponent(file.name)}`);
     xhr.upload.onprogress = (e) => { sending = { ...sending, done: e.loaded }; };
     xhr.onload = () => {
@@ -641,8 +644,10 @@
       then(ok);
     };
     xhr.onerror = () => { sending = null; driveError = t('sessionUploadBrokeOff'); then(false); };
+    xhr.onabort = () => { sending = null; say(t('filesCanceled')); then(false); };
     xhr.send(file);
   }
+  let sendingStop = null;
   async function removeFile(name) {
     try { await api('DELETE', `/screen-drive/${drive}/file?name=${encodeURIComponent(name)}`); } catch (e) { driveError = e.message; }
     loadFiles();
@@ -1529,7 +1534,8 @@
       <span class="muted small">{t('sessionSharedFilesBody')}</span>
     </div>
     <label class="button small">{t('fileClipSendFiles')}<input type="file" multiple hidden onchange={(e) => { sendFiles(e.currentTarget.files); e.currentTarget.value = ''; }}></label>
-    {#if sending}<span class="small">{t('sessionSendingFile', { name: sending.name, done: bytes(sending.done), total: bytes(sending.total) })}</span>{/if}
+    {#if sending}<span class="small sending">{t('sessionSendingFile', { name: sending.name, done: bytes(sending.done), total: bytes(sending.total) })}
+      <button class="button small text" type="button" aria-label={t('filesCancelTransfer', { name: sending.name })} onclick={() => sendingStop?.()}>{t('commonCancel')}</button></span>{/if}
     {#if driveError}<span class="error small" role="alert">{driveError}</span>{/if}
     <ul>
       {#each files as f (f.name)}

@@ -7,8 +7,14 @@
 - **The server guide says to keep any login page off Periscope Server** (Cloudflare Access, Authelia or Authentik as forward auth, basic auth at the proxy): the agents, the app and the links you send (Help Someone, share, invite, install) can't get past one, and leaving their paths open leaves nearly the whole server open. Single Sign-On is how to use the same account instead.
 - **A Windows computer whose screen Windows keeps refusing says why in its log:** after 3 seconds, one line with the agent's session and the one on the monitor (at the computer or by Remote Desktop, locked or not, who's signed in) and the desktop with the input, then a line once it's watched again.
 
+### Added
+
+- **Cancel for file transfers,** in the app and the browser alike: each running row in Transfers (Browse Files, and SFTP in the app) has a Cancel button, and so do the notices for files dropped into a Periscope computer's session or saved from it, and the web console's uploads (its file browser and Shared Files). A stopped transfer says Canceled and leaves nothing half-written behind, here or on the computer.
+
 ### Fixed
 
+- **An SFTP upload that's stopped or fails no longer leaves a cut-off file** in place of the one that was there: it's written beside it and takes the name only once all of it has arrived.
+- **The web console's file browser keeps going after a failed upload,** as the app does: each file has its own row (sent, Failed or Canceled) instead of one line, and the rest of the queue is still sent.
 - **Removing a computer means the same in the app and the web console:** "Also uninstall Periscope Agent from it" now starts ticked in the app too (it was unticked there and ticked on the web), with the same note on what happens when the computer is online or offline.
 - **Cancel while a session reconnects gives up without closing it,** in the app as in the browser: the session stays, ended, with Reconnect. An agent session also keeps trying for a minute and a half in the app, as the browser does (it was half a minute).
 - **Changing your password in the app asks for it twice,** says how strong it needs to be, and says whether your other devices were signed out, as the web console does. On the web, an account that signs in only with a provider is told it has no password, as the app says, instead of being shown a form it can't use.

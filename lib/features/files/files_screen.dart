@@ -23,6 +23,7 @@ import 'downloads.dart';
 import 'local_browser.dart';
 import 'agent_files.dart';
 import 'sftp_browser.dart';
+import 'transfer_cancel.dart';
 import '../lock/app_lock.dart';
 import '../../core/file_names.dart';
 
@@ -79,6 +80,21 @@ class _Transfer {
   int done = 0;
   String? error;
   bool finished = false;
+
+  /// Cancel on its row stops it; [cancelled] once it has.
+  final TransferCancel cancel = TransferCancel();
+  bool cancelled = false;
+
+  bool get settled => finished || cancelled || error != null;
+
+  /// How it ended, from what was thrown: stopped by the person, or failed.
+  void ended(Object e) {
+    if (e is TransferCancelled || cancel.cancelled) {
+      cancelled = true;
+    } else {
+      error = '$e';
+    }
+  }
 }
 
 enum _EntryAction { download, upload, open, saveToDownloads, rename, delete }
@@ -331,10 +347,11 @@ class _FilesScreenState extends State<FilesScreen> {
           onProgress: (n) {
             if (mounted) setState(() => transfer.done = n);
           },
+          cancel: transfer.cancel,
         );
         transfer.finished = true;
       } catch (e) {
-        transfer.error = '$e';
+        transfer.ended(e);
       }
       if (mounted) setState(() {});
     }
@@ -352,14 +369,18 @@ class _FilesScreenState extends State<FilesScreen> {
     );
     try {
       final sink = temp.openWrite();
-      await browser.download(
-        entry.path,
-        sink,
-        onProgress: (n) {
-          if (mounted) setState(() => transfer.done = n);
-        },
-      );
-      await sink.close();
+      try {
+        await browser.download(
+          entry.path,
+          sink,
+          onProgress: (n) {
+            if (mounted) setState(() => transfer.done = n);
+          },
+          cancel: transfer.cancel,
+        );
+      } finally {
+        await sink.close();
+      }
       if (!mounted) return;
       final where = await keepDownload(
         temp,
@@ -369,8 +390,8 @@ class _FilesScreenState extends State<FilesScreen> {
       transfer.finished = true;
       if (where != null) _toast(tr.filesSaved(where));
     } catch (e) {
-      transfer.error = '$e';
-      _toast(tr.filesDownloadFailed('$e'));
+      transfer.ended(e);
+      if (!transfer.cancelled) _toast(tr.filesDownloadFailed('$e'));
     } finally {
       if (temp.existsSync()) await temp.delete();
       if (mounted) setState(() {});
@@ -415,13 +436,15 @@ class _FilesScreenState extends State<FilesScreen> {
           onProgress: (n) {
             if (mounted) setState(() => transfer.done = n);
           },
+          cancel: transfer.cancel,
         );
       } finally {
         await sink.close();
       }
       transfer.finished = true;
     } catch (e) {
-      transfer.error = '$e';
+      // Stopped or failed: nothing half-written is left behind.
+      transfer.ended(e);
       if (file.existsSync()) await file.delete();
     }
     if (mounted) setState(() {});
@@ -464,10 +487,11 @@ class _FilesScreenState extends State<FilesScreen> {
         onProgress: (n) {
           if (mounted) setState(() => transfer.done = n);
         },
+        cancel: transfer.cancel,
       );
       transfer.finished = true;
     } catch (e) {
-      transfer.error = '$e';
+      transfer.ended(e);
     }
     if (mounted) setState(() {});
   }
@@ -827,10 +851,9 @@ class _FilesScreenState extends State<FilesScreen> {
                   _TransferPanel(
                     transfers: _transfers,
                     onClear: () => setState(
-                      () => _transfers.removeWhere(
-                        (t) => t.finished || t.error != null,
-                      ),
+                      () => _transfers.removeWhere((t) => t.settled),
                     ),
+                    onCancel: (t) => setState(t.cancel.cancel),
                   ),
               ],
             ),
@@ -1279,16 +1302,21 @@ class _PickBar extends StatelessWidget {
 }
 
 class _TransferPanel extends StatelessWidget {
-  const _TransferPanel({required this.transfers, required this.onClear});
+  const _TransferPanel({
+    required this.transfers,
+    required this.onClear,
+    required this.onCancel,
+  });
 
   final List<_Transfer> transfers;
   final VoidCallback onClear;
+  final void Function(_Transfer) onCancel;
 
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
-    final settled = transfers.every((x) => x.finished || x.error != null);
+    final settled = transfers.every((x) => x.settled);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: c.surface,
@@ -1325,6 +1353,8 @@ class _TransferPanel extends StatelessWidget {
                       Icon(
                         x.error != null
                             ? PsIcons.warningCircle
+                            : x.cancelled
+                            ? PsIcons.xCircle
                             : x.finished
                             ? PsIcons.checkCircle
                             : (x.upload
@@ -1333,6 +1363,8 @@ class _TransferPanel extends StatelessWidget {
                         size: 18,
                         color: x.error != null
                             ? c.danger
+                            : x.cancelled
+                            ? c.textFaint
                             : (x.finished ? c.reachable : c.accent),
                       ),
                       const SizedBox(width: Tk.s2),
@@ -1359,9 +1391,20 @@ class _TransferPanel extends StatelessWidget {
                       Text(
                         x.error != null
                             ? context.l10n.filesFailed
+                            : x.cancelled
+                            ? context.l10n.filesCanceled
                             : formatBytes(x.done),
                         style: monoStyle(context, size: 12, color: c.textFaint),
                       ),
+                      // While it runs: stopped here, the other end told,
+                      // and nothing half-written left (as in the browser).
+                      if (!x.settled)
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: context.l10n.filesCancelTransfer(x.name),
+                          icon: const Icon(PsIcons.x, size: 16),
+                          onPressed: () => onCancel(x),
+                        ),
                     ],
                   ),
                 ),

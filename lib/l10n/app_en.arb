@@ -847,6 +847,9 @@
   "filesSendHereByDefault": "Send Files Here by Default",
   "@filesUploadFailed": {"placeholders": {"error": {"type": "String"}}},
   "filesFailed": "Failed",
+  "filesCanceled": "Canceled",
+  "filesCancelTransfer": "Cancel {name}",
+  "@filesCancelTransfer": {"placeholders": {"name": {"type": "String"}}},
   "tunnelsListeningServer": "Listening on the server",
   "tunnelsListeningLocal": "Listening on 127.0.0.1:{port}",
   "@tunnelsListeningLocal": {
@@ -1618,6 +1621,8 @@
   "@fileClipCopiedMany": {"placeholders": {"count": {"type": "int"}, "host": {"type": "String"}}},
   "fileClipSave": "Save",
   "fileClipSaving": "Saving {current} of {total}",
+  "fileClipSendingPercent": "Sending to {host}: {percent}%",
+  "@fileClipSendingPercent": {"placeholders": {"host": {"type": "String"}, "percent": {"type": "int"}}},
   "@fileClipSaving": {"placeholders": {"current": {"type": "int"}, "total": {"type": "int"}}},
   "fileClipSending": "Sending {current} of {total} to {host}",
   "@fileClipSending": {"placeholders": {"current": {"type": "int"}, "total": {"type": "int"}, "host": {"type": "String"}}},

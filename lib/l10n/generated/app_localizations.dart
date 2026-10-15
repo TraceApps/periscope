@@ -2902,6 +2902,18 @@ abstract class AppLocalizations {
   /// **'Failed'**
   String get filesFailed;
 
+  /// No description provided for @filesCanceled.
+  ///
+  /// In en, this message translates to:
+  /// **'Canceled'**
+  String get filesCanceled;
+
+  /// No description provided for @filesCancelTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel {name}'**
+  String filesCancelTransfer(String name);
+
   /// No description provided for @tunnelsListeningServer.
   ///
   /// In en, this message translates to:
@@ -5439,6 +5451,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saving {current} of {total}'**
   String fileClipSaving(int current, int total);
+
+  /// No description provided for @fileClipSendingPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending to {host}: {percent}%'**
+  String fileClipSendingPercent(String host, int percent);
 
   /// No description provided for @fileClipSending.
   ///

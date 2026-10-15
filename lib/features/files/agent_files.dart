@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import '../../src/rust/api/agent.dart' as agent;
 import 'sftp_browser.dart';
+import 'transfer_cancel.dart';
 
 /// A computer's files over its Periscope Agent session: no SSH needed, the
 /// session that shows the screen carries them too, on a channel of their
@@ -61,7 +62,9 @@ class AgentFiles implements RemoteFiles {
     String remotePath, {
     int? size,
     void Function(int bytes)? onProgress,
+    TransferCancel? cancel,
   }) async {
+    cancel?.check();
     final id = await agent.agentFilesStartWrite(
       textureId: textureId,
       path: remotePath,
@@ -70,6 +73,9 @@ class AgentFiles implements RemoteFiles {
     var sent = 0;
     try {
       await for (final chunk in data) {
+        // Stopped: the agent is told (below), and drops the half-written
+        // file.
+        cancel?.check();
         await agent.agentFilesWriteChunk(
           textureId: textureId,
           id: id,
@@ -94,21 +100,42 @@ class AgentFiles implements RemoteFiles {
     String remotePath,
     StreamSink<List<int>> sink, {
     void Function(int bytes)? onProgress,
+    TransferCancel? cancel,
   }) async {
+    cancel?.check();
     final read = await agent.agentFilesStartRead(
       textureId: textureId,
       path: remotePath,
     );
+    // Stopped: the agent stops reading and sending at once, which also ends
+    // the wait for the next chunk.
+    cancel?.onCancel(() {
+      try {
+        agent.agentFilesCancel(textureId: textureId, id: read.id);
+      } catch (_) {
+        // The session's over: nothing to stop.
+      }
+    });
     var got = 0;
-    while (true) {
-      final chunk = await agent.agentFilesReadChunk(
-        textureId: textureId,
-        id: read.id,
-      );
-      if (chunk == null) return got;
-      sink.add(chunk);
-      got += chunk.length;
-      onProgress?.call(got);
+    try {
+      while (true) {
+        final chunk = await agent.agentFilesReadChunk(
+          textureId: textureId,
+          id: read.id,
+        );
+        cancel?.check();
+        if (chunk == null) return got;
+        sink.add(chunk);
+        got += chunk.length;
+        onProgress?.call(got);
+      }
+    } catch (_) {
+      // A read that ends with an error: the agent told to stop it too.
+      cancel?.check();
+      try {
+        agent.agentFilesCancel(textureId: textureId, id: read.id);
+      } catch (_) {}
+      rethrow;
     }
   }
 
@@ -126,6 +153,7 @@ class AgentFiles implements RemoteFiles {
   Future<List<String>> sendForPaste(
     List<String> local, {
     void Function(int done, int total)? onProgress,
+    TransferCancel? cancel,
   }) async {
     final files = <(File, String)>[];
     final dirs = <String>[];
@@ -164,12 +192,14 @@ class AgentFiles implements RemoteFiles {
     }
     var done = 0;
     for (final (file, rel) in files) {
+      cancel?.check();
       final before = done;
       await upload(
         file.openRead().map((c) => c is Uint8List ? c : Uint8List.fromList(c)),
         SftpBrowser.join(there, rel),
         size: file.lengthSync(),
         onProgress: (n) => onProgress?.call(before + n, total),
+        cancel: cancel,
       );
       done = before + file.lengthSync();
     }
@@ -184,6 +214,7 @@ class AgentFiles implements RemoteFiles {
     List<String> paths,
     String dir, {
     void Function(int done)? onProgress,
+    TransferCancel? cancel,
   }) async {
     var done = 0;
     final out = <String>[];
@@ -197,7 +228,9 @@ class AgentFiles implements RemoteFiles {
         }
         return;
       }
-      final sink = File(here).openWrite();
+      cancel?.check();
+      final file = File(here);
+      final sink = file.openWrite();
       try {
         final before = done;
         await download(
@@ -207,10 +240,16 @@ class AgentFiles implements RemoteFiles {
             done = before + n;
             onProgress?.call(done);
           },
+          cancel: cancel,
         );
-      } finally {
+      } catch (_) {
+        // Stopped or failed part way: the half-written file goes, so a
+        // folder chosen here isn't left with a broken copy.
         await sink.close();
+        if (file.existsSync()) await file.delete();
+        rethrow;
       }
+      await sink.close();
     }
 
     for (final there in paths) {

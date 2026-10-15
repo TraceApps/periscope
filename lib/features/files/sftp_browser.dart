@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
 
+import 'transfer_cancel.dart';
+
 /// One item in a remote directory.
 class RemoteEntry {
   const RemoteEntry({
@@ -31,20 +33,25 @@ abstract interface class RemoteFiles {
   /// Folders first, then files, each alphabetical ignoring case.
   Future<List<RemoteEntry>> list(String path);
 
-  /// Writes [data] to [remotePath], replacing any file already there;
-  /// [size] is its length, when known.
+  /// Writes [data] to [remotePath], replacing any file already there only
+  /// once it has all arrived (a stopped or failed one leaves the old file);
+  /// [size] is its length, when known. [cancel] stops it, with
+  /// [TransferCancelled].
   Future<void> upload(
     Stream<Uint8List> data,
     String remotePath, {
     int? size,
     void Function(int bytes)? onProgress,
+    TransferCancel? cancel,
   });
 
-  /// Streams [remotePath] into [sink]; the bytes it had.
+  /// Streams [remotePath] into [sink]; the bytes it had. [cancel] stops it,
+  /// with [TransferCancelled].
   Future<int> download(
     String remotePath,
     StreamSink<List<int>> sink, {
     void Function(int bytes)? onProgress,
+    TransferCancel? cancel,
   });
 
   Future<void> mkdir(String path);
@@ -183,18 +190,49 @@ class SftpBrowser implements RemoteFiles {
     String remotePath, {
     int? size,
     void Function(int bytes)? onProgress,
+    TransferCancel? cancel,
   }) async {
+    // Written beside it, and put in its place once all of it is there: a
+    // stopped or broken upload leaves the file that was there (or none),
+    // never a truncated one, as the agent does with its .part files.
+    final part = '$remotePath.periscope-part';
     final file = await _sftp.open(
-      remotePath,
+      part,
       mode:
           SftpFileOpenMode.create |
           SftpFileOpenMode.truncate |
           SftpFileOpenMode.write,
     );
     try {
-      await file.write(data, onProgress: onProgress).done;
-    } finally {
-      await file.close();
+      try {
+        await file
+            .write(
+              data.map((chunk) {
+                cancel?.check();
+                return chunk;
+              }),
+              onProgress: onProgress,
+            )
+            .done;
+      } finally {
+        await file.close();
+      }
+      cancel?.check();
+      try {
+        await _sftp.rename(part, remotePath);
+      } on SftpStatusError {
+        // A server without POSIX rename won't replace a file: the old one
+        // goes first.
+        await _sftp.remove(remotePath);
+        await _sftp.rename(part, remotePath);
+      }
+    } catch (_) {
+      try {
+        await _sftp.remove(part);
+      } catch (_) {
+        // The connection's gone: nothing more to tidy.
+      }
+      rethrow;
     }
   }
 
@@ -203,7 +241,12 @@ class SftpBrowser implements RemoteFiles {
     String remotePath,
     StreamSink<List<int>> sink, {
     void Function(int bytes)? onProgress,
-  }) => _sftp.download(remotePath, sink, onProgress: onProgress);
+    TransferCancel? cancel,
+  }) => _sftp.download(
+    remotePath,
+    cancel == null ? sink : _CancellableSink(sink, cancel),
+    onProgress: onProgress,
+  );
 
   @override
   Future<void> mkdir(String path) => _sftp.mkdir(path);
@@ -222,4 +265,39 @@ class SftpBrowser implements RemoteFiles {
       await _sftp.remove(entry.path);
     }
   }
+}
+
+/// A sink that ends a download with [TransferCancelled] once [cancel] is
+/// cancelled, at the next bytes to arrive.
+class _CancellableSink implements StreamSink<List<int>> {
+  _CancellableSink(this._sink, this._cancel);
+  final StreamSink<List<int>> _sink;
+  final TransferCancel _cancel;
+
+  @override
+  void add(List<int> data) {
+    _cancel.check();
+    _sink.add(data);
+  }
+
+  @override
+  void addError(Object error, [StackTrace? stackTrace]) =>
+      _sink.addError(error, stackTrace);
+
+  // Read here rather than handed on: an error inside the sink's own
+  // addStream goes down its stream instead of ending the download, and
+  // leaving the loop stops the reads from the server.
+  @override
+  Future<void> addStream(Stream<List<int>> stream) async {
+    await for (final d in stream) {
+      _cancel.check();
+      _sink.add(d);
+    }
+  }
+
+  @override
+  Future<void> close() => _sink.close();
+
+  @override
+  Future<void> get done => _sink.done;
 }

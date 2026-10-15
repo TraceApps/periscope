@@ -131,6 +131,7 @@ VIEWER_NAMES = [
     "video-camera",
     "video-camera-slash",
     "warning-circle",
+    "x-circle",
     "x",
 ]
 
