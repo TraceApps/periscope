@@ -3641,6 +3641,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             content: Text(
               e is TransferCancelled || cancel.cancelled
                   ? l.filesCanceled
+                  : e is TransferStoppedThere
+                  ? l.filesStoppedThere
                   : l.fileClipFailed('$e'),
             ),
           ),
@@ -3766,6 +3768,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             content: Text(
               e is TransferCancelled || cancel.cancelled
                   ? l.filesCanceled
+                  : e is TransferStoppedThere
+                  ? l.filesStoppedThere
                   : l.fileClipFailed('$e'),
             ),
           ),

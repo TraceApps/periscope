@@ -58,6 +58,11 @@ Future<AgentFileRead> agentFilesStartRead({
   path: path,
 );
 
+/// Whether a transfer's [error] is the other end's person stopping it (a
+/// phone being helped, periscope_stream::host_files), not a failure.
+bool agentFilesStoppedThere({required String error}) =>
+    RustLib.instance.api.crateApiAgentAgentFilesStoppedThere(error: error);
+
 /// The next part of a file being fetched; none once it's all come. Waits
 /// for it.
 Future<Uint8List?> agentFilesReadChunk({

@@ -1643,6 +1643,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get filesStopped => 'Stopped';
+
+  @override
+  String get filesStoppedThere => 'They stopped this transfer.';
+
+  @override
   String get tunnelsListeningServer => 'Listening on the server';
 
   @override
@@ -10333,6 +10339,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get getHelpFilesNotSaved => 'Couldn\'t save this one in Downloads.';
+
+  @override
+  String getHelpFilesSending(String by) {
+    return '$by is sending this';
+  }
+
+  @override
+  String getHelpFilesDownloading(String by) {
+    return '$by is downloading this';
+  }
+
+  @override
+  String get getHelpFilesStop => 'Stop';
+
+  @override
+  String getHelpFilesStopFile(String name) {
+    return 'Stop $name';
+  }
+
+  @override
+  String get getHelpFilesStoppedSent =>
+      'You stopped this. Nothing of it was kept.';
+
+  @override
+  String getHelpFilesStoppedFetched(String by) {
+    return 'You stopped this before $by had all of it.';
+  }
 
   @override
   String getHelpSharedFiles(String names) {

@@ -124,6 +124,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   HelpIdentity dco_decode_help_identity(dynamic raw);
 
   @protected
+  HelpTransfer dco_decode_help_transfer(dynamic raw);
+
+  @protected
   int dco_decode_i_16(dynamic raw);
 
   @protected
@@ -146,6 +149,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BridgeRemoteFile> dco_decode_list_bridge_remote_file(dynamic raw);
+
+  @protected
+  List<HelpTransfer> dco_decode_list_help_transfer(dynamic raw);
 
   @protected
   Float64List dco_decode_list_prim_f_64_strict(dynamic raw);
@@ -321,6 +327,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   HelpIdentity sse_decode_help_identity(SseDeserializer deserializer);
 
   @protected
+  HelpTransfer sse_decode_help_transfer(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_i_16(SseDeserializer deserializer);
 
   @protected
@@ -349,6 +358,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BridgeRemoteFile> sse_decode_list_bridge_remote_file(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<HelpTransfer> sse_decode_list_help_transfer(
     SseDeserializer deserializer,
   );
 
@@ -559,6 +573,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_help_identity(HelpIdentity self, SseSerializer serializer);
 
   @protected
+  void sse_encode_help_transfer(HelpTransfer self, SseSerializer serializer);
+
+  @protected
   void sse_encode_i_16(int self, SseSerializer serializer);
 
   @protected
@@ -591,6 +608,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_bridge_remote_file(
     List<BridgeRemoteFile> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_help_transfer(
+    List<HelpTransfer> self,
     SseSerializer serializer,
   );
 

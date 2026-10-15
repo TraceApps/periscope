@@ -40,3 +40,15 @@ class TransferCancelled implements Exception {
   @override
   String toString() => 'canceled';
 }
+
+/// A transfer stopped by the person at the other end (a phone being
+/// helped): not a failure either, said as Stopped.
+class TransferStoppedThere implements Exception {
+  const TransferStoppedThere(this.message);
+
+  /// What the other end said, for anywhere that shows the reason.
+  final String message;
+
+  @override
+  String toString() => message;
+}

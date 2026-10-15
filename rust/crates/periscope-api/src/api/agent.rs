@@ -127,6 +127,13 @@ pub fn agent_files_start_read(texture_id: i64, path: String) -> Result<AgentFile
     Ok(AgentFileRead { id, size: size as i64 })
 }
 
+/// Whether a transfer's [error] is the other end's person stopping it (a
+/// phone being helped, periscope_stream::host_files), not a failure.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_files_stopped_there(error: String) -> bool {
+    error == periscope_stream::host_files::STOPPED
+}
+
 /// The next part of a file being fetched; none once it's all come. Waits
 /// for it.
 pub fn agent_files_read_chunk(texture_id: i64, id: u32) -> Result<Option<Vec<u8>>, String> {

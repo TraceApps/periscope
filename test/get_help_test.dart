@@ -44,6 +44,9 @@ class _Bridge extends HelpBridge {
   void stop() => calls.add('stop');
 
   @override
+  void stopTransfer(int id) => calls.add('stop transfer $id');
+
+  @override
   void setFiles(String root, String received, String shared, {required bool writable}) =>
       calls.add('files $root $received ${shared.isEmpty ? '-' : shared} ${writable ? 'rw' : 'ro'}');
 }
@@ -278,6 +281,52 @@ void main() {
     expect(dir.existsSync(), isFalse);
   });
 
+  test('files on their way are listed with how far they have come; the person can stop one, and the list says so', () async {
+    final bridge = _Bridge();
+    final s = HelpSession(client: _server(), bridge: bridge, deviceSupported: false, filesDir: Directory.systemTemp.createTempSync('periscope-help-going').path, connect: (_, _) => Completer<WebSocket>().future);
+    await s.check(address: '192.0.2.4', code: '123456789');
+    await s.begin();
+    rust.HelpTransfer going(int id, String path, {required bool incoming, int done = 0, int size = 100}) =>
+        rust.HelpTransfer(id: id, path: path, incoming: incoming, done: done, size: size);
+    bridge.events.add(const rust.HelpEvent.fetched(id: 4, path: '/x/Shared/photo.jpg'));
+    bridge.events.add(rust.HelpEvent.transfers(transfers: <rust.HelpTransfer>[
+      going(4, '/x/Shared/photo.jpg', incoming: false, done: 40),
+      going(5, '/x/Received/report.pdf', incoming: true, done: 10, size: -1),
+    ]));
+    await pumpEventQueue();
+    expect(s.transfers.map((t) => (t.id, t.name, t.incoming, t.done, t.size)), <(int, String, bool, int, int?)>[
+      (4, 'photo.jpg', false, 40, 100),
+      (5, 'report.pdf', true, 10, null),
+    ]);
+    // The fetch is in the list from its start; its transfer found by id.
+    expect(s.transfer(s.received.single.id)?.done, 40);
+
+    s.stopTransfer(4);
+    s.stopTransfer(5);
+    expect(bridge.calls.where((c) => c.startsWith('stop transfer')), <String>['stop transfer 4', 'stop transfer 5']);
+    // Said once the phone's side has stopped them.
+    expect(s.received.single.stopped, isFalse);
+    bridge.events.add(const rust.HelpEvent.transferStopped(id: 4));
+    bridge.events.add(const rust.HelpEvent.transferStopped(id: 5));
+    bridge.events.add(const rust.HelpEvent.transfers(transfers: <rust.HelpTransfer>[]));
+    await pumpEventQueue();
+    expect(s.transfers, isEmpty);
+    expect(s.received.map((f) => (f.name, f.fetched, f.stopped)), <(String, bool, bool)>[('photo.jpg', true, true), ('report.pdf', false, true)]);
+    // Already over: nothing to tell.
+    s.stopTransfer(4);
+    expect(bridge.calls.where((c) => c.startsWith('stop transfer')), hasLength(2));
+
+    // Stop tapped as it ended: it ended whole, and says so.
+    bridge.events.add(const rust.HelpEvent.fetched(id: 6, path: '/x/Shared/whole.jpg'));
+    bridge.events.add(rust.HelpEvent.transfers(transfers: <rust.HelpTransfer>[going(6, '/x/Shared/whole.jpg', incoming: false, done: 99)]));
+    await pumpEventQueue();
+    s.stopTransfer(6);
+    bridge.events.add(const rust.HelpEvent.transfers(transfers: <rust.HelpTransfer>[]));
+    await pumpEventQueue();
+    expect(s.received.last.stopped, isFalse);
+    await s.end();
+  });
+
   test('without one (not a phone), files are a limit', () async {
     final bridge = _Bridge();
     await _waiting(bridge);
@@ -393,7 +442,7 @@ void main() {
       expect(bridge.calls.last, 'files /storage/emulated/0 /storage/emulated/0/Download - rw');
       // Sent into the storage: made known there, not copied again.
       bridge.events.add(const rust.HelpEvent.received(path: '/storage/emulated/0/Download/a.pdf'));
-      bridge.events.add(const rust.HelpEvent.fetched(path: '/storage/emulated/0/DCIM/photo.jpg'));
+      bridge.events.add(const rust.HelpEvent.fetched(id: 3, path: '/storage/emulated/0/DCIM/photo.jpg'));
       await pumpEventQueue();
       expect(calls, contains('scanFile'));
       expect(calls, isNot(contains('saveDownload')));

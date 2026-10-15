@@ -9,6 +9,7 @@ import '../../core/platform/help_device.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/periscope_mark.dart';
+import '../files/downloads.dart' show formatBytes;
 import '../../l10n/l10n.dart';
 import 'help_session.dart';
 
@@ -429,7 +430,7 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
         const SizedBox(height: Tk.s4),
         _sound(context, by),
       ],
-      if (_session.canShareFiles || _session.canChooseFiles || _session.received.isNotEmpty) ...<Widget>[
+      if (_session.canShareFiles || _session.canChooseFiles || _session.received.isNotEmpty || _session.transfers.isNotEmpty) ...<Widget>[
         const SizedBox(height: Tk.s4),
         _files(context, by),
       ],
@@ -554,30 +555,26 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
             if (_session.storageWanted != null)
               Text(l.getHelpFilesStorageAsk, style: t.bodyMedium?.copyWith(color: c.textPrimary, fontWeight: FontWeight.w600)),
           ],
-          // Everything sent and fetched, as it happens.
+          // Everything sent and fetched, as it happens; a file on its way
+          // with how far it's come, and Stop.
           for (final f in _session.received)
-            Padding(
-              padding: const EdgeInsets.only(top: Tk.s2),
-              child: Row(
-                children: <Widget>[
-                  Icon(f.fetched ? PsIcons.uploadSimple : PsIcons.downloadSimple, size: 18, color: c.textSecondary),
-                  const SizedBox(width: Tk.s2),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(f.name, overflow: TextOverflow.ellipsis),
-                        Text(
-                          f.fetched ? l.getHelpFilesFetched(by) : (f.uri == null ? l.getHelpFilesNotSaved : l.getHelpFilesSent(by)),
-                          style: t.bodySmall?.copyWith(color: c.textFaint),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (!f.fetched && f.uri != null) TextButton(onPressed: () => unawaited(_session.open(f)), child: Text(l.getHelpFilesOpen)),
-                ],
-              ),
+            _fileRow(
+              context,
+              name: f.name,
+              icon: f.fetched ? PsIcons.uploadSimple : PsIcons.downloadSimple,
+              going: f.stopped ? null : _session.transfer(f.id),
+              status: f.stopped
+                  ? (f.fetched ? l.getHelpFilesStoppedFetched(by) : l.getHelpFilesStoppedSent)
+                  : _session.transfer(f.id) != null
+                  ? l.getHelpFilesDownloading(by)
+                  : f.fetched
+                  ? l.getHelpFilesFetched(by)
+                  : (f.uri == null && !f.saving ? l.getHelpFilesNotSaved : l.getHelpFilesSent(by)),
+              open: !f.fetched && f.uri != null ? () => unawaited(_session.open(f)) : null,
             ),
+          // Files coming in: listed once whole (above), till then here.
+          for (final x in _session.transfers.where((x) => x.incoming))
+            _fileRow(context, name: x.name, icon: PsIcons.downloadSimple, going: x, status: l.getHelpFilesSending(by)),
           if (_session.canShareFiles) ...<Widget>[
             const SizedBox(height: Tk.s3),
             OutlinedButton.icon(
@@ -586,6 +583,56 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
               label: Text(l.getHelpFilesShare(by)),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  /// One file in the Files card: what it is, what's become of it, and while
+  /// it's on its way ([going]) how far it's come and Stop.
+  Widget _fileRow(
+    BuildContext context, {
+    required String name,
+    required IconData icon,
+    required String status,
+    HelpTransfer? going,
+    VoidCallback? open,
+  }) {
+    final l = context.l10n;
+    final t = Theme.of(context).textTheme;
+    final c = PsColors.of(context);
+    final size = going?.size;
+    return Padding(
+      padding: const EdgeInsets.only(top: Tk.s2),
+      child: Row(
+        children: <Widget>[
+          Icon(icon, size: 18, color: c.textSecondary),
+          const SizedBox(width: Tk.s2),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(name, overflow: TextOverflow.ellipsis),
+                Text(status, style: t.bodySmall?.copyWith(color: c.textFaint)),
+                if (going != null) ...<Widget>[
+                  const SizedBox(height: Tk.s1),
+                  LinearProgressIndicator(minHeight: 3, value: size == null || size == 0 ? null : (going.done / size).clamp(0.0, 1.0)),
+                  const SizedBox(height: Tk.s1),
+                  Text(
+                    size == null ? formatBytes(going.done) : l.fileClipBytes(formatBytes(going.done), formatBytes(size)),
+                    style: monoStyle(context, size: 12, color: c.textFaint),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (going != null)
+            Tooltip(
+              message: l.getHelpFilesStopFile(name),
+              child: TextButton(onPressed: () => _session.stopTransfer(going.id), child: Text(l.getHelpFilesStop)),
+            )
+          else if (open != null)
+            TextButton(onPressed: open, child: Text(l.getHelpFilesOpen)),
         ],
       ),
     );

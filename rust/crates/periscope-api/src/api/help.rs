@@ -54,10 +54,26 @@ pub enum HelpEvent {
     Chat { from: String, text: String },
     /// A file the helper sent, whole, at [path].
     Received { path: String },
-    /// A file the helper fetched, whole, from [path].
-    Fetched { path: String },
+    /// A file the helper started fetching from [path] ([id] as in
+    /// [HelpEvent::Transfers]), told as it starts.
+    Fetched { id: u32, path: String },
+    /// The files on their way now (none: all done), each to stop with
+    /// [help_stop_transfer].
+    Transfers { transfers: Vec<HelpTransfer> },
+    /// A file the person stopped, stopped before it ended.
+    TransferStopped { id: u32 },
     /// The helper points at [x], [y] (fractions of the screen).
     Point { x: f64, y: f64 },
+}
+
+/// A file on its way: the helper sending it here ([incoming]), or fetching
+/// it from here; [done] of [size] bytes (-1: not known).
+pub struct HelpTransfer {
+    pub id: u32,
+    pub path: String,
+    pub incoming: bool,
+    pub done: i64,
+    pub size: i64,
 }
 
 /// Starts the session's connections, known by [identity] (from
@@ -131,6 +147,14 @@ pub fn help_chat(from: String, text: String) {
     }
 }
 
+/// The person here stops a file on its way: the helper is told.
+#[flutter_rust_bridge::frb(sync)]
+pub fn help_stop_transfer(id: u32) {
+    if let Some(h) = current() {
+        h.stop_transfer(id);
+    }
+}
+
 /// What helpers are told of this device, changed (control turned on or
 /// off).
 #[flutter_rust_bridge::frb(sync)]
@@ -171,7 +195,20 @@ fn event(e: HostEvent) -> HelpEvent {
         HostEvent::Watching(by, view_only) => HelpEvent::Watching { by, view_only },
         HostEvent::Chat { from, text } => HelpEvent::Chat { from, text },
         HostEvent::Received { path } => HelpEvent::Received { path },
-        HostEvent::Fetched { path } => HelpEvent::Fetched { path },
+        HostEvent::Fetched { id, path } => HelpEvent::Fetched { id, path },
+        HostEvent::TransferStopped(id) => HelpEvent::TransferStopped { id },
+        HostEvent::Transfers(list) => HelpEvent::Transfers {
+            transfers: list
+                .into_iter()
+                .map(|t| HelpTransfer {
+                    id: t.id,
+                    path: t.path.display().to_string(),
+                    incoming: t.incoming,
+                    done: t.done as i64,
+                    size: t.size.map_or(-1, |s| s as i64),
+                })
+                .collect(),
+        },
         HostEvent::Point { x, y } => HelpEvent::Point { x, y },
         HostEvent::Gesture(g) => match g {
             Gesture::Tap { x, y } => HelpEvent::Tap { x, y },

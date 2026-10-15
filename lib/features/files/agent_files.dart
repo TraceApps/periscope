@@ -85,12 +85,13 @@ class AgentFiles implements RemoteFiles {
         onProgress?.call(sent);
       }
       await agent.agentFilesEndWrite(textureId: textureId, id: id);
-    } catch (_) {
+    } catch (e) {
       try {
         agent.agentFilesCancel(textureId: textureId, id: id);
       } catch (_) {
         // The session's over: nothing to stop.
       }
+      _stoppedThere(e);
       rethrow;
     }
   }
@@ -129,14 +130,21 @@ class AgentFiles implements RemoteFiles {
         got += chunk.length;
         onProgress?.call(got);
       }
-    } catch (_) {
+    } catch (e) {
       // A read that ends with an error: the agent told to stop it too.
       cancel?.check();
       try {
         agent.agentFilesCancel(textureId: textureId, id: read.id);
       } catch (_) {}
+      _stoppedThere(e);
       rethrow;
     }
+  }
+
+  /// [e], the other end's person stopping the transfer (a phone being
+  /// helped), thrown as [TransferStoppedThere] rather than a failure.
+  void _stoppedThere(Object e) {
+    if (e is String && agent.agentFilesStoppedThere(error: e)) throw TransferStoppedThere(e);
   }
 
   /// A folder of its own on the computer, for files sent there to paste.

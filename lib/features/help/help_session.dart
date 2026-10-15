@@ -41,12 +41,30 @@ class HelpChatLine {
 }
 
 /// A file the helper sent ([fetched] false: its name, and where it's saved,
-/// to open it by), or fetched (they downloaded it from the phone).
+/// to open it by), or fetched (they downloaded it from the phone; [id], the
+/// transfer while it's on its way, numbered by the session). [stopped]: the
+/// person stopped it.
 class HelpFile {
-  const HelpFile({required this.name, this.uri, this.fetched = false});
+  const HelpFile({required this.name, this.uri, this.fetched = false, this.id, this.stopped = false, this.saving = false});
   final String name;
   final String? uri;
   final bool fetched;
+  final int? id;
+  final bool stopped;
+
+  /// Being put in Downloads (sent, whole).
+  final bool saving;
+}
+
+/// A file on its way: the helper sending it here ([incoming]) or fetching
+/// it; [done] of [size] bytes (null: not known).
+class HelpTransfer {
+  const HelpTransfer({required this.id, required this.name, required this.incoming, required this.done, this.size});
+  final int id;
+  final String name;
+  final bool incoming;
+  final int done;
+  final int? size;
 }
 
 /// What the helper may reach of the phone's files.
@@ -95,6 +113,7 @@ class HelpBridge {
   void setAbout(String about) => rust.helpSetAbout(aboutJson: about);
   void setFiles(String root, String received, String shared, {required bool writable}) =>
       rust.helpSetFiles(root: root, received: received, shared: shared, writable: writable);
+  void stopTransfer(int id) => rust.helpStopTransfer(id: id);
   void stop() => rust.helpStop();
 }
 
@@ -174,6 +193,12 @@ class HelpSession extends ChangeNotifier {
 
   /// Files the helper sent or fetched, newest last.
   final List<HelpFile> received = <HelpFile>[];
+
+  /// Files on their way now, in the order the helper started them.
+  List<HelpTransfer> transfers = const <HelpTransfer>[];
+
+  /// The one on its way as [id], if it still is.
+  HelpTransfer? transfer(int? id) => id == null ? null : transfers.where((t) => t.id == id).firstOrNull;
 
   /// What the helper may reach; [storageWanted], the scope asked for while
   /// Android's All files access is being given.
@@ -479,17 +504,39 @@ class HelpSession extends ChangeNotifier {
       case rust.HelpEvent_Received(:final path):
         final name = path.split(Platform.pathSeparator).last;
         final dir = _filesDir;
+        // Listed at once (its row on its way is gone), Open once it's in
+        // Downloads, which for a big file takes a moment.
+        final listed = HelpFile(name: name, saving: _device);
+        received.add(listed);
+        notifyListeners();
+        HelpFile done;
         if (dir != null && path.startsWith(dir)) {
           // In Periscope's own folder: put in Downloads, where it's looked for.
           final saved = _device ? await HelpDevice.saveDownload(path) : null;
-          received.add(HelpFile(name: saved?['name'] ?? name, uri: saved?['uri']));
+          done = HelpFile(name: saved?['name'] ?? name, uri: saved?['uri']);
         } else {
           // Already in the storage, where they put it: made known there.
-          received.add(HelpFile(name: name, uri: _device ? await HelpDevice.scanFile(path) : null));
+          done = HelpFile(name: name, uri: _device ? await HelpDevice.scanFile(path) : null);
         }
+        final i = received.indexOf(listed);
+        if (i >= 0) received[i] = done;
         notifyListeners();
-      case rust.HelpEvent_Fetched(:final path):
-        received.add(HelpFile(name: path.split(Platform.pathSeparator).last, fetched: true));
+      case rust.HelpEvent_Fetched(:final id, :final path):
+        received.add(HelpFile(name: path.split(Platform.pathSeparator).last, fetched: true, id: id));
+        notifyListeners();
+      case rust.HelpEvent_TransferStopped(:final id):
+        _stopped(id);
+      case rust.HelpEvent_Transfers(:final transfers):
+        this.transfers = <HelpTransfer>[
+          for (final t in transfers)
+            HelpTransfer(
+              id: t.id,
+              name: t.path.split(Platform.pathSeparator).last,
+              incoming: t.incoming,
+              done: t.done,
+              size: t.size < 0 ? null : t.size,
+            ),
+        ];
         notifyListeners();
       case rust.HelpEvent_Chat(:final from, :final text):
         chat.add(HelpChatLine(mine: false, from: from, text: text));
@@ -663,6 +710,28 @@ class HelpSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The person stops a file on its way: the helper is told, and the list
+  /// says so once it's stopped ([_stopped]); one that ended first is as it
+  /// ended.
+  void stopTransfer(int id) {
+    if (transfer(id) != null) _bridge.stopTransfer(id);
+  }
+
+  /// [id] stopped before it ended: a file sent, nothing of it kept; one
+  /// fetched, they have part of it.
+  void _stopped(int id) {
+    final t = transfer(id);
+    transfers = <HelpTransfer>[for (final x in transfers) if (x.id != id) x];
+    final i = received.indexWhere((f) => f.id == id);
+    if (i >= 0) {
+      final f = received[i];
+      received[i] = HelpFile(name: f.name, fetched: f.fetched, id: f.id, stopped: true);
+    } else if (t != null) {
+      received.add(HelpFile(name: t.name, fetched: !t.incoming, id: id, stopped: true));
+    }
+    notifyListeners();
+  }
+
   /// Opens a file the helper sent.
   Future<bool> open(HelpFile f) async => f.uri != null && await HelpDevice.openFile(f.uri!, f.name);
 
@@ -693,6 +762,7 @@ class HelpSession extends ChangeNotifier {
     endedByHelper = byHelper;
     asking = null;
     watcher = null;
+    transfers = const <HelpTransfer>[];
     _shareGrace?.cancel();
     _shareGrace = null;
     // Only a session that started has a Rust side to stop.

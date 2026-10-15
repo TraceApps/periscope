@@ -14,6 +14,7 @@
 - **Copy the Computer's Clipboard in the browser viewer's More menu,** as the app and the web console have it.
 - **The web console's file browser has Refresh, Download in each file's menu, and a folder that won't open says so with Try Again,** as the app's does.
 - **Cancel for file transfers,** in the app and the browser alike: each running row in Transfers (Browse Files, and SFTP in the app) has a Cancel button, and so do the notices for files dropped into a Periscope computer's session or saved from it, and the web console's uploads (its file browser and Shared Files). A stopped transfer says Canceled and leaves nothing half-written behind, here or on the computer.
+- **Get Help shows the person being helped each file on its way, and lets them stop it:** on the phone, a file the helper is sending or downloading shows how far it's come, with Stop. The helper's app and browser then show it as Stopped (not Failed), with "They stopped this transfer.", and nothing of a stopped file is kept on the phone.
 
 ### Changed
 

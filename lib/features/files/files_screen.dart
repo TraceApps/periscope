@@ -86,12 +86,18 @@ class _Transfer {
   final TransferCancel cancel = TransferCancel();
   bool cancelled = false;
 
-  bool get settled => finished || cancelled || error != null;
+  /// Stopped by the person at the other end (a phone being helped).
+  bool stoppedThere = false;
 
-  /// How it ended, from what was thrown: stopped by the person, or failed.
+  bool get settled => finished || cancelled || stoppedThere || error != null;
+
+  /// How it ended, from what was thrown: stopped by the person here or
+  /// there, or failed.
   void ended(Object e) {
     if (e is TransferCancelled || cancel.cancelled) {
       cancelled = true;
+    } else if (e is TransferStoppedThere) {
+      stoppedThere = true;
     } else {
       error = '$e';
     }
@@ -392,7 +398,7 @@ class _FilesScreenState extends State<FilesScreen> {
       if (where != null) _toast(tr.filesSaved(where));
     } catch (e) {
       transfer.ended(e);
-      if (!transfer.cancelled) _toast(tr.filesDownloadFailed('$e'));
+      if (!transfer.cancelled && !transfer.stoppedThere) _toast(tr.filesDownloadFailed('$e'));
     } finally {
       if (temp.existsSync()) await temp.delete();
       if (mounted) setState(() {});
@@ -1342,7 +1348,7 @@ class _TransferPanel extends StatelessWidget {
                       Icon(
                         x.error != null
                             ? PsIcons.warningCircle
-                            : x.cancelled
+                            : x.cancelled || x.stoppedThere
                             ? PsIcons.xCircle
                             : x.finished
                             ? PsIcons.checkCircle
@@ -1352,7 +1358,7 @@ class _TransferPanel extends StatelessWidget {
                         size: 18,
                         color: x.error != null
                             ? c.danger
-                            : x.cancelled
+                            : x.cancelled || x.stoppedThere
                             ? c.textFaint
                             : (x.finished ? c.reachable : c.accent),
                       ),
@@ -1377,13 +1383,19 @@ class _TransferPanel extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: Tk.s2),
-                      Text(
-                        x.error != null
-                            ? context.l10n.filesFailed
-                            : x.cancelled
-                            ? context.l10n.filesCanceled
-                            : formatBytes(x.done),
-                        style: monoStyle(context, size: 12, color: c.textFaint),
+                      Tooltip(
+                        // Who stopped it, as the browser's row says.
+                        message: x.stoppedThere ? context.l10n.filesStoppedThere : '',
+                        child: Text(
+                          x.error != null
+                              ? context.l10n.filesFailed
+                              : x.cancelled
+                              ? context.l10n.filesCanceled
+                              : x.stoppedThere
+                              ? context.l10n.filesStopped
+                              : formatBytes(x.done),
+                          style: monoStyle(context, size: 12, color: c.textFaint),
+                        ),
                       ),
                       // While it runs: stopped here, the other end told,
                       // and nothing half-written left (as in the browser).

@@ -59,6 +59,10 @@ void helpAnswer({required String answer}) =>
 void helpChat({required String from, required String text}) =>
     RustLib.instance.api.crateApiHelpHelpChat(from: from, text: text);
 
+/// The person here stops a file on its way: the helper is told.
+void helpStopTransfer({required int id}) =>
+    RustLib.instance.api.crateApiHelpHelpStopTransfer(id: id);
+
 /// What helpers are told of this device, changed (control turned on or
 /// off).
 void helpSetAbout({required String aboutJson}) =>
@@ -127,8 +131,19 @@ sealed class HelpEvent with _$HelpEvent {
   /// A file the helper sent, whole, at [path].
   const factory HelpEvent.received({required String path}) = HelpEvent_Received;
 
-  /// A file the helper fetched, whole, from [path].
-  const factory HelpEvent.fetched({required String path}) = HelpEvent_Fetched;
+  /// A file the helper started fetching from [path] ([id] as in
+  /// [HelpEvent::Transfers]), told as it starts.
+  const factory HelpEvent.fetched({required int id, required String path}) =
+      HelpEvent_Fetched;
+
+  /// The files on their way now (none: all done), each to stop with
+  /// [help_stop_transfer].
+  const factory HelpEvent.transfers({required List<HelpTransfer> transfers}) =
+      HelpEvent_Transfers;
+
+  /// A file the person stopped, stopped before it ended.
+  const factory HelpEvent.transferStopped({required int id}) =
+      HelpEvent_TransferStopped;
 
   /// The helper points at [x], [y] (fractions of the screen).
   const factory HelpEvent.point({required double x, required double y}) =
@@ -154,4 +169,41 @@ class HelpIdentity {
           runtimeType == other.runtimeType &&
           text == other.text &&
           fingerprint == other.fingerprint;
+}
+
+/// A file on its way: the helper sending it here ([incoming]), or fetching
+/// it from here; [done] of [size] bytes (-1: not known).
+class HelpTransfer {
+  final int id;
+  final String path;
+  final bool incoming;
+  final PlatformInt64 done;
+  final PlatformInt64 size;
+
+  const HelpTransfer({
+    required this.id,
+    required this.path,
+    required this.incoming,
+    required this.done,
+    required this.size,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      path.hashCode ^
+      incoming.hashCode ^
+      done.hashCode ^
+      size.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HelpTransfer &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          path == other.path &&
+          incoming == other.incoming &&
+          done == other.done &&
+          size == other.size;
 }

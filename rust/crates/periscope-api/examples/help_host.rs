@@ -11,7 +11,8 @@
 //! HELP_FILES=<folder> shares files there (Received and Shared), as the
 //! phone does its own; HELP_STORAGE=<folder> shares that instead, as the
 //! phone shares its storage (HELP_WRITABLE=1 to change it too). HELP_TONE=1
-//! sends a tone where the phone sends its sound.
+//! sends a tone where the phone sends its sound. HELP_STOP_AT=<bytes> stops
+//! any file on its way once that much of it has gone, as the person can.
 
 use std::io::Write;
 use std::net::UdpSocket;
@@ -149,7 +150,21 @@ fn main() -> Result<()> {
                 }
                 HostEvent::Gesture(g) => log(&format!("gesture: {g:?}")),
                 HostEvent::Received { path } => log(&format!("received: {path}")),
-                HostEvent::Fetched { path } => log(&format!("fetched: {path}")),
+                HostEvent::Fetched { id, path } => log(&format!("fetched {id}: {path}")),
+                HostEvent::TransferStopped(id) => log(&format!("stopped {id}")),
+                HostEvent::Transfers(list) => {
+                    for t in &list {
+                        log(&format!("on its way {}: {} {} of {:?}", t.id, t.path.display(), t.done, t.size));
+                        // HELP_STOP_AT=<bytes>: the person stops any file that gets that far.
+                        if std::env::var("HELP_STOP_AT").ok().and_then(|b| b.parse::<u64>().ok()).is_some_and(|at| t.done >= at) {
+                            log(&format!("stopping {}", t.id));
+                            host.stop_transfer(t.id);
+                        }
+                    }
+                    if list.is_empty() {
+                        log("nothing on its way");
+                    }
+                }
                 HostEvent::Point { x, y } => log(&format!("point: {x:.2} {y:.2}")),
                 HostEvent::Chat { from, text } => {
                     log(&format!("chat from {from}: {text}"));

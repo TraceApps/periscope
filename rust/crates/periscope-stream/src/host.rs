@@ -30,7 +30,7 @@ use str0m::format::Codec;
 use str0m::media::{Frequency, MediaKind, MediaTime, Mid};
 use str0m::{Event, Input};
 
-use crate::host_files::{self, Scope, Shelf};
+use crate::host_files::{self, Scope, Shelf, Transfer};
 use crate::identity::{self, Identity};
 use crate::peer::{Bell, Peer};
 use crate::wire::{self, About, ChatMessage, Hello, InputEvent, MonitorRect, Nav, Quality};
@@ -103,8 +103,16 @@ pub enum HostEvent {
     Chat { from: String, text: String },
     /// A file the helper sent, whole, at [path].
     Received { path: String },
-    /// A file the helper fetched, whole, from [path].
-    Fetched { path: String },
+    /// A file the helper started fetching from [path], told as it starts
+    /// so the person sees it whether or not it's finished; [id] as in
+    /// [HostEvent::Transfers].
+    Fetched { id: u32, path: String },
+    /// The files on their way now (none: all done), told as they start
+    /// and end, and every [TRANSFERS_EVERY] as they go.
+    Transfers(Vec<Transfer>),
+    /// The person stopped [Transfer::id] [0] before it ended (a stop
+    /// that came too late, after the end, isn't told).
+    TransferStopped(u32),
     /// The helper points at [x], [y] (fractions of the screen): shown as a
     /// circle there for a moment. Whatever they may do, nothing's pressed.
     Point { x: f64, y: f64 },
@@ -138,6 +146,7 @@ enum Command {
     Answer(Allow),
     Chat { from: String, text: String },
     Files(Option<Scope>),
+    StopTransfer(u32),
     About(About),
     Stop,
 }
@@ -184,6 +193,8 @@ const FILES_BUFFER: usize = 2 * 1024 * 1024;
 const QUALITY_EVERY: Duration = Duration::from_secs(2);
 /// Keyframes asked of the device at most this often.
 const KEYFRAME_EVERY: Duration = Duration::from_millis(500);
+/// How often the person hears how far the files on their way have come.
+const TRANSFERS_EVERY: Duration = Duration::from_millis(250);
 
 /// A Get Help session's connections. Dropped, everything stops.
 pub struct Host {
@@ -325,6 +336,12 @@ impl Host {
         self.send(Command::Files(scope));
     }
 
+    /// The person here stops a file on its way ([HostEvent::Transfers]):
+    /// the helper is told.
+    pub fn stop_transfer(&self, id: u32) {
+        self.send(Command::StopTransfer(id));
+    }
+
     /// What the helper is told of this device, changed (control turned on
     /// or off): told again.
     pub fn set_about(&self, about: About) {
@@ -417,6 +434,8 @@ struct Session {
     /// What helpers made in the phone's files where the rest is read
     /// only, theirs still when they connect again.
     made: host_files::Remembered,
+    /// The files on their way the person was last told of, and when.
+    told_transfers: (Vec<Transfer>, Instant),
     start: Instant,
     stopping: bool,
 }
@@ -443,6 +462,7 @@ impl Session {
             viewer: None,
             lately: VecDeque::new(),
             made: host_files::Remembered::default(),
+            told_transfers: (Vec::new(), Instant::now()),
             start: Instant::now(),
             stopping: false,
         }
@@ -509,6 +529,16 @@ impl Session {
                     v.held.clear();
                     v.shelf = shelf_for(self.files.as_ref(), &self.made);
                 }
+                self.tell_transfers(true);
+            }
+            Command::StopTransfer(id) => {
+                if let Some(v) = self.viewer.as_mut()
+                    && let Some(out) = v.shelf.as_mut().and_then(|s| s.stop(id))
+                {
+                    send_file(v, out);
+                    self.emit(HostEvent::TransferStopped(id));
+                }
+                self.tell_transfers(true);
             }
             Command::Stop => self.stopping = true,
         }
@@ -775,9 +805,26 @@ impl Session {
         for path in received {
             self.emit(HostEvent::Received { path: path.display().to_string() });
         }
-        for path in fetched {
-            self.emit(HostEvent::Fetched { path: path.display().to_string() });
+        for (id, path) in fetched {
+            self.emit(HostEvent::Fetched { id, path: path.display().to_string() });
         }
+        self.tell_transfers(false);
+    }
+
+    /// The person told of the files on their way: at once when one started,
+    /// ended or was stopped ([now]), else at most every [TRANSFERS_EVERY].
+    fn tell_transfers(&mut self, now: bool) {
+        let list = self.viewer.as_ref().and_then(|v| v.shelf.as_ref()).map(Shelf::transfers).unwrap_or_default();
+        let (told, at) = &self.told_transfers;
+        if list == *told {
+            return;
+        }
+        let same_files = list.len() == told.len() && list.iter().zip(told).all(|(a, b)| a.id == b.id);
+        if !now && same_files && at.elapsed() < TRANSFERS_EVERY {
+            return;
+        }
+        self.told_transfers = (list.clone(), Instant::now());
+        self.emit(HostEvent::Transfers(list));
     }
 
     fn keyframe_owed(&mut self) {
@@ -900,6 +947,8 @@ impl Session {
             }
             self.emit(HostEvent::Watching(None, false));
         }
+        // Gone with the helper: whatever was on its way.
+        self.tell_transfers(true);
         self.bell.set(None);
     }
 }

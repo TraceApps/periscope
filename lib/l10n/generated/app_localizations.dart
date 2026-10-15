@@ -2914,6 +2914,18 @@ abstract class AppLocalizations {
   /// **'Cancel {name}'**
   String filesCancelTransfer(String name);
 
+  /// No description provided for @filesStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get filesStopped;
+
+  /// No description provided for @filesStoppedThere.
+  ///
+  /// In en, this message translates to:
+  /// **'They stopped this transfer.'**
+  String get filesStoppedThere;
+
   /// No description provided for @tunnelsListeningServer.
   ///
   /// In en, this message translates to:
@@ -16610,6 +16622,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t save this one in Downloads.'**
   String get getHelpFilesNotSaved;
+
+  /// No description provided for @getHelpFilesSending.
+  ///
+  /// In en, this message translates to:
+  /// **'{by} is sending this'**
+  String getHelpFilesSending(String by);
+
+  /// No description provided for @getHelpFilesDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'{by} is downloading this'**
+  String getHelpFilesDownloading(String by);
+
+  /// No description provided for @getHelpFilesStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get getHelpFilesStop;
+
+  /// No description provided for @getHelpFilesStopFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop {name}'**
+  String getHelpFilesStopFile(String name);
+
+  /// No description provided for @getHelpFilesStoppedSent.
+  ///
+  /// In en, this message translates to:
+  /// **'You stopped this. Nothing of it was kept.'**
+  String get getHelpFilesStoppedSent;
+
+  /// No description provided for @getHelpFilesStoppedFetched.
+  ///
+  /// In en, this message translates to:
+  /// **'You stopped this before {by} had all of it.'**
+  String getHelpFilesStoppedFetched(String by);
 
   /// No description provided for @getHelpSharedFiles.
   ///

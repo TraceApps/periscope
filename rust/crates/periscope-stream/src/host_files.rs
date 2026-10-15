@@ -9,7 +9,9 @@
 //! same id: home, list, mkdir, rename, delete, read (then the file in
 //! binary messages: the id, 4 bytes big-endian, and up to [CHUNK] bytes),
 //! write (then the viewer's binary messages and "end"), and cancel. A file
-//! is written beside its place and moved there once whole.
+//! is written beside its place and moved there once whole. The person here
+//! sees each file on its way ([Shelf::transfers]) and can stop it
+//! ([Shelf::stop]): the helper is told, as for any file that fails.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::File;
@@ -33,10 +35,15 @@ pub const SHARED: &str = "Shared";
 /// made), theirs to change; and their folders sent whole that landed beside
 /// one of the person's by the same name. Kept by the session across the
 /// helper's connections.
+///
+/// Also where the person's own numbers for files on their way come from
+/// ([Transfer::id]): one count for the session, as the helper's own ids
+/// start again with each connection.
 #[derive(Default)]
 pub struct Made {
     paths: HashSet<PathBuf>,
     landed: HashMap<PathBuf, PathBuf>,
+    transfers: u32,
 }
 
 /// [Made], shared with the session that keeps it.
@@ -44,6 +51,22 @@ pub type Remembered = Arc<Mutex<Made>>;
 
 /// Said when the helper may look, not change.
 const LOOK_ONLY: &str = "They can look here, not change anything";
+/// Said to the helper of a file the person here stopped, with
+/// `"stopped": true` so a viewer can show it as stopped, not failed.
+pub const STOPPED: &str = "They stopped this transfer";
+
+/// A file on its way, for the person here to see and stop.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Transfer {
+    /// Its number in this session (not the helper's id, which a new
+    /// connection uses again), which [Shelf::stop] takes.
+    pub id: u32,
+    pub path: PathBuf,
+    /// The helper sending it here (else fetching it from here).
+    pub incoming: bool,
+    pub done: u64,
+    pub size: Option<u64>,
+}
 
 /// What goes back to the viewer.
 #[derive(Debug, PartialEq)]
@@ -85,7 +108,18 @@ impl Scope {
     }
 }
 
+struct Reading {
+    id: u32,
+    /// Its number for the person ([Transfer::id]).
+    key: u32,
+    file: File,
+    path: PathBuf,
+    size: u64,
+    sent: u64,
+}
+
 struct Writing {
+    key: u32,
     to: PathBuf,
     part: PathBuf,
     file: File,
@@ -100,11 +134,12 @@ pub struct Shelf {
     shared: Option<PathBuf>,
     writable: bool,
     /// Reads under way, sent in turn as there's room.
-    reading: VecDeque<(u32, File, PathBuf)>,
+    reading: VecDeque<Reading>,
     writing: HashMap<u32, Writing>,
-    /// Files the helper finished sending, and fetching, not yet told.
+    /// Files the helper finished sending, and started fetching (by
+    /// [Transfer::id]), not yet told.
     received: Vec<PathBuf>,
-    fetched: Vec<PathBuf>,
+    fetched: Vec<(u32, PathBuf)>,
     /// What the helper made in [drop_to] this session, kept across their
     /// connections (see [Made]).
     made: Remembered,
@@ -290,8 +325,9 @@ impl Shelf {
                 Ok((file, size, path)) => {
                     // Told as it starts, so the person sees it whether or
                     // not it's finished.
-                    self.fetched.push(path.clone());
-                    self.reading.push_back((id, file, path));
+                    let key = self.next_key();
+                    self.fetched.push((key, path.clone()));
+                    self.reading.push_back(Reading { id, key, file, path, size, sent: 0 });
                     Ok(json!({ "size": size }))
                 }
                 Err(e) => Err(e),
@@ -301,7 +337,8 @@ impl Shelf {
                 Ok(p) => {
                     let p = self.landing(p);
                     let allowed = if p.symlink_metadata().is_ok() { self.changeable(&p) } else { self.makeable(&p) };
-                    allowed.and_then(|()| start_writing(&p, r.size)).map(|(w, folders)| {
+                    allowed.and_then(|()| start_writing(&p, r.size)).map(|(mut w, folders)| {
+                        w.key = self.next_key();
                         if !self.writable {
                             self.made().paths.extend(folders);
                         }
@@ -325,7 +362,7 @@ impl Shelf {
                 None => Err("nothing is being written".into()),
             },
             "cancel" => {
-                self.reading.retain(|(r, ..)| *r != id);
+                self.reading.retain(|r| r.id != id);
                 if let Some(w) = self.writing.remove(&id) {
                     drop(w.file);
                     let _ = std::fs::remove_file(&w.part);
@@ -376,19 +413,54 @@ impl Shelf {
         if let Some(out) = self.more.pop_front() {
             return Some(out);
         }
-        let (id, mut file, path) = self.reading.pop_front()?;
+        let mut r = self.reading.pop_front()?;
         let mut buf = vec![0u8; 4 + CHUNK];
-        buf[..4].copy_from_slice(&id.to_be_bytes());
-        match file.read(&mut buf[4..]) {
-            Ok(0) => Some(answer(id, Ok(json!({ "done": true })))),
+        buf[..4].copy_from_slice(&r.id.to_be_bytes());
+        match r.file.read(&mut buf[4..]) {
+            Ok(0) => Some(answer(r.id, Ok(json!({ "done": true })))),
             Ok(n) => {
                 buf.truncate(4 + n);
+                r.sent += n as u64;
                 // The next read gets the next turn.
-                self.reading.push_back((id, file, path));
+                self.reading.push_back(r);
                 Some(Out::Binary(buf))
             }
-            Err(e) => Some(answer(id, Err(said(&e)))),
+            Err(e) => Some(answer(r.id, Err(said(&e)))),
         }
+    }
+
+    /// The files on their way now, in the order the helper started them.
+    pub fn transfers(&self) -> Vec<Transfer> {
+        let mut all: Vec<Transfer> = self
+            .reading
+            .iter()
+            .map(|r| Transfer { id: r.key, path: r.path.clone(), incoming: false, done: r.sent, size: Some(r.size) })
+            .chain(self.writing.values().map(|w| Transfer { id: w.key, path: w.to.clone(), incoming: true, done: w.written, size: w.size }))
+            .collect();
+        all.sort_by_key(|t| t.id);
+        all
+    }
+
+    /// The person here stops [key] ([Transfer::id]): nothing more of it is
+    /// read, what came of it is gone; what to tell the helper (nothing when
+    /// it had already ended).
+    pub fn stop(&mut self, key: u32) -> Option<Out> {
+        let id = if let Some(at) = self.reading.iter().position(|r| r.key == key) {
+            self.reading.remove(at)?.id
+        } else {
+            let id = *self.writing.iter().find(|(_, w)| w.key == key)?.0;
+            let w = self.writing.remove(&id)?;
+            drop(w.file);
+            let _ = std::fs::remove_file(&w.part);
+            id
+        };
+        Some(Out::Text(json!({ "id": id, "error": STOPPED, "stopped": true }).to_string()))
+    }
+
+    fn next_key(&self) -> u32 {
+        let mut made = self.made();
+        made.transfers += 1;
+        made.transfers
     }
 
     /// Whether a file is being read, or an answer's rest is to send.
@@ -401,8 +473,9 @@ impl Shelf {
         std::mem::take(&mut self.received)
     }
 
-    /// Files the helper finished fetching since last asked.
-    pub fn take_fetched(&mut self) -> Vec<PathBuf> {
+    /// Files the helper started fetching since last asked, by
+    /// [Transfer::id].
+    pub fn take_fetched(&mut self) -> Vec<(u32, PathBuf)> {
         std::mem::take(&mut self.fetched)
     }
 
@@ -511,7 +584,7 @@ fn start_writing(to: &Path, size: Option<u64>) -> Result<(Writing, Vec<PathBuf>)
     }
     let part = dir.join(format!(".{name}.periscope-part"));
     let file = File::create(&part).map_err(|e| said(&e))?;
-    Ok((Writing { to: to.to_owned(), part, file, written: 0, size }, folders))
+    Ok((Writing { key: 0, to: to.to_owned(), part, file, written: 0, size }, folders))
 }
 
 fn finish(mut w: Writing) -> Result<(), String> {
@@ -683,7 +756,7 @@ mod tests {
         assert_eq!(r["size"], 4);
         while s.next_chunk().is_some() {}
         // The person is told what was fetched.
-        assert_eq!(s.take_fetched(), vec![photo.clone()]);
+        assert_eq!(s.take_fetched(), vec![(1, photo.clone())]);
         for op in [
             format!(r#"{{"op":"delete","id":2,"path":"{}"}}"#, photo.display()),
             format!(r#"{{"op":"rename","id":3,"from":"{}","to":"{}/x.jpg"}}"#, photo.display(), root.display()),
@@ -786,13 +859,142 @@ mod tests {
     }
 
     #[test]
+    fn the_person_sees_each_file_on_its_way_and_can_stop_it() {
+        let (mut s, root) = shelf();
+        let from = root.join(SHARED).join("big.bin");
+        std::fs::write(&from, vec![7u8; CHUNK + 10]).unwrap();
+        reply(s.text(&format!(r#"{{"op":"read","id":3,"path":"{}"}}"#, from.display())));
+        let to = root.join(RECEIVED).join("note.txt");
+        reply(s.text(&format!(r#"{{"op":"write","id":4,"path":"{}","size":10}}"#, to.display())));
+        assert!(s.binary(&chunk(4, b"abcd")).is_none());
+        assert!(matches!(s.next_chunk(), Some(Out::Binary(_))));
+        assert_eq!(
+            s.transfers(),
+            vec![
+                Transfer { id: 1, path: from.clone(), incoming: false, done: CHUNK as u64, size: Some(CHUNK as u64 + 10) },
+                Transfer { id: 2, path: to.clone(), incoming: true, done: 4, size: Some(10) },
+            ]
+        );
+
+        // Stopped here (by the person's numbers): the helper is told why,
+        // by their id, and nothing more goes.
+        let r = reply(s.stop(1));
+        assert_eq!((r["id"].as_u64(), r["error"].as_str(), r["stopped"].as_bool()), (Some(3), Some(STOPPED), Some(true)));
+        assert_eq!(s.next_chunk(), None);
+        let r = reply(s.stop(2));
+        assert_eq!((r["id"].as_u64(), r["error"].as_str()), (Some(4), Some(STOPPED)));
+        // What came of the file is gone; the rest of it goes nowhere.
+        assert_eq!(std::fs::read_dir(root.join(RECEIVED)).unwrap().count(), 0);
+        assert!(s.binary(&chunk(4, b"efgh")).is_none());
+        assert!(reply(s.text(r#"{"op":"end","id":4}"#))["error"].is_string());
+        assert!(!to.exists());
+        assert!(s.transfers().is_empty());
+        // Already over: nothing to tell.
+        assert!(s.stop(1).is_none());
+        assert!(s.stop(99).is_none());
+    }
+
+    #[test]
+    fn the_persons_numbers_go_on_across_the_helpers_connections() {
+        let dir = std::env::temp_dir().join(format!("periscope-shelf-keys-{}-{}", std::process::id(), rand_suffix()));
+        let made = Remembered::default();
+        let file = dir.join(SHARED).join("a.txt");
+        let mut ids = Vec::new();
+        // Each connection starts its ids at 1 again; the person's go on.
+        for _ in 0..2 {
+            let mut s = Shelf::sharing(&Scope::own(dir.clone()), made.clone()).unwrap();
+            std::fs::write(&file, b"data").unwrap();
+            let file = file.canonicalize().unwrap();
+            reply(s.text(&format!(r#"{{"op":"read","id":1,"path":"{}"}}"#, file.display())));
+            ids.push(s.transfers()[0].id);
+            assert_eq!(s.take_fetched(), vec![(ids[ids.len() - 1], file)]);
+        }
+        assert_eq!(ids, vec![1, 2]);
+    }
+
+    /// The helper's own files client (the app's), wired to the shelf.
+    fn pump(s: &mut Shelf, link: &crate::files::FilesLink, out: Option<Out>) {
+        match out {
+            Some(Out::Text(t)) => assert!(link.incoming(false, t.as_bytes()).is_none()),
+            Some(Out::Binary(b)) => assert!(link.incoming(true, &b).is_none()),
+            None => {}
+        }
+        while let Some((binary, data)) = link.next_out() {
+            let out = if binary { s.binary(&data) } else { s.text(std::str::from_utf8(&data).unwrap()) };
+            pump(s, link, out);
+        }
+    }
+
+    #[test]
+    fn the_helpers_app_hears_a_stop_as_the_persons_not_a_failure() {
+        use std::sync::Arc;
+        let (mut s, root) = shelf();
+        let from = root.join(SHARED).join("big.bin");
+        std::fs::write(&from, vec![1u8; CHUNK * 3]).unwrap();
+        let link = Arc::new(crate::files::FilesLink::default());
+        fn until(mut done: impl FnMut() -> bool) {
+            let at = std::time::Instant::now();
+            while !done() {
+                assert!(at.elapsed() < std::time::Duration::from_secs(5));
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+        }
+
+        // A fetch: its first piece comes, then the person stops it.
+        let reading = {
+            let (link, path) = (link.clone(), from.display().to_string());
+            std::thread::spawn(move || {
+                let (id, _) = link.start_read(&path)?;
+                while link.read_chunk(id)?.is_some() {}
+                Ok::<_, String>(())
+            })
+        };
+        until(|| {
+            pump(&mut s, &link, None);
+            !s.transfers().is_empty()
+        });
+        let id = s.transfers()[0].id;
+        let piece = s.next_chunk();
+        pump(&mut s, &link, piece);
+        let stop = s.stop(id);
+        pump(&mut s, &link, stop);
+        assert_eq!(reading.join().unwrap(), Err(STOPPED.to_owned()));
+
+        // A send: stopped part way, it fails with the same words, and
+        // nothing of it stays.
+        let sending = {
+            let (link, path) = (link.clone(), root.join(RECEIVED).join("up.bin").display().to_string());
+            std::thread::spawn(move || {
+                let id = link.start_write(&path, Some(CHUNK as u64 * 8))?;
+                for _ in 0..8 {
+                    link.write_chunk(id, &vec![2u8; CHUNK])?;
+                }
+                link.end_write(id)
+            })
+        };
+        until(|| {
+            pump(&mut s, &link, None);
+            !s.transfers().is_empty()
+        });
+        let id = s.transfers()[0].id;
+        let stop = s.stop(id);
+        pump(&mut s, &link, stop);
+        until(|| {
+            pump(&mut s, &link, None);
+            sending.is_finished()
+        });
+        assert_eq!(sending.join().unwrap(), Err(STOPPED.to_owned()));
+        assert_eq!(std::fs::read_dir(root.join(RECEIVED)).unwrap().count(), 0);
+    }
+
+    #[test]
     fn a_fetch_is_told_when_it_starts_cancelled_or_not() {
         let (mut s, root) = storage(false);
         let photo = root.join("DCIM").join("photo.jpg");
         let r = reply(s.text(&format!(r#"{{"op":"read","id":1,"path":"{}"}}"#, photo.display())));
         assert_eq!(r["size"], 4);
         assert!(s.text(r#"{"op":"cancel","id":1}"#).is_none());
-        assert_eq!(s.take_fetched(), vec![photo]);
+        assert_eq!(s.take_fetched(), vec![(1, photo)]);
     }
 
     #[test]

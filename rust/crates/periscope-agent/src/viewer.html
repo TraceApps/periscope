@@ -473,7 +473,7 @@
   .transfer progress::-webkit-progress-value { background: var(--accent-fill); }
   .transfer.done progress::-webkit-progress-value { background: var(--online); }
   .transfer .amount { font: 12px var(--font); font-variant-numeric: tabular-nums; color: var(--text-3); }
-  .transfer.canceled .ic svg { fill: var(--text-3); }
+  .transfer.canceled .ic svg, .transfer.stopped .ic svg { fill: var(--text-3); }
   .transfer .stop { display: inline-flex; padding: var(--s1); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); cursor: pointer; }
   .transfer .stop svg { width: 14px; height: 14px; fill: currentColor; }
   .transfer .stop:hover { background: var(--hover, color-mix(in srgb, var(--text) 8%, transparent)); }
@@ -2621,7 +2621,8 @@ class FileLink {
     }
     const r = this.reads.get(m.id);
     if (r) {
-      if (m.error) { this.reads.delete(m.id); r.fail(m.error); }
+      // [stopped]: the person there stopped it (a phone being helped).
+      if (m.error) { this.reads.delete(m.id); r.fail(m.error, !!m.stopped); }
       else if (m.done) { this.reads.delete(m.id); r.done(); }
       else if (m.size !== undefined) r.size(m.size);
       return;
@@ -2635,9 +2636,10 @@ class FileLink {
     if (w) {
       this.waiting.delete(m.id);
       if (w.entries && m.entries) m.entries = w.entries.concat(m.entries);
-      if (m.error) w.fail(new Error(m.error)); else w.ok(m);
+      // [stopped] kept: a stop that comes while "end" is waited for.
+      if (m.error) w.fail(Object.assign(new Error(m.error), { stopped: !!m.stopped })); else w.ok(m);
     } else if (m.error && this.writes.has(m.id)) {
-      this.writes.get(m.id).error = m.error;
+      Object.assign(this.writes.get(m.id), { error: m.error, stopped: !!m.stopped });
     }
   }
   read(path, handlers) {
@@ -2650,7 +2652,7 @@ class FileLink {
   // [stopper] is handed a function that stops it (Canceled).
   readAll(path, chunk, stopper) {
     return new Promise((ok, fail) => {
-      const id = this.read(path, { size: () => {}, chunk, done: ok, fail: why => fail(new Error(why)) });
+      const id = this.read(path, { size: () => {}, chunk, done: ok, fail: (why, stopped) => fail(Object.assign(new Error(why), { stopped })) });
       stopper?.(() => { this.cancel(id); fail(new Error('Canceled')); });
     });
   }
@@ -2682,7 +2684,7 @@ class FileLink {
     try {
       await this.ask('write', { path, size: file.size }, id);
       for (let at = 0; at < file.size; at += CHUNK) {
-        if (state.error) throw new Error(state.error);
+        if (state.error) throw Object.assign(new Error(state.error), { stopped: state.stopped });
         if (stopped()) { this.cancel(id); throw new Error('Canceled'); }
         const part = new Uint8Array(await file.slice(at, at + CHUNK).arrayBuffer());
         const msg = new Uint8Array(4 + part.length);
@@ -2695,7 +2697,11 @@ class FileLink {
         this.dc.send(msg);
         progress(at + part.length);
       }
-      await this.ask('end', {}, id);
+      // Stopped there after the last part went: said as such, not as the
+      // "end" it then can't do.
+      await this.ask('end', {}, id).catch(e => {
+        throw state.error && !e.stopped ? Object.assign(new Error(state.error), { stopped: state.stopped }) : e;
+      });
     } finally {
       this.writes.delete(id);
     }
@@ -3044,11 +3050,11 @@ function wireFiles() {
     rows.append(t.el);
     t.show = () => {
       t.el.className = `transfer ${t.state === 'going' ? '' : t.state}`;
-      const icon = { failed: 'warning-circle', canceled: 'x-circle', done: 'check-circle' }[t.state];
+      const icon = { failed: 'warning-circle', canceled: 'x-circle', stopped: 'x-circle', done: 'check-circle' }[t.state];
       t.el.firstChild.innerHTML = svg(icon || (upload ? 'upload-simple' : 'download-simple'));
       const bar = t.el.querySelector('progress');
       if (t.total) bar.value = Math.min(1, t.done / t.total); else if (t.state === 'done') bar.value = 1; else bar.removeAttribute('value');
-      t.el.querySelector('.amount').textContent = t.state === 'failed' ? 'Failed' : t.state === 'canceled' ? 'Canceled' : formatBytes(t.done);
+      t.el.querySelector('.amount').textContent = { failed: 'Failed', canceled: 'Canceled', stopped: 'Stopped' }[t.state] ?? formatBytes(t.done);
       stopBtn.hidden = t.state !== 'going';
       if (t.why) t.el.title = t.why;
       clear.hidden = !transfers.every(x => x.state !== 'going');
@@ -3092,7 +3098,11 @@ function wireFiles() {
         }
         t.state = 'done'; t.show();
       },
-      fail: why => { file?.abort?.(); t.state = 'failed'; t.why = `Download failed: ${why}`; t.show(); },
+      fail: (why, stopped) => {
+        file?.abort?.();
+        Object.assign(t, stopped ? { state: 'stopped', why: 'They stopped this transfer.' } : { state: 'failed', why: `Download failed: ${why}` });
+        t.show();
+      },
     });
     t.onStop = () => { link.cancel(id); file?.abort?.(); };
   }
@@ -3108,6 +3118,7 @@ function wireFiles() {
           t.done = f.size; t.state = 'done';
         } catch (e) {
           if (t.stop) t.state = 'canceled';
+          else if (e.stopped) Object.assign(t, { state: 'stopped', why: 'They stopped this transfer.' });
           else { t.state = 'failed'; t.why = `Upload failed: ${e.message}`; }
         }
         t.show();
@@ -3212,6 +3223,7 @@ function wireFiles() {
       // Stopped: nothing is pasted (what was sent waits in the agent's own
       // folder for files to paste, which it clears).
       if (stopped) { notice('Canceled'); return; }
+      if (e.stopped) { notice('They stopped this transfer.'); return; }
       notice(`Couldn't send: ${e.message}`);
       throw e;
     }
@@ -3309,7 +3321,7 @@ function wireFiles() {
       if (stopped) { notice('Canceled'); return; }
       notice(all.length === 1 ? `Saved ${all[0].rel.split('/').pop()}` : `Saved ${all.length} files`);
     } catch (e) {
-      notice(`Couldn't save: ${e.message}`);
+      notice(e.stopped ? 'They stopped this transfer.' : `Couldn't save: ${e.message}`);
     }
   });
   pick.addEventListener('change', () => { send([...pick.files]); pick.value = ''; });
