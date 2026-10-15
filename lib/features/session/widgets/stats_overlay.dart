@@ -23,6 +23,7 @@ class SessionStats {
     this.fullKbps,
     this.dropped,
     this.gaps,
+    this.decodeMs,
   });
 
   final double fps;
@@ -45,6 +46,10 @@ class SessionStats {
   final int? dropped;
   final int? gaps;
 
+  /// Agent sessions: how long a picture took to decode, in milliseconds
+  /// (the browser viewer's Decode).
+  final double? decodeMs;
+
   double? get lossPercent => lossPermille == null ? null : lossPermille! / 10;
 
   /// What's wrong, in the first words that fit (null: nothing is). Only
@@ -59,8 +64,9 @@ class SessionStats {
     if (allowed != null && full != null && allowed < full * 0.6) {
       return l.statsWhyHeld;
     }
-    // Pictures arrive but the phone can't keep up with them.
-    if ((dropped ?? 0) >= 3) return l.statsWhyDecode;
+    // Pictures arrive but this device can't keep up with them: skipped, or
+    // each one longer to decode than a 60 fps frame lasts.
+    if ((dropped ?? 0) >= 3 || (decodeMs ?? 0) > 16) return l.statsWhyDecode;
     if ((rttMs ?? 0) > 80) return l.statsWhyRtt;
     if (path == 'relay') return l.statsWhyRelay;
     if (path == 'relay-web') return l.statsWhyRelayWeb;
@@ -273,6 +279,20 @@ class StatsOverlay extends StatelessWidget {
                                   : c.reachable,
                             ),
                           ],
+                        ),
+                      ],
+                      // As the browser viewer's, graded against a 60 fps
+                      // frame (16.7 ms). Its Buffer is the browser's own.
+                      if (now.decodeMs case final decode?) ...<Widget>[
+                        const SizedBox(height: Tk.s2),
+                        cell(
+                          l.statsDecode,
+                          '${decode.toStringAsFixed(1)} ms',
+                          dot: decode > 16
+                              ? c.danger
+                              : decode > 8
+                              ? c.accent
+                              : c.reachable,
                         ),
                       ],
                       if (now.allowedKbps != null &&

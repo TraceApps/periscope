@@ -72,14 +72,16 @@ pub enum StreamUpdate {
     Chat(wire::ChatMessage),
     /// A chat message sent from here got there (its id).
     ChatAck(String),
-    /// Once a second: frames shown, bitrate, the picture's size, and how
-    /// it's being decoded ("H.264, hardware, 4 ms").
+    /// Once a second: frames shown, bitrate, the picture's size, how it's
+    /// being decoded ("H.265, hardware", as the browser viewer words it) and
+    /// how long a picture took to decode, in milliseconds.
     Stats {
         fps: f32,
         kbps: u32,
         width: u16,
         height: u16,
         decoder: String,
+        decode_ms: f32,
         /// Pictures that arrived and were skipped in the last second because
         /// the decoder was behind (the phone can't keep up).
         dropped: u32,
@@ -587,6 +589,9 @@ fn session(
     // The agent's sound, played from its first packet.
     let mut player: Option<audio::Player> = None;
     let mut no_player = false;
+    // When an output that failed was last made again: tried every two
+    // seconds until one plays.
+    let mut player_tried: Option<Instant> = None;
     // Sound packets played in the last second.
     let mut heard = 0u32;
     // Time pictures waited here before decoding, and how many, this second.
@@ -799,14 +804,38 @@ fn session(
                     if paused || !sound_on {
                         continue;
                     }
+                    // An output that failed (a Bluetooth headset gone, the
+                    // sound server restarted) is let go, and another made on
+                    // whatever the output is now.
+                    if player.as_ref().is_some_and(audio::Player::broken) {
+                        player = None;
+                        player_tried = Some(Instant::now());
+                        tracing::info!("sound output failed: opening it again");
+                    }
                     // Started with the first sound, once; a device with no
-                    // way to play it goes without.
-                    if player.is_none() && !no_player {
-                        match audio::Player::new() {
-                            Ok(p) => player = Some(p),
-                            Err(e) => {
-                                tracing::warn!("no sound: {e:#}");
-                                no_player = true;
+                    // way to play it goes without. After a failure, tried
+                    // again every two seconds.
+                    let retry_due = player_tried.is_some_and(|t| t.elapsed() >= Duration::from_secs(2));
+                    if player.is_none() && (!no_player || retry_due) {
+                        let again = player_tried.is_some();
+                        if !again || retry_due {
+                            match audio::Player::new() {
+                                Ok(p) => {
+                                    if again {
+                                        tracing::info!("sound output open again");
+                                    }
+                                    player = Some(p);
+                                    player_tried = None;
+                                    no_player = false;
+                                }
+                                Err(e) => {
+                                    if again {
+                                        player_tried = Some(Instant::now());
+                                    } else {
+                                        tracing::warn!("no sound: {e:#}");
+                                        no_player = true;
+                                    }
+                                }
                             }
                         }
                     }
@@ -968,7 +997,10 @@ fn session(
                     kbps,
                     width: w as u16,
                     height: h as u16,
-                    decoder: format!("{}, {hardware}, {per_frame:.0} ms", last_video.name()),
+                    // "Direct" (drawn straight to the screen) is for the
+                    // agent's log above; to a person it's hardware.
+                    decoder: format!("{}, {}", last_video.name(), hardware.trim_end_matches(" direct")),
+                    decode_ms: per_frame,
                     dropped: skipped,
                     gaps,
                 });

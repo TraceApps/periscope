@@ -12382,10 +12382,16 @@ abstract class AppLocalizations {
   /// **'Gaps'**
   String get statsGaps;
 
+  /// No description provided for @statsDecode.
+  ///
+  /// In en, this message translates to:
+  /// **'Decode'**
+  String get statsDecode;
+
   /// No description provided for @statsWhyDecode.
   ///
   /// In en, this message translates to:
-  /// **'This phone can\'t decode as fast as pictures arrive, so some are skipped: a lower frame rate or a smaller picture helps.'**
+  /// **'This device can\'t decode as fast as pictures arrive: a lower frame rate or a smaller picture helps.'**
   String get statsWhyDecode;
 
   /// No description provided for @syncConflicts.

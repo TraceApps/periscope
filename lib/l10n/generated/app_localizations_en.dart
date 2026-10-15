@@ -7567,8 +7567,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statsGaps => 'Gaps';
 
   @override
+  String get statsDecode => 'Decode';
+
+  @override
   String get statsWhyDecode =>
-      'This phone can\'t decode as fast as pictures arrive, so some are skipped: a lower frame rate or a smaller picture helps.';
+      'This device can\'t decode as fast as pictures arrive: a lower frame rate or a smaller picture helps.';
 
   @override
   String syncConflicts(int count) {

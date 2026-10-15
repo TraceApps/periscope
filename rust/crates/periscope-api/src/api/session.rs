@@ -274,6 +274,8 @@ pub enum BridgeEvent {
         kbps: u32,
         rtt_ms: Option<u32>,
         codec: Option<String>,
+        /// Agent sessions: how long a picture took to decode, in ms.
+        decode_ms: Option<f32>,
         width: u16,
         height: u16,
         /// Agent sessions: pictures skipped in the last second because the
@@ -506,6 +508,7 @@ impl From<periscope_core::LinkStats> for BridgeEvent {
             kbps: s.kbps,
             rtt_ms: s.rtt_ms,
             codec: s.codec.map(str::to_owned),
+            decode_ms: None,
             width: s.width,
             height: s.height,
             dropped: None,

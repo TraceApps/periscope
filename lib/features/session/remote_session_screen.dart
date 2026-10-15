@@ -2339,6 +2339,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         :final kbps,
         :final rttMs,
         :final codec,
+        :final decodeMs,
         :final width,
         :final height,
         :final dropped,
@@ -2373,6 +2374,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             allowedKbps: _quality?.kbps,
             fullKbps: _quality?.fullKbps,
             dropped: dropped,
+            decodeMs: decodeMs,
             gaps: gaps,
           ),
         );

@@ -203,6 +203,9 @@ sealed class BridgeEvent with _$BridgeEvent {
     required int kbps,
     int? rttMs,
     String? codec,
+
+    /// Agent sessions: how long a picture took to decode, in ms.
+    double? decodeMs,
     required int width,
     required int height,
 

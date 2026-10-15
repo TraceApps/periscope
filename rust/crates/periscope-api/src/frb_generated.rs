@@ -3199,6 +3199,7 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 let mut var_kbps = <u32>::sse_decode(deserializer);
                 let mut var_rttMs = <Option<u32>>::sse_decode(deserializer);
                 let mut var_codec = <Option<String>>::sse_decode(deserializer);
+                let mut var_decodeMs = <Option<f32>>::sse_decode(deserializer);
                 let mut var_width = <u16>::sse_decode(deserializer);
                 let mut var_height = <u16>::sse_decode(deserializer);
                 let mut var_dropped = <Option<u32>>::sse_decode(deserializer);
@@ -3208,6 +3209,7 @@ impl SseDecode for crate::api::session::BridgeEvent {
                     kbps: var_kbps,
                     rtt_ms: var_rttMs,
                     codec: var_codec,
+                    decode_ms: var_decodeMs,
                     width: var_width,
                     height: var_height,
                     dropped: var_dropped,
@@ -3748,6 +3750,17 @@ impl SseDecode for Option<bool> {
     }
 }
 
+impl SseDecode for Option<f32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<f32>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<i64> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4280,6 +4293,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 kbps,
                 rtt_ms,
                 codec,
+                decode_ms,
                 width,
                 height,
                 dropped,
@@ -4290,6 +4304,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 kbps.into_into_dart().into_dart(),
                 rtt_ms.into_into_dart().into_dart(),
                 codec.into_into_dart().into_dart(),
+                decode_ms.into_into_dart().into_dart(),
                 width.into_into_dart().into_dart(),
                 height.into_into_dart().into_dart(),
                 dropped.into_into_dart().into_dart(),
@@ -4980,6 +4995,7 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 kbps,
                 rtt_ms,
                 codec,
+                decode_ms,
                 width,
                 height,
                 dropped,
@@ -4990,6 +5006,7 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 <u32>::sse_encode(kbps, serializer);
                 <Option<u32>>::sse_encode(rtt_ms, serializer);
                 <Option<String>>::sse_encode(codec, serializer);
+                <Option<f32>>::sse_encode(decode_ms, serializer);
                 <u16>::sse_encode(width, serializer);
                 <u16>::sse_encode(height, serializer);
                 <Option<u32>>::sse_encode(dropped, serializer);
@@ -5438,6 +5455,16 @@ impl SseEncode for Option<bool> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <bool>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<f32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <f32>::sse_encode(value, serializer);
         }
     }
 }

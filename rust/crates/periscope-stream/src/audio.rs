@@ -25,6 +25,9 @@ const MOST_MS: usize = 150;
 pub struct Player {
     // Plays for as long as it's kept.
     _stream: cpal::Stream,
+    /// The output failed (a Bluetooth headset gone, the sound server
+    /// restarted): it plays no more, and is to be made again.
+    broken: Arc<AtomicBool>,
     producer: ringbuf::HeapProd<f32>,
     decoder: opus2::Decoder,
     decoded: Vec<f32>,
@@ -75,7 +78,15 @@ impl Player {
             }
         };
         let stream_config = config.config();
-        let error = |e| tracing::warn!("sound output: {e}");
+        // Said once: a failed output can report its error thousands of
+        // times a second until it's let go.
+        let broken = Arc::new(AtomicBool::new(false));
+        let failed = broken.clone();
+        let error = move |e| {
+            if !failed.swap(true, Ordering::Relaxed) {
+                tracing::warn!("sound output: {e}");
+            }
+        };
         let stream = match config.sample_format() {
             cpal::SampleFormat::F32 => device.build_output_stream(
                 &stream_config,
@@ -100,6 +111,7 @@ impl Player {
         stream.play()?;
         Ok(Self {
             _stream: stream,
+            broken,
             producer,
             decoder: opus2::Decoder::new(RATE, opus2::Channels::Stereo)?,
             // Opus's longest packet, 120 ms.
@@ -107,6 +119,12 @@ impl Player {
             convert: Convert::new(rate, channels),
             most: per_ms * MOST_MS,
         })
+    }
+
+    /// Whether the output failed and plays no more: let it go and make
+    /// another, which opens whatever the output is now.
+    pub fn broken(&self) -> bool {
+        self.broken.load(Ordering::Relaxed)
     }
 
     /// Plays one Opus packet.

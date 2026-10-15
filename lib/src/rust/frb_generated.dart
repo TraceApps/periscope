@@ -3287,6 +3287,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double dco_decode_box_autoadd_f_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_i_64(raw);
@@ -3407,10 +3413,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           kbps: dco_decode_u_32(raw[2]),
           rttMs: dco_decode_opt_box_autoadd_u_32(raw[3]),
           codec: dco_decode_opt_String(raw[4]),
-          width: dco_decode_u_16(raw[5]),
-          height: dco_decode_u_16(raw[6]),
-          dropped: dco_decode_opt_box_autoadd_u_32(raw[7]),
-          gaps: dco_decode_opt_box_autoadd_u_32(raw[8]),
+          decodeMs: dco_decode_opt_box_autoadd_f_32(raw[5]),
+          width: dco_decode_u_16(raw[6]),
+          height: dco_decode_u_16(raw[7]),
+          dropped: dco_decode_opt_box_autoadd_u_32(raw[8]),
+          gaps: dco_decode_opt_box_autoadd_u_32(raw[9]),
         );
       case 18:
         return BridgeEvent_FilesSupported(supported: dco_decode_bool(raw[1]));
@@ -3757,6 +3764,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double? dco_decode_opt_box_autoadd_f_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_f_32(raw);
+  }
+
+  @protected
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_i_64(raw);
@@ -3986,6 +3999,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double sse_decode_box_autoadd_f_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_f_32(deserializer));
+  }
+
+  @protected
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_i_64(deserializer));
@@ -4127,6 +4146,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_kbps = sse_decode_u_32(deserializer);
         var var_rttMs = sse_decode_opt_box_autoadd_u_32(deserializer);
         var var_codec = sse_decode_opt_String(deserializer);
+        var var_decodeMs = sse_decode_opt_box_autoadd_f_32(deserializer);
         var var_width = sse_decode_u_16(deserializer);
         var var_height = sse_decode_u_16(deserializer);
         var var_dropped = sse_decode_opt_box_autoadd_u_32(deserializer);
@@ -4136,6 +4156,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           kbps: var_kbps,
           rttMs: var_rttMs,
           codec: var_codec,
+          decodeMs: var_decodeMs,
           width: var_width,
           height: var_height,
           dropped: var_dropped,
@@ -4576,6 +4597,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double? sse_decode_opt_box_autoadd_f_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_f_32(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -4890,6 +4922,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_f_32(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_f_32(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_i_64(
     PlatformInt64 self,
     SseSerializer serializer,
@@ -5030,6 +5068,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         kbps: final kbps,
         rttMs: final rttMs,
         codec: final codec,
+        decodeMs: final decodeMs,
         width: final width,
         height: final height,
         dropped: final dropped,
@@ -5040,6 +5079,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_u_32(kbps, serializer);
         sse_encode_opt_box_autoadd_u_32(rttMs, serializer);
         sse_encode_opt_String(codec, serializer);
+        sse_encode_opt_box_autoadd_f_32(decodeMs, serializer);
         sse_encode_u_16(width, serializer);
         sse_encode_u_16(height, serializer);
         sse_encode_opt_box_autoadd_u_32(dropped, serializer);
@@ -5459,6 +5499,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_bool(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_f_32(double? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_f_32(self, serializer);
     }
   }
 

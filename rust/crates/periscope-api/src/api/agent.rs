@@ -368,6 +368,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             width,
             height,
             decoder,
+            decode_ms,
             dropped,
             gaps,
         } => BridgeEvent::Stats {
@@ -375,6 +376,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             kbps,
             rtt_ms: None,
             codec: Some(decoder),
+            decode_ms: Some(decode_ms),
             width,
             height,
             dropped: Some(dropped),

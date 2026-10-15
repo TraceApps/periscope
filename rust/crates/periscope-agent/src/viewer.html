@@ -988,6 +988,12 @@ function setPacing(next) {
 // Remembered in this browser; the computer is told as it connects and
 // whenever it changes.
 const CODEC_KEY = 'periscope-codec';
+// A codec as people know it, from WebRTC's MIME type: "video/H265" is
+// "H.265", as the app says it.
+function codecName(mime) {
+  const name = (mime || '').split('/')[1] || '';
+  return /^H26[45]$/i.test(name) ? `H.${name.slice(1)}` : name.toUpperCase();
+}
 const CODECS = {
   auto: { label: 'Automatic', about: 'H.265 where this browser and the computer both do it, else H.264.' },
   h264: { label: 'H.264', about: 'Works everywhere.' },
@@ -4544,7 +4550,10 @@ setInterval(async () => {
       const jitter = dEmit ? (s.jitterBufferDelay - p.jitterBufferDelay) / dEmit * 1000 : 0;
       const mbps = (s.bytesReceived - p.bytesReceived) * 8 / 1e6;
       let codec = '';
-      report.forEach(c => { if (c.id === s.codecId) codec = c.mimeType.split('/')[1]; });
+      report.forEach(c => { if (c.id === s.codecId) codec = codecName(c.mimeType); });
+      // On the graphics card or not, where the browser says (Chrome's
+      // powerEfficientDecoder): "H.265, hardware", as the app words it.
+      if (codec && typeof s.powerEfficientDecoder === 'boolean') codec += s.powerEfficientDecoder ? ', hardware' : ', software';
       const q = quality;
       const dropped = s.framesDropped - p.framesDropped;
       // Gaps: packets lost on the way in the last second, as the app shows.
@@ -4569,19 +4578,20 @@ setInterval(async () => {
       if (q) rows.push(row(cell('Loss', `${loss.toFixed(1)}%`, grade(loss, 0.5, 2)), cell('Path', PATHS[q.path] || 'Direct', q.path?.startsWith('relay') ? 'plain' : 'ok')));
       rows.push(row(cell('Dropped', `${dropped}/s`, dropped >= 10 ? 'bad' : dropped ? 'warn' : 'ok'),
         cell('Gaps', `${gaps}/s`, gaps > 5 ? 'bad' : gaps ? 'warn' : 'ok')));
-      // Only a browser reports these two; the app's decoder doesn't.
+      // Decode as the app shows it; Buffer is this browser's own.
       rows.push(row(cell('Decode', `${decode.toFixed(1)} ms`, grade(decode, 8, 16)), cell('Buffer', `${jitter.toFixed(0)} ms`, grade(jitter, 17, 40))));
       if (q && q.kbps < q.full_kbps) rows.push(`<span class="hint">The network allows ${kbpsText(q.kbps)} of ${kbpsText(q.full_kbps)}</span>`);
       if (loss > 2) why = 'The network is dropping packets: a closer or wired connection helps.';
       else if (q && q.kbps < q.full_kbps * 0.6) why = "The network can't carry the full picture, so it's held back to fit.";
-      else if (decode > 16) why = 'This device is slow to decode: try another browser, or the app.';
+      // The app's words (statsWhyDecode), in its order: skipped pictures or
+      // a slow decoder, after the network's reasons.
+      else if (decode > 16 || dropped >= 3) why = "This device can't decode as fast as pictures arrive: a lower frame rate or a smaller picture helps.";
       else if (jitter > 40) why = pacing === 'lowest' ? "Pictures wait in this browser's buffer: the network is bumpy, so it holds a few back." : `Pictures wait in this browser's buffer: Frame Pacing is ${PACING[pacing].label}; Lowest Latency shows them sooner.`;
       else if ((q?.rtt ?? 0) > 80) why = 'High round trip: the picture is fine, but every click waits for it.';
       else if (q?.path === 'relay') why = 'Going through the relay: a direct path would be faster.';
       else if (q?.path === 'relay-web') why = "Going through the relay over HTTPS, as UDP doesn't get through: a direct path would be faster.";
-      else if (dropped > 2) why = 'Frames are being dropped by this device: close other tabs, or lower Frame Pacing.';
       rows.push(`<span class="hint">${why || 'Looks good.'}</span>`);
-      rows.push(`<span class="hint">${[codec.toUpperCase(), s.frameWidth ? `${s.frameWidth}×${s.frameHeight}` : ''].filter(Boolean).join(' · ')}</span>`);
+      rows.push(`<span class="hint">${[codec, s.frameWidth ? `${s.frameWidth}×${s.frameHeight}` : ''].filter(Boolean).join(' · ')}</span>`);
       stats.innerHTML = rows.join('');
     });
   }, 1000);
