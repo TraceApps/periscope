@@ -14,20 +14,40 @@ use std::sync::Mutex;
 
 use periscope_stream::wire::InputBlock;
 
+/// What the platform says: one of the viewer's states, or [Said::Ended].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Said {
+    State(InputBlock),
+    /// Working again, not as anyone asked: the capture started again (the
+    /// screen changed), or blocking stopped working after it had.
+    Ended,
+}
+
 /// What the platform said, not yet passed on.
-static SAID: Mutex<Vec<InputBlock>> = Mutex::new(Vec::new());
+static SAID: Mutex<Vec<Said>> = Mutex::new(Vec::new());
 
 /// Said by the platform's input thread: blocked, working again, taken back
 /// at the computer, or couldn't be.
 pub fn said(state: InputBlock) {
-    SAID.lock().unwrap().push(state);
+    SAID.lock().unwrap().push(Said::State(state));
+    crate::serve::ring();
+}
+
+/// Said by the platform's input thread: see [Said::Ended].
+pub fn ended() {
+    SAID.lock().unwrap().push(Said::Ended);
     crate::serve::ring();
 }
 
 /// What the platform said since last asked, in order.
-pub fn take() -> Vec<InputBlock> {
+pub fn take() -> Vec<Said> {
     std::mem::take(&mut *SAID.lock().unwrap())
 }
+
+/// The session is read through DRM/KMS (Wayland, a greeter), where blocking
+/// isn't possible yet: set by that backend as it starts.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub static ON_DRM: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// For the server's Activity: blocked or working again, by whom, and how
 /// ("viewer", "computer": Ctrl+Alt+Del there, "left": the viewer went).
@@ -64,7 +84,7 @@ pub fn possible() -> bool {
     }
     #[cfg(target_os = "linux")]
     {
-        crate::hostd::system_mode()
+        crate::hostd::system_mode() && !ON_DRM.load(std::sync::atomic::Ordering::Relaxed)
     }
     #[cfg(not(any(windows, target_os = "linux")))]
     {
@@ -113,7 +133,7 @@ mod tests {
         take();
         said(InputBlock::On);
         said(InputBlock::TakenBack);
-        assert_eq!(take(), vec![InputBlock::On, InputBlock::TakenBack]);
+        assert_eq!(take(), vec![Said::State(InputBlock::On), Said::State(InputBlock::TakenBack)]);
         assert!(take().is_empty());
     }
 }

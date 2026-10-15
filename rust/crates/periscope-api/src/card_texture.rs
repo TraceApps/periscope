@@ -182,6 +182,12 @@ impl CardTexture {
             if image.is_null() {
                 return Err("EGL wouldn't take the picture".to_owned());
             }
+            // Errors left from before (Flutter's own) aren't this one's.
+            for _ in 0..16 {
+                if (e.get_error)() == 0 {
+                    break;
+                }
+            }
             let mut bound = 0i32;
             (e.get_integerv)(GL_TEXTURE_BINDING_2D, &mut bound);
             if self.texture == 0 {

@@ -100,15 +100,19 @@ struct CardProvider {
     next: Mutex<Option<Box<dyn periscope_core::GpuPicture>>>,
     #[cfg(target_os = "linux")]
     texture: Mutex<Option<crate::card_texture::CardTexture>>,
-    /// The picture shown (Windows): each one handed to Flutter keeps it
-    /// until Flutter has drawn it.
+    /// The pictures shown last (Windows), newest last: Flutter lets go of
+    /// what it's handed before it draws, so the last few are kept here, and
+    /// the decoder doesn't write a new picture into one still being drawn.
     #[cfg(windows)]
-    current: Mutex<Option<Arc<Box<dyn periscope_core::GpuPicture>>>>,
+    current: Mutex<std::collections::VecDeque<Arc<Box<dyn periscope_core::GpuPicture>>>>,
     /// A picture couldn't be taken in: through memory for the rest of the
     /// session.
     failed: std::sync::atomic::AtomicBool,
     /// Pictures on the card are what's shown now.
     on: std::sync::atomic::AtomicBool,
+    /// One couldn't be shown just now: the next picture is wanted at once
+    /// (through memory).
+    keyframe: std::sync::atomic::AtomicBool,
 }
 
 #[flutter_rust_bridge::frb(ignore)]
@@ -148,9 +152,12 @@ impl PayloadProvider<irondash_texture::BoxedTextureDescriptor<irondash_texture::
     fn get_payload(&self) -> irondash_texture::BoxedTextureDescriptor<irondash_texture::DxgiSharedHandle> {
         let mut current = self.current.lock().unwrap();
         if let Some(next) = self.next.lock().unwrap().take() {
-            *current = Some(Arc::new(next));
+            current.push_back(Arc::new(next));
+            while current.len() > 3 {
+                current.pop_front();
+            }
         }
-        let picture = current.clone();
+        let picture = current.back().cloned();
         let (handle, width, height) = picture
             .as_ref()
             .and_then(|p| p.shared_handle().map(|h| (h, p.width() as i32, p.height() as i32)))
@@ -198,6 +205,7 @@ impl PayloadProvider<irondash_texture::BoxedGLTexture> for CardProvider {
             if let Err(e) = shown {
                 tracing::warn!("pictures on the graphics card can't be shown here ({e}); through memory instead");
                 self.failed.store(true, Ordering::Relaxed);
+                self.keyframe.store(true, Ordering::Relaxed);
             }
         }
         let (name, w, h) = texture.as_ref().map_or((0, 0, 0), crate::card_texture::CardTexture::texture);
@@ -383,6 +391,12 @@ pub fn create_video_texture(engine_handle: i64, width: i32, height: i32) -> Resu
         let made = RunLoop::sender_for_main_thread()
             .map_err(|e| format!("no main thread run loop: {e:?}"))?
             .send_and_wait(move || -> Result<(i64, SharedTexture<irondash_texture::BoxedGLTexture>), String> {
+                // GTK draws through EGL on Wayland; on X11 through GLX, where
+                // a DMA-BUF can't be taken in (and the session would show
+                // nothing before finding out).
+                if !gdk_on_wayland() {
+                    return Err("this window isn't on Wayland (GTK draws through GLX on X11)".to_owned());
+                }
                 let texture = Texture::new_with_provider(engine_handle, for_thread).map_err(|e| format!("could not create texture: {e:?}"))?;
                 Ok((texture.id(), SharedTexture::new(texture)))
             });
@@ -480,6 +494,27 @@ fn register(id: i64, provider: Arc<FrameProvider>, output: Output) {
             card: ManuallyDrop::new(None),
         }),
     );
+}
+
+/// Whether GTK's display is a Wayland one (asked of the GTK the app runs, on
+/// its thread): by its type's name, so nothing more is linked.
+#[cfg(target_os = "linux")]
+fn gdk_on_wayland() -> bool {
+    // SAFETY: GTK's and GLib's own functions in this process, called on
+    // GTK's thread; the name is GLib's, read at once.
+    unsafe {
+        let this = libloading::os::unix::Library::this();
+        let display: Result<libloading::os::unix::Symbol<unsafe extern "C" fn() -> *mut std::ffi::c_void>, _> = this.get(b"gdk_display_get_default\0");
+        let name: Result<libloading::os::unix::Symbol<unsafe extern "C" fn(*mut std::ffi::c_void) -> *const std::ffi::c_char>, _> =
+            this.get(b"g_type_name_from_instance\0");
+        let (Ok(display), Ok(name)) = (display, name) else { return false };
+        let d = display();
+        if d.is_null() {
+            return false;
+        }
+        let n = name(d);
+        !n.is_null() && std::ffi::CStr::from_ptr(n).to_bytes() == b"GdkWaylandDisplay"
+    }
 }
 
 /// The texture for pictures kept on the graphics card beside video texture
@@ -852,6 +887,14 @@ impl periscope_core::FrameSink for TextureSink {
 
     fn snapshot_wanted(&self) -> bool {
         self.entry.snapshot_wanted.swap(false, Ordering::Relaxed)
+    }
+
+    fn snapshot_pending(&self) -> bool {
+        self.entry.snapshot_wanted.load(Ordering::Relaxed)
+    }
+
+    fn keyframe_wanted(&self) -> bool {
+        self.entry.card.as_ref().is_some_and(|c| c.provider.keyframe.swap(false, Ordering::Relaxed))
     }
 
     fn takes_gpu_pictures(&self) -> bool {

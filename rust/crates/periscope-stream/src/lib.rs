@@ -640,6 +640,17 @@ fn session(
         }
         // A copy of the picture for a screenshot, or every minute for the
         // host list's "as last seen": it's made from a keyframe.
+        // A picture on the card that couldn't be shown: the next one comes
+        // through memory, as soon as it can.
+        if sink.keyframe_wanted() {
+            owe_keyframe = true;
+        }
+        // Pictures on the card: a copy is made of the next picture when one's
+        // wanted, which a still screen sends only when asked.
+        if shared.on_card.load(Ordering::Relaxed) && !paused && last_snapshot.elapsed() > Duration::from_millis(500) && sink.snapshot_pending() {
+            owe_keyframe = true;
+            last_snapshot = Instant::now();
+        }
         if shared.direct.load(Ordering::Relaxed)
             && !paused
             && last_video == Video::H264
@@ -1453,6 +1464,8 @@ struct Shared {
     /// A copy of the picture is wanted in memory (a screenshot, or the host
     /// list's preview) while the decoder draws straight to the screen.
     snapshot_owed: AtomicBool,
+    /// Pictures are shown straight from the graphics card (FrameSink::present_gpu).
+    on_card: AtomicBool,
 }
 
 impl Shared {
@@ -1532,6 +1545,11 @@ fn spawn_decoder(
             // and whether that's been given up on for this session.
             #[cfg(any(target_os = "linux", windows))]
             let (mut on_card, mut card_off, mut card_pts) = (false, false, 0i64);
+            // A decoder before this one may have been on the card: memory's
+            // buffer is what's shown until this one says otherwise.
+            sink.gpu_pictures_stopped();
+            shared.on_card.store(false, Ordering::Relaxed);
+            let _ = updates.send(StreamUpdate::PicturesOnCard(false));
             // Ends when the network loop drops its sender.
             while let Ok(job) = jobs.recv() {
                 if shared.generation.load(Ordering::Relaxed) != generation {
@@ -1572,7 +1590,17 @@ fn spawn_decoder(
                                 s.1 += start.elapsed();
                                 s.2 = true;
                             }
-                            failed_in_a_row = 0;
+                            // No picture counts as a miss, as through memory.
+                            failed_in_a_row = if picture.is_some() { 0 } else { failed_in_a_row + 1 };
+                            if failed_in_a_row >= 3 {
+                                shared.want_keyframe.store(true, Ordering::Relaxed);
+                            }
+                            if video == Video::H265 && failed_in_a_row >= 30 {
+                                tracing::warn!("H.265 isn't decoding on this graphics card; asking for H.264");
+                                shared.h265_failed.store(true, Ordering::Relaxed);
+                                hevc = None;
+                                failed_in_a_row = 0;
+                            }
                             let Some(picture) = picture else { continue };
                             shared.stats.lock().unwrap().0 += 1;
                             use periscope_core::GpuPicture as _;
@@ -1593,6 +1621,7 @@ fn spawn_decoder(
                             sink.present_gpu(Box::new(picture));
                             if !on_card {
                                 on_card = true;
+                                shared.on_card.store(true, Ordering::Relaxed);
                                 tracing::info!("pictures shown straight from the graphics card");
                                 let _ = updates.send(StreamUpdate::PicturesOnCard(true));
                             }
@@ -1606,10 +1635,12 @@ fn spawn_decoder(
                             tracing::warn!("pictures can't be kept on the graphics card ({e}); through memory instead");
                             card_off = true;
                             shared.done.fetch_add(1, Ordering::Relaxed);
-                            // This unit went in: the next picture comes out
-                            // through memory.
+                            // This unit may be lost to the decoder: memory's
+                            // pictures start again from a keyframe.
+                            shared.want_keyframe.store(true, Ordering::Relaxed);
                             if on_card {
                                 on_card = false;
+                                shared.on_card.store(false, Ordering::Relaxed);
                                 sink.gpu_pictures_stopped();
                                 let _ = updates.send(StreamUpdate::PicturesOnCard(false));
                             }
@@ -1620,6 +1651,7 @@ fn spawn_decoder(
                             // the card): through memory from here.
                             if on_card {
                                 on_card = false;
+                                shared.on_card.store(false, Ordering::Relaxed);
                                 sink.gpu_pictures_stopped();
                                 let _ = updates.send(StreamUpdate::PicturesOnCard(false));
                             }

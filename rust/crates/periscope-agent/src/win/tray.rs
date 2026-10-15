@@ -453,7 +453,8 @@ fn menu(hwnd: HWND) {
         if !status.files.is_empty() {
             item(MF_STRING | MF_GRAYED, 0, "Files on Their Way");
             for (i, (_, label)) in status.files.iter().enumerate() {
-                item(MF_STRING, ID_FILE + i, label);
+                // A file's & is a shortcut's mark to the menu.
+                item(MF_STRING, ID_FILE + i, &label.replace('&', "&&"));
             }
             let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
         }

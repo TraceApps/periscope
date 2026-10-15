@@ -196,6 +196,8 @@ fn shape_of(img: &xfixes::GetCursorImageReply) -> Option<CursorShape> {
 /// the streaming loop takes it again, wherever logind says the session is by
 /// then.
 pub fn start_remote(display: &str, auth: Option<&Path>) -> Result<Capture> {
+    // An X11 session now (after a greeter on DRM, say): blocking works here.
+    crate::block::ON_DRM.store(false, Ordering::Relaxed);
     let screen = open(display, auth)?;
     let alive = Arc::new(AtomicBool::new(true));
     let cursor = Arc::new(CursorSlot::default());
@@ -255,6 +257,11 @@ pub fn start_remote(display: &str, auth: Option<&Path>) -> Result<Capture> {
                 heard.report(&monitors);
             }
             keys.release_all(&input_conn);
+            // The capture's ending (the screen changed) takes the block with
+            // it: said, so nothing still says they're blocked.
+            if blocked.take().is_some_and(|b| !b.ended()) {
+                crate::block::ended();
+            }
         })?;
     }
     Ok(Capture {
@@ -291,9 +298,16 @@ impl Blocker {
         let thread = std::thread::Builder::new()
             .name("x11 block".into())
             .spawn(move || {
-                match block(&display, auth.as_deref(), &s) {
+                let on = AtomicBool::new(false);
+                match block(&display, auth.as_deref(), &s, &on) {
                     Ok(true) => crate::block::said(InputBlock::TakenBack),
                     Ok(false) => {}
+                    // Working once, then not (the X server went): working
+                    // again, said so.
+                    Err(e) if on.load(Ordering::Relaxed) => {
+                        logln!("blocking input ended: {e:#}");
+                        crate::block::ended();
+                    }
                     Err(e) => {
                         logln!("couldn't block input: {e:#}");
                         crate::block::said(InputBlock::Refused(format!("The keyboard and mouse couldn't be blocked: {e}.")));
@@ -350,8 +364,8 @@ fn grab_device(conn: &RustConnection, root: u32, device: u16, keyboard: bool) ->
 }
 
 /// The keyboards and mice on [display] grabbed until [stop] (false) or
-/// Ctrl+Alt+Del on one of them (true). Says it's on once it is.
-fn block(display: &str, auth: Option<&Path>, stop: &AtomicBool) -> Result<bool> {
+/// Ctrl+Alt+Del on one of them (true). Says it's on once it is ([on] too).
+fn block(display: &str, auth: Option<&Path>, stop: &AtomicBool, on: &AtomicBool) -> Result<bool> {
     use x11rb::protocol::xinput::{ConnectionExt as _, Device, EventMask, HierarchyMask, XIEventMask};
     let (conn, _) = connect(display, auth)?;
     let root = open_root(&conn)?;
@@ -378,6 +392,7 @@ fn block(display: &str, auth: Option<&Path>, stop: &AtomicBool) -> Result<bool> 
         bail!("no keyboard here could be taken");
     }
     crate::block::said(periscope_stream::wire::InputBlock::On);
+    on.store(true, Ordering::Relaxed);
     // Linux key codes held on the grabbed keyboards.
     let mut held: Vec<u32> = Vec::new();
     while !stop.load(Ordering::Relaxed) {
@@ -403,10 +418,12 @@ fn block(display: &str, auth: Option<&Path>, stop: &AtomicBool) -> Result<bool> 
                         if !new || !info.enabled {
                             continue;
                         }
-                        let named = conn.xinput_xi_query_device(info.deviceid)?.reply()?;
+                        // Gone again already (a flapping Bluetooth device):
+                        // nothing to take, and the rest stay blocked.
+                        let Some(named) = conn.xinput_xi_query_device(info.deviceid).ok().and_then(|c| c.reply().ok()) else { continue };
                         for d in &named.infos {
                             if let Some(keyboard) = physical(d.type_, &d.name)
-                                && grab_device(&conn, root, d.deviceid, keyboard)?
+                                && grab_device(&conn, root, d.deviceid, keyboard).unwrap_or(false)
                             {
                                 logln!("blocked {}, plugged in since", String::from_utf8_lossy(&d.name));
                                 if keyboard {
@@ -737,7 +754,7 @@ mod tests {
         let until = |want: &periscope_stream::wire::InputBlock| {
             let at = Instant::now();
             loop {
-                if crate::block::take().contains(want) {
+                if crate::block::take().contains(&crate::block::Said::State(want.clone())) {
                     return;
                 }
                 assert!(at.elapsed() < Duration::from_secs(5), "never {want:?}");
@@ -755,7 +772,7 @@ mod tests {
         let stop = Arc::new(AtomicBool::new(false));
         let blocking = {
             let (display, stop) = (display.clone(), stop.clone());
-            std::thread::spawn(move || block(&display, None, &stop).unwrap())
+            std::thread::spawn(move || block(&display, None, &stop, &AtomicBool::new(false)).unwrap())
         };
         until(&InputBlock::On);
         from_keyboard(A, true);
@@ -779,7 +796,7 @@ mod tests {
         // Blocked again, then let go as a viewer leaves (or the agent ends).
         let blocking = {
             let (display, stop) = (display.clone(), stop.clone());
-            std::thread::spawn(move || block(&display, None, &stop).unwrap())
+            std::thread::spawn(move || block(&display, None, &stop, &AtomicBool::new(false)).unwrap())
         };
         until(&InputBlock::On);
         from_keyboard(A, true);

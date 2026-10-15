@@ -804,7 +804,7 @@ mod d3d {
     use ffmpeg_next::ffi::{AVBufferRef, AVFrame, AVHWFramesContext, av_buffer_ref, av_buffer_unref};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::Foundation::{HANDLE, RECT};
     use windows::Win32::Graphics::Direct3D11::*;
     use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_RATIONAL, DXGI_SAMPLE_DESC};
     use windows::Win32::Graphics::Dxgi::IDXGIResource;
@@ -824,9 +824,9 @@ mod d3d {
 
     use std::ffi::c_void;
 
-    /// Shared textures turned to, at most: the app holds one shown, the one
-    /// before and the next.
-    const SLOTS: usize = 4;
+    /// Shared textures turned to, at most: the app holds the next and the
+    /// last three shown (Flutter's renderer may still be drawing one).
+    const SLOTS: usize = 6;
 
     struct Slot {
         texture: ID3D11Texture2D,
@@ -1000,6 +1000,21 @@ mod d3d {
                     lock(self.lock.2);
                 }
                 let result = (|| -> Result<(), String> {
+                    // The picture alone: FFmpeg's surfaces are taller than it
+                    // (1080 rows in 1088), and the rest isn't picture.
+                    let rect = RECT { left: 0, top: 0, right: self.width, bottom: self.height };
+                    self.video_context.VideoProcessorSetStreamSourceRect(&self.processor, 0, true, Some(&rect));
+                    self.video_context.VideoProcessorSetStreamDestRect(&self.processor, 0, true, Some(&rect));
+                    // Its colors as the stream says: BT.709 or BT.601, video
+                    // range or full; out as full-range RGB.
+                    const MATRIX_709: u32 = 1 << 2;
+                    const VIDEO_RANGE: u32 = 1 << 4;
+                    const FULL_RANGE: u32 = 2 << 4;
+                    let matrix = if (*frame).colorspace == ffmpeg_next::ffi::AVColorSpace::AVCOL_SPC_BT709 { MATRIX_709 } else { 0 };
+                    let range = if (*frame).color_range == ffmpeg_next::ffi::AVColorRange::AVCOL_RANGE_JPEG { FULL_RANGE } else { VIDEO_RANGE };
+                    let colors = D3D11_VIDEO_PROCESSOR_COLOR_SPACE { _bitfield: matrix | range };
+                    self.video_context.VideoProcessorSetStreamColorSpace(&self.processor, 0, &colors);
+                    self.video_context.VideoProcessorSetOutputColorSpace(&self.processor, &D3D11_VIDEO_PROCESSOR_COLOR_SPACE { _bitfield: 0 });
                     let mut view = None;
                     self.video.CreateVideoProcessorInputView(input, &self.enumerator, &input_desc, Some(&mut view)).map_err(said)?;
                     let stream = D3D11_VIDEO_PROCESSOR_STREAM {

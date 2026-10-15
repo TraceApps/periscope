@@ -304,7 +304,8 @@ impl HwDecoder for FfmpegDecoder {
     }
 
     fn on_card(&mut self) -> Option<&mut FfmpegDecoder> {
-        Some(self)
+        // A library from before pictures on the card: through memory.
+        self.lib.on_card.is_some().then_some(self)
     }
 
     fn decode(&mut self, annex_b: &[u8], pts: i64) -> Option<HwPicture> {

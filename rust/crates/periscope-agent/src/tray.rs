@@ -101,7 +101,8 @@ impl ksni::Tray for Tray {
                 let key = *key;
                 items.push(
                     StandardItem {
-                        label: label.clone(),
+                        // A file's _ is a shortcut's mark to the menu.
+                        label: label.replace('_', "__"),
                         icon_name: "process-stop".into(),
                         activate: Box::new(move |_: &mut Self| {
                             crate::files::stop(key);

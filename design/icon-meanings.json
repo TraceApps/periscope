@@ -1220,6 +1220,10 @@
   {
    "meaning": "Touch and Input (settings section)",
    "glyph": "hand-pointing"
+  },
+  {
+   "meaning": "Block the keyboard and mouse at the computer",
+   "glyph": "hand-palm"
   }
  ]
 }

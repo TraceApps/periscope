@@ -192,16 +192,19 @@ export function describe(e) {
     case 'web_terminal_off':
       return { icon: 'terminal', text: t('evWebTerminalOff', { who }) };
     case 'input_blocked':
-      return { icon: 'keyboard', text: t('evInputBlocked', { viewer: s('viewer'), pc }) };
+      return { icon: 'hand-palm', text: t('evInputBlocked', { viewer: s('viewer'), pc }) };
     case 'input_unblocked':
       return {
-        icon: 'keyboard',
-        text: d.how === 'computer' ? t('evInputTakenBack', { pc }) : d.how === 'left' ? t('evInputUnblockedLeft', { viewer: s('viewer'), pc }) : t('evInputUnblocked', { viewer: s('viewer'), pc }),
+        icon: 'hand-palm',
+        text: d.how === 'computer' ? t('evInputTakenBack', { pc })
+          : d.how === 'left' ? t('evInputUnblockedLeft', { viewer: s('viewer'), pc })
+          : d.how === 'ended' ? t('evInputUnblockedEnded', { pc })
+          : t('evInputUnblocked', { viewer: s('viewer'), pc }),
       };
     case 'block_input_on':
-      return { icon: 'keyboard', text: t('evBlockInputOn', { who }) };
+      return { icon: 'hand-palm', text: t('evBlockInputOn', { who }) };
     case 'block_input_off':
-      return { icon: 'keyboard', text: t('evBlockInputOff', { who }) };
+      return { icon: 'hand-palm', text: t('evBlockInputOff', { who }) };
     case 'file_downloaded':
       return { icon: 'download-simple', text: t('evFileDownloaded', { who, path: s('path'), pc }) };
     case 'file_uploaded':

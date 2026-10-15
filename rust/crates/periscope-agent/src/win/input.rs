@@ -96,9 +96,10 @@ pub fn start(
             }
             heard.report(&monitors);
         }
-        // Nothing left held down when the viewer goes, nor blocked.
+        // Nothing left held down when the viewer goes, nor blocked (the
+        // capture's ending takes the block with it: said so).
         keys.release_all();
-        blocked.set(false);
+        blocked.end();
     });
     tx
 }
@@ -155,6 +156,16 @@ impl Blocked {
             }
             (true, true) => crate::block::said(InputBlock::On),
             (false, false) => crate::block::said(InputBlock::Off),
+        }
+    }
+
+    /// Let go as the input thread ends, not as anyone asked.
+    fn end(&mut self) {
+        if self.watcher.is_some() {
+            self.stop_watching();
+            // SAFETY: a plain call; this thread blocked them.
+            let _ = unsafe { BlockInput(false) };
+            crate::block::ended();
         }
     }
 

@@ -213,6 +213,11 @@ pub trait FrameSink: Send + Sync {
         false
     }
 
+    /// Whether [`Self::snapshot_wanted`] would say yes, without clearing it.
+    fn snapshot_pending(&self) -> bool {
+        false
+    }
+
     /// Whether pictures kept on the graphics card ([`GpuPicture`]) can be
     /// shown as they are, without coming back to memory first: false once
     /// one couldn't be, for the rest of the session.
@@ -227,6 +232,13 @@ pub trait FrameSink: Send + Sync {
 
     /// Back to the sink's own buffer after pictures on the card.
     fn gpu_pictures_stopped(&self) {}
+
+    /// Whether a whole new picture is wanted at once (a picture on the card
+    /// couldn't be shown, so the next comes through memory): asking clears
+    /// it.
+    fn keyframe_wanted(&self) -> bool {
+        false
+    }
 }
 
 /// A decoded picture kept on the graphics card, as RGB, for a renderer that

@@ -12415,8 +12415,14 @@ abstract class AppLocalizations {
   /// No description provided for @evInputUnblockedLeft.
   ///
   /// In en, this message translates to:
-  /// **'The keyboard and mouse at {pc} work again: {viewer} disconnected'**
+  /// **'The keyboard and mouse at {pc} work again: {viewer} left'**
   String evInputUnblockedLeft(String viewer, String pc);
+
+  /// No description provided for @evInputUnblockedEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'The keyboard and mouse at {pc} work again'**
+  String evInputUnblockedEnded(String pc);
 
   /// No description provided for @evBlockInputOn.
   ///

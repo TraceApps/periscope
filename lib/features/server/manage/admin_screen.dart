@@ -654,7 +654,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
               onChanged: (v) => unawaited(_put({'computer_pictures': v})),
             ),
             SettingsSwitch(
-              icon: PsIcons.keyboard,
+              icon: PsIcons.handPalm,
               title: l.adminBlockInput,
               subtitle: l.adminBlockInputBody,
               value: s['block_input'] != false,

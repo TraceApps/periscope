@@ -339,6 +339,10 @@ impl Viewer {
             game: false,
             blocked: false,
             block_say: None,
+            serial: {
+                static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+                SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            },
             monitors_sent: false,
             about_sent: false,
             last_keyframe: None,
@@ -479,9 +483,12 @@ pub(crate) struct Viewer {
     pub(crate) chat_acks: Vec<String>,
     /// Game Mode (see InputEvent::GameMode).
     pub(crate) game: bool,
-    /// The keyboard and mouse at the computer blocked for it (see
-    /// crate::block), and what's to be said of that next ("B ...").
+    /// The keyboard and mouse at the computer blocked for it, or asked to be
+    /// (see crate::block), and what's to be said of that next ("B ...").
     pub(crate) blocked: bool,
+    /// This connection, of all of them while the agent runs: a block is
+    /// the connection's that asked, and ends with it.
+    pub(crate) serial: u64,
     pub(crate) block_say: Option<String>,
     /// Its virtual display being made or reshaped (see [virtual_job]).
     pub(crate) virtual_job: Option<Receiver<Result<(crate::virtual_display::VirtualDisplay, bool)>>>,
@@ -992,54 +999,91 @@ impl ConnectionNotices {
 }
 
 /// What the platform said of the keyboard and mouse at the computer
-/// ([state]), passed on: to the viewer (when there is one), the tray,
+/// ([said]), passed on: to the viewer (when there is one), the tray,
 /// whoever's at the computer, and the server. [was]: blocked till now, by
-/// whom; who has them blocked now.
+/// whom and for which connection. Who has them blocked now, and whether
+/// they're to be let go at once (blocked, but the viewer that asked is
+/// gone).
 fn block_said(
-    state: &input::InputBlock,
-    was: Option<String>,
+    said: &crate::block::Said,
+    was: Option<(String, u64)>,
     viewer: Option<&mut Viewer>,
     status: &Mutex<settings::Status>,
     approvals: Option<&approve::Approvals>,
-) -> Option<String> {
+) -> (Option<(String, u64)>, bool) {
+    use crate::block::{Said, Told};
     use input::InputBlock;
+    logln!("input at the computer: {said:?}");
     let watching = status.lock().unwrap().viewer.clone();
-    logln!("input at the computer: {state:?}");
-    let Some(v) = viewer else {
-        // Said after the viewer went (it was unblocked as it went, and told).
-        status.lock().unwrap().blocked = false;
-        return None;
+    let who = watching.or(was.as_ref().map(|w| w.0.clone())).unwrap_or_else(|| "A viewer".to_owned());
+    let tell = |title: &str, body: String| {
+        if let Some(a) = approvals {
+            a.tell(title.to_owned(), body);
+        }
     };
-    let on = *state == InputBlock::On;
-    v.blocked = on;
-    v.block_say = Some(input::input_block_message(state));
-    status.lock().unwrap().blocked = on;
-    let who = watching.or(was.clone()).unwrap_or_else(|| "A viewer".to_owned());
-    match state {
-        InputBlock::On if was.is_none() => {
-            crate::block::tell_server(crate::block::Told { on: true, by: who.clone(), how: "viewer" });
-            if let Some(a) = approvals {
-                a.tell(
-                    "Keyboard and Mouse Blocked".into(),
+    let off = |how: &'static str| {
+        if let Some((by, _)) = &was {
+            crate::block::tell_server(Told { on: false, by: by.clone(), how });
+        }
+    };
+    // The viewer it's about: the one that asked to block (for On or a
+    // refusal), or the one it was blocked for (else).
+    let state = match said {
+        Said::State(s) => s.clone(),
+        Said::Ended => InputBlock::Off,
+    };
+    let mine = viewer.filter(|v| match state {
+        InputBlock::On | InputBlock::Refused(_) => v.blocked,
+        _ => was.as_ref().is_some_and(|w| w.1 == v.serial),
+    });
+    if !matches!(state, InputBlock::On) {
+        status.lock().unwrap().blocked = false;
+    }
+    match (said, mine) {
+        (Said::State(InputBlock::On), Some(v)) => {
+            v.block_say = Some(input::input_block_message(&InputBlock::On));
+            status.lock().unwrap().blocked = true;
+            if was.is_none() {
+                crate::block::tell_server(Told { on: true, by: who.clone(), how: "viewer" });
+                tell(
+                    "Keyboard and Mouse Blocked",
                     format!("{who} blocked this computer's keyboard and mouse while they help. Press Ctrl+Alt+Del to take them back."),
                 );
             }
+            (Some((who, v.serial)), false)
         }
-        InputBlock::Off if was.is_some() => {
-            crate::block::tell_server(crate::block::Told { on: false, by: who.clone(), how: "viewer" });
-            if let Some(a) = approvals {
-                a.tell("Keyboard and Mouse Work Again".into(), format!("{who} unblocked this computer's keyboard and mouse."));
+        // Blocked, but nobody wants it now.
+        (Said::State(InputBlock::On), None) => (None, true),
+        (Said::Ended, mine) => {
+            if let Some(v) = mine {
+                v.blocked = false;
+                v.block_say = Some(input::input_block_message(&InputBlock::Off));
             }
-        }
-        InputBlock::TakenBack if was.is_some() => {
-            crate::block::tell_server(crate::block::Told { on: false, by: who.clone(), how: "computer" });
-            if let Some(a) = approvals {
-                a.tell("Keyboard and Mouse Work Again".into(), "You took them back with Ctrl+Alt+Del.".into());
+            if was.is_some() {
+                off("ended");
+                tell("Keyboard and Mouse Work Again", "This computer's keyboard and mouse work again.".to_owned());
             }
+            (None, false)
         }
-        _ => {}
+        (Said::State(state), mine) => {
+            if let Some(v) = mine {
+                v.blocked = false;
+                v.block_say = Some(input::input_block_message(state));
+            }
+            match state {
+                InputBlock::Off if was.is_some() => {
+                    off("viewer");
+                    tell("Keyboard and Mouse Work Again", format!("{who} unblocked this computer's keyboard and mouse."));
+                }
+                InputBlock::TakenBack if was.is_some() => {
+                    off("computer");
+                    tell("Keyboard and Mouse Work Again", "You took them back with Ctrl+Alt+Del.".to_owned());
+                }
+                _ => {}
+            }
+            (None, false)
+        }
     }
-    on.then_some(who)
 }
 
 /// How often the files on their way are looked at again (the tray's
@@ -1068,6 +1112,11 @@ impl FileNotices {
         self.looked = Some(now);
         let going = crate::files::on_its_way();
         let labels: Vec<(u32, String)> = going.iter().map(|g| (g.key, g.stop_label())).collect();
+        // Ones that started and ended between two looks count too (most
+        // documents on a home network): the person is told of every file.
+        let mut told_of = crate::files::started();
+        told_of.retain(|s| !going.iter().any(|g| g.key == s.key));
+        told_of.extend(going.iter().cloned());
         let who = {
             let mut s = status.lock().unwrap();
             if s.files != labels {
@@ -1075,7 +1124,7 @@ impl FileNotices {
             }
             s.viewer.clone()
         };
-        if going.is_empty() {
+        if told_of.is_empty() {
             if self.told && now.duration_since(*self.quiet_since.get_or_insert(now)) >= FILES_QUIET_FOR {
                 self.told = false;
                 self.quiet_since = None;
@@ -1087,13 +1136,13 @@ impl FileNotices {
             return;
         }
         self.told = true;
-        let line = crate::files::telling(who.as_deref().unwrap_or("Someone"), &going);
+        let line = crate::files::telling(who.as_deref().unwrap_or("Someone"), &told_of);
         logln!("told the computer: {line}");
         if let Some(a) = approvals {
-            a.files(line.clone());
+            a.files(line.clone(), told_of.len() > 1);
         }
         if terminal {
-            println!("{line} To stop it, type /stop and press Enter.");
+            println!("{line} To stop {}, type /stop and press Enter.", if told_of.len() > 1 { "them" } else { "it" });
         }
     }
 }
@@ -1483,9 +1532,9 @@ fn stream(
     let mut noted = Instant::now();
     let mut notices = ConnectionNotices::default();
     let mut file_notices = FileNotices::default();
-    // The keyboard and mouse at the computer are blocked (see crate::block),
-    // by whom.
-    let mut blocking: Option<String> = None;
+    // The keyboard and mouse at the computer are blocked (see crate::block):
+    // by whom, and for which connection.
+    let mut blocking: Option<(String, u64)> = None;
     loop {
         crate::logs::viewers(joining.len() + usize::from(viewer.is_some()));
         // Someone at the computer being asked to let a viewer in (the tray
@@ -1500,14 +1549,23 @@ fn stream(
         file_notices.follow(&status, approvals.as_ref(), talk.terminal);
         // The keyboard and mouse at the computer, as the platform says:
         // told to the viewer, whoever's here, and the server.
-        for state in crate::block::take() {
-            blocking = block_said(&state, blocking.take(), viewer.as_mut(), &status, approvals.as_ref());
+        for said in crate::block::take() {
+            let let_go;
+            (blocking, let_go) = block_said(&said, blocking.take(), viewer.as_mut(), &status, approvals.as_ref());
+            // Blocked for nobody who still wants it (the viewer that asked
+            // went before it was done): let go at once.
+            if let_go && let Some(tx) = &input {
+                logln!("input was blocked for a viewer that's gone: unblocking");
+                let _ = tx.send(InputEvent::BlockInput(false));
+            }
         }
-        // Blocked for a viewer that's gone (or another came in its place):
-        // working again.
-        if blocking.is_some() && viewer.as_ref().is_none_or(|v| !v.blocked) {
-            let who = blocking.take().unwrap_or_default();
-            logln!("{who} is gone: input at the computer unblocked");
+        // Blocked for a connection that's gone (dropped, or another in its
+        // place): working again.
+        if let Some((who, serial)) = blocking.clone()
+            && viewer.as_ref().is_none_or(|v| v.serial != serial)
+        {
+            blocking = None;
+            logln!("{who} isn't connected any more: input at the computer unblocked");
             if let Some(tx) = &input {
                 let _ = tx.send(InputEvent::BlockInput(false));
             }
@@ -1515,7 +1573,7 @@ fn stream(
             status.lock().unwrap().blocked = false;
             crate::block::tell_server(crate::block::Told { on: false, by: who.clone(), how: "left" });
             if let Some(a) = &approvals {
-                a.tell("Keyboard and Mouse Work Again".into(), format!("{who} disconnected, so this computer's keyboard and mouse work again."));
+                a.tell("Keyboard and Mouse Work Again".into(), format!("{who} isn't connected any more, so this computer's keyboard and mouse work again."));
             }
         }
         LISTENING.store(

@@ -7589,7 +7589,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String evInputUnblockedLeft(String viewer, String pc) {
-    return 'The keyboard and mouse at $pc work again: $viewer disconnected';
+    return 'The keyboard and mouse at $pc work again: $viewer left';
+  }
+
+  @override
+  String evInputUnblockedEnded(String pc) {
+    return 'The keyboard and mouse at $pc work again';
   }
 
   @override

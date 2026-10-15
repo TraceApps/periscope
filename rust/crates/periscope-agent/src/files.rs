@@ -44,7 +44,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, SyncSender, TryRecvError, channel, sync_channel};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::UNIX_EPOCH;
@@ -119,6 +119,15 @@ struct Listed {
 /// Every viewer's files on their way (one viewer at a time, but kept apart
 /// all the same).
 static GOING: Mutex<Vec<Listed>> = Mutex::new(Vec::new());
+/// Files that started since last asked ([started]), so one over between two
+/// looks is still told of.
+static STARTED: Mutex<Vec<Going>> = Mutex::new(Vec::new());
+
+/// The files that started on their way since last asked, gone already or
+/// not (a few at most).
+pub fn started() -> Vec<Going> {
+    std::mem::take(&mut *STARTED.lock().unwrap())
+}
 static KEYS: AtomicU32 = AtomicU32::new(0);
 
 impl Going {
@@ -201,8 +210,14 @@ struct Ticket(u32);
 
 impl Ticket {
     fn new(id: u32, path: &Path, incoming: bool, size: Option<u64>, work: &Weak<Sender<In>>) -> (Self, Arc<AtomicU64>) {
-        let key = KEYS.fetch_add(1, Ordering::Relaxed) + 1;
+        let key = KEYS.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
         let done = Arc::new(AtomicU64::new(0));
+        {
+            let mut started = STARTED.lock().unwrap();
+            if started.len() < 100 {
+                started.push(Going { key, path: path.display().to_string(), incoming, done: 0, size });
+            }
+        }
         GOING.lock().unwrap().push(Listed {
             key,
             path: path.display().to_string(),
@@ -325,7 +340,8 @@ fn work(
     let mut writing: HashMap<u32, Writing> = HashMap::new();
     // Pictures copied at the viewer, as they come.
     let mut clipping: HashMap<u32, Vec<u8>> = HashMap::new();
-    let mut reading: HashMap<u32, Arc<AtomicBool>> = HashMap::new();
+    // Reads going, each with what's become of it (see [Reading]).
+    let mut reading: HashMap<u32, Arc<AtomicU8>> = HashMap::new();
     let answer = |id: u32, mut v: Value| {
         v["id"] = json!(id);
         // A folder too long for one message goes in several.
@@ -393,22 +409,22 @@ fn work(
                 }
             }
             In::Stop(id) => {
-                // A read still going (its thread holds the flag too).
-                let read = reading.remove(&id).filter(|stop| Arc::strong_count(stop) > 1);
-                if let Some(stop) = &read {
-                    stop.store(true, Ordering::Relaxed);
+                // A read still going says so itself, after what it's sent
+                // and in place of its end (one sender for it, in order).
+                if let Some(read) = reading.remove(&id) {
+                    read.store(Reading::STOPPED, Ordering::Relaxed);
                 }
                 let wrote = writing.remove(&id).map(|w| {
                     drop(w.file);
                     let _ = std::fs::remove_file(&w.part);
                 });
-                if (read.is_some() || wrote.is_some()) && !answer(id, stopped(id)) {
+                if wrote.is_some() && !answer(id, stopped(id)) {
                     break;
                 }
             }
             In::Text(text) => {
                 let Ok(r) = serde_json::from_str::<Request>(&text) else { continue };
-                reading.retain(|_, stop| Arc::strong_count(stop) > 1);
+                reading.retain(|_, read| Arc::strong_count(read) > 1);
                 let id = r.id;
                 if let Err(why) = &person {
                     answer(id, json!({ "error": why }));
@@ -428,10 +444,10 @@ fn work(
                     "delete" => need(&r.path).and_then(delete).map(ok),
                     "read" => match need(&r.path).and_then(|p| open(p).map(|(f, size)| (f, size, p))) {
                         Ok((file, size, path)) => {
-                            let stop = Arc::new(AtomicBool::new(false));
+                            let stop = Arc::new(AtomicU8::new(Reading::GOING));
                             reading.insert(id, stop.clone());
                             if !answer(id, json!({ "size": size })) {
-                                return;
+                                break;
                             }
                             let out = out.clone();
                             let listed = Ticket::new(id, Path::new(path), false, Some(size), me);
@@ -441,7 +457,11 @@ fn work(
                         Err(e) => Err(e),
                     },
                     "write" => need(&r.path).and_then(|p| start_writing(p, r.size, id, me)).map(|w| {
-                        writing.insert(id, w);
+                        // The same id again: what it was writing goes.
+                        if let Some(old) = writing.insert(id, w) {
+                            drop(old.file);
+                            let _ = std::fs::remove_file(&old.part);
+                        }
                         json!({ "ready": true })
                     }),
                     "clipboard" if r.kind.as_deref() == Some("image/png") => match &clip {
@@ -482,8 +502,8 @@ fn work(
                         _ => Err("Those files aren't there".into()),
                     },
                     "cancel" => {
-                        if let Some(stop) = reading.remove(&id) {
-                            stop.store(true, Ordering::Relaxed);
+                        if let Some(read) = reading.remove(&id) {
+                            read.store(Reading::CANCELED, Ordering::Relaxed);
                         }
                         if let Some(w) = writing.remove(&id) {
                             drop(w.file);
@@ -509,8 +529,8 @@ fn work(
         drop(w.file);
         let _ = std::fs::remove_file(&w.part);
     }
-    for (_, stop) in reading {
-        stop.store(true, Ordering::Relaxed);
+    for (_, read) in reading {
+        read.store(Reading::CANCELED, Ordering::Relaxed);
     }
 }
 
@@ -590,12 +610,17 @@ fn open(path: &str) -> Result<(File, u64), String> {
 
 /// [listed]: its place in the list the person at the computer sees, given
 /// up as it ends.
-fn send_file(id: u32, mut file: File, out: SyncSender<Out>, stop: &AtomicBool, listed: (Ticket, Arc<AtomicU64>)) {
+fn send_file(id: u32, mut file: File, out: SyncSender<Out>, stop: &AtomicU8, listed: (Ticket, Arc<AtomicU64>)) {
     let (_listed, shown) = listed;
     let mut buf = vec![0u8; CHUNK];
     loop {
-        if stop.load(Ordering::Relaxed) {
-            return;
+        match stop.load(Ordering::Relaxed) {
+            Reading::CANCELED => return,
+            Reading::STOPPED => {
+                let _ = give(&out, Out::Text(stopped(id).to_string()));
+                return;
+            }
+            _ => {}
         }
         match file.read(&mut buf) {
             Ok(0) => break,
@@ -614,7 +639,20 @@ fn send_file(id: u32, mut file: File, out: SyncSender<Out>, stop: &AtomicBool, l
             }
         }
     }
-    let _ = give(&out, Out::Text(json!({ "id": id, "done": true }).to_string()));
+    // Stopped at the computer as the last piece went: said so, not done.
+    let end = if stop.load(Ordering::Relaxed) == Reading::STOPPED { stopped(id) } else { json!({ "id": id, "done": true }) };
+    let _ = give(&out, Out::Text(end.to_string()));
+}
+
+/// What's become of a read, kept between its thread and the worker.
+struct Reading;
+
+impl Reading {
+    const GOING: u8 = 0;
+    /// The viewer stopped it (or went): nothing more is said.
+    const CANCELED: u8 = 1;
+    /// The person at the computer stopped it: the viewer is told.
+    const STOPPED: u8 = 2;
 }
 
 /// A new folder for files sent to paste, in the agent's cache; ones from
@@ -766,6 +804,9 @@ mod tests {
         assert!(answer(&files)["error"].is_string());
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
         assert!(!stop(g.key));
+        // Over already, it's still among those that started: a file over
+        // between two looks is told of all the same.
+        assert!(started().iter().any(|s| Path::new(&s.path) == to && s.incoming));
         let first = g.key;
 
         // Fetched from here: listed as going out, stopped part way.

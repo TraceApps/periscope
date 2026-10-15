@@ -162,6 +162,7 @@ abstract final class PsIcons {
   static const IconData handArrowDown = IconData(0xea4e, fontFamily: 'PhosphorRegular');
   static const IconData handGrabbing = IconData(0xe57c, fontFamily: 'PhosphorRegular');
   static const IconData handHeart = IconData(0xe810, fontFamily: 'PhosphorRegular');
+  static const IconData handPalm = IconData(0xe57e, fontFamily: 'PhosphorRegular');
   static const IconData handPointing = IconData(0xe29a, fontFamily: 'PhosphorRegular');
   static const IconData handTap = IconData(0xec90, fontFamily: 'PhosphorRegular');
   static const IconData handshake = IconData(0xe582, fontFamily: 'PhosphorRegular');

@@ -1327,6 +1327,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       unawaited(capture.whenComplete(() => tex.disposeTexture(textureId: id)));
     }
     _textureId = null;
+    _cardTextureId = null;
+    _picturesOnCard = false;
     _input = null;
     unawaited(_jumpForward?.close());
     _jumpForward = null;
@@ -4490,19 +4492,21 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   PsIcons.control,
                   l.sessionCtrlAltDel,
                 ),
-              // Only the computer's owner or an admin, where it can.
-              if (_isAgent && _agentBlockInput)
-                item(
-                  _SessionAction.blockInput,
-                  PsIcons.keyboard,
-                  _inputBlocked ? l.sessionUnblockInput : l.sessionBlockInput,
-                ),
               item(
                 _SessionAction.typeClipboard,
                 PsIcons.clipboardText,
                 l.sessionTypeClipboard,
               ),
             ],
+            // Only the computer's owner or an admin, where it can; Unblock
+            // while only watching too, so it's never out of reach.
+            if (_isAgent &&
+                ((_agentBlockInput && !_viewOnly) || _inputBlocked))
+              item(
+                _SessionAction.blockInput,
+                PsIcons.handPalm,
+                _inputBlocked ? l.sessionUnblockInput : l.sessionBlockInput,
+              ),
             // While only watching too: it's a copy here, not input there.
             if (_remoteClipboard?.isNotEmpty ?? false)
               item(

@@ -601,11 +601,12 @@ fn handle(app: &App, id: i64, text: &str) {
         }
         // The keyboard and mouse at the computer blocked by the one
         // watching, or working again ("how": "viewer", "computer" for
-        // Ctrl+Alt+Del there, "left" for the viewer gone).
+        // Ctrl+Alt+Del there, "left" for the viewer gone, "ended" for the
+        // agent's capture starting again).
         Some("input_block") => {
             let by = message["by"].as_str().unwrap_or("A viewer");
             let how = match message["how"].as_str() {
-                Some(how @ ("viewer" | "computer" | "left")) => how,
+                Some(how @ ("viewer" | "computer" | "left" | "ended")) => how,
                 _ => "viewer",
             };
             let kind = if message["on"].as_bool() == Some(true) { "input_blocked" } else { "input_unblocked" };

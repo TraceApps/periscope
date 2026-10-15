@@ -101,8 +101,13 @@ impl Approvals {
     /// Files started on their way ([body] says which): each has its Stop
     /// in the tray icon's menu (a Windows notification has no buttons for a
     /// program like this), so that's said.
-    pub fn files(&self, body: String) {
-        let body = format!("{body} To stop it, right-click Periscope Agent's icon in the taskbar.");
+    pub fn files(&self, body: String, several: bool) {
+        // The way to stop it first: a notification's text is cut at 256
+        // characters, which a long file name can reach.
+        let body = format!(
+            "To stop {}, right-click Periscope Agent's icon in the taskbar. {body}",
+            if several { "them" } else { "it" }
+        );
         let _ = self.questions.send(Question::Tell { title: "Files on Their Way".into(), body, open: None, boxed: false });
     }
 

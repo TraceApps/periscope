@@ -175,7 +175,7 @@ impl Approvals {
 
     /// Files started on their way ([body] says which): with a Stop that
     /// stops them all (each has its own in the tray's menu).
-    pub fn files(&self, body: String) {
+    pub fn files(&self, body: String, _several: bool) {
         let _ = self.questions.send(Question {
             title: "Files on Their Way".into(),
             body,

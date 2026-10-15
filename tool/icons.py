@@ -110,6 +110,7 @@ VIEWER_NAMES = [
     "gauge",
     "hand-grabbing",
     "hand-tap",
+    "hand-palm",
     "house-simple",
     "joystick",
     "keyboard",

@@ -342,6 +342,7 @@ struct Imports {
 }
 
 pub fn start_remote() -> Result<Capture> {
+    crate::block::ON_DRM.store(true, std::sync::atomic::Ordering::Relaxed);
     let cards = cards();
     if cards.is_empty() {
         bail!("no display devices to read");
