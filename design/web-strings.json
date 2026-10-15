@@ -671,7 +671,6 @@
   "computersHostDeleted",
   "computersHostsOff",
   "computersHostsOffAdmin",
-  "computersKindAll",
   "computersMoreFor",
   "computersNotMoved",
   "computersSearchTip",
@@ -1681,5 +1680,18 @@
   "settingsTouchTrackpadBody",
   "settingsTouchDirectBody",
   "filesRefresh",
-  "filesOpenFailed"
+  "filesOpenFailed",
+  "hostsSelect",
+  "settingsPreviews",
+  "settingsShowGroups",
+  "wakeScreenTitle",
+  "wakeScreenIntro",
+  "wakeReady",
+  "wakeNotSetUp",
+  "wakeAddMac",
+  "wakeFindTitle",
+  "wakeFindWindows",
+  "wakeFindLinux",
+  "wakeFindMac",
+  "wakeFindFirmware"
 ]

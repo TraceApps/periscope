@@ -18,6 +18,7 @@
   import Modal from '../lib/Modal.svelte';
   import MenuButton from '../lib/MenuButton.svelte';
   import Segmented from '../lib/Segmented.svelte';
+  import WakeDialog from '../lib/WakeDialog.svelte';
   import ComputerCard from '../lib/ComputerCard.svelte';
   import HostEditor from '../lib/HostEditor.svelte';
   import HostImport from '../lib/HostImport.svelte';
@@ -136,9 +137,16 @@
   const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
   const SORTS = [['recent', t('hostsSortRecent')], ['name', t('hostsSortName')], ['status', t('hostsSortStatus')], ['added', t('hostsSortAdded')]];
   const VIEWS = [['auto', t('commonAutomatic'), 'arrows-out-simple'], ['grid', t('settingsGrid'), 'grid-four'], ['list', t('settingsList'), 'rows'], ['compact', t('settingsListDense'), 'list-dashes']];
-  const KINDS = [['all', t('computersKindAll')], ['agent', 'Agent'], ['rdp', 'RDP'], ['vnc', 'VNC'], ['ssh', 'SSH']];
+  // The kinds in the app's order, each with the icon its cards have; the
+  // filter lists only those here, and only when there are two or more.
+  const KINDS = [['agent', 'Agent', 'periscope-mark'], ['rdp', 'RDP', 'desktop-tower'], ['vnc', 'VNC', 'monitor-play'],
+    ['ssh', 'SSH', 'terminal-window'], ['sftp', 'SFTP', 'folders']];
   let sort = $state(SORTS.some(([k]) => k === remembered('periscope-host-sort', '')) ? remembered('periscope-host-sort', '') : 'recent');
   let viewChoice = $state(VIEWS.some(([k]) => k === remembered('periscope-view', '')) ? remembered('periscope-view', '') : 'auto');
+  // The View menu's Previews and Show Groups, as the app's: on unless
+  // turned off in this browser.
+  let showPreviews = $state(remembered('periscope-previews', '1') !== '0');
+  let showGroups = $state(remembered('periscope-groups', '1') !== '0');
   // Kinds picked, several at once as the app's chips; none is all of them.
   let kinds = $state([]);
   let show = $state('all');
@@ -210,6 +218,7 @@
 
   // ---- Narrowing, then the groups ----
   const parsed = $derived(parse(query));
+  const presentKinds = $derived(KINDS.filter(([k]) => (k === 'agent' && (devices ?? []).length > 0) || (hosts ?? []).some((h) => h.protocol === k)));
   const searching = $derived(query.trim() !== '' || show !== 'all' || kinds.length > 0);
   const shownDevices = $derived((devices ?? []).filter((d) => (!kinds.length || kinds.includes('agent'))
     && shows(show, deviceStatus(d)) && matches(d, parsed, system(d))));
@@ -249,6 +258,12 @@
     }
     const out = [];
     if (help.length) out.push({ key: 'help', title: t('hostsHelpSessions'), items: sorted(help) });
+    // Groups off: your computers and hosts in one list, as the app's.
+    if (!showGroups) {
+      const all = [...[...byGroup.values()].flat(), ...loose.splice(0)];
+      byGroup.clear();
+      if (all.length) out.push({ key: 'all', title: '', items: sorted(all) });
+    }
     for (const name of [...byGroup.keys()].sort((a, b) => a.localeCompare(b))) out.push({ key: `g:${name}`, title: name, group: name, items: sorted(byGroup.get(name)) });
     // Your saved hosts in no group: when the app keeps them in step, said so,
     // so nobody wonders where they came from.
@@ -418,6 +433,21 @@
 
   // ---- Saved hosts: edit, favorite, duplicate, delete ----
   let editing = $state(null);
+  // Wake-on-LAN, as the app's Wake screen: your saved hosts with a MAC and
+  // the computers you may wake, then your hosts that need one.
+  let wakeOpen = $state(false);
+  const wakeReady = $derived([
+    ...(devices ?? []).filter((d) => d.can_wake && d.manage && !d.temporary).map((d) => ({
+      key: `d:${d.id}`, name: d.name, sub: (d.machine?.addresses ?? []).find((x) => x.mac)?.mac ?? '',
+      status: d.online ? 'online' : 'asleep', wake: () => { wakeOpen = false; wakeDevice(d); },
+    })),
+    ...(hosts ?? []).filter((h) => h.mine && h.options?.mac).map((h) => ({
+      key: `h:${h.id}`, name: h.label || h.address, sub: h.options.mac, status: hostStatus(h), wake: () => { wakeOpen = false; wakeHost(h); },
+    })),
+  ]);
+  const wakeNotSetUp = $derived((hosts ?? []).filter((h) => h.mine && !h.options?.mac).map((h) => ({
+    key: `h:${h.id}`, name: h.label || h.address, sub: `${h.address}${h.port ? `:${h.port}` : ''}`, setUp: () => { wakeOpen = false; editing = h; },
+  })));
   let routerForm = $state(false);
   let backTo = $state(null);
   let deleting = $state(null);
@@ -653,6 +683,8 @@
         items.push({ label: t('commonShare'), icon: 'share-network', run: () => (sharing = d) });
       }
       if (admin && d.agent === 'behind' && d.online && !updating[d.id]) items.push({ label: t('bulkUpdate'), icon: 'arrow-circle-up', run: () => update(d) });
+      // Picked with others, to act on together, as the app's menu starts it.
+      if (d.manage && !d.temporary) items.push({ label: t('hostsSelect'), icon: 'check-square', run: () => (picked = { ...picked, [d.id]: true }) });
       if (d.manage) items.push('-', { label: d.temporary ? t('hostEndHelpSession') : t('bulkRemove'), icon: d.temporary ? 'phone-disconnect' : 'minus-circle', danger: true, run: () => (removing = d) });
       return items;
     }
@@ -665,6 +697,8 @@
     items.push('-',
       { label: h.options?.favorite ? t('hostUnfavorite') : t('hostFavorite'), icon: h.options?.favorite ? 'star-fill' : 'star', run: () => toggleFavorite(h) },
       { label: t('hostMoveToGroup'), icon: 'squares-four', run: () => moveOne({ hosts: [h] }) },
+      { label: t('hostsSelect'), icon: 'check-square', run: () => (pickedHosts = { ...pickedHosts, [h.id]: true }) },
+      '-',
       { label: t('commonEdit'), icon: 'pencil-simple', run: () => (editing = h) },
       { label: t('commonDuplicate'), icon: 'copy-simple', run: () => duplicate(h) },
       { label: t('commonShare'), icon: 'share-network', run: () => (sharingHost = h) },
@@ -779,6 +813,9 @@
     <p class="muted">{summary}</p>
   </div>
   <div class="head-actions">
+    {#if wakeReady.length || wakeNotSetUp.length}
+      <button class="button wake-button" type="button" title={t('wakeScreenTitle')} aria-label={t('wakeScreenTitle')} onclick={() => (wakeOpen = true)}><Icon name="lightning" size={18} /></button>
+    {/if}
     <button class="button" type="button" onclick={() => (helping = true)}><Icon name="headset" size={18} />{t('serverHelpSomeone')}</button>
     {#if !nothing}
       <button class="button primary" type="button" onclick={() => (choosing = true)}><Icon name="plus" size={18} />{t('hostsAddChoose')}</button>
@@ -817,10 +854,11 @@
     <Segmented label={t('hostsStatus')} value={show} onchange={(v) => (show = v)} small
       options={[{ value: 'all', label: t('statusAll') }, { value: 'online', label: t('statusOnline') }, { value: 'in-use', label: t('statusInUse') }, { value: 'asleep', label: t('statusAsleep') }, { value: 'offline', label: t('statusOffline') }]} />
     <div class="menus">
-      <MenuButton label={t('hostsType')} icon="shapes" text={narrow ? '' : kinds.length ? KINDS.filter(([k]) => kinds.includes(k)).map(([, l]) => l).join(', ') : t('hostsType')} on={kinds.length > 0} align="start"
-        items={KINDS.map(([k, label]) => k === 'all'
-          ? { label, checked: !kinds.length, run: () => (kinds = []) }
-          : { label, checked: kinds.includes(k), multi: true, run: () => (kinds = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k]) })} />
+      {#if presentKinds.length > 1}
+        <MenuButton label={t('hostsType')} icon={kinds.length === 1 ? KINDS.find(([k]) => k === kinds[0])[2] : 'shapes'} text={narrow ? '' : kinds.length ? KINDS.filter(([k]) => kinds.includes(k)).map(([, l]) => l).join(', ') : t('hostsType')} on={kinds.length > 0} align="start"
+          items={presentKinds.map(([k, label, icon]) => ({ label, icon, checked: kinds.includes(k), multi: true,
+            run: () => (kinds = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k]) }))} />
+      {/if}
       {#if allTags.length > 8}
         <MenuButton label={t('hostsTags')} icon="tag" text={narrow ? '' : tagsOn === 1 ? t('hostsTagFilter', { tag: allTags.find(tagOn) }) : tagsOn ? t('hostsTagsCount', { count: tagsOn }) : t('hostsTags')} on={tagsOn > 0} align="start"
           items={[...allTags.map((tag) => ({ label: tag, checked: tagOn(tag), multi: true, run: () => flipTag(tag) })),
@@ -829,7 +867,10 @@
       <MenuButton label={t('hostsSort')} icon="sort-ascending" text={narrow ? '' : SORTS.find(([k]) => k === sort)[1]} align="start"
         items={SORTS.map(([k, label]) => ({ label, checked: sort === k, run: () => { sort = k; remember('periscope-host-sort', k); } }))} />
       <MenuButton label={t('hostsView')} icon={VIEWS.find(([k]) => k === viewChoice)[2]} text={narrow ? '' : VIEWS.find(([k]) => k === viewChoice)[1]} align="start"
-        items={VIEWS.map(([k, label, icon]) => ({ label, icon, checked: viewChoice === k, run: () => { viewChoice = k; remember('periscope-view', k); } }))} />
+        items={[...VIEWS.map(([k, label, icon]) => ({ label, icon, checked: viewChoice === k, run: () => { viewChoice = k; remember('periscope-view', k); } })),
+          '-',
+          { label: t('settingsPreviews'), checked: showPreviews, multi: true, run: () => { showPreviews = !showPreviews; remember('periscope-previews', showPreviews ? '1' : '0'); } },
+          { label: t('settingsShowGroups'), checked: showGroups, multi: true, run: () => { showGroups = !showGroups; remember('periscope-groups', showGroups ? '1' : '0'); } }]} />
       {#if gateway}
         <MenuButton label={t('commonMore')} icon="dots-three-vertical" align="start" items={[
           { label: t('hostsEmptyImport'), icon: 'tray-arrow-down', run: () => (importing = true) },
@@ -891,7 +932,7 @@
         <div class={view} role={view === 'compact' ? 'table' : view === 'list' ? 'list' : undefined} aria-label={sec.title || t('navHosts')}>
           {#each sec.items as it (it.key)}
             {@const d = it.device}
-            <ComputerCard item={it} {view} menu={menuFor(it)} {selecting} slot={tickable.length + tickableHosts.length > 0}
+            <ComputerCard item={it} {view} previews={showPreviews} menu={menuFor(it)} {selecting} slot={tickable.length + tickableHosts.length > 0}
               picked={d ? !!picked[d.id] : !!pickedHosts[it.host.id]}
               onPick={d ? (d.manage && !d.temporary ? (on) => (picked = { ...picked, [d.id]: on }) : null)
                 : it.host.mine ? (on) => (pickedHosts = { ...pickedHosts, [it.host.id]: on }) : null}
@@ -989,6 +1030,7 @@
     onClose={() => { addingComputer = false; addingWhere = 'this'; loadDevices(); }} />
 {/if}
 
+{#if wakeOpen}<WakeDialog ready={wakeReady} notSetUp={wakeNotSetUp} onClose={() => (wakeOpen = false)} />{/if}
 {#if editing}
   <HostEditor host={editing} hosts={hosts ?? []} {user} router={routerForm} onClose={editorClosed} onStale={loadHosts}
     onOpen={(h) => { editing = null; onOpenHost(h); }} />
@@ -1050,6 +1092,8 @@
   .head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s5); margin-bottom: var(--s5); flex-wrap: wrap; }
   .title { display: flex; flex-direction: column; gap: 6px; }
   .head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  /* Wake-on-LAN: square, as the app's header button. */
+  .wake-button { width: 44px; padding: 0; }
   .tools { display: flex; align-items: center; gap: 10px var(--s3); margin-bottom: 14px; flex-wrap: wrap; }
   .search { display: flex; align-items: center; gap: 10px; flex: 1 1 260px; max-width: 420px; height: 40px; padding: 0 14px;
     border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }

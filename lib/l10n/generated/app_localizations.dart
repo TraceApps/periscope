@@ -14649,12 +14649,6 @@ abstract class AppLocalizations {
   /// **'Turn on the web terminal in Server > Features to add RDP, VNC and SSH machines.'**
   String get computersHostsOffAdmin;
 
-  /// No description provided for @computersKindAll.
-  ///
-  /// In en, this message translates to:
-  /// **'All Kinds'**
-  String get computersKindAll;
-
   /// No description provided for @computersMoreFor.
   ///
   /// In en, this message translates to:

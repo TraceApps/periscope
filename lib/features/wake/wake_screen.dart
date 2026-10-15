@@ -49,7 +49,19 @@ class _WakeScreenState extends State<WakeScreen> {
         listenable: scope.hosts,
         builder: (context, _) {
           final hosts = scope.hosts.hosts;
-          final ready = hosts.where((h) => h.canWake).toList();
+          // The server's computers this person may wake (it wakes them),
+          // then the hosts saved here with a MAC; as the web console's.
+          final server = scope.server;
+          final computers = <Host>[
+            for (final h in server?.hosts ?? const <Host>[])
+              if (server!.deviceFor(h) case final d?
+                  when d.canWake && d.manage && !d.temporary)
+                h,
+          ];
+          final ready = <Host>[
+            ...computers,
+            ...hosts.where((h) => h.canWake),
+          ];
           final notSetUp = hosts.where((h) => !h.canWake).toList();
           return AdaptivePage(
             intro: Text(
@@ -112,9 +124,16 @@ class _WakeScreenState extends State<WakeScreen> {
   Widget _readyRow(BuildContext context, Host h) {
     final l = context.l10n;
     final c = PsColors.of(context);
-    final status = _status[h.id] ?? Reachability.unknown;
+    final scope = AppScope.of(context);
+    final status = h.fromServer
+        ? (scope.server?.statusOf(h) ?? Reachability.unknown)
+        : (_status[h.id] ?? Reachability.unknown);
+    // A server's computer: its MAC as its agent reported it.
+    final mac = h.fromServer
+        ? (scope.server?.deviceFor(h)?.macs.firstOrNull ?? '')
+        : h.macAddress!;
     // Through its own Wake Through, or the router serving its network.
-    final relay = effectiveWakeRelay(AppScope.of(context), h);
+    final relay = h.fromServer ? null : effectiveWakeRelay(scope, h);
     return SettingsRow(
       icon: PsIcons.lightning,
       title: h.label,
@@ -124,9 +143,7 @@ class _WakeScreenState extends State<WakeScreen> {
           const SizedBox(width: Tk.s2),
           Flexible(
             child: Text(
-              relay == null
-                  ? h.macAddress!
-                  : '${h.macAddress!}  ·  ${l.wakeVia(relay.label)}',
+              relay == null ? mac : '$mac  ·  ${l.wakeVia(relay.label)}',
               overflow: TextOverflow.ellipsis,
               style: monoStyle(context, size: 12.5, color: c.textFaint),
             ),

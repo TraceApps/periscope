@@ -9033,9 +9033,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Turn on the web terminal in Server > Features to add RDP, VNC and SSH machines.';
 
   @override
-  String get computersKindAll => 'All Kinds';
-
-  @override
   String computersMoreFor(String name) {
     return 'More for $name';
   }

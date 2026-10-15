@@ -479,7 +479,8 @@ class _HostsScreenState extends State<HostsScreen> {
   void _openWake() => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => WakeScreen(
-        onWake: _wake,
+        // A server's computer is woken by the server, as from its card.
+        onWake: (h) => h.fromServer ? _wakeAny(h) : _wake(h),
         onSetUp: (host) => _act(host, HostAction.setUpWake),
       ),
     ),
@@ -562,6 +563,12 @@ class _HostsScreenState extends State<HostsScreen> {
   Future<void> _openFiles(Host host) async {
     if (!await _ensureAwake(host) || !mounted) return;
     final scope = AppScope.of(context);
+    // A server's computer: its files come over a session with it, opened
+    // on them, as Files does.
+    if (host.fromServer) {
+      scope.sessions.open(host, SessionKind.desktop, filesFirst: true);
+      return;
+    }
     scope.sessions.open(
       filesHostFor(scope.hosts.hosts, host),
       SessionKind.files,
@@ -2326,7 +2333,8 @@ class _HostsScreenState extends State<HostsScreen> {
             ),
           if (protocols.length > 1)
             _TypeButton(
-              protocols: Protocol.values.where(protocols.contains).toList(),
+              // Periscope's own first, then as the web console lists them.
+              protocols: kindOrder.where(protocols.contains).toList(),
               selected: _protocols,
               onToggle: (p) => setState(
                 () => _protocols.contains(p)

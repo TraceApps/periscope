@@ -79,6 +79,25 @@ List<(HostAction, IconData, String)> serverComputerActions(
   ];
 }
 
+/// Whether a server's computer's files can be opened from its card, as the
+/// web console's card offers them: online, with files, left unattended,
+/// and not a help session's.
+bool serverFiles(BuildContext context, Host host) {
+  final d = AppScope.of(context).server?.deviceFor(host);
+  return d != null &&
+      d.online &&
+      d.about['files'] == true &&
+      d.access == 'unattended' &&
+      !d.temporary;
+}
+
+/// Whether a server's computer has the Power menu on its card: one this
+/// person manages, not a help session's (as the web console's).
+bool serverPower(BuildContext context, Host host) {
+  final d = AppScope.of(context).server?.deviceFor(host);
+  return d != null && d.manage && !d.temporary;
+}
+
 /// Whether [host] can be shared from here: one of this person's, on the
 /// server they're signed in to with the web console's hosts kept in step.
 bool canShareHost(BuildContext context, Host host) {
@@ -1122,9 +1141,15 @@ List<PopupMenuEntry<HostAction>> _menuItems(
           context.l10n.commonConnect,
         ),
       if (host.fromServer) ...<PopupMenuEntry<HostAction>>[
+        // As the web console's card: its files (unattended, not a help
+        // session's), Wake, the Power menu, then the rest.
+        if (serverFiles(context, host))
+          item(HostAction.files, PsIcons.folderOpen, context.l10n.navFiles),
         if (status == Reachability.sleeping &&
             (AppScope.of(context).server?.deviceFor(host)?.manage ?? false))
           item(HostAction.wake, PsIcons.lightning, context.l10n.commonWake),
+        if (serverPower(context, host))
+          item(HostAction.power, PsIcons.plugCharging, context.l10n.powerMenu),
         const PopupMenuDivider(),
         item(
           HostAction.computerPage,
@@ -1164,21 +1189,23 @@ List<PopupMenuEntry<HostAction>> _menuItems(
           context.l10n.commonDisconnect,
         ),
       ],
+    // In the web console's order: Connect, its files, Wake, the Power menu.
     <PopupMenuEntry<HostAction>>[
+      if (!connected)
+        item(
+          HostAction.connect,
+          PsIcons.plugsConnected,
+          context.l10n.commonConnect,
+        ),
+      // Any host: a desktop host's files come over SSH to the same machine.
+      if (host.protocol != Protocol.sftp)
+        item(HostAction.files, PsIcons.folderOpen, context.l10n.navFiles),
       // Nothing to wake while it answers.
       if (!host.canWake)
         item(HostAction.setUpWake, PsIcons.wrench, context.l10n.hostSetUpWake)
       else if (status != Reachability.reachable)
         item(HostAction.wake, PsIcons.lightning, context.l10n.commonWake),
       item(HostAction.power, PsIcons.plugCharging, context.l10n.powerMenu),
-    ],
-    <PopupMenuEntry<HostAction>>[
-      // Any host: a desktop host's files come over SSH to the same machine.
-      item(
-        HostAction.files,
-        PsIcons.folderOpen,
-        context.l10n.hostCardBrowseFiles,
-      ),
       if (host.protocol == Protocol.ssh)
         item(
           HostAction.tunnels,
@@ -1512,6 +1539,16 @@ IconData protocolIcon(Protocol p) => switch (p) {
 
 /// A machine's kind as a picture: [protocolIcon], or for an agent computer
 /// Periscope's mark in the same size and color.
+/// The kinds in the order the Kind filter lists them, the web console's too:
+/// Periscope's own agent first.
+const List<Protocol> kindOrder = <Protocol>[
+  Protocol.agent,
+  Protocol.rdp,
+  Protocol.vnc,
+  Protocol.ssh,
+  Protocol.sftp,
+];
+
 Widget kindIcon(Protocol p, {double size = 24, Color? color}) =>
     p == Protocol.agent
     // Without a color, the icons' around it (a menu's text color), as an

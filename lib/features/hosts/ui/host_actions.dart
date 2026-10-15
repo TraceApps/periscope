@@ -92,8 +92,16 @@ class _HostActions extends StatelessWidget {
           accent: true,
           onTap: () => pick(HostAction.connect),
         ),
-      // Nothing to wake while it answers. A server's computer has only
-      // its session: nothing about it is kept here.
+      // In the web console's order: Connect, its files, Wake, Power.
+      if ((host.protocol != Protocol.sftp && mineOnly) ||
+          (host.fromServer && serverFiles(context, host)))
+        _Big(
+          icon: PsIcons.folderOpen,
+          label: l.navFiles,
+          onTap: () => pick(HostAction.files),
+        ),
+      // Nothing to wake while it answers. A server's computer is woken
+      // by the server (below).
       if (mineOnly && !(host.canWake && status == Reachability.reachable))
         _Big(
           icon: host.canWake ? PsIcons.lightning : PsIcons.wrench,
@@ -107,13 +115,7 @@ class _HostActions extends StatelessWidget {
           label: l.commonWake,
           onTap: () => pick(HostAction.wake),
         ),
-      if (host.protocol != Protocol.sftp && mineOnly)
-        _Big(
-          icon: PsIcons.folderOpen,
-          label: l.navFiles,
-          onTap: () => pick(HostAction.files),
-        ),
-      if (mineOnly)
+      if (mineOnly || (host.fromServer && serverPower(context, host)))
         _Big(
           icon: PsIcons.plugCharging,
           label: l.powerMenu,

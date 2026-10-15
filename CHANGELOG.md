@@ -9,10 +9,17 @@
 
 ### Added
 
+- **Wake-on-LAN in the web console,** from the lightning button on Computers, as in the app: what can be woken with a Wake button each (Online once it answers), saved hosts that still need a MAC address with Add MAC, and how to find one. The app's Wake-on-LAN screen now lists the server's computers you may wake too, as the web's does.
+- **Screen Previews and Show Groups in the web console's View menu,** as the app's.
 - **Remote Desktop settings in the web console:** Video Codec, Show Performance, Choose Where to Send and Choose Where to Save (and Touch Mode on a touch screen), kept in the browser and used by its sessions, as the app's Remote Desktop settings are for that device. Before, they could only be changed from inside a session.
 - **Copy the Computer's Clipboard in the browser viewer's More menu,** as the app and the web console have it.
 - **The web console's file browser has Refresh, Download in each file's menu, and a folder that won't open says so with Try Again,** as the app's does.
 - **Cancel for file transfers,** in the app and the browser alike: each running row in Transfers (Browse Files, and SFTP in the app) has a Cancel button, and so do the notices for files dropped into a Periscope computer's session or saved from it, and the web console's uploads (its file browser and Shared Files). A stopped transfer says Canceled and leaves nothing half-written behind, here or on the computer.
+
+### Changed
+
+- **A computer's menu has the same items in the same order in the app and the web console:** Connect, Files, Wake, Power, then the rest. The app's menu gains Connect, and Files and the Power menu for the server's computers; the web's gains Select.
+- **The Kind filter matches:** only the kinds you have, each with its icon, in the same order (Agent, RDP, VNC, SSH, SFTP), and only when there are two or more to choose from.
 
 ### Fixed
 

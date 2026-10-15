@@ -25,13 +25,16 @@
   // onTag(t)/tagOn(t): a tag pill narrows the list to it.
   // slot: keep a checkbox's room though this one has none, so rows line up.
   // fresh: it joined while the list was open (it lights up once).
-  let { item, view = 'grid', menu = [], picked = false, selecting = false, slot = false, onPick = null, onConnect, onWake = null, onTag, tagOn, onPage = null, extra = null, fresh = false, drag = null } = $props();
+  let { item, view = 'grid', previews = true, menu = [], picked = false, selecting = false, slot = false, onPick = null, onConnect, onWake = null, onTag, tagOn, onPage = null, extra = null, fresh = false, drag = null } = $props();
 
   const KINDS = { agent: 'Agent', ssh: 'SSH', sftp: 'SFTP', rdp: 'RDP', vnc: 'VNC' };
   const KIND_ICONS = { agent: 'periscope-mark', ssh: 'terminal-window', sftp: 'folders', rdp: 'desktop-tower', vnc: 'monitor-play' };
   const asleep = $derived(item.status === 'asleep');
   // An SSH host's last terminal screen, where it has no picture (the app's).
-  const preview = $derived(item.kind === 'ssh' && item.host ? loadPreview(item.host.id)?.split('\n') : null);
+  // Previews off (the View menu): the system's mark in place of either, as
+  // the app's cards.
+  const preview = $derived(previews && item.kind === 'ssh' && item.host ? loadPreview(item.host.id)?.split('\n') : null);
+  const picture = $derived(previews ? item.picture : null);
   const off = $derived(item.status === 'offline');
   const dot = $derived(item.waking ? 'asleep' : item.viewer ? 'in-use' : item.status);
   const word = $derived(
@@ -123,16 +126,16 @@
   <article class="card" class:picked class:selecting aria-label={item.name} draggable={drag ? 'true' : undefined}
     ondragstart={drag ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.name); drag.start(); } : undefined}
     ondragend={drag ? () => drag.end() : undefined}>
-    <button type="button" class="lens" class:ping class:asleep class:off class:blank={(!item.picture && !preview) || off} aria-label="{actionFor}{item.synced ? `, ${t('hostSyncedTip').toLowerCase()}` : ''}" disabled={!can} onclick={(e) => { lensFrom(e.currentTarget); onConnect(); }}>
-      {#if item.picture && !off}
-        <img src={item.picture} alt="" loading="lazy" decoding="async">
+    <button type="button" class="lens" class:ping class:asleep class:off class:blank={(!picture && !preview) || off} aria-label="{actionFor}{item.synced ? `, ${t('hostSyncedTip').toLowerCase()}` : ''}" disabled={!can} onclick={(e) => { lensFrom(e.currentTarget); onConnect(); }}>
+      {#if picture && !off}
+        <img src={picture} alt="" loading="lazy" decoding="async">
       {:else if preview && !off}
         {@render term(false)}
       {:else}
         <span class="mark">{@render mark(48)}</span>
       {/if}
       <span class="kind">{@render syncMark(12)}{KINDS[item.kind] ?? item.kind}</span>
-      {#if item.picture && !off}<span class="corner">{@render mark(22)}</span>{/if}
+      {#if picture && !off}<span class="corner">{@render mark(22)}</span>{/if}
       {#if can}<span class="hint"><span>{action}</span></span>{/if}
     </button>
     {@render pick()}
@@ -152,8 +155,8 @@
     ondragstart={drag ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.name); drag.start(); } : undefined}
     ondragend={drag ? () => drag.end() : undefined}>
     {@render pick()}
-    <button type="button" class="thumb" class:ping class:asleep class:off class:blank={(!item.picture && !preview) || off} aria-label={actionFor} disabled={!can} onclick={(e) => { lensFrom(e.currentTarget); onConnect(); }}>
-      {#if item.picture && !off}<img src={item.picture} alt="" loading="lazy" decoding="async">{:else if preview && !off}{@render term(true)}{:else}{@render mark(28)}{/if}
+    <button type="button" class="thumb" class:ping class:asleep class:off class:blank={(!picture && !preview) || off} aria-label={actionFor} disabled={!can} onclick={(e) => { lensFrom(e.currentTarget); onConnect(); }}>
+      {#if picture && !off}<img src={picture} alt="" loading="lazy" decoding="async">{:else if preview && !off}{@render term(true)}{:else}{@render mark(28)}{/if}
     </button>
     <div class="text">
       <div class="nm">{@render name()}<span class="kind-word">{@render syncMark(12)}{KINDS[item.kind] ?? item.kind}</span></div>
