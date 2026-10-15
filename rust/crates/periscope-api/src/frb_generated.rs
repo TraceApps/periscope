@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1162785553;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 189647372;
 
 // Section: executor
 
@@ -1134,6 +1134,36 @@ fn wire__crate__api__rdp__cancel_rdp_files_impl(
             deserializer.end();
             transform_result_sse::<_, String>((move || {
                 let output_ok = crate::api::rdp::cancel_rdp_files(api_texture_id)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__texture__card_texture_id_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "card_texture_id",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_texture_id = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::texture::card_texture_id(api_texture_id))?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -3414,6 +3444,12 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 return crate::api::session::BridgeEvent::AgentSignInScreen { up: var_up };
             }
             32 => {
+                let mut var_fromCard = <bool>::sse_decode(deserializer);
+                return crate::api::session::BridgeEvent::AgentPicturesOnCard {
+                    from_card: var_fromCard,
+                };
+            }
+            33 => {
                 let mut var_state = <String>::sse_decode(deserializer);
                 let mut var_why = <Option<String>>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentInputBlock {
@@ -3421,7 +3457,7 @@ impl SseDecode for crate::api::session::BridgeEvent {
                     why: var_why,
                 };
             }
-            33 => {
+            34 => {
                 let mut var_id = <String>::sse_decode(deserializer);
                 let mut var_from = <String>::sse_decode(deserializer);
                 let mut var_text = <String>::sse_decode(deserializer);
@@ -3433,33 +3469,33 @@ impl SseDecode for crate::api::session::BridgeEvent {
                     at: var_at,
                 };
             }
-            34 => {
+            35 => {
                 let mut var_id = <String>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentChatAck { id: var_id };
             }
-            35 => {
+            36 => {
                 let mut var_open = <bool>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::Microphone { open: var_open };
             }
-            36 => {
+            37 => {
                 return crate::api::session::BridgeEvent::MicrophoneFailed;
             }
-            37 => {
+            38 => {
                 let mut var_png = <Vec<u8>>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentClipboardImage { png: var_png };
             }
-            38 => {
+            39 => {
                 let mut var_files =
                     <Vec<crate::api::session::AgentCopiedFile>>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentFilesCopied { files: var_files };
             }
-            39 => {
+            40 => {
                 let mut var_description = <String>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentControllerSeen {
                     description: var_description,
                 };
             }
-            40 => {
+            41 => {
                 let mut var_osId = <Option<String>>::sse_decode(deserializer);
                 let mut var_osName = <Option<String>>::sse_decode(deserializer);
                 let mut var_osVersion = <Option<String>>::sse_decode(deserializer);
@@ -4144,45 +4180,45 @@ fn pde_ffi_dispatcher_primary_impl(
         30 => wire__crate__api__vnc__answer_vnc_certificate_impl(port, ptr, rust_vec_len, data_len),
         31 => wire__crate__api__session__backend_support_impl(port, ptr, rust_vec_len, data_len),
         32 => wire__crate__api__session__bridge_ping_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__rdp__close_rdp_session_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__vnc__close_vnc_session_impl(port, ptr, rust_vec_len, data_len),
-        36 => {
+        35 => wire__crate__api__rdp__close_rdp_session_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__vnc__close_vnc_session_impl(port, ptr, rust_vec_len, data_len),
+        37 => {
             wire__crate__api__texture__create_frame_texture_impl(port, ptr, rust_vec_len, data_len)
         }
-        37 => {
+        38 => {
             wire__crate__api__texture__create_video_texture_impl(port, ptr, rust_vec_len, data_len)
         }
-        38 => wire__crate__api__diagnostics__diagnostic_log_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__texture__dispose_texture_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__secrets__hash_pin_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__help__help_new_identity_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__help__help_open_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__help__help_set_files_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__help__help_start_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__init__init_app_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__agent__new_agent_identity_impl(port, ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__agent__open_agent_session_impl(port, ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__secrets__open_backup_impl(port, ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__rdp__open_rdp_session_impl(port, ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__vnc__open_vnc_session_impl(port, ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__secrets__seal_backup_impl(port, ptr, rust_vec_len, data_len),
-        83 => wire__crate__api__texture__snapshot_texture_impl(port, ptr, rust_vec_len, data_len),
-        84 => wire__crate__api__recording__start_session_recording_impl(
+        39 => wire__crate__api__diagnostics__diagnostic_log_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__texture__dispose_texture_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__secrets__hash_pin_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__help__help_new_identity_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__help__help_open_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__help__help_set_files_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__help__help_start_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__init__init_app_impl(port, ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__agent__new_agent_identity_impl(port, ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__agent__open_agent_session_impl(port, ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__secrets__open_backup_impl(port, ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__rdp__open_rdp_session_impl(port, ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__vnc__open_vnc_session_impl(port, ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__secrets__seal_backup_impl(port, ptr, rust_vec_len, data_len),
+        84 => wire__crate__api__texture__snapshot_texture_impl(port, ptr, rust_vec_len, data_len),
+        85 => wire__crate__api__recording__start_session_recording_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        85 => wire__crate__api__texture__start_test_pattern_impl(port, ptr, rust_vec_len, data_len),
-        86 => wire__crate__api__recording__stop_session_recording_impl(
+        86 => wire__crate__api__texture__start_test_pattern_impl(port, ptr, rust_vec_len, data_len),
+        87 => wire__crate__api__recording__stop_session_recording_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        87 => wire__crate__api__texture__stop_test_pattern_impl(port, ptr, rust_vec_len, data_len),
-        88 => wire__crate__api__texture__texture_stats_impl(port, ptr, rust_vec_len, data_len),
-        89 => wire__crate__api__secrets__verify_pin_impl(port, ptr, rust_vec_len, data_len),
+        88 => wire__crate__api__texture__stop_test_pattern_impl(port, ptr, rust_vec_len, data_len),
+        89 => wire__crate__api__texture__texture_stats_impl(port, ptr, rust_vec_len, data_len),
+        90 => wire__crate__api__secrets__verify_pin_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4217,39 +4253,40 @@ fn pde_ffi_dispatcher_sync_impl(
         27 => wire__crate__api__agent__agent_virtual_display_impl(ptr, rust_vec_len, data_len),
         28 => wire__crate__api__agent__answer_agent_certificate_impl(ptr, rust_vec_len, data_len),
         33 => wire__crate__api__rdp__cancel_rdp_files_impl(ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__help__help_answer_impl(ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__help__help_chat_impl(ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__help__help_set_about_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__help__help_stop_impl(ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__help__help_stop_transfer_impl(ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__secrets__is_sealed_backup_impl(ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__rdp__offer_rdp_files_impl(ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__rdp__release_rdp_key_again_impl(ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__rdp__resize_rdp_desktop_impl(ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__vnc__resize_vnc_desktop_impl(ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__rdp__save_rdp_files_impl(ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__vnc__send_key_impl(ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__vnc__send_pointer_impl(ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__rdp__send_rdp_button_impl(ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__rdp__send_rdp_clipboard_impl(ptr, rust_vec_len, data_len),
-        67 => wire__crate__api__rdp__send_rdp_key_impl(ptr, rust_vec_len, data_len),
-        68 => wire__crate__api__rdp__send_rdp_move_by_impl(ptr, rust_vec_len, data_len),
-        69 => wire__crate__api__rdp__send_rdp_pointer_impl(ptr, rust_vec_len, data_len),
-        70 => wire__crate__api__rdp__send_rdp_unicode_impl(ptr, rust_vec_len, data_len),
-        71 => wire__crate__api__rdp__send_rdp_wheel_impl(ptr, rust_vec_len, data_len),
-        72 => wire__crate__api__vnc__send_vnc_clipboard_impl(ptr, rust_vec_len, data_len),
-        73 => wire__crate__api__recording__session_recording_impl(ptr, rust_vec_len, data_len),
-        74 => wire__crate__api__agent__set_agent_display_rate_impl(ptr, rust_vec_len, data_len),
-        75 => wire__crate__api__agent__set_agent_display_size_impl(ptr, rust_vec_len, data_len),
-        76 => wire__crate__api__agent__set_agent_paused_impl(ptr, rust_vec_len, data_len),
-        77 => {
+        34 => wire__crate__api__texture__card_texture_id_impl(ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__help__help_answer_impl(ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__help__help_chat_impl(ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__help__help_set_about_impl(ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__help__help_stop_impl(ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__help__help_stop_transfer_impl(ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__secrets__is_sealed_backup_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__rdp__offer_rdp_files_impl(ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__rdp__release_rdp_key_again_impl(ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__rdp__resize_rdp_desktop_impl(ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__vnc__resize_vnc_desktop_impl(ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__rdp__save_rdp_files_impl(ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__vnc__send_key_impl(ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__vnc__send_pointer_impl(ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__rdp__send_rdp_button_impl(ptr, rust_vec_len, data_len),
+        67 => wire__crate__api__rdp__send_rdp_clipboard_impl(ptr, rust_vec_len, data_len),
+        68 => wire__crate__api__rdp__send_rdp_key_impl(ptr, rust_vec_len, data_len),
+        69 => wire__crate__api__rdp__send_rdp_move_by_impl(ptr, rust_vec_len, data_len),
+        70 => wire__crate__api__rdp__send_rdp_pointer_impl(ptr, rust_vec_len, data_len),
+        71 => wire__crate__api__rdp__send_rdp_unicode_impl(ptr, rust_vec_len, data_len),
+        72 => wire__crate__api__rdp__send_rdp_wheel_impl(ptr, rust_vec_len, data_len),
+        73 => wire__crate__api__vnc__send_vnc_clipboard_impl(ptr, rust_vec_len, data_len),
+        74 => wire__crate__api__recording__session_recording_impl(ptr, rust_vec_len, data_len),
+        75 => wire__crate__api__agent__set_agent_display_rate_impl(ptr, rust_vec_len, data_len),
+        76 => wire__crate__api__agent__set_agent_display_size_impl(ptr, rust_vec_len, data_len),
+        77 => wire__crate__api__agent__set_agent_paused_impl(ptr, rust_vec_len, data_len),
+        78 => {
             wire__crate__api__diagnostics__set_diagnostic_logging_impl(ptr, rust_vec_len, data_len)
         }
-        78 => wire__crate__api__agent__set_frame_pacing_impl(ptr, rust_vec_len, data_len),
-        79 => wire__crate__api__session__set_session_microphone_impl(ptr, rust_vec_len, data_len),
-        80 => wire__crate__api__session__set_session_sound_impl(ptr, rust_vec_len, data_len),
-        81 => wire__crate__api__agent__set_video_codec_impl(ptr, rust_vec_len, data_len),
-        82 => wire__crate__api__agent__show_agent_monitor_impl(ptr, rust_vec_len, data_len),
+        79 => wire__crate__api__agent__set_frame_pacing_impl(ptr, rust_vec_len, data_len),
+        80 => wire__crate__api__session__set_session_microphone_impl(ptr, rust_vec_len, data_len),
+        81 => wire__crate__api__session__set_session_sound_impl(ptr, rust_vec_len, data_len),
+        82 => wire__crate__api__agent__set_video_codec_impl(ptr, rust_vec_len, data_len),
+        83 => wire__crate__api__agent__show_agent_monitor_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4547,14 +4584,17 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
             crate::api::session::BridgeEvent::AgentSignInScreen { up } => {
                 [31.into_dart(), up.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::session::BridgeEvent::AgentPicturesOnCard { from_card } => {
+                [32.into_dart(), from_card.into_into_dart().into_dart()].into_dart()
+            }
             crate::api::session::BridgeEvent::AgentInputBlock { state, why } => [
-                32.into_dart(),
+                33.into_dart(),
                 state.into_into_dart().into_dart(),
                 why.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::session::BridgeEvent::AgentChat { id, from, text, at } => [
-                33.into_dart(),
+                34.into_dart(),
                 id.into_into_dart().into_dart(),
                 from.into_into_dart().into_dart(),
                 text.into_into_dart().into_dart(),
@@ -4562,20 +4602,20 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
             ]
             .into_dart(),
             crate::api::session::BridgeEvent::AgentChatAck { id } => {
-                [34.into_dart(), id.into_into_dart().into_dart()].into_dart()
+                [35.into_dart(), id.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::Microphone { open } => {
-                [35.into_dart(), open.into_into_dart().into_dart()].into_dart()
+                [36.into_dart(), open.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::session::BridgeEvent::MicrophoneFailed => [36.into_dart()].into_dart(),
+            crate::api::session::BridgeEvent::MicrophoneFailed => [37.into_dart()].into_dart(),
             crate::api::session::BridgeEvent::AgentClipboardImage { png } => {
-                [37.into_dart(), png.into_into_dart().into_dart()].into_dart()
+                [38.into_dart(), png.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::AgentFilesCopied { files } => {
-                [38.into_dart(), files.into_into_dart().into_dart()].into_dart()
+                [39.into_dart(), files.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::AgentControllerSeen { description } => {
-                [39.into_dart(), description.into_into_dart().into_dart()].into_dart()
+                [40.into_dart(), description.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::AgentAbout {
                 os_id,
@@ -4596,7 +4636,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 block_input,
                 limits,
             } => [
-                40.into_dart(),
+                41.into_dart(),
                 os_id.into_into_dart().into_dart(),
                 os_name.into_into_dart().into_dart(),
                 os_version.into_into_dart().into_dart(),
@@ -5296,39 +5336,43 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 <i32>::sse_encode(31, serializer);
                 <bool>::sse_encode(up, serializer);
             }
-            crate::api::session::BridgeEvent::AgentInputBlock { state, why } => {
+            crate::api::session::BridgeEvent::AgentPicturesOnCard { from_card } => {
                 <i32>::sse_encode(32, serializer);
+                <bool>::sse_encode(from_card, serializer);
+            }
+            crate::api::session::BridgeEvent::AgentInputBlock { state, why } => {
+                <i32>::sse_encode(33, serializer);
                 <String>::sse_encode(state, serializer);
                 <Option<String>>::sse_encode(why, serializer);
             }
             crate::api::session::BridgeEvent::AgentChat { id, from, text, at } => {
-                <i32>::sse_encode(33, serializer);
+                <i32>::sse_encode(34, serializer);
                 <String>::sse_encode(id, serializer);
                 <String>::sse_encode(from, serializer);
                 <String>::sse_encode(text, serializer);
                 <i64>::sse_encode(at, serializer);
             }
             crate::api::session::BridgeEvent::AgentChatAck { id } => {
-                <i32>::sse_encode(34, serializer);
+                <i32>::sse_encode(35, serializer);
                 <String>::sse_encode(id, serializer);
             }
             crate::api::session::BridgeEvent::Microphone { open } => {
-                <i32>::sse_encode(35, serializer);
+                <i32>::sse_encode(36, serializer);
                 <bool>::sse_encode(open, serializer);
             }
             crate::api::session::BridgeEvent::MicrophoneFailed => {
-                <i32>::sse_encode(36, serializer);
+                <i32>::sse_encode(37, serializer);
             }
             crate::api::session::BridgeEvent::AgentClipboardImage { png } => {
-                <i32>::sse_encode(37, serializer);
+                <i32>::sse_encode(38, serializer);
                 <Vec<u8>>::sse_encode(png, serializer);
             }
             crate::api::session::BridgeEvent::AgentFilesCopied { files } => {
-                <i32>::sse_encode(38, serializer);
+                <i32>::sse_encode(39, serializer);
                 <Vec<crate::api::session::AgentCopiedFile>>::sse_encode(files, serializer);
             }
             crate::api::session::BridgeEvent::AgentControllerSeen { description } => {
-                <i32>::sse_encode(39, serializer);
+                <i32>::sse_encode(40, serializer);
                 <String>::sse_encode(description, serializer);
             }
             crate::api::session::BridgeEvent::AgentAbout {
@@ -5350,7 +5394,7 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 block_input,
                 limits,
             } => {
-                <i32>::sse_encode(40, serializer);
+                <i32>::sse_encode(41, serializer);
                 <Option<String>>::sse_encode(os_id, serializer);
                 <Option<String>>::sse_encode(os_name, serializer);
                 <Option<String>>::sse_encode(os_version, serializer);

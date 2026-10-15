@@ -51,9 +51,11 @@ touch /root/.rustup/.updated
 
 # FFmpeg, just the parts used: VAAPI's H.264 and H.265 encoders (the agent),
 # the H.264 and H.265 decoders with VAAPI's decoding (the app's hardware
-# decoder library; the agent's benchmarks), scaling, and raw H.264 files
-# (the dump command). Built again when this list changes (the marker).
-FFMPEG_PARTS=2
+# decoder library; the agent's benchmarks), VAAPI's video processor turning
+# pictures to RGB on the card (the library's pictures kept there), scaling,
+# and raw H.264 files (the dump command). Built again when this list changes
+# (the marker).
+FFMPEG_PARTS=3
 if [ ! -f "/opt/ffmpeg/$FFMPEG/lib/libavcodec.a" ] || [ "$(cat "/opt/ffmpeg/$FFMPEG/.parts" 2>/dev/null)" != "$FFMPEG_PARTS" ]; then
   echo "Building FFmpeg $FFMPEG"
   rm -rf /tmp/ffmpeg && mkdir -p /tmp/ffmpeg
@@ -68,6 +70,7 @@ if [ ! -f "/opt/ffmpeg/$FFMPEG/lib/libavcodec.a" ] || [ "$(cat "/opt/ffmpeg/$FFM
       --enable-encoder=h264_vaapi,hevc_vaapi --enable-decoder=h264,hevc --enable-parser=h264,hevc \
       --enable-hwaccel=h264_vaapi,hevc_vaapi \
       --enable-muxer=h264 --enable-protocol=file \
+      --enable-avfilter --enable-filter=buffer,buffersink,scale_vaapi \
       --enable-avcodec --enable-avformat --enable-avutil --enable-swscale >/dev/null
     make -j"$(nproc)" >/dev/null
     make install >/dev/null

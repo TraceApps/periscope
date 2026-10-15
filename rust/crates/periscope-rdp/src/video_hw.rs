@@ -31,6 +31,24 @@ struct PhdPicture {
     stride: u32,
 }
 
+/// periscope-hwdec's PhdGpuFrame.
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct PhdGpuFrame {
+    held: *mut std::ffi::c_void,
+    width: u32,
+    height: u32,
+    fourcc: u32,
+    fd: i32,
+    offset: u32,
+    pitch: u32,
+    modifier: u64,
+    handle: *mut std::ffi::c_void,
+}
+
+type DecodeGpu = unsafe extern "C" fn(*mut std::ffi::c_void, *const u8, usize, i64, *mut PhdGpuFrame) -> i32;
+type GpuPixels = unsafe extern "C" fn(*mut std::ffi::c_void, *mut PhdPicture) -> i32;
+
 type Open = unsafe extern "C" fn(u32, *mut c_char, usize) -> *mut std::ffi::c_void;
 type Decode = unsafe extern "C" fn(*mut std::ffi::c_void, *const u8, usize, i64, *mut PhdPicture) -> i32;
 type Finish = unsafe extern "C" fn(*mut std::ffi::c_void, *mut PhdPicture) -> i32;
@@ -46,10 +64,13 @@ struct Library {
     reset: Handle,
     close: Handle,
     name: Name,
+    /// Pictures kept on the card (version 2 on).
+    on_card: Option<(DecodeGpu, Handle, GpuPixels)>,
 }
 
-/// The interface version this app speaks (periscope-hwdec's PHD_VERSION).
-const VERSION: u32 = 1;
+/// The interface versions this app speaks (periscope-hwdec's PHD_VERSION):
+/// pictures kept on the card from 2 on.
+const VERSIONS: std::ops::RangeInclusive<u32> = 1..=2;
 
 /// Where the library is: PERISCOPE_HWDEC, else beside the app (the Linux
 /// bundle's lib folder, the Windows folder), else the system's search.
@@ -104,15 +125,25 @@ unsafe fn load(lib: libloading::Library) -> Result<Library, String> {
     unsafe {
         let version: libloading::Symbol<unsafe extern "C" fn() -> u32> = lib.get(b"phd_version").map_err(|e| e.to_string())?;
         let v = version();
-        if v != VERSION {
-            return Err(format!("interface {v}, not {VERSION}"));
+        if !VERSIONS.contains(&v) {
+            return Err(format!("interface {v}, not {VERSIONS:?}"));
         }
         let get = |name: &[u8]| -> Result<*const (), String> {
             lib.get::<*const ()>(name).map(|s| *s).map_err(|e| e.to_string())
         };
         let (open, decode, finish, reset, close, name) =
             (get(b"phd_open")?, get(b"phd_decode")?, get(b"phd_finish")?, get(b"phd_reset")?, get(b"phd_close")?, get(b"phd_name")?);
+        let on_card = if v >= 2 {
+            Some((
+                std::mem::transmute::<*const (), DecodeGpu>(get(b"phd_decode_gpu")?),
+                std::mem::transmute::<*const (), Handle>(get(b"phd_gpu_release")?),
+                std::mem::transmute::<*const (), GpuPixels>(get(b"phd_gpu_pixels")?),
+            ))
+        } else {
+            None
+        };
         Ok(Library {
+            on_card,
             open: std::mem::transmute::<*const (), Open>(open),
             decode: std::mem::transmute::<*const (), Decode>(decode),
             finish: std::mem::transmute::<*const (), Finish>(finish),
@@ -177,6 +208,30 @@ impl FfmpegDecoder {
         (got == 1).then(|| Self::picture(&out))
     }
 
+    /// One Annex B access unit in, its picture kept on the card: None when
+    /// it made no picture, an error where pictures can't be kept on the card
+    /// here (or this one couldn't be).
+    pub fn decode_on_card(&mut self, annex_b: &[u8], pts: i64) -> Result<Option<CardPicture>, String> {
+        let (decode, release, pixels) = self.lib.on_card.ok_or("this hardware decoder can't keep pictures on the card")?;
+        let mut out = PhdGpuFrame {
+            held: std::ptr::null_mut(),
+            width: 0,
+            height: 0,
+            fourcc: 0,
+            fd: -1,
+            offset: 0,
+            pitch: 0,
+            modifier: 0,
+            handle: std::ptr::null_mut(),
+        };
+        // SAFETY: our handle, the unit's bytes and a struct to fill.
+        match unsafe { decode(self.handle, annex_b.as_ptr(), annex_b.len(), pts, &mut out) } {
+            1 if !out.held.is_null() => Ok(Some(CardPicture { frame: out, release, pixels })),
+            0 => Ok(None),
+            _ => Err("the picture couldn't be kept on the card".to_owned()),
+        }
+    }
+
     /// Decodes one Annex B access unit to RGBA: the pixels, width and
     /// height, or None when it made no picture.
     pub fn decode_rgba(&mut self, annex_b: &[u8]) -> Option<(Vec<u8>, u32, u32)> {
@@ -188,9 +243,68 @@ impl FfmpegDecoder {
     }
 }
 
+/// A picture kept on the graphics card (see FfmpegDecoder::decode_on_card),
+/// given back to the decoder when dropped.
+pub struct CardPicture {
+    frame: PhdGpuFrame,
+    release: Handle,
+    pixels: GpuPixels,
+}
+
+// SAFETY: the library's held pictures may be given back, or read, from any
+// thread (FFmpeg's frames are reference counted). Shared, only what they are
+// is read (their handle, plane and size); their pixels are copied by the
+// decoding thread alone, before a picture is shown.
+unsafe impl Send for CardPicture {}
+unsafe impl Sync for CardPicture {}
+
+impl periscope_core::GpuPicture for CardPicture {
+    fn width(&self) -> u32 {
+        self.frame.width
+    }
+
+    fn height(&self) -> u32 {
+        self.frame.height
+    }
+
+    fn dma_buf(&self) -> Option<periscope_core::DmaBuf> {
+        (self.frame.fd >= 0 && self.frame.handle.is_null()).then_some(periscope_core::DmaBuf {
+            fd: self.frame.fd,
+            offset: self.frame.offset,
+            pitch: self.frame.pitch,
+            fourcc: self.frame.fourcc,
+            modifier: self.frame.modifier,
+        })
+    }
+
+    fn shared_handle(&self) -> Option<usize> {
+        (!self.frame.handle.is_null()).then_some(self.frame.handle as usize)
+    }
+
+    fn pixels(&self) -> Option<Vec<u8>> {
+        let mut out = PhdPicture { data: std::ptr::null(), len: 0, width: 0, height: 0, stride: 0 };
+        // SAFETY: our held picture, not given back yet; its copy read at once.
+        unsafe {
+            ((self.pixels)(self.frame.held, &mut out) == 1 && !out.data.is_null())
+                .then(|| std::slice::from_raw_parts(out.data, out.len).to_vec())
+        }
+    }
+}
+
+impl Drop for CardPicture {
+    fn drop(&mut self) {
+        // SAFETY: given back once, here.
+        unsafe { (self.release)(self.frame.held) };
+    }
+}
+
 impl HwDecoder for FfmpegDecoder {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn on_card(&mut self) -> Option<&mut FfmpegDecoder> {
+        Some(self)
     }
 
     fn decode(&mut self, annex_b: &[u8], pts: i64) -> Option<HwPicture> {

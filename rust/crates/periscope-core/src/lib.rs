@@ -212,6 +212,52 @@ pub trait FrameSink: Send + Sync {
     fn snapshot_wanted(&self) -> bool {
         false
     }
+
+    /// Whether pictures kept on the graphics card ([`GpuPicture`]) can be
+    /// shown as they are, without coming back to memory first: false once
+    /// one couldn't be, for the rest of the session.
+    fn takes_gpu_pictures(&self) -> bool {
+        false
+    }
+
+    /// The newest picture, on the graphics card, to show in place of the
+    /// sink's own buffer (which [`Self::snapshot_wanted`] asks to be kept
+    /// up too, now and then).
+    fn present_gpu(&self, _picture: Box<dyn GpuPicture>) {}
+
+    /// Back to the sink's own buffer after pictures on the card.
+    fn gpu_pictures_stopped(&self) {}
+}
+
+/// A decoded picture kept on the graphics card, as RGB, for a renderer that
+/// takes it as it is (see [`FrameSink::present_gpu`]). Given back to the
+/// decoder when dropped. Shared with the renderer's thread once shown, which
+/// only reads what it is, never its pixels.
+pub trait GpuPicture: Send + Sync {
+    fn width(&self) -> u32;
+    fn height(&self) -> u32;
+    /// Linux: the picture as a DMA-BUF.
+    fn dma_buf(&self) -> Option<DmaBuf> {
+        None
+    }
+    /// Windows: a DXGI shared handle to the picture, a BGRA texture.
+    fn shared_handle(&self) -> Option<usize> {
+        None
+    }
+    /// A copy in memory as RGBA (`width * height * 4` bytes), for a
+    /// screenshot or the computer's picture.
+    fn pixels(&self) -> Option<Vec<u8>>;
+}
+
+/// One plane of a picture on the graphics card, as Linux shares it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DmaBuf {
+    pub fd: i32,
+    pub offset: u32,
+    pub pitch: u32,
+    /// Its DRM format ("XR24", say).
+    pub fourcc: u32,
+    pub modifier: u64,
 }
 
 /// A platform surface for a video decoder; see [`FrameSink::video_surface`].

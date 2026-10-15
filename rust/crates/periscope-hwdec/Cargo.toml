@@ -18,4 +18,15 @@ crate-type = ["cdylib"]
 portable = ["ffmpeg-next/static"]
 
 [dependencies]
-ffmpeg-next = { version = "9", default-features = false, features = ["codec", "format", "software-scaling"] }
+ffmpeg-next = { version = "9", default-features = false, features = ["codec", "format", "software-scaling", "filter"] }
+
+# Direct3D 11's video processor, turning pictures to BGRA on the card and
+# sharing them with the app's renderer (pictures kept on the card, Windows).
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+] }

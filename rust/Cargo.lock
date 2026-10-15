@@ -3033,8 +3033,6 @@ dependencies = [
 [[package]]
 name = "irondash_texture"
 version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b992468499fe05bc22fde60afe036ec7792d2582584b66ea6c93796e3aad72f2"
 dependencies = [
  "core-foundation 0.9.4",
  "cstr",
@@ -4727,6 +4725,7 @@ name = "periscope-hwdec"
 version = "1.0.0-dev12"
 dependencies = [
  "ffmpeg-next",
+ "windows 0.62.2",
 ]
 
 [[package]]
@@ -4863,6 +4862,7 @@ dependencies = [
  "irondash_run_loop",
  "irondash_texture",
  "jni",
+ "libloading",
  "log",
  "mimalloc",
  "ndk",

@@ -7,9 +7,10 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `blank`, `decoded_elsewhere`, `downscale`, `entry`, `frame_if_new`, `mark_frame_available`, `new`, `present`, `register`, `registry`, `render_pattern`, `shrink`, `sink_for`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `FrameBuffer`, `FrameProvider`, `MainOnly`, `Output`, `SharedTexture`, `TextureEntry`, `TextureSink`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `blit`, `clone`, `commit`, `copy_rect`, `drop`, `drop`, `fmt`, `get_payload`, `resize`, `snapshot_wanted`, `video_surface_in_use`, `video_surface`
+// These functions are ignored because they are not marked as `pub`: `blank`, `decoded_elsewhere`, `downscale`, `entry`, `frame_if_new`, `mark_frame_available`, `new`, `present`, `register`, `registry`, `render_pattern`, `shrink`, `sink_for`, `takes`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CardFrame`, `CardProvider`, `Card`, `FrameBuffer`, `FrameProvider`, `MainOnly`, `Output`, `SharedTexture`, `TextureEntry`, `TextureSink`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `blit`, `clone`, `commit`, `copy_rect`, `drop`, `drop`, `fmt`, `get_payload`, `get_payload`, `get`, `gpu_pictures_stopped`, `present_gpu`, `resize`, `snapshot_wanted`, `takes_gpu_pictures`, `video_surface_in_use`, `video_surface`
+// These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
 /// Creates a texture and returns its id for Flutter's `Texture` widget.
 ///
@@ -28,7 +29,9 @@ Future<PlatformInt64> createFrameTexture({
 /// A texture for video: on Android, a surface the phone's hardware decoder
 /// draws into itself, so pictures never pass through the processor (see
 /// `periscope_rdp::h264_surface`). Everywhere else, and whenever no decoder
-/// takes the surface, it works as [`create_frame_texture`]'s does.
+/// takes the surface, it works as [`create_frame_texture`]'s does; on Linux
+/// with a texture beside it for pictures kept on the graphics card
+/// ([`card_texture_id`]).
 Future<PlatformInt64> createVideoTexture({
   required PlatformInt64 engineHandle,
   required int width,
@@ -38,6 +41,12 @@ Future<PlatformInt64> createVideoTexture({
   width: width,
   height: height,
 );
+
+/// The texture for pictures kept on the graphics card beside video texture
+/// [texture_id], where there is one: shown in its place while
+/// BridgeEvent::AgentPicturesOnCard says they come.
+PlatformInt64? cardTextureId({required PlatformInt64 textureId}) =>
+    RustLib.instance.api.crateApiTextureCardTextureId(textureId: textureId);
 
 /// Drives an animated pattern from a Rust thread as fast as the pipeline
 /// allows.

@@ -74,6 +74,135 @@ struct TextureEntry {
     /// A snapshot asked for while a decoder draws straight to the screen;
     /// see [`periscope_core::FrameSink::snapshot_wanted`].
     snapshot_wanted: std::sync::atomic::AtomicBool,
+    /// Pictures still on the graphics card, shown as they are (Linux, see
+    /// crate::card_texture): a texture of their own, which the app shows in
+    /// place of this one while they come. Released on the platform thread,
+    /// as [texture] is.
+    card: ManuallyDrop<Option<Card>>,
+}
+
+/// The texture for pictures on the graphics card, and what it shows.
+#[flutter_rust_bridge::frb(ignore)]
+struct Card {
+    id: i64,
+    provider: Arc<CardProvider>,
+    #[cfg(target_os = "linux")]
+    texture: SharedTexture<irondash_texture::BoxedGLTexture>,
+    #[cfg(windows)]
+    texture: SharedTexture<irondash_texture::BoxedTextureDescriptor<irondash_texture::DxgiSharedHandle>>,
+}
+
+/// The newest picture on the card, taken into the texture when Flutter
+/// draws it (on its raster thread, in its GL context).
+#[flutter_rust_bridge::frb(ignore)]
+#[derive(Default)]
+struct CardProvider {
+    next: Mutex<Option<Box<dyn periscope_core::GpuPicture>>>,
+    #[cfg(target_os = "linux")]
+    texture: Mutex<Option<crate::card_texture::CardTexture>>,
+    /// The picture shown (Windows): each one handed to Flutter keeps it
+    /// until Flutter has drawn it.
+    #[cfg(windows)]
+    current: Mutex<Option<Arc<Box<dyn periscope_core::GpuPicture>>>>,
+    /// A picture couldn't be taken in: through memory for the rest of the
+    /// session.
+    failed: std::sync::atomic::AtomicBool,
+    /// Pictures on the card are what's shown now.
+    on: std::sync::atomic::AtomicBool,
+}
+
+#[flutter_rust_bridge::frb(ignore)]
+impl CardProvider {
+    /// Whether pictures on the card can still be shown (none failed yet).
+    fn takes(&self) -> bool {
+        !self.failed.load(Ordering::Relaxed)
+    }
+}
+
+/// A picture on the card as Flutter takes it on Windows: its DXGI shared
+/// handle (a BGRA texture), kept while Flutter holds this.
+#[cfg(windows)]
+struct CardDescriptor {
+    _picture: Option<Arc<Box<dyn periscope_core::GpuPicture>>>,
+    handle: irondash_texture::DxgiSharedHandle,
+    width: i32,
+    height: i32,
+}
+
+#[cfg(windows)]
+impl irondash_texture::TextureDescriptorProvider<irondash_texture::DxgiSharedHandle> for CardDescriptor {
+    fn get(&self) -> irondash_texture::TextureDescriptor<'_, irondash_texture::DxgiSharedHandle> {
+        irondash_texture::TextureDescriptor {
+            handle: &self.handle,
+            width: self.width,
+            height: self.height,
+            visible_width: self.width,
+            visible_height: self.height,
+            pixel_format: irondash_texture::PixelFormat::BGRA,
+        }
+    }
+}
+
+#[cfg(windows)]
+impl PayloadProvider<irondash_texture::BoxedTextureDescriptor<irondash_texture::DxgiSharedHandle>> for CardProvider {
+    fn get_payload(&self) -> irondash_texture::BoxedTextureDescriptor<irondash_texture::DxgiSharedHandle> {
+        let mut current = self.current.lock().unwrap();
+        if let Some(next) = self.next.lock().unwrap().take() {
+            *current = Some(Arc::new(next));
+        }
+        let picture = current.clone();
+        let (handle, width, height) = picture
+            .as_ref()
+            .and_then(|p| p.shared_handle().map(|h| (h, p.width() as i32, p.height() as i32)))
+            .unwrap_or((0, 0, 0));
+        Box::new(CardDescriptor {
+            _picture: picture,
+            handle: irondash_texture::DxgiSharedHandle(handle as *mut std::ffi::c_void),
+            width,
+            height,
+        })
+    }
+}
+
+#[cfg(target_os = "linux")]
+struct CardFrame {
+    name: u32,
+    width: i32,
+    height: i32,
+}
+
+#[cfg(target_os = "linux")]
+impl irondash_texture::GLTextureProvider for CardFrame {
+    fn get(&self) -> irondash_texture::GLTexture<'_> {
+        irondash_texture::GLTexture {
+            target: crate::card_texture::GL_TEXTURE_2D,
+            name: &self.name,
+            width: self.width,
+            height: self.height,
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl PayloadProvider<irondash_texture::BoxedGLTexture> for CardProvider {
+    fn get_payload(&self) -> irondash_texture::BoxedGLTexture {
+        let mut texture = self.texture.lock().unwrap();
+        let next = self.next.lock().unwrap().take();
+        if let Some(picture) = next
+            && !self.failed.load(Ordering::Relaxed)
+        {
+            let shown = match texture.as_mut() {
+                Some(t) => t.show(picture),
+                None => crate::card_texture::CardTexture::new().and_then(|t| texture.insert(t).show(picture)),
+            };
+            if let Err(e) = shown {
+                tracing::warn!("pictures on the graphics card can't be shown here ({e}); through memory instead");
+                self.failed.store(true, Ordering::Relaxed);
+            }
+        }
+        let (name, w, h) = texture.as_ref().map_or((0, 0, 0), crate::card_texture::CardTexture::texture);
+        Box::new(CardFrame { name, width: w as i32, height: h as i32 })
+    }
 }
 
 /// The last reference to an entry goes wherever it happens to be let go: the
@@ -100,6 +229,9 @@ impl TextureEntry {
     /// Whether a decoder is drawing straight to the screen, so the frame
     /// buffer holds only what snapshots put there.
     fn decoded_elsewhere(&self) -> bool {
+        if self.card.as_ref().is_some_and(|c| c.provider.on.load(Ordering::Relaxed)) {
+            return true;
+        }
         match &*self.texture {
             #[cfg(target_os = "android")]
             Output::Window { decoder, .. } => decoder.load(Ordering::Relaxed),
@@ -154,6 +286,9 @@ impl Drop for TextureEntry {
     fn drop(&mut self) {
         // SAFETY: taken exactly once, here, and never touched again.
         let texture = unsafe { ManuallyDrop::take(&mut self.texture) };
+        // SAFETY: the same.
+        let card = unsafe { ManuallyDrop::take(&mut self.card) };
+        let texture = (texture, card);
         match RunLoop::sender_for_main_thread() {
             Ok(sender) => {
                 let main = sender.clone();
@@ -232,9 +367,66 @@ pub fn create_frame_texture(engine_handle: i64, width: i32, height: i32) -> Resu
 /// A texture for video: on Android, a surface the phone's hardware decoder
 /// draws into itself, so pictures never pass through the processor (see
 /// `periscope_rdp::h264_surface`). Everywhere else, and whenever no decoder
-/// takes the surface, it works as [`create_frame_texture`]'s does.
+/// takes the surface, it works as [`create_frame_texture`]'s does; on Linux
+/// with a texture beside it for pictures kept on the graphics card
+/// ([`card_texture_id`]).
 pub fn create_video_texture(engine_handle: i64, width: i32, height: i32) -> Result<i64, String> {
-    #[cfg(not(target_os = "android"))]
+    #[cfg(target_os = "linux")]
+    {
+        let id = create_frame_texture(engine_handle, width, height)?;
+        // PERISCOPE_ZERO_COPY=0: every picture through memory, as before.
+        if std::env::var("PERISCOPE_ZERO_COPY").as_deref() == Ok("0") {
+            return Ok(id);
+        }
+        let provider = Arc::new(CardProvider::default());
+        let for_thread = provider.clone();
+        let made = RunLoop::sender_for_main_thread()
+            .map_err(|e| format!("no main thread run loop: {e:?}"))?
+            .send_and_wait(move || -> Result<(i64, SharedTexture<irondash_texture::BoxedGLTexture>), String> {
+                let texture = Texture::new_with_provider(engine_handle, for_thread).map_err(|e| format!("could not create texture: {e:?}"))?;
+                Ok((texture.id(), SharedTexture::new(texture)))
+            });
+        match made {
+            Ok((card_id, texture)) => {
+                if let Some(entry) = registry().lock().unwrap().get_mut(&id).and_then(Arc::get_mut) {
+                    *entry.card = Some(Card { id: card_id, provider, texture });
+                }
+            }
+            Err(e) => tracing::warn!("no texture for pictures on the graphics card: {e}"),
+        }
+        Ok(id)
+    }
+    // On Windows only when asked (PERISCOPE_ZERO_COPY=1), until it's been
+    // seen to work on a real graphics card: a picture shared from the
+    // decoder's device into Flutter's can't be checked from here, and one
+    // that comes through wrong (black, or torn) would look like no picture.
+    #[cfg(windows)]
+    {
+        let id = create_frame_texture(engine_handle, width, height)?;
+        if std::env::var("PERISCOPE_ZERO_COPY").as_deref() != Ok("1") {
+            return Ok(id);
+        }
+        let provider = Arc::new(CardProvider::default());
+        let for_thread = provider.clone();
+        type Shared = irondash_texture::BoxedTextureDescriptor<irondash_texture::DxgiSharedHandle>;
+        let made = RunLoop::sender_for_main_thread()
+            .map_err(|e| format!("no main thread run loop: {e:?}"))?
+            .send_and_wait(move || -> Result<(i64, SharedTexture<Shared>), String> {
+                let texture = Texture::new_with_provider(engine_handle, for_thread).map_err(|e| format!("could not create texture: {e:?}"))?;
+                Ok((texture.id(), SharedTexture::new(texture)))
+            });
+        match made {
+            Ok((card_id, texture)) => {
+                tracing::info!("pictures on the graphics card: shared with Flutter (PERISCOPE_ZERO_COPY)");
+                if let Some(entry) = registry().lock().unwrap().get_mut(&id).and_then(Arc::get_mut) {
+                    *entry.card = Some(Card { id: card_id, provider, texture });
+                }
+            }
+            Err(e) => tracing::warn!("no texture for pictures on the graphics card: {e}"),
+        }
+        Ok(id)
+    }
+    #[cfg(not(any(target_os = "android", target_os = "linux", windows)))]
     {
         create_frame_texture(engine_handle, width, height)
     }
@@ -285,8 +477,17 @@ fn register(id: i64, provider: Arc<FrameProvider>, output: Output) {
             started: Instant::now(),
             stop: Arc::new(Mutex::new(false)),
             snapshot_wanted: std::sync::atomic::AtomicBool::new(false),
+            card: ManuallyDrop::new(None),
         }),
     );
+}
+
+/// The texture for pictures kept on the graphics card beside video texture
+/// [texture_id], where there is one: shown in its place while
+/// BridgeEvent::AgentPicturesOnCard says they come.
+#[flutter_rust_bridge::frb(sync)]
+pub fn card_texture_id(texture_id: i64) -> Option<i64> {
+    registry().lock().unwrap().get(&texture_id).and_then(|e| e.card.as_ref().map(|c| c.id))
 }
 
 fn entry(texture_id: i64) -> Result<Arc<TextureEntry>, String> {
@@ -517,18 +718,18 @@ fn render_pattern(data: &mut [u8], width: i32, height: i32, tick: u32) {
 /// SendableTexture panics when that run loop is gone (the app quitting:
 /// GLib then runs what's sent on the sender's own thread), which aborts
 /// the app; here a frame told from the wrong thread is skipped.
-struct SharedTexture {
+struct SharedTexture<T: 'static = Box<dyn PixelDataProvider>> {
     sender: RunLoopSender,
-    texture: Arc<Mutex<MainOnly>>,
+    texture: Arc<Mutex<MainOnly<T>>>,
 }
 
 /// The texture, let go only on the platform thread. The last frame's notice
 /// can be the one to let it go, run on the decoder's thread as the app
 /// quits; dropping it there would panic (irondash's Capsule), so it's left
 /// for the exit to clear instead.
-struct MainOnly(ManuallyDrop<Capsule<Texture<Box<dyn PixelDataProvider>>>>);
+struct MainOnly<T: 'static>(ManuallyDrop<Capsule<Texture<T>>>);
 
-impl Drop for MainOnly {
+impl<T: 'static> Drop for MainOnly<T> {
     fn drop(&mut self) {
         if self.0.get_ref().is_ok() {
             // SAFETY: dropped once, here, on its own thread.
@@ -537,9 +738,9 @@ impl Drop for MainOnly {
     }
 }
 
-impl SharedTexture {
+impl<T: 'static> SharedTexture<T> {
     /// Made on the platform thread.
-    fn new(texture: Texture<Box<dyn PixelDataProvider>>) -> Self {
+    fn new(texture: Texture<T>) -> Self {
         Self {
             sender: RunLoop::current().new_sender(),
             texture: Arc::new(Mutex::new(MainOnly(ManuallyDrop::new(Capsule::new(texture))))),
@@ -653,6 +854,26 @@ impl periscope_core::FrameSink for TextureSink {
         self.entry.snapshot_wanted.swap(false, Ordering::Relaxed)
     }
 
+    fn takes_gpu_pictures(&self) -> bool {
+        self.entry.card.as_ref().is_some_and(|c| c.provider.takes())
+    }
+
+    fn present_gpu(&self, picture: Box<dyn periscope_core::GpuPicture>) {
+        let Some(card) = self.entry.card.as_ref() else { return };
+        *card.provider.next.lock().unwrap() = Some(picture);
+        card.provider.on.store(true, Ordering::Relaxed);
+        self.entry.produced.fetch_add(1, Ordering::Relaxed);
+        #[cfg(any(target_os = "linux", windows))]
+        card.texture.mark_frame_available();
+    }
+
+    fn gpu_pictures_stopped(&self) {
+        if let Some(card) = self.entry.card.as_ref() {
+            card.provider.on.store(false, Ordering::Relaxed);
+            card.provider.next.lock().unwrap().take();
+        }
+    }
+
     fn video_surface_in_use(&self, in_use: bool) {
         #[cfg(target_os = "android")]
         if let Output::Window { decoder, .. } = &*self.entry.texture {
@@ -689,6 +910,36 @@ mod tests {
         let (w, h, out) = downscale(&src, 4, 2, 2);
         assert_eq!((w, h), (2, 1));
         assert_eq!(out, vec![255, 0, 0, 255, 0, 0, 255, 255]);
+    }
+
+    /// Where Flutter doesn't draw through EGL (here: no context at all), a
+    /// picture on the card can't be taken in: the provider stops taking
+    /// them, so pictures come through memory for the rest of the session.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn without_egl_pictures_go_back_through_memory() {
+        use periscope_core::GpuPicture;
+        struct Fake;
+        impl GpuPicture for Fake {
+            fn width(&self) -> u32 {
+                4
+            }
+            fn height(&self) -> u32 {
+                4
+            }
+            fn dma_buf(&self) -> Option<periscope_core::DmaBuf> {
+                Some(periscope_core::DmaBuf { fd: -1, offset: 0, pitch: 16, fourcc: 0, modifier: 0 })
+            }
+            fn pixels(&self) -> Option<Vec<u8>> {
+                None
+            }
+        }
+        let provider = CardProvider::default();
+        assert!(provider.takes());
+        *provider.next.lock().unwrap() = Some(Box::new(Fake));
+        let frame = provider.get_payload();
+        assert_eq!(irondash_texture::GLTextureProvider::get(&*frame).width, 0);
+        assert!(!provider.takes(), "a picture that couldn't be taken in gives up on the card");
     }
 
     #[test]

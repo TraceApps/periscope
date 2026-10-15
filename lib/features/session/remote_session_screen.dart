@@ -149,6 +149,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   late final TouchInterpreter _touch = TouchInterpreter(this);
 
   int? _textureId;
+
+  /// A texture beside [_textureId] for pictures kept on the graphics card
+  /// (Linux), shown in its place while they come (_picturesOnCard).
+  int? _cardTextureId;
+  bool _picturesOnCard = false;
   SessionInput? _input;
   StreamSubscription<rust.BridgeEvent>? _events;
   late String _status = tr.sshConnecting;
@@ -1714,6 +1719,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       _latch.sender = input.key;
       setState(() {
         _textureId = id;
+        _cardTextureId = _isAgent ? tex.cardTextureId(textureId: id) : null;
         _input = input;
       });
 
@@ -2359,6 +2365,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _virtualSaid(screen);
       case rust.BridgeEvent_AgentSignInScreen(:final up):
         setState(() => _signInOutOfReach = up);
+      case rust.BridgeEvent_AgentPicturesOnCard(:final fromCard):
+        setState(() => _picturesOnCard = fromCard);
       case rust.BridgeEvent_AgentInputBlock(:final state, :final why):
         _inputBlockSaid(state, why);
       case rust.BridgeEvent_AgentChat(
@@ -2377,6 +2385,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _signInOutOfReach = false;
           // Let go of there as this viewer's connection dropped.
           _inputBlocked = false;
+          // Said again once pictures come from the card again.
+          _picturesOnCard = false;
         });
       case final rust.BridgeEvent_AgentQuality q:
         final was = _quality ?? _qualityBefore;
@@ -5082,6 +5092,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   }
 
   Widget _desktop(BuildContext context, int id, TouchMode touchMode) {
+    // The picture straight from the graphics card while it comes from there.
+    final pictureId = _picturesOnCard ? (_cardTextureId ?? id) : id;
     return LayoutBuilder(
       builder: (context, constraints) {
         _viewport.resize(area: constraints.biggest);
@@ -5203,7 +5215,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                     Positioned.fromRect(
                       rect: rect,
                       child: Texture(
-                        textureId: id,
+                        textureId: pictureId,
                         // Smooth when scaled, sharp at actual size.
                         filterQuality: unscaled
                             ? FilterQuality.none
@@ -5237,7 +5249,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                             if (at != null)
                               MagnifierLoupe(
                                 desktop: Texture(
-                                  textureId: id,
+                                  textureId: pictureId,
                                   filterQuality: FilterQuality.none,
                                 ),
                                 contentRect: _viewport.contentRect,
@@ -5306,7 +5318,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                               onPointerMove: (_) => _pokeMinimap(),
                               child: DesktopMinimap(
                                 desktop: Texture(
-                                  textureId: id,
+                                  textureId: pictureId,
                                   filterQuality: FilterQuality.medium,
                                 ),
                                 view: _viewport,

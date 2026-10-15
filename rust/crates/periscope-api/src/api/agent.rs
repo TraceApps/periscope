@@ -398,6 +398,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
         },
         StreamUpdate::VirtualDisplay(screen) => BridgeEvent::AgentVirtualDisplay { screen },
         StreamUpdate::SignInScreen(up) => BridgeEvent::AgentSignInScreen { up },
+        StreamUpdate::PicturesOnCard(on) => BridgeEvent::AgentPicturesOnCard { from_card: on },
         StreamUpdate::InputBlock(state) => {
             use periscope_stream::wire::InputBlock;
             let (state, why) = match state {

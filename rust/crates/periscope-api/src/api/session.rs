@@ -363,6 +363,9 @@ pub enum BridgeEvent {
     /// computer (or gone), which its agent can't show: it runs for one
     /// person, and only the service reaches those.
     AgentSignInScreen { up: bool },
+    /// Pictures shown straight from the graphics card (card_texture_id's
+    /// texture shows them), or through memory again.
+    AgentPicturesOnCard { from_card: bool },
     /// The keyboard and mouse at an agent's computer: "on" (blocked),
     /// "off", "taken" (someone there took them back), or "refused" and why.
     AgentInputBlock { state: String, why: Option<String> },

@@ -314,6 +314,11 @@ sealed class BridgeEvent with _$BridgeEvent {
   const factory BridgeEvent.agentSignInScreen({required bool up}) =
       BridgeEvent_AgentSignInScreen;
 
+  /// Pictures shown straight from the graphics card (card_texture_id's
+  /// texture shows them), or through memory again.
+  const factory BridgeEvent.agentPicturesOnCard({required bool fromCard}) =
+      BridgeEvent_AgentPicturesOnCard;
+
   /// The keyboard and mouse at an agent's computer: "on" (blocked),
   /// "off", "taken" (someone there took them back), or "refused" and why.
   const factory BridgeEvent.agentInputBlock({

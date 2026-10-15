@@ -137,6 +137,9 @@ pub enum StreamUpdate {
     /// The keyboard and mouse at the computer, blocked or not (see
     /// wire::InputBlock).
     InputBlock(wire::InputBlock),
+    /// Pictures are shown straight from the graphics card (the sink's card
+    /// texture), or through memory again.
+    PicturesOnCard(bool),
 }
 
 /// What the app asks of a session, beyond input.
@@ -1525,6 +1528,10 @@ fn spawn_decoder(
             // H.265 on the computer's graphics card, made at its first unit.
             #[cfg(any(target_os = "linux", windows))]
             let mut hevc: Option<periscope_rdp::video_hw::FfmpegDecoder> = None;
+            // Pictures shown straight from the card (see FrameSink::present_gpu),
+            // and whether that's been given up on for this session.
+            #[cfg(any(target_os = "linux", windows))]
+            let (mut on_card, mut card_off, mut card_pts) = (false, false, 0i64);
             // Ends when the network loop drops its sender.
             while let Ok(job) = jobs.recv() {
                 if shared.generation.load(Ordering::Relaxed) != generation {
@@ -1539,6 +1546,86 @@ fn spawn_decoder(
                     Job::Frame(data, video) => (data, video),
                 };
                 let start = Instant::now();
+                // Kept on the graphics card and shown from there, where the
+                // sink can and the decoder is on the card.
+                #[cfg(any(target_os = "linux", windows))]
+                {
+                    let tried = if card_off || !hardware_decode || !sink.takes_gpu_pictures() {
+                        None
+                    } else {
+                        match video {
+                            Video::H264 => decoder.decode_on_card(&data),
+                            Video::H265 => {
+                                card_pts += 1;
+                                hevc.as_mut().map(|d| d.decode_on_card(&data, card_pts))
+                            }
+                        }
+                    };
+                    match tried {
+                        Some(Ok(picture)) => {
+                            if shared.generation.load(Ordering::Relaxed) != generation {
+                                return;
+                            }
+                            shared.done.fetch_add(1, Ordering::Relaxed);
+                            {
+                                let mut s = shared.stats.lock().unwrap();
+                                s.1 += start.elapsed();
+                                s.2 = true;
+                            }
+                            failed_in_a_row = 0;
+                            let Some(picture) = picture else { continue };
+                            shared.stats.lock().unwrap().0 += 1;
+                            use periscope_core::GpuPicture as _;
+                            let (w, h) = (picture.width(), picture.height());
+                            let (sw, sh) = visible(screen, w, h);
+                            if shared.shown() != Some((sw, sh)) {
+                                sink.resize(sw as u16, sh as u16);
+                            }
+                            report_size(&shared, &updates, (sw, sh));
+                            // A copy in memory now and then (a screenshot, the
+                            // computer's picture in the list).
+                            if sink.snapshot_wanted()
+                                && let Some(rgba) = picture.pixels()
+                            {
+                                blit_cropped(&*sink, &rgba, w, sw, sh);
+                                sink.commit();
+                            }
+                            sink.present_gpu(Box::new(picture));
+                            if !on_card {
+                                on_card = true;
+                                tracing::info!("pictures shown straight from the graphics card");
+                                let _ = updates.send(StreamUpdate::PicturesOnCard(true));
+                            }
+                            if first_frame {
+                                first_frame = false;
+                                let _ = updates.send(StreamUpdate::FirstFrame);
+                            }
+                            continue;
+                        }
+                        Some(Err(e)) => {
+                            tracing::warn!("pictures can't be kept on the graphics card ({e}); through memory instead");
+                            card_off = true;
+                            shared.done.fetch_add(1, Ordering::Relaxed);
+                            // This unit went in: the next picture comes out
+                            // through memory.
+                            if on_card {
+                                on_card = false;
+                                sink.gpu_pictures_stopped();
+                                let _ = updates.send(StreamUpdate::PicturesOnCard(false));
+                            }
+                            continue;
+                        }
+                        None => {
+                            // The sink couldn't show one (or the decoder left
+                            // the card): through memory from here.
+                            if on_card {
+                                on_card = false;
+                                sink.gpu_pictures_stopped();
+                                let _ = updates.send(StreamUpdate::PicturesOnCard(false));
+                            }
+                        }
+                    }
+                }
                 let (decoded, hardware) = match video {
                     Video::H264 => (decoder.decode_rgba(&data), decoder.on_hardware()),
                     #[cfg(any(target_os = "linux", windows))]
@@ -2053,5 +2140,78 @@ mod tests {
             p.translate(VncInput::Key { keysym: 0xff52, down: true, keycode: 0xC8 }, 1, 1),
             vec!["e 103 1"]
         );
+    }
+
+    /// A sink that takes pictures on the card, as the app's does on Linux:
+    /// what it's given, and how often a copy was put in memory.
+    #[cfg(target_os = "linux")]
+    #[derive(Default)]
+    struct CardSink {
+        pictures: Mutex<Vec<(u32, u32, Vec<u8>)>>,
+        commits: AtomicU64,
+        snapshot: AtomicBool,
+    }
+
+    #[cfg(target_os = "linux")]
+    impl FrameSink for CardSink {
+        fn resize(&self, _: u16, _: u16) {}
+        fn blit(&self, _: u16, _: u16, _: u16, _: u16, _: &[u8]) {}
+        fn copy_rect(&self, _: u16, _: u16, _: u16, _: u16, _: u16, _: u16) {}
+        fn commit(&self) {
+            self.commits.fetch_add(1, Ordering::Relaxed);
+        }
+        fn snapshot_wanted(&self) -> bool {
+            self.snapshot.swap(false, Ordering::Relaxed)
+        }
+        fn takes_gpu_pictures(&self) -> bool {
+            true
+        }
+        fn present_gpu(&self, picture: Box<dyn periscope_core::GpuPicture>) {
+            assert!(picture.dma_buf().is_some(), "a picture on the card is a DMA-BUF");
+            let pixels = picture.pixels().unwrap_or_default();
+            self.pictures.lock().unwrap().push((picture.width(), picture.height(), pixels));
+        }
+    }
+
+    /// An agent's H.264, decoded on the card once the hardware decoder has
+    /// passed its trial, goes to a sink that takes such pictures as they are:
+    /// the app is told, and a copy reaches memory when one is wanted.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn pictures_stay_on_the_card_once_the_hardware_decoder_is_trusted() {
+        if periscope_rdp::video_hw::FfmpegDecoder::new(periscope_rdp::video_hw::Codec::H264).is_err() {
+            assert!(std::env::var("PERISCOPE_EXPECT_HW").is_err(), "expected a hardware decoder");
+            eprintln!("skipped: no hardware decoder");
+            return;
+        }
+        let stream = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../periscope-rdp/tests/fixtures/stream_360p.h264")).unwrap();
+        let mut starts: Vec<usize> = (0..stream.len() - 4).filter(|&i| stream[i..i + 4] == [0, 0, 0, 1] && stream[i + 4] & 0x1f == 9).collect();
+        starts.push(stream.len());
+        let sink = Arc::new(CardSink::default());
+        let shared = Arc::new(Shared::default());
+        let (jobs, updates) = spawn_decoder(sink.clone(), shared.clone(), true).unwrap();
+        jobs.send(Job::Screen(640, 360)).unwrap();
+        for (n, unit) in starts.windows(2).map(|w| &stream[w[0]..w[1]]).enumerate() {
+            if n == 40 {
+                sink.snapshot.store(true, Ordering::Relaxed);
+            }
+            jobs.send(Job::Frame(Arc::from(unit), Video::H264)).unwrap();
+        }
+        drop(jobs);
+        let mut on_card = false;
+        let mut first = false;
+        while let Ok(u) = updates.recv_timeout(Duration::from_secs(10)) {
+            match u {
+                StreamUpdate::PicturesOnCard(on) => on_card = on,
+                StreamUpdate::FirstFrame => first = true,
+                _ => {}
+            }
+        }
+        let pictures = sink.pictures.lock().unwrap();
+        assert!(first && on_card, "told: first picture {first}, on the card {on_card}");
+        // The first few go through memory, as the trial against OpenH264 does.
+        assert!(pictures.len() >= 50, "only {} pictures on the card", pictures.len());
+        assert!(pictures.iter().all(|(w, h, p)| (*w, *h) == (640, 360) && p.len() == 640 * 360 * 4));
+        assert!(sink.commits.load(Ordering::Relaxed) >= 1, "no copy reached memory when one was wanted");
     }
 }

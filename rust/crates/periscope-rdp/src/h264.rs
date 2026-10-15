@@ -87,6 +87,12 @@ pub(crate) trait HwDecoder: Send {
     /// Drops everything for a new stream, whose first picture may take as
     /// long as the very first did.
     fn reset(&mut self) {}
+
+    /// The FFmpeg decoder underneath, which can keep pictures on the card.
+    #[cfg(any(target_os = "linux", windows))]
+    fn on_card(&mut self) -> Option<&mut crate::video_hw::FfmpegDecoder> {
+        None
+    }
 }
 
 /// MS-RDPEGFX AVC420 is full-range BT.709, whatever a decoder assumes.
@@ -292,6 +298,24 @@ impl AnyFramingDecoder {
         let frame = H264Decoder::decode(self, data).ok()?;
         let (w, h) = (frame.width(), frame.height());
         (w > 0 && h > 0).then(|| (frame.into_data(), w, h))
+    }
+
+    /// Once the hardware decoder has passed its trial: [data]'s picture kept
+    /// on the graphics card (see video_hw::FfmpegDecoder::decode_on_card).
+    /// None while it isn't on hardware that can (decode_rgba then).
+    #[cfg(any(target_os = "linux", windows))]
+    pub fn decode_on_card(&mut self, data: &[u8]) -> Option<Result<Option<crate::video_hw::CardPicture>, String>> {
+        let Mode::Hardware { hw, .. } = &mut self.mode else { return None };
+        let ff = hw.on_card()?;
+        let pts = self.frame;
+        self.frame += 1;
+        if is_annex_b(data) {
+            self.annex_b.clear();
+            self.annex_b.extend_from_slice(data);
+        } else {
+            avc_to_annex_b_into(data, &mut self.annex_b);
+        }
+        Some(ff.decode_on_card(&self.annex_b, pts))
     }
 
     /// With the device's hardware decoder on trial, when it has one and

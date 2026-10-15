@@ -118,3 +118,18 @@ decoder (checked 2026-09-27).
 
 **Remove this once IronRDP decodes such streams**, then drop the `[patch]`
 entry.
+
+## irondash_texture
+
+A vendored copy of the `irondash_texture` crate 0.5.0 (MIT) with one change:
+on Windows it can make the GPU surface textures it already describes,
+`BoxedTextureDescriptor<DxgiSharedHandle>` and
+`BoxedTextureDescriptor<ID3D11Texture2D>`. 0.5.0 has their
+`TextureInfoProvider` but not the `PlatformTextureWithProvider` that
+`Texture::new_with_provider` needs, so only pixel buffer textures could be
+made. Periscope's pictures kept on the graphics card (Windows) are a DXGI
+shared texture, so they need the first.
+
+The added lines are marked "Periscope" in `src/platform/win32/mod.rs`.
+**Remove this once irondash_texture makes them itself**, then drop the
+`[patch.crates-io]` entry in `rust/Cargo.toml`.

@@ -13,6 +13,10 @@ mod android;
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 pub mod api;
 
+/// Pictures still on the graphics card shown as they are (Linux).
+#[cfg(target_os = "linux")]
+mod card_texture;
+
 // Injected by flutter_rust_bridge codegen; regenerate with
 // `flutter_rust_bridge_codegen generate`.
 mod frb_generated;
