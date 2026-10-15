@@ -8,6 +8,7 @@ import '../../../app/app_scope.dart';
 import '../../../app/place_back.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
+import '../../../core/widgets/ps_select.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../../files/downloads.dart' show formatBytes;
@@ -38,14 +39,15 @@ class _DeployScreenState extends State<DeployScreen>
   Future<Map<String, Object?>> fetch() async =>
       ((await _server.api('GET', '/deploy')) as Map).cast<String, Object?>();
 
-  Future<void> _updateAll() async {
+  /// Updates [ids] (every computer behind, without), as the web console's.
+  Future<void> _updateAll([List<int>? ids]) async {
     final l = context.l10n;
     Map? sent;
     if (await attempt(context, () async {
           sent = await _server.api(
             'POST',
             '/deploy/update',
-            body: const {},
+            body: ids == null ? const {} : <String, Object?>{'devices': ids},
           ) as Map;
         }) &&
         mounted) {
@@ -79,10 +81,14 @@ class _DeployScreenState extends State<DeployScreen>
     if (await attempt(
       context,
       () => _server.api('DELETE', '/deploy/keys/${key['token']}'),
+      done: l.deployKeyRevoked('${key['name']}'),
     )) {
       await reload();
     }
   }
+
+  /// Turned-off keys, shown or kept out of the way (the web's too).
+  bool _showRevoked = false;
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +100,13 @@ class _DeployScreenState extends State<DeployScreen>
       ),
       body: data == null
           ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
-          : AdaptivePage(children: _groups(l)),
+          : AdaptivePage(
+              intro: Text(
+                l.deployIntro,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              children: _groups(l),
+            ),
     );
   }
 
@@ -102,14 +114,21 @@ class _DeployScreenState extends State<DeployScreen>
     final colors = PsColors.of(context);
     final builds = _list('builds');
     final devices = _list('devices');
-    final keys = _list('keys');
+    final allKeys = _list('keys');
+    final revokedCount = allKeys.where((k) => k['revoked'] == true).length;
+    final keys = allKeys
+        .where((k) => _showRevoked || k['revoked'] != true)
+        .toList();
     final behind = devices
         .where((d) => d['state'] == 'behind' && d['online'] == true)
         .length;
+    final current = devices.where((d) => d['state'] == 'current').length;
     return <Widget>[
+      // As the web console's: how many are on the newest build, the builds
+      // here (each with its hash), then each computer.
       SettingsGroup(
-        title: l.deployBuilds,
-        footer: l.deployBuildsBody,
+        title: l.deployUpdates,
+        footer: l.deployOnBuild(current, devices.length),
         children: <Widget>[
           for (final b in builds)
             SettingsRow(
@@ -118,16 +137,9 @@ class _DeployScreenState extends State<DeployScreen>
               title: '${b['label']}',
               subtitle: b['sha256'] == null
                   ? l.deployNoBuild
-                  : l.deployBuildInfo(
-                      formatBytes((b['size'] as num?)?.toInt() ?? 0),
-                      agoText(context, (b['modified'] as num?)?.toInt()),
-                    ),
+                  : '${l.deployBuildHash(_short('${b['sha256']}'))} · '
+                        '${l.deployBuildInfo(formatBytes((b['size'] as num?)?.toInt() ?? 0), agoText(context, (b['modified'] as num?)?.toInt()))}',
             ),
-        ],
-      ),
-      SettingsGroup(
-        title: l.deployUpdates,
-        children: <Widget>[
           if (devices.isEmpty)
             SettingsRow(icon: PsIcons.monitor, title: l.computersNone)
           else
@@ -138,16 +150,34 @@ class _DeployScreenState extends State<DeployScreen>
                     : PsIcons.checkCircle,
                 iconColor: d['state'] == 'behind' ? colors.accent : null,
                 title: '${d['name']}',
-                subtitle: l.deployComputerInfo(
-                  '${d['label']}',
-                  '${d['version'] ?? '?'}',
-                ),
-                trailing: Text(switch (d['state']) {
-                  'current' => l.agentCurrent,
-                  'behind' => l.agentBehind,
-                  'no-build' => l.agentNoBuild,
-                  _ => l.agentUnknown,
-                }, style: Theme.of(context).textTheme.bodySmall),
+                subtitle: <String>[
+                  l.deployComputerInfo(
+                    '${d['label']}',
+                    '${d['version'] ?? '?'}',
+                  ),
+                  switch (d['state']) {
+                    'current' => l.agentCurrent,
+                    'behind' => l.agentBehind,
+                    'no-build' => l.agentNoBuild,
+                    _ => l.agentUnknown,
+                  },
+                  // When it happens, as the web says it.
+                  if (d['online'] != true)
+                    l.deployNoteOffline
+                  else if (d['state'] == 'behind' && d['in_use'] == true)
+                    l.deployNoteAfterSession,
+                ].join(' · '),
+                // Each one updated on its own, as the web's rows.
+                trailing: d['state'] == 'behind'
+                    ? TextButton(
+                        onPressed: d['online'] == true
+                            ? () => unawaited(
+                                _updateAll(<int>[(d['id'] as num).toInt()]),
+                              )
+                            : null,
+                        child: Text(l.deployUpdateOne),
+                      )
+                    : null,
               ),
           if (devices.isNotEmpty)
             SettingsLink(
@@ -162,7 +192,21 @@ class _DeployScreenState extends State<DeployScreen>
         title: l.deployKeys,
         footer: l.deployKeysBody,
         children: <Widget>[
+          if (allKeys.isEmpty)
+            SettingsRow(
+              icon: PsIcons.barcode,
+              title: l.deployKeysNoneTitle,
+              subtitle: l.deployKeysNoneBody,
+            ),
           for (final k in keys) _keyRow(l, k),
+          if (revokedCount > 0)
+            SettingsLink(
+              icon: _showRevoked ? PsIcons.eyeSlash : PsIcons.eye,
+              title: _showRevoked
+                  ? l.deployKeysHideOff(revokedCount)
+                  : l.deployKeysShowOff(revokedCount),
+              onTap: () => setState(() => _showRevoked = !_showRevoked),
+            ),
           SettingsLink(
             icon: PsIcons.plus,
             title: l.deployKeyNew,
@@ -247,7 +291,10 @@ class _NewKeyState extends State<_NewKey> {
   final TextEditingController _name = TextEditingController();
   final TextEditingController _group = TextEditingController(text: 'Home');
   final TextEditingController _uses = TextEditingController();
-  final TextEditingController _days = TextEditingController();
+
+  /// How long it works: 1, 7 or 30 days, or until turned off (null), as
+  /// the web console's choice.
+  int? _days = 30;
   String _access = 'unattended';
   Map<String, Object?>? _made;
   String? _error;
@@ -264,7 +311,6 @@ class _NewKeyState extends State<_NewKey> {
     _name.dispose();
     _group.dispose();
     _uses.dispose();
-    _days.dispose();
     super.dispose();
   }
 
@@ -275,7 +321,7 @@ class _NewKeyState extends State<_NewKey> {
     });
     try {
       final uses = int.tryParse(_uses.text.trim());
-      final days = int.tryParse(_days.text.trim());
+      final days = _days;
       final body = await widget.server.api(
         'POST',
         '/deploy/keys',
@@ -346,12 +392,21 @@ class _NewKeyState extends State<_NewKey> {
                 TextField(
                   controller: _uses,
                   keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: l.deployKeyMaxUses),
+                  decoration: InputDecoration(
+                    labelText: l.deployKeyMaxUses,
+                    hintText: l.shareLinkAnyNumber,
+                  ),
                 ),
-                TextField(
-                  controller: _days,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: l.deployKeyDays),
+                PsSelect<int>(
+                  value: _days ?? 0,
+                  decoration: InputDecoration(labelText: l.deployKeyWorksFor),
+                  options: <(int, String)>[
+                    (1, l.deployKeyDaysOption(1)),
+                    (7, l.deployKeyDaysOption(7)),
+                    (30, l.deployKeyDaysOption(30)),
+                    (0, l.deployKeyUntilOff),
+                  ],
+                  onChanged: (v) => setState(() => _days = v == 0 ? null : v),
                 ),
               ] else ...<Widget>[
                 Text(
@@ -390,3 +445,6 @@ class _NewKeyState extends State<_NewKey> {
     );
   }
 }
+
+/// A hash's first eight characters, as the web console shows a build's.
+String _short(String sha) => sha.length > 8 ? sha.substring(0, 8) : sha;

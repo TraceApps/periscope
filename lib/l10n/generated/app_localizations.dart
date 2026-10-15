@@ -10372,18 +10372,6 @@ abstract class AppLocalizations {
   /// **'{name} is a member now.'**
   String peopleMadeMember(String name);
 
-  /// No description provided for @deployBuilds.
-  ///
-  /// In en, this message translates to:
-  /// **'Agent Builds'**
-  String get deployBuilds;
-
-  /// No description provided for @deployBuildsBody.
-  ///
-  /// In en, this message translates to:
-  /// **'What the server hands to computers that join or update.'**
-  String get deployBuildsBody;
-
   /// No description provided for @deployNoBuild.
   ///
   /// In en, this message translates to:
@@ -10461,12 +10449,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Uses (blank for no limit)'**
   String get deployKeyMaxUses;
-
-  /// No description provided for @deployKeyDays.
-  ///
-  /// In en, this message translates to:
-  /// **'Days it works (blank for no end)'**
-  String get deployKeyDays;
 
   /// No description provided for @deployKeyMake.
   ///

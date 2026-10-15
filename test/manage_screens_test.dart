@@ -381,6 +381,20 @@ class _Fake {
               'url': 'http://srv/join/k1',
               'command': 'curl -fsSL http://srv/join/k1/install.sh | sh',
             },
+            {
+              'token': 'k0',
+              'name': 'Old rollout',
+              'owner': 'Jay',
+              'group': 'Office',
+              'access': 'unattended',
+              'created': 1,
+              'expires': null,
+              'max_uses': null,
+              'uses': 1,
+              'revoked': true,
+              'url': 'http://srv/join/k0',
+              'command': 'curl -fsSL http://srv/join/k0/install.sh | sh',
+            },
           ],
         });
       case ('POST', '/api/devices/bulk'):
@@ -1005,7 +1019,9 @@ void main() {
     final fake = await open(tester, const _Launcher());
     await tester.tap(find.text('People'));
     await settle(tester);
-    expect(find.text('Jay (You)'), findsOneWidget);
+    // Their name, with You as a pill beside it (the web console's way).
+    expect(find.text('Jay'), findsWidgets);
+    expect(find.text('You'), findsOneWidget);
     expect(find.text('Invite for a member'), findsOneWidget);
     await tester.tap(find.byTooltip('Invite Person'));
     await tester.pumpAndSettle();
@@ -1054,6 +1070,20 @@ void main() {
     expect(find.text('No build on this server'), findsOneWidget);
     expect(find.text('Office rollout'), findsOneWidget);
     expect(find.textContaining('3 of 10 computers added'), findsOneWidget);
+    // As the web console's: each computer behind has its own Update, and a
+    // turned-off key stays out of the way until asked for.
+    expect(find.widgetWithText(TextButton, 'Update'), findsOneWidget);
+    expect(find.text('Old rollout'), findsNothing);
+    await tester.tap(find.text('Show 1 Turned Off'));
+    await settle(tester);
+    expect(find.text('Old rollout'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Update'));
+    await settle(tester);
+    expect(fake.changes.last, (
+      'POST',
+      '/api/deploy/update',
+      '{"devices":[1]}',
+    ));
     await tester.tap(find.text('Update All (1)'));
     await settle(tester);
     expect(fake.changes.last, ('POST', '/api/deploy/update', '{}'));

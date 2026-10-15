@@ -6330,13 +6330,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deployBuilds => 'Agent Builds';
-
-  @override
-  String get deployBuildsBody =>
-      'What the server hands to computers that join or update.';
-
-  @override
   String get deployNoBuild => 'No build on this server';
 
   @override
@@ -6390,9 +6383,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deployKeyMaxUses => 'Uses (blank for no limit)';
-
-  @override
-  String get deployKeyDays => 'Days it works (blank for no end)';
 
   @override
   String get deployKeyMake => 'Make Deploy Key';

@@ -95,10 +95,18 @@ class _PeopleScreenState extends State<PeopleScreen>
       body: p == null
           ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
           : AdaptivePage(
-              children: <Widget>[
-                SettingsGroup(
-                  children: <Widget>[for (final x in p.people) _row(l, x)],
+              // "3 people, 1 admin", then invites waiting, then everyone:
+              // the web console's order.
+              intro: Text(
+                l.peopleSummary(
+                  l.healthPeople(p.people.length),
+                  l.peopleAdminsCount(
+                    p.people.where((x) => x['role'] == 'admin').length,
+                  ),
                 ),
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              children: <Widget>[
                 if (p.invites.isNotEmpty)
                   SettingsGroup(
                     title: l.peopleInvites,
@@ -106,6 +114,9 @@ class _PeopleScreenState extends State<PeopleScreen>
                       for (final i in p.invites) _inviteRow(l, i),
                     ],
                   ),
+                SettingsGroup(
+                  children: <Widget>[for (final x in p.people) _row(l, x)],
+                ),
               ],
             ),
     );
@@ -139,16 +150,35 @@ class _PeopleScreenState extends State<PeopleScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(
-                    p['you'] == true ? '$name (${l.peopleYou})' : name,
-                    style: t.titleSmall,
+                  // Their name, with You and Two-step on as pills, as the
+                  // web console's list shows them.
+                  Wrap(
+                    spacing: Tk.s2,
+                    runSpacing: Tk.s1,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      Text(name, style: t.titleSmall),
+                      if (p['you'] == true) _Pill(l.peopleYou, accent: true),
+                      if (p['two_step'] == true)
+                        _Pill(
+                          l.peopleTwoStep,
+                          icon: PsIcons.shieldCheck,
+                          tooltip: l.peopleTwoStepLabel,
+                        ),
+                    ],
                   ),
+                  // Username, computers, last about ("Never" when never).
                   Text(
-                    last == null
-                        ? '${p['username']}'
-                        : l.peopleLastActive(
-                            _midSentence(l, agoText(context, last)),
-                          ),
+                    <String>[
+                      '${p['username']}',
+                      l.hostsCount((p['computers'] as num?)?.toInt() ?? 0),
+                      if (last == null)
+                        l.peopleLastActive(l.manageNever.toLowerCase())
+                      else
+                        l.peopleLastActive(
+                          _midSentence(l, agoText(context, last)),
+                        ),
+                    ].join(', '),
                     style: t.bodySmall?.copyWith(color: c.textSecondary),
                   ),
                 ],
@@ -330,5 +360,45 @@ class _InviteDialogState extends State<_InviteDialog> {
         ),
       ],
     );
+  }
+}
+
+/// A small pill beside a person's name (You, Two-step on), as the web
+/// console's tag pills.
+class _Pill extends StatelessWidget {
+  const _Pill(this.label, {this.accent = false, this.icon, this.tooltip});
+  final String label;
+  final bool accent;
+  final IconData? icon;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final color = accent ? c.accent : c.textSecondary;
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: Tk.s2, vertical: 2),
+      decoration: BoxDecoration(
+        color: accent ? c.accentMuted : c.surfaceHigh,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (icon != null) ...<Widget>[
+            Icon(icon, size: 12, color: color),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+    return tooltip == null ? pill : Tooltip(message: tooltip!, child: pill);
   }
 }

@@ -16,6 +16,8 @@
 
 ### Changed
 
+- **The app's Deploy page matches the web console's:** how many computers are on the server's build, each build with its hash, an Update button on each computer behind (with when it'll happen), install keys that work for 1, 7 or 30 days or until turned off (30 to start, as on the web), turned-off keys kept out of the way until shown, and a message when one is turned off.
+- **The app's People list matches the web console's:** "3 people, 1 admin" at the top, invites waiting first, You and Two-step on beside a name, and each person's computers and when they were last active ("Never" when never).
 - **A computer's menu has the same items in the same order in the app and the web console:** Connect, Files, Wake, Power, then the rest. The app's menu gains Connect, and Files and the Power menu for the server's computers; the web's gains Select.
 - **The Kind filter matches:** only the kinds you have, each with its icon, in the same order (Agent, RDP, VNC, SSH, SFTP), and only when there are two or more to choose from.
 - **The server guide says to keep any login page off Periscope Server** (Cloudflare Access, Authelia or Authentik as forward auth, basic auth at the proxy): the agents, the app and the links you send (Help Someone, share, invite, install) can't get past one, and leaving their paths open leaves nearly the whole server open. Single Sign-On is how to use the same account instead.
