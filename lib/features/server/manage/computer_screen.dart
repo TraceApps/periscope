@@ -474,7 +474,10 @@ class _ComputerScreenState extends State<ComputerScreen>
 
   Future<void> _remove() async {
     final l = context.l10n;
-    final uninstall = ValueNotifier<bool>(false);
+    // Its agent uninstalled too: what's usually meant by removing a
+    // computer (the web console's start too).
+    final uninstall = ValueNotifier<bool>(true);
+    final online = data!['online'] == true;
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -491,6 +494,11 @@ class _ComputerScreenState extends State<ComputerScreen>
                 value: on,
                 onChanged: (v) => uninstall.value = v ?? false,
                 title: Text(l.deviceRemoveUninstall),
+                subtitle: Text(
+                  online
+                      ? l.deviceRemoveUninstallOnline
+                      : l.deviceRemoveUninstallOffline,
+                ),
               ),
             ),
           ],

@@ -38,6 +38,7 @@ class SessionStateOverlay extends StatefulWidget {
     required this.detail,
     required this.onReconnect,
     required this.onClose,
+    this.onStopRetrying,
     this.onEdit,
     this.technical,
     this.onWakeAndConnect,
@@ -63,6 +64,10 @@ class SessionStateOverlay extends StatefulWidget {
   final String detail;
   final VoidCallback onReconnect;
   final VoidCallback onClose;
+
+  /// Cancel while it reconnects: given up on, the session left ended with
+  /// Reconnect (as the browser's), rather than closed. [onClose] without one.
+  final VoidCallback? onStopRetrying;
   final VoidCallback? onEdit;
 
   /// The error as the protocol reported it, when [detail] puts it in plain
@@ -313,7 +318,7 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: <Widget>[
                             TextButton(
-                              onPressed: widget.onClose,
+                              onPressed: widget.onStopRetrying ?? widget.onClose,
                               child: Text(l.commonCancel),
                             ),
                             if (counting)

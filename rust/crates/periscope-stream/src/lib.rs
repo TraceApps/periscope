@@ -355,8 +355,8 @@ const SILENT_FOR: Duration = Duration::from_millis(3500);
 pub const REPLACED: &str = "another device connected to the computer";
 
 /// How long a dropped session tries to connect again in place before it
-/// says it's over.
-const RECONNECT_FOR: Duration = Duration::from_secs(30);
+/// says it's over: a minute and a half, as the browser viewer tries.
+const RECONNECT_FOR: Duration = Duration::from_secs(90);
 
 /// What the app asked of a session, carried to the next when it connects
 /// again in place.

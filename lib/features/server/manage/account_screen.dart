@@ -257,13 +257,21 @@ class _AccountScreenState extends State<AccountScreen>
 
   Future<void> _password() async {
     final l = context.l10n;
-    final changed = await showDialog<bool>(
+    // True: changed, and other devices signed out; false: changed alone.
+    final signedOut = await showDialog<bool>(
       context: context,
       builder: (_) => _ChangePassword(_server),
     );
-    if (changed == true && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l.accountPasswordChanged)));
+    if (signedOut != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            signedOut
+                ? l.accountPasswordChanged
+                : l.accountPasswordChangedAlone,
+          ),
+        ),
+      );
     }
   }
 
@@ -539,9 +547,14 @@ class _ChangePassword extends StatefulWidget {
 class _ChangePasswordState extends State<_ChangePassword> {
   final TextEditingController _current = TextEditingController();
   final TextEditingController _next = TextEditingController();
+  final TextEditingController _again = TextEditingController();
 
   /// Strong enough for this server (StrengthMeter), where it asks.
   bool _strongOk = true;
+
+  /// The server asks for a strong password (said by its judge): the hint
+  /// says so, as the web console's does.
+  bool _strongAsked = false;
   bool _busy = false;
   String? _error;
 
@@ -550,17 +563,26 @@ class _ChangePasswordState extends State<_ChangePassword> {
     super.initState();
     _current.addListener(() => setState(() {}));
     _next.addListener(() => setState(() {}));
+    _again.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
     _current.dispose();
     _next.dispose();
+    _again.dispose();
     super.dispose();
   }
 
+  bool get _filled =>
+      _current.text.isNotEmpty &&
+      _next.text.isNotEmpty &&
+      _again.text.isNotEmpty;
+
   Future<void> _go() async {
-    if (_busy || _current.text.isEmpty || _next.text.isEmpty || !_strongOk) {
+    if (_busy || !_filled || !_strongOk) return;
+    if (_next.text != _again.text) {
+      setState(() => _error = context.l10n.backupPasswordMismatch);
       return;
     }
     setState(() {
@@ -568,12 +590,14 @@ class _ChangePasswordState extends State<_ChangePassword> {
       _error = null;
     });
     try {
-      await widget.server.api(
+      final r = await widget.server.api(
         'PUT',
         '/me/password',
         body: {'current': _current.text, 'password': _next.text},
       );
-      if (mounted) Navigator.of(context).pop(true);
+      // Whether other devices were signed out, said as the web says it.
+      final signedOut = r is Map && r['signed_out'] == true;
+      if (mounted) Navigator.of(context).pop(signedOut);
     } on ServerException catch (e) {
       if (mounted) {
         setState(() {
@@ -603,18 +627,32 @@ class _ChangePasswordState extends State<_ChangePassword> {
             PasswordField(
               controller: _next,
               labelText: l.accountPasswordNew,
-              onSubmitted: (_) => unawaited(_go()),
+              helperText: _strongAsked
+                  ? l.accountPasswordHintStrong
+                  : l.serverPasswordHint,
             ),
             StrengthMeter(
               password: _next,
               // Signed in: the server counts one's name and username as
               // it has them now.
-              judge: (pw) => widget.server.passwordStrength(
-                widget.server.url ?? '',
-                pw,
-                asMe: true,
-              ),
+              judge: (pw) async {
+                final r = await widget.server.passwordStrength(
+                  widget.server.url ?? '',
+                  pw,
+                  asMe: true,
+                );
+                if (r != null && r.required != _strongAsked && mounted) {
+                  setState(() => _strongAsked = r.required);
+                }
+                return r;
+              },
               onOk: (ok) => setState(() => _strongOk = ok),
+            ),
+            const SizedBox(height: Tk.s3),
+            PasswordField(
+              controller: _again,
+              labelText: l.accountPasswordAgain,
+              onSubmitted: (_) => unawaited(_go()),
             ),
             if (_error != null) ...<Widget>[
               const SizedBox(height: Tk.s3),
@@ -632,11 +670,10 @@ class _ChangePasswordState extends State<_ChangePassword> {
           child: Text(l.commonCancel),
         ),
         FilledButton(
-          onPressed:
-              _busy || _current.text.isEmpty || _next.text.isEmpty || !_strongOk
+          onPressed: _busy || !_filled || !_strongOk
               ? null
               : () => unawaited(_go()),
-          child: Text(l.manageSave),
+          child: Text(l.accountPasswordChange),
         ),
       ],
     );

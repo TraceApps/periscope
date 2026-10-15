@@ -9,6 +9,11 @@
 
 ### Fixed
 
+- **Removing a computer means the same in the app and the web console:** "Also uninstall Periscope Agent from it" now starts ticked in the app too (it was unticked there and ticked on the web), with the same note on what happens when the computer is online or offline.
+- **Cancel while a session reconnects gives up without closing it,** in the app as in the browser: the session stays, ended, with Reconnect. An agent session also keeps trying for a minute and a half in the app, as the browser does (it was half a minute).
+- **Changing your password in the app asks for it twice,** says how strong it needs to be, and says whether your other devices were signed out, as the web console does. On the web, an account that signs in only with a provider is told it has no password, as the app says, instead of being shown a form it can't use.
+- **The web console's computer page writes a date as a date** ("last seen Oct 9", not "oct 9").
+- **Shared Files no longer shows in an agent session's menu in the app,** where it did nothing (it's for RDP; an agent session has Send Files and Browse Files).
 - **Sound comes back by itself when the speaker or headset changes:** a Bluetooth headset dropping out (or the sound server restarting) left a Periscope computer's sound silent until Mute and Unmute, while the failed output kept the processor busy. The app now opens the output again, every two seconds until one plays.
 - **Show Performance reads the same in the app and the browser:** the picture's codec as "H.265, hardware" (the browser says hardware or software where it knows), how long a picture takes to decode as its own Decode figure in the app too, and the same reasons in the same order for a slow picture.
 - **A computer that wakes shows as online sooner:** a Windows agent didn't notice it had slept (the timer it compared the clock with ran on through the sleep), so it found its connection to the server gone only at its next ping, up to half a minute later. It now uses Windows' own count of time awake. After waking, the agent also tries the server every second for half a minute, while the network comes back, instead of waiting longer after each failed try.

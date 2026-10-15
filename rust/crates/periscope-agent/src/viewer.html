@@ -4019,7 +4019,8 @@ document.getElementById('retryCancel').addEventListener('click', () => {
   retryCut?.();
   try { if (pendingPc && pendingPc !== conn?.pc) pendingPc.close(); } catch {}
   try { conn?.pc.close(); } catch {}
-  showEnded('The connection dropped, and you stopped reconnecting.');
+  // The app's and the web console's words (sessionConnectionLost).
+  showEnded('The connection was lost.');
 });
 // Each round of trying, so one given up on (Cancel) stops where it is, even
 // mid-try, and a Reconnect after it starts afresh.

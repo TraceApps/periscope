@@ -22,6 +22,7 @@ export const STRINGS = {
   "accountPasswordCurrent": "Current Password",
   "accountPasswordHintStrong": "At least 10 characters, and hard to guess.",
   "accountPasswordNew": "New Password",
+  "accountPasswordNone": "No password. You sign in with a provider.",
   "accountPhoto": "Photo",
   "accountPhotoBody": "Shown beside your name to everyone here, in the app and the web console.",
   "accountPhotoRemoved": "Photo removed.",

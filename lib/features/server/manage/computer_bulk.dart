@@ -127,7 +127,8 @@ Future<bool> bulkRemove(
   List<int> ids,
 ) async {
   final l = context.l10n;
-  final uninstall = ValueNotifier<bool>(false);
+  // Their agents uninstalled too, as the web console starts it.
+  final uninstall = ValueNotifier<bool>(true);
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -144,6 +145,7 @@ Future<bool> bulkRemove(
               value: on,
               onChanged: (v) => uninstall.value = v ?? false,
               title: Text(l.bulkUninstall),
+              subtitle: Text(l.bulkUninstallHint),
             ),
           ),
         ],

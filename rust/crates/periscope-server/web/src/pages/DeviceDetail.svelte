@@ -132,7 +132,10 @@
   const asleep = $derived(!d?.online && !!d?.can_wake);
 
   // "Offline, last seen 16 min ago", in the app's words.
-  const seen = (status) => d?.last_seen ? t('computerStatusSeen', { status, when: ago(d.last_seen, false).toLowerCase() }) : status;
+  // "Asleep, last seen 16 min ago": just now and yesterday in lower case
+  // mid-sentence, a date as it's written ("Oct 9"), as the app says it.
+  const seenWhen = (when) => (when === t('timeJustNow') || when === t('timeYesterday') ? when.toLowerCase() : when);
+  const seen = (status) => d?.last_seen ? t('computerStatusSeen', { status, when: seenWhen(ago(d.last_seen, false)) }) : status;
 
   function wake() {
     wakeFlow = true;

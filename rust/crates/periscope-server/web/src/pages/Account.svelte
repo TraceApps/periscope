@@ -19,6 +19,12 @@
 
   let { user, onRenamed, onChanged } = $props();
 
+  // Whether this account has a password at all: one made by a sign-in
+  // provider has none to change, or to confirm two-step changes with (the
+  // app's Account says the same). Taken as yes until the server says.
+  let hasPassword = $state(true);
+  api('GET', '/me/sso').then((info) => { hasPassword = info?.has_password !== false; }).catch(() => {});
+
   // Your photo: picked, cut to a square here, and kept by the server (the
   // app's Account does the same).
   let photoInput = $state();
@@ -226,6 +232,12 @@
   <SyncCard />
   <WakeRoutersCard {user} />
 
+  {#if !hasPassword}
+  <section class="card panel">
+    <h2>{t('accountPassword')}</h2>
+    <p class="muted">{t('accountPasswordNone')}</p>
+  </section>
+  {:else}
   <form class="card panel" onsubmit={savePassword}>
     <h2>{t('accountPassword')}</h2>
     <p class="muted">{t('accountPasswordBody')}</p>
@@ -248,6 +260,7 @@
       <button class="button primary" disabled={busy || !strongEnough}>{t('accountPasswordChange')}</button>
     </div>
   </form>
+  {/if}
 
   <section class="card panel">
     <h2>{t('accountTwoStep')}</h2>
@@ -259,8 +272,9 @@
     {#if twoStepError && !setup && !confirming}<p class="error" role="alert">{twoStepError}</p>{/if}
     <div class="end">
       {#if twoStep}
-        <button class="button" type="button" onclick={() => { confirming = 'codes'; twoStepError = ''; }}>{t('accountRecoveryNew')}</button>
-        <button class="button" type="button" onclick={() => { confirming = 'off'; twoStepError = ''; }}>{t('manageTurnOff')}</button>
+        <!-- Both are confirmed with the password: without one, there's none to give. -->
+        <button class="button" type="button" disabled={!hasPassword} onclick={() => { confirming = 'codes'; twoStepError = ''; }}>{t('accountRecoveryNew')}</button>
+        <button class="button" type="button" disabled={!hasPassword} onclick={() => { confirming = 'off'; twoStepError = ''; }}>{t('manageTurnOff')}</button>
       {:else}
         <button class="button primary" type="button" onclick={startSetup}>{t('manageTurnOn')}</button>
       {/if}

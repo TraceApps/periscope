@@ -1568,6 +1568,22 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (go && mounted) _reconnect();
   }
 
+  /// Cancel while it reconnects: given up on, and the session left ended
+  /// with Reconnect, as the browser viewer and the web console leave it.
+  void _stopRetrying() {
+    _reconnectTimer?.cancel();
+    _teardown();
+    setState(() {
+      _hasFrame = false;
+      _retrying = false;
+      _resuming = false;
+      _ended = true;
+      _unreachable = false;
+      _status = context.l10n.sessionConnectionLost;
+      _technical = null;
+    });
+  }
+
   void _reconnect({bool retrying = false}) {
     _reconnectTimer?.cancel();
     _technical = null;
@@ -4400,7 +4416,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               PsIcons.folderOpen,
               l.hostCardBrowseFiles,
             ),
-            if (!_isVnc && (_host.shareFolder ?? settings.shareFolder))
+            // RDP's drive on the computer; an agent session sends and
+            // fetches files instead (Send Files, Browse Files).
+            if (!_isVnc &&
+                !_isAgent &&
+                (_host.shareFolder ?? settings.shareFolder))
               item(
                 _SessionAction.sharedFiles,
                 PsIcons.folderUser,
@@ -4724,6 +4744,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                               onReconnect: () =>
                                   _reconnect(retrying: _retrying && !_ended),
                               onClose: () => closeSession(context),
+                              onStopRetrying: _stopRetrying,
                               onEdit:
                                   widget.host.id.isEmpty ||
                                       widget.host.id.startsWith('quick:')
