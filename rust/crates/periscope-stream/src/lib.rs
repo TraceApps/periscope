@@ -21,6 +21,9 @@ mod audio {
             anyhow::bail!("built without sound")
         }
         pub fn packet(&mut self, _opus: &[u8]) {}
+        pub fn broken(&self) -> bool {
+            false
+        }
     }
 }
 pub mod files;
