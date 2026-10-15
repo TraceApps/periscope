@@ -277,6 +277,11 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
             ws.send(Message::text(json!({ "type": "machine", "machine": crate::machine::machine() }).to_string()))?;
             described = std::time::Instant::now();
         }
+        // The keyboard and mouse at the computer blocked or working again,
+        // for Activity.
+        for t in crate::block::for_server() {
+            ws.send(Message::text(json!({ "type": "input_block", "on": t.on, "by": t.by, "how": t.how }).to_string()))?;
+        }
         // Who's watching, whenever that changes.
         let viewer = status.lock().unwrap().viewer.clone();
         if told.as_ref() != Some(&viewer) {
@@ -453,7 +458,7 @@ fn handle(
                 // Someone being helped always says who comes in.
                 ask: help || m["ask"].as_bool().unwrap_or(true),
                 // A server from before says nothing, which is everything.
-                rights: m["rights"].as_u64().map_or(crate::joining::rights::ALL, |r| r as u8 & crate::joining::rights::ALL),
+                rights: m["rights"].as_u64().map_or(crate::joining::rights::ALL, |r| r as u8 & (crate::joining::rights::ALL | crate::joining::rights::BLOCK)),
             };
             // Which public address services to ask (the server's choice).
             let stun: Vec<String> = m["stun"]

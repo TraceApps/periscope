@@ -35,6 +35,9 @@ pub struct Status {
     /// Files on their way, each with its Stop in the tray's menu (see
     /// files::Going::stop_label): its number and that.
     pub files: Vec<(u32, String)>,
+    /// The keyboard and mouse here are blocked by the one watching (see
+    /// crate::block).
+    pub blocked: bool,
 }
 
 /// What the tray icon shows, most pressing first: someone asking to come in
@@ -69,6 +72,8 @@ impl Status {
         let who = self.viewer.as_deref().unwrap_or("Someone");
         match self.tray_state() {
             TrayState::Asking => "Someone is asking to connect".into(),
+            TrayState::Recording if self.blocked => format!("{who} is connected, recording, and has blocked the keyboard and mouse"),
+            TrayState::Connected if self.blocked => format!("{who} is connected and has blocked the keyboard and mouse"),
             TrayState::Recording => format!("{who} is connected and recording"),
             TrayState::Connected => format!("{who} is connected"),
             TrayState::Offline => "Nobody is connected; can't reach the Periscope Server".into(),
@@ -172,6 +177,7 @@ impl Settings {
                 "asking": status.asking,
                 "server": status.server,
                 "files": status.files.iter().map(|(key, label)| json!({ "key": key, "label": label })).collect::<Vec<_>>(),
+                "blocked": status.blocked,
                 "version": env!("CARGO_PKG_VERSION"),
                 "build": crate::update::build(),
                 "notes": notes,

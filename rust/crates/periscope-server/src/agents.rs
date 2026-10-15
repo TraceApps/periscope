@@ -599,6 +599,20 @@ fn handle(app: &App, id: i64, text: &str) {
                 Err(message["error"].as_str().unwrap_or("no reason given").to_owned())
             });
         }
+        // The keyboard and mouse at the computer blocked by the one
+        // watching, or working again ("how": "viewer", "computer" for
+        // Ctrl+Alt+Del there, "left" for the viewer gone).
+        Some("input_block") => {
+            let by = message["by"].as_str().unwrap_or("A viewer");
+            let how = match message["how"].as_str() {
+                Some(how @ ("viewer" | "computer" | "left")) => how,
+                _ => "viewer",
+            };
+            let kind = if message["on"].as_bool() == Some(true) { "input_blocked" } else { "input_unblocked" };
+            let db = app.db.lock().unwrap();
+            let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
+            activity::record(&db, Actor::Nobody, kind, Some((id, &name)), serde_json::json!({ "viewer": by, "how": how }), &ClientIp::default());
+        }
         Some("status") => {
             let viewer = message["viewer"].as_str().map(str::to_owned);
             let changed = {

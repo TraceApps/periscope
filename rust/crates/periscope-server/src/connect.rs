@@ -39,23 +39,27 @@ pub(crate) static SESSIONS: AtomicU64 = AtomicU64::new(1);
 pub(crate) fn reachable(app: &App, user: &User, id: i64) -> ApiResult<(String, String, i64)> {
     // Its name, how it's reached, and what this person may do on it: all of
     // it for an admin or its owner, what it was shared with them for
-    // otherwise (devices.rs).
-    app.db
-        .lock()
-        .unwrap()
-        .query_row(
-            &format!(
-                "SELECT name, access,
-                    CASE WHEN ?1 OR d.owner_id = ?2 THEN 7
-                         ELSE COALESCE((SELECT s.rights FROM device_shares s WHERE s.device_id = d.id AND s.user_id = ?2), 7) END
-                 FROM devices d WHERE id = ?3 AND {}",
-                crate::devices::REACHABLE
-            ),
-            params![user.admin(), user.id, id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        )
-        .optional()?
-        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That computer isn't there."))
+    // otherwise (devices.rs). Blocking its keyboard and mouse (8) only for
+    // an admin or its owner, never on a computer someone is being helped on
+    // (temporary), and not once an admin has turned that off.
+    reach(&app.db.lock().unwrap(), user.admin(), user.id, id)?.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That computer isn't there."))
+}
+
+/// As [reachable], from the database: None when the person can't reach it.
+fn reach(db: &rusqlite::Connection, admin: bool, user: i64, id: i64) -> rusqlite::Result<Option<(String, String, i64)>> {
+    let block = crate::settings::block_input(db);
+    db.query_row(
+        &format!(
+            "SELECT name, access,
+                CASE WHEN ?1 OR d.owner_id = ?2 THEN (CASE WHEN ?4 AND d.temporary = 0 THEN 15 ELSE 7 END)
+                     ELSE COALESCE((SELECT s.rights & 7 FROM device_shares s WHERE s.device_id = d.id AND s.user_id = ?2), 7) END
+             FROM devices d WHERE id = ?3 AND {}",
+            crate::devices::REACHABLE
+        ),
+        params![admin, user, id, block],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )
+    .optional()
 }
 
 /// The host part of a URL: "https://remote.example.com:8443/x" is
@@ -377,6 +381,43 @@ pub(crate) fn viewer_page(app: &App, offer: &str, name: &str, picture: String, d
 #[cfg(test)]
 mod tests {
     use super::host_of;
+
+    /// Blocking a computer's keyboard and mouse (8) is for its owner and
+    /// admins alone, never on a computer someone's being helped on, and not
+    /// once an admin turns it off; a share never gives it.
+    #[test]
+    fn only_owners_and_admins_may_block_input() {
+        use rusqlite::params;
+        let dir = std::env::temp_dir().join(format!("periscope-block-rights-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        for (id, role) in [(1, "admin"), (2, "member"), (3, "member")] {
+            db.execute(
+                "INSERT INTO users (id, name, username, password, role, created) VALUES (?1, ?2, ?2, 'x', ?3, 0)",
+                params![id, format!("u{id}"), role],
+            )
+            .unwrap();
+        }
+        for (id, temporary) in [(7, 0), (8, 1)] {
+            db.execute(
+                "INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen, temporary) VALUES (?1, 'pc', 2, 'g', 'ask', ?1, 's', 0, 0, ?2)",
+                params![id, temporary],
+            )
+            .unwrap();
+        }
+        db.execute("INSERT INTO device_shares (device_id, user_id, rights) VALUES (7, 3, 15)", []).unwrap();
+        let rights = |admin, user, device| super::reach(&db, admin, user, device).unwrap().map(|r| r.2);
+        // Its owner and an admin; someone it's shared with, whatever the share says.
+        assert_eq!(rights(false, 2, 7), Some(15));
+        assert_eq!(rights(true, 1, 7), Some(15));
+        assert_eq!(rights(false, 3, 7).map(|r| r & 8), Some(0));
+        // A computer someone is being helped on.
+        assert_eq!(rights(false, 2, 8), Some(7));
+        // Turned off by an admin.
+        db.execute("INSERT INTO settings (key, value) VALUES ('block_input', 'off')", []).unwrap();
+        assert_eq!(rights(false, 2, 7), Some(7));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn hosts() {

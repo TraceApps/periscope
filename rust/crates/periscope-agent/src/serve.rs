@@ -337,6 +337,8 @@ impl Viewer {
             virtual_job: None,
             chat_acks: Vec::new(),
             game: false,
+            blocked: false,
+            block_say: None,
             monitors_sent: false,
             about_sent: false,
             last_keyframe: None,
@@ -477,6 +479,10 @@ pub(crate) struct Viewer {
     pub(crate) chat_acks: Vec<String>,
     /// Game Mode (see InputEvent::GameMode).
     pub(crate) game: bool,
+    /// The keyboard and mouse at the computer blocked for it (see
+    /// crate::block), and what's to be said of that next ("B ...").
+    pub(crate) blocked: bool,
+    pub(crate) block_say: Option<String>,
     /// Its virtual display being made or reshaped (see [virtual_job]).
     pub(crate) virtual_job: Option<Receiver<Result<(crate::virtual_display::VirtualDisplay, bool)>>>,
 }
@@ -985,6 +991,57 @@ impl ConnectionNotices {
     }
 }
 
+/// What the platform said of the keyboard and mouse at the computer
+/// ([state]), passed on: to the viewer (when there is one), the tray,
+/// whoever's at the computer, and the server. [was]: blocked till now, by
+/// whom; who has them blocked now.
+fn block_said(
+    state: &input::InputBlock,
+    was: Option<String>,
+    viewer: Option<&mut Viewer>,
+    status: &Mutex<settings::Status>,
+    approvals: Option<&approve::Approvals>,
+) -> Option<String> {
+    use input::InputBlock;
+    let watching = status.lock().unwrap().viewer.clone();
+    logln!("input at the computer: {state:?}");
+    let Some(v) = viewer else {
+        // Said after the viewer went (it was unblocked as it went, and told).
+        status.lock().unwrap().blocked = false;
+        return None;
+    };
+    let on = *state == InputBlock::On;
+    v.blocked = on;
+    v.block_say = Some(input::input_block_message(state));
+    status.lock().unwrap().blocked = on;
+    let who = watching.or(was.clone()).unwrap_or_else(|| "A viewer".to_owned());
+    match state {
+        InputBlock::On if was.is_none() => {
+            crate::block::tell_server(crate::block::Told { on: true, by: who.clone(), how: "viewer" });
+            if let Some(a) = approvals {
+                a.tell(
+                    "Keyboard and Mouse Blocked".into(),
+                    format!("{who} blocked this computer's keyboard and mouse while they help. Press Ctrl+Alt+Del to take them back."),
+                );
+            }
+        }
+        InputBlock::Off if was.is_some() => {
+            crate::block::tell_server(crate::block::Told { on: false, by: who.clone(), how: "viewer" });
+            if let Some(a) = approvals {
+                a.tell("Keyboard and Mouse Work Again".into(), format!("{who} unblocked this computer's keyboard and mouse."));
+            }
+        }
+        InputBlock::TakenBack if was.is_some() => {
+            crate::block::tell_server(crate::block::Told { on: false, by: who.clone(), how: "computer" });
+            if let Some(a) = approvals {
+                a.tell("Keyboard and Mouse Work Again".into(), "You took them back with Ctrl+Alt+Del.".into());
+            }
+        }
+        _ => {}
+    }
+    on.then_some(who)
+}
+
 /// How often the files on their way are looked at again (the tray's
 /// Stops, and telling whoever's at the computer when they start).
 const FILES_EVERY: Duration = Duration::from_millis(500);
@@ -1426,6 +1483,9 @@ fn stream(
     let mut noted = Instant::now();
     let mut notices = ConnectionNotices::default();
     let mut file_notices = FileNotices::default();
+    // The keyboard and mouse at the computer are blocked (see crate::block),
+    // by whom.
+    let mut blocking: Option<String> = None;
     loop {
         crate::logs::viewers(joining.len() + usize::from(viewer.is_some()));
         // Someone at the computer being asked to let a viewer in (the tray
@@ -1438,6 +1498,26 @@ fn stream(
         };
         notices.follow(now.as_deref(), approvals.as_ref());
         file_notices.follow(&status, approvals.as_ref(), talk.terminal);
+        // The keyboard and mouse at the computer, as the platform says:
+        // told to the viewer, whoever's here, and the server.
+        for state in crate::block::take() {
+            blocking = block_said(&state, blocking.take(), viewer.as_mut(), &status, approvals.as_ref());
+        }
+        // Blocked for a viewer that's gone (or another came in its place):
+        // working again.
+        if blocking.is_some() && viewer.as_ref().is_none_or(|v| !v.blocked) {
+            let who = blocking.take().unwrap_or_default();
+            logln!("{who} is gone: input at the computer unblocked");
+            if let Some(tx) = &input {
+                let _ = tx.send(InputEvent::BlockInput(false));
+            }
+            // Not waited for: a capture that ended took its block with it.
+            status.lock().unwrap().blocked = false;
+            crate::block::tell_server(crate::block::Told { on: false, by: who.clone(), how: "left" });
+            if let Some(a) = &approvals {
+                a.tell("Keyboard and Mouse Work Again".into(), format!("{who} disconnected, so this computer's keyboard and mouse work again."));
+            }
+        }
         LISTENING.store(
             viewer.as_ref().is_some_and(|v| !v.paused && v.sound_on && v.sound.is_some()),
             std::sync::atomic::Ordering::Relaxed,
@@ -1876,6 +1956,31 @@ fn stream(
                                     },
                                 );
                             }
+                        } else if let InputEvent::BlockInput(on) = ev {
+                            use crate::joining::rights::{BLOCK, CONTROL};
+                            let refused = if !on {
+                                None
+                            } else if v.rights & BLOCK == 0 || v.rights & CONTROL == 0 {
+                                Some(crate::block::NOT_YOURS)
+                            } else if !crate::block::possible() {
+                                Some(crate::block::NOT_HERE)
+                            } else {
+                                None
+                            };
+                            match (refused, &input) {
+                                (Some(why), _) => {
+                                    v.block_say = Some(input::input_block_message(&input::InputBlock::Refused(why.to_owned())));
+                                }
+                                // Done by the platform's input thread, which says how it went.
+                                (None, Some(tx)) => {
+                                    logln!("the viewer asks to {} input at the computer", if on { "block" } else { "unblock" });
+                                    v.blocked = on;
+                                    let _ = tx.send(InputEvent::BlockInput(on));
+                                }
+                                (None, None) => {
+                                    v.block_say = Some(input::input_block_message(&input::InputBlock::Refused(crate::block::NOT_HERE.to_owned())));
+                                }
+                            }
                         } else if let InputEvent::GameMode(on) = ev {
                             if on != v.game {
                                 logln!("game mode {}", if on { "on" } else { "off" });
@@ -2007,6 +2112,9 @@ fn stream(
                 mine.gamepads = false;
                 mine.virtual_display = false;
             }
+            mine.block_input = crate::block::possible()
+                && v.rights & crate::joining::rights::BLOCK != 0
+                && v.rights & crate::joining::rights::CONTROL != 0;
             if ch.write(false, input::about_message(&mine).as_bytes()).is_ok() {
                 v.about_sent = true;
             }
@@ -2070,6 +2178,14 @@ fn stream(
         {
             v.sign_in_told = sign_in;
             logln!("told the viewer the sign-in or lock screen is {}", if sign_in { "up, out of reach" } else { "gone" });
+        }
+        // The keyboard and mouse at the computer, blocked or not.
+        if let Some(say) = v.block_say.take()
+            && let Some(id) = v.channel
+            && let Some(mut ch) = v.peer.rtc.channel(id)
+            && ch.write(false, say.as_bytes()).is_err()
+        {
+            v.block_say = Some(say);
         }
         // Its virtual display, made or gone.
         if let Some(say) = v.virtual_say.take()

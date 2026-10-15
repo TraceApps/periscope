@@ -6,6 +6,7 @@ mod logs;
 mod about;
 mod controller_support;
 mod display_support;
+mod block;
 mod boost;
 mod access;
 mod adapt;

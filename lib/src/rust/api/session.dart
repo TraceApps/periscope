@@ -314,6 +314,13 @@ sealed class BridgeEvent with _$BridgeEvent {
   const factory BridgeEvent.agentSignInScreen({required bool up}) =
       BridgeEvent_AgentSignInScreen;
 
+  /// The keyboard and mouse at an agent's computer: "on" (blocked),
+  /// "off", "taken" (someone there took them back), or "refused" and why.
+  const factory BridgeEvent.agentInputBlock({
+    required String state,
+    String? why,
+  }) = BridgeEvent_AgentInputBlock;
+
   /// A chat message from whoever's at the agent's computer: its id, their
   /// name, the text, and when (seconds since 1970).
   const factory BridgeEvent.agentChat({
@@ -379,6 +386,9 @@ sealed class BridgeEvent with _$BridgeEvent {
 
     /// Game Mode there.
     required bool gameMode,
+
+    /// Blocking the keyboard and mouse there, for this viewer.
+    required bool blockInput,
 
     /// What this viewer may not do there ("control": only watch), as
     /// the browser viewer reads it.

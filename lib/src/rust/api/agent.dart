@@ -180,6 +180,16 @@ void agentGameMode({required PlatformInt64 textureId, required bool enabled}) =>
       enabled: enabled,
     );
 
+/// The keyboard and mouse at the computer blocked (only the viewer's input
+/// works there), or not: answered with BridgeEvent::AgentInputBlock.
+void agentBlockInput({
+  required PlatformInt64 textureId,
+  required bool blocked,
+}) => RustLib.instance.api.crateApiAgentAgentBlockInput(
+  textureId: textureId,
+  blocked: blocked,
+);
+
 /// A chat message to whoever's at the agent's computer, with an [id] made
 /// here (unique): it's sent again after a reconnect until it's
 /// acknowledged (BridgeEvent::AgentChatAck), and taken there once.

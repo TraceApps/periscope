@@ -34,6 +34,7 @@ pub fn start(
         let mut moved = (0.0f64, 0.0f64);
         let mut desktop_checked = std::time::Instant::now() - std::time::Duration::from_secs(1);
         let mut held = None;
+        let mut blocked = Blocked::default();
         while let Some(ev) = held.take().or_else(|| rx.blocking_recv()) {
             let ev = crate::capture::fold_moves(ev, &mut rx, &mut held);
             if !alive.load(Ordering::Relaxed) {
@@ -87,14 +88,105 @@ pub fn start(
                     keys.key(code as u32, down);
                 }
                 InputEvent::Keysym { sym, down } => keysym(sym as u32, down),
+                InputEvent::BlockInput(on) => {
+                    blocked.set(on);
+                    continue;
+                }
                 _ => continue,
             }
             heard.report(&monitors);
         }
-        // Nothing left held down when the viewer goes.
+        // Nothing left held down when the viewer goes, nor blocked.
         keys.release_all();
+        blocked.set(false);
     });
     tx
+}
+
+/// The keyboard and mouse here blocked (see crate::block), by the input
+/// thread: Windows lets only the thread that blocked them send input, so
+/// it's the one that does. Ctrl+Alt+Del lets them go whatever happens, as
+/// does the thread ending; a watcher notices the first and says so.
+#[derive(Default)]
+struct Blocked {
+    watcher: Option<(Arc<AtomicBool>, Arc<AtomicBool>, std::thread::JoinHandle<()>)>,
+}
+
+impl Blocked {
+    fn set(&mut self, on: bool) {
+        use periscope_stream::wire::InputBlock;
+        // Taken back at the computer since: already working again.
+        if self.watcher.as_ref().is_some_and(|(_, taken, _)| taken.load(Ordering::Relaxed)) {
+            self.stop_watching();
+        }
+        match (on, self.watcher.is_some()) {
+            (true, false) => {
+                super::desktop::follow_input();
+                // SAFETY: a plain call; this thread is the one that sends input.
+                match unsafe { BlockInput(true) } {
+                    Ok(()) => {
+                        logln!("input at the computer blocked");
+                        let (stop, taken) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
+                        let (s, t) = (stop.clone(), taken.clone());
+                        match std::thread::Builder::new().name("block watch".into()).spawn(move || watch(&s, &t)) {
+                            Ok(thread) => {
+                                self.watcher = Some((stop, taken, thread));
+                                crate::block::said(InputBlock::On);
+                            }
+                            Err(_) => {
+                                // SAFETY: as above.
+                                let _ = unsafe { BlockInput(false) };
+                                crate::block::said(InputBlock::Refused("The keyboard and mouse couldn't be blocked.".into()));
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        logln!("couldn't block input: {e}");
+                        crate::block::said(InputBlock::Refused(format!("Windows wouldn't block the keyboard and mouse: {}.", e.message())));
+                    }
+                }
+            }
+            (false, true) => {
+                self.stop_watching();
+                // SAFETY: as above.
+                let _ = unsafe { BlockInput(false) };
+                logln!("input at the computer unblocked");
+                crate::block::said(InputBlock::Off);
+            }
+            (true, true) => crate::block::said(InputBlock::On),
+            (false, false) => crate::block::said(InputBlock::Off),
+        }
+    }
+
+    fn stop_watching(&mut self) {
+        if let Some((stop, _, thread)) = self.watcher.take() {
+            stop.store(true, Ordering::Relaxed);
+            let _ = thread.join();
+        }
+    }
+}
+
+/// Watches for the keyboard and mouse taken back (Ctrl+Alt+Del) until
+/// [stop]: blocking them from here fails while they're still blocked, and
+/// works once they aren't, when they're let go again at once and [taken]
+/// is set.
+fn watch(stop: &AtomicBool, taken: &AtomicBool) {
+    use periscope_stream::wire::InputBlock;
+    while !stop.load(Ordering::Relaxed) {
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        if stop.load(Ordering::Relaxed) {
+            break;
+        }
+        super::desktop::follow_input();
+        // SAFETY: plain calls; let go at once by the thread that took them.
+        if unsafe { BlockInput(true) }.is_ok() {
+            let _ = unsafe { BlockInput(false) };
+            logln!("Ctrl+Alt+Del at the computer: its keyboard and mouse work again");
+            taken.store(true, Ordering::Relaxed);
+            crate::block::said(InputBlock::TakenBack);
+            break;
+        }
+    }
 }
 
 /// The pointer to [x], [y] on the desktop (its pixels).

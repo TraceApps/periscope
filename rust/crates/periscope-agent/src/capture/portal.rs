@@ -404,6 +404,14 @@ pub fn start_remote() -> Result<Capture> {
                         .notify_keyboard_keysym(&session, sym, key_state(down), Default::default())
                         .await
                 }
+                // A person's own agent can't block the keyboard and mouse
+                // (block::possible says so; said all the same if asked).
+                InputEvent::BlockInput(on) => {
+                    if on {
+                        crate::block::said(periscope_stream::wire::InputBlock::Refused(crate::block::NOT_HERE.to_owned()));
+                    }
+                    continue;
+                }
                 // The streaming loop's to handle, not the desktop's.
                 InputEvent::ShowMonitor(_)
                 | InputEvent::ViewerStats(_)

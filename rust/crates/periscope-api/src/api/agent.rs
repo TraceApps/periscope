@@ -215,6 +215,13 @@ pub fn agent_game_mode(texture_id: i64, enabled: bool) -> Result<(), String> {
     control(texture_id, Control::GameMode(enabled))
 }
 
+/// The keyboard and mouse at the computer blocked (only the viewer's input
+/// works there), or not: answered with BridgeEvent::AgentInputBlock.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_block_input(texture_id: i64, blocked: bool) -> Result<(), String> {
+    control(texture_id, Control::BlockInput(blocked))
+}
+
 /// A chat message to whoever's at the agent's computer, with an [id] made
 /// here (unique): it's sent again after a reconnect until it's
 /// acknowledged (BridgeEvent::AgentChatAck), and taken there once.
@@ -391,6 +398,16 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
         },
         StreamUpdate::VirtualDisplay(screen) => BridgeEvent::AgentVirtualDisplay { screen },
         StreamUpdate::SignInScreen(up) => BridgeEvent::AgentSignInScreen { up },
+        StreamUpdate::InputBlock(state) => {
+            use periscope_stream::wire::InputBlock;
+            let (state, why) = match state {
+                InputBlock::On => ("on", None),
+                InputBlock::Off => ("off", None),
+                InputBlock::TakenBack => ("taken", None),
+                InputBlock::Refused(why) => ("refused", Some(why)),
+            };
+            BridgeEvent::AgentInputBlock { state: state.to_owned(), why }
+        }
         StreamUpdate::Chat(m) => BridgeEvent::AgentChat { id: m.id, from: m.from, text: m.text, at: m.at as i64 },
         StreamUpdate::ChatAck(id) => BridgeEvent::AgentChatAck { id },
         StreamUpdate::Pointer(at) => {
@@ -470,6 +487,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             virtual_display: a.virtual_display,
             chat: a.chat,
             game_mode: a.game_mode,
+            block_input: a.block_input,
             limits: a.limits,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },

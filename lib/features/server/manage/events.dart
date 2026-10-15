@@ -179,6 +179,21 @@ EventLine describeEvent(
       return EventLine(PsIcons.terminal, l.evWebTerminalOn(who));
     case 'web_terminal_off':
       return EventLine(PsIcons.terminal, l.evWebTerminalOff(who));
+    case 'input_blocked':
+      return EventLine(PsIcons.keyboard, l.evInputBlocked(s('viewer'), pc));
+    case 'input_unblocked':
+      return EventLine(
+        PsIcons.keyboard,
+        switch (d['how']) {
+          'computer' => l.evInputTakenBack(pc),
+          'left' => l.evInputUnblockedLeft(s('viewer'), pc),
+          _ => l.evInputUnblocked(s('viewer'), pc),
+        },
+      );
+    case 'block_input_on':
+      return EventLine(PsIcons.keyboard, l.evBlockInputOn(who));
+    case 'block_input_off':
+      return EventLine(PsIcons.keyboard, l.evBlockInputOff(who));
     case 'pictures_on':
       return EventLine(PsIcons.image, l.evPicturesOn(who));
     case 'pictures_off':

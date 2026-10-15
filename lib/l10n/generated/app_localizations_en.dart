@@ -4139,6 +4139,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionGameMode => 'Game Mode';
 
   @override
+  String get sessionBlockInput => 'Block Keyboard and Mouse';
+
+  @override
+  String get sessionUnblockInput => 'Unblock Keyboard and Mouse';
+
+  @override
+  String get sessionInputBlocked =>
+      'The computer\'s keyboard and mouse are blocked. Ctrl+Alt+Del there takes them back.';
+
+  @override
+  String get sessionInputUnblocked =>
+      'The computer\'s keyboard and mouse work again.';
+
+  @override
+  String get sessionInputTakenBack =>
+      'Someone at the computer took back its keyboard and mouse with Ctrl+Alt+Del.';
+
+  @override
   String get sessionGameModeOn =>
       'Game Mode: smooth motion first, and the least delay.';
 
@@ -7135,6 +7153,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Set by PERISCOPE_WEB_TERMINAL on the server.';
 
   @override
+  String get adminBlockInput => 'Block Keyboard and Mouse';
+
+  @override
+  String get adminBlockInputBody =>
+      'Lets a computer\'s owner and admins block its keyboard and mouse while they help. Ctrl+Alt+Del at the computer always takes them back. Never on a computer someone is being helped on.';
+
+  @override
   String get adminPictures => 'Computer Pictures';
 
   @override
@@ -7545,6 +7570,36 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String evWebTerminalOff(String who) {
     return '$who turned off the web terminal';
+  }
+
+  @override
+  String evInputBlocked(String viewer, String pc) {
+    return '$viewer blocked the keyboard and mouse at $pc';
+  }
+
+  @override
+  String evInputUnblocked(String viewer, String pc) {
+    return '$viewer unblocked the keyboard and mouse at $pc';
+  }
+
+  @override
+  String evInputTakenBack(String pc) {
+    return 'Someone at $pc took back its keyboard and mouse';
+  }
+
+  @override
+  String evInputUnblockedLeft(String viewer, String pc) {
+    return 'The keyboard and mouse at $pc work again: $viewer disconnected';
+  }
+
+  @override
+  String evBlockInputOn(String who) {
+    return '$who let owners and admins block keyboards and mice';
+  }
+
+  @override
+  String evBlockInputOff(String who) {
+    return '$who turned off blocking keyboards and mice';
   }
 
   @override

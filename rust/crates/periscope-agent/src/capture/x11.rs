@@ -221,14 +221,33 @@ pub fn start_remote(display: &str, auth: Option<&Path>) -> Result<Capture> {
     {
         let (monitors, view, alive) = (monitors.clone(), view.clone(), alive.clone());
         let root = open_root(&input_conn)?;
+        let (display, auth) = (display.to_owned(), auth.map(Path::to_path_buf));
         std::thread::Builder::new().name("x11 input".into()).spawn(move || {
             let mut keys = Keyboard::new(&input_conn);
             let mut heard = InputTally::default();
             let mut held = None;
+            // The keyboard and mouse here blocked (see crate::block), for as
+            // long as it's kept: dropped, they work again.
+            let mut blocked: Option<Blocker> = None;
             while let Some(ev) = held.take().or_else(|| rx.blocking_recv()) {
                 let ev = crate::capture::fold_moves(ev, &mut rx, &mut held);
                 if !alive.load(Ordering::Relaxed) {
                     break;
+                }
+                if let InputEvent::BlockInput(on) = ev {
+                    use periscope_stream::wire::InputBlock;
+                    // Taken back at the computer since: gone already.
+                    blocked.take_if(|b| b.ended());
+                    match (on, blocked.is_some()) {
+                        (true, false) => blocked = Some(Blocker::start(display.clone(), auth.clone())),
+                        (false, true) => {
+                            drop(blocked.take());
+                            crate::block::said(InputBlock::Off);
+                        }
+                        (true, true) => crate::block::said(InputBlock::On),
+                        (false, false) => crate::block::said(InputBlock::Off),
+                    }
+                    continue;
                 }
                 if let Err(e) = drive(&input_conn, root, &mut keys, &monitors, &view, &mut heard, ev) {
                     logln!("x11 input: {e:#}");
@@ -247,6 +266,162 @@ pub fn start_remote(display: &str, auth: Option<&Path>) -> Result<Capture> {
         alive: alive.clone(),
         _session: Box::new(Stopper(alive)),
     })
+}
+
+/// The keyboards and mice here kept from everything but this agent (see
+/// crate::block): each one grabbed through XInput 2 on a connection of its
+/// own, which the X server lets go of as soon as it closes, whatever ends
+/// it. A grabbed device floats free of the pointer and keyboard everything
+/// else listens to, so what's typed or clicked on it goes only here; this
+/// agent's own input (XTEST) is untouched. Ctrl+Alt+Del on a grabbed
+/// keyboard ends it: they're the person's again.
+struct Blocker {
+    stop: Arc<AtomicBool>,
+    ended: Arc<AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Blocker {
+    /// Started on [display]; it says how it went (crate::block::said).
+    fn start(display: String, auth: Option<std::path::PathBuf>) -> Self {
+        use periscope_stream::wire::InputBlock;
+        let stop = Arc::new(AtomicBool::new(false));
+        let ended = Arc::new(AtomicBool::new(false));
+        let (s, e) = (stop.clone(), ended.clone());
+        let thread = std::thread::Builder::new()
+            .name("x11 block".into())
+            .spawn(move || {
+                match block(&display, auth.as_deref(), &s) {
+                    Ok(true) => crate::block::said(InputBlock::TakenBack),
+                    Ok(false) => {}
+                    Err(e) => {
+                        logln!("couldn't block input: {e:#}");
+                        crate::block::said(InputBlock::Refused(format!("The keyboard and mouse couldn't be blocked: {e}.")));
+                    }
+                }
+                e.store(true, Ordering::Relaxed);
+            })
+            .ok();
+        Self { stop, ended, thread }
+    }
+
+    /// Over on its own: taken back at the computer, or it couldn't.
+    fn ended(&self) -> bool {
+        self.ended.load(Ordering::Relaxed)
+    }
+}
+
+impl Drop for Blocker {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+/// What a keyboard grab hears, and a pointer's (nothing goes anywhere else
+/// either way).
+const BLOCK_KEYS: u32 = (1 << 2) | (1 << 3);
+const BLOCK_POINTER: u32 = (1 << 4) | (1 << 5) | (1 << 6);
+
+/// Whether [info] is a keyboard or mouse plugged in here (not XTEST's,
+/// which is how this agent types): Some(keyboard?) if so.
+fn physical(type_: x11rb::protocol::xinput::DeviceType, name: &[u8]) -> Option<bool> {
+    use x11rb::protocol::xinput::DeviceType;
+    if String::from_utf8_lossy(name).contains("XTEST") {
+        return None;
+    }
+    match type_ {
+        DeviceType::SLAVE_KEYBOARD => Some(true),
+        DeviceType::SLAVE_POINTER => Some(false),
+        _ => None,
+    }
+}
+
+/// Grabs [device] (a keyboard if [keyboard]): whether it took.
+fn grab_device(conn: &RustConnection, root: u32, device: u16, keyboard: bool) -> Result<bool> {
+    use x11rb::protocol::xinput::{ConnectionExt as _, GrabOwner};
+    let mask = [if keyboard { BLOCK_KEYS } else { BLOCK_POINTER }];
+    let reply = conn
+        .xinput_xi_grab_device(root, x11rb::CURRENT_TIME, x11rb::NONE, device, xproto::GrabMode::ASYNC, xproto::GrabMode::ASYNC, GrabOwner::NO_OWNER, &mask)?
+        .reply()?;
+    Ok(reply.status == xproto::GrabStatus::SUCCESS)
+}
+
+/// The keyboards and mice on [display] grabbed until [stop] (false) or
+/// Ctrl+Alt+Del on one of them (true). Says it's on once it is.
+fn block(display: &str, auth: Option<&Path>, stop: &AtomicBool) -> Result<bool> {
+    use x11rb::protocol::xinput::{ConnectionExt as _, Device, EventMask, HierarchyMask, XIEventMask};
+    let (conn, _) = connect(display, auth)?;
+    let root = open_root(&conn)?;
+    conn.xinput_xi_query_version(2, 2)?.reply().context("this X server has no XInput 2")?;
+    // Keyboards and mice plugged in while it's on are taken as they come.
+    conn.xinput_xi_select_events(root, &[EventMask { deviceid: Device::ALL.into(), mask: vec![XIEventMask::HIERARCHY] }])?;
+    let devices = conn.xinput_xi_query_device(Device::ALL)?.reply()?;
+    let mut keyboards = Vec::new();
+    for d in &devices.infos {
+        let Some(keyboard) = physical(d.type_, &d.name) else { continue };
+        if !d.enabled {
+            continue;
+        }
+        if grab_device(&conn, root, d.deviceid, keyboard)? {
+            logln!("blocked {} ({})", String::from_utf8_lossy(&d.name), if keyboard { "keyboard" } else { "pointer" });
+            if keyboard {
+                keyboards.push(d.deviceid);
+            }
+        } else {
+            logln!("couldn't block {}: another program has it", String::from_utf8_lossy(&d.name));
+        }
+    }
+    if keyboards.is_empty() {
+        bail!("no keyboard here could be taken");
+    }
+    crate::block::said(periscope_stream::wire::InputBlock::On);
+    // Linux key codes held on the grabbed keyboards.
+    let mut held: Vec<u32> = Vec::new();
+    while !stop.load(Ordering::Relaxed) {
+        while let Some(event) = conn.poll_for_event()? {
+            match event {
+                Event::XinputKeyPress(k) if keyboards.contains(&k.deviceid) => {
+                    let code = k.detail.saturating_sub(8);
+                    if !held.contains(&code) {
+                        held.push(code);
+                    }
+                    if crate::block::keys::take_back(&held) {
+                        logln!("Ctrl+Alt+Del at the computer: its keyboard and mouse work again");
+                        return Ok(true);
+                    }
+                }
+                Event::XinputKeyRelease(k) => {
+                    let code = k.detail.saturating_sub(8);
+                    held.retain(|c| *c != code);
+                }
+                Event::XinputHierarchy(h) => {
+                    for info in &h.infos {
+                        let new = info.flags & (HierarchyMask::SLAVE_ADDED | HierarchyMask::DEVICE_ENABLED) != HierarchyMask::from(0u32);
+                        if !new || !info.enabled {
+                            continue;
+                        }
+                        let named = conn.xinput_xi_query_device(info.deviceid)?.reply()?;
+                        for d in &named.infos {
+                            if let Some(keyboard) = physical(d.type_, &d.name)
+                                && grab_device(&conn, root, d.deviceid, keyboard)?
+                            {
+                                logln!("blocked {}, plugged in since", String::from_utf8_lossy(&d.name));
+                                if keyboard {
+                                    keyboards.push(d.deviceid);
+                                }
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    Ok(false)
 }
 
 fn open_root(conn: &RustConnection) -> Result<u32> {
@@ -488,5 +663,132 @@ mod tests {
         assert!(cookie(&file, "5").is_none());
         // An entry for any display (an empty number) serves.
         assert_eq!(cookie(&entry(65535, "", "", &[9; 16]), "3").unwrap().1, vec![9; 16]);
+    }
+
+    /// Blocking on a real X server (PERISCOPE_TEST_X11=<display>, an Xvfb
+    /// of its own, never the desktop's): a key from its own keyboard
+    /// reaches a window until it's blocked, then only this agent's (XTEST)
+    /// do; Ctrl+Alt+Del on that keyboard takes it back, as does the block
+    /// ending, and its keys reach the window again.
+    #[test]
+    #[ignore = "needs PERISCOPE_TEST_X11, an X server for tests"]
+    fn blocking_keeps_the_keyboard_from_everything_but_this_agent() {
+        use x11rb::protocol::xinput::{ConnectionExt as _, Device};
+        use x11rb::wrapper::ConnectionExt as _;
+        let display = std::env::var("PERISCOPE_TEST_X11").expect("PERISCOPE_TEST_X11");
+        let (conn, screen) = connect(&display, None).unwrap();
+        let root = conn.setup().roots[screen].root;
+        // A window with the keyboard's focus, as an app's.
+        let win = conn.generate_id().unwrap();
+        conn.create_window(
+            0,
+            win,
+            root,
+            0,
+            0,
+            100,
+            100,
+            0,
+            xproto::WindowClass::INPUT_OUTPUT,
+            0,
+            &xproto::CreateWindowAux::new().event_mask(xproto::EventMask::KEY_PRESS),
+        )
+        .unwrap();
+        conn.map_window(win).unwrap();
+        conn.sync().unwrap();
+        conn.set_input_focus(xproto::InputFocus::POINTER_ROOT, win, x11rb::CURRENT_TIME).unwrap();
+        conn.sync().unwrap();
+        // The X server's own keyboard (not XTEST's), and how a key is faked
+        // as if from it (XInput 1's device events, which XTEST takes).
+        let keyboard = conn
+            .xinput_xi_query_device(Device::ALL)
+            .unwrap()
+            .reply()
+            .unwrap()
+            .infos
+            .into_iter()
+            .find(|d| physical(d.type_, &d.name) == Some(true))
+            .expect("a keyboard of the X server's own");
+        let xi = conn.query_extension(b"XInputExtension").unwrap().reply().unwrap();
+        let from_keyboard = |code: u8, down: bool| {
+            conn.xtest_fake_input(xi.first_event + if down { 1 } else { 2 }, code, x11rb::CURRENT_TIME, root, 0, 0, keyboard.deviceid as u8).unwrap();
+            conn.sync().unwrap();
+        };
+        const KEY_PRESS: u8 = 2;
+        const KEY_RELEASE: u8 = 3;
+        let from_agent = |code: u8| {
+            conn.xtest_fake_input(KEY_PRESS, code, x11rb::CURRENT_TIME, root, 0, 0, 0).unwrap();
+            conn.xtest_fake_input(KEY_RELEASE, code, x11rb::CURRENT_TIME, root, 0, 0, 0).unwrap();
+            conn.sync().unwrap();
+        };
+        // Keys the window got since last asked.
+        let got = || {
+            std::thread::sleep(Duration::from_millis(150));
+            let mut keys = Vec::new();
+            while let Some(e) = conn.poll_for_event().unwrap() {
+                if let Event::KeyPress(k) = e {
+                    keys.push(k.detail);
+                }
+            }
+            keys
+        };
+        const A: u8 = 38;
+        const B: u8 = 56;
+        let until = |want: &periscope_stream::wire::InputBlock| {
+            let at = Instant::now();
+            loop {
+                if crate::block::take().contains(want) {
+                    return;
+                }
+                assert!(at.elapsed() < Duration::from_secs(5), "never {want:?}");
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        };
+        use periscope_stream::wire::InputBlock;
+
+        from_keyboard(A, true);
+        from_keyboard(A, false);
+        assert_eq!(got(), vec![A], "the keyboard's key reaches the window");
+
+        // Blocked: its keys go nowhere; this agent's still do.
+        crate::block::take();
+        let stop = Arc::new(AtomicBool::new(false));
+        let blocking = {
+            let (display, stop) = (display.clone(), stop.clone());
+            std::thread::spawn(move || block(&display, None, &stop).unwrap())
+        };
+        until(&InputBlock::On);
+        from_keyboard(A, true);
+        from_keyboard(A, false);
+        from_agent(B);
+        assert_eq!(got(), vec![B], "only the agent's key while blocked");
+
+        // Ctrl+Alt+Del on that keyboard: the person's again.
+        for code in [37, 64, 119] {
+            from_keyboard(code, true);
+        }
+        assert!(blocking.join().unwrap(), "Ctrl+Alt+Del ends it");
+        for code in [119, 64, 37] {
+            from_keyboard(code, false);
+        }
+        got();
+        from_keyboard(A, true);
+        from_keyboard(A, false);
+        assert_eq!(got(), vec![A], "the keyboard works again after Ctrl+Alt+Del");
+
+        // Blocked again, then let go as a viewer leaves (or the agent ends).
+        let blocking = {
+            let (display, stop) = (display.clone(), stop.clone());
+            std::thread::spawn(move || block(&display, None, &stop).unwrap())
+        };
+        until(&InputBlock::On);
+        from_keyboard(A, true);
+        from_keyboard(A, false);
+        assert_eq!(got(), Vec::<u8>::new(), "blocked again");
+        stop.store(true, Ordering::Relaxed);
+        assert!(!blocking.join().unwrap());
+        from_keyboard(A, true);
+        from_keyboard(A, false);
+        assert_eq!(got(), vec![A], "the keyboard works again once it's let go");
     }
 }

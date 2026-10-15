@@ -160,6 +160,10 @@ pub const KINDS: &[&str] = &[
     "wake_sent",
     "web_terminal_off",
     "web_terminal_on",
+    "block_input_off",
+    "block_input_on",
+    "input_blocked",
+    "input_unblocked",
 ];
 
 pub fn record(

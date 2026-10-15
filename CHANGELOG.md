@@ -16,6 +16,7 @@
 - **Cancel for file transfers,** in the app and the browser alike: each running row in Transfers (Browse Files, and SFTP in the app) has a Cancel button, and so do the notices for files dropped into a Periscope computer's session or saved from it, and the web console's uploads (its file browser and Shared Files). A stopped transfer says Canceled and leaves nothing half-written behind, here or on the computer.
 - **Get Help shows the person being helped each file on its way, and lets them stop it:** on the phone, a file the helper is sending or downloading shows how far it's come, with Stop. The helper's app and browser then show it as Stopped (not Failed), with "They stopped this transfer.", and nothing of a stopped file is kept on the phone.
 - **The same at a computer being helped:** Periscope Agent's tray menu lists Files on Their Way, each with its Stop and how far it's come, and a notification says when files start (on Linux with Stop). In a help session's window, type /stop.
+- **Block Keyboard and Mouse,** in a Periscope computer's session menu (app and browser): while you help, only your input works there. For a computer's owner and admins, on Windows with Periscope Agent installed as a service and on Linux on X11; never on a computer someone is being helped on. Ctrl+Alt+Del at the computer always takes them back, it ends when you disconnect, the computer shows a notice, and Activity records it. An admin can turn it off in Server > Features.
 
 ### Changed
 

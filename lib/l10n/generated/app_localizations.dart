@@ -6910,6 +6910,36 @@ abstract class AppLocalizations {
   /// **'Game Mode'**
   String get sessionGameMode;
 
+  /// No description provided for @sessionBlockInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Block Keyboard and Mouse'**
+  String get sessionBlockInput;
+
+  /// No description provided for @sessionUnblockInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Unblock Keyboard and Mouse'**
+  String get sessionUnblockInput;
+
+  /// No description provided for @sessionInputBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer\'s keyboard and mouse are blocked. Ctrl+Alt+Del there takes them back.'**
+  String get sessionInputBlocked;
+
+  /// No description provided for @sessionInputUnblocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer\'s keyboard and mouse work again.'**
+  String get sessionInputUnblocked;
+
+  /// No description provided for @sessionInputTakenBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone at the computer took back its keyboard and mouse with Ctrl+Alt+Del.'**
+  String get sessionInputTakenBack;
+
   /// No description provided for @sessionGameModeOn.
   ///
   /// In en, this message translates to:
@@ -11704,6 +11734,18 @@ abstract class AppLocalizations {
   /// **'Set by PERISCOPE_WEB_TERMINAL on the server.'**
   String get adminWebTerminalLocked;
 
+  /// No description provided for @adminBlockInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Block Keyboard and Mouse'**
+  String get adminBlockInput;
+
+  /// No description provided for @adminBlockInputBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Lets a computer\'s owner and admins block its keyboard and mouse while they help. Ctrl+Alt+Del at the computer always takes them back. Never on a computer someone is being helped on.'**
+  String get adminBlockInputBody;
+
   /// No description provided for @adminPictures.
   ///
   /// In en, this message translates to:
@@ -12351,6 +12393,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{who} turned off the web terminal'**
   String evWebTerminalOff(String who);
+
+  /// No description provided for @evInputBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{viewer} blocked the keyboard and mouse at {pc}'**
+  String evInputBlocked(String viewer, String pc);
+
+  /// No description provided for @evInputUnblocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{viewer} unblocked the keyboard and mouse at {pc}'**
+  String evInputUnblocked(String viewer, String pc);
+
+  /// No description provided for @evInputTakenBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone at {pc} took back its keyboard and mouse'**
+  String evInputTakenBack(String pc);
+
+  /// No description provided for @evInputUnblockedLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'The keyboard and mouse at {pc} work again: {viewer} disconnected'**
+  String evInputUnblockedLeft(String viewer, String pc);
+
+  /// No description provided for @evBlockInputOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} let owners and admins block keyboards and mice'**
+  String evBlockInputOn(String who);
+
+  /// No description provided for @evBlockInputOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned off blocking keyboards and mice'**
+  String evBlockInputOff(String who);
 
   /// No description provided for @evPicturesOn.
   ///

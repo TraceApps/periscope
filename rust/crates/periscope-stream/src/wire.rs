@@ -74,6 +74,11 @@ pub enum InputEvent {
     /// The viewer started or stopped recording what it shows ("R 1", "R 0"):
     /// whoever is at the computer is told.
     Recording(bool),
+    /// The viewer blocks, or unblocks, the keyboard and mouse at the
+    /// computer ("B 1", "B 0"): only one it's owned by or an admin's, and
+    /// only where the computer can (About::block_input). Answered with
+    /// [AgentMessage::InputBlock].
+    BlockInput(bool),
     /// The viewer is disconnecting on purpose ("L 1"), not dropping: what
     /// was kept for it to come back to (its virtual display) can go now.
     Leaving,
@@ -250,6 +255,9 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     }
     if kind == "R" {
         return Some(InputEvent::Recording(a == "1"));
+    }
+    if kind == "B" {
+        return Some(InputEvent::BlockInput(a == "1"));
     }
     if kind == "n" {
         return Some(InputEvent::Nav(Nav::from_word(a)?));
@@ -428,6 +436,32 @@ pub enum AgentMessage {
     /// gone again), and this agent can't show it: it runs for one person,
     /// and only the service reaches those ("k 1", "k 0").
     SignInScreen(bool),
+    /// The keyboard and mouse at the computer: blocked, or not ("B").
+    InputBlock(InputBlock),
+}
+
+/// The keyboard and mouse at the computer, as the agent says ("B 1",
+/// "B 0", "B t", "B x <why>").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InputBlock {
+    /// Blocked: only the viewer's input works there.
+    On,
+    /// Working again, as the viewer asked (or it left).
+    Off,
+    /// Someone at the computer took them back (Ctrl+Alt+Del).
+    TakenBack,
+    /// They couldn't be blocked, and why, as said to a person.
+    Refused(String),
+}
+
+/// What [state] is said as.
+pub fn input_block_message(state: &InputBlock) -> String {
+    match state {
+        InputBlock::On => "B 1".into(),
+        InputBlock::Off => "B 0".into(),
+        InputBlock::TakenBack => "B t".into(),
+        InputBlock::Refused(why) => format!("B x {why}"),
+    }
 }
 
 /// A chat message, as the agent sends it to the viewer ("c" and this).
@@ -549,6 +583,9 @@ pub struct About {
     pub moves: bool,
     /// Game Mode ("f").
     pub game_mode: bool,
+    /// Blocking the keyboard and mouse at the computer ("B"), for this
+    /// viewer: the computer can, and they're its owner or an admin.
+    pub block_input: bool,
     /// What this viewer isn't allowed (it's been shared this computer with
     /// less than everything): "control" (pointer, keyboard, controllers),
     /// "files" or "clipboard". Empty: no limits. An agent from before says
@@ -615,6 +652,13 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
             }
         }
         "k" => Some(AgentMessage::SignInScreen(parts.next()? == "1")),
+        "B" => Some(AgentMessage::InputBlock(match parts.next()? {
+            "1" => InputBlock::On,
+            "0" => InputBlock::Off,
+            "t" => InputBlock::TakenBack,
+            "x" => InputBlock::Refused(msg.get(4..).unwrap_or_default().trim().to_owned()),
+            _ => return None,
+        })),
         "v" => Some(AgentMessage::VirtualDisplay(match parts.next() {
             Some(n) => Some(n.parse().ok()?),
             None => None,
@@ -835,6 +879,8 @@ mod tests {
         assert_eq!(parse("L 1"), Some(InputEvent::Leaving));
         assert_eq!(parse("R 1"), Some(InputEvent::Recording(true)));
         assert_eq!(parse("R 0"), Some(InputEvent::Recording(false)));
+        assert_eq!(parse("B 1"), Some(InputEvent::BlockInput(true)));
+        assert_eq!(parse("B 0"), Some(InputEvent::BlockInput(false)));
         assert_eq!(parse("f 1"), Some(InputEvent::GameMode(true)));
         assert_eq!(parse("f 0"), Some(InputEvent::GameMode(false)));
         assert_eq!(
@@ -935,6 +981,9 @@ mod tests {
         assert_eq!(parse_agent("v"), Some(AgentMessage::VirtualDisplay(None)));
         assert_eq!(parse_agent(&sign_in_screen_message(true)), Some(AgentMessage::SignInScreen(true)));
         assert_eq!(parse_agent(&sign_in_screen_message(false)), Some(AgentMessage::SignInScreen(false)));
+        for state in [InputBlock::On, InputBlock::Off, InputBlock::TakenBack, InputBlock::Refused("This computer can't block input.".into())] {
+            assert_eq!(parse_agent(&input_block_message(&state)), Some(AgentMessage::InputBlock(state.clone())));
+        }
         assert_eq!(parse_agent("k"), None);
         let m = ChatMessage { id: "b2".into(), from: "Ann".into(), text: "hi\nyou".into(), at: 5 };
         assert_eq!(parse_agent(&chat_message(&m)), Some(AgentMessage::Chat(m)));

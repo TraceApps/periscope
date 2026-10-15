@@ -969,6 +969,9 @@ function pickScreen(n) {
 // network. Remembered for this computer, in this browser.
 const GAME_KEY = `periscope-game-mode:${OFFER_KEY}`;
 let gameMode = false;
+// The keyboard and mouse at the computer blocked by this viewer (its owner
+// or an admin, where the computer can: about.block_input), as it says.
+let inputBlocked = false;
 try { gameMode = localStorage.getItem(GAME_KEY) === '1'; } catch {}
 // Frame pacing: how long a frame may wait before it's shown, to even out a
 // bumpy network. Lowest Latency (as it has always been) shows each the moment
@@ -2440,6 +2443,9 @@ function wireMore(send, pcNow, files) {
       keys(['ControlLeft', 'AltLeft', 'Delete'], true);
       keys(['Delete', 'AltLeft', 'ControlLeft'], false);
     } }]),
+    // Only the computer's owner or an admin, where it can.
+    ...(viewOnly || !about.block_input ? [] : [{ label: inputBlocked ? 'Unblock Keyboard and Mouse' : 'Block Keyboard and Mouse',
+      icon: 'keyboard', act: () => send(`B ${inputBlocked ? 0 : 1}`) }]),
     // Reading the clipboard needs a secure page (HTTPS).
     ...(navigator.clipboard?.readText && !viewOnly && !limits.has('control') ? [{ label: 'Type Clipboard Text', icon: 'clipboard-text',
       act: () => navigator.clipboard.readText().then(t => (t ? type(t) : notice('The clipboard has no text to type.'))).catch(() => {}) }] : []),
@@ -3910,6 +3916,21 @@ async function open(ready, bridge = useBridge) {
         say('');
         if (stateParts('stateHint').textContent === SIGN_IN_OUT_OF_REACH()) stateParts('stateHint').hidden = true;
       }
+      // The keyboard and mouse at the computer: blocked, working again,
+      // taken back there (Ctrl+Alt+Del), or couldn't be blocked, and why.
+      else if (line.startsWith('B ')) {
+        const was = inputBlocked;
+        const state = line.slice(2, 3);
+        inputBlocked = state === '1';
+        const said = {
+          1: was ? '' : "The computer's keyboard and mouse are blocked. Ctrl+Alt+Del there takes them back.",
+          0: was ? "The computer's keyboard and mouse work again." : '',
+          t: 'Someone at the computer took back its keyboard and mouse with Ctrl+Alt+Del.',
+          x: line.slice(4).trim(),
+        }[state];
+        if (said) notice(said);
+        if (!bar.hidden) refreshBar();
+      }
       // Its virtual display, made or gone.
       else if (line === 'v' || line.startsWith('v ')) virtualSaid(line);
       // A chat message from whoever's at the computer, or one of ours there.
@@ -4120,6 +4141,8 @@ let everLive = false;
 async function reconnect({ quiet = false, asked = false } = {}) {
   if (leaving || reconnecting) return;
   reconnecting = true;
+  // The computer let go of its keyboard and mouse as this connection dropped.
+  inputBlocked = false;
   const round = ++retryRound;
   const gone = () => leaving || round !== retryRound;
   // From the state page (Try Again, Reconnect): the connecting page while it

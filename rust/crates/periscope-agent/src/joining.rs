@@ -182,6 +182,10 @@ pub mod rights {
     /// The clipboard, both ways.
     pub const CLIPBOARD: u8 = 4;
     pub const ALL: u8 = CONTROL | FILES | CLIPBOARD;
+    /// Blocking the keyboard and mouse at the computer (see crate::block):
+    /// only for its owner or an admin, from the server, never part of ALL
+    /// (a share can't give it).
+    pub const BLOCK: u8 = 8;
 
     /// What's withheld, as About names it.
     pub fn limits(have: u8) -> Vec<String> {

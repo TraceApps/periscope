@@ -153,6 +153,7 @@ pub fn run_client(port: u16, replacing: bool) -> windows::core::Result<()> {
                             .flatten()
                             .filter_map(|f| Some((u32::try_from(f["key"].as_u64()?).ok()?, f["label"].as_str()?.to_owned())))
                             .collect(),
+                        blocked: body["blocked"].as_bool().unwrap_or(false),
                     };
                     // The service was updated: this tray hands over to the
                     // new build (with its icons and words), then goes.

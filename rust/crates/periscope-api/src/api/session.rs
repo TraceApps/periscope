@@ -363,6 +363,9 @@ pub enum BridgeEvent {
     /// computer (or gone), which its agent can't show: it runs for one
     /// person, and only the service reaches those.
     AgentSignInScreen { up: bool },
+    /// The keyboard and mouse at an agent's computer: "on" (blocked),
+    /// "off", "taken" (someone there took them back), or "refused" and why.
+    AgentInputBlock { state: String, why: Option<String> },
     /// A chat message from whoever's at the agent's computer: its id, their
     /// name, the text, and when (seconds since 1970).
     AgentChat { id: String, from: String, text: String, at: i64 },
@@ -405,6 +408,8 @@ pub enum BridgeEvent {
         chat: bool,
         /// Game Mode there.
         game_mode: bool,
+        /// Blocking the keyboard and mouse there, for this viewer.
+        block_input: bool,
         /// What this viewer may not do there ("control": only watch), as
         /// the browser viewer reads it.
         limits: Vec<String>,

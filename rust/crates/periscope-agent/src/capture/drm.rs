@@ -642,6 +642,12 @@ impl Uinput {
                     self.key(42, false)?;
                 }
             }
+            // Not yet without X11 (the devices would be taken with
+            // EVIOCGRAB): said so, rather than nothing.
+            InputEvent::BlockInput(on) => {
+                use periscope_stream::wire::InputBlock;
+                crate::block::said(if on { InputBlock::Refused(crate::block::NOT_HERE.to_owned()) } else { InputBlock::Off });
+            }
             _ => {}
         }
         Ok(())

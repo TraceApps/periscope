@@ -18,7 +18,7 @@
     {
       key: 'connections',
       label: t('activityConnections'),
-      kinds: ['connect', 'connect_failed', 'session_start', 'session_end', 'session_ended', 'help_link_made', 'help_started', 'help_ended'],
+      kinds: ['connect', 'connect_failed', 'session_start', 'session_end', 'session_ended', 'help_link_made', 'help_started', 'help_ended', 'input_blocked', 'input_unblocked'],
     },
     { key: 'sign-ins', label: t('activitySignIns'), kinds: ['sign_in', 'sign_in_failed', 'sign_out', 'password_changed', 'password_reset',
       'two_step_on', 'two_step_off', 'two_step_reset', 'recovery_codes', 'sso_provider_added', 'sso_provider_changed', 'sso_provider_removed', 'sso_linked', 'sso_unlinked', 'password_login_on', 'password_login_off', 'reset_link_emailed'] },
@@ -30,7 +30,7 @@
     {
       key: 'people',
       label: t('activityPeople'),
-      kinds: ['setup', 'server_renamed', 'password_policy', 'pictures_on', 'pictures_off', 'backup_made', 'backup_schedule', 'backup_deleted', 'backup_restored', 'web_terminal_on', 'web_terminal_off', 'terminal_opened', 'files_opened', 'remote_desktop_opened', 'email_settings_changed', 'email_test_sent', 'invite_made', 'invite_canceled', 'person_joined', 'person_removed', 'role_changed', 'reset_link_made', 'renamed'],
+      kinds: ['setup', 'server_renamed', 'password_policy', 'pictures_on', 'pictures_off', 'backup_made', 'backup_schedule', 'backup_deleted', 'backup_restored', 'web_terminal_on', 'web_terminal_off', 'block_input_on', 'block_input_off', 'terminal_opened', 'files_opened', 'remote_desktop_opened', 'email_settings_changed', 'email_test_sent', 'invite_made', 'invite_canceled', 'person_joined', 'person_removed', 'role_changed', 'reset_link_made', 'renamed'],
     },
   ];
 

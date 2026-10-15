@@ -331,6 +331,38 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// display while it's shown. Remembered per computer.
   bool _agentGameMode = false;
 
+  /// The keyboard and mouse at the agent's computer can be blocked by this
+  /// viewer (its owner or an admin, where the computer can), and are now.
+  bool _agentBlockInput = false;
+  bool _inputBlocked = false;
+
+  void _blockInput(bool on) {
+    final id = _textureId;
+    if (id == null) return;
+    try {
+      agent.agentBlockInput(textureId: id, blocked: on);
+    } catch (_) {
+      // The session's over: nothing to block.
+    }
+  }
+
+  /// What the agent says of the keyboard and mouse there, said here.
+  void _inputBlockSaid(String state, String? why) {
+    final l = context.l10n;
+    final was = _inputBlocked;
+    setState(() => _inputBlocked = state == 'on');
+    final say = switch (state) {
+      'on' => was ? null : l.sessionInputBlocked,
+      'off' => was ? l.sessionInputUnblocked : null,
+      'taken' => l.sessionInputTakenBack,
+      _ => why,
+    };
+    if (say == null || say.isEmpty) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(say)));
+  }
+
   /// What the agent's device is ("android" for a phone being helped: its
   /// Back, Home and Recent Apps offered).
   String? _agentOsId;
@@ -2021,6 +2053,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         :final virtualDisplay,
         :final chat,
         :final gameMode,
+        :final blockInput,
         :final limits,
       ):
         final shown = desktop == null
@@ -2038,6 +2071,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _agentVirtualDisplay = virtualDisplay;
           _agentChat = chat;
           _agentGameMode = gameMode;
+          _agentBlockInput = blockInput;
           _agentOsId = osId;
           _aboutHeard = true;
         });
@@ -2325,6 +2359,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _virtualSaid(screen);
       case rust.BridgeEvent_AgentSignInScreen(:final up):
         setState(() => _signInOutOfReach = up);
+      case rust.BridgeEvent_AgentInputBlock(:final state, :final why):
+        _inputBlockSaid(state, why);
       case rust.BridgeEvent_AgentChat(
         :final id,
         :final from,
@@ -2339,6 +2375,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         setState(() {
           _resuming = true;
           _signInOutOfReach = false;
+          // Let go of there as this viewer's connection dropped.
+          _inputBlocked = false;
         });
       case final rust.BridgeEvent_AgentQuality q:
         final was = _quality ?? _qualityBefore;
@@ -3341,6 +3379,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _setViewOnly(!_viewOnly);
       case _SessionAction.gameMode:
         _setGameMode(!_gameMode);
+      case _SessionAction.blockInput:
+        _blockInput(!_inputBlocked);
       case _SessionAction.captureMouse:
         await _captureMouse(!_mouseCaptured);
       case _SessionAction.sound:
@@ -4440,6 +4480,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   PsIcons.control,
                   l.sessionCtrlAltDel,
                 ),
+              // Only the computer's owner or an admin, where it can.
+              if (_isAgent && _agentBlockInput)
+                item(
+                  _SessionAction.blockInput,
+                  PsIcons.keyboard,
+                  _inputBlocked ? l.sessionUnblockInput : l.sessionBlockInput,
+                ),
               item(
                 _SessionAction.typeClipboard,
                 PsIcons.clipboardText,
@@ -5370,6 +5417,7 @@ enum _SessionAction {
   phoneQuickSettings,
   captureMouse,
   gameMode,
+  blockInput,
   sound,
   ctrlAltDel,
   typeClipboard,

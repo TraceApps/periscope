@@ -33,6 +33,7 @@
   let busy = $state(false);
   let policy = $state('standard');
   let pictures = $state(true);
+  let blockInput = $state(true);
   let terminal = $state(false);
 
   // The page is a few short tabs rather than one long stack; the choice is
@@ -83,6 +84,7 @@
         name = s.name ?? '';
         policy = s.password_policy;
         pictures = s.computer_pictures !== false;
+        blockInput = s.block_input !== false;
         terminal = s.web_terminal === true;
       })
       .catch((e) => (loadError = e.message));
@@ -114,6 +116,18 @@
     } catch (err) {
       error = err.message;
       policy = info.password_policy;
+    }
+  }
+
+  async function saveBlockInput() {
+    error = '';
+    try {
+      await api('PUT', '/settings', { block_input: blockInput });
+      info.block_input = blockInput;
+      toast(t('manageSaved'));
+    } catch (err) {
+      error = err.message;
+      blockInput = info.block_input !== false;
     }
   }
 
@@ -208,7 +222,7 @@
     {:else if tab === 'features'}
     <section class="card panel" aria-labelledby="features">
       <h2 id="features">{t('serverSectionFeatures')}</h2>
-      <!-- In the app's order: Web Terminal, then Computer Pictures. -->
+      <!-- In the app's order: Web Terminal, Computer Pictures, Block Keyboard and Mouse. -->
       <label class="switch">
         <input type="checkbox" role="switch" class="toggle" bind:checked={terminal} disabled={info.web_terminal_locked} onchange={saveTerminal}>
         <span><b>{t('adminWebTerminal')}</b><span class="muted">{t('adminWebTerminalBody')}{info.web_terminal_locked ? ` ${t('adminWebTerminalLocked')}` : ''}</span></span>
@@ -216,6 +230,10 @@
       <label class="switch">
         <input type="checkbox" role="switch" class="toggle" bind:checked={pictures} onchange={savePictures}>
         <span><b>{t('adminPictures')}</b><span class="muted">{t('adminPicturesBody')}</span></span>
+      </label>
+      <label class="switch">
+        <input type="checkbox" role="switch" class="toggle" bind:checked={blockInput} onchange={saveBlockInput}>
+        <span><b>{t('adminBlockInput')}</b><span class="muted">{t('adminBlockInputBody')}</span></span>
       </label>
     </section>
     {:else if tab === 'backups'}

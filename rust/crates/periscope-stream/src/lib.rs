@@ -134,6 +134,9 @@ pub enum StreamUpdate {
     /// computer (or gone), and its agent can't show it: it runs for one
     /// person, and only the service reaches those.
     SignInScreen(bool),
+    /// The keyboard and mouse at the computer, blocked or not (see
+    /// wire::InputBlock).
+    InputBlock(wire::InputBlock),
 }
 
 /// What the app asks of a session, beyond input.
@@ -169,6 +172,9 @@ pub enum Control {
     Leave,
     /// Game Mode on or off (see wire::InputEvent::GameMode).
     GameMode(bool),
+    /// The keyboard and mouse at the computer blocked, or not (see
+    /// wire::InputEvent::BlockInput).
+    BlockInput(bool),
     /// A chat message to whoever's at the computer: its id (the app's,
     /// unique) and text. Sent again after a reconnect until it's
     /// acknowledged ([StreamUpdate::ChatAck]).
@@ -726,6 +732,7 @@ fn session(
                             wire::AgentMessage::Pointer(at) => on_update(StreamUpdate::Pointer(at)),
                             wire::AgentMessage::VirtualDisplay(at) => on_update(StreamUpdate::VirtualDisplay(at)),
                             wire::AgentMessage::SignInScreen(up) => on_update(StreamUpdate::SignInScreen(up)),
+                            wire::AgentMessage::InputBlock(state) => on_update(StreamUpdate::InputBlock(state)),
                             wire::AgentMessage::Chat(m) => on_update(StreamUpdate::Chat(m)),
                             wire::AgentMessage::ChatAck(id) => {
                                 chat.retain(|(sent, _)| *sent != id);
@@ -1085,6 +1092,7 @@ fn session(
                     format!("o {}", n.map_or(-1, i32::from))
                 }
                 Control::Leave => "L 1".to_owned(),
+                Control::BlockInput(on) => format!("B {}", u8::from(on)),
                 Control::GameMode(on) => {
                     game = on;
                     told_game = true;
