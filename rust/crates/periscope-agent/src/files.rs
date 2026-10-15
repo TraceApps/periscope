@@ -34,14 +34,19 @@
 //!
 //! Anything that fails is answered {"error"}. Files are read and written as
 //! the agent's user, as someone at the keyboard would.
+//!
+//! The person at the computer sees each file on its way ([on_its_way]: the
+//! tray, a notification) and can stop it ([stop]); the viewer is answered
+//! {"error":"They stopped this transfer","stopped":true}, as a phone being
+//! helped answers (periscope_stream::host_files).
 
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, SyncSender, TryRecvError, channel, sync_channel};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, Weak};
 use std::time::UNIX_EPOCH;
 
 use serde::Deserialize;
@@ -64,7 +69,9 @@ pub enum Out {
 
 /// A viewer's file requests, worked through on threads of their own.
 pub struct Files {
-    requests: Sender<In>,
+    /// Held here alone (the list of files on their way has it weakly), so
+    /// the work ends with the viewer.
+    requests: Arc<Sender<In>>,
     pushed: u32,
     /// The viewer takes pictures copied here, and hears of files copied.
     images: Arc<AtomicBool>,
@@ -81,6 +88,143 @@ enum In {
     Image(u32, Vec<u8>),
     /// Files copied here, for the viewer to hear of.
     Copied(u32, Vec<String>),
+    /// The person at the computer stops the viewer's [0] (see [stop]).
+    Stop(u32),
+}
+
+/// A file on its way, as the person at the computer sees it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Going {
+    /// Its number here, which [stop] takes: the viewer's own ids start
+    /// again with each connection.
+    pub key: u32,
+    pub path: String,
+    /// The viewer sending it here (else fetching it from here).
+    pub incoming: bool,
+    pub done: u64,
+    pub size: Option<u64>,
+}
+
+struct Listed {
+    key: u32,
+    path: String,
+    incoming: bool,
+    done: Arc<AtomicU64>,
+    size: Option<u64>,
+    /// The viewer's id for it, and its work, to stop it by.
+    id: u32,
+    work: Weak<Sender<In>>,
+}
+
+/// Every viewer's files on their way (one viewer at a time, but kept apart
+/// all the same).
+static GOING: Mutex<Vec<Listed>> = Mutex::new(Vec::new());
+static KEYS: AtomicU32 = AtomicU32::new(0);
+
+impl Going {
+    /// Its file's name.
+    pub fn name(&self) -> String {
+        Path::new(&self.path).file_name().map_or_else(|| self.path.clone(), |n| n.to_string_lossy().into_owned())
+    }
+
+    /// Its Stop in the tray's menu: "Stop Receiving report.pdf (3.2 MB of
+    /// 10.0 MB)".
+    pub fn stop_label(&self) -> String {
+        let how = if self.incoming { "Receiving" } else { "Sending" };
+        let far = match self.size {
+            Some(size) => format!("{} of {}", amount(self.done), amount(size)),
+            None => amount(self.done),
+        };
+        format!("Stop {how} {} ({far})", self.name())
+    }
+}
+
+/// [bytes] as the app and the browser say them (powers of 1024).
+pub fn amount(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= 1024.0 && unit < UNITS.len() - 1 {
+        value /= 1024.0;
+        unit += 1;
+    }
+    let digits = if unit == 0 || value >= 100.0 { 0 } else { 1 };
+    format!("{value:.digits$} {}", UNITS[unit])
+}
+
+/// What the person at the computer is told of [going], by [who]: "Jo is
+/// sending report.pdf to this computer."
+pub fn telling(who: &str, going: &[Going]) -> String {
+    let sending = going.iter().filter(|g| g.incoming).count();
+    let fetching = going.len() - sending;
+    let what = |n: usize, incoming: bool| match (n, going.iter().find(|g| g.incoming == incoming)) {
+        (1, Some(g)) => g.name(),
+        _ => format!("{n} files"),
+    };
+    match (sending, fetching) {
+        (0, 0) => String::new(),
+        (_, 0) => format!("{who} is sending {} to this computer.", what(sending, true)),
+        (0, _) => format!("{who} is downloading {} from this computer.", what(fetching, false)),
+        _ => format!("{who} is sending {} to this computer and downloading {} from it.", what(sending, true), what(fetching, false)),
+    }
+}
+
+/// Every file on its way stopped (the notification's Stop, /stop in a help
+/// session's window).
+pub fn stop_all() {
+    for g in on_its_way() {
+        stop(g.key);
+    }
+}
+
+/// The files on their way now, in the order they started.
+pub fn on_its_way() -> Vec<Going> {
+    GOING
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|l| Going { key: l.key, path: l.path.clone(), incoming: l.incoming, done: l.done.load(Ordering::Relaxed), size: l.size })
+        .collect()
+}
+
+/// The person at the computer stops [key]: nothing more of it goes, what
+/// came of it is gone, and the viewer is told. False when it had ended.
+pub fn stop(key: u32) -> bool {
+    let found = GOING.lock().unwrap().iter().find(|l| l.key == key).map(|l| (l.id, l.work.clone()));
+    let Some((id, work)) = found else { return false };
+    work.upgrade().is_some_and(|w| w.send(In::Stop(id)).is_ok())
+}
+
+/// A place in [GOING], given up when dropped (finished, stopped, failed,
+/// or the viewer gone).
+struct Ticket(u32);
+
+impl Ticket {
+    fn new(id: u32, path: &Path, incoming: bool, size: Option<u64>, work: &Weak<Sender<In>>) -> (Self, Arc<AtomicU64>) {
+        let key = KEYS.fetch_add(1, Ordering::Relaxed) + 1;
+        let done = Arc::new(AtomicU64::new(0));
+        GOING.lock().unwrap().push(Listed {
+            key,
+            path: path.display().to_string(),
+            incoming,
+            done: done.clone(),
+            size,
+            id,
+            work: work.clone(),
+        });
+        (Self(key), done)
+    }
+}
+
+impl Drop for Ticket {
+    fn drop(&mut self) {
+        GOING.lock().unwrap().retain(|l| l.key != self.0);
+    }
+}
+
+/// What the viewer is told of a file the person at the computer stopped.
+fn stopped(id: u32) -> Value {
+    json!({ "id": id, "error": periscope_stream::host_files::STOPPED, "stopped": true })
 }
 
 #[derive(Deserialize)]
@@ -105,6 +249,10 @@ struct Writing {
     written: u64,
     /// As the viewer said, when it knew.
     size: Option<u64>,
+    /// Its place in the list the person at the computer sees, and how far
+    /// it's come there.
+    _listed: Ticket,
+    shown: Arc<AtomicU64>,
 }
 
 impl Files {
@@ -112,13 +260,15 @@ impl Files {
     /// clipboard.
     pub fn start(clip: Option<Sender<Clip>>) -> Self {
         let (requests, rx) = channel();
+        let requests = Arc::new(requests);
         let (out, out_rx) = sync_channel(32);
         let images = Arc::new(AtomicBool::new(false));
         let copied = Arc::new(AtomicBool::new(false));
         let wants = (images.clone(), copied.clone());
+        let me = Arc::downgrade(&requests);
         std::thread::Builder::new()
             .name("files".into())
-            .spawn(move || work(rx, out, clip, &wants.0, &wants.1))
+            .spawn(move || work(rx, &me, out, clip, &wants.0, &wants.1))
             .expect("a thread for files");
         Self { requests, pushed: PUSHED, images, copied, out: out_rx }
     }
@@ -164,6 +314,7 @@ impl Files {
 
 fn work(
     requests: Receiver<In>,
+    me: &Weak<Sender<In>>,
     out: SyncSender<Out>,
     clip: Option<Sender<Clip>>,
     images: &AtomicBool,
@@ -228,6 +379,7 @@ fn work(
                 let Some(w) = writing.get_mut(&id) else { continue };
                 let result = w.file.write_all(&data[4..]);
                 w.written += (data.len() - 4) as u64;
+                w.shown.store(w.written, Ordering::Relaxed);
                 if let Err(e) = result.and_then(|()| {
                     if w.size.is_some_and(|s| w.written > s) {
                         Err(std::io::Error::other("more than the size said"))
@@ -238,6 +390,20 @@ fn work(
                     let w = writing.remove(&id).unwrap();
                     let _ = std::fs::remove_file(&w.part);
                     answer(id, json!({ "error": said(&e) }));
+                }
+            }
+            In::Stop(id) => {
+                // A read still going (its thread holds the flag too).
+                let read = reading.remove(&id).filter(|stop| Arc::strong_count(stop) > 1);
+                if let Some(stop) = &read {
+                    stop.store(true, Ordering::Relaxed);
+                }
+                let wrote = writing.remove(&id).map(|w| {
+                    drop(w.file);
+                    let _ = std::fs::remove_file(&w.part);
+                });
+                if (read.is_some() || wrote.is_some()) && !answer(id, stopped(id)) {
+                    break;
                 }
             }
             In::Text(text) => {
@@ -260,20 +426,21 @@ fn work(
                         _ => Err("from and to are needed".into()),
                     },
                     "delete" => need(&r.path).and_then(delete).map(ok),
-                    "read" => match need(&r.path).and_then(|p| open(p)) {
-                        Ok((file, size)) => {
+                    "read" => match need(&r.path).and_then(|p| open(p).map(|(f, size)| (f, size, p))) {
+                        Ok((file, size, path)) => {
                             let stop = Arc::new(AtomicBool::new(false));
                             reading.insert(id, stop.clone());
                             if !answer(id, json!({ "size": size })) {
                                 return;
                             }
                             let out = out.clone();
-                            std::thread::spawn(move || send_file(id, file, out, &stop));
+                            let listed = Ticket::new(id, Path::new(path), false, Some(size), me);
+                            std::thread::spawn(move || send_file(id, file, out, &stop, listed));
                             continue;
                         }
                         Err(e) => Err(e),
                     },
-                    "write" => need(&r.path).and_then(|p| start_writing(p, r.size)).map(|w| {
+                    "write" => need(&r.path).and_then(|p| start_writing(p, r.size, id, me)).map(|w| {
                         writing.insert(id, w);
                         json!({ "ready": true })
                     }),
@@ -421,7 +588,10 @@ fn open(path: &str) -> Result<(File, u64), String> {
     Ok((file, meta.len()))
 }
 
-fn send_file(id: u32, mut file: File, out: SyncSender<Out>, stop: &AtomicBool) {
+/// [listed]: its place in the list the person at the computer sees, given
+/// up as it ends.
+fn send_file(id: u32, mut file: File, out: SyncSender<Out>, stop: &AtomicBool, listed: (Ticket, Arc<AtomicU64>)) {
+    let (_listed, shown) = listed;
     let mut buf = vec![0u8; CHUNK];
     loop {
         if stop.load(Ordering::Relaxed) {
@@ -436,6 +606,7 @@ fn send_file(id: u32, mut file: File, out: SyncSender<Out>, stop: &AtomicBool) {
                 if give(&out, Out::Binary(msg)).is_err() {
                     return;
                 }
+                shown.fetch_add(n as u64, Ordering::Relaxed);
             }
             Err(e) => {
                 let _ = give(&out, Out::Text(json!({ "id": id, "error": said(&e) }).to_string()));
@@ -471,7 +642,9 @@ fn temp_folder() -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-fn start_writing(path: &str, size: Option<u64>) -> Result<Writing, String> {
+/// [id] and [work]: the viewer's id for it and its work, for the list the
+/// person at the computer sees.
+fn start_writing(path: &str, size: Option<u64>, id: u32, work: &Weak<Sender<In>>) -> Result<Writing, String> {
     let to = PathBuf::from(path);
     let dir = to.parent().ok_or("a full path is needed")?;
     // A folder sent whole: its folders made as they come.
@@ -482,7 +655,8 @@ fn start_writing(path: &str, size: Option<u64>) -> Result<Writing, String> {
     }
     let part = dir.join(format!(".{name}.periscope-part"));
     let file = File::create(&part).map_err(|e| said(&e))?;
-    Ok(Writing { to, part, file, written: 0, size })
+    let (_listed, shown) = Ticket::new(id, &to, true, size, work);
+    Ok(Writing { to, part, file, written: 0, size, _listed, shown })
 }
 
 fn finish(mut w: Writing) -> Result<(), String> {
@@ -546,6 +720,96 @@ mod tests {
         }
         assert_eq!(names, 4000);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// [path] on its way, as the person at the computer sees it.
+    fn going(path: &Path) -> Option<Going> {
+        on_its_way().into_iter().find(|g| Path::new(&g.path) == path)
+    }
+
+    fn until(mut done: impl FnMut() -> bool) {
+        let at = Instant::now();
+        while !done() {
+            assert!(at.elapsed() < Duration::from_secs(5), "waited too long");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    #[test]
+    fn the_person_at_the_computer_sees_each_file_on_its_way_and_can_stop_it() {
+        let dir = std::env::temp_dir().join(format!("periscope-files-going-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let files = Files::start(None);
+
+        // Sent here: listed with how far it's come.
+        let to = dir.join("up.bin");
+        files.text(&json!({"op":"write","id":1,"path":to,"size":CHUNK * 10}).to_string());
+        assert_eq!(answer(&files), json!({"id":1,"ready":true}));
+        let mut msg = 1u32.to_be_bytes().to_vec();
+        msg.extend_from_slice(&vec![3u8; CHUNK]);
+        files.binary(&msg);
+        until(|| going(&to).is_some_and(|g| g.done == CHUNK as u64));
+        let g = going(&to).unwrap();
+        assert!(g.incoming);
+        assert_eq!(g.size, Some(CHUNK as u64 * 10));
+        // Stopped there: the viewer is told, nothing of it stays, the rest
+        // of it goes nowhere.
+        assert!(stop(g.key));
+        assert_eq!(
+            answer(&files),
+            json!({"id":1,"error":periscope_stream::host_files::STOPPED,"stopped":true})
+        );
+        assert!(going(&to).is_none());
+        files.binary(&msg);
+        files.text(r#"{"op":"end","id":1}"#);
+        assert!(answer(&files)["error"].is_string());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        assert!(!stop(g.key));
+        let first = g.key;
+
+        // Fetched from here: listed as going out, stopped part way.
+        let from = dir.join("big.bin");
+        std::fs::write(&from, vec![5u8; CHUNK * 64]).unwrap();
+        files.text(&json!({"op":"read","id":1,"path":from}).to_string());
+        assert_eq!(answer(&files), json!({"id":1,"size":CHUNK * 64}));
+        let g = going(&from).expect("listed");
+        assert!(!g.incoming);
+        // The viewer's id again (1), a new number here.
+        assert_ne!(g.key, first);
+        assert!(stop(g.key));
+        // Its pieces already on their way come first, then the answer.
+        let told = loop {
+            match wait(&files) {
+                Out::Binary(_) => {}
+                Out::Text(t) => break serde_json::from_str::<Value>(&t).unwrap(),
+            }
+        };
+        assert_eq!(told["error"], periscope_stream::host_files::STOPPED);
+        assert_eq!(told["stopped"], true);
+        until(|| {
+            while files.next().is_some() {}
+            going(&from).is_none()
+        });
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn files_on_their_way_are_said_as_the_app_says_them() {
+        assert_eq!(amount(0), "0 B");
+        assert_eq!(amount(1023), "1023 B");
+        assert_eq!(amount(3_355_443), "3.2 MB");
+        assert_eq!(amount(10 * 1024 * 1024), "10.0 MB");
+        assert_eq!(amount(150 * 1024 * 1024), "150 MB");
+        let g = |key, path: &str, incoming, size| Going { key, path: path.into(), incoming, done: 3_355_443, size };
+        assert_eq!(g(1, "/home/jo/report.pdf", true, Some(10 * 1024 * 1024)).stop_label(), "Stop Receiving report.pdf (3.2 MB of 10.0 MB)");
+        assert_eq!(g(1, "/home/jo/report.pdf", false, None).stop_label(), "Stop Sending report.pdf (3.2 MB)");
+        let one = [g(1, "/a/report.pdf", true, None)];
+        assert_eq!(telling("Jo", &one), "Jo is sending report.pdf to this computer.");
+        let some = [g(1, "/a/x", false, None), g(2, "/a/y", false, None)];
+        assert_eq!(telling("Jo", &some), "Jo is downloading 2 files from this computer.");
+        let both = [g(1, "/a/x", true, None), g(2, "/a/y", false, None)];
+        assert_eq!(telling("Jo", &both), "Jo is sending x to this computer and downloading y from it.");
     }
 
     #[test]

@@ -139,6 +139,13 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
             let typed = chat.clone();
             std::thread::Builder::new().name("chat".into()).spawn(move || {
                 for line in std::io::stdin().lines().map_while(Result::ok) {
+                    // Every file on its way stopped (said when one starts).
+                    if line.trim() == "/stop" {
+                        let going = crate::files::on_its_way().len();
+                        crate::files::stop_all();
+                        println!("{}", if going == 0 { "No file is on its way." } else { "Stopped." });
+                        continue;
+                    }
                     if typed.lock().unwrap().from_here(&line).is_none() {
                         continue;
                     }
@@ -978,6 +985,62 @@ impl ConnectionNotices {
     }
 }
 
+/// How often the files on their way are looked at again (the tray's
+/// Stops, and telling whoever's at the computer when they start).
+const FILES_EVERY: Duration = Duration::from_millis(500);
+/// How long no file has to be on its way before the next one is told of
+/// again: a folder sent a file at a time is told of once.
+const FILES_QUIET_FOR: Duration = Duration::from_secs(10);
+
+/// Files on their way: in the status (each with its Stop in the tray's
+/// menu), and told to whoever's at the computer as they start (with a Stop
+/// on Linux, and how to stop them in a help session's window).
+#[derive(Default)]
+struct FileNotices {
+    told: bool,
+    quiet_since: Option<Instant>,
+    looked: Option<Instant>,
+}
+
+impl FileNotices {
+    fn follow(&mut self, status: &Mutex<settings::Status>, approvals: Option<&approve::Approvals>, terminal: bool) {
+        let now = Instant::now();
+        if self.looked.is_some_and(|at| now.duration_since(at) < FILES_EVERY) {
+            return;
+        }
+        self.looked = Some(now);
+        let going = crate::files::on_its_way();
+        let labels: Vec<(u32, String)> = going.iter().map(|g| (g.key, g.stop_label())).collect();
+        let who = {
+            let mut s = status.lock().unwrap();
+            if s.files != labels {
+                s.files = labels;
+            }
+            s.viewer.clone()
+        };
+        if going.is_empty() {
+            if self.told && now.duration_since(*self.quiet_since.get_or_insert(now)) >= FILES_QUIET_FOR {
+                self.told = false;
+                self.quiet_since = None;
+            }
+            return;
+        }
+        self.quiet_since = None;
+        if self.told {
+            return;
+        }
+        self.told = true;
+        let line = crate::files::telling(who.as_deref().unwrap_or("Someone"), &going);
+        logln!("told the computer: {line}");
+        if let Some(a) = approvals {
+            a.files(line.clone());
+        }
+        if terminal {
+            println!("{line} To stop it, type /stop and press Enter.");
+        }
+    }
+}
+
 /// How often the loop looks round when nothing rings: viewers joining,
 /// the clipboard, files going out.
 const LOOK_ROUND: Duration = Duration::from_millis(5);
@@ -1362,6 +1425,7 @@ fn stream(
     // When the watching viewer was last noted as here (joining::seen_now).
     let mut noted = Instant::now();
     let mut notices = ConnectionNotices::default();
+    let mut file_notices = FileNotices::default();
     loop {
         crate::logs::viewers(joining.len() + usize::from(viewer.is_some()));
         // Someone at the computer being asked to let a viewer in (the tray
@@ -1373,6 +1437,7 @@ fn stream(
             s.viewer.clone()
         };
         notices.follow(now.as_deref(), approvals.as_ref());
+        file_notices.follow(&status, approvals.as_ref(), talk.terminal);
         LISTENING.store(
             viewer.as_ref().is_some_and(|v| !v.paused && v.sound_on && v.sound.is_some()),
             std::sync::atomic::Ordering::Relaxed,

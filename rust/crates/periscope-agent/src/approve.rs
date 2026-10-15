@@ -35,6 +35,8 @@ struct Question {
     chat: Option<ChatNote>,
     /// How long a notice stays up (a question waits for its answer instead).
     stays: Duration,
+    /// Files on their way: a Stop in it, for all of them.
+    files: bool,
 }
 
 /// How long an ordinary notice stays on screen. Critical notifications
@@ -51,6 +53,8 @@ struct ChatNote {
 /// The last chat message's notification, replaced by the next, so they
 /// don't pile up.
 static LAST_CHAT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// The same for files on their way.
+static LAST_FILES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 /// Where questions go; each is answered on its own receiver.
 #[derive(Clone)]
@@ -84,6 +88,12 @@ impl Approvals {
                     while let Some(q) = rx.recv().await {
                         let conn = conn.clone();
                         tokio::spawn(async move {
+                            if q.files {
+                                if let Err(e) = files(&conn, &q.title, &q.body).await {
+                                    logln!("couldn't tell of files on their way: {e:#}");
+                                }
+                                return;
+                            }
                             if let Some(note) = q.chat {
                                 if let Err(e) = chat(&conn, &q.title, &q.body, note).await {
                                     logln!("couldn't show a chat message: {e:#}");
@@ -120,6 +130,7 @@ impl Approvals {
             answer: Some(answer),
             chat: None,
             stays: WAIT,
+            files: false,
         });
         rx
     }
@@ -134,6 +145,7 @@ impl Approvals {
             answer: None,
             chat: Some(ChatNote { reply, open }),
             stays: NOTICE,
+            files: false,
         });
     }
 
@@ -157,6 +169,21 @@ impl Approvals {
             answer: None,
             chat: None,
             stays,
+            files: false,
+        });
+    }
+
+    /// Files started on their way ([body] says which): with a Stop that
+    /// stops them all (each has its own in the tray's menu).
+    pub fn files(&self, body: String) {
+        let _ = self.questions.send(Question {
+            title: "Files on Their Way".into(),
+            body,
+            code: None,
+            answer: None,
+            chat: None,
+            stays: NOTICE,
+            files: true,
         });
     }
 }
@@ -215,6 +242,61 @@ async fn tell(conn: &zbus::Connection, title: &str, body: &str, stays: Duration)
         .await
         .context("the desktop has no notifications")?;
     Ok(())
+}
+
+/// Files on their way as a notification, in place of the last one, with
+/// Stop; listened to until it's closed, or for ten minutes.
+async fn files(conn: &zbus::Connection, title: &str, body: &str) -> Result<()> {
+    use std::sync::atomic::Ordering;
+    let proxy = zbus::Proxy::new(
+        conn,
+        "org.freedesktop.Notifications",
+        "/org/freedesktop/Notifications",
+        "org.freedesktop.Notifications",
+    )
+    .await?;
+    let mut actions = proxy.receive_signal("ActionInvoked").await?;
+    let mut closed = proxy.receive_signal("NotificationClosed").await?;
+    let mut hints: HashMap<&str, Value> = HashMap::new();
+    hints.insert("urgency", Value::U8(1));
+    let id: u32 = proxy
+        .call(
+            "Notify",
+            &(
+                "Periscope Agent",
+                LAST_FILES.load(Ordering::Relaxed),
+                ICON,
+                title,
+                body,
+                vec!["stop", "Stop"],
+                hints,
+                NOTICE.as_millis() as i32,
+            ),
+        )
+        .await
+        .context("the desktop has no notifications")?;
+    LAST_FILES.store(id, Ordering::Relaxed);
+    let deadline = tokio::time::sleep(Duration::from_secs(600));
+    tokio::pin!(deadline);
+    loop {
+        tokio::select! {
+            Some(m) = actions.next() => {
+                let (n, key): (u32, String) = m.body().deserialize()?;
+                if n == id && key == "stop" {
+                    logln!("files on their way stopped at the computer");
+                    crate::files::stop_all();
+                    return Ok(());
+                }
+            }
+            Some(m) = closed.next() => {
+                let (n, _reason): (u32, u32) = m.body().deserialize()?;
+                if n == id {
+                    return Ok(());
+                }
+            }
+            () = &mut deadline => return Ok(()),
+        }
+    }
 }
 
 /// A chat message as a notification, in place of the last one: a reply box

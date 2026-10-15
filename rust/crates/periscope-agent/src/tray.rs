@@ -78,7 +78,7 @@ impl ksni::Tray for Tray {
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
-        vec![
+        let mut items: Vec<MenuItem<Self>> = vec![
             StandardItem {
                 label: self.line(),
                 enabled: false,
@@ -86,6 +86,34 @@ impl ksni::Tray for Tray {
             }
             .into(),
             MenuItem::Separator,
+        ];
+        // Files on their way, each with its Stop (the viewer is told).
+        if !self.status.files.is_empty() {
+            items.push(
+                StandardItem {
+                    label: "Files on Their Way".into(),
+                    enabled: false,
+                    ..Default::default()
+                }
+                .into(),
+            );
+            for (key, label) in &self.status.files {
+                let key = *key;
+                items.push(
+                    StandardItem {
+                        label: label.clone(),
+                        icon_name: "process-stop".into(),
+                        activate: Box::new(move |_: &mut Self| {
+                            crate::files::stop(key);
+                        }),
+                        ..Default::default()
+                    }
+                    .into(),
+                );
+            }
+            items.push(MenuItem::Separator);
+        }
+        items.extend([
             // Someone's connected: a word with them.
             StandardItem {
                 label: "Chat…".into(),
@@ -151,7 +179,8 @@ impl ksni::Tray for Tray {
                 ..Default::default()
             }
             .into(),
-        ]
+        ]);
+        items
     }
 }
 

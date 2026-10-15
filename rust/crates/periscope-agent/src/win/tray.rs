@@ -33,6 +33,8 @@ const ID_SETTINGS: usize = 11;
 const ID_CODE: usize = 12;
 const ID_UNINSTALL: usize = 13;
 const ID_QUIT: usize = 14;
+/// A file on its way's Stop: this plus its place in the menu's list.
+const ID_FILE: usize = 100;
 
 /// The icons, as on Linux (icons/pixmaps, ARGB) but in the taskbar's own
 /// color: light here, at the size Windows scales best from.
@@ -145,6 +147,12 @@ pub fn run_client(port: u16, replacing: bool) -> windows::core::Result<()> {
                         recording: body["recording"].as_bool().unwrap_or(false),
                         asking: body["asking"].as_bool().unwrap_or(false),
                         server: body["server"].as_bool(),
+                        files: body["files"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|f| Some((u32::try_from(f["key"].as_u64()?).ok()?, f["label"].as_str()?.to_owned())))
+                            .collect(),
                     };
                     // The service was updated: this tray hands over to the
                     // new build (with its icons and words), then goes.
@@ -440,6 +448,14 @@ fn menu(hwnd: HWND) {
         };
         item(MF_STRING | MF_GRAYED, 0, &line(&status));
         let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
+        // Files on their way, each with its Stop (the viewer is told).
+        if !status.files.is_empty() {
+            item(MF_STRING | MF_GRAYED, 0, "Files on Their Way");
+            for (i, (_, label)) in status.files.iter().enumerate() {
+                item(MF_STRING, ID_FILE + i, label);
+            }
+            let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
+        }
         if status.viewer.is_some() {
             item(MF_STRING, ID_CHAT, "Chat…");
         }
@@ -457,12 +473,38 @@ fn menu(hwnd: HWND) {
         let chosen = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, at.x, at.y, None, hwnd, None);
         let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
         let _ = DestroyMenu(m);
-        command(chosen.0 as usize);
+        command(chosen.0 as usize, &status);
     }
 }
 
-fn command(id: usize) {
+/// The file on its way numbered [key] stopped: here, or by the service a
+/// tray client stands for (it can't reach the service's files itself).
+fn stop_file(key: u32) {
     let tray = TRAY.get().unwrap();
+    if !CLIENT.load(std::sync::atomic::Ordering::Relaxed) {
+        crate::files::stop(key);
+        return;
+    }
+    let url = tray.url.replace("/settings", "/api/stop-file");
+    let host = url.trim_start_matches("http://").split('/').next().unwrap_or_default().to_owned();
+    std::thread::spawn(move || {
+        let agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(3))).build().new_agent();
+        if let Err(e) = agent
+            .post(&url)
+            .header("Host", &host)
+            .header("X-Periscope-Tray", "1")
+            .send(serde_json::json!({ "key": key }).to_string())
+        {
+            logln!("tray: couldn't stop a file: {e}");
+        }
+    });
+}
+
+fn command(id: usize, status: &Status) {
+    let tray = TRAY.get().unwrap();
+    if let Some((key, _)) = id.checked_sub(ID_FILE).and_then(|i| status.files.get(i)) {
+        return stop_file(*key);
+    }
     match id {
         ID_CHAT => open(&format!("{}#chat", tray.url)),
         ID_SETTINGS => open(&tray.url),

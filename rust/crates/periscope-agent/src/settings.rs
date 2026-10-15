@@ -12,7 +12,7 @@ use std::io::Read as _;
 use std::sync::{Arc, Mutex};
 
 use periscope_stream::wire::About;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::access::{Access, ONE_TIME_FOR, now};
 
@@ -32,6 +32,9 @@ pub struct Status {
     pub asking: bool,
     /// Whether it's connected to its Periscope Server (None: it has none).
     pub server: Option<bool>,
+    /// Files on their way, each with its Stop in the tray's menu (see
+    /// files::Going::stop_label): its number and that.
+    pub files: Vec<(u32, String)>,
 }
 
 /// What the tray icon shows, most pressing first: someone asking to come in
@@ -168,6 +171,7 @@ impl Settings {
                 "recording": status.recording,
                 "asking": status.asking,
                 "server": status.server,
+                "files": status.files.iter().map(|(key, label)| json!({ "key": key, "label": label })).collect::<Vec<_>>(),
                 "version": env!("CARGO_PKG_VERSION"),
                 "build": crate::update::build(),
                 "notes": notes,
@@ -177,6 +181,25 @@ impl Settings {
                     .with_header(header("Content-Type", "application/json"))
                     .with_header(header("Cache-Control", "no-store")),
             );
+        }
+        // A file on its way stopped from the tray of whoever sits here (the
+        // service's own tray can't be, see win/tray.rs): theirs to stop, as
+        // the tray's Stop is, so no administrator is needed.
+        if url == "/api/stop-file" {
+            // The tray's own header: a page in a browser here can't send it
+            // without asking first, which nothing here answers.
+            let tray = req.headers().iter().any(|h| h.field.equiv("X-Periscope-Tray"));
+            if *req.method() != tiny_http::Method::Post || !tray {
+                return Some(text(405, "No."));
+            }
+            let mut body = String::new();
+            let _ = req.as_reader().take(1024).read_to_string(&mut body);
+            let key = serde_json::from_str::<Value>(&body).ok().and_then(|v| v["key"].as_u64()).and_then(|k| u32::try_from(k).ok());
+            return Some(match key {
+                Some(key) if crate::files::stop(key) => text(200, "Stopped."),
+                Some(_) => text(410, "That file isn't on its way any more."),
+                None => text(400, "Which file?"),
+            });
         }
         // Chat with whoever's connected isn't a setting: it's how the person
         // at the computer talks back. Anyone here may open it and reply, so it

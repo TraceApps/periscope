@@ -98,6 +98,14 @@ impl Approvals {
         let _ = self.questions.send(Question::Tell { title, body, open: None, boxed: true });
     }
 
+    /// Files started on their way ([body] says which): each has its Stop
+    /// in the tray icon's menu (a Windows notification has no buttons for a
+    /// program like this), so that's said.
+    pub fn files(&self, body: String) {
+        let body = format!("{body} To stop it, right-click Periscope Agent's icon in the taskbar.");
+        let _ = self.questions.send(Question::Tell { title: "Files on Their Way".into(), body, open: None, boxed: false });
+    }
+
     /// A notice only where notifications go (the tray icon's), never a box
     /// to close: one that's fine to miss (who connected).
     pub fn note(&self, title: String, body: String) {
