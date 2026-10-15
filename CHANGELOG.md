@@ -4,6 +4,9 @@
 
 ### Added
 
+- **A share link can be limited to a number of opens in the app,** as in the web console; its list reads the same on both ("until 7:44 PM, 3 opens left, made by Jay"), and turning one off says so.
+- **Share for Help Someone's link in the web console,** where the browser can share (most phones), as the app has.
+- **Two-step verification in the app:** recovery codes can be saved as a file (Download, as on the web), turning it off says so, and on a phone the setup offers Open in Authenticator App.
 - **Wake-on-LAN in the web console,** from the lightning button on Computers, as in the app: what can be woken with a Wake button each (Online once it answers), saved hosts that still need a MAC address with Add MAC, and how to find one. The app's Wake-on-LAN screen now lists the server's computers you may wake too, as the web's does.
 - **Screen Previews and Show Groups in the web console's View menu,** as the app's.
 - **Remote Desktop settings in the web console:** Video Codec, Show Performance, Choose Where to Send and Choose Where to Save (and Touch Mode on a touch screen), kept in the browser and used by its sessions, as the app's Remote Desktop settings are for that device. Before, they could only be changed from inside a session.

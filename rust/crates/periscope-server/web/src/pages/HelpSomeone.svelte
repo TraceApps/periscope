@@ -44,6 +44,15 @@
     }, 2000);
     return () => clearInterval(every);
   });
+
+  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  async function share() {
+    try {
+      await navigator.share({ title: t('helpShareSubject'), text: t('helpShareText', { url: link.url }) });
+    } catch {
+      // Closed without sharing, or the browser said no: nothing to say.
+    }
+  }
 </script>
 
 <Modal title={ready ? t('helpReadyTitle', { name: ready.name }) : t('helpTitle')} {onClose}>
@@ -62,6 +71,11 @@
         <summary>{t('helpOrLink')}</summary>
         <Copy label={t('helpLinkLabel')} value={link.url} />
         <Copy label={t('helpCommandLabel')} value={link.command} />
+        <!-- Share, as the app's, where the browser can (most phones' and
+             some computers'). -->
+        {#if canShare}
+          <div><button class="button small" type="button" onclick={share}><Icon name="export" size={16} />{t('helpShare')}</button></div>
+        {/if}
       </details>
       <div class="waiting" role="status">
         <span class="pulse"></span>{opened ? t('helpWaitingRun') : t('helpWaitingOpen')}

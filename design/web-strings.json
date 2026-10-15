@@ -1693,5 +1693,8 @@
   "wakeFindWindows",
   "wakeFindLinux",
   "wakeFindMac",
-  "wakeFindFirmware"
+  "wakeFindFirmware",
+  "helpShare",
+  "helpShareSubject",
+  "helpShareText"
 ]

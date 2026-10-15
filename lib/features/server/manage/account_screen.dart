@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:periscope/core/theme/ps_icons.g.dart';
@@ -6,6 +7,7 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/app_scope.dart';
 import '../../../app/place_back.dart';
@@ -298,6 +300,7 @@ class _AccountScreenState extends State<AccountScreen>
       context,
       () =>
           _server.api('POST', '/me/two-step/off', body: {'password': password}),
+      done: l.accountTwoStepTurnedOff,
     )) {
       await reload();
     }
@@ -350,6 +353,11 @@ class _AccountScreenState extends State<AccountScreen>
           onPressed: () => unawaited(copyText(ctx, codes.join('\n'))),
           child: Text(ctx.l10n.manageCopy),
         ),
+        // A file of them to keep, as the web console's Download.
+        TextButton(
+          onPressed: () => unawaited(_saveCodes(ctx, codes)),
+          child: Text(ctx.l10n.filesDownload),
+        ),
         FilledButton(
           onPressed: () => Navigator.of(ctx).pop(),
           child: Text(ctx.l10n.manageDone),
@@ -357,6 +365,27 @@ class _AccountScreenState extends State<AccountScreen>
       ],
     ),
   );
+
+  /// The recovery codes saved as a text file, titled as the web console
+  /// titles its download.
+  Future<void> _saveCodes(BuildContext ctx, List<String> codes) async {
+    final l = ctx.l10n;
+    final user = _server.username ?? '';
+    final title = _server.title.isNotEmpty
+        ? l.accountRecoveryFileTitleOn(user, _server.title)
+        : l.accountRecoveryFileTitle(user);
+    final text =
+        '$title\n${l.accountRecoveryFileBody}\n\n${codes.join('\n')}\n';
+    final where = await getSaveLocation(
+      suggestedName: 'periscope-recovery-codes.txt',
+    );
+    if (where == null) return;
+    await XFile.fromData(
+      Uint8List.fromList(utf8.encode(text)),
+      mimeType: 'text/plain',
+      name: 'periscope-recovery-codes.txt',
+    ).saveTo(where.path);
+  }
 
   Future<void> _addSignIn(Map<String, Object?> provider) async {
     final l = context.l10n;
@@ -782,6 +811,23 @@ class _TwoStepSetupState extends State<_TwoStepSetup> {
                         ),
                       ),
                     ),
+                    // On a phone, the authenticator is likely on it: the key
+                    // handed straight to it, as the web console offers.
+                    if (Theme.of(context).platform == TargetPlatform.android ||
+                        Theme.of(context).platform == TargetPlatform.iOS) ...<Widget>[
+                      const SizedBox(height: Tk.s3),
+                      Center(
+                        child: OutlinedButton(
+                          onPressed: () => unawaited(
+                            launchUrl(
+                              Uri.parse(setup['uri'] as String),
+                              mode: LaunchMode.externalApplication,
+                            ),
+                          ),
+                          child: Text(l.accountTwoStepOpenApp),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: Tk.s3),
                     Text(
                       l.accountTwoStepKey,

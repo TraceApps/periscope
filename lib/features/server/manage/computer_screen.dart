@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import '../../../core/widgets/periscope_mark.dart';
 
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 
 import '../../../app/app_scope.dart';
 import '../../../core/format.dart';
@@ -1465,7 +1464,11 @@ class _ShareLinksState extends State<_ShareLinks> {
       final r = await widget.server.api(
         'POST',
         '/devices/${widget.id}/share-links',
-        body: <String, Object?>{'minutes': choice.minutes, 'ask': choice.ask},
+        body: <String, Object?>{
+          'minutes': choice.minutes,
+          'uses': choice.uses,
+          'ask': choice.ask,
+        },
       ) as Map;
       if (!mounted) return;
       final url = '${r['url']}';
@@ -1485,6 +1488,11 @@ class _ShareLinksState extends State<_ShareLinks> {
   Future<void> _off(String token) async {
     try {
       await widget.server.api('DELETE', '/share-links/$token');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.shareLinkTurnedOff)),
+        );
+      }
       await _load();
     } on ServerException catch (e) {
       if (mounted) {
@@ -1497,7 +1505,6 @@ class _ShareLinksState extends State<_ShareLinks> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final when = DateFormat.MMMd().add_jm();
     return SettingsGroup(
       title: l.shareLinkTitle,
       footer: l.shareLinkBody(widget.name),
@@ -1520,19 +1527,17 @@ class _ShareLinksState extends State<_ShareLinks> {
         for (final x in _links)
           SettingsRow(
             icon: PsIcons.clockCountdown,
-            title: l.shareLinkUntil(
-              when.format(
-                DateTime.fromMillisecondsSinceEpoch(
-                  ((x['expires'] as num?) ?? 0).toInt() * 1000,
-                ),
-              ),
+            // "Until 7:44 PM", "3 opens left, made by Jay": the web
+            // console's words, commas between.
+            title: _capitalized(
+              untilText(context, ((x['expires'] as num?) ?? 0).toInt()),
             ),
             subtitle: <String>[
               if (x['uses_left'] != null)
                 l.shareLinkUsesLeft('${x['uses_left']}'),
               if (x['ask'] == false) l.shareLinkNoAsk,
-              '${x['by']}',
-            ].join(' · '),
+              l.shareLinkMadeBy('${x['by']}'),
+            ].join(', '),
             trailing: TextButton(
               onPressed: () => unawaited(_off('${x['token']}')),
               child: Text(l.shareLinkOff),
@@ -1543,9 +1548,15 @@ class _ShareLinksState extends State<_ShareLinks> {
   }
 }
 
+String _capitalized(String s) =>
+    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
 class _LinkChoice {
-  const _LinkChoice(this.minutes, this.ask);
+  const _LinkChoice(this.minutes, this.uses, this.ask);
   final int minutes;
+
+  /// How many times it may open; any number when null.
+  final int? uses;
   final bool ask;
 }
 
@@ -1559,6 +1570,18 @@ class _LinkDialog extends StatefulWidget {
 class _LinkDialogState extends State<_LinkDialog> {
   int _minutes = 60;
   bool _ask = true;
+  final TextEditingController _uses = TextEditingController();
+
+  @override
+  void dispose() {
+    _uses.dispose();
+    super.dispose();
+  }
+
+  /// The opens asked for: 1 to 1000, or none (any number).
+  int? get _usesValue {
+    return int.tryParse(_uses.text.trim())?.clamp(1, 1000);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1587,6 +1610,20 @@ class _LinkDialogState extends State<_LinkDialog> {
               ],
               onChanged: (v) => setState(() => _minutes = v),
             ),
+            const SizedBox(height: Tk.s3),
+            // As the web console's: how many times it may open, or any.
+            TextField(
+              controller: _uses,
+              keyboardType: TextInputType.number,
+              inputFormatters: <TextInputFormatter>[
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(4),
+              ],
+              decoration: InputDecoration(
+                labelText: l.shareLinkOpens,
+                hintText: l.shareLinkAnyNumber,
+              ),
+            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l.shareLinkAsk),
@@ -1604,7 +1641,7 @@ class _LinkDialogState extends State<_LinkDialog> {
         ),
         FilledButton(
           onPressed: () =>
-              Navigator.of(context).pop(_LinkChoice(_minutes, _ask)),
+              Navigator.of(context).pop(_LinkChoice(_minutes, _usesValue, _ask)),
           child: Text(l.shareLinkMakeCopy),
         ),
       ],
