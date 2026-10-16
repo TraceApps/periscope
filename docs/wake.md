@@ -4,6 +4,17 @@ Periscope can wake a machine that's asleep, then connect once it's up.
 **Wake Before Connecting** (Settings > Wake, on by default) does it
 automatically when you open an asleep host that Periscope can wake.
 
+**Wake-on-LAN** (the lightning button on Computers, in the app and the web
+console alike) lists what you can wake, each with **Wake** (and **Online**
+once it answers), including your server's computers, and saved hosts that
+still need a MAC address, with **Add MAC** and how to find one.
+
+A Windows computer woken this way shows its screen: Windows leaves the
+display off and the session locked without its lock screen, so the agent
+turns the display on when it needs to, and keeps the computer awake while
+it's watched. It's also back online sooner after a sleep: the agent tries
+the server every second for half a minute while the network comes back.
+
 ## Getting the machine ready
 
 The machine has to be set up to wake from the network, once:

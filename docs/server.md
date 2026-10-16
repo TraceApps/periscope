@@ -240,13 +240,16 @@ puts your initial back.
 
 Anyone can turn it on for their own account in **Account > Two-Step
 Verification > Set Up**: scan the QR code with an authenticator app (or
-type its key), and enter the code it shows. Signing in, on the web and in
+type its key; on a phone, **Open in Authenticator App** hands it over), and
+enter the code it shows. Signing in, on the web and in
 the app, then asks for the current code after the password; it goes as
 soon as the sixth digit is in (spaces, as some apps show it, are fine).
 
 You get **ten recovery codes**, each good once, for when your phone isn't
-at hand. Keep them apart from your phone. **New Recovery Codes** makes a
-fresh set (the old ones stop working); **Turn Off** asks for your password.
+at hand. **Download** saves them as a file (the web and the app alike); keep
+them apart from your phone. **New Recovery Codes** makes a fresh set (the
+old ones stop working); **Turn Off** asks for your password, and says when
+it's off.
 
 An admin can turn it off for someone who's locked out (their phone lost,
 with their recovery codes): the shield button beside them in **People**.
@@ -366,16 +369,23 @@ asleep, its system's mark while it's off), its status (**Online**, **In Use**
 by someone, **Asleep** when it can be woken, **Offline** when it can't), its
 kind (Agent, RDP, VNC or SSH), its address or system, and its tags. Click it
 to connect; asleep, it's woken first (if you manage it); off, its page
-opens. Its menu has the rest: **Files**,
-**Wake**, **Computer Page**, **Share**, **Update Agent** and **Remove** for a
+opens. Its menu has the rest, in the same order in the app and the web
+console: **Connect**, **Files**, **Wake** and **Power** first, then
+**Computer Page**, **Share**, **Update Agent**, **Select** and **Remove** for a
 computer; **Add to Favorites**, **Edit**, **Duplicate** and **Delete** for a
 saved host.
 
 Narrow the list with the search box, **Status** (All, Online, In Use,
-Asleep, Offline), **Kind** and **Tags**; order it with **Sort** (Recently
+Asleep, Offline), **Kind** (only the kinds you have, each with its icon,
+when there are two or more) and **Tags**; order it with **Sort** (Recently
 Used, Name, Online First, Order Added) and pick a **View**: **Grid** (the
 pictures), **List** (rows, as on a phone) or **Compact** (one line each;
-**Automatic** is Grid where there's room and List on a phone). A group's
+**Automatic** is Grid where there's room and List on a phone), with
+**Screen Previews** and **Show Groups** to turn on or off. The lightning
+button is **Wake-on-LAN**: what you can wake, each with **Wake**, and saved
+hosts that still need a MAC address, with **Add MAC** (see
+[Wake-on-LAN](wake.md)). A search that finds nothing says what to try, with
+**Clear Filters**. A group's
 **…** renames it, for your computers and saved hosts in it alike, and ungroups or
 shares its saved hosts. **Add** offers **Add Computer**, **Add Host** and
 **Import Hosts**; **Help Someone** is beside it. The summary counts
@@ -574,16 +584,30 @@ doesn't connect again by itself). It isn't a ban: they can connect again.
 To stop someone for good, share the computer with fewer people or remove
 their account. Ending a session is recorded in Activity.
 
+A computer's owner and admins can **Block Keyboard and Mouse** from a
+session's menu, so only their input works at the computer while they help
+(on Windows with the agent installed as a service, and on Linux on X11).
+Someone it's shared with can't, nor can anyone on a computer someone is being
+helped on. Ctrl+Alt+Del at the computer always gives them back. **Server >
+Features > Block Keyboard and Mouse** turns it off for everyone; it's on to
+start. See [Periscope Agent](agent.md#connecting-from-the-app).
+
 ## Help Someone
 
 **Help Someone** (beside Add on Computers, in the web console and the app
 alike) gives you a nine-digit code for a one-off support session, good for
 an hour. Read it out: the person opens your server's
 **/help** page, types it, and follows what it shows (one command to run on
-Linux). Or send them the link instead. You see when they've opened the
+Linux). Or send them the link instead (**Share** sends it from a phone, in
+the app and the browser alike). You see when they've opened the
 page, and when their computer is ready. Nothing is installed, and a code
-on their screen lets them check it's you. When you're done (or they close
-the window), the session ends and the computer leaves the list. Each code
+on their screen lets them check it's you. Disconnecting doesn't end it:
+their computer (or phone) waits, so you can connect again without a new
+code. When they close it (or stop sharing), the session ends; its entry
+stays on Computers for up to 10 minutes, so a moment's network trouble
+doesn't end it, then leaves the list, and Activity says the help session
+ended. While you help a computer, the person there sees each file you send
+or download in its window and can stop them by typing `/stop`. Each code
 works once, and tries are limited (from any one connection, and across
 the whole server), so a code can't be guessed in its hour; if someone tries
 too many, codes pause for a few minutes, and the link still works.
@@ -635,7 +659,9 @@ reach, and can change it at any time:
 The phone's storage needs Android's **All files access** for Periscope
 (the storage permission on Android 10 and earlier), which the app asks
 for when they choose it. Other apps' private folders stay out of reach.
-The phone lists every file you send or download as it happens. **Share Sound** (off
+The phone lists every file you send or download as it happens, with how far
+it's come and **Stop**: a file stopped on its way to the phone isn't kept,
+and you see it as **Stopped** ("They stopped this transfer."). **Share Sound** (off
 until they turn it on, Android 10 and later) lets you hear what the phone
 plays, never its microphone or a call. A phone's clipboard isn't shared.
 
@@ -792,7 +818,9 @@ viewer ends up connecting, and it covers reconnecting for ten minutes;
 the computer takes one viewer at a time, so a visit's key passed on only
 swaps who watches). They get a watch-only viewer: no pointer,
 keyboard, files or clipboard, and its bar says whose computer it is and how
-long is left ("Shared by Alex · 30 min left"), with **Leave**. A link that has
+long is left ("Shared by Alex · 30 min left"), with **Leave**. The computer's
+list of links reads the same in the app and the web console ("until 7:44 PM,
+3 opens left, made by Jay"), and turning one off says so. A link that has
 run out or been turned off opens a page that says so. By default someone at the computer has to allow
 each viewer, with the same code check as any connection; turn that off for a
 computer nobody sits at. When the time is up, or you turn the link off, new
@@ -851,8 +879,11 @@ back only while the thing still has the value that change gave it, so an old
 change never overwrites a newer one.
 
 **Activity** (admins) keeps 90 days of who signed in (and failed to), who
-connected to which computer and for how long, computers added and removed,
-people invited, and settings changed, each with the address it came from.
+connected to which computer and for how long, help sessions, a computer's
+keyboard and mouse blocked and given back (and how: by the viewer, with
+Ctrl+Alt+Del at the computer, or as the viewer left), computers added and
+removed, people invited, and settings changed, each with the address it came
+from.
 Filter it by kind, or search it. It's grouped by day (Today, Yesterday, then
 the date), and the same thing several times in a row is one line with a count
 ("Wrong password for root · 6 times") and the times from first to last, the

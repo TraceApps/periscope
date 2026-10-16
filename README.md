@@ -1,7 +1,6 @@
-<h1 align="center">Periscope</h1>
+<h1 align="center">Periscope<br/><sub>from <a href="https://traceapps.github.io/docs/">TraceApps</a></sub></h1>
 
-<p align="center"><b>Every computer you look after, from anywhere</b><br/>
-<sub>from <a href="https://traceapps.github.io/docs/">TraceApps</a></sub></p>
+<p align="center"><b>Every computer you look after, from anywhere</b></p>
 
 <p align="center">Remote desktops, terminals and files in one app, and your own remote access platform to go with it.<br/>
 Self-hosted, end-to-end encrypted, no accounts with anyone but you.</p>
@@ -186,6 +185,7 @@ the agent and server are newer, working daily, and changing fast.
 | Sound, with mute | Working |
 | Clipboard both ways: text, pictures and files (Wayland data control: KDE Plasma, Sway, Hyprland) | Working; GNOME not yet |
 | Files: browse, send, fetch, drag and drop, copy and paste | Working |
+| Cancel for every transfer, and Stop for the person at the other end (the agent's tray menu, a phone being helped) | Working; Windows tray built, not yet tried on a PC |
 | Quality that follows the network (bitrate, frame rate, then size) | Working, tested on a narrowed relay |
 | Connection quality shown (green, amber, red) with round trip and path | Working |
 | Reconnecting in place after a network change (Wi-Fi to mobile data and back) | Working, app and browser |
@@ -198,7 +198,8 @@ the agent and server are newer, working daily, and changing fast.
 | Adding computers: install links, deploy keys for many, shared computers | Working |
 | Pushed agent updates (Deploy, Update All) | Working |
 | Help Someone: a one-off link, nothing left installed | Working |
-| Get Help on an Android phone: its screen shared, taps and typing through Accessibility, files both ways, its sound | New; not yet tried on a real phone |
+| Get Help on an Android phone: its screen shared, taps and typing through Accessibility, files both ways, its sound | New; first tries on a real phone |
+| Block Keyboard and Mouse while helping (owners and admins; Ctrl+Alt+Del takes them back) | Working on Linux (X11); Windows built, not yet tried on a PC |
 | Activity log | Working |
 | Browser viewer: touch, keyboard, monitors, files, clipboard, sound | Working |
 | Game controllers as virtual Xbox controllers (browser, Android, Linux and Windows app) | Working |
@@ -209,6 +210,8 @@ the agent and server are newer, working daily, and changing fast.
 | Game Mode: smooth motion and the least delay first | Working |
 | Chat between the viewer and whoever's at the computer | Working |
 | H.265 (HEVC) where both ends support it | Working |
+| Hardware decoding in the Linux and Windows app (VA-API, Direct3D 11) | Working on Linux (AMD tested); Windows built, not yet tried on a PC |
+| Pictures straight from the graphics card to the screen (Linux app on Wayland) | Working in tests; Windows built, off for now |
 | Recording a session (the app: MP4 with the agent's sound; the browser: WebM) | Working |
 | Fleets | Planned |
 

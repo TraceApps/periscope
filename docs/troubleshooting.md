@@ -74,6 +74,26 @@ which is slower at big sizes. The agent's log (`journalctl --user -u
 periscope-agent`) says which it's using ("encoding in software" for
 OpenH264).
 
+**The app uses a lot of processor on a big picture.** In the Linux and
+Windows app, check **Settings > Remote Desktop > Hardware Video Decoding** is
+on, then **Show Performance**: it should say "hardware" beside the codec
+("H.265, hardware"). Without it the app decodes in software, which is slower
+at 4K. On Linux the app needs VA-API (AMD or Intel; NVIDIA with its VA-API
+driver); without it, decoding stays in software and nothing else changes.
+
+**The picture is black or frozen in the Linux app, while the browser shows
+it.** Pictures go straight from the graphics card to the screen on Wayland.
+If a graphics driver doesn't take that, start the app with
+`PERISCOPE_ZERO_COPY=0` set to send them through memory as before, and send
+the app's log (see [Sending a log](#sending-a-log)).
+
+**Block Keyboard and Mouse isn't in the menu.** It's only for the computer's
+owner and admins, on Windows with the agent installed as a service, or Linux
+on X11 (not on Wayland or a login screen yet), and never on a computer
+someone is being helped on. An admin may also have turned it off in
+**Server > Features**. If it's blocked and you need it back at the computer,
+press **Ctrl+Alt+Del**.
+
 **Netflix (or another streaming service) plays as a black box.** Those
 services protect their video, and the computer then hands any screen
 capture a black area where the video plays, while the rest of the screen

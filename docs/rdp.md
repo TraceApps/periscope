@@ -32,9 +32,10 @@ Sound comes through from Windows, GNOME and xrdp. KDE's Remote Desktop
   any time. While a zoomed desktop moves, an overview in the corner shows
   where you are; drag on it to go somewhere else. The web console and the
   browser viewer show the same overview.
-- **Hardware Video Decoding** (Android, on by default): H.264, which most
-  Windows PCs send, is decoded by the phone's video hardware instead of its
-  processor, which saves battery and heat. Periscope compares the first
+- **Hardware Video Decoding** (on by default, on Android and in the Linux and
+  Windows app): H.264, which most Windows PCs send, is decoded by the
+  device's video hardware instead of its processor, which saves battery and
+  heat (on Linux through VA-API, on Windows through Direct3D 11). Periscope compares the first
   frames against its own decoder and only switches when they match and
   arrive on time. KDE's krdp sends H.264 too (encoded on the PC's graphics
   card where it can), as do most Windows PCs and GNOME.

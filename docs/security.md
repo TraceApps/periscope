@@ -23,6 +23,15 @@
 - **Your server account** can have [two-step verification](server.md#two-step-verification).
 - **The agent's settings page** answers only on the computer itself, and
   only to its own tray icon's link.
+- **Help codes** (Help Someone) work once and for an hour, and guessing is
+  limited; the person being helped needs no account, and is asked before
+  anyone sees their screen. They can stop any file on its way, from the
+  agent's tray menu or the phone.
+- **Block Keyboard and Mouse** is only for a computer's owner and admins
+  (never through a share, never on a computer someone is being helped on),
+  an admin can turn it off, and **Ctrl+Alt+Del** at the computer always
+  gives them back. It ends when the viewer disconnects, and Activity
+  records it.
 
 ## App lock
 

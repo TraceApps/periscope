@@ -282,6 +282,12 @@ Its menu has:
 - **Quit** stops the agent until you start it again from the app menu, or
   it starts with your next desktop session.
 
+While someone sends files to the computer or downloads them from it, the
+menu also lists them under **Files on Their Way**, each as **Stop Receiving**
+or **Stop Sending** with its name and how far it's come ("Stop Receiving
+report.pdf (3.2 MB of 10.0 MB)"). Stopping one ends it at once: nothing of a
+file being received is kept, and the person connected sees it as Stopped.
+
 The same settings are on the command line: `periscope-agent help` lists
 them.
 
@@ -337,6 +343,15 @@ In a session:
   bar included. On Wayland it needs the desktop's
   pointer lock (KDE, GNOME and Sway have it); the app says when a desktop
   doesn't.
+- **Block Keyboard and Mouse** (the session menu) stops the keyboard and
+  mouse at the computer while you help, so only your input works there;
+  **Unblock Keyboard and Mouse** gives them back. It's offered only to the
+  computer's owner and admins, on Windows with the agent installed as a
+  service and on Linux on X11 (not on Wayland or a login screen yet), and
+  never on a computer someone is being helped on. Ctrl+Alt+Del at the
+  computer always takes them back, it ends when you disconnect, and it's
+  in the server's Activity. An admin can turn it off for everyone in
+  **Server > Features**.
 - **Game Mode** (the session menu) puts smooth motion and the least delay
   first, for games; see [In a Browser](browser.md#games). It's
   remembered for each computer.
@@ -355,10 +370,22 @@ In a session:
 The agent sends H.264, or H.265 to a viewer that offers it, when this
 computer's graphics card encodes it (VA-API on Linux with AMD or Intel; on
 Windows NVIDIA's, AMD's or Media Foundation's hardware encoder; a computer
-with none stays on H.264, and so does a Linux one without VA-API). The browser viewer and
-the Android app (Settings > Video Codec, off by default) choose; if a viewer
-can't decode H.265 it asks for H.264 and the agent switches without
+with none stays on H.264, and so does a Linux one without VA-API). The viewer
+chooses with **Video Codec** (Automatic, H.264 or H.265): in the browser, on
+Android, and in the Linux and Windows app (**Settings > Remote Desktop**). If a
+viewer can't decode H.265 it asks for H.264 and the agent switches without
 reconnecting.
+
+The Linux and Windows app decode on their own graphics card too (VA-API on
+Linux, Direct3D 11 on Windows), with **Hardware Video Decoding** on (it is by
+default): H.264 is checked against the software decoder before it's used, and
+H.265 is asked for only where this device's card decodes it. **Show
+Performance** says which: "H.265, hardware", say. On Linux under Wayland the
+pictures go straight from the graphics card to the screen, with no copy back
+to memory; on X11, or wherever a picture can't be shown that way, they go
+through memory as before. (On Windows that's built but off for now; starting
+the app with `PERISCOPE_ZERO_COPY=1` set tries it, and `PERISCOPE_ZERO_COPY=0`
+turns it off on Linux.)
 
 ## At the computer
 
@@ -368,6 +395,18 @@ conversation in the agent's settings page, where you can also write first
 (the tray icon's **Chat**, while someone's connected). A help session's
 agent shows messages in its terminal window, and takes a reply typed there.
 The conversation goes when they disconnect; it's never logged.
+
+When someone starts sending files to the computer or downloading them from
+it, a notification says so ("Jay is sending report.pdf to this computer."):
+on Linux with **Stop**, which stops them all; on Windows it says to use the
+tray icon, whose menu has a **Stop** for each (see
+[The tray icon and settings](#the-tray-icon-and-settings)). A help session's
+window says so too: type `/stop` there and press Enter.
+
+If the person connected blocks the keyboard and mouse here, a notification
+says so ("Keyboard and Mouse Blocked") and the tray icon's tip says it too.
+**Ctrl+Alt+Del** always gives them back, and another notification says when
+they work again.
 
 ## In a browser
 

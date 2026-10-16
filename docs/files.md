@@ -31,6 +31,21 @@ own connection: no SSH, no shared folder, and it works through your
 
 The same all works in a browser: see [In a Browser](browser.md#files).
 
+## Transfers
+
+Every file on its way shows in **Transfers** (at the bottom of the file
+browser) with how far it's come, and so do files dropped into a session or
+saved from one, in their notice. **Cancel** stops one: nothing half-written
+is left behind, here or on the other side. An upload over SFTP is written
+beside its place and takes the name only once all of it has arrived, so a
+stopped or failed one never leaves a cut-off file where the old one was.
+
+The person at the other end can stop a transfer too: someone at a computer
+with Periscope Agent (its tray menu, see
+[Periscope Agent](agent.md#the-tray-icon-and-settings)), or a phone being
+helped (see [Help Someone](server.md#help-someone)). It then says
+**Stopped**, with "They stopped this transfer.", rather than Failed.
+
 ## Where saved files go
 
 **Settings > Remote Desktop > Files Folder** is where files saved from a
@@ -72,6 +87,11 @@ number. On a phone or tablet, "this device" is Periscope's own folder; use
 **+** to bring files in and **Save to Downloads** to take them out.
 
 Opened from a terminal, the browser starts in the folder the terminal is in.
+
+The web console's file browser works the same way: **Refresh**, **Download**
+in each file's menu, a row for each file in Transfers (sent, Failed or
+Canceled, the rest of the queue still sent after one fails), and a folder
+that won't open says so with **Try Again**.
 
 ## Copy and paste over RDP
 

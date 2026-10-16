@@ -54,10 +54,13 @@ phone the bar keeps the name, the connection, one button for the moment
 - **Keyboard** (on touch screens): brings up your keyboard to type on the
   computer, with a row above it for Esc, Tab, Ctrl, Alt, Shift, Meta, the
   arrows, paging keys, F1 to F12 and Ctrl+Alt+Del.
-- **More:** View Only or Take Control, Send Ctrl+Alt+Del, Type Clipboard
-  Text, Send Files, Browse Files, Capture Mouse, Picture-in-Picture, Mute,
-  Save Screenshot, Frame Pacing, Show Performance, Session Info and
-  Disconnect.
+- **More:** View Only or Take Control, Send Ctrl+Alt+Del, Block Keyboard
+  and Mouse (see [Periscope Agent](agent.md#connecting-from-the-app); for a
+  computer's owner and admins, where it can), Type Clipboard Text, Copy the
+  Computer's Clipboard, Send Files, Browse Files, Capture Mouse,
+  Picture-in-Picture, Mute, Save Screenshot, Frame Pacing, Show Performance,
+  Session Info and Disconnect. **Unblock Keyboard and Mouse** stays there while
+  they're blocked, even in View Only.
 
 ## Touch and keyboard
 
@@ -154,6 +157,10 @@ computer's own monitors are all you need.
   Downloads or ask for a folder each time. Choosing a folder when saving
   needs a browser that can write to one (Chrome, Edge); others save to
   their downloads.
+- **Transfers** lists each file on its way with how far it's come, and
+  **Cancel** stops one; nothing half-written is left on either side. One the
+  person at the computer stopped says **Stopped** ("They stopped this
+  transfer.").
 
 ## Clipboard
 
@@ -161,7 +168,9 @@ The clipboard needs the page to be on **HTTPS** (your server's address is),
 as browsers allow clipboard access only there.
 
 - **Copied on the computer:** text and pictures land on your clipboard.
-  Files copied there show a card with **Save**.
+  Files copied there show a card with **Save**. Where the browser doesn't
+  let the page write to the clipboard by itself, **Copy the Computer's
+  Clipboard** (More) does it with a click.
 - **Copied here:** press **Ctrl+V** (or Cmd+V) in the viewer, and what you
   copied (text, a picture, or files where the browser passes them on) goes
   to the computer and is pasted there.
@@ -185,7 +194,14 @@ graphics card encodes H.265 (on Linux, AMD or Intel; on Windows, NVIDIA's, AMD's
 or Media Foundation's hardware encoder), and the browser
 decodes it in hardware (Chrome and Edge do; Firefox has no H.265 in WebRTC).
 If H.265 arrives but doesn't show, the viewer says so and goes back to H.264
-by itself. The stats line shows which codec is in use.
+by itself. The stats line shows which codec is in use, and whether the
+browser decodes it in hardware or software where it knows ("H.265,
+hardware").
+
+**Settings > Remote Desktop** in the web console keeps the codec, Show
+Performance, Choose Where to Send, Choose Where to Save (and Touch Mode on a
+touch screen) for this browser, used by every session from it, as the app's
+Remote Desktop settings are for that device.
 
 ## Sound
 
