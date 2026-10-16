@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0-dev13] - 2026-10-15
+
 ### Added
 
 - **Hardware video decoding in the Windows and Linux app:** a Periscope computer's picture is decoded on the graphics card (VA-API on Linux, Direct3D 11 on Windows), for H.264 and H.265, using a fraction of the processor it took (about 0.7 ms a frame at 1080p, from 5 to 9 ms). H.265 is now asked for where this computer's card decodes it, so the same picture takes less bandwidth; Show Performance says "H.265, hardware". H.264 from the card is checked against the software decoder before it's used, as on a phone, and anything the card can't do stays in software. Video Codec and Hardware Video Decoding are in Settings on Linux and Windows too, and Video Codec starts at Automatic, as the browser's does. On a Linux computer without VA-API, the app decodes in software as before.
@@ -17,7 +19,7 @@
 - **Get Help shows the person being helped each file on its way, and lets them stop it:** on the phone, a file the helper is sending or downloading shows how far it's come, with Stop. The helper's app and browser then show it as Stopped (not Failed), with "They stopped this transfer.", and nothing of a stopped file is kept on the phone.
 - **The same at a computer being helped:** Periscope Agent's tray menu lists Files on Their Way, each with its Stop and how far it's come, and a notification says when files start (on Linux with Stop). In a help session's window, type /stop.
 - **Block Keyboard and Mouse,** in a Periscope computer's session menu (app and browser): while you help, only your input works there. For a computer's owner and admins, on Windows with Periscope Agent installed as a service and on Linux on X11; never on a computer someone is being helped on. Ctrl+Alt+Del at the computer always takes them back, it ends when you disconnect, the computer shows a notice, and Activity records it. An admin can turn it off in Server > Features.
-- **Pictures go straight from the graphics card to the screen in the Linux app** (where Flutter draws through EGL, which Wayland does): no copy back to memory, which was what limited 4K at 60 frames a second. Anything that can't be shown that way goes through memory as before. On Windows it's built but off for now (PERISCOPE_ZERO_COPY=1 tries it).
+- **Pictures go straight from the graphics card to the screen in the Linux app on Wayland:** no copy back to memory, which was what limited 4K at 60 frames a second. On X11, and wherever a picture can't be shown that way, it goes through memory as before. On Windows it's built but off for now (PERISCOPE_ZERO_COPY=1 tries it).
 
 ### Changed
 
