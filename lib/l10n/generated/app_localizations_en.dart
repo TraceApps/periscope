@@ -10174,6 +10174,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get helpPhoneGetApp => 'Get Periscope';
 
   @override
+  String get helpPhoneInstallHint =>
+      'Once it\'s downloaded, open it. If Android asks, allow this browser to install apps, then come back here.';
+
+  @override
   String get helpPhoneStepOpen =>
       'Open this link in Periscope, then tap Start.';
 

@@ -5,6 +5,11 @@
 ### Added
 
 - **A QR code in Help Someone,** in the app and the web console alike: on a phone, the person points the camera at it and it opens the help link, with nothing to type.
+- **The help page's Get Periscope downloads the Android app from your server,** so a phone being helped needs no account anywhere. The server image includes the app, and Deploy lists it as Android App.
+
+### Changed
+
+- **Agent downloads are sent in pieces as they're read,** rather than read whole into memory first.
 
 ## [1.0.0-dev13] - 2026-10-15
 

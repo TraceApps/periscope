@@ -16347,6 +16347,12 @@ abstract class AppLocalizations {
   /// **'Get Periscope'**
   String get helpPhoneGetApp;
 
+  /// No description provided for @helpPhoneInstallHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Once it\'s downloaded, open it. If Android asks, allow this browser to install apps, then come back here.'**
+  String get helpPhoneInstallHint;
+
   /// No description provided for @helpPhoneStepOpen.
   ///
   /// In en, this message translates to:

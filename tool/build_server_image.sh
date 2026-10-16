@@ -57,6 +57,26 @@ mkdir -p build/server-agents
 cp build/periscope-agent-linux-* build/server-agents/
 [ -f build/periscope-agent-windows-x64.exe ] && cp build/periscope-agent-windows-x64.exe build/server-agents/ || true
 
+# The Android app, for the help page to hand to a phone being helped: APK=
+# names one; otherwise the newest built here (tool/build_android.sh), or
+# the newest release's. SKIP_ANDROID=1 leaves it out (the help page then
+# links to the releases instead).
+if [ -z "${SKIP_ANDROID:-}" ]; then
+  apk="${APK:-$(ls build/Periscope-*.apk 2>/dev/null | sort -V | tail -1)}"
+  if [ -z "$apk" ] && command -v gh >/dev/null; then
+    tag="$(gh release list -L 1 --json tagName -q '.[0].tagName' 2>/dev/null || true)"
+    if [ -n "$tag" ] && gh release download "$tag" -p '*.apk' -D build --clobber 2>/dev/null; then
+      apk="$(ls build/Periscope-*.apk 2>/dev/null | sort -V | tail -1)"
+    fi
+  fi
+  if [ -n "$apk" ]; then
+    echo "==> Android app: $apk"
+    cp "$apk" build/server-agents/periscope-android.apk
+  else
+    echo "==> No Android app to include (the help page links to the releases)"
+  fi
+fi
+
 echo "==> Image"
 docker build \
   -f rust/crates/periscope-server/Dockerfile.prebuilt \

@@ -424,6 +424,14 @@ build for the machine it was made on and the Windows one (and the other
 Linux one if it's already in `build/`); a build missing from the folder just means that kind of computer can't be
 added or updated from this server.
 
+The same folder holds the Periscope app for Android, as
+`periscope-android.apk`, for a phone being helped: the help page's **Get
+Periscope** downloads it from your server, so the person needs no account
+anywhere. Deploy lists it as **Android App**. The image includes the newest
+APK built beside it (or the newest release's; `SKIP_ANDROID=1` leaves it
+out, and `APK=` names one). Without it, Get Periscope links to the
+releases instead.
+
 ### Finding and acting on many computers
 
 Give a computer **tags** on its page (office, laptop, kiosk) and they show
@@ -617,7 +625,8 @@ too many, codes pause for a few minutes, and the link still works.
 **On an Android phone,** the person gets help through the Periscope app:
 **Get Help** (on You, and in Settings) takes the code and your server's
 address, or the /help page opened on the phone has **Open in Periscope**
-(and **Get Periscope** for a phone without it). They tap **Start**, and
+(and **Get Periscope** for a phone without it, downloaded from your server:
+see [Agent builds](#agent-builds)). They tap **Start**, and
 when you connect they're asked first, with the same check code on both
 screens; then Android asks to share the screen, and shows that it's being
 shared (with **Stop** in the notification) for as long as it is. The

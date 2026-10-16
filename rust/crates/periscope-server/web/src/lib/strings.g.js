@@ -884,6 +884,7 @@ export const STRINGS = {
   "helpOrLink": "Or Send a Link",
   "helpPhoneBody": "{inviter} can see this phone, and tap and type for you if you let them, once you allow it. It ends when you tap Stop.",
   "helpPhoneGetApp": "Get Periscope",
+  "helpPhoneInstallHint": "Once it's downloaded, open it. If Android asks, allow this browser to install apps, then come back here.",
   "helpPhoneOpen": "Open in Periscope",
   "helpPhoneStepAllow": "When Periscope asks whether to let {inviter} in, choose Allow, then let Android share your screen.",
   "helpPhoneStepApp": "Install the Periscope app on this phone, if it isn't there yet. Do it before you're on a call with your helper: Android may not allow installing apps during one.",

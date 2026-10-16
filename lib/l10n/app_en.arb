@@ -3934,6 +3934,7 @@
   "@helpPhoneBody": {"placeholders": {"inviter": {"type": "String"}}},
   "helpPhoneStepApp": "Install the Periscope app on this phone, if it isn't there yet. Do it before you're on a call with your helper: Android may not allow installing apps during one.",
   "helpPhoneGetApp": "Get Periscope",
+  "helpPhoneInstallHint": "Once it's downloaded, open it. If Android asks, allow this browser to install apps, then come back here.",
   "helpPhoneStepOpen": "Open this link in Periscope, then tap Start.",
   "helpPhoneOpen": "Open in Periscope",
   "helpPhoneStepAllow": "When Periscope asks whether to let {inviter} in, choose Allow, then let Android share your screen.",

@@ -251,6 +251,8 @@ pub async fn link_info(State(app): State<Arc<App>>, ip: ClientIp, Path(token): P
             "used": device.is_some() || expires == 0,
             "many": false,
             "help": help,
+            // The help page's Get Periscope downloads the app from here.
+            "android_app": help && app.agents_dir.join(crate::deploy::ANDROID_FILE).is_file(),
         })));
     }
     // A deploy key: for any number of computers, or up to its limit.
@@ -2519,25 +2521,39 @@ pub fn start_help_sweep(app: Arc<App>) {
 }
 
 /// The agent's builds, from the folder they're kept in (PERISCOPE_AGENTS).
-pub async fn download(State(app): State<Arc<App>>, Path(file): Path<String>) -> Response {
-    let allowed = file == crate::deploy::WINDOWS_FILE
-        || crate::deploy::ARCHES.iter().any(|a| crate::deploy::build_file(a) == file);
-    let path = app.agents_dir.join(&file);
-    match std::fs::read(&path).ok().filter(|_| allowed) {
-        Some(bytes) => (
-            [
-                (header::CONTENT_TYPE, "application/octet-stream".to_owned()),
-                (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{file}\"")),
-                // Never kept by a cache on the way (Cloudflare keeps .exe files
-                // for hours by default): an agent checks what it fetched
-                // against the build the server names, and an old copy fails it.
-                (header::CACHE_CONTROL, "no-store".to_owned()),
-            ],
-            bytes,
-        )
-            .into_response(),
-        None => (StatusCode::NOT_FOUND, "This server doesn't have that download.").into_response(),
+/// Which files in the agents folder anyone may download, and as what: the
+/// agents' builds, and the Android app (as an APK, so a phone's browser
+/// offers to install it). Nothing else there.
+fn downloadable(file: &str) -> Option<&'static str> {
+    use crate::deploy::{ANDROID_FILE, ARCHES, build_file};
+    if file == ANDROID_FILE {
+        Some("application/vnd.android.package-archive")
+    } else if ARCHES.iter().any(|a| build_file(a) == file) {
+        Some("application/octet-stream")
+    } else {
+        None
     }
+}
+
+pub async fn download(State(app): State<Arc<App>>, Path(file): Path<String>) -> Response {
+    let missing = || (StatusCode::NOT_FOUND, "This server doesn't have that download.").into_response();
+    let Some(kind) = downloadable(&file) else { return missing() };
+    // In pieces, as it's sent: the app is tens of megabytes, and several
+    // computers may update at once.
+    let path = app.agents_dir.join(&file);
+    let Ok(f) = tokio::fs::File::open(&path).await else { return missing() };
+    let Some(len) = f.metadata().await.ok().filter(|m| m.is_file()).map(|m| m.len()) else { return missing() };
+    Response::builder()
+        .header(header::CONTENT_TYPE, kind)
+        .header(header::CONTENT_LENGTH, len)
+        // Saved on a phone by the app's own name.
+        .header(header::CONTENT_DISPOSITION, format!("attachment; filename=\"{}\"", if file == crate::deploy::ANDROID_FILE { "Periscope.apk" } else { &file }))
+        // Never kept by a cache on the way (Cloudflare keeps .exe files
+        // for hours by default): an agent checks what it fetched against
+        // the build the server names, and an old copy fails it.
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(axum::body::Body::from_stream(crate::drive::tokio_util_stream(f)))
+        .unwrap_or_else(|_| missing())
 }
 
 #[cfg(test)]
@@ -2780,6 +2796,19 @@ mod tests {
         let left: i64 = db.query_row("SELECT COUNT(*) FROM device_wake_via", [], |r| r.get(0)).unwrap();
         assert_eq!(left, 0);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_the_agents_and_the_android_app_are_downloads() {
+        assert_eq!(downloadable("periscope-agent-linux-x86_64"), Some("application/octet-stream"));
+        assert_eq!(downloadable("periscope-agent-windows-x64.exe"), Some("application/octet-stream"));
+        assert_eq!(downloadable("periscope-android.apk"), Some("application/vnd.android.package-archive"));
+        for other in ["../periscope.db", "periscope-agent-linux-riscv64", "notes.txt", ""] {
+            assert_eq!(downloadable(other), None, "{other}");
+        }
+        // The app is listed beside the builds, but no computer is given it.
+        assert!(!crate::deploy::ARCHES.contains(&crate::deploy::ANDROID));
+        assert_eq!(crate::deploy::platform_label(crate::deploy::ANDROID), "Android App");
     }
 
     #[test]

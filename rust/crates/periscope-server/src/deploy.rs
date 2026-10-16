@@ -36,9 +36,17 @@ pub const WINDOWS: &str = "windows-x64";
 /// The Windows build (one file, x86-64).
 pub const WINDOWS_FILE: &str = "periscope-agent-windows-x64.exe";
 
+/// The Periscope app for Android, for a phone being helped: the help page
+/// downloads it from here (it's in the agents folder too, but no computer
+/// runs it, so it isn't one of [ARCHES]).
+pub const ANDROID: &str = "android";
+pub const ANDROID_FILE: &str = "periscope-android.apk";
+
 pub fn build_file(platform: &str) -> String {
     if platform == WINDOWS {
         WINDOWS_FILE.to_owned()
+    } else if platform == ANDROID {
+        ANDROID_FILE.to_owned()
     } else {
         format!("periscope-agent-linux-{platform}")
     }
@@ -61,6 +69,7 @@ pub fn platform_label(platform: &str) -> &'static str {
         "x86_64" => "Linux x86_64",
         "aarch64" => "Linux aarch64",
         WINDOWS => "Windows x64",
+        ANDROID => "Android App",
         _ => "Unknown",
     }
 }
@@ -182,9 +191,12 @@ pub async fn overview(State(app): State<Arc<App>>, user: User, headers: HeaderMa
             }))
         })?
         .collect::<Result<Vec<_>, _>>()?;
+    // And the Android app, for phones being helped, listed the same way.
+    let android = app.builds.get(&app, ANDROID);
     let builds: Vec<Value> = ARCHES
         .iter()
-        .map(|a| match &builds[a] {
+        .chain([&ANDROID])
+        .map(|a| match if *a == ANDROID { &android } else { &builds[a] } {
             Some(b) => json!({ "arch": a, "label": platform_label(a), "file": build_file(a), "sha256": b.sha256, "size": b.size, "modified": b.modified }),
             None => json!({ "arch": a, "label": platform_label(a), "file": build_file(a), "sha256": null }),
         })

@@ -95,7 +95,14 @@
           <span class="n">1</span>
           <p>{t('helpPhoneStepApp')}</p>
         </div>
-        <a class="button" href="{REPO}/releases/latest" target="_blank" rel="noopener"><Icon name="download-simple" />{t('helpPhoneGetApp')}</a>
+        <!-- From this server when it has the app (Deploy lists it), so no
+             account anywhere is needed; otherwise from its releases. -->
+        {#if info.android_app}
+          <a class="button" href="/downloads/periscope-android.apk" download="Periscope.apk"><Icon name="download-simple" />{t('helpPhoneGetApp')}</a>
+          <p class="hint">{t('helpPhoneInstallHint')}</p>
+        {:else}
+          <a class="button" href="{REPO}/releases/latest" target="_blank" rel="noopener"><Icon name="download-simple" />{t('helpPhoneGetApp')}</a>
+        {/if}
         <div class="step">
           <span class="n">2</span>
           <p>{t('helpPhoneStepOpen')}</p>
