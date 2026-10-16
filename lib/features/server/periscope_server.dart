@@ -138,9 +138,14 @@ class HelpLink {
     this.code,
     this.codePage,
     this.command,
+    this.qr,
   });
   final String token;
   final String url;
+
+  /// The link as a QR code (SVG), for a phone's camera to open; null from
+  /// a server from before.
+  final String? qr;
 
   /// The nine digits to read out, and the page they're typed at (the
   /// server's /help); null from a server too old to make one.
@@ -1197,6 +1202,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       code: body['code'] as String?,
       codePage: body['code_page'] as String?,
       command: body['command'] as String?,
+      qr: body['qr'] as String?,
     );
   }
 

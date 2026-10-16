@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -16,6 +17,7 @@ import 'package:periscope/features/keys/key_store.dart';
 import 'package:periscope/features/previews/preview_store.dart';
 import 'package:periscope/features/server/periscope_server.dart';
 import 'package:periscope/features/server/account_place.dart';
+import 'package:periscope/features/server/help_someone.dart';
 import 'package:periscope/features/server/server_settings.dart';
 import 'package:periscope/features/sessions/session_manager.dart';
 import 'package:periscope/features/tunnels/tunnel_manager.dart';
@@ -127,7 +129,7 @@ class _Server {
       case ('POST', '/api/join-links'):
         expect(jsonDecode(r.body), <String, Object>{'help': true});
         return http.Response(
-          '{"token":"HELP1-TOKEN","url":"http://srv:8090/help/HELP1-TOKEN","command":"x","expires":0,"code":"487249705","code_page":"http://srv:8090/help"}',
+          '{"token":"HELP1-TOKEN","url":"http://srv:8090/help/HELP1-TOKEN","command":"x","expires":0,"code":"487249705","code_page":"http://srv:8090/help","qr":"<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 4 4\'><rect width=\'2\' height=\'2\'/></svg>"}',
           200,
           headers: json,
         );
@@ -215,6 +217,7 @@ void main() {
     expect(link.url, 'http://srv:8090/help/HELP1-TOKEN');
     // And the code to read out, at the page it's typed on.
     expect((link.code, link.codePage), ('487249705', 'http://srv:8090/help'));
+    expect(link.qr, startsWith('<svg'));
     expect(await server.helped(link), isNull);
     expect((await server.helpProgress(link)).opened, isFalse);
     fake.helpOpened = true;
@@ -326,6 +329,40 @@ void main() {
     expect(find.text('Jay'), findsOneWidget);
     expect(find.text('jay on Home Lab'), findsOneWidget);
     expect(find.text('Sign Out'), findsOneWidget);
+  });
+
+  testWidgets('Help Someone shows the code and the link as a QR code', (
+    tester,
+  ) async {
+    final (server, _, settings) = await tester.runAsync(make) ?? (throw 'no');
+    await tester.runAsync(
+      () => server.signIn('http://srv:8090', 'jay', 'correct horse battery'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: buildTheme(Brightness.dark),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showHelpSomeone(context, server),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Get a Code'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+    expect(find.text('487 249 705'), findsOneWidget);
+    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(find.textContaining("point their phone's camera"), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('the two-step code sends itself on the sixth digit, spaces '

@@ -249,6 +249,7 @@ class _Fake {
           'command': 'curl -fsSL https://srv/help/h/run.sh | sh',
           'code': '487249705',
           'code_page': 'https://srv/help',
+          'qr': _qr(),
           'expires': 1,
         });
       case ('GET', '/api/join-links/h'):
@@ -629,4 +630,28 @@ void main() {
       (t) => shoot(t, 'settings', const SettingsScreen(), brightness: b),
     );
   }
+}
+
+/// A stand-in for the server's QR code (same size and look): three corner
+/// squares and a fixed scatter of modules.
+String _qr() {
+  final cells = StringBuffer();
+  void box(int x, int y, int w) =>
+      cells.write('<rect x="$x" y="$y" width="$w" height="$w"/>');
+  for (final (x, y) in <(int, int)>[(4, 4), (18, 4), (4, 18)]) {
+    cells
+      ..write('<rect x="$x" y="$y" width="7" height="7"/>')
+      ..write('<rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#fff"/>');
+    box(x + 2, y + 2, 3);
+  }
+  var seed = 7;
+  for (var y = 4; y < 25; y++) {
+    for (var x = 4; x < 25; x++) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      final corner = (x < 12 && y < 12) || (x > 16 && y < 12) || (x < 12 && y > 16);
+      if (!corner && seed % 2 == 0) box(x, y, 1);
+    }
+  }
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29">'
+      '<rect width="29" height="29" fill="#fff"/>$cells</svg>';
 }

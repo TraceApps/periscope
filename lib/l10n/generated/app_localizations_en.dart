@@ -4585,6 +4585,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'It works once, within the hour. Nothing is installed, and it ends when they close it.';
 
   @override
+  String get helpQrHint =>
+      'Or they point their phone\'s camera at this code: it opens the link, with nothing to type.';
+
+  @override
   String get helpOrLink => 'Or Send a Link';
 
   @override

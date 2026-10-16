@@ -7660,6 +7660,12 @@ abstract class AppLocalizations {
   /// **'It works once, within the hour. Nothing is installed, and it ends when they close it.'**
   String get helpCodeHint;
 
+  /// No description provided for @helpQrHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Or they point their phone\'s camera at this code: it opens the link, with nothing to type.'**
+  String get helpQrHint;
+
   /// No description provided for @helpOrLink.
   ///
   /// In en, this message translates to:

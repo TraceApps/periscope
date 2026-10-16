@@ -98,6 +98,7 @@
   "helpGetCode",
   "helpCodeAsk",
   "helpCodeHint",
+  "helpQrHint",
   "helpOrLink",
   "helpLinkLabel",
   "helpCommandLabel",

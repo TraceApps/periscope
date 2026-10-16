@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../app/app_scope.dart';
@@ -219,6 +220,27 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
                   Text(
                     l.helpCodeHint,
                     style: t.bodySmall?.copyWith(color: c.textSecondary),
+                  ),
+                  const SizedBox(height: Tk.s2),
+                ],
+                // A phone's camera opens the link: nothing typed there.
+                if (link.qr case final qr?) ...<Widget>[
+                  const SizedBox(height: Tk.s2),
+                  Row(
+                    children: <Widget>[
+                      Container(
+                        color: Colors.white,
+                        padding: const EdgeInsets.all(Tk.s1),
+                        child: SvgPicture.string(qr, width: 112, height: 112),
+                      ),
+                      const SizedBox(width: Tk.s3),
+                      Expanded(
+                        child: Text(
+                          l.helpQrHint,
+                          style: t.bodySmall?.copyWith(color: c.textSecondary),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: Tk.s2),
                 ],

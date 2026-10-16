@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **A QR code in Help Someone,** in the app and the web console alike: on a phone, the person points the camera at it and it opens the help link, with nothing to type.
+
 ## [1.0.0-dev13] - 2026-10-15
 
 ### Added

@@ -2060,6 +2060,7 @@
   "helpGetCode": "Get a Code",
   "helpCodeAsk": "Ask them to open {page} and type this code:",
   "helpCodeHint": "It works once, within the hour. Nothing is installed, and it ends when they close it.",
+  "helpQrHint": "Or they point their phone's camera at this code: it opens the link, with nothing to type.",
   "helpOrLink": "Or Send a Link",
   "helpLinkLabel": "Help Link",
   "helpCommandLabel": "Or the Command",

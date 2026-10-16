@@ -599,7 +599,9 @@ alike) gives you a nine-digit code for a one-off support session, good for
 an hour. Read it out: the person opens your server's
 **/help** page, types it, and follows what it shows (one command to run on
 Linux). Or send them the link instead (**Share** sends it from a phone, in
-the app and the browser alike). You see when they've opened the
+the app and the browser alike). On a phone they can also point the camera
+at the QR code under the code: it opens the same link, with nothing to
+type (handy when you're there with them, or on a video call). You see when they've opened the
 page, and when their computer is ready. Nothing is installed, and a code
 on their screen lets them check it's you. Disconnecting doesn't end it:
 their computer (or phone) waits, so you can connect again without a new

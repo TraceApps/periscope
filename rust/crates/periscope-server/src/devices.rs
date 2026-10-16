@@ -127,9 +127,12 @@ pub async fn new_link(
     let base = base_url(&app, &headers);
     let page = if l.help { "help" } else { "join" };
     let script = if l.help { "run.sh" } else { "install.sh" };
+    let url = format!("{base}/{page}/{token}");
+    let qr = l.help.then(|| link_qr(&url)).flatten();
     Ok(Json(json!({
         "token": token,
-        "url": format!("{base}/{page}/{token}"),
+        "url": url,
+        "qr": qr,
         "command": format!("curl -fsSL {base}/{page}/{token}/{script} | sh"),
         // Windows: the service for the whole computer, or this person's
         // own install when no administrator approves (see windows_script).
@@ -2419,6 +2422,14 @@ Write-Host 'Done. This computer should show as online on {base} in a moment.'
     script
 }
 
+/// A help link as a QR code (SVG), for a phone's camera to open: no address
+/// or code typed. The server draws it so the app and the web console show
+/// the same one.
+pub(crate) fn link_qr(url: &str) -> Option<String> {
+    let q = qrcode::QrCode::new(url.as_bytes()).ok()?;
+    Some(q.render::<qrcode::render::svg::Color>().min_dimensions(200, 200).quiet_zone(true).build())
+}
+
 /// Being helped, from a help link: the agent, fetched into a folder of its
 /// own that goes when it does, run for this session only. Nothing is
 /// installed, and nothing kept.
@@ -2769,6 +2780,14 @@ mod tests {
         let left: i64 = db.query_row("SELECT COUNT(*) FROM device_wake_via", [], |r| r.get(0)).unwrap();
         assert_eq!(left, 0);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_help_link_is_drawn_as_a_qr_code_a_camera_reads() {
+        let svg = link_qr("https://periscope.example.com/help/abcde-fghij").unwrap();
+        assert!(svg.starts_with("<?xml") && svg.contains("<svg"), "{svg}");
+        // The same link draws the same code, on whichever side shows it.
+        assert_eq!(Some(svg), link_qr("https://periscope.example.com/help/abcde-fghij"));
     }
 
     #[test]

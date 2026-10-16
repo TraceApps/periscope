@@ -889,6 +889,7 @@ export const STRINGS = {
   "helpPhoneStepApp": "Install the Periscope app on this phone, if it isn't there yet. Do it before you're on a call with your helper: Android may not allow installing apps during one.",
   "helpPhoneStepOpen": "Open this link in Periscope, then tap Start.",
   "helpPhoneStepStop": "When you're done, tap Stop. {inviter} can't connect again after that.",
+  "helpQrHint": "Or they point their phone's camera at this code: it opens the link, with nothing to type.",
   "helpReadyBody": "{name} is waiting for you. When you connect, their computer asks them to allow you. It's in your computers until they close it.",
   "helpReadyTitle": "{name} Is Ready",
   "helpShare": "Share",

@@ -67,6 +67,13 @@
       <p class="muted">{before}<strong class="page">{page}</strong>{after}</p>
       <div class="code" aria-label={link.code}>{link.code.slice(0, 3)}<span></span>{link.code.slice(3, 6)}<span></span>{link.code.slice(6)}</div>
       <p class="hint">{t('helpCodeHint')}</p>
+      <!-- A phone's camera opens the link: nothing typed there. -->
+      {#if link.qr}
+        <div class="scan">
+          <div class="qr">{@html link.qr}</div>
+          <p class="hint">{t('helpQrHint')}</p>
+        </div>
+      {/if}
       <details>
         <summary>{t('helpOrLink')}</summary>
         <Copy label={t('helpLinkLabel')} value={link.url} />
@@ -100,6 +107,9 @@
 
 <style>
   .hint { font-size: var(--fs-meta); color: var(--text-3); }
+  .scan { display: flex; align-items: center; gap: var(--s3); }
+  .qr { flex: none; width: 112px; height: 112px; padding: var(--s1); background: #fff; }
+  .qr :global(svg) { display: block; width: 100%; height: 100%; }
   .page { color: var(--text); overflow-wrap: anywhere; }
   .code { display: flex; justify-content: center; align-items: center; gap: 0; padding: 18px; border-radius: var(--r-md);
     background: var(--surface); border: 1px solid var(--border); font-family: var(--mono); font-size: clamp(26px, 7vw, 38px); font-weight: 700;
