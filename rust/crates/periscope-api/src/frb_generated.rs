@@ -3513,6 +3513,7 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 let mut var_gameMode = <bool>::sse_decode(deserializer);
                 let mut var_blockInput = <bool>::sse_decode(deserializer);
                 let mut var_limits = <Vec<String>>::sse_decode(deserializer);
+                let mut var_points = <bool>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentAbout {
                     os_id: var_osId,
                     os_name: var_osName,
@@ -3531,6 +3532,7 @@ impl SseDecode for crate::api::session::BridgeEvent {
                     game_mode: var_gameMode,
                     block_input: var_blockInput,
                     limits: var_limits,
+                    points: var_points,
                 };
             }
             _ => {
@@ -4635,6 +4637,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 game_mode,
                 block_input,
                 limits,
+                points,
             } => [
                 41.into_dart(),
                 os_id.into_into_dart().into_dart(),
@@ -4654,6 +4657,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 game_mode.into_into_dart().into_dart(),
                 block_input.into_into_dart().into_dart(),
                 limits.into_into_dart().into_dart(),
+                points.into_into_dart().into_dart(),
             ]
             .into_dart(),
             _ => {
@@ -5393,6 +5397,7 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 game_mode,
                 block_input,
                 limits,
+                points,
             } => {
                 <i32>::sse_encode(41, serializer);
                 <Option<String>>::sse_encode(os_id, serializer);
@@ -5412,6 +5417,7 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 <bool>::sse_encode(game_mode, serializer);
                 <bool>::sse_encode(block_input, serializer);
                 <Vec<String>>::sse_encode(limits, serializer);
+                <bool>::sse_encode(points, serializer);
             }
             _ => {
                 unimplemented!("");

@@ -7,9 +7,9 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `blank`, `decoded_elsewhere`, `downscale`, `entry`, `frame_if_new`, `mark_frame_available`, `new`, `present`, `register`, `registry`, `render_pattern`, `shrink`, `sink_for`, `takes`
+// These functions are ignored because they are not marked as `pub`: `blank`, `decoded_elsewhere`, `downscale`, `entry`, `frame_if_new`, `gdk_on_wayland`, `mark_frame_available`, `new`, `present`, `register`, `registry`, `render_pattern`, `shrink`, `sink_for`, `takes`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CardFrame`, `CardProvider`, `Card`, `FrameBuffer`, `FrameProvider`, `MainOnly`, `Output`, `SharedTexture`, `TextureEntry`, `TextureSink`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `blit`, `clone`, `commit`, `copy_rect`, `drop`, `drop`, `fmt`, `get_payload`, `get_payload`, `get`, `gpu_pictures_stopped`, `present_gpu`, `resize`, `snapshot_wanted`, `takes_gpu_pictures`, `video_surface_in_use`, `video_surface`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `blit`, `clone`, `commit`, `copy_rect`, `drop`, `drop`, `fmt`, `get_payload`, `get_payload`, `get`, `gpu_pictures_stopped`, `keyframe_wanted`, `present_gpu`, `resize`, `snapshot_pending`, `snapshot_wanted`, `takes_gpu_pictures`, `video_surface_in_use`, `video_surface`
 // These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
 /// Creates a texture and returns its id for Flutter's `Texture` widget.

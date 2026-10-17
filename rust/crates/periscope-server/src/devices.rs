@@ -1770,7 +1770,7 @@ pub async fn logs(
     }
     let asked = crate::connect::SESSIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let (tx, rx) = tokio::sync::oneshot::channel();
-    app.waiting.lock().unwrap().insert(asked, tx);
+    app.waiting.lock().unwrap().insert(asked, (id, tx));
     let mut message = json!({ "type": "logs", "id": asked });
     if list {
         message["list"] = json!(true);

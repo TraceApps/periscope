@@ -947,6 +947,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'You can see this phone, not control it.';
 
   @override
+  String get sessionScreenLimited =>
+      'You can see their screen, not control it. Click or tap to point at something on it.';
+
+  @override
   String get sessionTypeClipboard => 'Type Clipboard Text';
 
   @override
@@ -10158,10 +10162,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get helpLinuxOnly =>
-      'Periscope\'s help works on Linux and Android phones for now; Windows and macOS are on the way. Open this link on the Linux computer or Android phone you need help with.';
-
-  @override
   String helpPhoneBody(String inviter) {
     return '$inviter can see this phone, and tap and type for you if you let them, once you allow it. It ends when you tap Stop.';
   }
@@ -10176,6 +10176,66 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get helpPhoneInstallHint =>
       'Once it\'s downloaded, open it. If Android asks, allow this browser to install apps, then come back here.';
+
+  @override
+  String helpScreenBody(String inviter) {
+    return '$inviter can see the screen or window you choose, and point at things on it, until you stop. Nothing is installed.';
+  }
+
+  @override
+  String helpScreenStepShare(String inviter) {
+    return 'Choose Share My Screen, then pick what $inviter sees: your entire screen, or one window.';
+  }
+
+  @override
+  String get helpScreenShare => 'Share My Screen';
+
+  @override
+  String helpScreenStepAllow(String inviter) {
+    return 'When $inviter connects, check the code matches theirs, then choose Allow.';
+  }
+
+  @override
+  String helpScreenControlInstead(String inviter) {
+    return 'Let $inviter Control This Computer';
+  }
+
+  @override
+  String get helpScreenUnsupported =>
+      'This browser can\'t share your screen. Open this link in Chrome, Edge, Firefox or Safari on a computer.';
+
+  @override
+  String helpScreenNeedsHttps(String inviter) {
+    return 'Sharing your screen needs this page\'s secure address (https://). Ask $inviter for it.';
+  }
+
+  @override
+  String get helpScreenCouldntShare =>
+      'Your screen wasn\'t shared. Choose Share My Screen to try again.';
+
+  @override
+  String get helpScreenWaitingBody =>
+      'Keep this page open. You\'re asked before they see anything.';
+
+  @override
+  String get helpScreenLost => 'Connection lost. Trying again…';
+
+  @override
+  String get helpScreenPopOut => 'Pop Out';
+
+  @override
+  String helpScreenPopOutHint(String by) {
+    return 'Keeps this in a small window over your other apps, where you see where $by points.';
+  }
+
+  @override
+  String get helpScreenPoppedOut =>
+      'This is in a small window over your other apps now. Close that window to bring it back here.';
+
+  @override
+  String helpScreenPreview(String by) {
+    return 'What $by sees';
+  }
 
   @override
   String get helpPhoneStepOpen =>

@@ -16,6 +16,14 @@
 //! To the agent, the viewer seems to be at the relay's address, and so
 //! does the agent to the viewer: to each, a plain peer.
 //!
+//! A browser being helped (the help page sharing its screen) can't send a
+//! hello: its offer names the relay as one of the viewer's ways in, so it
+//! checks the relay itself. Its check (USERNAME the other way round, the
+//! viewer's ufrag first) tells the relay its address, but only once the
+//! check's MESSAGE-INTEGRITY proves it: signed with the viewer's ICE
+//! password, which only the two ends and the server know, as ICE itself
+//! checks it.
+//!
 //! Where UDP doesn't get through (a network that lets only web traffic
 //! out, a server reached through a Cloudflare Tunnel), an end can reach the
 //! relay over a WebSocket at /api/relay instead, one packet to a message
@@ -113,6 +121,9 @@ struct Session {
     to_agent: u64,
     to_viewer: u64,
     turned_away: u64,
+    /// For a browser: the viewer's ICE password, which signs the browser's
+    /// checks, from which its address is learned (no hello).
+    learns_agent: Option<String>,
 }
 
 impl Session {
@@ -131,6 +142,7 @@ impl Session {
             to_agent: 0,
             to_viewer: 0,
             turned_away: 0,
+            learns_agent: None,
         }
     }
 
@@ -277,7 +289,9 @@ impl Table {
         }
         // A viewer's first check, from an end not seen yet.
         let Some((agent_ufrag, viewer_ufrag)) = stun_username(packet).and_then(|u| u.split_once(':')) else { return Route::Drop };
-        let Some(token) = self.by_ufrag.get(agent_ufrag).cloned() else { return Route::Drop };
+        let Some(token) = self.by_ufrag.get(agent_ufrag).cloned() else {
+            return self.browser_check(packet, from, agent_ufrag, viewer_ufrag, now);
+        };
         let Some(s) = self.sessions.get_mut(&token) else { return Route::Drop };
         if s.viewer_ufrag != viewer_ufrag {
             return Route::Drop;
@@ -300,6 +314,43 @@ impl Table {
         }
         self.by_addr.insert(from, (token, Side::Viewer));
         agent.map_or(Route::Drop, Route::To)
+    }
+}
+
+impl Table {
+    /// A browser's check of the relay (USERNAME `<viewer>:<browser>`, the
+    /// other way round from a viewer's), signed with the viewer's ICE
+    /// password: where the browser is. Unsigned or wrongly signed, it's
+    /// dropped. One address at a time, as for a viewer; the check goes on to
+    /// the viewer once that's known.
+    fn browser_check(&mut self, packet: &[u8], from: End, viewer_ufrag: &str, agent_ufrag: &str, now: Instant) -> Route {
+        let End::Udp(addr) = from else { return Route::Drop };
+        // The browser's ufrag isn't known until its answer has come back,
+        // and it checks the relay before that: the signature, which only
+        // the two ends and the server could make, is the proof.
+        let Some((token, s)) = self.sessions.iter_mut().find(|(_, s)| {
+            s.viewer_ufrag == viewer_ufrag
+                && s.agent_ufrag.as_deref().is_none_or(|a| a == agent_ufrag)
+                && s.learns_agent.as_deref().is_some_and(|pwd| stun_signed(packet, pwd))
+        }) else {
+            return Route::Drop;
+        };
+        if s.agent_udp.is_some_and(|(_, at)| at.elapsed() < MOVED) {
+            s.turned_away += 1;
+            return Route::Drop;
+        }
+        let token = token.clone();
+        let old = s.agent_udp.replace((addr, now)).map(|(o, _)| End::Udp(o));
+        s.last = now;
+        let viewer = s.viewer;
+        if viewer.is_some() {
+            s.to_viewer += 1;
+        }
+        if let Some(old) = old {
+            self.forget(old);
+        }
+        self.by_addr.insert(from, (token, Side::Agent));
+        viewer.map_or(Route::Drop, Route::To)
     }
 }
 
@@ -407,6 +458,17 @@ impl Relay {
     pub fn open(&self, viewer_ufrag: &str) -> String {
         let token = crate::auth::token(16);
         self.table.lock().unwrap().sessions.insert(token.clone(), Session::new(viewer_ufrag));
+        token
+    }
+
+    /// The same for a browser being helped, which can't say hello: the
+    /// relay learns it from its checks, signed with [viewer_pwd] (the
+    /// offer's ICE password).
+    pub fn open_for_browser(&self, viewer_ufrag: &str, viewer_pwd: &str) -> String {
+        let token = crate::auth::token(16);
+        let mut session = Session::new(viewer_ufrag);
+        session.learns_agent = Some(viewer_pwd.to_owned());
+        self.table.lock().unwrap().sessions.insert(token.clone(), session);
         token
     }
 
@@ -701,6 +763,41 @@ fn stun_username(p: &[u8]) -> Option<&str> {
     None
 }
 
+/// Whether STUN message [p] carries a MESSAGE-INTEGRITY made with ICE
+/// password [pwd] (RFC 8489 section 14.5: HMAC-SHA1 over the message up to
+/// that attribute, its length counting the attribute).
+fn stun_signed(p: &[u8], pwd: &str) -> bool {
+    use hmac::Mac as _;
+    if p.len() < 20 || p[4..8] != [0x21, 0x12, 0xa4, 0x42] {
+        return false;
+    }
+    let end = (20 + u16::from_be_bytes([p[2], p[3]]) as usize).min(p.len());
+    let mut i = 20;
+    while i + 4 <= end {
+        let kind = u16::from_be_bytes([p[i], p[i + 1]]);
+        let len = u16::from_be_bytes([p[i + 2], p[i + 3]]) as usize;
+        if kind == 0x0008 {
+            let Some(given) = p.get(i + 4..i + 24).filter(|_| len == 20) else { return false };
+            let mut header = [0u8; 20];
+            header.copy_from_slice(&p[..20]);
+            header[2..4].copy_from_slice(&((i + 24 - 20) as u16).to_be_bytes());
+            let Ok(mut mac) = hmac::Hmac::<sha1::Sha1>::new_from_slice(pwd.as_bytes()) else { return false };
+            mac.update(&header);
+            mac.update(&p[20..i]);
+            return mac.verify_slice(given).is_ok();
+        }
+        i += 4 + len.div_ceil(4) * 4;
+    }
+    false
+}
+
+/// A session description's ICE password.
+pub fn ice_pwd(sdp: &str) -> Option<String> {
+    sdp.lines()
+        .find_map(|l| l.trim().strip_prefix("a=ice-pwd:"))
+        .map(str::to_owned)
+}
+
 /// A session description's ICE ufrag.
 pub fn ice_ufrag(sdp: &str) -> Option<String> {
     sdp.lines()
@@ -747,6 +844,49 @@ pub fn with_relays(sdp: &str, addrs: &[SocketAddr], only: bool) -> String {
     }
     if pending {
         out.push(&ours);
+    }
+    let mut s = out.join("\r\n");
+    s.push_str("\r\n");
+    s
+}
+
+/// An offer for a browser being helped, with the relay at [addrs] as more of
+/// the viewer's ways in (after the viewer's own, in each media section), so
+/// the browser checks it and the relay learns where it is. With [only], the
+/// viewer's own go (relay-only testing).
+pub fn offer_with_relays(sdp: &str, addrs: &[SocketAddr], only: bool) -> String {
+    let ours: Vec<String> = addrs
+        .iter()
+        .enumerate()
+        .map(|(i, addr)| format!("a=candidate:psrelay{i} 1 udp {} {} {} typ host", addrs.len() - i, addr.ip(), addr.port()))
+        .collect();
+    let mut out: Vec<String> = Vec::new();
+    let mut in_media = false;
+    let mut end_of_candidates = false;
+    let close = |out: &mut Vec<String>, end_of_candidates: &mut bool| {
+        out.extend(ours.iter().cloned());
+        if std::mem::take(end_of_candidates) {
+            out.push("a=end-of-candidates".to_owned());
+        }
+    };
+    for line in sdp.lines().map(|l| l.trim_end_matches('\r')).filter(|l| !l.is_empty()) {
+        if line.starts_with("m=") {
+            if in_media {
+                close(&mut out, &mut end_of_candidates);
+            }
+            in_media = true;
+        }
+        if line == "a=end-of-candidates" {
+            end_of_candidates = true;
+            continue;
+        }
+        if only && line.starts_with("a=candidate:") {
+            continue;
+        }
+        out.push(line.to_owned());
+    }
+    if in_media {
+        close(&mut out, &mut end_of_candidates);
     }
     let mut s = out.join("\r\n");
     s.push_str("\r\n");
@@ -866,6 +1006,99 @@ mod tests {
         assert_eq!(t.route(&binding("agt:vwr"), stranger), Route::Drop);
         t.remove("tok");
         assert_eq!(t.route(b"anything", viewer), Route::Drop);
+    }
+
+    /// RFC 5769's sample request: USERNAME "evtj:h6vY", signed with
+    /// "VOkJxbRl1RmTxUk/WvJxBt".
+    fn rfc5769_request() -> Vec<u8> {
+        let hex = "000100582112a442b7e7a701bc34d686fa87dfae802200105354554e207465737420636c69656e74\
+                   002400046e0001ff80290008932ff9b151263b36000600096576746a3a68367659202020\
+                   000800149aeaa70cbfd8cb56781ef2b5b2d3f249c1b571a280280004e57a3bcf";
+        (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap()).collect()
+    }
+
+    #[test]
+    fn a_checks_signature_is_its_ice_password_s() {
+        let p = rfc5769_request();
+        assert_eq!(stun_username(&p), Some("evtj:h6vY"));
+        assert!(stun_signed(&p, "VOkJxbRl1RmTxUk/WvJxBt"));
+        assert!(!stun_signed(&p, "VOkJxbRl1RmTxUk/WvJxBu"));
+        let mut changed = p.clone();
+        changed[47] ^= 1;
+        assert!(!stun_signed(&changed, "VOkJxbRl1RmTxUk/WvJxBt"));
+        // No signature at all.
+        assert!(!stun_signed(&binding("evtj:h6vY"), "VOkJxbRl1RmTxUk/WvJxBt"));
+    }
+
+    /// A browser being helped can't say hello: the relay learns it from its
+    /// own check of the relay, only when signed with the viewer's password,
+    /// and only in a session opened for a browser.
+    #[test]
+    fn a_browser_is_learned_from_its_signed_check() {
+        let browser = End::Udp("203.0.113.5:40000".parse().unwrap());
+        let viewer = End::Udp("198.51.100.9:50000".parse().unwrap());
+        let stranger = End::Udp("192.0.2.1:1234".parse().unwrap());
+        // The viewer's ufrag is "evtj", the browser's "h6vY".
+        let mut t = Table::default();
+        // Before its answer is back (its ufrag not known yet): learned all
+        // the same.
+        t.sessions.insert("tok".into(), Session { learns_agent: Some("VOkJxbRl1RmTxUk/WvJxBt".into()), ..Session::new("evtj") });
+        assert_eq!(t.route(&rfc5769_request(), browser), Route::Drop);
+        assert_eq!(t.sessions["tok"].agent(), Some(browser));
+        // Once its answer is back, a check naming another ufrag isn't it.
+        let mut t = Table::default();
+        t.sessions.insert(
+            "tok".into(),
+            Session { agent_ufrag: Some("other".into()), learns_agent: Some("VOkJxbRl1RmTxUk/WvJxBt".into()), ..Session::new("evtj") },
+        );
+        assert_eq!(t.route(&rfc5769_request(), browser), Route::Drop);
+        assert!(t.sessions["tok"].agent_udp.is_none());
+        let mut t = Table::default();
+        t.sessions.insert(
+            "tok".into(),
+            Session { agent_ufrag: Some("h6vY".into()), learns_agent: Some("VOkJxbRl1RmTxUk/WvJxBt".into()), ..Session::new("evtj") },
+        );
+        t.by_ufrag.insert("h6vY".into(), "tok".into());
+        // Unsigned, from anyone: nothing learned.
+        assert_eq!(t.route(&binding("evtj:h6vY"), stranger), Route::Drop);
+        assert!(t.sessions["tok"].agent_udp.is_none());
+        // Signed: the browser, though there's no viewer to pass it to yet.
+        assert_eq!(t.route(&rfc5769_request(), browser), Route::Drop);
+        assert_eq!(t.sessions["tok"].agent(), Some(browser));
+        // Then the viewer's check reaches it, and the two talk.
+        assert_eq!(t.route(&binding("h6vY:evtj"), viewer), Route::To(browser));
+        assert_eq!(t.route(b"anything", browser), Route::To(viewer));
+        assert_eq!(t.route(b"anything", viewer), Route::To(browser));
+        // Another signed address waits while the first is heard.
+        assert_eq!(t.route(&rfc5769_request(), stranger), Route::Drop);
+        assert_eq!(t.sessions["tok"].agent(), Some(browser));
+
+        // A computer's session never learns its agent this way.
+        let mut t = Table::default();
+        t.sessions.insert("tok".into(), Session { agent_ufrag: Some("h6vY".into()), ..Session::new("evtj") });
+        t.by_ufrag.insert("h6vY".into(), "tok".into());
+        assert_eq!(t.route(&rfc5769_request(), browser), Route::Drop);
+        assert!(t.sessions["tok"].agent_udp.is_none());
+    }
+
+    #[test]
+    fn a_browsers_offer_names_the_relay_in_each_section() {
+        let offer = "v=0\r\no=- 1 2 IN IP4 0.0.0.0\r\na=group:BUNDLE 0 1\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=mid:0\r\na=candidate:1 1 udp 1 198.51.100.9 50000 typ srflx raddr 0.0.0.0 rport 0\r\na=end-of-candidates\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=mid:1\r\n";
+        let relays: [SocketAddr; 2] = ["203.0.113.1:28740".parse().unwrap(), "192.0.2.4:28740".parse().unwrap()];
+        // Relay-only: the viewer's own are gone.
+        let only = offer_with_relays(offer, &relays, true);
+        assert!(!only.contains("198.51.100.9") && only.contains("psrelay1"), "{only}");
+        let out = offer_with_relays(offer, &relays, false);
+        let lines: Vec<&str> = out.lines().collect();
+        let relay0 = "a=candidate:psrelay0 1 udp 2 203.0.113.1 28740 typ host";
+        let relay1 = "a=candidate:psrelay1 1 udp 1 192.0.2.4 28740 typ host";
+        assert_eq!(lines.iter().filter(|l| **l == relay0).count(), 2, "{out}");
+        // After the viewer's own, before its end-of-candidates, still in its section.
+        let i = lines.iter().position(|l| *l == relay0).unwrap();
+        assert_eq!(&lines[i - 1..i + 3], &["a=candidate:1 1 udp 1 198.51.100.9 50000 typ srflx raddr 0.0.0.0 rport 0", relay0, relay1, "a=end-of-candidates"]);
+        assert_eq!(lines[i + 3], "m=application 9 UDP/DTLS/SCTP webrtc-datachannel");
+        assert!(out.ends_with(&format!("{relay1}\r\n")));
+        assert!(out.starts_with("v=0\r\no=- 1 2 IN IP4 0.0.0.0\r\na=group:BUNDLE 0 1\r\n"));
     }
 
     /// An end over a WebSocket is an end like any: a viewer on one reaches

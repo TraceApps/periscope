@@ -398,6 +398,10 @@ sealed class BridgeEvent with _$BridgeEvent {
     /// What this viewer may not do there ("control": only watch), as
     /// the browser viewer reads it.
     required List<String> limits,
+
+    /// It shows where a viewer that may only watch points (a browser
+    /// being helped; a phone says so by its id).
+    required bool points,
   }) = BridgeEvent_AgentAbout;
 }
 

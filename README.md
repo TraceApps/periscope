@@ -197,7 +197,8 @@ the agent and server are newer, working daily, and changing fast.
 | Single sign-on (OpenID Connect: Authentik, Authelia, Keycloak, Pocket ID, Google; tested against Dex) | Working |
 | Adding computers: install links, deploy keys for many, shared computers | Working |
 | Pushed agent updates (Deploy, Update All) | Working |
-| Help Someone: a one-off link, nothing left installed | Working |
+| Help Someone: a one-off link or QR code, nothing left installed | Working |
+| Get Help in any computer's browser: watch-only screen sharing with pointing and chat (Windows, Mac, Chromebook, Linux) | New; tested in Chromium |
 | Get Help on an Android phone: its screen shared, taps and typing through Accessibility, files both ways, its sound | New; first tries on a real phone |
 | Block Keyboard and Mouse while helping (owners and admins; Ctrl+Alt+Del takes them back) | Working on Linux (X11); Windows built, not yet tried on a PC |
 | Activity log | Working |

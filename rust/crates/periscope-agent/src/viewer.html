@@ -3458,7 +3458,9 @@ const files = wireFiles();
 wireInput(m => { if (!viewOnly) send(m); }, () => conn?.dc.bufferedAmount ?? 0, files);
 // Only watching a phone: a click or tap points there (a ring on the phone
 // for a moment, as the app's); nothing is pressed.
-const pointable = () => viewOnly && about.id === 'android' && !limits.has('point');
+// A phone being helped (by its id, from before it said so) or a browser
+// sharing its screen for help shows where you point.
+const pointable = () => viewOnly && (about.id === 'android' || about.points) && !limits.has('point');
 let pointFrom = null;
 video.addEventListener('pointerdown', e => { pointFrom = pointable() ? { x: e.clientX, y: e.clientY, at: Date.now() } : null; });
 video.addEventListener('pointerup', e => {
@@ -3890,13 +3892,15 @@ async function open(ready, bridge = useBridge) {
         say('');
         showEnded(`Another device connected to ${COMPUTER}.`);
       }
-      // Ended from the server (an admin, or the computer's owner): over, and
-      // not taken back by connecting again.
+      // Ended from the server (an admin, or the computer's owner), or by the
+      // person being helped (a phone or a browser stopped sharing, as the
+      // app words it): over, and not taken back by connecting again.
       else if (line === 'e ended' && conn === c) {
         leaving = true;
         c.pc.close();
         say('');
-        showEnded(`The session on ${COMPUTER} was ended from the server.`);
+        showEnded(about.id === 'android' || about.points ? `The session was ended on ${COMPUTER}.`
+          : `The session on ${COMPUTER} was ended from the server.`);
       }
       // Where the computer's pointer is.
       else if (line === 'p' || line.startsWith('p ')) place(line);
@@ -3956,7 +3960,8 @@ async function open(ready, bridge = useBridge) {
         limits = new Set(about.limits || []);
         if (limits.has('control') && !wasLimited) {
           viewOnly = true;
-          notice(about.id !== 'android' ? 'You can look at this computer, not control it.'
+          notice(about.id !== 'android' ? (pointable() ? 'You can see their screen, not control it. Click or tap to point at something on it.'
+            : 'You can look at this computer, not control it.')
             : limits.has('point') ? 'You can see this phone, not control it.'
             : 'You can see this phone, not control it. Click or tap to point at something on it.');
         } else if (wasLimited && !limits.has('control')) viewOnly = false;

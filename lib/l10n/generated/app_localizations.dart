@@ -1714,6 +1714,12 @@ abstract class AppLocalizations {
   /// **'You can see this phone, not control it.'**
   String get sessionPhoneLimitedNoPoint;
 
+  /// No description provided for @sessionScreenLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'You can see their screen, not control it. Click or tap to point at something on it.'**
+  String get sessionScreenLimited;
+
   /// No description provided for @sessionTypeClipboard.
   ///
   /// In en, this message translates to:
@@ -16323,12 +16329,6 @@ abstract class AppLocalizations {
   /// **'When you\'re done, close the terminal. {inviter} can\'t connect again after that.'**
   String helpStepClose(String inviter);
 
-  /// No description provided for @helpLinuxOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Periscope\'s help works on Linux and Android phones for now; Windows and macOS are on the way. Open this link on the Linux computer or Android phone you need help with.'**
-  String get helpLinuxOnly;
-
   /// No description provided for @helpPhoneBody.
   ///
   /// In en, this message translates to:
@@ -16352,6 +16352,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Once it\'s downloaded, open it. If Android asks, allow this browser to install apps, then come back here.'**
   String get helpPhoneInstallHint;
+
+  /// No description provided for @helpScreenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{inviter} can see the screen or window you choose, and point at things on it, until you stop. Nothing is installed.'**
+  String helpScreenBody(String inviter);
+
+  /// No description provided for @helpScreenStepShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Share My Screen, then pick what {inviter} sees: your entire screen, or one window.'**
+  String helpScreenStepShare(String inviter);
+
+  /// No description provided for @helpScreenShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share My Screen'**
+  String get helpScreenShare;
+
+  /// No description provided for @helpScreenStepAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'When {inviter} connects, check the code matches theirs, then choose Allow.'**
+  String helpScreenStepAllow(String inviter);
+
+  /// No description provided for @helpScreenControlInstead.
+  ///
+  /// In en, this message translates to:
+  /// **'Let {inviter} Control This Computer'**
+  String helpScreenControlInstead(String inviter);
+
+  /// No description provided for @helpScreenUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This browser can\'t share your screen. Open this link in Chrome, Edge, Firefox or Safari on a computer.'**
+  String get helpScreenUnsupported;
+
+  /// No description provided for @helpScreenNeedsHttps.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing your screen needs this page\'s secure address (https://). Ask {inviter} for it.'**
+  String helpScreenNeedsHttps(String inviter);
+
+  /// No description provided for @helpScreenCouldntShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Your screen wasn\'t shared. Choose Share My Screen to try again.'**
+  String get helpScreenCouldntShare;
+
+  /// No description provided for @helpScreenWaitingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this page open. You\'re asked before they see anything.'**
+  String get helpScreenWaitingBody;
+
+  /// No description provided for @helpScreenLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection lost. Trying again…'**
+  String get helpScreenLost;
+
+  /// No description provided for @helpScreenPopOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Pop Out'**
+  String get helpScreenPopOut;
+
+  /// No description provided for @helpScreenPopOutHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps this in a small window over your other apps, where you see where {by} points.'**
+  String helpScreenPopOutHint(String by);
+
+  /// No description provided for @helpScreenPoppedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'This is in a small window over your other apps now. Close that window to bring it back here.'**
+  String get helpScreenPoppedOut;
+
+  /// No description provided for @helpScreenPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'What {by} sees'**
+  String helpScreenPreview(String by);
 
   /// No description provided for @helpPhoneStepOpen.
   ///

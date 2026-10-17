@@ -5,11 +5,19 @@
 ### Added
 
 - **A QR code in Help Someone,** in the app and the web console alike: on a phone, the person points the camera at it and it opens the help link, with nothing to type.
+- **Get Help from any computer's browser:** the help page on a Windows PC, a Mac, a Chromebook or a Linux computer offers Share My Screen, with nothing installed. The helper watches it in their usual session (app or browser), points with a click (a ring shows on the person's page), and chats both ways; the person is asked first with the same check code, Pop Out (Chrome and Edge) keeps the page over their other apps, and Stop Sharing ends the help session at once. On Linux, the command for full control is still there.
 - **The help page's Get Periscope downloads the Android app from your server,** so a phone being helped needs no account anywhere. The server image includes the app, and Deploy lists it as Android App.
 
 ### Changed
 
 - **Agent downloads are sent in pieces as they're read,** rather than read whole into memory first.
+- **A phone or browser being helped that stops sharing reads "The session was ended on (it)" in the browser viewer,** as in the app, rather than "ended from the server".
+- **A help device that leaves on purpose ends its help session at once** (Stop Sharing on the help page), and Activity says the help session ended, rather than that the computer left.
+
+### Fixed
+
+- **Only the computer a connection was asked of can answer it:** the server took an answer for any connection waiting, from any computer signed in to it.
+- **Chat times from a phone being helped** showed a date thousands of years away: they're sent in seconds now.
 
 ## [1.0.0-dev13] - 2026-10-15
 

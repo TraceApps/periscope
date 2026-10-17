@@ -83,6 +83,10 @@ pub struct Live {
     /// It can ping another computer on its network for the server (Check
     /// From the Network); agents before that can't.
     pub probe: bool,
+    /// It's a browser being helped (the help page sharing its screen),
+    /// which can't say hello to the relay: its sessions' relay learns it
+    /// from its own checks instead (relay.rs).
+    pub browser: bool,
 }
 
 /// Checks asked of agents (Check From the Network), waiting for their
@@ -187,11 +191,50 @@ impl Live {
 
 static CONNECTIONS: AtomicU64 = AtomicU64::new(1);
 
-/// The device an agent's `Authorization: Bearer <id>.<secret>` names, if
-/// the secret is its own.
+/// The connection (or log request) [session] waits on, taken for its answer
+/// only if it was asked of [device]: another computer (anyone enrolled with
+/// a help link, say) can't answer for it, and a wrong one leaves it waiting.
+fn take_waiting(app: &App, session: Option<u64>, device: i64) -> Option<Answering> {
+    take_from(&mut app.waiting.lock().unwrap(), session?, device)
+}
+
+type Answering = tokio::sync::oneshot::Sender<Result<String, String>>;
+
+fn take_from(waiting: &mut std::collections::HashMap<u64, (i64, Answering)>, session: u64, device: i64) -> Option<Answering> {
+    if waiting.get(&session)?.0 != device {
+        return None;
+    }
+    waiting.remove(&session).map(|(_, tx)| tx)
+}
+
+/// The WebSocket subprotocol a browser device asks for (and is answered
+/// with), beside its credentials as `auth.<id>.<secret>`: a browser can't
+/// send an Authorization header with a WebSocket.
+pub const BROWSER_PROTOCOL: &str = "periscope-agent";
+
+/// An agent's `<id>.<secret>`: its `Authorization: Bearer`, or from a
+/// browser, the `auth.` entry among its subprotocols.
+fn credentials(headers: &HeaderMap) -> Option<(String, String)> {
+    let bearer = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|a| a.strip_prefix("Bearer "));
+    let offered = || {
+        headers
+            .get(header::SEC_WEBSOCKET_PROTOCOL)?
+            .to_str()
+            .ok()?
+            .split(',')
+            .find_map(|p| p.trim().strip_prefix("auth."))
+    };
+    let (id, secret) = bearer.or_else(offered)?.split_once('.')?;
+    Some((id.to_owned(), secret.to_owned()))
+}
+
+/// The device an agent's credentials name, if the secret is its own.
 fn device_for(app: &App, headers: &HeaderMap) -> Option<i64> {
-    let auth = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
-    let (id, secret) = auth.strip_prefix("Bearer ")?.split_once('.')?;
+    let (id, secret) = credentials(headers)?;
+    let secret = secret.as_str();
     let id: i64 = id.parse().ok()?;
     let stored: String = app
         .db
@@ -208,12 +251,7 @@ fn device_for(app: &App, headers: &HeaderMap) -> Option<i64> {
 /// Whether the computer signing in with [headers] was removed with its
 /// agent to be uninstalled.
 fn to_uninstall(app: &App, headers: &HeaderMap) -> bool {
-    let Some((id, secret)) = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|a| a.strip_prefix("Bearer "))
-        .and_then(|a| a.split_once('.'))
-    else {
+    let Some((id, secret)) = credentials(headers) else {
         return false;
     };
     app.db
@@ -221,7 +259,7 @@ fn to_uninstall(app: &App, headers: &HeaderMap) -> bool {
         .unwrap()
         .query_row(
             "SELECT COUNT(*) FROM uninstalls WHERE device_id = ?1 AND secret = ?2",
-            params![id, secret_hash(secret)],
+            params![id, secret_hash(&secret)],
             |r| r.get::<_, i64>(0),
         )
         .is_ok_and(|n| n > 0)
@@ -231,7 +269,7 @@ pub async fn connect(
     State(app): State<Arc<App>>,
     headers: HeaderMap,
     ip: ClientIp,
-    ws: WebSocketUpgrade,
+    ws: Result<WebSocketUpgrade, axum::extract::ws::rejection::WebSocketUpgradeRejection>,
 ) -> Response {
     let Some(id) = device_for(&app, &headers) else {
         if to_uninstall(&app, &headers) {
@@ -239,9 +277,15 @@ pub async fn connect(
         }
         return (StatusCode::UNAUTHORIZED, "This computer isn't enrolled here.").into_response();
     };
+    // Asked without a WebSocket (a browser being helped whose socket
+    // dropped, which can't see why): it's still enrolled, so it reconnects.
+    // A removed one got 401 above: its help session is over.
+    let Ok(ws) = ws else { return (StatusCode::OK, "Enrolled.").into_response() };
     // Where it connects from, for its page.
     let _ = app.db.lock().unwrap().execute("UPDATE devices SET address = ?1 WHERE id = ?2", params![ip.0, id]);
-    ws.on_upgrade(move |socket| session(app, id, socket))
+    // A browser's subprotocol answered (never its credentials), or it
+    // gives up on the socket.
+    ws.protocols([BROWSER_PROTOCOL]).on_upgrade(move |socket| session(app, id, socket))
 }
 
 /// The computer's agent uninstalled at the computer: it leaves the list.
@@ -254,16 +298,35 @@ pub async fn leave(State(app): State<Arc<App>>, headers: HeaderMap, ip: crate::a
         let name: String = db
             .query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))
             .unwrap_or_default();
+        // Someone being helped who ended it: the help session is over
+        // now, as the sweep would say ten minutes later.
+        let helped: Option<(i64, String, i64)> = db
+            .query_row(
+                "SELECT d.owner_id, u.name, d.created FROM devices d JOIN users u ON u.id = d.owner_id WHERE d.id = ?1 AND d.temporary",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .ok();
         let _ = db.execute("UPDATE join_links SET expires = 0 WHERE device_id = ?1", params![id]);
         let _ = db.execute("DELETE FROM devices WHERE id = ?1", params![id]);
-        crate::activity::record(
-            &db,
-            crate::activity::Actor::Nobody,
-            "device_left",
-            Some((id, &name)),
-            serde_json::json!({}),
-            &ip,
-        );
+        match &helped {
+            Some((owner, owner_name, created)) => crate::activity::record(
+                &db,
+                crate::activity::Actor::Named(*owner, owner_name),
+                "help_ended",
+                Some((id, &name)),
+                serde_json::json!({ "seconds": now() - created }),
+                &ip,
+            ),
+            None => crate::activity::record(
+                &db,
+                crate::activity::Actor::Nobody,
+                "device_left",
+                Some((id, &name)),
+                serde_json::json!({}),
+                &ip,
+            ),
+        }
     }
     app.agents.lock().unwrap().remove(&id);
     crate::log_line!("device #{id} uninstalled its agent and left");
@@ -287,6 +350,16 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
     let (pings, mut asked) = mpsc::unbounded_channel::<u64>();
     let waiting = Arc::new(std::sync::Mutex::new(std::collections::HashMap::new()));
     let connection = CONNECTIONS.fetch_add(1, Ordering::Relaxed);
+    // A browser being helped, as its last hello said (a connect can come
+    // before this connection's own hello).
+    let browser = app
+        .db
+        .lock()
+        .unwrap()
+        .query_row("SELECT agent FROM devices WHERE id = ?1", params![id], |r| r.get::<_, String>(0))
+        .ok()
+        .and_then(|a| serde_json::from_str::<Value>(&a).ok())
+        .is_some_and(|a| a["browser"] == true);
     app.agents.lock().unwrap().insert(
         id,
         Live {
@@ -302,6 +375,7 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
             pings,
             waiting: waiting.clone(),
             probe: false,
+            browser,
         },
     );
     crate::log_line!("device #{id} online");
@@ -440,6 +514,7 @@ fn handle(app: &App, id: i64, text: &str) {
             if let Some(live) = app.agents.lock().unwrap().get_mut(&id) {
                 live.reports_update = message["agent"]["reports_update"].as_bool() == Some(true);
                 live.probe = message["agent"]["probe"].as_bool() == Some(true);
+                live.browser = message["agent"]["browser"].as_bool() == Some(true);
             }
             // Back as the service after an upgrade was asked for: done.
             // A failed one is forgotten once it's back: Try Again isn't
@@ -511,8 +586,7 @@ fn handle(app: &App, id: i64, text: &str) {
         }
         Some("files_out") => crate::browse::route(app, &message),
         Some("logs") => {
-            let Some(id) = message["id"].as_u64() else { return };
-            let Some(waiting) = app.waiting.lock().unwrap().remove(&id) else { return };
+            let Some(waiting) = take_waiting(app, message["id"].as_u64(), id) else { return };
             // The whole answer: a list of logs, one log, or why not.
             let _ = waiting.send(Ok(message.to_string()));
         }
@@ -591,8 +665,7 @@ fn handle(app: &App, id: i64, text: &str) {
             let _ = app.db.lock().unwrap().execute("UPDATE devices SET machine = ?1 WHERE id = ?2", params![machine, id]);
         }
         Some(kind @ ("answer" | "refused")) => {
-            let Some(id) = message["id"].as_u64() else { return };
-            let Some(waiting) = app.waiting.lock().unwrap().remove(&id) else { return };
+            let Some(waiting) = take_waiting(app, message["id"].as_u64(), id) else { return };
             let _ = waiting.send(if kind == "answer" {
                 message["sdp"].as_str().map(str::to_owned).ok_or_else(|| "no answer".to_owned())
             } else {
@@ -650,4 +723,38 @@ fn in_use(app: &App, id: i64, kind: &str, viewer: &str, seconds: i64) {
         serde_json::json!({ "viewer": viewer })
     };
     activity::record(&db, Actor::Nobody, kind, Some((id, &name)), detail, &ClientIp::default());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_computer_asked_answers_for_a_connection() {
+        let mut waiting = std::collections::HashMap::new();
+        let (tx, _rx) = tokio::sync::oneshot::channel();
+        waiting.insert(7, (12, tx));
+        // Another computer (enrolled with a help link, say) can't.
+        assert!(take_from(&mut waiting, 7, 99).is_none());
+        assert!(waiting.contains_key(&7));
+        assert!(take_from(&mut waiting, 8, 12).is_none());
+        // The one asked can, once.
+        assert!(take_from(&mut waiting, 7, 12).is_some());
+        assert!(take_from(&mut waiting, 7, 12).is_none());
+    }
+
+    #[test]
+    fn an_agent_signs_in_with_its_header_or_a_browser_with_its_subprotocol() {
+        let mut h = HeaderMap::new();
+        h.insert(header::AUTHORIZATION, "Bearer 12.abcdef".parse().unwrap());
+        assert_eq!(credentials(&h), Some(("12".into(), "abcdef".into())));
+        let mut h = HeaderMap::new();
+        h.insert(header::SEC_WEBSOCKET_PROTOCOL, "periscope-agent, auth.12.abcdef".parse().unwrap());
+        assert_eq!(credentials(&h), Some(("12".into(), "abcdef".into())));
+        // Neither, or a protocol that isn't credentials: nothing.
+        let mut h = HeaderMap::new();
+        h.insert(header::SEC_WEBSOCKET_PROTOCOL, "periscope-agent".parse().unwrap());
+        assert_eq!(credentials(&h), None);
+        assert_eq!(credentials(&HeaderMap::new()), None);
+    }
 }

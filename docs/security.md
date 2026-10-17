@@ -26,7 +26,9 @@
 - **Help codes** (Help Someone) work once and for an hour, and guessing is
   limited; the person being helped needs no account, and is asked before
   anyone sees their screen. They can stop any file on its way, from the
-  agent's tray menu or the phone.
+  agent's tray menu or the phone. Sharing from the browser is watch-only
+  by design: the page can't take control of anything, and it shares only
+  the screen or window they pick, until they stop.
 - **Block Keyboard and Mouse** is only for a computer's owner and admins
   (never through a share, never on a computer someone is being helped on),
   an admin can turn it off, and **Ctrl+Alt+Del** at the computer always

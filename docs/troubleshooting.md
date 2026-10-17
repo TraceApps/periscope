@@ -145,6 +145,19 @@ admin can turn it off for you in **People**.
 
 ## In a browser
 
+**The help page has no Share My Screen,** or says it needs a secure
+address. Browsers share a screen only from an `https://` page (or the
+server's own machine), and only on a computer: send the person your
+server's `https://` address. Phone browsers can't share a screen at all;
+an Android phone uses the Periscope app (**Get Periscope** on the same
+page), and an iPhone or iPad can't be helped yet.
+
+**Someone sharing from a browser doesn't see where you point.** The ring
+shows on the help page itself, so it's seen when that page is in view.
+**Pop Out** (Chrome and Edge) keeps it in a small window over their other
+apps; in Firefox and Safari, ask them to keep the page beside what they
+share.
+
 **No sound.** Browsers hold back sound until you've touched or clicked the
 page; your first tap turns it on. **More > Unmute** if it's muted.
 

@@ -234,23 +234,31 @@ pub(crate) async fn open_session(
     offer: String,
     in_: impl FnOnce(),
 ) -> ApiResult<String> {
-    let agent = app
+    let (agent, browser) = app
         .agents
         .lock()
         .unwrap()
         .get(&id)
-        .map(|a| a.tx.clone())
+        .map(|a| (a.tx.clone(), a.browser))
         .ok_or_else(|| ApiError::new(StatusCode::CONFLICT, format!("{name} is offline.")))?;
     let viewer_ufrag = relay::ice_ufrag(&offer)
         .ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST, "That isn't a WebRTC offer."))?;
     let addrs = relay_addrs(app, headers).await;
     let machine: String = app.db.lock().unwrap().query_row("SELECT machine FROM devices WHERE id = ?1", rusqlite::params![id], |r| r.get(0)).unwrap_or_default();
     let addr = agent_relay(&addrs, &crate::devices::lan_addresses(&machine));
-    let token = addr.map(|_| app.relay.as_ref().unwrap().open(&viewer_ufrag));
+    // A browser being helped can't say hello to the relay: it's offered
+    // the relay as the viewer's too, and the relay learns it from its
+    // checks, signed with the offer's ICE password.
+    let viewer_pwd = relay::ice_pwd(&offer).filter(|_| browser);
+    let token = addr.map(|_| match &viewer_pwd {
+        Some(pwd) => app.relay.as_ref().unwrap().open_for_browser(&viewer_ufrag, pwd),
+        None => app.relay.as_ref().unwrap().open(&viewer_ufrag),
+    });
+    let offer = if viewer_pwd.is_some() && token.is_some() { relay::offer_with_relays(&offer, &addrs, app.relay_only) } else { offer };
 
     let session = SESSIONS.fetch_add(1, Ordering::Relaxed);
     let (tx, rx) = oneshot::channel();
-    app.waiting.lock().unwrap().insert(session, tx);
+    app.waiting.lock().unwrap().insert(session, (id, tx));
     let message = json!({
         "type": "connect",
         "id": session,

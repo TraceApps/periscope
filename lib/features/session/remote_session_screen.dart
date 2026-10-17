@@ -2063,6 +2063,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         :final gameMode,
         :final blockInput,
         :final limits,
+        :final points,
       ):
         final shown = desktop == null
             ? null
@@ -2089,7 +2090,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _padsToSay.clear();
           waiting.forEach(_controllerSeen);
         }
-        _phonePoints = osId == 'android' && !limits.contains('point');
+        // A phone being helped (by its id, from before it said so) or a
+        // browser sharing its screen for help shows where you point.
+        _phonePoints =
+            (osId == 'android' || points) && !limits.contains('point');
         // Only to watch there: view only, saying so; allowed again (control
         // turned on at a phone being helped), control is back.
         final limited = limits.contains('control');
@@ -2103,7 +2107,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 SnackBar(
                   content: Text(
                     osId != 'android'
-                        ? context.l10n.sessionControlLimited
+                        ? (_phonePoints
+                              ? context.l10n.sessionScreenLimited
+                              : context.l10n.sessionControlLimited)
                         : _phonePoints
                         ? context.l10n.sessionPhoneLimited
                         : context.l10n.sessionPhoneLimitedNoPoint,

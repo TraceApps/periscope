@@ -228,6 +228,9 @@ mod tests {
 
     #[test]
     fn pairing_codes_agree_only_on_the_same_pair() {
+        // The browser being helped works it out too (the web console's
+        // help-device.test.mjs has this same vector).
+        assert_eq!(pairing_code("AA:BB", "CC:DD", "x|y"), "560 749");
         let code = pairing_code("AA", "BB", "x|y");
         assert_eq!(code, pairing_code("AA", "BB", "x|y"));
         assert_ne!(code, pairing_code("AA", "CC", "x|y"));

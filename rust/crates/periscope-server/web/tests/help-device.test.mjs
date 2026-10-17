@@ -1,0 +1,77 @@
+// node --test: the browser being helped speaks as a help device does.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { aboutFor, browserOf, fingerprintOf, level, linesOf, osOf, pairingCode, preferH264, qualityLine, relayAddrs, ufragOf } from '../src/lib/help-device.js';
+
+const WIN_CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36';
+const MAC_SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+const CROS = 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36';
+const EDGE = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36 Edg/129.0.0.0';
+const FIREFOX_LINUX = 'Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0';
+
+// The same vector as periscope-stream's identity.rs test: both ends show
+// the same six digits.
+test('the pairing code is the one the viewers work out', async () => {
+  assert.equal(await pairingCode('AA:BB', 'CC:DD', 'x|y'), '560 749');
+});
+
+test('the system and the browser, from the browser itself', () => {
+  assert.deepEqual(osOf(WIN_CHROME), { id: 'windows', name: 'Windows' });
+  assert.deepEqual(osOf(MAC_SAFARI), { id: 'macos', name: 'macOS' });
+  assert.deepEqual(osOf(CROS), { id: 'chromeos', name: 'ChromeOS' });
+  assert.deepEqual(osOf(FIREFOX_LINUX), { id: 'linux', name: 'Linux' });
+  assert.equal(browserOf(WIN_CHROME), 'Chrome');
+  assert.equal(browserOf(EDGE), 'Edge');
+  assert.equal(browserOf(MAC_SAFARI), 'Safari');
+  assert.equal(browserOf(FIREFOX_LINUX), 'Firefox');
+});
+
+test('it says it can only be watched, and shows where you point', () => {
+  const a = aboutFor(WIN_CHROME);
+  assert.equal(a.host, 'Chrome on Windows');
+  assert.deepEqual(a.limits, ['control', 'files', 'clipboard']);
+  assert.equal(a.points, true);
+  assert.equal(a.chat, true);
+  assert.equal(a.files, false);
+  assert.equal(a.moves, false);
+});
+
+test('fingerprints, ufrags and the relay are read from the SDP', () => {
+  const sdp = 'v=0\r\na=ice-ufrag:abcd\r\na=fingerprint:sha-256 ab:cd:ef\r\na=candidate:psrelay0 1 udp 2 203.0.113.1 28740 typ host\r\na=candidate:psrelay1 1 udp 1 192.0.2.4 28740 typ host\r\na=candidate:1 1 udp 1 198.51.100.9 5000 typ srflx\r\n';
+  assert.equal(fingerprintOf(sdp), 'AB:CD:EF');
+  assert.equal(ufragOf(sdp), 'abcd');
+  assert.deepEqual([...relayAddrs(sdp)], ['203.0.113.1 28740', '192.0.2.4 28740']);
+  assert.equal(fingerprintOf(''), '');
+});
+
+// As host.rs grades it.
+test('the connection is graded as a device grades it', () => {
+  assert.equal(level(20, 0), 'good');
+  assert.equal(level(null, 0), 'good');
+  assert.equal(level(151, 0), 'fair');
+  assert.equal(level(20, 11), 'fair');
+  assert.equal(level(20, 51), 'poor');
+  assert.deepEqual(JSON.parse(qualityLine({ rtt: 30, loss: 2, kbps: 900, fps: 30, path: 'relay' }).slice(2)),
+    { level: 'good', rtt: 30, loss: 2, kbps: 900, full_kbps: 900, fps: 30, full_fps: 30, side: null, path: 'relay' });
+});
+
+test('H.264 goes first, constrained baseline in packetization mode 1 first of all', () => {
+  const codecs = [
+    { mimeType: 'video/VP8' },
+    { mimeType: 'video/H264', sdpFmtpLine: 'level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=42e01f' },
+    { mimeType: 'video/H264', sdpFmtpLine: 'level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=640c1f' },
+    { mimeType: 'video/H264', sdpFmtpLine: 'level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f' },
+    { mimeType: 'video/rtx' },
+  ];
+  assert.deepEqual(preferH264(codecs).map((c) => `${c.mimeType} ${c.sdpFmtpLine ?? ''}`.trim()), [
+    'video/H264 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f',
+    'video/H264 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=640c1f',
+    'video/H264 level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=42e01f',
+    'video/VP8',
+    'video/rtx',
+  ]);
+});
+
+test('several lines in one message are each read', () => {
+  assert.deepEqual(linesOf('z 1920 1080\nr 30\n'), ['z 1920 1080', 'r 30']);
+});

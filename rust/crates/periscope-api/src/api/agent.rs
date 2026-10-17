@@ -490,6 +490,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             game_mode: a.game_mode,
             block_input: a.block_input,
             limits: a.limits,
+            points: a.points,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },

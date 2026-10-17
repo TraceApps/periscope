@@ -622,6 +622,23 @@ works once, and tries are limited (from any one connection, and across
 the whole server), so a code can't be guessed in its hour; if someone tries
 too many, codes pause for a few minutes, and the link still works.
 
+**On any computer, in the browser:** the /help page on a Windows PC, a
+Mac, a Chromebook or a Linux computer offers **Share My Screen** (Chrome,
+Edge, Firefox or Safari, nothing installed). The person picks their whole
+screen or one window, and the page waits for you. When you connect, they're
+asked first, with the same check code on both screens. You see what they
+share in your usual session, in the app or the browser, as a help session
+you can only watch: a click or tap on the picture **points** (a ring shows
+on their page where you clicked), and chat works both ways. **Pop Out**
+(Chrome and Edge) puts the page in a small window over their other apps, so
+they see your pointing, your messages and the question while they work.
+**Stop Sharing**, or the browser's own stop button, ends the help session
+at once (no ten-minute wait). A reload while it's waiting carries on as the
+same session. On Linux, **Let (your name) Control This Computer** under
+the steps still offers the one command, for control. The page needs your
+server's `https://` address: browsers share a screen only from a secure
+page. Phones can't share a screen from a browser; they use the app.
+
 **On an Android phone,** the person gets help through the Periscope app:
 **Get Help** (on You, and in Settings) takes the code and your server's
 address, or the /help page opened on the phone has **Open in Periscope**

@@ -416,6 +416,9 @@ pub enum BridgeEvent {
         /// What this viewer may not do there ("control": only watch), as
         /// the browser viewer reads it.
         limits: Vec<String>,
+        /// It shows where a viewer that may only watch points (a browser
+        /// being helped; a phone says so by its id).
+        points: bool,
     },
 }
 

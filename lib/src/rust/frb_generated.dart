@@ -3652,6 +3652,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           gameMode: dco_decode_bool(raw[15]),
           blockInput: dco_decode_bool(raw[16]),
           limits: dco_decode_list_String(raw[17]),
+          points: dco_decode_bool(raw[18]),
         );
       default:
         throw Exception("unreachable");
@@ -4452,6 +4453,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_gameMode = sse_decode_bool(deserializer);
         var var_blockInput = sse_decode_bool(deserializer);
         var var_limits = sse_decode_list_String(deserializer);
+        var var_points = sse_decode_bool(deserializer);
         return BridgeEvent_AgentAbout(
           osId: var_osId,
           osName: var_osName,
@@ -4470,6 +4472,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           gameMode: var_gameMode,
           blockInput: var_blockInput,
           limits: var_limits,
+          points: var_points,
         );
       default:
         throw UnimplementedError('');
@@ -5421,6 +5424,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         gameMode: final gameMode,
         blockInput: final blockInput,
         limits: final limits,
+        points: final points,
       ):
         sse_encode_i_32(41, serializer);
         sse_encode_opt_String(osId, serializer);
@@ -5440,6 +5444,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_bool(gameMode, serializer);
         sse_encode_bool(blockInput, serializer);
         sse_encode_list_String(limits, serializer);
+        sse_encode_bool(points, serializer);
     }
   }
 

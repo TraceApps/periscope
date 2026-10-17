@@ -510,9 +510,11 @@ impl Session {
             Command::Answer(allow) => self.answered(allow),
             Command::Chat { from, text } => {
                 if let Some(v) = self.viewer.as_mut().filter(|v| v.stage == Stage::In) {
-                    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
-                    let id = format!("h{at:x}{}", v.chats.len());
-                    send(v, &wire::chat_message(&ChatMessage { id, from, text, at }));
+                    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+                    let id = format!("h{:x}{}", since.as_millis(), v.chats.len());
+                    // Seconds, as viewers read it (milliseconds showed a
+                    // time thousands of years on).
+                    send(v, &wire::chat_message(&ChatMessage { id, from, text, at: since.as_secs() }));
                 }
             }
             Command::About(about) => {

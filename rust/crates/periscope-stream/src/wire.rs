@@ -591,6 +591,10 @@ pub struct About {
     /// "files" or "clipboard". Empty: no limits. An agent from before says
     /// nothing, which is the same.
     pub limits: Vec<String>,
+    /// It shows where a viewer that may only watch points ("u x y"), as a
+    /// phone being helped does (which says so by its id, from before this)
+    /// and a browser sharing its screen for help.
+    pub points: bool,
 }
 
 pub fn about_message(about: &About) -> String {

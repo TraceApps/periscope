@@ -82,8 +82,10 @@ pub struct App {
     pub data_dir: PathBuf,
     /// Computers connected now, by device.
     pub agents: Mutex<HashMap<i64, agents::Live>>,
-    /// Connections waiting for the agent's answer, by session.
-    pub waiting: Mutex<HashMap<u64, tokio::sync::oneshot::Sender<Result<String, String>>>>,
+    /// Connections (and log requests) waiting for an agent's answer, by
+    /// session, with the device asked: only it may answer (agents.rs
+    /// take_waiting).
+    pub waiting: Mutex<HashMap<u64, (i64, tokio::sync::oneshot::Sender<Result<String, String>>)>>,
     pub relay: Option<Arc<relay::Relay>>,
     pub relay_address: Option<String>,
     pub relay_only: bool,
