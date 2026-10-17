@@ -1,5 +1,4 @@
-<h1 align="center">Periscope</h1>
-<p align="center"><sub>from <a href="https://traceapps.github.io/docs/">TraceApps</a></sub></p>
+<h1 align="center">Periscope<br/><sub><sup><sub>from <a href="https://traceapps.github.io/docs/">TraceApps</a></sub></sup></sub></h1>
 
 <p align="center"><b>Every computer you look after, from anywhere</b></p>
 
