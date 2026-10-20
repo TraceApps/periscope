@@ -296,7 +296,11 @@ impl Table {
         if s.viewer_ufrag != viewer_ufrag {
             return Route::Drop;
         }
-        if s.viewer.is_some() && s.viewer_heard.elapsed() < MOVED {
+        // UDP is better than the viewer's WebSocket (no waiting on a lost
+        // packet's resend): a check over it takes the WebSocket's place,
+        // however lately that was heard (it may have just won the race).
+        let udp_over_stream = matches!((s.viewer, from), (Some(End::Stream(_)), End::Udp(_)));
+        if s.viewer.is_some() && s.viewer_heard.elapsed() < MOVED && !udp_over_stream {
             // One viewer end at a time; its other ends' checks go unanswered,
             // and the one that works is the one it uses.
             s.turned_away += 1;
@@ -1101,6 +1105,25 @@ mod tests {
         assert!(out.starts_with("v=0\r\no=- 1 2 IN IP4 0.0.0.0\r\na=group:BUNDLE 0 1\r\n"));
     }
 
+    /// A viewer whose WebSocket reached the relay first moves to UDP as soon
+    /// as a check comes that way (a WebSocket never takes UDP's place).
+    #[test]
+    fn a_viewer_moves_from_its_websocket_to_udp() {
+        let mut t = Table::default();
+        t.sessions.insert("tok".into(), Session { agent_ufrag: Some("agt".into()), ..Session::new("vwr") });
+        t.by_ufrag.insert("agt".into(), "tok".into());
+        let agent = End::Udp("203.0.113.5:40000".parse().unwrap());
+        assert_eq!(t.route(b"\xffPSRtok", agent), Route::Ack);
+        let (ws, udp, udp2) = (End::Stream(1), End::Udp("198.51.100.9:50000".parse().unwrap()), End::Udp("198.51.100.9:50001".parse().unwrap()));
+        assert_eq!(t.route(&binding("agt:vwr"), ws), Route::To(agent));
+        assert_eq!(t.route(&binding("agt:vwr"), udp), Route::To(agent));
+        assert_eq!(t.route(b"anything", agent), Route::To(udp));
+        // The WebSocket is let go; another UDP address still waits its turn.
+        assert_eq!(t.route(b"anything", ws), Route::Drop);
+        assert_eq!(t.route(&binding("agt:vwr"), udp2), Route::Drop);
+        assert_eq!(t.route(&binding("agt:vwr"), ws), Route::Drop);
+    }
+
     /// An end over a WebSocket is an end like any: a viewer on one reaches
     /// an agent on UDP, and an agent with both is sent to over UDP while
     /// it's heard there, over its WebSocket once it isn't.
@@ -1251,6 +1274,14 @@ mod tests {
                 }
                 for e in agent.step(Instant::now() + Duration::from_millis(5))? {
                     if let Event::ChannelData(d) = e {
+                        // Both ends send both ways until the relay's UDP
+                        // answers (by design): a moment's tunnel at the start,
+                        // on a busy machine, isn't the way they settle on.
+                        let settle = Instant::now() + Duration::from_secs(3);
+                        while udp && (viewer.tunneled() || agent.tunneled()) && Instant::now() < settle {
+                            viewer.step(Instant::now() + Duration::from_millis(5))?;
+                            agent.step(Instant::now() + Duration::from_millis(5))?;
+                        }
                         return Ok((String::from_utf8_lossy(&d.data).into_owned(), agent.path(), viewer.tunneled() || agent.tunneled()));
                     }
                 }

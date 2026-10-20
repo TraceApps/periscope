@@ -18,9 +18,7 @@
 
 use std::sync::Arc;
 
-use ironrdp_egfx::decode::{
-    DecodedFrame, DecoderError, DecoderResult, H264Decoder, OpenH264Decoder,
-};
+use ironrdp_egfx::decode::{DecodedFrame, DecoderError, DecoderResult, H264Decoder};
 use ironrdp_egfx::pdu::{annex_b_to_avc, avc_to_annex_b_into};
 
 use crate::stats::LinkCounters;
@@ -95,13 +93,77 @@ pub(crate) trait HwDecoder: Send {
     }
 }
 
-/// MS-RDPEGFX AVC420 is full-range BT.709, whatever a decoder assumes.
-const RANGE: yuv::YuvRange = yuv::YuvRange::Full;
-const MATRIX: yuv::YuvStandardMatrix = yuv::YuvStandardMatrix::Bt709;
+/// How a stream's YUV turns into RGB, whatever a decoder assumes: neither
+/// stream says so in it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Colors {
+    range: yuv::YuvRange,
+    matrix: yuv::YuvStandardMatrix,
+}
 
-/// Converts [pic] to RGBA as [layout], or None when its buffer is too
-/// small to be laid out that way.
-pub(crate) fn to_rgba(pic: &HwPicture, layout: Layout) -> Option<DecodedFrame> {
+impl Colors {
+    /// MS-RDPEGFX AVC420 (3.3.8.3.1): full-range BT.709.
+    pub const RDP: Colors = Colors { range: yuv::YuvRange::Full, matrix: yuv::YuvStandardMatrix::Bt709 };
+    /// Periscope's agent: BT.601 in video range, as FFmpeg's conversion and
+    /// OpenH264 write it (measured on its VA-API and OpenH264 encoders: each
+    /// patch within 3 of its source this way, up to 44 off as RDP's).
+    pub const AGENT: Colors = Colors { range: yuv::YuvRange::Limited, matrix: yuv::YuvStandardMatrix::Bt601 };
+}
+
+/// OpenH264, its pictures read with the stream's [Colors] (ironrdp's own
+/// reads every stream as RDP's).
+pub(crate) struct SwDecoder {
+    decoder: openh264::decoder::Decoder,
+    annex_b: Vec<u8>,
+    colors: Colors,
+}
+
+impl SwDecoder {
+    pub(crate) fn new(colors: Colors) -> DecoderResult<Self> {
+        let decoder = openh264::decoder::Decoder::new().map_err(|e| DecoderError::new("failed to create OpenH264 decoder", e))?;
+        Ok(Self { decoder, annex_b: Vec::new(), colors })
+    }
+}
+
+impl H264Decoder for SwDecoder {
+    fn decode(&mut self, data: &[u8]) -> DecoderResult<DecodedFrame> {
+        use openh264::formats::YUVSource as _;
+        avc_to_annex_b_into(data, &mut self.annex_b);
+        let yuv = self
+            .decoder
+            .decode(&self.annex_b)
+            .map_err(|e| DecoderError::new("OpenH264 decode failed", e))?
+            .ok_or_else(|| DecoderError::msg("OpenH264 returned no picture"))?;
+        let (width, height) = yuv.dimensions();
+        let (y_stride, u_stride, v_stride) = yuv.strides();
+        let (w, h) = (width as u32, height as u32);
+        let mut rgba = vec![0u8; width * height * 4];
+        let planar = yuv::YuvPlanarImage {
+            y_plane: yuv.y(),
+            y_stride: y_stride as u32,
+            u_plane: yuv.u(),
+            u_stride: u_stride as u32,
+            v_plane: yuv.v(),
+            v_stride: v_stride as u32,
+            width: w,
+            height: h,
+        };
+        yuv::yuv420_to_rgba(&planar, &mut rgba, w * 4, self.colors.range, self.colors.matrix)
+            .map_err(|e| DecoderError::new("failed to convert YUV420 to RGBA", e))?;
+        Ok(DecodedFrame::new(rgba, w, h))
+    }
+
+    fn reset(&mut self) {
+        match openh264::decoder::Decoder::new() {
+            Ok(d) => self.decoder = d,
+            Err(e) => tracing::warn!("H.264: couldn't start OpenH264 again, keeping the old one: {e}"),
+        }
+    }
+}
+
+/// Converts [pic] to RGBA as [layout], read with [colors], or None when its
+/// buffer is too small to be laid out that way.
+pub(crate) fn to_rgba(pic: &HwPicture, layout: Layout, colors: Colors) -> Option<DecodedFrame> {
     // 4:2:0 converts in pairs of rows and columns. An odd size converts the
     // even part and repeats its last column or row: a picture even a pixel
     // narrower than its place on screen is refused, and the session ends.
@@ -139,7 +201,7 @@ pub(crate) fn to_rgba(pic: &HwPicture, layout: Layout) -> Option<DecodedFrame> {
                 width: w,
                 height: h,
             };
-            yuv::yuv420_to_rgba(&image, &mut rgba, full_w * 4, RANGE, MATRIX).is_ok()
+            yuv::yuv420_to_rgba(&image, &mut rgba, full_w * 4, colors.range, colors.matrix).is_ok()
         }
         Layout::Nv12 | Layout::Nv21 => {
             if data.len() < needed(y_len, stride, hu / 2, wu) {
@@ -155,9 +217,9 @@ pub(crate) fn to_rgba(pic: &HwPicture, layout: Layout) -> Option<DecodedFrame> {
             };
             let mode = yuv::YuvConversionMode::default();
             if layout == Layout::Nv12 {
-                yuv::yuv_nv12_to_rgba(&image, &mut rgba, full_w * 4, RANGE, MATRIX, mode).is_ok()
+                yuv::yuv_nv12_to_rgba(&image, &mut rgba, full_w * 4, colors.range, colors.matrix, mode).is_ok()
             } else {
-                yuv::yuv_nv21_to_rgba(&image, &mut rgba, full_w * 4, RANGE, MATRIX, mode).is_ok()
+                yuv::yuv_nv21_to_rgba(&image, &mut rgba, full_w * 4, colors.range, colors.matrix, mode).is_ok()
             }
         }
     };
@@ -209,9 +271,9 @@ const AGREE_TO_SWITCH: u32 = 6;
 const MISSES_TO_GIVE_UP: u32 = 3;
 
 enum Mode {
-    Software(OpenH264Decoder),
+    Software(SwDecoder),
     Probing {
-        sw: OpenH264Decoder,
+        sw: SwDecoder,
         hw: Box<dyn HwDecoder>,
         layout: Option<Layout>,
         agreed: u32,
@@ -235,6 +297,8 @@ pub struct AnyFramingDecoder {
     last_size: Option<(u32, u32)>,
     /// Frames in a row that didn't decode.
     failures: u32,
+    /// How its pictures turn into RGB (RDP's, or the agent's).
+    colors: Colors,
 }
 
 /// Where each frame's time goes, logged now and then for Diagnostics.
@@ -271,10 +335,16 @@ impl Timing {
 }
 
 impl AnyFramingDecoder {
-    /// OpenH264 alone.
+    /// OpenH264 alone, for RDP.
     pub fn new() -> DecoderResult<Self> {
+        Self::alone(Colors::RDP)
+    }
+
+    /// OpenH264 alone, its pictures read with [colors].
+    fn alone(colors: Colors) -> DecoderResult<Self> {
         Ok(Self {
-            mode: Mode::Software(OpenH264Decoder::new()?),
+            colors,
+            mode: Mode::Software(SwDecoder::new(colors)?),
             frame: 0,
             annex_b: Vec::new(),
             counters: None,
@@ -289,7 +359,7 @@ impl AnyFramingDecoder {
     /// device's hardware decoder on trial where [hardware] allows it, as for
     /// RDP.
     pub fn for_stream(hardware: bool) -> DecoderResult<Self> {
-        Self::with_hardware(hardware, Arc::default())
+        Self::build(hardware, Arc::default(), Colors::AGENT)
     }
 
     /// Decodes one access unit, in either framing, to RGBA: the pixels,
@@ -324,12 +394,16 @@ impl AnyFramingDecoder {
         hardware: bool,
         counters: Arc<LinkCounters>,
     ) -> DecoderResult<Self> {
-        let mut decoder = Self::new()?;
+        Self::build(hardware, counters, Colors::RDP)
+    }
+
+    fn build(hardware: bool, counters: Arc<LinkCounters>, colors: Colors) -> DecoderResult<Self> {
+        let mut decoder = Self::alone(colors)?;
         decoder.counters = Some(counters);
         if hardware
             && let Some(hw) = platform_decoder()
             && let Mode::Software(sw) =
-                std::mem::replace(&mut decoder.mode, Mode::Software(OpenH264Decoder::new()?))
+                std::mem::replace(&mut decoder.mode, Mode::Software(SwDecoder::new(colors)?))
         {
             tracing::info!("H.264: trying hardware decoder {}", hw.name());
             decoder.mode = Mode::Probing {
@@ -347,12 +421,13 @@ impl AnyFramingDecoder {
     fn with_decoder(hw: Box<dyn HwDecoder>) -> DecoderResult<Self> {
         Ok(Self {
             mode: Mode::Probing {
-                sw: OpenH264Decoder::new()?,
+                sw: SwDecoder::new(Colors::RDP)?,
                 hw,
                 layout: None,
                 agreed: 0,
                 missed: 0,
             },
+            colors: Colors::RDP,
             frame: 0,
             annex_b: Vec::new(),
             counters: None,
@@ -428,7 +503,7 @@ impl AnyFramingDecoder {
             Mode::Software(_) => None,
         };
         if let (Some(pic), Some(layout)) = (&self.last_picture, layout)
-            && let Some(frame) = to_rgba(pic, layout)
+            && let Some(frame) = to_rgba(pic, layout, self.colors)
         {
             return frame;
         }
@@ -449,6 +524,7 @@ impl AnyFramingDecoder {
     }
 
     fn decode_inner(&mut self, data: &[u8]) -> DecoderResult<DecodedFrame> {
+        let colors = self.colors;
         let pts = self.frame;
         self.frame += 1;
         // OpenH264 takes the length-prefixed form; hardware, start codes.
@@ -503,7 +579,7 @@ impl AnyFramingDecoder {
                 {
                     // OpenH264 lost its place; the hardware may not have.
                     let l = layout.unwrap_or(pic.format.candidates()[0]);
-                    if let Some(frame) = to_rgba(pic, l) {
+                    if let Some(frame) = to_rgba(pic, l, colors) {
                         reference = Ok(frame);
                     }
                     self.last_picture = picture;
@@ -516,7 +592,7 @@ impl AnyFramingDecoder {
                                 .iter()
                                 .copied()
                                 .filter(|l| layout.is_none_or(|known| known == *l))
-                                .find(|l| to_rgba(&pic, *l).is_some_and(|f| similar(&f, frame)));
+                                .find(|l| to_rgba(&pic, *l, colors).is_some_and(|f| similar(&f, frame)));
                             match found {
                                 Some(l) => {
                                     layout = Some(l);
@@ -572,7 +648,7 @@ impl AnyFramingDecoder {
                 let started = std::time::Instant::now();
                 let picture = hw.decode(&self.annex_b, pts);
                 let decoded = started.elapsed();
-                let frame = picture.as_ref().and_then(|p| to_rgba(p, layout));
+                let frame = picture.as_ref().and_then(|p| to_rgba(p, layout, colors));
                 if picture.is_some() {
                     self.last_picture = picture;
                 }
@@ -598,7 +674,7 @@ impl AnyFramingDecoder {
                                 hw.name()
                             );
                             self.set_hardware(false);
-                            match OpenH264Decoder::new() {
+                            match SwDecoder::new(self.colors) {
                                 Ok(sw) => (Mode::Software(sw), error),
                                 Err(e) => (Mode::Hardware { hw, layout, missed }, Err(e)),
                             }
@@ -651,6 +727,36 @@ fn platform_decoder() -> Option<Box<dyn HwDecoder>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Color patches through the agent's own encoders (VA-API and
+    /// OpenH264, one frame each), with the RGB they were made from: the
+    /// agent's stream decodes to its colors, read as RDP's it doesn't.
+    #[test]
+    fn the_agents_colors_come_out_as_it_made_them() {
+        const SOURCE: [[u8; 3]; 8] = [[236, 32, 32], [32, 236, 32], [32, 32, 236], [200, 200, 200], [128, 128, 128], [40, 40, 40], [250, 180, 20], [20, 160, 220]];
+        let worst = |frame: &DecodedFrame| {
+            let (w, data) = (frame.width() as usize, frame.data());
+            SOURCE
+                .iter()
+                .enumerate()
+                .map(|(i, c)| {
+                    let at = (240 * w + i * 80 + 40) * 4;
+                    (0..3).map(|k| (data[at + k] as i32 - c[k] as i32).abs()).max().unwrap()
+                })
+                .max()
+                .unwrap()
+        };
+        for file in ["agent-patches-vaapi.h264", "agent-patches-openh264.h264"] {
+            let stream = std::fs::read(format!("{}/tests/fixtures/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+            let mut agent = AnyFramingDecoder::for_stream(false).unwrap();
+            let (rgba, w, h) = agent.decode_rgba(&stream).expect("decodes");
+            let as_agent = worst(&DecodedFrame::new(rgba, w, h));
+            assert!(as_agent <= 4, "{file}: {as_agent} off as the agent's");
+            let mut rdp = AnyFramingDecoder::new().unwrap();
+            let as_rdp = worst(&H264Decoder::decode(&mut rdp, &stream).unwrap());
+            assert!(as_rdp > 20, "{file}: only {as_rdp} off as RDP's (the fixture isn't telling them apart)");
+        }
+    }
     use ironrdp_egfx::encode::{EncodeFrame, H264Encoder, OpenH264Encoder};
 
     /// A moving pattern, so frames differ.
@@ -885,7 +991,7 @@ mod tests {
             slice_height: slice as u32,
             format: HwFormat::SemiPlanar,
         };
-        let frame = to_rgba(&pic, Layout::Nv12).unwrap();
+        let frame = to_rgba(&pic, Layout::Nv12, Colors::RDP).unwrap();
         assert_eq!((frame.width(), frame.height()), (w, h));
         let px = |x: usize, y: usize| {
             let i = (y * w as usize + x) * 4;
@@ -907,8 +1013,8 @@ mod tests {
         let reference = sw.decode(&units[0]).unwrap();
         let mut fake = Fake::new(Layout::Nv12, HwFormat::SemiPlanar, 0);
         let pic = fake.decode(&units[0], 0).unwrap();
-        let frame = to_rgba(&pic, Layout::Nv12).unwrap();
+        let frame = to_rgba(&pic, Layout::Nv12, Colors::RDP).unwrap();
         assert!(similar(&frame, &reference));
-        assert!(!similar(&to_rgba(&pic, Layout::Nv21).unwrap(), &reference));
+        assert!(!similar(&to_rgba(&pic, Layout::Nv21, Colors::RDP).unwrap(), &reference));
     }
 }

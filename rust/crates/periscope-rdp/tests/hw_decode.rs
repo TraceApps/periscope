@@ -119,11 +119,10 @@ fn on_card_matches_memory(codec: Codec, file: &str, hevc: bool) {
         worst = (worst.0.max(shift), worst.1.max(mean), worst.2.max(far));
     }
     eprintln!("{file}: color shift {:.2}, mean difference {:.2}, edge pixels {:.1}%", worst.0, worst.1, worst.2 * 100.0);
-    // H.264 from the agent carries no color tags: the card reads it as
-    // video range, which is how the agent writes it (measured against its
-    // own test pattern: nearer than memory, which reads it as full range).
-    // So a little apart there; a swapped color or a wrong plane is far more.
-    assert!(worst.0 < 4.0 && worst.1 < 12.0 && worst.2 < 0.06, "the card's RGB isn't the picture shown from memory: {worst:?}");
+    // Both read the agent's colors (BT.601, video range: h264::Colors), so
+    // only rounding and scaling apart; a swapped color, a wrong range or
+    // matrix, or a wrong plane is far more.
+    assert!(worst.0 < 1.5 && worst.1 < 4.0 && worst.2 < 0.06, "the card's RGB isn't the picture shown from memory: {worst:?}");
 }
 
 #[test]

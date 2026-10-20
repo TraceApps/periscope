@@ -48,6 +48,9 @@ aws-lc-rs = "1"
 # Rows are converted on every core ("rayon"): single-threaded, a 1080p
 # frame took 8 to 17 ms on a phone, which slows the server's frame rate.
 yuv = { version = "0.8", features = ["rayon"] }
+# The software H.264 decoder (ironrdp-egfx builds it already): decoded here
+# so each stream's colors are read as it writes them (h264.rs Colors).
+openh264 = { version = "0.9", features = ["source"] }
 # The PDU buffers IronRDP's reader hands back, held in a short queue.
 bytes = "1"
 
@@ -72,8 +75,6 @@ libloading = "0.8"
 ndk = { version = "0.9", default-features = false, features = ["media", "api-level-26"] }
 
 [dev-dependencies]
-# Stands in for a hardware decoder in the H.264 tests.
-openh264 = { version = "0.9", features = ["source"] }
 # The H.264 test server (tests/h264_server.rs) needs the server's EGFX.
 ironrdp-server = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897", features = ["egfx"] }
 # A real in-process RDP server for the loopback test, pinned to the same

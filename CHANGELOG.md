@@ -20,6 +20,8 @@
 
 ### Fixed
 
+- **A Periscope computer's colors come out as they are,** in the app's software, memory and graphics-card pictures alike: the agent's video was read as RDP's (full-range BT.709) when it's BT.601 in video range, so colors were washed out or shifted, some by up to 44 levels of 255.
+- **A viewer whose UDP reaches the relay uses it,** even when its WebSocket got there first: it no longer stays on the slower WebSocket for the whole session.
 - **Periscope Help's window shows only what's for the person** (Ready, messages, files): its log goes to a file in the temporary folder, not the window (it was full of technical lines on Windows).
 - **Closing Periscope Help's window (or Ctrl+C in the Linux command) ends the help session at once,** and the helper's session says it was ended there, rather than reconnecting for a minute and a half.
 - **The app no longer tries to reconnect when a phone, a browser or Periscope Help being helped stops sharing:** it says the session was ended there, as the browser viewer does.

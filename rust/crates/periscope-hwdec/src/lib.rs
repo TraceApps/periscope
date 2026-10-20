@@ -315,12 +315,33 @@ impl Drop for Decoder {
     }
 }
 
+/// What [frame]'s stream doesn't say about its colors, as Periscope's agent
+/// writes them (the only stream that comes this way): BT.601, video range.
+/// Its H.264 says neither, its H.265 only the range; read otherwise (VA-API
+/// takes BT.709 for an untagged picture), colors come out shifted.
+#[cfg(any(target_os = "linux", windows))]
+unsafe fn agent_colors(frame: *mut AVFrame) {
+    use ffmpeg_next::ffi::{AVColorPrimaries, AVColorRange, AVColorSpace, AVColorTransferCharacteristic};
+    // SAFETY: a decoded frame of the caller's.
+    unsafe {
+        if (*frame).colorspace == AVColorSpace::AVCOL_SPC_UNSPECIFIED {
+            (*frame).colorspace = AVColorSpace::AVCOL_SPC_SMPTE170M;
+            (*frame).color_primaries = AVColorPrimaries::AVCOL_PRI_SMPTE170M;
+            (*frame).color_trc = AVColorTransferCharacteristic::AVCOL_TRC_SMPTE170M;
+        }
+        if (*frame).color_range == AVColorRange::AVCOL_RANGE_UNSPECIFIED {
+            (*frame).color_range = AVColorRange::AVCOL_RANGE_MPEG;
+        }
+    }
+}
+
 impl Decoder {
     /// [newest] turned to RGB on the card, held, and described.
     #[cfg(target_os = "linux")]
     fn newest_on_card(&mut self) -> Result<PhdGpuFrame, String> {
         // SAFETY: [newest] holds a decoded VA-API picture.
         unsafe {
+            agent_colors(self.newest);
             let (w, h) = ((*self.newest).width, (*self.newest).height);
             if self.rgb.as_ref().is_none_or(|r| !r.fits(self.newest)) {
                 self.rgb = None;
@@ -349,6 +370,7 @@ impl Decoder {
     fn newest_on_card(&mut self) -> Result<PhdGpuFrame, String> {
         // SAFETY: [newest] holds a decoded Direct3D 11 picture.
         unsafe {
+            agent_colors(self.newest);
             let (w, h) = ((*self.newest).width, (*self.newest).height);
             if self.rgb.as_ref().is_none_or(|r| !r.fits(self.newest)) {
                 self.rgb = None;
@@ -688,6 +710,10 @@ mod gpu {
                 (*par).width = this.width;
                 (*par).height = this.height;
                 (*par).time_base = AVRational { num: 1, den: 90_000 };
+                // Its colors from the start (see agent_colors), not changed
+                // on the first picture.
+                (*par).color_space = (*frame).colorspace;
+                (*par).color_range = (*frame).color_range;
                 (*par).sample_aspect_ratio = AVRational { num: 1, den: 1 };
                 (*par).hw_frames_ctx = (*frame).hw_frames_ctx;
                 let set = av_buffersrc_parameters_set(this.source, par);
@@ -704,7 +730,9 @@ mod gpu {
                     return Err("FFmpeg has no scale_vaapi".to_owned());
                 }
                 let mut convert = ptr::null_mut();
-                let made = avfilter_graph_create_filter(&mut convert, scale, c"rgb".as_ptr(), c"format=bgr0".as_ptr(), ptr::null_mut(), this.graph);
+                // Full-range RGB out, whatever range the picture is in (VA-API keeps
+                // video range otherwise, and colors come out flat).
+                let made = avfilter_graph_create_filter(&mut convert, scale, c"rgb".as_ptr(), c"format=bgr0:out_range=full".as_ptr(), ptr::null_mut(), this.graph);
                 if made < 0 {
                     return Err(format!("the card can't turn pictures to RGB ({})", error_text(made)));
                 }

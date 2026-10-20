@@ -237,7 +237,8 @@ impl FfmpegDecoder {
     pub fn decode_rgba(&mut self, annex_b: &[u8]) -> Option<(Vec<u8>, u32, u32)> {
         self.pts += 1;
         let picture = self.decode_nv12(annex_b, self.pts)?;
-        let frame = to_rgba(&picture, Layout::Nv12)?;
+        // Only Periscope's agent comes this way (its H.265).
+        let frame = to_rgba(&picture, Layout::Nv12, crate::h264::Colors::AGENT)?;
         let (w, h) = (frame.width(), frame.height());
         Some((frame.into_data(), w, h))
     }
