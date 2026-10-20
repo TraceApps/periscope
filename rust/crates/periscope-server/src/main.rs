@@ -300,7 +300,8 @@ async fn main() -> Result<()> {
         .route("/help-code", post(devices::help_code_link))
         .route("/enroll", post(devices::enroll))
         .route("/agent", get(agents::connect).delete(agents::leave))
-        .route("/agent/handoff", post(agents::handoff));
+        .route("/agent/handoff", post(agents::handoff))
+        .route("/agent/keep", post(agents::keep));
     let router = Router::new()
         .nest("/api", api)
         .route("/auth/oidc/{id}/start", get(oidc::start))

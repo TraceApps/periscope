@@ -422,6 +422,15 @@ export class HelpDevice {
     return r.json();
   }
 
+  /// An install link of the helper's for keeping Periscope Agent here, so
+  /// they can help again ({ token, url }), asked for while it's still
+  /// enrolled (the help page offers it once the session ends).
+  async keepLink() {
+    const r = await fetch('/api/agent/keep', { method: 'POST', headers: { Authorization: `Bearer ${this.credentials}` } });
+    if (!r.ok) throw new Error((await r.text().catch(() => '')) || String(r.status));
+    return r.json();
+  }
+
   /// Periscope Help is on, as server device [device]: the viewer is told,
   /// so control is a Connect away for them (and any viewer after).
   handedOver(device) {

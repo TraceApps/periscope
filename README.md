@@ -199,7 +199,8 @@ the agent and server are newer, working daily, and changing fast.
 | Pushed agent updates (Deploy, Update All) | Working |
 | Help Someone: a one-off link or QR code, nothing left installed | Working |
 | Get Help in any computer's browser: watch-only screen sharing with pointing and chat (Windows, Mac, Chromebook, Linux) | New; tested in Chromium |
-| Periscope Help for Windows: control for one session from a download, nothing installed, handed over from watching without a new code | New; the hand-off proven on Linux, not yet tried on Windows; unsigned |
+| Periscope Help for Windows: control for one session from a download, nothing installed, handed over from watching without a new code | New; tried on Windows 11 (VM); unsigned |
+| Keep Periscope Agent after being helped (asks every time), and a tip on RDP and VNC hosts for adding it | New |
 | Get Help on an Android phone: its screen shared, taps and typing through Accessibility, files both ways, its sound | New; first tries on a real phone |
 | Block Keyboard and Mouse while helping (owners and admins; Ctrl+Alt+Del takes them back) | Working on Linux (X11); Windows built, not yet tried on a PC |
 | Activity log | Working |

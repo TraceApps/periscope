@@ -6,6 +6,10 @@ import { describe } from '../src/lib/events.js';
 
 const line = (kind, detail) => describe({ kind, actor: 'Jay', device: 'WIN-DESKTOP', detail }).text;
 
+test('a computer kept after being helped says so, not that its helper added it', () => {
+  assert.equal(line('device_kept', {}), 'WIN-DESKTOP kept Periscope Agent after being helped, for Jay');
+});
+
 test('a session ending names who stopped using what', () => {
   assert.equal(line('session_end', { viewer: 'Jo', seconds: 300 }), 'Jo stopped using WIN-DESKTOP, after 5 min');
 });

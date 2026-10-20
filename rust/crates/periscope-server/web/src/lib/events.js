@@ -116,6 +116,8 @@ export function describe(e) {
       return { icon: 'arrow-circle-up', warn: true, text: (has('why') ? t('evUpdateFailed', { pc, why: s('why') }) : t('evUpdateFailedPlain', { pc })) };
     case 'device_rejoined':
       return { icon: 'monitor-arrow-up', text: t('evRejoined', { pc, who }) };
+    case 'device_kept':
+      return { icon: 'monitor-arrow-up', text: t('evDeviceKept', { pc, who }) };
     case 'device_removed':
       return { icon: 'minus-circle', text: t('evRemoved', { who, pc, extra: has('uninstall') ? t('evUninstalling') : '' }) };
     case 'device_changed': {

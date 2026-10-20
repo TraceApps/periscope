@@ -292,6 +292,8 @@ EventLine describeEvent(
       );
     case 'device_rejoined':
       return EventLine(PsIcons.monitorArrowUp, l.evRejoined(pc, who));
+    case 'device_kept':
+      return EventLine(PsIcons.monitorArrowUp, l.evDeviceKept(pc, who));
     case 'device_removed':
       return EventLine(
         PsIcons.minusCircle,

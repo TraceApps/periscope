@@ -24,6 +24,8 @@ import 'package:periscope/features/server/manage/computer_screen.dart';
 import 'package:periscope/features/settings/settings_screen.dart';
 import 'package:periscope/features/backup/backup_settings.dart';
 import 'package:periscope/features/server/server_settings.dart';
+import 'package:periscope/features/hosts/ui/host_editor.dart';
+import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/server/help_someone.dart';
 import 'package:periscope/features/server/periscope_server.dart';
 import 'package:periscope/features/sessions/session_manager.dart';
@@ -590,6 +592,41 @@ void main() {
         then: (t) async {
           await t.tap(find.text('Server Addresses'));
           await t.pumpAndSettle();
+        },
+      ),
+    );
+    testWidgets(
+      'agent tip ${b.name}',
+      (t) => shoot(
+        t,
+        'agenttip',
+        Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => showHostEditor(
+                  context,
+                  existing: const Host(
+                    id: 'office',
+                    label: 'Office PC',
+                    address: '192.0.2.10',
+                    protocol: Protocol.rdp,
+                    port: 3389,
+                    username: 'jay',
+                  ),
+                  agentTip: true,
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+        brightness: b,
+        then: (t) async {
+          await t.tap(find.text('Open'));
+          await t.pumpAndSettle();
+          expect(find.text('Add Periscope Agent to This Computer'), findsOneWidget);
+          expect(find.text('Add Agent'), findsOneWidget);
         },
       ),
     );

@@ -308,17 +308,20 @@ pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enr
     }
     let db = app.db.lock().unwrap();
     let tx = db.unchecked_transaction()?;
-    let link: Option<(i64, String, String, i64, Option<i64>, bool)> = tx
+    let link: Option<(i64, String, String, i64, Option<i64>, bool, Option<i64>)> = tx
         .query_row(
-            "SELECT owner_id, grp, access, expires, device_id, help FROM join_links WHERE token = ?1",
+            "SELECT owner_id, grp, access, expires, device_id, help, from_device FROM join_links WHERE token = ?1",
             params![e.token.trim().to_uppercase()],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)),
         )
         .optional()?;
     let help = link.as_ref().is_some_and(|l| l.5);
+    // Kept after a help session (agents.rs keep), not added by its owner:
+    // Activity says so.
+    let kept = link.as_ref().is_some_and(|l| !l.5 && l.6.is_some());
     // Or a deploy key (deploy.rs), by its name.
     let (owner, group, access, key) = match link {
-        Some((owner, group, access, expires, used, _)) => {
+        Some((owner, group, access, expires, used, _, _)) => {
             if used.is_some() {
                 return Err(ApiError::new(StatusCode::GONE, "This link has added a computer already. Make a new one."));
             }
@@ -401,6 +404,8 @@ pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enr
         Actor::Named(owner, &owner_name),
         if help {
             "help_started"
+        } else if kept {
+            "device_kept"
         } else if again.is_some() {
             "device_rejoined"
         } else {

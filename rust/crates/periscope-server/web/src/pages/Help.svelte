@@ -82,6 +82,16 @@
   // on Linux, with a new link of the same helper's (no new code). Once it's
   // on, the helper is told where (a Connect away for them).
   const windows = osOf(ua).id === 'windows';
+  // Once they've been helped (Windows or Linux, which Periscope Agent runs
+  // on): an install link to keep it, asked for while this is enrolled, and
+  // offered when the session ends. Nothing is installed unless they choose.
+  let keep = $state(null);
+  let keepDeclined = $state(false);
+  $effect(() => {
+    // (Not a Chromebook: the agent doesn't run on ChromeOS.)
+    if (phase !== 'watching' || keep || !(windows || (linux && !/CrOS/.test(ua))) || !device) return;
+    device.keepLink().then((k) => (keep = k)).catch(() => {});
+  });
   let handing = $state(null);
   let handoffError = $state('');
   let handedOver = $state(false);
@@ -250,6 +260,16 @@
         {#if ended}
           <h1>{t('getHelpEndedTitle')}</h1>
           <p class="muted">{phase === 'ended-here' ? t('getHelpEndedHere') : t('getHelpEndedHelper', { inviter: info.inviter })}</p>
+          {#if keep && !keepDeclined}
+            <div class="keep">
+              <h2>{t('helpKeepTitle')}</h2>
+              <p class="muted">{t('helpKeepBody', { inviter: info.inviter })}</p>
+              <div class="row">
+                <button class="button" type="button" onclick={() => (keepDeclined = true)}>{t('helpKeepNo')}</button>
+                <a class="button primary" href={keep.url}>{t('helpKeepButton')}</a>
+              </div>
+            </div>
+          {/if}
         {:else}
           <div class="status" role="status">
             {#if asking}
@@ -444,6 +464,8 @@
   .control[open] { display: flex; }
   .control[open] > :global(*) + :global(*) { margin-top: 14px; }
   .share { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+  .keep { display: flex; flex-direction: column; gap: var(--s2); padding-top: var(--s4); border-top: 1px solid var(--border); }
+  .keep h2 { margin: 0; font-size: var(--fs-title); }
   .status { display: flex; flex-direction: column; gap: var(--s2); }
   .status h2 { margin: 0; font-size: var(--fs-title); text-wrap: balance; }
   .waiting { display: flex; align-items: center; gap: var(--s3); }

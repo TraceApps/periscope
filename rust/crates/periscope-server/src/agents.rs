@@ -288,6 +288,70 @@ pub async fn connect(
     ws.protocols([BROWSER_PROTOCOL]).on_upgrade(move |socket| session(app, id, socket))
 }
 
+/// Someone being helped may keep Periscope Agent so their helper can help
+/// again (the help page offers it when the session ends): an install link
+/// of the helper's, for this computer, asking every time before anyone
+/// connects. Only a help device may, one link at a time, two in all.
+pub async fn keep(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
+    let Some(id) = device_for(&app, &headers) else {
+        return (StatusCode::UNAUTHORIZED, "This computer isn't enrolled here.").into_response();
+    };
+    let made = keep_link(&app.db.lock().unwrap(), id);
+    match made {
+        Ok(token) => {
+            let base = crate::devices::base_url(&app, &headers);
+            axum::Json(serde_json::json!({ "token": token, "url": format!("{base}/join/{token}") })).into_response()
+        }
+        Err(e) => e.into_response(),
+    }
+}
+
+/// The install link help device [id] may keep Periscope Agent with: its
+/// unused one, else a new one (see [keep]).
+fn keep_link(db: &rusqlite::Connection, id: i64) -> Result<String, (StatusCode, &'static str)> {
+    let Ok(owner) = db.query_row("SELECT owner_id FROM devices WHERE id = ?1 AND temporary", params![id], |r| r.get::<_, i64>(0)) else {
+        return Err((StatusCode::FORBIDDEN, "Only someone being helped can ask for that."));
+    };
+    // Only the help session's own device (joined with the helper's link),
+    // never one a hand-off joined: one help link, two keep links at most.
+    let handed: i64 = db
+        .query_row("SELECT COUNT(*) FROM join_links WHERE device_id = ?1 AND from_device IS NOT NULL", params![id], |r| r.get(0))
+        .unwrap_or(1);
+    if handed > 0 {
+        return Err((StatusCode::FORBIDDEN, "This one was handed over to already."));
+    }
+    let unused: Option<String> = db
+        .query_row(
+            "SELECT token FROM join_links WHERE from_device = ?1 AND NOT help AND device_id IS NULL AND expires > ?2",
+            params![id, now()],
+            |r| r.get(0),
+        )
+        .optional()
+        .unwrap_or(None);
+    if let Some(t) = unused {
+        return Ok(t);
+    }
+    let made: i64 = db
+        .query_row("SELECT COUNT(*) FROM join_links WHERE from_device = ?1 AND NOT help", params![id], |r| r.get(0))
+        .unwrap_or(KEEPS);
+    if made >= KEEPS {
+        return Err((StatusCode::TOO_MANY_REQUESTS, "Too many tries. Ask your helper for an install link."));
+    }
+    let token = crate::devices::link_token();
+    // Offered as the session ends: an hour is plenty, and an unused one
+    // runs out soon.
+    let expires = now() + crate::devices::HELP_HOURS * 3600;
+    db.execute(
+        "INSERT INTO join_links (token, owner_id, grp, access, expires, help, code, from_device) VALUES (?1, ?2, 'Home', 'ask', ?3, 0, NULL, ?4)",
+        params![token, owner, expires, id],
+    )
+    .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Couldn't make the link."))?;
+    Ok(token)
+}
+
+/// How many keep links one help device may make in all.
+const KEEPS: i64 = 2;
+
 /// How many hand-off links one help device may make in all.
 const HANDOFFS: i64 = 3;
 
@@ -299,7 +363,7 @@ fn handoff_link(db: &rusqlite::Connection, id: i64) -> Result<String, (StatusCod
     };
     // What a hand-off joined can't hand over again: no chain of them.
     let handed: i64 = db
-        .query_row("SELECT COUNT(*) FROM join_links WHERE device_id = ?1 AND from_device IS NOT NULL", params![id], |r| r.get(0))
+        .query_row("SELECT COUNT(*) FROM join_links WHERE device_id = ?1 AND from_device IS NOT NULL AND help", params![id], |r| r.get(0))
         .unwrap_or(1);
     if handed > 0 {
         return Err((StatusCode::FORBIDDEN, "This one was handed over to already."));
@@ -307,7 +371,7 @@ fn handoff_link(db: &rusqlite::Connection, id: i64) -> Result<String, (StatusCod
     // One at a time (asked twice, the same link), and a few in all.
     let unused: Option<String> = db
         .query_row(
-            "SELECT token FROM join_links WHERE from_device = ?1 AND device_id IS NULL AND expires > ?2",
+            "SELECT token FROM join_links WHERE from_device = ?1 AND help AND device_id IS NULL AND expires > ?2",
             params![id, now()],
             |r| r.get(0),
         )
@@ -317,7 +381,7 @@ fn handoff_link(db: &rusqlite::Connection, id: i64) -> Result<String, (StatusCod
         Some(t) => t,
         None => {
             let made: i64 = db
-                .query_row("SELECT COUNT(*) FROM join_links WHERE from_device = ?1", params![id], |r| r.get(0))
+                .query_row("SELECT COUNT(*) FROM join_links WHERE from_device = ?1 AND help", params![id], |r| r.get(0))
                 .unwrap_or(HANDOFFS);
             if made >= HANDOFFS {
                 return Err((StatusCode::TOO_MANY_REQUESTS, "Too many tries. Ask your helper for a new link."));
@@ -839,6 +903,47 @@ mod tests {
         handoff_link(&db, 2).unwrap();
         db.execute("UPDATE join_links SET expires = 0 WHERE from_device = 2", []).unwrap();
         assert_eq!(handoff_link(&db, 2).unwrap_err().0, StatusCode::TOO_MANY_REQUESTS);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn someone_being_helped_may_keep_the_agent_asking_every_time() {
+        let dir = std::env::temp_dir().join(format!("periscope-keep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'jay', 'jay', 'x', 'admin', 0)", []).unwrap();
+        for (id, temporary) in [(1, 0), (2, 1)] {
+            db.execute(
+                "INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen, temporary) VALUES (?1, 'd', 1, 'Help', 'ask', 'f', 's', 0, 0, ?2)",
+                params![id, temporary],
+            )
+            .unwrap();
+        }
+        assert_eq!(keep_link(&db, 1).unwrap_err().0, StatusCode::FORBIDDEN);
+        let keep = keep_link(&db, 2).unwrap();
+        assert_eq!(keep_link(&db, 2).unwrap(), keep);
+        // An install link (not help) of the helper's, asking every time.
+        let (help, access, owner): (bool, String, i64) = db
+            .query_row("SELECT help, access, owner_id FROM join_links WHERE token = ?1", params![keep], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap();
+        assert_eq!((help, access.as_str(), owner), (false, "ask", 1));
+        // The hand-off is its own: a keep link isn't one.
+        let handoff = handoff_link(&db, 2).unwrap();
+        assert_ne!(handoff, keep);
+        // What a hand-off joined (Periscope Help) can't keep: only the help
+        // session's own device.
+        db.execute(
+            "INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen, temporary) VALUES (3, 'help', 1, 'Help', 'ask', 'g', 's', 0, 0, 1)",
+            [],
+        )
+        .unwrap();
+        db.execute("UPDATE join_links SET device_id = 3 WHERE token = ?1", params![handoff]).unwrap();
+        assert_eq!(keep_link(&db, 3).unwrap_err().0, StatusCode::FORBIDDEN);
+        // Two in all.
+        db.execute("UPDATE join_links SET expires = 0 WHERE token = ?1", params![keep]).unwrap();
+        keep_link(&db, 2).unwrap();
+        db.execute("UPDATE join_links SET expires = 0 WHERE from_device = 2 AND NOT help", []).unwrap();
+        assert_eq!(keep_link(&db, 2).unwrap_err().0, StatusCode::TOO_MANY_REQUESTS);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

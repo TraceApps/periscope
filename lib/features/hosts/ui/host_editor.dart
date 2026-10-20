@@ -22,6 +22,7 @@ import 'os_badge.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/ps_select.dart';
+import '../../server/manage/computer_bulk.dart';
 
 /// Add or edit a host. Returns true when something was saved or deleted.
 /// Edits [existing], or adds a new host, optionally pre-filled from
@@ -30,10 +31,13 @@ import '../../../core/widgets/ps_select.dart';
 /// Full screen on a phone, where a dialog would leave the keyboard no room;
 /// a roomy dialog anywhere wider, in two columns on a big screen so it
 /// needs less scrolling.
+/// [agentTip]: the tip on an RDP or VNC host of what Periscope Agent adds,
+/// from the Computers list only (never in a session), as the web console's.
 Future<bool> showHostEditor(
   BuildContext context, {
   Host? existing,
   Host? template,
+  bool agentTip = false,
 }) async {
   final width = MediaQuery.sizeOf(context).width;
   final compact = width < 600;
@@ -44,6 +48,7 @@ Future<bool> showHostEditor(
       final editor = _HostEditor(
         existing: existing,
         template: template,
+        agentTip: agentTip,
         fullscreen: compact,
         twoColumns: wide,
       );
@@ -70,9 +75,13 @@ class _HostEditor extends StatefulWidget {
     this.twoColumns = false,
     this.existing,
     this.template,
+    this.agentTip = false,
   });
 
   final Host? existing;
+
+  /// The Periscope Agent tip may show (opened from the Computers list).
+  final bool agentTip;
 
   /// Starting values for a new host.
   final Host? template;
@@ -546,6 +555,21 @@ class _HostEditorState extends State<_HostEditor> {
         onChanged: _onProtocolChanged,
         agent: widget.existing?.protocol == Protocol.agent,
       ),
+      // One of your own RDP or VNC computers, with a server to add it to:
+      // what Periscope Agent would add, once, until dismissed. Never in a
+      // session.
+      if (_isEdit &&
+          widget.agentTip &&
+          (rdp || _protocol == Protocol.vnc) &&
+          (AppScope.of(context).server?.signedIn ?? false) &&
+          !settings.agentTipDismissed)
+        _AgentTip(
+          onAdd: () => showAddComputer(context, AppScope.of(context).server!),
+          onDismiss: () async {
+            await settings.setAgentTipDismissed(true);
+            if (mounted) setState(() {});
+          },
+        ),
 
       _Section(title: l.editorSectionConnection),
       TextFormField(
@@ -1640,6 +1664,57 @@ class _JumpPicker extends StatelessWidget {
         for (final h in ssh) (h.id, l.editorThroughItem(h.label)),
       ],
       onChanged: onChanged,
+    );
+  }
+}
+
+/// What Periscope Agent adds to a computer reached over RDP or VNC, with
+/// Add Agent and Dismiss (as the web console's host editor has it).
+class _AgentTip extends StatelessWidget {
+  const _AgentTip({required this.onAdd, required this.onDismiss});
+  final VoidCallback onAdd;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return Container(
+      margin: const EdgeInsets.only(top: Tk.s4),
+      padding: const EdgeInsets.all(Tk.s4),
+      decoration: BoxDecoration(
+        color: c.accentMuted,
+        borderRadius: BorderRadius.circular(Tk.radius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(PsIcons.monitorArrowUp, size: 20, color: c.accent),
+              const SizedBox(width: Tk.s2),
+              Expanded(child: Text(l.editorAgentTipTitle, style: t.titleSmall)),
+            ],
+          ),
+          const SizedBox(height: Tk.s2),
+          Text(l.editorAgentTipBody, style: t.bodyMedium?.copyWith(color: c.textSecondary)),
+          const SizedBox(height: Tk.s3),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: Tk.s2,
+            runSpacing: Tk.s2,
+            children: <Widget>[
+              TextButton(onPressed: onDismiss, child: Text(l.toastDismiss)),
+              FilledButton.icon(
+                onPressed: onAdd,
+                icon: const Icon(PsIcons.monitorArrowUp, size: 18),
+                label: Text(l.editorAgentTipAdd),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

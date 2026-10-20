@@ -658,6 +658,17 @@ about it the first time (and the browser may call it not commonly
 downloaded): they keep it, then choose **More info**, then **Run anyway**
 (see [Troubleshooting](troubleshooting.md#in-a-browser)).
 
+**Keeping Periscope Agent:** when a help session shared from the browser
+ends, on Windows or Linux, the page asks the person whether to **Keep
+Periscope Agent**, so you can help again without a new code. Nothing is
+installed unless they choose it: **Keep Periscope Agent** opens your
+server's install page for that computer (as an install link would), set to
+**Ask Every Time**, so they're asked before anyone connects; with **No
+Thanks** nothing is installed, and the install link it would have used
+runs out within the hour. (Not on a Chromebook, which the agent doesn't
+run on.) The computer then shows on your Computers list like
+any other, and they can uninstall it whenever they like.
+
 **On an Android phone,** the person gets help through the Periscope app:
 **Get Help** (on You, and in Settings) takes the code and your server's
 address, or the /help page opened on the phone has **Open in Periscope**

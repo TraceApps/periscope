@@ -18,7 +18,17 @@
   // onClose(id): the saved host's id, or null; onOpen(host): Quick Connect.
   // onStale: saving was refused because it changed elsewhere; the list
   // fetches the newer copy.
-  let { host, hosts = [], user, router = false, onClose, onOpen, onStale = () => {} } = $props();
+  // onAddAgent: Add Computer, for this machine (the agent tip's Add Agent).
+  let { host, hosts = [], user, router = false, onClose, onOpen, onStale = () => {}, onAddAgent = null } = $props();
+
+  // One of your own RDP or VNC computers: what Periscope Agent would add,
+  // until dismissed in this browser (as the app's editor, per device).
+  const TIP_KEY = 'periscope.agentTipDismissed';
+  let tipDismissed = $state((() => { try { return localStorage.getItem(TIP_KEY) === '1'; } catch { return false; } })());
+  function dismissTip() {
+    tipDismissed = true;
+    try { localStorage.setItem(TIP_KEY, '1'); } catch { /* this visit only */ }
+  }
 
   const defaults = { ssh: 22, vnc: 5900, rdp: 3389 };
   // A copy to edit, taken as it opens: what it was opened with stays put.
@@ -166,6 +176,16 @@
           </button>
         {/each}
       </div>
+      {#if editing.id && editing.mine && !router && onAddAgent && !tipDismissed && (editing.protocol === 'rdp' || editing.protocol === 'vnc')}
+        <div class="agent-tip">
+          <div class="tip-head"><Icon name="monitor-arrow-up" size={20} /><b>{t('editorAgentTipTitle')}</b></div>
+          <p>{t('editorAgentTipBody')}</p>
+          <div class="tip-actions">
+            <button type="button" class="button" onclick={dismissTip}>{t('toastDismiss')}</button>
+            <button type="button" class="button primary" onclick={onAddAgent}><Icon name="monitor-arrow-up" size={18} />{t('editorAgentTipAdd')}</button>
+          </div>
+        </div>
+      {/if}
       <h3>{t('editorSectionConnection')}</h3>
       <div class="field"><label for="h-label">{t('editorName')}</label><input id="h-label" bind:value={editing.label} maxlength="60" required>{#if !editing.id && !router}<span class="field-hint">{t('hostEditorNameHint')}</span>{/if}</div>
       <div class="field"><label for="h-address">{t('editorAddress')}</label><input id="h-address" bind:value={editing.address} placeholder={t('hostEditorAddressPlaceholder')} autocapitalize="off" required>
@@ -244,6 +264,11 @@
 </Modal>
 
 <style>
+  .agent-tip { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4); border-radius: var(--r-md); background: var(--accent-muted); }
+  .agent-tip p { margin: 0; color: var(--text-2); }
+  .tip-head { display: flex; align-items: center; gap: var(--s2); }
+  .tip-head :global(svg) { color: var(--accent); flex: none; }
+  .tip-actions { display: flex; gap: var(--s2); justify-content: flex-end; flex-wrap: wrap; }
   .trusted { display: flex; flex-direction: column; gap: 6px; padding: var(--s3) 14px; border: 1px solid var(--border); border-radius: var(--r-md); }
   .trusted .label { font-size: var(--fs-meta); font-weight: 600; }
   .trusted code { font-family: var(--mono); font-size: var(--fs-caption); overflow-wrap: anywhere; color: var(--text-2); }

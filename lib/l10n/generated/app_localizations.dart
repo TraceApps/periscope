@@ -2188,6 +2188,24 @@ abstract class AppLocalizations {
   /// **'{name} will be removed, along with its saved password and preview.'**
   String editorDeleteBody(String name);
 
+  /// No description provided for @editorAgentTipTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Periscope Agent to This Computer'**
+  String get editorAgentTipTitle;
+
+  /// No description provided for @editorAgentTipBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A sharper, faster picture than RDP or VNC, with files, sound and chat, and it reaches this computer through your server from anywhere.'**
+  String get editorAgentTipBody;
+
+  /// No description provided for @editorAgentTipAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Agent'**
+  String get editorAgentTipAdd;
+
   /// No description provided for @editorSectionProtocol.
   ///
   /// In en, this message translates to:
@@ -8253,6 +8271,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{pc} uninstalled Periscope Agent, and left'**
   String evDeviceLeft(String pc);
+
+  /// No description provided for @evDeviceKept.
+  ///
+  /// In en, this message translates to:
+  /// **'{pc} kept Periscope Agent after being helped, for {who}'**
+  String evDeviceKept(String pc, String who);
 
   /// No description provided for @evDeviceAdded.
   ///
@@ -16478,6 +16502,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Periscope Help is running. {inviter} can control this computer from it now, and you can stop sharing here.'**
   String helpHandoffRunning(String inviter);
+
+  /// No description provided for @helpKeepTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Periscope Agent?'**
+  String get helpKeepTitle;
+
+  /// No description provided for @helpKeepBody.
+  ///
+  /// In en, this message translates to:
+  /// **'So {inviter} can help again, without a new code. It\'s installed on this computer and joined to {inviter}\'s server, and it asks you every time before anyone connects. You can uninstall it whenever you like.'**
+  String helpKeepBody(String inviter);
+
+  /// No description provided for @helpKeepButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Periscope Agent'**
+  String get helpKeepButton;
+
+  /// No description provided for @helpKeepNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No Thanks'**
+  String get helpKeepNo;
 
   /// No description provided for @helpScreenPreview.
   ///

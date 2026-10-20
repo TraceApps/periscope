@@ -60,6 +60,13 @@ them. **Add Host** asks for:
 The **This Host Only** section overrides app-wide settings, such as picture
 quality or the remote keyboard layout, for this host alone.
 
+Editing one of your RDP or VNC hosts while you're signed in to a server
+shows a tip under Protocol: what Periscope Agent would add on that computer
+(a sharper, faster picture, files, sound and chat, reached through your
+server from anywhere), with **Add Agent** (Add Computer, for another
+computer) and **Dismiss**, which hides it on this device for good. The web
+console's editor has the same, per browser. It never shows in a session.
+
 ## Quick Connect
 
 To connect without saving anything, type an address in the search bar at

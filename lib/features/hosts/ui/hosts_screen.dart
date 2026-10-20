@@ -1600,7 +1600,7 @@ class _HostsScreenState extends State<HostsScreen> {
           if (updated != null) await _wake(updated);
         }
       case HostAction.edit:
-        if (await showHostEditor(context, existing: host)) {
+        if (await showHostEditor(context, existing: host, agentTip: true)) {
           unawaited(_refresh());
         }
       case HostAction.duplicate:

@@ -31,7 +31,11 @@
   the screen or window they pick, until they stop. **Periscope Help** (for
   control on Windows) installs nothing and changes no settings, runs only
   for the one help link it was downloaded with, asks before anyone
-  connects, and ends when its window is closed. The link is appended to
+  connects, and ends when its window is closed. **Keep Periscope Agent**,
+  offered when a browser help session ends, installs nothing unless the
+  person chooses it (its install link runs out within the hour), what it
+  installs asks every time before anyone connects, and Activity says the
+  computer was kept after being helped. The link is appended to
   the program as your server hands it out: a copy carries only that link,
   and it still asks before anyone connects. A helper's session offers
   Connect to it only when your server says it was handed over from the

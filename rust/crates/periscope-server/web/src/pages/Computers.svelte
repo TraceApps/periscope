@@ -1034,7 +1034,8 @@
 {#if wakeOpen}<WakeDialog ready={wakeReady} notSetUp={wakeNotSetUp} onClose={() => (wakeOpen = false)} />{/if}
 {#if editing}
   <HostEditor host={editing} hosts={hosts ?? []} {user} router={routerForm} onClose={editorClosed} onStale={loadHosts}
-    onOpen={(h) => { editing = null; onOpenHost(h); }} />
+    onOpen={(h) => { editing = null; onOpenHost(h); }}
+    onAddAgent={() => { addingWhere = 'other'; addingComputer = true; }} />
 {/if}
 
 {#if importing}

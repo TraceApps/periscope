@@ -1220,6 +1220,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get editorAgentTipTitle => 'Add Periscope Agent to This Computer';
+
+  @override
+  String get editorAgentTipBody =>
+      'A sharper, faster picture than RDP or VNC, with files, sound and chat, and it reaches this computer through your server from anywhere.';
+
+  @override
+  String get editorAgentTipAdd => 'Add Agent';
+
+  @override
   String get editorSectionProtocol => 'Protocol';
 
   @override
@@ -4955,6 +4965,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String evDeviceLeft(String pc) {
     return '$pc uninstalled Periscope Agent, and left';
+  }
+
+  @override
+  String evDeviceKept(String pc, String who) {
+    return '$pc kept Periscope Agent after being helped, for $who';
   }
 
   @override
@@ -10263,6 +10278,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String helpHandoffRunning(String inviter) {
     return 'Periscope Help is running. $inviter can control this computer from it now, and you can stop sharing here.';
   }
+
+  @override
+  String get helpKeepTitle => 'Keep Periscope Agent?';
+
+  @override
+  String helpKeepBody(String inviter) {
+    return 'So $inviter can help again, without a new code. It\'s installed on this computer and joined to $inviter\'s server, and it asks you every time before anyone connects. You can uninstall it whenever you like.';
+  }
+
+  @override
+  String get helpKeepButton => 'Keep Periscope Agent';
+
+  @override
+  String get helpKeepNo => 'No Thanks';
 
   @override
   String helpScreenPreview(String by) {

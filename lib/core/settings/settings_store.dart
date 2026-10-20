@@ -193,6 +193,12 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setSidebarExpanded(bool v) =>
       _set('sidebarExpanded', v, sidebarExpanded);
 
+  /// The tip on an RDP or VNC host's editor (what Periscope Agent adds, with
+  /// Add Agent) was dismissed; it's not shown again on this device.
+  bool get agentTipDismissed => _get('agentTipDismissed', false);
+  Future<void> setAgentTipDismissed(bool v) =>
+      _set('agentTipDismissed', v, agentTipDismissed);
+
   /// The open sidebar (and a phone's menu) lists the hosts connected to
   /// lately, under the favorites.
   bool get sidebarRecent => _get('sidebarRecent', true);
