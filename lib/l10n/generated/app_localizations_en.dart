@@ -10245,7 +10245,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpWindowsStepWarning =>
-      'If Windows says it protected your PC, choose More info, then Run anyway.';
+      'If your browser says it isn\'t commonly downloaded, keep it. If Windows says it protected your PC, choose More info, then Run anyway.';
 
   @override
   String get helpWindowsNothingInstalled =>

@@ -16452,7 +16452,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpWindowsStepWarning.
   ///
   /// In en, this message translates to:
-  /// **'If Windows says it protected your PC, choose More info, then Run anyway.'**
+  /// **'If your browser says it isn\'t commonly downloaded, keep it. If Windows says it protected your PC, choose More info, then Run anyway.'**
   String get helpWindowsStepWarning;
 
   /// No description provided for @helpWindowsNothingInstalled.

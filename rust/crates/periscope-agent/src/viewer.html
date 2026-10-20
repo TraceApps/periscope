@@ -3916,11 +3916,11 @@ async function open(ready, bridge = useBridge) {
       // Ended from the server (an admin, or the computer's owner), or by the
       // person being helped (a phone or a browser stopped sharing, as the
       // app words it): over, and not taken back by connecting again.
-      else if (line === 'e ended' && conn === c) {
+      else if ((line === 'e ended' || line === 'e stopped') && conn === c) {
         leaving = true;
         c.pc.close();
         say('');
-        showEnded(about.id === 'android' || about.points ? `The session was ended on ${COMPUTER}.`
+        showEnded(line === 'e stopped' || about.id === 'android' || about.points ? `The session was ended on ${COMPUTER}.`
           : `The session on ${COMPUTER} was ended from the server.`);
       }
       // Where the computer's pointer is.

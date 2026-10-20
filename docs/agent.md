@@ -293,6 +293,8 @@ menu also lists them under **Files on Their Way**, each as **Stop Receiving**
 or **Stop Sending** with its name and how far it's come ("Stop Receiving
 report.pdf (3.2 MB of 10.0 MB)"). Stopping one ends it at once: nothing of a
 file being received is kept, and the person connected sees it as Stopped.
+On Windows, the notice that files have started says so too; the menu opens
+behind that notice while it shows, so close the notice first.
 
 The same settings are on the command line: `periscope-agent help` lists
 them.

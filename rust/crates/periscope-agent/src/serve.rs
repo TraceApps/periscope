@@ -129,6 +129,7 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
             if approvals.is_none() {
                 anyhow::bail!("this desktop can't show a question, so nobody could be let in");
             }
+            crate::help_link::end_on_close(enrollment.clone());
             server::start(enrollment, about.clone(), status.clone(), door.clone(), true);
             println!(
                 "Ready. {helper} can connect now: your computer asks you first, and they see \
@@ -1839,13 +1840,15 @@ fn stream(
         // Told by the server to end this session (an admin or the owner, from
         // the Sessions page): the viewer is let go like one who left.
         if crate::server::DISCONNECT.swap(false, std::sync::atomic::Ordering::SeqCst) {
-            logln!("the server ended this session");
+            // Or the person being helped closed the window (help_link).
+            let here = crate::help_link::STOPPED_HERE.load(std::sync::atomic::Ordering::SeqCst);
+            logln!("{}", if here { "stopped at the computer" } else { "the server ended this session" });
             crate::joining::forget_all();
             // Told, so it doesn't connect again by itself and undo it.
             if let Some(old) = viewer.as_mut()
                 && let Some(id) = old.channel
                 && let Some(mut ch) = old.peer.rtc.channel(id)
-                && ch.write(false, input::ended_message("ended").as_bytes()).is_ok()
+                && ch.write(false, input::ended_message(if here { "stopped" } else { "ended" }).as_bytes()).is_ok()
             {
                 let _ = old.peer.run_until(Instant::now() + Duration::from_millis(50));
             }

@@ -152,11 +152,20 @@ server's `https://` address. Phone browsers can't share a screen at all;
 an Android phone uses the Periscope app (**Get Periscope** on the same
 page), and an iPhone or iPad can't be helped yet.
 
-**Windows says it protected the PC when Periscope Help opens.**
-Periscope Help isn't signed yet, so Microsoft Defender SmartScreen doesn't
-know it. The person chooses **More info**, then **Run anyway**. If their
-computer's settings don't allow that (a work PC, say), they can still share
-their screen from the browser for you to watch.
+**The browser says Periscope Help isn't commonly downloaded, or Windows
+says it protected the PC.** Periscope Help isn't signed yet, so Microsoft
+Defender SmartScreen doesn't know it. In Edge, the person opens the
+download's **...** menu and chooses **Keep**, then **Keep anyway** (other
+browsers ask much the same); when it opens, Windows may show **Windows
+protected your PC**: **More info**, then **Run anyway**. If their computer's
+settings don't allow that (a work PC, say), they can still share their
+screen from the browser for you to watch.
+
+**Periscope Help's question doesn't show.** On a computer that's just been
+set up, Windows' own "You're almost done setting up your PC" screen covers
+everything, the question included; it counts as No after a minute. The
+person chooses **Remind me in 3 days** (or finishes it), and you connect
+again.
 
 **Periscope Help says the link has been used or has run out.** Each
 download works for one help session, within the hour. Make a new code with

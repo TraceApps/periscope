@@ -935,7 +935,7 @@ export const STRINGS = {
   "helpWindowsDownload": "Download Periscope Help",
   "helpWindowsNothingInstalled": "Nothing is installed. When you're done, close its window; you can delete the file then.",
   "helpWindowsStepDownload": "Download Periscope Help, then open it.",
-  "helpWindowsStepWarning": "If Windows says it protected your PC, choose More info, then Run anyway.",
+  "helpWindowsStepWarning": "If your browser says it isn't commonly downloaded, keep it. If Windows says it protected your PC, choose More info, then Run anyway.",
   "helpWorksOnceHour": "This link works once, within the hour.",
   "hostBelongsTo": "Belongs to {owner}",
   "hostCardBrowseFiles": "Browse Files",

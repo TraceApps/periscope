@@ -367,7 +367,7 @@ pub async fn leave(State(app): State<Arc<App>>, headers: HeaderMap, ip: crate::a
     let Some(id) = device_for(&app, &headers) else {
         return (StatusCode::UNAUTHORIZED, "This computer isn't enrolled here.").into_response();
     };
-    {
+    let was_help = {
         let db = app.db.lock().unwrap();
         let name: String = db
             .query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))
@@ -401,9 +401,10 @@ pub async fn leave(State(app): State<Arc<App>>, headers: HeaderMap, ip: crate::a
                 &ip,
             ),
         }
-    }
+        helped.is_some()
+    };
     app.agents.lock().unwrap().remove(&id);
-    crate::log_line!("device #{id} uninstalled its agent and left");
+    crate::log_line!("{}", if was_help { format!("help session over: ended at #{id}") } else { format!("device #{id} uninstalled its agent and left") });
     (StatusCode::OK, "Gone.").into_response()
 }
 

@@ -1522,7 +1522,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   static bool _endedOnPurpose(String? reason) =>
       reason != null &&
       (reason.startsWith('server ended the session') ||
-          reason.startsWith('server closed the connection'));
+          reason.startsWith('server closed the connection') ||
+          // Ended at the computer (e ended, e stopped): a phone, browser or
+          // Periscope Help that stopped sharing, or ended from the server.
+          reason.startsWith('the computer ended the session'));
 
   bool _maybeReconnect(String why) {
     // It dropped: whatever it was building towards a clean slate is void.

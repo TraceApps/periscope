@@ -18,6 +18,9 @@
 
 ### Fixed
 
+- **Periscope Help's window shows only what's for the person** (Ready, messages, files): its log goes to a file in the temporary folder, not the window (it was full of technical lines on Windows).
+- **Closing Periscope Help's window (or Ctrl+C in the Linux command) ends the help session at once,** and the helper's session says it was ended there, rather than reconnecting for a minute and a half.
+- **The app no longer tries to reconnect when a phone, a browser or Periscope Help being helped stops sharing:** it says the session was ended there, as the browser viewer does.
 - **Only the computer a connection was asked of can answer it:** the server took an answer for any connection waiting, from any computer signed in to it.
 - **Chat times from a phone being helped** showed a date thousands of years away: they're sent in seconds now.
 

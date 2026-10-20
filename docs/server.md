@@ -654,7 +654,8 @@ once Periscope Help (or the command) is running, your session offers
 entry, where you have control. They can then stop sharing in the browser.
 Periscope Help needs the Windows build in the server's agents folder (see
 [Agent builds](#agent-builds)). It isn't signed yet, so Windows warns
-about it the first time: they choose **More info**, then **Run anyway**
+about it the first time (and the browser may call it not commonly
+downloaded): they keep it, then choose **More info**, then **Run anyway**
 (see [Troubleshooting](troubleshooting.md#in-a-browser)).
 
 **On an Android phone,** the person gets help through the Periscope app:

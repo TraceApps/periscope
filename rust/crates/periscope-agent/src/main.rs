@@ -80,6 +80,7 @@ fn main() -> Result<()> {
         && let Some(link) = help_link::own()
     {
         args.extend(["get-help".to_owned(), link]);
+        help_link::quiet_window();
         if let Err(e) = run(&args) {
             println!("\nPeriscope couldn't start: {e:#}\n\nPress Enter to close this window.");
             let _ = std::io::stdin().read_line(&mut String::new());
