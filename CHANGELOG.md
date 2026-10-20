@@ -9,6 +9,7 @@
 - **Periscope Help for Windows:** the help page offers Let (you) Control This Computer, a download from your server with the help link built in; opened, it helps for that one session, asks first, installs nothing, and ends when its window is closed. While the person shares their screen, the same button hands over without a new code: once it's running, the helper's session offers Connect to it (app and browser alike). On Linux it gives the command, with a fresh link. Not signed yet, so Windows warns the first time.
 - **Keep Periscope Agent after a help session:** when a help session shared from the browser ends (Windows or Linux), the page offers to keep Periscope Agent so the helper can help again without a new code. Nothing is installed unless the person chooses it, and it's set to ask every time before anyone connects.
 - **A tip on your RDP and VNC hosts:** editing one while signed in to a server shows what Periscope Agent would add there, with Add Agent and Dismiss (in the app and the web console alike).
+- **Checksums with every release:** `SHA256SUMS.txt` lists each file's SHA-256, and the install guide shows how to check a download. Troubleshooting covers Windows' and antivirus warnings about the unsigned programs.
 - **The help page's Get Periscope downloads the Android app from your server,** so a phone being helped needs no account anywhere. The server image includes the app, and Deploy lists it as Android App.
 
 ### Changed

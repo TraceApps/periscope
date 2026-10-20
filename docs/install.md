@@ -38,3 +38,28 @@ Prefer no installer? Unzip `Periscope-windows-x64.zip` anywhere and run
 `periscope.exe` from the `Periscope` folder.
 
 Either way, Periscope [updates itself](updates.md).
+
+Periscope isn't signed yet, so Windows doesn't know it the first time:
+your browser may say the file **isn't commonly downloaded** (in Edge, open
+the download's **...** menu, then **Keep** and **Keep anyway**), and
+Windows may show **Windows protected your PC** when it opens (**More
+info**, then **Run anyway**). See
+[Windows and antivirus warnings](troubleshooting.md#windows-and-antivirus-warnings).
+
+## Checking a download
+
+Each release from 1.0.0-dev14 on lists every file's SHA-256 checksum in
+`SHA256SUMS.txt`, beside the files. Before running one, you can check it's
+exactly the file that was released:
+
+```bash
+# Linux: in the folder with the downloads and SHA256SUMS.txt
+sha256sum --ignore-missing -c SHA256SUMS.txt
+```
+
+```powershell
+# Windows: compare what this prints with the file's line in SHA256SUMS.txt
+Get-FileHash .\Periscope-Setup-x64.exe
+```
+
+For an APK, check it on a computer before copying it to the phone.

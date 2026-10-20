@@ -18,6 +18,30 @@ addresses but never passwords or keys, and stay on your device (the newest
 20 sessions, a few MB at most) unless you share one. **Clear Logs** deletes
 them.
 
+## Windows and antivirus warnings
+
+Periscope, Periscope Agent and Periscope Help aren't signed with a
+code-signing certificate yet, so Windows and some antivirus programs don't
+know them.
+
+**The browser says a download isn't commonly downloaded, or Windows says
+it protected the PC.** Microsoft Defender SmartScreen warns about programs
+it hasn't seen much. In Edge, open the download's **...** menu and choose
+**Keep**, then **Keep anyway** (other browsers ask much the same); when it
+opens, choose **More info**, then **Run anyway**. Periscope Help warns every
+time, since each download carries its own help link. The agent's install
+command in PowerShell downloads the agent itself, so the browser's warning
+doesn't come up there.
+
+**An antivirus program flags Periscope or the agent.** Remote-access
+programs are often flagged, because scammers misuse them, and an unsigned
+one more so. Check the file is the released one
+([Checking a download](install.md#checking-a-download)); the Windows agent
+comes from your own server. From 1.0, each release is checked with
+VirusTotal before it's published. If yours still flags it, report it to
+the antivirus vendor as a false positive (most have a form for that), and
+open an issue with the antivirus program's name and what it said.
+
 ## RDP
 
 **Connecting to a KDE (krdp) machine gets stuck before the desktop
@@ -154,7 +178,8 @@ page), and an iPhone or iPad can't be helped yet.
 
 **The browser says Periscope Help isn't commonly downloaded, or Windows
 says it protected the PC.** Periscope Help isn't signed yet, so Microsoft
-Defender SmartScreen doesn't know it. In Edge, the person opens the
+Defender SmartScreen doesn't know it (see
+[Windows and antivirus warnings](#windows-and-antivirus-warnings)). In Edge, the person opens the
 download's **...** menu and chooses **Keep**, then **Keep anyway** (other
 browsers ask much the same); when it opens, Windows may show **Windows
 protected your PC**: **More info**, then **Run anyway**. If their computer's
