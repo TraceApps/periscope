@@ -89,7 +89,8 @@ What it does and doesn't do as SYSTEM:
   and password, stops it and takes it out of sign-in, the Start menu and
   Settings > Apps.
 - Remove it with `periscope-agent uninstall-service` (`--forget` to drop its
-  identity too), or from the agent's settings page.
+  identity too), or from the agent's settings page. The agent's icon in the
+  taskbar goes with it, and so does its folder in Program Files.
 
 It follows the console session only: remote desktop (RDP) sessions to the
 same computer aren't captured.
@@ -293,8 +294,8 @@ menu also lists them under **Files on Their Way**, each as **Stop Receiving**
 or **Stop Sending** with its name and how far it's come ("Stop Receiving
 report.pdf (3.2 MB of 10.0 MB)"). Stopping one ends it at once: nothing of a
 file being received is kept, and the person connected sees it as Stopped.
-On Windows, the notice that files have started says so too; the menu opens
-behind that notice while it shows, so close the notice first.
+On Windows, the notice that files have started says so too, and opening the
+menu takes that notice down so it doesn't cover the menu.
 
 The same settings are on the command line: `periscope-agent help` lists
 them.

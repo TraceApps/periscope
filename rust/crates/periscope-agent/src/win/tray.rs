@@ -181,6 +181,13 @@ pub fn run_client(port: u16, replacing: bool) -> windows::core::Result<()> {
                 }
             }
             Err(_) => {
+                // Uninstalled: this tray goes too (it would hold the
+                // program's file, and show an icon for nothing).
+                if super::system::service_gone() {
+                    logln!("tray: Periscope Agent's service is gone, so this tray goes");
+                    remove();
+                    crate::logs::exit(0);
+                }
                 if !said {
                     logln!("the service isn't answering on port {port}");
                     said = true;
@@ -440,6 +447,15 @@ fn show_note(hwnd: HWND) {
 fn menu(hwnd: HWND) {
     let tray = TRAY.get().unwrap();
     let status = tray.status.lock().unwrap().clone();
+    // A notice still showing would cover the menu (Files on Their Way says
+    // to open it): taken down first, as Windows documents (NIF_INFO with no
+    // text removes it).
+    let mut quiet = data(hwnd);
+    quiet.uFlags = NIF_INFO;
+    // SAFETY: as in add.
+    unsafe {
+        let _ = Shell_NotifyIconW(NIM_MODIFY, &quiet);
+    }
     // SAFETY: a menu made, shown and destroyed here.
     unsafe {
         let Ok(m) = CreatePopupMenu() else { return };

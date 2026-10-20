@@ -561,15 +561,21 @@ class _HostEditorState extends State<_HostEditor> {
       if (_isEdit &&
           widget.agentTip &&
           (rdp || _protocol == Protocol.vnc) &&
-          (AppScope.of(context).server?.signedIn ?? false) &&
           !settings.agentTipDismissed)
-        _AgentTip(
-          onAdd: () => showAddComputer(context, AppScope.of(context).server!),
-          onDismiss: () async {
-            await settings.setAgentTipDismissed(true);
-            if (mounted) setState(() {});
-          },
-        ),
+        if (AppScope.of(context).server case final server?)
+          // Following the sign-in: gone if it's signed out while open.
+          ListenableBuilder(
+            listenable: server,
+            builder: (context, _) => !server.signedIn || server.needsSignIn
+                ? const SizedBox.shrink()
+                : _AgentTip(
+                    onAdd: () => showAddComputer(context, server),
+                    onDismiss: () async {
+                      await settings.setAgentTipDismissed(true);
+                      if (mounted) setState(() {});
+                    },
+                  ),
+          ),
 
       _Section(title: l.editorSectionConnection),
       TextFormField(

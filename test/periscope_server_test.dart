@@ -17,6 +17,7 @@ import 'package:periscope/features/keys/key_store.dart';
 import 'package:periscope/features/previews/preview_store.dart';
 import 'package:periscope/features/server/periscope_server.dart';
 import 'package:periscope/features/server/account_place.dart';
+import 'package:periscope/features/hosts/ui/host_editor.dart';
 import 'package:periscope/features/server/help_someone.dart';
 import 'package:periscope/features/server/server_settings.dart';
 import 'package:periscope/features/sessions/session_manager.dart';
@@ -368,6 +369,67 @@ void main() {
     expect(find.textContaining("point their phone's camera"), findsOneWidget);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('an RDP host\'s editor offers Periscope Agent while signed in, '
+      'and not once signed out', (tester) async {
+    final (server, fake, settings) =
+        await tester.runAsync(make) ?? (throw 'no');
+    await tester.runAsync(
+      () => server.signIn('http://srv:8090', 'jay', 'correct horse battery'),
+    );
+    await tester.pumpWidget(
+      AppScope(
+        hosts: HostStore(directoryOverride: dir),
+        settings: settings,
+        vault: Vault(),
+        probe: const ReachabilityProbe(),
+        wake: const WakeService(),
+        keys: KeyStore(vault: Vault(), directoryOverride: dir),
+        tunnels: TunnelManager(),
+        sessions: SessionManager(),
+        previews: PreviewStore(directoryOverride: dir),
+        server: server,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: buildTheme(Brightness.dark),
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showHostEditor(
+                context,
+                existing: const Host(
+                  id: 'office',
+                  label: 'Office PC',
+                  address: '192.0.2.10',
+                  protocol: Protocol.rdp,
+                  port: 3389,
+                ),
+                agentTip: true,
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add Periscope Agent to This Computer'), findsOneWidget);
+    // The session runs out on the server: the tip goes (Add Agent couldn't).
+    fake.signedOut = true;
+    await tester.runAsync(server.refresh);
+    await tester.pumpAndSettle();
+    expect(server.needsSignIn, isTrue);
+    expect(find.text('Add Periscope Agent to This Computer'), findsNothing);
+    // Back again, then signed out here.
+    fake.signedOut = false;
+    await tester.runAsync(server.refresh);
+    await tester.pumpAndSettle();
+    expect(find.text('Add Periscope Agent to This Computer'), findsOneWidget);
+    await tester.runAsync(server.signOut);
+    await tester.pumpAndSettle();
+    expect(find.text('Add Periscope Agent to This Computer'), findsNothing);
   });
 
   testWidgets('the two-step code sends itself on the sixth digit, spaces '

@@ -26,6 +26,10 @@
 - **Closing Periscope Help's window (or Ctrl+C in the Linux command) ends the help session at once,** and the helper's session says it was ended there, rather than reconnecting for a minute and a half.
 - **The app no longer tries to reconnect when a phone, a browser or Periscope Help being helped stops sharing:** it says the session was ended there, as the browser viewer does.
 - **Only the computer a connection was asked of can answer it:** the server took an answer for any connection waiting, from any computer signed in to it.
+- **Keeping Periscope Agent after a help session on a computer that's already yours keeps what you gave it:** its name and group stay as they were, rather than becoming the help link's (and it asks every time before anyone connects, as the help page tells the person).
+- **The agent tip in the app's host editor goes away when you sign out of the server, or your session there ends,** while the editor is open.
+- **Uninstalling the Windows service removes everything:** the agent's icon in the taskbar exits with it (it kept the program open), and the Program Files folder goes too, even when the uninstall is run from the program in it.
+- **The Windows notice that files are on their way no longer covers the menu** it points to: opening the menu takes it down.
 - **Chat times from a phone being helped** showed a date thousands of years away: they're sent in seconds now.
 
 ## [1.0.0-dev13] - 2026-10-15

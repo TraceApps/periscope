@@ -367,13 +367,10 @@ pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enr
             |r| r.get(0),
         )
         .optional()?;
+    let (mut name, mut group) = (name, group);
     let id = match again {
         Some(id) => {
-            tx.execute(
-                "UPDATE devices SET name = ?1, grp = ?2, access = ?3, secret = ?4, about = ?5, last_seen = ?6
-                 WHERE id = ?7",
-                params![name, group, access, secret_hash(&secret), e.about.to_string(), t, id],
-            )?;
+            (name, group) = rejoin(&tx, id, Joined { name: &name, group: &group, access: &access, secret: &secret_hash(&secret), about: &e.about.to_string(), at: t }, kept)?;
             id
         }
         None => {
@@ -2491,6 +2488,37 @@ pub async fn help_exe(State(app): State<Arc<App>>, headers: HeaderMap, Path(toke
         .unwrap_or_else(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Couldn't start the download.").into_response())
 }
 
+/// What a computer joining says of itself, and what its link gives it.
+struct Joined<'a> {
+    name: &'a str,
+    group: &'a str,
+    access: &'a str,
+    secret: &'a str,
+    about: &'a str,
+    at: i64,
+}
+
+/// Computer [id] joining again: its new secret and details. Through an
+/// install link or deploy key, the link's name, group and access too (its
+/// owner chose them); kept after a help session ([kept]), the name and
+/// group its owner gave it stay, and access is the link's (Ask Every Time,
+/// as the help page promises the person). Its name and group as they are
+/// now.
+fn rejoin(db: &rusqlite::Connection, id: i64, j: Joined, kept: bool) -> rusqlite::Result<(String, String)> {
+    if kept {
+        db.execute(
+            "UPDATE devices SET access = ?1, secret = ?2, about = ?3, last_seen = ?4 WHERE id = ?5",
+            params![j.access, j.secret, j.about, j.at, id],
+        )?;
+    } else {
+        db.execute(
+            "UPDATE devices SET name = ?1, grp = ?2, access = ?3, secret = ?4, about = ?5, last_seen = ?6 WHERE id = ?7",
+            params![j.name, j.group, j.access, j.secret, j.about, j.at, id],
+        )?;
+    }
+    db.query_row("SELECT name, grp FROM devices WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))
+}
+
 /// A help link as a QR code (SVG), for a phone's camera to open: no address
 /// or code typed. The server draws it so the app and the web console show
 /// the same one.
@@ -2876,6 +2904,22 @@ mod tests {
         // The app is listed beside the builds, but no computer is given it.
         assert!(!crate::deploy::ARCHES.contains(&crate::deploy::ANDROID));
         assert_eq!(crate::deploy::platform_label(crate::deploy::ANDROID), "Android App");
+    }
+
+    #[test]
+    fn a_computer_kept_again_keeps_what_its_owner_gave_it() {
+        let (dir, db, _, _) = wake_via_db("rejoin");
+        db.execute("UPDATE devices SET name = 'Mum''s PC', grp = 'Family', access = 'unattended' WHERE id = 1", []).unwrap();
+        let joined = |name| Joined { name, group: "Home", access: "ask", secret: "new", about: "{}", at: 5 };
+        let read = || db.query_row("SELECT name, grp, access, secret FROM devices WHERE id = 1", [], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?))).unwrap();
+        // Kept after a help session again: still Mum's, in Family, and
+        // asking every time, as the help page told the person.
+        assert_eq!(rejoin(&db, 1, joined("DESKTOP-1"), true).unwrap(), ("Mum's PC".into(), "Family".into()));
+        assert_eq!(read(), ("Mum's PC".into(), "Family".into(), "ask".into(), "new".into()));
+        // The owner's own install link: what it says.
+        assert_eq!(rejoin(&db, 1, joined("DESKTOP-1"), false).unwrap(), ("DESKTOP-1".into(), "Home".into()));
+        assert_eq!(read(), ("DESKTOP-1".into(), "Home".into(), "ask".into(), "new".into()));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -147,6 +147,9 @@ fn run(args: &[String]) -> Result<()> {
         }
         #[cfg(windows)]
         Some("uninstall-service") => win::system::uninstall(args.iter().any(|a| a == "--forget"))?,
+        // Started by uninstall-service run from the service's own program.
+        #[cfg(windows)]
+        Some("remove-program") => win::system::remove_program_when_gone(args.get(2).and_then(|p| p.parse().ok()).context("which process?")?)?,
         // Run by the service manager, and by the service for its worker.
         #[cfg(windows)]
         Some("service-run") => win::system::run_service()?,

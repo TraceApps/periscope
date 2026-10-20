@@ -28,7 +28,7 @@ use windows::Win32::System::Environment::{CreateEnvironmentBlock, DestroyEnviron
 use windows::Win32::System::RemoteDesktop::WTSGetActiveConsoleSessionId;
 use windows::Win32::System::Services::{
     ChangeServiceConfig2W, CloseServiceHandle, ControlService, CreateServiceW, DeleteService, OpenSCManagerW, OpenServiceW,
-    QueryServiceStatus, RegisterServiceCtrlHandlerExW, SC_ACTION, SC_ACTION_RESTART, SC_HANDLE, SC_MANAGER_ALL_ACCESS,
+    QueryServiceStatus, RegisterServiceCtrlHandlerExW, SC_ACTION, SC_ACTION_RESTART, SC_HANDLE, SC_MANAGER_ALL_ACCESS, SC_MANAGER_CONNECT,
     SERVICE_ACCEPT_SESSIONCHANGE, SERVICE_ACCEPT_STOP, SERVICE_ALL_ACCESS, SERVICE_AUTO_START, SERVICE_CONFIG_DESCRIPTION,
     SERVICE_CONFIG_FAILURE_ACTIONS, SERVICE_CONTROL_INTERROGATE, SERVICE_CONTROL_PRESHUTDOWN, SERVICE_CONTROL_SESSIONCHANGE,
     SERVICE_CONTROL_SHUTDOWN, SERVICE_CONTROL_STOP, SERVICE_DESCRIPTIONW, SERVICE_ERROR_NORMAL, SERVICE_FAILURE_ACTIONSW,
@@ -52,13 +52,37 @@ const DESCRIPTION: &str = "Remote access to this computer for Periscope: the scr
 pub fn installed() -> bool {
     // SAFETY: opening handles that are closed again below.
     unsafe {
-        let Ok(scm) = OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_ALL_ACCESS) else { return false };
+        // Only to ask: anyone may (all access is an administrator's, and a
+        // standard user asking that way was told no, so never "installed").
+        let Ok(scm) = OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_CONNECT) else { return false };
         let name = wide(SERVICE_NAME);
         let found = OpenServiceW(scm, PCWSTR(name.as_ptr()), SERVICE_QUERY_STATUS).map(|h| {
             let _ = CloseServiceHandle(h);
         });
         let _ = CloseServiceHandle(scm);
         found.is_ok()
+    }
+}
+
+/// Whether the service is gone (uninstalled), as surely as Windows says so:
+/// not when it's only stopped, restarting, or can't be asked about.
+pub fn service_gone() -> bool {
+    // SAFETY: opening handles that are closed again below.
+    unsafe {
+        let Ok(scm) = OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_CONNECT) else { return false };
+        let name = wide(SERVICE_NAME);
+        let opened = OpenServiceW(scm, PCWSTR(name.as_ptr()), SERVICE_QUERY_STATUS);
+        let gone = match &opened {
+            Ok(h) => {
+                let _ = CloseServiceHandle(*h);
+                false
+            }
+            // ERROR_SERVICE_DOES_NOT_EXIST, or ERROR_SERVICE_MARKED_FOR_DELETE
+            // (deleted, and goes once the last handle to it closes).
+            Err(e) => [1060, 1072].map(windows::core::HRESULT::from_win32).contains(&e.code()),
+        };
+        let _ = CloseServiceHandle(scm);
+        gone
     }
 }
 
@@ -404,32 +428,105 @@ pub fn uninstall(forget: bool) -> Result<()> {
     }
     let _ = super::service::set_tray_run(None);
     remove_firewall_rules();
-    // Its program: this process may be running from there, so a leftover
-    // is cleared when the next one starts. Best effort.
-    let dir = paths::system_dir();
-    let _ = std::fs::remove_file(paths::system_exe());
-    let _ = std::fs::remove_file(paths::system_exe().with_extension("old"));
-    let _ = std::fs::remove_dir(&dir);
+    // Its program. Run from there, this process can't remove its own file:
+    // a copy elsewhere does it once this one has exited.
+    let here = std::env::current_exe().and_then(|e| e.canonicalize()).ok();
+    if here.is_some() && here == paths::system_exe().canonicalize().ok() {
+        if let Err(e) = remove_program_after_exit() {
+            eprintln!("The program's folder stays ({e:#}): delete {} by hand.", paths::system_dir().display());
+        }
+    } else {
+        remove_program();
+    }
     if forget {
         let _ = std::fs::remove_dir_all(paths::program_data());
     }
+    // Run by the settings page's uninstall_detached: its copy.
+    forget_own_copy();
     println!("Periscope Agent's service is gone.");
     Ok(())
 }
 
-/// For the worker (which the service's stopping ends): the uninstall run
-/// by a copy of this program in a temp folder, detached, so it outlives the
-/// worker and can remove the program's own folder.
-pub fn uninstall_detached(forget: bool) -> Result<()> {
+/// Removes the service's program and folder, once each person's tray has
+/// let go of it (it goes a second or so after it sees the service gone).
+/// Best effort: what's still held stays, and the next install replaces it.
+fn remove_program() {
+    for _ in 0..50 {
+        if std::fs::remove_file(paths::system_exe()).is_ok() || !paths::system_exe().exists() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    // And what updates leave beside it (.old, .old-<time>, .trial): the
+    // folder is the service's own, writable by administrators only.
+    let _ = std::fs::remove_dir_all(paths::system_dir());
+}
+
+/// A copy run from a folder of locked_copy's: marked (with that folder) for
+/// removal when the computer next starts, since it can't remove itself.
+/// Nothing else is: a program elsewhere, or the service's own (a reinstall
+/// before the restart would lose it), is left alone.
+fn forget_own_copy() {
+    use windows::Win32::Storage::FileSystem::{MOVEFILE_DELAY_UNTIL_REBOOT, MoveFileExW};
+    let Ok(me) = std::env::current_exe() else { return };
+    let Some(dir) = me.parent() else { return };
+    let ours = dir.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(COPY_PREFIX));
+    if !ours || dir.parent() != Some(std::env::temp_dir().as_path()) {
+        return;
+    }
+    for path in [me.as_path(), dir] {
+        let p = wide(&path.to_string_lossy());
+        // SAFETY: a path of our own, alive for the call.
+        unsafe {
+            let _ = MoveFileExW(PCWSTR(p.as_ptr()), PCWSTR::null(), MOVEFILE_DELAY_UNTIL_REBOOT);
+        }
+    }
+}
+
+const COPY_PREFIX: &str = "periscope-agent-uninstall-";
+
+/// For `uninstall-service` run from the service's own program: a copy
+/// elsewhere (`remove-program`) waits for this process to exit, then
+/// removes the program and its folder.
+fn remove_program_after_exit() -> Result<()> {
     use std::os::windows::process::CommandExt as _;
-    // A folder of its own, made new under a name nobody can guess, locked to
-    // SYSTEM and administrators before anything goes in, and found empty:
-    // SYSTEM's temp folder is one standard users can write to, and a copy
-    // they could swap before it runs would run as SYSTEM.
+    let copy = locked_copy()?;
+    // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
+    std::process::Command::new(&copy)
+        .args(["remove-program", &std::process::id().to_string()])
+        .creation_flags(0x0000_0008 | 0x0000_0200 | 0x0800_0000)
+        .spawn()
+        .context("couldn't start the copy that removes it")?;
+    Ok(())
+}
+
+/// `remove-program <pid>`: the copy's half of remove_program_after_exit.
+/// Waits (up to half a minute) for that process to exit, removes the
+/// program, then marks this copy and its folder for removal at restart.
+pub fn remove_program_when_gone(pid: u32) -> Result<()> {
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
+    anyhow::ensure!(elevated(), "this is for uninstall-service");
+    // SAFETY: a handle closed below; waiting on it is all it's used for.
+    unsafe {
+        if let Ok(h) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
+            let _ = WaitForSingleObject(h, 30_000);
+            let _ = CloseHandle(h);
+        }
+    }
+    remove_program();
+    forget_own_copy();
+    Ok(())
+}
+
+/// A copy of this program in a folder of its own, made new under a name
+/// nobody can guess, locked to SYSTEM and administrators before anything
+/// goes in, and found empty: SYSTEM's temp folder is one standard users can
+/// write to, and a copy they could swap before it runs would run as SYSTEM.
+fn locked_copy() -> Result<std::path::PathBuf> {
     let mut nonce = [0u8; 16];
     getrandom::getrandom(&mut nonce).context("couldn't make a name")?;
     let name: String = nonce.iter().map(|b| format!("{b:02x}")).collect();
-    let dir = std::env::temp_dir().join(format!("periscope-agent-uninstall-{name}"));
+    let dir = std::env::temp_dir().join(format!("{COPY_PREFIX}{name}"));
     std::fs::create_dir(&dir).context("couldn't make a folder for the uninstall")?;
     lock_down(&dir)?;
     anyhow::ensure!(std::fs::read_dir(&dir)?.next().is_none(), "the uninstall's folder isn't empty");
@@ -438,6 +535,15 @@ pub fn uninstall_detached(forget: bool) -> Result<()> {
         let mut out = std::fs::OpenOptions::new().write(true).create_new(true).open(&copy)?;
         std::io::copy(&mut std::fs::File::open(std::env::current_exe()?)?, &mut out)?;
     }
+    Ok(copy)
+}
+
+/// For the worker (which the service's stopping ends): the uninstall run
+/// by a copy of this program in a temp folder, detached, so it outlives the
+/// worker and can remove the program's own folder.
+pub fn uninstall_detached(forget: bool) -> Result<()> {
+    use std::os::windows::process::CommandExt as _;
+    let copy = locked_copy()?;
     let mut cmd = std::process::Command::new(&copy);
     cmd.arg("uninstall-service");
     if forget {
