@@ -303,6 +303,10 @@ const STEPS: &[&str] = &[
         user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
         at INTEGER NOT NULL
     );",
+    // 37: a help link made by someone being helped to hand over control
+    // (agents.rs handoff): the help device it came from, so the helper's
+    // viewer offers Connect only to what this one handed over to.
+    "ALTER TABLE join_links ADD COLUMN from_device INTEGER;",
 ];
 
 /// How many steps there are: the newest layout this server knows.

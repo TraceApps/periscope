@@ -951,6 +951,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'You can see their screen, not control it. Click or tap to point at something on it.';
 
   @override
+  String get sessionHandoff =>
+      'They started Periscope Help, so you can control their computer.';
+
+  @override
   String get sessionTypeClipboard => 'Type Clipboard Text';
 
   @override
@@ -10231,6 +10235,34 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get helpScreenPoppedOut =>
       'This is in a small window over your other apps now. Close that window to bring it back here.';
+
+  @override
+  String get helpWindowsStepDownload =>
+      'Download Periscope Help, then open it.';
+
+  @override
+  String get helpWindowsDownload => 'Download Periscope Help';
+
+  @override
+  String get helpWindowsStepWarning =>
+      'If Windows says it protected your PC, choose More info, then Run anyway.';
+
+  @override
+  String get helpWindowsNothingInstalled =>
+      'Nothing is installed. When you\'re done, close its window; you can delete the file then.';
+
+  @override
+  String get helpHandoffStepCommand =>
+      'Open a terminal, paste this, and press Enter.';
+
+  @override
+  String get helpHandoffExpired =>
+      'That download ran out before it was opened. Try again for a new one.';
+
+  @override
+  String helpHandoffRunning(String inviter) {
+    return 'Periscope Help is running. $inviter can control this computer from it now, and you can stop sharing here.';
+  }
 
   @override
   String helpScreenPreview(String by) {

@@ -11,7 +11,7 @@
   import Logo from '../lib/Logo.svelte';
   import { server } from '../lib/server.svelte.js';
   import { REPO } from '../lib/support.js';
-  import { HelpDevice, enrolledWith } from '../lib/help-device.js';
+  import { HelpDevice, enrolledWith, osOf } from '../lib/help-device.js';
 
   let { token: given } = $props();
   let token = $state(given);
@@ -78,6 +78,42 @@
   let panel = $state();
   let popped = $state(false);
   const ended = $derived(phase === 'ended-here' || phase === 'ended-helper');
+  // Control as well, from watching: Periscope Help on Windows, the command
+  // on Linux, with a new link of the same helper's (no new code). Once it's
+  // on, the helper is told where (a Connect away for them).
+  const windows = osOf(ua).id === 'windows';
+  let handing = $state(null);
+  let handoffError = $state('');
+  let handedOver = $state(false);
+  let handoffBusy = $state(false);
+  async function startHandoff() {
+    handoffError = '';
+    handoffBusy = true;
+    try {
+      handing = await device.handoff();
+    } catch (err) {
+      handoffError = err.message;
+    }
+    handoffBusy = false;
+  }
+  $effect(() => {
+    if (!handing || handedOver || ended) return;
+    const link = handing.token;
+    const timer = setInterval(async () => {
+      try {
+        const i = await api('GET', `/join/${encodeURIComponent(link)}`);
+        if (i.online && i.device && !handedOver) {
+          handedOver = true;
+          device?.handedOver(i.device);
+        } else if (!i.used && !i.usable) {
+          // Ran out before it was opened: the button again, for a new one.
+          handing = null;
+          handoffError = t('helpHandoffExpired');
+        }
+      } catch { /* tried again in a moment */ }
+    }, 2000);
+    return () => clearInterval(timer);
+  });
 
   async function share() {
     shareError = '';
@@ -227,6 +263,22 @@
             {:else if phase === 'watching'}
               <h2>{t('getHelpWatchingTitle', { by })}</h2>
               <p class="muted">{t('getHelpWatchingViewOnly')}</p>
+              {#if handedOver}
+                <p class="note">{t('helpHandoffRunning', { inviter: info.inviter })}</p>
+              {:else if handing && windows}
+                <div class="step"><span class="n">1</span><p>{t('helpWindowsStepDownload')}</p></div>
+                <a class="button primary" href={handing.exe} download="Periscope-Help.exe"><Icon name="download-simple" />{t('helpWindowsDownload')}</a>
+                <div class="step"><span class="n">2</span><p>{t('helpWindowsStepWarning')}</p></div>
+                <div class="step"><span class="n">3</span><p>{t('helpScreenStepAllow', { inviter: info.inviter })}</p></div>
+                <p class="hint">{t('helpWindowsNothingInstalled')}</p>
+              {:else if handing}
+                <div class="step"><span class="n">1</span><p>{t('helpHandoffStepCommand')}</p></div>
+                <Copy label={t('helpCommandField')} value={handing.command} />
+                <div class="step"><span class="n">2</span><p>{t('helpStepAllow', { inviter: info.inviter })}</p></div>
+              {:else if (windows && info.windows_app) || linux}
+                <button class="button start" type="button" disabled={handoffBusy} onclick={startHandoff}><Icon name="hand-grabbing" />{t('helpScreenControlInstead', { inviter: info.inviter })}</button>
+                {#if handoffError}<p class="error" role="alert">{handoffError}</p>{/if}
+              {/if}
             {:else if phase === 'lost'}
               <h2 class="waiting"><span class="spinner small" aria-hidden="true"></span>{t('helpScreenLost')}</h2>
             {:else}
@@ -312,6 +364,17 @@
           <span class="n">2</span>
           <p>{t('helpScreenStepAllow', { inviter: info.inviter })}</p>
         </div>
+        {#if windows && info.windows_app && !resumable}
+          <!-- On Windows, control too, with Periscope Help (nothing installed). -->
+          <details class="control">
+            <summary>{t('helpScreenControlInstead', { inviter: info.inviter })}</summary>
+            <div class="step"><span class="n">1</span><p>{t('helpWindowsStepDownload')}</p></div>
+            <a class="button" href="/help/{token}/Periscope-Help.exe" download="Periscope-Help.exe"><Icon name="download-simple" />{t('helpWindowsDownload')}</a>
+            <div class="step"><span class="n">2</span><p>{t('helpWindowsStepWarning')}</p></div>
+            <div class="step"><span class="n">3</span><p>{t('helpScreenStepAllow', { inviter: info.inviter })}</p></div>
+            <p class="hint">{t('helpWindowsNothingInstalled')}</p>
+          </details>
+        {/if}
         {#if linux && !resumable}
           <!-- On Linux, control too, with the one command. -->
           <details class="control">

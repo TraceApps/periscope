@@ -369,6 +369,9 @@ pub enum BridgeEvent {
     /// The keyboard and mouse at an agent's computer: "on" (blocked),
     /// "off", "taken" (someone there took them back), or "refused" and why.
     AgentInputBlock { state: String, why: Option<String> },
+    /// Someone helped from a browser started Periscope Help: their computer
+    /// is this server device, to control there.
+    AgentHandoff { device: i64 },
     /// A chat message from whoever's at the agent's computer: its id, their
     /// name, the text, and when (seconds since 1970).
     AgentChat { id: String, from: String, text: String, at: i64 },

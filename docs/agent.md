@@ -204,6 +204,12 @@ computer or just you, as you choose; see below), runs from then on, and
 appears in **Computers**. See
 [Periscope Server](server.md#adding-computers).
 
+**Just once, to be helped:** someone helping from a Periscope Server
+doesn't need it installed. The help page offers **Periscope Help** on
+Windows (the agent with the help link built in, opened once) and a
+command on Linux; both run for that one help session and leave nothing
+installed. See [Help Someone](server.md#help-someone).
+
 **Without a server:** copy `periscope-agent` to the computer and run
 
 ```sh

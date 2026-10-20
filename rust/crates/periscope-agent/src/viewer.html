@@ -488,11 +488,13 @@
     font: inherit; font-weight: 600; cursor: pointer; }
   .textbtn.solid { background: var(--accent-fill); color: var(--on-accent); }
   /* Files copied on the computer: saved here if wanted. */
-  #copied { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
+  #copied, #handoff { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
     max-width: calc(100vw - 32px); padding: 6px 6px 6px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--raised) 96%, transparent);
     border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); z-index: 2; }
-  #copied[hidden] { display: none; }
+  #copied[hidden], #handoff[hidden] { display: none; }
+  #handoff { z-index: 3; }
   #copiedIcon svg { width: 20px; height: 20px; fill: var(--accent); flex-shrink: 0; }
+  #handoffText { min-width: 0; }
   #copiedText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #rowMenu .danger { color: var(--danger); }
   /* Files dragged over the picture: where they'll go. */
@@ -672,6 +674,11 @@
 <div id="copied" role="status" hidden><span id="copiedIcon"></span><span id="copiedText"></span>
   <button type="button" class="textbtn" id="copiedSave">Save</button>
   <button type="button" class="icon" id="copiedClose" title="Dismiss" aria-label="Dismiss"></button></div>
+<!-- Someone helped from a browser started Periscope Help: control is a
+     Connect away, on their computer's own entry. -->
+<div id="handoff" role="status" hidden><span id="handoffText">They started Periscope Help, so you can control their computer.</span>
+  <button type="button" class="textbtn solid" id="handoffGo">Connect</button>
+  <button type="button" class="icon" id="handoffClose" title="Dismiss" aria-label="Dismiss"></button></div>
 <div id="drop" hidden><div><span id="dropIcon"></span><b id="dropTitle"></b><span id="dropWhere"></span></div></div>
 <div id="fileAsk" hidden><form class="card" id="fileAskCard" role="dialog" aria-labelledby="fileAskTitle"></form></div>
 <input type="file" id="filePick" multiple hidden>
@@ -1951,7 +1958,7 @@ function wireInput(send, backlog, files) {
   // Keys go to the computer, except those typed into this page's own
   // fields (its sign-in) or its toolbar.
   const ours = e => e.target instanceof Element && e.target !== softkb &&
-    !!e.target.closest('input, textarea, select, #auth, #bar, #files, #fileAsk, #rowMenu, #filesOptionsMenu, #copied, #chatPanel');
+    !!e.target.closest('input, textarea, select, #auth, #bar, #files, #fileAsk, #rowMenu, #filesOptionsMenu, #copied, #handoff, #chatPanel');
   // Ctrl+V (Cmd+V on a Mac) pastes what's copied here: the key is let
   // through for the browser's paste, which brings this device's clipboard;
   // that goes to the computer's, and then V goes down there. Keys pressed
@@ -2821,7 +2828,7 @@ function wireFiles() {
   document.getElementById('filesTitle').textContent = `Files on ${COMPUTER}`;
   for (const [id, icon] of [['filesUpload', 'upload-simple'], ['filesNewFolder', 'folder-plus'],
     ['filesRefresh', 'arrow-clockwise'], ['filesOptions', 'dots-three-vertical'], ['filesClose', 'x'], ['copiedIcon', 'files'],
-    ['copiedClose', 'x']]) document.getElementById(id).innerHTML = svg(icon);
+    ['copiedClose', 'x'], ['handoffClose', 'x']]) document.getElementById(id).innerHTML = svg(icon);
 
   // Where files go: straight to Downloads, or a folder chosen each time;
   // sending (on the computer) and saving (here) each. Kept in this browser.
@@ -3883,6 +3890,20 @@ async function open(ready, bridge = useBridge) {
         clearTimeout(connectDeadline);
         hello(line);
         if (line.startsWith('h ok')) { c.heard = Date.now(); if (pendingPc === pc) pendingPc = null; ready(c); }
+      }
+      // Someone helped from a browser started Periscope Help: their
+      // computer, to control, is a Connect away (served by a server only),
+      // once the server says it was handed over from this one.
+      else if (line.startsWith('H ') && /^\d+$/.test(line.slice(2)) && conn === c && location.pathname.startsWith('/connect/')) {
+        const to = line.slice(2);
+        const here = Number(location.pathname.split('/')[2]);
+        fetch(`/api/devices/${to}`, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
+          if (d?.handed_from !== here) return;
+          const card = document.getElementById('handoff');
+          card.hidden = false;
+          document.getElementById('handoffGo').onclick = () => { location.href = `/connect/${to}`; };
+          document.getElementById('handoffClose').onclick = () => { card.hidden = true; };
+        }).catch(() => {});
       }
       // Another device connected in this one's place: over, and not taken
       // back by connecting again.

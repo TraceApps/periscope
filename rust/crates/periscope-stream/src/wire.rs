@@ -438,6 +438,9 @@ pub enum AgentMessage {
     SignInScreen(bool),
     /// The keyboard and mouse at the computer: blocked, or not ("B").
     InputBlock(InputBlock),
+    /// Someone being helped from a browser started Periscope Help, so the
+    /// helper can control their computer: it's this server device ("H 12").
+    Handoff(i64),
 }
 
 /// The keyboard and mouse at the computer, as the agent says ("B 1",
@@ -656,6 +659,7 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
             }
         }
         "k" => Some(AgentMessage::SignInScreen(parts.next()? == "1")),
+        "H" => Some(AgentMessage::Handoff(parts.next()?.parse().ok().filter(|d| *d > 0)?)),
         "B" => Some(AgentMessage::InputBlock(match parts.next()? {
             "1" => InputBlock::On,
             "0" => InputBlock::Off,
@@ -848,6 +852,14 @@ mod tests {
         assert_eq!(evdev_key("F12"), Some(88));
         assert_eq!(evdev_key("Enter"), Some(28));
         assert_eq!(evdev_key("Nonsense"), None);
+    }
+
+    #[test]
+    fn a_browser_being_helped_hands_over_to_periscope_help() {
+        assert_eq!(parse_agent("H 12"), Some(AgentMessage::Handoff(12)));
+        assert_eq!(parse_agent("H"), None);
+        assert_eq!(parse_agent("H x"), None);
+        assert_eq!(parse_agent("H 0"), None);
     }
 
     #[test]

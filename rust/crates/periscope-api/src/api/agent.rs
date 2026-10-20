@@ -409,6 +409,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             };
             BridgeEvent::AgentInputBlock { state: state.to_owned(), why }
         }
+        StreamUpdate::Handoff(device) => BridgeEvent::AgentHandoff { device },
         StreamUpdate::Chat(m) => BridgeEvent::AgentChat { id: m.id, from: m.from, text: m.text, at: m.at as i64 },
         StreamUpdate::ChatAck(id) => BridgeEvent::AgentChatAck { id },
         StreamUpdate::Pointer(at) => {

@@ -2377,6 +2377,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         setState(() => _picturesOnCard = fromCard);
       case rust.BridgeEvent_AgentInputBlock(:final state, :final why):
         _inputBlockSaid(state, why);
+      case rust.BridgeEvent_AgentHandoff(:final device):
+        unawaited(_handedOver(device));
       case rust.BridgeEvent_AgentChat(
         :final id,
         :final from,
@@ -2694,6 +2696,44 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   void threeFingerTap() => _toggleSoftKeyboard();
 
   // Keyboard -----------------------------------------------------------------
+
+  /// Someone helped from a browser started Periscope Help: their computer,
+  /// to control, is a Connect away (as the browser viewer offers it), once
+  /// the server says it was handed over from this one.
+  Future<void> _handedOver(int device) async {
+    final scope = AppScope.of(context);
+    final server = scope.server;
+    if (server == null) return;
+    try {
+      await server.refresh();
+    } on Object {
+      // The list as it is.
+    }
+    if (!mounted) return;
+    final host = server.hosts
+        .where((h) => h.id == '${PeriscopeServer.hostPrefix}$device')
+        .firstOrNull;
+    final here = server.deviceFor(_host)?.id;
+    if (host == null ||
+        here == null ||
+        server.deviceFor(host)?.handedFrom != here) {
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.sessionHandoff),
+          // Until dismissed or used, as the browser viewer's card.
+          duration: const Duration(hours: 1),
+          showCloseIcon: true,
+          action: SnackBarAction(
+            label: context.l10n.commonConnect,
+            onPressed: () => scope.sessions.open(host, SessionKind.desktop),
+          ),
+        ),
+      );
+  }
 
   /// Now that the host has answered, looks for its MAC address so it can
   /// be woken later, without asking the user for it.

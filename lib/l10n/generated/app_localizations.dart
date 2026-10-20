@@ -1720,6 +1720,12 @@ abstract class AppLocalizations {
   /// **'You can see their screen, not control it. Click or tap to point at something on it.'**
   String get sessionScreenLimited;
 
+  /// No description provided for @sessionHandoff.
+  ///
+  /// In en, this message translates to:
+  /// **'They started Periscope Help, so you can control their computer.'**
+  String get sessionHandoff;
+
   /// No description provided for @sessionTypeClipboard.
   ///
   /// In en, this message translates to:
@@ -16430,6 +16436,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This is in a small window over your other apps now. Close that window to bring it back here.'**
   String get helpScreenPoppedOut;
+
+  /// No description provided for @helpWindowsStepDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download Periscope Help, then open it.'**
+  String get helpWindowsStepDownload;
+
+  /// No description provided for @helpWindowsDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download Periscope Help'**
+  String get helpWindowsDownload;
+
+  /// No description provided for @helpWindowsStepWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'If Windows says it protected your PC, choose More info, then Run anyway.'**
+  String get helpWindowsStepWarning;
+
+  /// No description provided for @helpWindowsNothingInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is installed. When you\'re done, close its window; you can delete the file then.'**
+  String get helpWindowsNothingInstalled;
+
+  /// No description provided for @helpHandoffStepCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a terminal, paste this, and press Enter.'**
+  String get helpHandoffStepCommand;
+
+  /// No description provided for @helpHandoffExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'That download ran out before it was opened. Try again for a new one.'**
+  String get helpHandoffExpired;
+
+  /// No description provided for @helpHandoffRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope Help is running. {inviter} can control this computer from it now, and you can stop sharing here.'**
+  String helpHandoffRunning(String inviter);
 
   /// No description provided for @helpScreenPreview.
   ///

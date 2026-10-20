@@ -424,6 +424,10 @@ build for the machine it was made on and the Windows one (and the other
 Linux one if it's already in `build/`); a build missing from the folder just means that kind of computer can't be
 added or updated from this server.
 
+The Windows build is also **Periscope Help**, the one-session download the
+help page offers for control: the server hands it out with that help
+link appended, and it runs only for that link.
+
 The same folder holds the Periscope app for Android, as
 `periscope-android.apk`, for a phone being helped: the help page's **Get
 Periscope** downloads it from your server, so the person needs no account
@@ -634,10 +638,24 @@ on their page where you clicked), and chat works both ways. **Pop Out**
 they see your pointing, your messages and the question while they work.
 **Stop Sharing**, or the browser's own stop button, ends the help session
 at once (no ten-minute wait). A reload while it's waiting carries on as the
-same session. On Linux, **Let (your name) Control This Computer** under
-the steps still offers the one command, for control. The page needs your
-server's `https://` address: browsers share a screen only from a secure
-page. Phones can't share a screen from a browser; they use the app.
+same session. The page needs your server's `https://` address: browsers
+share a screen only from a secure page. Phones can't share a screen from a
+browser; they use the app.
+
+**Control, on Windows and Linux:** under the steps, **Let (your name)
+Control This Computer** offers the way to hand you control. On Windows
+it's **Periscope Help**, a download from your server with the help link
+built in: they open it, and nothing is installed. It asks before you
+connect, with the code, and ends when they close its window (they can
+delete the file then). On Linux it's the one command. The same button is
+on the page while you watch, so they can hand over without a new code:
+once Periscope Help (or the command) is running, your session offers
+**Connect**, in the app and the browser alike, to their computer's own
+entry, where you have control. They can then stop sharing in the browser.
+Periscope Help needs the Windows build in the server's agents folder (see
+[Agent builds](#agent-builds)). It isn't signed yet, so Windows warns
+about it the first time: they choose **More info**, then **Run anyway**
+(see [Troubleshooting](troubleshooting.md#in-a-browser)).
 
 **On an Android phone,** the person gets help through the Periscope app:
 **Get Help** (on You, and in Settings) takes the code and your server's

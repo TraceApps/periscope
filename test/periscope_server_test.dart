@@ -115,6 +115,9 @@ class _Server {
                 'viewer': null,
                 'last_seen': 0,
                 'about': <String, Object?>{},
+                // Periscope Help, handed over from Desk.
+                'temporary': true,
+                'handed_from': 1,
               },
             ],
           }),
@@ -209,6 +212,8 @@ void main() {
     expect(server.statusOf(desk), Reachability.reachable);
     expect(server.statusOf(hosts.last), Reachability.unreachable);
     expect(server.deviceFor(desk)?.fingerprint, 'AB:CD');
+    expect(server.deviceFor(desk)?.handedFrom, isNull);
+    expect(server.deviceFor(hosts.last)?.handedFrom, 1);
 
     expect(await server.connect(1, 'v=0 offer', 'Pixel'), 'v=0 answer');
 

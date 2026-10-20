@@ -288,6 +288,80 @@ pub async fn connect(
     ws.protocols([BROWSER_PROTOCOL]).on_upgrade(move |socket| session(app, id, socket))
 }
 
+/// How many hand-off links one help device may make in all.
+const HANDOFFS: i64 = 3;
+
+/// The hand-off link for help device [id] (see [handoff]): its unused one if
+/// it has one, else a new one, within the limits.
+fn handoff_link(db: &rusqlite::Connection, id: i64) -> Result<String, (StatusCode, &'static str)> {
+    let Ok(owner) = db.query_row("SELECT owner_id FROM devices WHERE id = ?1 AND temporary", params![id], |r| r.get::<_, i64>(0)) else {
+        return Err((StatusCode::FORBIDDEN, "Only someone being helped can ask for that."));
+    };
+    // What a hand-off joined can't hand over again: no chain of them.
+    let handed: i64 = db
+        .query_row("SELECT COUNT(*) FROM join_links WHERE device_id = ?1 AND from_device IS NOT NULL", params![id], |r| r.get(0))
+        .unwrap_or(1);
+    if handed > 0 {
+        return Err((StatusCode::FORBIDDEN, "This one was handed over to already."));
+    }
+    // One at a time (asked twice, the same link), and a few in all.
+    let unused: Option<String> = db
+        .query_row(
+            "SELECT token FROM join_links WHERE from_device = ?1 AND device_id IS NULL AND expires > ?2",
+            params![id, now()],
+            |r| r.get(0),
+        )
+        .optional()
+        .unwrap_or(None);
+    let token = match unused {
+        Some(t) => t,
+        None => {
+            let made: i64 = db
+                .query_row("SELECT COUNT(*) FROM join_links WHERE from_device = ?1", params![id], |r| r.get(0))
+                .unwrap_or(HANDOFFS);
+            if made >= HANDOFFS {
+                return Err((StatusCode::TOO_MANY_REQUESTS, "Too many tries. Ask your helper for a new link."));
+            }
+            let token = crate::devices::link_token();
+            let expires = now() + crate::devices::HELP_HOURS * 3600;
+            if db
+                .execute(
+                    "INSERT INTO join_links (token, owner_id, grp, access, expires, help, code, from_device) VALUES (?1, ?2, 'Help', 'ask', ?3, 1, NULL, ?4)",
+                    params![token, owner, expires, id],
+                )
+                .is_err()
+            {
+                return Err((StatusCode::INTERNAL_SERVER_ERROR, "Couldn't make the link."));
+            }
+            token
+        }
+    };
+    Ok(token)
+}
+
+/// Someone being helped asks to give their helper control (the help page's
+/// Let Them Control This Computer, while they share their screen): a new
+/// help link of the same helper's, for Periscope Help or the Linux command
+/// to join with, so no new code is needed. Only a help device may, and only
+/// a few at a time.
+pub async fn handoff(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
+    let Some(id) = device_for(&app, &headers) else {
+        return (StatusCode::UNAUTHORIZED, "This computer isn't enrolled here.").into_response();
+    };
+    let made = handoff_link(&app.db.lock().unwrap(), id);
+    let token = match made {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
+    let base = crate::devices::base_url(&app, &headers);
+    axum::Json(serde_json::json!({
+        "token": token,
+        "exe": format!("/help/{token}/Periscope-Help.exe"),
+        "command": format!("curl -fsSL {base}/help/{token}/run.sh | sh"),
+    }))
+    .into_response()
+}
+
 /// The computer's agent uninstalled at the computer: it leaves the list.
 pub async fn leave(State(app): State<Arc<App>>, headers: HeaderMap, ip: crate::activity::ClientIp) -> Response {
     let Some(id) = device_for(&app, &headers) else {
@@ -728,6 +802,44 @@ fn in_use(app: &App, id: i64, kind: &str, viewer: &str, seconds: i64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn someone_being_helped_hands_over_once_at_a_time_and_never_on() {
+        let dir = std::env::temp_dir().join(format!("periscope-handoff-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'jay', 'jay', 'x', 'admin', 0)", []).unwrap();
+        for (id, temporary) in [(1, 0), (2, 1)] {
+            db.execute(
+                "INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen, temporary) VALUES (?1, 'd', 1, 'Help', 'ask', 'f', 's', 0, 0, ?2)",
+                params![id, temporary],
+            )
+            .unwrap();
+        }
+        // A computer of the helper's own can't.
+        assert_eq!(handoff_link(&db, 1).unwrap_err().0, StatusCode::FORBIDDEN);
+        // A help device can; asked again, the same link.
+        let first = handoff_link(&db, 2).unwrap();
+        assert_eq!(handoff_link(&db, 2).unwrap(), first);
+        let owner: i64 = db.query_row("SELECT owner_id FROM join_links WHERE token = ?1 AND from_device = 2 AND help", params![first], |r| r.get(0)).unwrap();
+        assert_eq!(owner, 1);
+        // What joined with it can't hand over again.
+        db.execute(
+            "INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen, temporary) VALUES (3, 'help', 1, 'Help', 'ask', 'g', 's', 0, 0, 1)",
+            [],
+        )
+        .unwrap();
+        db.execute("UPDATE join_links SET device_id = 3 WHERE token = ?1", params![first]).unwrap();
+        assert_eq!(handoff_link(&db, 3).unwrap_err().0, StatusCode::FORBIDDEN);
+        // Used, a new one; three in all.
+        let second = handoff_link(&db, 2).unwrap();
+        assert_ne!(second, first);
+        db.execute("UPDATE join_links SET expires = 0 WHERE token = ?1", params![second]).unwrap();
+        handoff_link(&db, 2).unwrap();
+        db.execute("UPDATE join_links SET expires = 0 WHERE from_device = 2", []).unwrap();
+        assert_eq!(handoff_link(&db, 2).unwrap_err().0, StatusCode::TOO_MANY_REQUESTS);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn only_the_computer_asked_answers_for_a_connection() {

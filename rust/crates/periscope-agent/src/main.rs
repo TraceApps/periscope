@@ -18,6 +18,7 @@ mod decode;
 mod diagnostics;
 mod encode;
 mod files;
+mod help_link;
 #[cfg(target_os = "linux")]
 mod hostd;
 mod joining;
@@ -72,7 +73,23 @@ fn main() -> Result<()> {
     // TLS to a Periscope Server: one crypto provider for the process, as
     // more than one is linked in.
     let _ = rustls::crypto::ring::default_provider().install_default();
-    let args: Vec<String> = std::env::args().collect();
+    let mut args: Vec<String> = std::env::args().collect();
+    // Opened from the help page's download (a help link at the end of this
+    // file): help, and a window that stays to say why if it can't.
+    if args.len() == 1
+        && let Some(link) = help_link::own()
+    {
+        args.extend(["get-help".to_owned(), link]);
+        if let Err(e) = run(&args) {
+            println!("\nPeriscope couldn't start: {e:#}\n\nPress Enter to close this window.");
+            let _ = std::io::stdin().read_line(&mut String::new());
+        }
+        return Ok(());
+    }
+    run(&args)
+}
+
+fn run(args: &[String]) -> Result<()> {
     // With the service installed, the commands that change who may connect
     // act on the service's own settings (in ProgramData, so they need an
     // administrator), not on a person's.

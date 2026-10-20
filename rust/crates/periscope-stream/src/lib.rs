@@ -137,6 +137,9 @@ pub enum StreamUpdate {
     /// The keyboard and mouse at the computer, blocked or not (see
     /// wire::InputBlock).
     InputBlock(wire::InputBlock),
+    /// Someone helped from a browser started Periscope Help: their computer
+    /// is this server device, to control there.
+    Handoff(i64),
     /// Pictures are shown straight from the graphics card (the sink's card
     /// texture), or through memory again.
     PicturesOnCard(bool),
@@ -747,6 +750,7 @@ fn session(
                             wire::AgentMessage::VirtualDisplay(at) => on_update(StreamUpdate::VirtualDisplay(at)),
                             wire::AgentMessage::SignInScreen(up) => on_update(StreamUpdate::SignInScreen(up)),
                             wire::AgentMessage::InputBlock(state) => on_update(StreamUpdate::InputBlock(state)),
+                            wire::AgentMessage::Handoff(device) => on_update(StreamUpdate::Handoff(device)),
                             wire::AgentMessage::Chat(m) => on_update(StreamUpdate::Chat(m)),
                             wire::AgentMessage::ChatAck(id) => {
                                 chat.retain(|(sent, _)| *sent != id);

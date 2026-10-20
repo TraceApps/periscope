@@ -24,7 +24,7 @@ use crate::server_log::WakeTrace;
 
 /// How long an install link works, and a help link.
 const LINK_HOURS: i64 = 24;
-const HELP_HOURS: i64 = 1;
+pub(crate) const HELP_HOURS: i64 = 1;
 
 /// How long a help session's computer stays listed once its agent is gone
 /// (network trouble, or a laptop's lid closed for a few minutes, shouldn't
@@ -33,7 +33,7 @@ const HELP_GRACE: i64 = 600;
 
 /// A link's token: ten letters and digits in two fives, easy to read out,
 /// with none that look alike (Crockford's base 32).
-fn link_token() -> String {
+pub(crate) fn link_token() -> String {
     readable_token(2)
 }
 
@@ -251,8 +251,15 @@ pub async fn link_info(State(app): State<Arc<App>>, ip: ClientIp, Path(token): P
             "used": device.is_some() || expires == 0,
             "many": false,
             "help": help,
-            // The help page's Get Periscope downloads the app from here.
+            // The help page's Get Periscope downloads the app from here,
+            // and on Windows, Periscope Help (help_exe).
             "android_app": help && app.agents_dir.join(crate::deploy::ANDROID_FILE).is_file(),
+            "windows_app": help && app.agents_dir.join(crate::deploy::WINDOWS_FILE).is_file(),
+            // Who joined with it, and whether it's on: the help page hands
+            // the helper over to it (a browser sharing its screen, then
+            // Periscope Help for control).
+            "device": device.filter(|_| help),
+            "online": help && device.is_some_and(|d| app.agents.lock().unwrap().contains_key(&d)),
         })));
     }
     // A deploy key: for any number of computers, or up to its limit.
@@ -491,6 +498,10 @@ struct Listed {
     /// The SSH host this person wakes it through (Wake Through), by the id
     /// the app keeps for it; none for the automatic choice (see [wake]).
     wake_via: Option<String>,
+    /// For Periscope Help (or the Linux command) joined by a hand-off: the
+    /// help device it was handed over from. A viewer offers Connect to it
+    /// only from that one.
+    handed_from: Option<i64>,
 }
 
 /// Who may reach device `d`, in SQL: an admin, its owner, or someone
@@ -542,7 +553,8 @@ fn listed_in(
         "SELECT d.id, d.name, u.name, d.grp, d.access, d.about, d.last_seen, d.fingerprint, d.owner_id,
             (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id), d.temporary, d.agent, d.tags, d.machine, d.watch,
             (SELECT p.at FROM device_pictures p WHERE p.device_id = d.id),
-            (SELECT w.via FROM device_wake_via w WHERE w.device_id = d.id AND w.user_id = ?2)
+            (SELECT w.via FROM device_wake_via w WHERE w.device_id = d.id AND w.user_id = ?2),
+            (SELECT l.from_device FROM join_links l WHERE l.device_id = d.id)
          FROM devices d JOIN users u ON u.id = d.owner_id WHERE {REACHABLE} AND (?3 IS NULL OR d.id = ?3)
          ORDER BY d.name COLLATE NOCASE"
     ))?;
@@ -586,6 +598,7 @@ fn listed_in(
                 display_support: live.and_then(|a| a.display_support.as_ref()).map(controller_status),
                 upgrade: upgrades.get(&id).map(upgrade_status).filter(|s| s["state"] != "done"),
                 wake_via: r.get(16)?,
+                handed_from: if temporary { r.get(17)? } else { None },
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -2424,6 +2437,55 @@ Write-Host 'Done. This computer should show as online on {base} in a moment.'
     script
 }
 
+/// What comes before the help link appended to Periscope Help (the agent's
+/// help_link.rs reads the same), and a newline after it.
+pub(crate) const HELP_LINK_MARK: &str = "\nPERISCOPE-HELP-LINK:";
+
+/// What's appended to the Windows agent for a help link: opened, it helps
+/// with that link and nothing else (the agent's help_link.rs).
+fn help_link_tail(base: &str, token: &str) -> String {
+    format!("{HELP_LINK_MARK}{base}/join/{token}\n")
+}
+
+/// Periscope Help for Windows: the agent with this help link appended, so
+/// opening it is all the person does. Nothing is installed; it helps once,
+/// asks first, and ends when they close it. Only for a help link still
+/// unused and in time.
+pub async fn help_exe(State(app): State<Arc<App>>, headers: HeaderMap, Path(token): Path<String>) -> Response {
+    let token = token.trim().to_uppercase();
+    let found: Option<(i64, Option<i64>)> = app
+        .db
+        .lock()
+        .unwrap()
+        .query_row("SELECT expires, device_id FROM join_links WHERE token = ?1 AND help", params![token], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()
+        .ok()
+        .flatten();
+    let Some((expires, device)) = found else {
+        return (StatusCode::NOT_FOUND, "This link isn't one this server made.").into_response();
+    };
+    if !link_usable(device, expires, now()) {
+        return (StatusCode::GONE, "This link has been used or has run out. Ask your helper for a new one.").into_response();
+    }
+    let Ok(f) = tokio::fs::File::open(app.agents_dir.join(crate::deploy::WINDOWS_FILE)).await else {
+        return (StatusCode::NOT_FOUND, "This server doesn't have Periscope for Windows.").into_response();
+    };
+    let Some(len) = f.metadata().await.ok().map(|m| m.len()) else {
+        return (StatusCode::NOT_FOUND, "This server doesn't have Periscope for Windows.").into_response();
+    };
+    use futures_util::StreamExt as _;
+    let tail = axum::body::Bytes::from(help_link_tail(&base_url(&app, &headers), &token));
+    let total = len + tail.len() as u64;
+    let body = crate::drive::tokio_util_stream(f).chain(futures_util::stream::once(async move { Ok(tail) }));
+    Response::builder()
+        .header(header::CONTENT_TYPE, "application/octet-stream")
+        .header(header::CONTENT_LENGTH, total)
+        .header(header::CONTENT_DISPOSITION, "attachment; filename=\"Periscope-Help.exe\"")
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(axum::body::Body::from_stream(body))
+        .unwrap_or_else(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Couldn't start the download.").into_response())
+}
+
 /// A help link as a QR code (SVG), for a phone's camera to open: no address
 /// or code typed. The server draws it so the app and the web console show
 /// the same one.
@@ -2809,6 +2871,15 @@ mod tests {
         // The app is listed beside the builds, but no computer is given it.
         assert!(!crate::deploy::ARCHES.contains(&crate::deploy::ANDROID));
         assert_eq!(crate::deploy::platform_label(crate::deploy::ANDROID), "Android App");
+    }
+
+    #[test]
+    fn periscope_help_carries_its_link_at_its_end() {
+        // The agent's help_link.rs looks for exactly this.
+        assert_eq!(
+            help_link_tail("https://periscope.example.com", "ABCDE-FGHIJ"),
+            "\nPERISCOPE-HELP-LINK:https://periscope.example.com/join/ABCDE-FGHIJ\n"
+        );
     }
 
     #[test]

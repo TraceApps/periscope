@@ -24,6 +24,7 @@ class ServerDevice {
     required this.about,
     this.viewer,
     this.temporary = false,
+    this.handedFrom,
     this.canWake = false,
     this.lan = const <String>[],
     this.macs = const <String>[],
@@ -49,6 +50,7 @@ class ServerDevice {
     viewer: j['viewer'] as String?,
     about: (j['about'] as Map?)?.cast<String, Object?>() ?? const {},
     temporary: j['temporary'] == true,
+    handedFrom: (j['handed_from'] as num?)?.toInt(),
     canWake: j['can_wake'] == true,
     access: j['access'] as String? ?? 'unattended',
     lastUsed: (j['last_used'] as num?)?.toInt(),
@@ -84,6 +86,10 @@ class ServerDevice {
 
   /// A help session's computer, gone when they close it.
   final bool temporary;
+
+  /// Periscope Help joined by a hand-off: the help device it was handed
+  /// over from (a session there offers Connect to it, and only there).
+  final int? handedFrom;
 
   /// Offline, and the server knows an address to wake it by.
   final bool canWake;

@@ -379,6 +379,7 @@ export class HelpDevice {
     this.send(v, `i ${JSON.stringify(this.about)}`);
     v.channel?.readyState === 'open' && v.channel.send(new Uint8Array([0x43, 0, 0, 0, 0, 0, 0, 0, 0]).buffer);
     this.sized(v, width, height);
+    if (this.handedTo) this.send(v, `H ${this.handedTo}`);
     v.quality = { at: performance.now(), bytes: null, frames: null };
     this.ws?.send(JSON.stringify({ type: 'status', viewer: v.by }));
     this.on.state('watching');
@@ -411,6 +412,21 @@ export class HelpDevice {
     } else if (l === 'L 1') {
       this.gone(v);
     }
+  }
+
+  /// A help link of the same helper's for control (Periscope Help, or the
+  /// Linux command), without a new code: { token, exe, command }.
+  async handoff() {
+    const r = await fetch('/api/agent/handoff', { method: 'POST', headers: { Authorization: `Bearer ${this.credentials}` } });
+    if (!r.ok) throw new Error((await r.text().catch(() => '')) || String(r.status));
+    return r.json();
+  }
+
+  /// Periscope Help is on, as server device [device]: the viewer is told,
+  /// so control is a Connect away for them (and any viewer after).
+  handedOver(device) {
+    this.handedTo = device;
+    if (this.viewer?.in) this.send(this.viewer, `H ${device}`);
   }
 
   /// A message from the person to the viewer.

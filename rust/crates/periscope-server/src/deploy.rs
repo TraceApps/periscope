@@ -144,7 +144,7 @@ pub async fn overview(State(app): State<Arc<App>>, user: User, headers: HeaderMa
         .collect();
     let db = app.db.lock().unwrap();
     let devices = db
-        .prepare("SELECT id, name, about, agent FROM devices ORDER BY name COLLATE NOCASE")?
+        .prepare("SELECT id, name, about, agent FROM devices WHERE NOT temporary ORDER BY name COLLATE NOCASE")?
         .query_map([], |r| {
             let id: i64 = r.get(0)?;
             let about: Value = serde_json::from_str(&r.get::<_, String>(2)?).unwrap_or(Value::Null);
@@ -291,7 +291,7 @@ pub async fn update(
     admin_only(&user)?;
     let rows: Vec<(i64, String, String, String)> = {
         let db = app.db.lock().unwrap();
-        db.prepare("SELECT id, name, about, agent FROM devices")?
+        db.prepare("SELECT id, name, about, agent FROM devices WHERE NOT temporary")?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
             .collect::<Result<Vec<_>, _>>()?
     };
@@ -338,7 +338,7 @@ pub async fn update_one(app: &Arc<App>, user: &User, ip: &ClientIp, id: i64) -> 
         .db
         .lock()
         .unwrap()
-        .query_row("SELECT name, about, agent FROM devices WHERE id = ?1", params![id], |r| {
+        .query_row("SELECT name, about, agent FROM devices WHERE id = ?1 AND NOT temporary", params![id], |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?))
         })?;
     let about: Value = serde_json::from_str(&about).unwrap_or(Value::Null);

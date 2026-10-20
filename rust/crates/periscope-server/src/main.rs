@@ -299,7 +299,8 @@ async fn main() -> Result<()> {
         .route("/join/{token}", get(devices::link_info))
         .route("/help-code", post(devices::help_code_link))
         .route("/enroll", post(devices::enroll))
-        .route("/agent", get(agents::connect).delete(agents::leave));
+        .route("/agent", get(agents::connect).delete(agents::leave))
+        .route("/agent/handoff", post(agents::handoff));
     let router = Router::new()
         .nest("/api", api)
         .route("/auth/oidc/{id}/start", get(oidc::start))
@@ -313,6 +314,7 @@ async fn main() -> Result<()> {
         .route("/connect/{id}", get(connect::page))
         .route("/share/{token}", get(share::page))
         .route("/help/{token}/run.sh", get(devices::help_script))
+        .route("/help/{token}/Periscope-Help.exe", get(devices::help_exe))
         .fallback(web::serve)
         .layer(axum::middleware::from_fn_with_state(app.clone(), guard::layer))
         .with_state(app.clone());

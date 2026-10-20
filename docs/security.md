@@ -28,7 +28,14 @@
   anyone sees their screen. They can stop any file on its way, from the
   agent's tray menu or the phone. Sharing from the browser is watch-only
   by design: the page can't take control of anything, and it shares only
-  the screen or window they pick, until they stop.
+  the screen or window they pick, until they stop. **Periscope Help** (for
+  control on Windows) installs nothing and changes no settings, runs only
+  for the one help link it was downloaded with, asks before anyone
+  connects, and ends when its window is closed. The link is appended to
+  the program as your server hands it out: a copy carries only that link,
+  and it still asks before anyone connects. A helper's session offers
+  Connect to it only when your server says it was handed over from the
+  person they're watching.
 - **Block Keyboard and Mouse** is only for a computer's owner and admins
   (never through a share, never on a computer someone is being helped on),
   an admin can turn it off, and **Ctrl+Alt+Del** at the computer always

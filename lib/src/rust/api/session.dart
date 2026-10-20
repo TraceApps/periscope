@@ -326,6 +326,11 @@ sealed class BridgeEvent with _$BridgeEvent {
     String? why,
   }) = BridgeEvent_AgentInputBlock;
 
+  /// Someone helped from a browser started Periscope Help: their computer
+  /// is this server device, to control there.
+  const factory BridgeEvent.agentHandoff({required PlatformInt64 device}) =
+      BridgeEvent_AgentHandoff;
+
   /// A chat message from whoever's at the agent's computer: its id, their
   /// name, the text, and when (seconds since 1970).
   const factory BridgeEvent.agentChat({
