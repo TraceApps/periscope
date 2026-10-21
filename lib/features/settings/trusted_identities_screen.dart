@@ -73,9 +73,8 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
   Widget _group(
     String title,
     IconData icon,
-    KnownHosts store, {
-    required bool hex,
-  }) {
+    KnownHosts store,
+  ) {
     final c = PsColors.of(context);
     final entries = store.entries.entries.toList()
       ..sort((a, b) => a.key.compareTo(b.key));
@@ -95,7 +94,8 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
                   icon: icon,
                   title: e.key,
                   below: SelectableText(
-                    hex ? formatFingerprint(e.value) : e.value,
+                    // Grouped for comparing by eye, as the web shows it.
+                    formatFingerprint(e.value),
                     style: monoStyle(context, size: 12, color: c.textFaint),
                   ),
                   trailing: IconButton(
@@ -120,13 +120,11 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
                   context.l10n.trustedSshKeys,
                   PsIcons.terminalWindow,
                   _ssh,
-                  hex: false,
                 ),
                 _group(
                   context.l10n.trustedRdpCerts,
                   PsIcons.desktopTower,
                   _rdp,
-                  hex: true,
                 ),
               ],
             ),

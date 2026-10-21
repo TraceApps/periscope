@@ -2397,6 +2397,7 @@ viewOnlyBtn.addEventListener('click', () => {
   if (limits.has('control')) { notice('You can look at this computer, not control it.'); return; }
   viewOnly = false;
   refreshBar();
+  notice('Your mouse, keyboard and clipboard reach the remote again.');
 });
 const togglePip = () => (document.pictureInPictureElement
   ? document.exitPictureInPicture() : video.requestPictureInPicture()).catch(() => {});
@@ -2428,6 +2429,8 @@ function wireMore(send, pcNow, files) {
       a.download = `${COMPUTER} ${when}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      // As the app and the web console say it.
+      notice('Screenshot saved.');
     }, 'image/png');
   };
   moreBtn.addEventListener('click', () => openMenu(document.getElementById('moreMenu'), moreBtn, [
@@ -2439,8 +2442,8 @@ function wireMore(send, pcNow, files) {
       '-',
     ] : []),
     ...(limits.has('control') ? [] : [viewOnly
-      ? { label: 'Take Control', icon: 'hand-grabbing', act: () => { viewOnly = false; refreshBar(); } }
-      : { label: 'View Only', icon: 'eyeglasses', act: () => { viewOnly = true; refreshBar(); } }]),
+      ? { label: 'Take Control', icon: 'hand-grabbing', act: () => { viewOnly = false; refreshBar(); notice('Your mouse, keyboard and clipboard reach the remote again.'); } }
+      : { label: 'View Only', icon: 'eyeglasses', act: () => { viewOnly = true; refreshBar(); notice('View only: your mouse, keyboard and clipboard stay on this device.'); } }]),
     // With any mouse at all: a phone's or tablet's main pointer is its
     // touchscreen even with one plugged in.
     ...(viewOnly || !matchMedia('(any-pointer: fine)').matches ? [] : [{ label: 'Capture Mouse', icon: 'crosshair', act: captureMouse }]),
@@ -2449,13 +2452,13 @@ function wireMore(send, pcNow, files) {
       keys(['ControlLeft', 'AltLeft', 'Delete'], true);
       keys(['Delete', 'AltLeft', 'ControlLeft'], false);
     } }]),
+    // Reading the clipboard needs a secure page (HTTPS).
+    ...(navigator.clipboard?.readText && !viewOnly && !limits.has('control') ? [{ label: 'Type Clipboard Text', icon: 'clipboard-text',
+      act: () => navigator.clipboard.readText().then(t => (t ? type(t) : notice('The clipboard has no text to type.'))).catch(() => {}) }] : []),
     // Only the computer's owner or an admin, where it can; Unblock while
     // only watching too, so it's never out of reach.
     ...((!viewOnly && about.block_input) || inputBlocked ? [{ label: inputBlocked ? 'Unblock Keyboard and Mouse' : 'Block Keyboard and Mouse',
       icon: 'hand-palm', act: () => send(`B ${inputBlocked ? 0 : 1}`) }] : []),
-    // Reading the clipboard needs a secure page (HTTPS).
-    ...(navigator.clipboard?.readText && !viewOnly && !limits.has('control') ? [{ label: 'Type Clipboard Text', icon: 'clipboard-text',
-      act: () => navigator.clipboard.readText().then(t => (t ? type(t) : notice('The clipboard has no text to type.'))).catch(() => {}) }] : []),
     // While only watching too, as the app's: a copy here, not input there.
     ...(clip.there ? [{ label: "Copy the Computer's Clipboard", icon: 'copy', act: () => navigator.clipboard.writeText(clip.there)
       .then(() => notice('Copied.'), () => notice("The browser didn't allow that.")) }] : []),
@@ -3229,13 +3232,14 @@ function wireFiles() {
       if (press) {
         for (const k of ['k ControlLeft 1', 'k KeyV 1', 'k KeyV 0', 'k ControlLeft 0']) input(k);
       }
-      notice(count === 1 ? `Sent ${items.find(i => i.file).file.name}` : `Sent ${count} files`);
+      // The app's words (fileClipSent).
+      notice(count === 1 ? 'File sent' : `${count} files sent`);
     } catch (e) {
       // Stopped: nothing is pasted (what was sent waits in the agent's own
       // folder for files to paste, which it clears).
       if (stopped) { notice('Canceled'); return; }
       if (e.stopped) { notice('They stopped this transfer.'); return; }
-      notice(`Couldn't send: ${e.message}`);
+      notice(`Files didn't transfer: ${e.message}`);
       throw e;
     }
   }
@@ -3332,7 +3336,7 @@ function wireFiles() {
       if (stopped) { notice('Canceled'); return; }
       notice(all.length === 1 ? `Saved ${all[0].rel.split('/').pop()}` : `Saved ${all.length} files`);
     } catch (e) {
-      notice(e.stopped ? 'They stopped this transfer.' : `Couldn't save: ${e.message}`);
+      notice(e.stopped ? 'They stopped this transfer.' : `Files didn't transfer: ${e.message}`);
     }
   });
   pick.addEventListener('change', () => { send([...pick.files]); pick.value = ''; });

@@ -1384,8 +1384,11 @@ class _TransferPanel extends StatelessWidget {
                       ),
                       const SizedBox(width: Tk.s2),
                       Tooltip(
-                        // Who stopped it, as the browser's row says.
-                        message: x.stoppedThere ? context.l10n.filesStoppedThere : '',
+                        // Who stopped it, or why it failed, as the
+                        // browser's row says.
+                        message: x.stoppedThere
+                            ? context.l10n.filesStoppedThere
+                            : x.error ?? '',
                         child: Text(
                           x.error != null
                               ? context.l10n.filesFailed

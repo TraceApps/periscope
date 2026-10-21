@@ -55,4 +55,16 @@ void main() {
     final phone = between(viewer, 'function phoneRows()', '// A phone\'s own buttons');
     expectInOrder(phone, <String>["label: 'Monitors'", "getElementById('fitBtn').title", 'full.title', "'Touch Mode: Direct'", 'keyboardBtn.title', "label: 'Picture-in-Picture'", "label: 'Chat'"], 'viewer phone More');
   });
+
+  // More's input group: View Only, Capture Mouse, Ctrl+Alt+Del, Type
+  // Clipboard Text, Block Keyboard and Mouse (agent only), then Copy the
+  // Computer's Clipboard.
+  test('More\'s input group, the same on every side', () {
+    final appMenu = between(app, '_SessionAction.viewOnly,\n', '_SessionAction.sendFiles');
+    expectInOrder(appMenu, <String>['l.sessionViewOnly', 'l.sessionCaptureMouse', 'l.sessionCtrlAltDel', 'l.sessionTypeClipboard', 'l.sessionBlockInput', 'l.sessionCopyRemoteClipboard'], 'app More');
+    final webMenu = between(web, "t('sessionTakeControl')", "t('sessionCopyRemoteClipboard')");
+    expectInOrder(webMenu, <String>["t('sessionCaptureMouse')", "t('sessionCtrlAltDel')", "t('sessionTypeClipboard')"], 'web More');
+    final viewerMenu = between(viewer, "label: 'View Only'", "label: 'Send Files'");
+    expectInOrder(viewerMenu, <String>["label: 'Capture Mouse'", "label: 'Send Ctrl+Alt+Del'", "label: 'Type Clipboard Text'", "'Block Keyboard and Mouse'", "label: \"Copy the Computer's Clipboard\""], 'viewer More');
+  });
 }

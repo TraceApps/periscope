@@ -28,15 +28,15 @@
   import { savePreview } from '../lib/term-preview-store.js';
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { toast } from '../lib/toast.svelte.js';
-  import { THEMES } from '../lib/terminal-themes.js';
-  import { syncPrefs } from '../lib/appearance.svelte.js';
+  import { THEMES, themeFor, pageAccent } from '../lib/terminal-themes.js';
+  import { syncPrefs, appearance } from '../lib/appearance.svelte.js';
   import { terminalPrefs, setTerminalFont, setTerminalTheme, reloadTerminalTheme } from '../lib/terminal-prefs.svelte.js';
   import SshSignIn from '../lib/SshSignIn.svelte';
   import SshPrompts from '../lib/SshPrompts.svelte';
 
   // creds: what was typed for this host earlier in this page (kept only in its
   // memory, to open another session without asking again).
-  let { hostId: id, active = true, creds = null, onTitle = () => {}, onState = () => {}, onSignedIn = () => {} } = $props();
+  let { hostId: id, active = true, creds = null, onTitle = () => {}, onState = () => {}, onSignedIn = () => {}, onBack = null } = $props();
   let host = $state(null);
   // form, connecting, prompts (the host's own sign-in questions), terminal or ended.
   let stage = $state('form');
@@ -147,7 +147,14 @@
   });
   $effect(() => {
     const k = terminalPrefs.theme;
-    if (term && k !== themeKey) { themeKey = k; term.options.theme = THEMES[k].theme; }
+    if (term && k !== themeKey) { themeKey = k; term.options.theme = themeFor(k, pageAccent()); }
+  });
+  // A new accent (or light and dark) while it's open: Periscope's cursor
+  // follows it.
+  $effect(() => {
+    void appearance.accent;
+    void appearance.theme;
+    if (term && themeKey === 'periscope') term.options.theme = themeFor(themeKey, pageAccent());
   });
 
   // The app's choice of colors, if it chose later than this browser did.
@@ -155,7 +162,7 @@
     syncPrefs().then(() => {
       reloadTerminalTheme();
       const k = terminalPrefs.theme;
-      if (k !== themeKey) { themeKey = k; if (term) term.options.theme = THEMES[k].theme; }
+      if (k !== themeKey) { themeKey = k; if (term) term.options.theme = themeFor(k, pageAccent()); }
     });
   });
 
@@ -420,7 +427,7 @@
   function setTheme(key) {
     setTerminalTheme(key);
     themeKey = terminalPrefs.theme;
-    if (term) term.options.theme = THEMES[key].theme;
+    if (term) term.options.theme = themeFor(key, pageAccent());
   }
   function sendSize() {
     if (socket?.readyState === 1 && term) socket.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
@@ -503,7 +510,7 @@
   }
 
   function startTerminal() {
-    term = new Terminal({ cursorBlink: true, fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize, scrollback: 8000, allowProposedApi: true, theme: THEMES[themeKey].theme });
+    term = new Terminal({ cursorBlink: true, fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize, scrollback: 8000, allowProposedApi: true, theme: themeFor(themeKey, pageAccent()) });
     fit = new FitAddon();
     // The folder the shell says it's in (OSC 7), for Browse Files there.
     term.parser.registerOscHandler(7, (data) => {
@@ -569,6 +576,7 @@
   <SessionState inline kind={stage} name={host.label} detail={error || (stage === 'ended' ? t('sessionEndedDetail') : '')} technical={stage === 'failed' ? technical : ''}
     onRetry={stage === 'failed' ? () => connect(null) : again}
     onWake={stage === 'failed' && host.mine && host.options?.mac ? () => { stage = 'form'; waking = true; } : null}
+    onBack={onBack ? () => { close(); onBack(); } : null} backLabel={t('sessionBackToComputers')}
     onEdit={() => { close(); stage = 'form'; }} editLabel={t('sessionChangeSignIn')} />
 {:else if error}
   <p class="error" role="alert">{error}</p>

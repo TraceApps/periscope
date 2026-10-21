@@ -454,8 +454,8 @@ class _BackupsScreenState extends State<BackupsScreen>
         title: l.bkSchedule,
         footer: locked
             ? l.bkLocked
-            : schedule != 'off' && next != null
-            ? l.bkNext(whenText(context, next))
+            : schedule != 'off'
+            ? _scheduleHint(l, d, schedule, next)
             : null,
         children: <Widget>[
           SettingsRow(
@@ -481,10 +481,7 @@ class _BackupsScreenState extends State<BackupsScreen>
             SettingsLink(
               icon: PsIcons.calendarDots,
               title: l.bkTime(zone),
-              value: switch (_localTime('${d['time']}', (d['offset'] as num?)?.toInt() ?? 0)) {
-                final local? => l.bkTimeValue('${d['time']}', zone, local),
-                null => l.backupServerTimeIn('${d['time']}', zone),
-              },
+              value: _at(l, d),
               onTap: locked ? null : () => unawaited(_pickTime()),
             ),
             SettingsLink(
@@ -524,6 +521,12 @@ class _BackupsScreenState extends State<BackupsScreen>
       ),
       SettingsGroup(
         title: l.bkKept,
+        // Where they are, as the web says it.
+        footer: switch ('${d['folder'] ?? ''}') {
+          '' => null,
+          final f when f.startsWith('/data') => l.backupServerFolderInData(f),
+          final f => l.backupServerFolder(f),
+        },
         children: <Widget>[
           if (_backups.isEmpty)
             SettingsRow(icon: PsIcons.archive, title: l.bkNone)
@@ -587,6 +590,27 @@ class _BackupsScreenState extends State<BackupsScreen>
         ],
       ),
     ];
+  }
+
+  // The time a backup is made: "03:00 Europe/Berlin (9:00 PM here)".
+  String _at(AppLocalizations l, Map<String, Object?> d) {
+    final zone = '${d['zone'] ?? 'UTC'}';
+    return switch (_localTime('${d['time']}', (d['offset'] as num?)?.toInt() ?? 0)) {
+      final local? => l.bkTimeValue('${d['time']}', zone, local),
+      null => l.backupServerTimeIn('${d['time']}', zone),
+    };
+  }
+
+  // When backups are made, in the web's sentence: "A backup every Sunday at
+  // 03:00 UTC. Next: Oct 12, 2026, 3:00 AM."
+  String _scheduleHint(AppLocalizations l, Map<String, Object?> d, String schedule, int? next) {
+    final at = _at(l, d);
+    final every = switch (schedule) {
+      'daily' => l.backupServerEveryDay(at),
+      'weekly' => l.backupServerEverySunday(at),
+      _ => l.backupServerEveryMonth(at),
+    };
+    return next == null ? every : '$every ${l.backupServerNext(whenText(context, next))}';
   }
 
   String _ago(BuildContext context, int at) {

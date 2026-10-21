@@ -939,7 +939,8 @@ a computer that nobody is at. (A build that stays up for a minute and a half
 is kept.)
 
 **Deploy** shows each computer's agent version. After you update the
-server's image, **Update All** sends every online computer the new agent:
+server's image, **Update All** (its count is the online computers that are
+behind: only they can be told) sends every online computer the new agent:
 it downloads it, checks it, waits until nobody's connected, and restarts
 itself. In **Computers**, a computer whose agent is older than the server's
 says so under its name; admins can update just that one from there

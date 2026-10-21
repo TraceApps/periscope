@@ -153,9 +153,11 @@ Future<String?> askPassword(
   required String title,
   required String body,
   required String confirm,
+  bool danger = false,
 }) => showDialog<String>(
   context: context,
-  builder: (_) => _AskPassword(title: title, body: body, confirm: confirm),
+  builder: (_) =>
+      _AskPassword(title: title, body: body, confirm: confirm, danger: danger),
 );
 
 class _AskPassword extends StatefulWidget {
@@ -163,10 +165,12 @@ class _AskPassword extends StatefulWidget {
     required this.title,
     required this.body,
     required this.confirm,
+    this.danger = false,
   });
   final String title;
   final String body;
   final String confirm;
+  final bool danger;
 
   @override
   State<_AskPassword> createState() => _AskPasswordState();
@@ -214,6 +218,7 @@ class _AskPasswordState extends State<_AskPassword> {
           child: Text(context.l10n.commonCancel),
         ),
         FilledButton(
+          style: widget.danger ? dangerButtonStyle(context) : null,
           onPressed: _password.text.isEmpty
               ? null
               : () => Navigator.of(context).pop(_password.text),

@@ -2,6 +2,7 @@
      its environment decides and this shows. -->
 <script>
   import { t } from '../lib/i18n.js';
+  import { bytes } from '../lib/health.js';
   import { api } from '../lib/api.js';
   import { server } from '../lib/server.svelte.js';
   import SsoCard from '../lib/SsoCard.svelte';
@@ -155,7 +156,6 @@
     }
   }
 
-  const mb = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${(n / 1e6).toFixed(1)} MB`);
   const relayHost = $derived.by(() => {
     if (!info?.relay) return '';
     if (info.relay.address) return info.relay.address;
@@ -243,7 +243,7 @@
     <section class="card panel" aria-labelledby="files-where">
       <h2 id="files-where">{t('adminFolders')}</h2>
       <dl>
-        <dt>{t('adminAboutData')}</dt><dd><span class="mono">{info.data.folder}</span><span class="hint">{mb(info.data.size)}</span></dd>
+        <dt>{t('adminAboutData')}</dt><dd><span class="mono">{info.data.folder}</span><span class="hint">{bytes(info.data.size)}</span></dd>
         <dt>{t('adminAboutBuilds')}</dt><dd><span class="mono">{info.agents_folder}</span></dd>
       </dl>
     </section>

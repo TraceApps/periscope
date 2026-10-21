@@ -106,6 +106,7 @@
       onTitle={(title) => (tab.title = title)}
       onState={(stage) => (tab.stage = stage)}
       onSignedIn={(c) => { signedIn[tab.hostId] = c; }}
+      {onBack}
     />
   </div>
 {/each}

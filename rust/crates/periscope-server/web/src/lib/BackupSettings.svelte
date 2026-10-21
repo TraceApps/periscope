@@ -4,6 +4,7 @@
 <script>
   import { untrack } from 'svelte';
   import { t } from './i18n.js';
+  import { bytes } from './health.js';
   import { api, sendFile, whenBack, passphraseHeader } from './api.js';
   import PassphrasePrompt from './PassphrasePrompt.svelte';
   import Segmented from './Segmented.svelte';
@@ -233,7 +234,8 @@
   const tokenOff = () => tokenCall('DELETE');
   const pullCommand = (token) => `curl -fsS -H "Authorization: Bearer ${token}" -o periscope-$(date +%F).db.gz ${location.origin}/api/backups/pull`;
 
-  const size = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
+  // In powers of 1024, as the app's formatBytes.
+  const size = bytes;
   const when = (at) => new Date(at * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
   // The scheduled time is in the server's time zone; where this browser's
   // differs, it's said here too.
@@ -333,8 +335,8 @@
       <h3>{t('bkPull')}</h3>
       <div class="actions">
         {#if info.pull}
-          <button class="button small danger-text" type="button" disabled={tokenBusy} onclick={() => (asking = 'off')}>{t('bkPullOff')}</button>
           <button class="button small" type="button" disabled={tokenBusy} onclick={() => (asking = 'remake')}>{t('bkPullRemake')}</button>
+          <button class="button small danger-text" type="button" disabled={tokenBusy} onclick={() => (asking = 'off')}>{t('bkPullOff')}</button>
         {:else}
           <button class="button small" type="button" disabled={tokenBusy} onclick={makeToken}>{t('bkPullMake')}</button>
         {/if}
@@ -361,7 +363,7 @@
     {/snippet}
     {#snippet footer(close)}
       <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
-      <button class="button primary" type="button" onclick={() => restore(restoring.name)}>{t('bkRestore')}</button>
+      <button class="button danger" type="button" onclick={() => restore(restoring.name)}>{t('bkRestore')}</button>
     {/snippet}
   </Modal>
 {/if}
@@ -374,7 +376,7 @@
     {/snippet}
     {#snippet footer(close)}
       <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
-      <button class="button primary" type="button" onclick={() => fromFile()}>{t('bkRestore')}</button>
+      <button class="button danger" type="button" onclick={() => fromFile()}>{t('bkRestore')}</button>
     {/snippet}
   </Modal>
 {/if}

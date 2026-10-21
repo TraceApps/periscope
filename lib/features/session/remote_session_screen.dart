@@ -3545,11 +3545,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     );
     final error = done.error;
     if (error != null) {
-      if (error != 'Canceled') {
-        messenger.showSnackBar(
-          SnackBar(content: Text(l.fileClipFailed(error))),
-        );
-      }
+      // Canceled here: said so, as the web console's page does.
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            error == 'Canceled' ? l.filesCanceled : l.fileClipFailed(error),
+          ),
+        ),
+      );
       return;
     }
     if (done.upload) {

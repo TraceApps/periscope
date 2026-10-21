@@ -57,11 +57,11 @@ the web console:
 - **Keyboard** (on touch screens): brings up your keyboard to type on the
   computer, with a row above it for Esc, Tab, Ctrl, Alt, Shift, Meta, the
   arrows, paging keys, F1 to F12 and Ctrl+Alt+Del.
-- **More:** View Only or Take Control, Send Ctrl+Alt+Del, Block Keyboard
-  and Mouse (see [Periscope Agent](agent.md#connecting-from-the-app); for a
-  computer's owner and admins, where it can), Type Clipboard Text, Copy the
-  Computer's Clipboard, Send Files, Browse Files, Capture Mouse,
-  Picture-in-Picture, Mute, Save Screenshot, Frame Pacing, Show Performance,
+- **More:** View Only or Take Control, Capture Mouse, Send Ctrl+Alt+Del,
+  Type Clipboard Text, Block Keyboard and Mouse (see
+  [Periscope Agent](agent.md#connecting-from-the-app); for a computer's
+  owner and admins, where it can), Copy the Computer's Clipboard, Send
+  Files, Browse Files, Picture-in-Picture, Mute, Save Screenshot, Frame Pacing, Show Performance,
   Session Info and Disconnect. **Unblock Keyboard and Mouse** stays there while
   they're blocked, even in View Only.
 

@@ -328,7 +328,7 @@ void main() {
 
     await tester.tap(menuOf('Build Box'));
     await tester.pumpAndSettle();
-    expect(find.text('Open Terminal'), findsOneWidget);
+    expect(find.text('Connect'), findsOneWidget);
     expect(find.text('Save a Copy'), findsOneWidget);
     expect(
       find.text('Vic shared this host with you. Save a copy to change it.'),

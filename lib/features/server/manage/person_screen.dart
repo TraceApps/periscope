@@ -191,6 +191,16 @@ class _PersonScreenState extends State<PersonScreen>
               made!['url'] as String,
               style: monoStyle(ctx, size: 12),
             ),
+            // When it stops working, as the web says it.
+            if (made!['expires'] is num) ...<Widget>[
+              const SizedBox(height: Tk.s2),
+              Text(
+                l.peopleLinkWorksOnce(
+                  untilText(ctx, (made!['expires'] as num).toInt()),
+                ),
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+            ],
             if (made!['emailed'] == true) ...<Widget>[
               const SizedBox(height: Tk.s3),
               Text(l.peopleResetEmailed),

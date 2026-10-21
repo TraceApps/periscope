@@ -122,6 +122,7 @@ class _DeployScreenState extends State<DeployScreen>
     final behind = devices
         .where((d) => d['state'] == 'behind' && d['online'] == true)
         .length;
+    final anyBehind = devices.any((d) => d['state'] == 'behind');
     final current = devices.where((d) => d['state'] == 'current').length;
     return <Widget>[
       // As the web console's: how many are on the newest build, the builds
@@ -183,7 +184,8 @@ class _DeployScreenState extends State<DeployScreen>
             SettingsLink(
               icon: PsIcons.arrowCircleUp,
               title: l.deployUpdateAll(behind),
-              subtitle: behind == 0 ? l.deployUpdateNone : null,
+              // Up to date only when none is behind, offline ones too.
+              subtitle: anyBehind ? null : l.deployUpdateNone,
               onTap: behind == 0 ? null : () => unawaited(_updateAll()),
             ),
         ],

@@ -44,7 +44,10 @@ The person at the other end can stop a transfer too: someone at a computer
 with Periscope Agent (its tray menu, see
 [Periscope Agent](agent.md#the-tray-icon-and-settings)), or a phone being
 helped (see [Help Someone](server.md#help-someone)). It then says
-**Stopped**, with "They stopped this transfer.", rather than Failed.
+**Stopped**, with "They stopped this transfer.", rather than Failed, in the
+app, and for uploads in the web console's file browser (its downloads go to
+the browser's own). A transfer that failed says
+why when you point at (or long-press) its **Failed**.
 
 ## Where saved files go
 

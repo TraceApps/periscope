@@ -8228,11 +8228,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bkKeepAsk => 'Keep how many backups? (1 to 99)';
 
   @override
-  String bkNext(String when) {
-    return 'Next backup: $when';
-  }
-
-  @override
   String bkFailed(String why) {
     return 'The last backup failed: $why';
   }

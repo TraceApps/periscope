@@ -105,8 +105,8 @@ impl Call {
         loop {
             match tokio::time::timeout(ANSWER_WITHIN, self.rx.recv()).await {
                 Ok(Some(Frame::Text(v))) => {
-                    if let Some(e) = v["error"].as_str() {
-                        return Err(ApiError::new(StatusCode::BAD_REQUEST, e.to_owned()));
+                    if let Some(e) = refusal(&v) {
+                        return Err(e);
                     }
                     match whole(&mut parts, v) {
                         Some(v) => return Ok(v),
@@ -119,6 +119,15 @@ impl Call {
             }
         }
     }
+}
+
+/// An agent's answer that ends a transfer early: the person at the computer
+/// stopping it (410 Gone, so a browser can say "They stopped this transfer"
+/// rather than Failed, as the app's agent_files does), or an error there.
+fn refusal(v: &Value) -> Option<ApiError> {
+    let e = v["error"].as_str()?;
+    let status = if v["stopped"].as_bool() == Some(true) { StatusCode::GONE } else { StatusCode::BAD_REQUEST };
+    Some(ApiError::new(status, e.to_owned()))
 }
 
 /// A long folder's answer put back together (the agent sends one too long
@@ -261,11 +270,25 @@ pub async fn upload(
     }
     let mut stream = body.into_data_stream();
     let mut total = 0usize;
+    // Stopped at the computer (its tray's Stop), or refused there: nothing
+    // more goes to it, and the rest is read and dropped so the browser
+    // hears why rather than a broken connection.
+    let mut refused: Option<ApiError> = None;
     while let Some(part) = stream.next().await {
         let part = part.map_err(|_| ApiError::new(StatusCode::BAD_REQUEST, "The upload broke off."))?;
         total += part.len();
         if total > UPLOAD_MAX {
             return Err(ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, format!("Up to {} MB at a time.", UPLOAD_MAX / 1_000_000)));
+        }
+        while refused.is_none() {
+            match call.rx.try_recv() {
+                Ok(Frame::Text(v)) => refused = refusal(&v),
+                Ok(Frame::Bin(_)) => {}
+                Err(_) => break,
+            }
+        }
+        if refused.is_some() {
+            continue;
         }
         for piece in part.chunks(CHUNK) {
             let mut frame = Vec::with_capacity(4 + piece.len());
@@ -278,6 +301,9 @@ pub async fn upload(
         if total % (4 * 1024 * 1024) < part.len() {
             tokio::time::sleep(Duration::from_millis(40)).await;
         }
+    }
+    if let Some(e) = refused {
+        return Err(e);
     }
     call.send(json!({ "type": "files", "req": { "op": "end", "id": call.id } }))?;
     // The agent's answer to the end, after everything it was sent.
@@ -338,5 +364,21 @@ mod whole_tests {
         assert_eq!(names, ["a", "b", "c"]);
         // Anything else as it came.
         assert_eq!(whole(&mut Vec::new(), json!({ "id": 2, "ok": true })), Some(json!({ "id": 2, "ok": true })));
+    }
+}
+
+#[cfg(test)]
+mod refusal_tests {
+    use super::refusal;
+    use axum::http::StatusCode;
+    use serde_json::json;
+
+    #[test]
+    fn a_stop_at_the_computer_is_gone_and_an_error_a_bad_request() {
+        let stopped = refusal(&json!({ "id": 1, "error": "They stopped this transfer", "stopped": true })).unwrap();
+        assert_eq!((stopped.0, stopped.1.as_str()), (StatusCode::GONE, "They stopped this transfer"));
+        let failed = refusal(&json!({ "id": 1, "error": "Disk full" })).unwrap();
+        assert_eq!(failed.0, StatusCode::BAD_REQUEST);
+        assert!(refusal(&json!({ "id": 1, "ready": true })).is_none());
     }
 }

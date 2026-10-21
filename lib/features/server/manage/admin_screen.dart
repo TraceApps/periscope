@@ -14,6 +14,7 @@ import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
 import '../provider_logo.dart';
+import '../../files/downloads.dart' show formatBytes;
 import 'backups_screen.dart';
 import 'deploy_screen.dart';
 import 'manage_common.dart';
@@ -727,9 +728,8 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
   }
 }
 
-String _size(int bytes) => bytes > 1000000000
-    ? '${(bytes / 1e9).toStringAsFixed(1)} GB'
-    : '${(bytes / 1e6).toStringAsFixed(1)} MB';
+// In powers of 1024, as every other size here and on the web.
+String _size(int bytes) => formatBytes(bytes);
 
 /// The SMTP settings; saving, or trying them without saving.
 class _EmailDialog extends StatefulWidget {

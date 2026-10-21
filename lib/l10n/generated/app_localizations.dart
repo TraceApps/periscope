@@ -13444,12 +13444,6 @@ abstract class AppLocalizations {
   /// **'Keep how many backups? (1 to 99)'**
   String get bkKeepAsk;
 
-  /// No description provided for @bkNext.
-  ///
-  /// In en, this message translates to:
-  /// **'Next backup: {when}'**
-  String bkNext(String when);
-
   /// No description provided for @bkFailed.
   ///
   /// In en, this message translates to:

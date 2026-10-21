@@ -7,10 +7,18 @@
   import TerminalSample from './TerminalSample.svelte';
   import { t } from './i18n.js';
   import { snippets } from './snippets.svelte.js';
-  import { THEMES } from './terminal-themes.js';
+  import { THEMES, themeFor, pageAccent } from './terminal-themes.js';
   import { terminalPrefs, setTerminalFont, setTerminalTheme } from './terminal-prefs.svelte.js';
+  import { appearance } from './appearance.svelte.js';
 
   let managing = $state(false);
+  // The page's accent, again whenever it's changed (on this same page, in
+  // Appearance), so Periscope's cursor follows it as the app's sample does.
+  const accent = $derived.by(() => {
+    void appearance.accent;
+    void appearance.theme;
+    return pageAccent();
+  });
 </script>
 
 <section class="card panel" aria-labelledby="terminal-settings">
@@ -28,7 +36,7 @@
     {#each Object.entries(THEMES) as [key, theme] (key)}
       <button class="theme" class:on={terminalPrefs.theme === key} type="button" role="radio" aria-checked={terminalPrefs.theme === key}
         onclick={() => setTerminalTheme(key)}>
-        <TerminalSample theme={theme.theme} selected={terminalPrefs.theme === key} />
+        <TerminalSample theme={themeFor(key, accent)} selected={terminalPrefs.theme === key} />
         <span class="name">{theme.name}</span>
       </button>
     {/each}
@@ -43,7 +51,7 @@
       <span class="value">{terminalPrefs.font} pt</span>
     </div>
   </div>
-  <TerminalSample theme={THEMES[terminalPrefs.theme].theme} size={terminalPrefs.font} />
+  <TerminalSample theme={themeFor(terminalPrefs.theme, accent)} size={terminalPrefs.font} />
   <p class="hint">{t('settingsTerminalFooter')}</p>
 </section>
 

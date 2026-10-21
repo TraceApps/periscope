@@ -3307,8 +3307,6 @@
   "bkKeepValue": "{n} backups",
   "@bkKeepValue": {"placeholders": {"n": {"type": "String"}}},
   "bkKeepAsk": "Keep how many backups? (1 to 99)",
-  "bkNext": "Next backup: {when}",
-  "@bkNext": {"placeholders": {"when": {"type": "String"}}},
   "bkFailed": "The last backup failed: {why}",
   "@bkFailed": {"placeholders": {"why": {"type": "String"}}},
   "bkKept": "Kept Backups",

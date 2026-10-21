@@ -26,6 +26,8 @@
 - **Agent downloads are sent in pieces as they're read,** rather than read whole into memory first.
 - **A phone or browser being helped that stops sharing reads "The session was ended on (it)" in the browser viewer,** as in the app, rather than "ended from the server".
 - **A help device that leaves on purpose ends its help session at once** (Stop Sharing on the help page), and Activity says the help session ended, rather than that the computer left.
+- **The app and the web console match in more places:** Connect on every host's menu in the app; the backup schedule said the same way, with where backups are kept, in the app; Restore asks in red on the web; Update All counts only the online computers (only they can be told); the web terminal's ended page has Back to Computers, and its cursor follows your accent; the web file browser's buttons in the app's order; SSH fingerprints in groups of four in the app; turning off two-step sign-in in red in the app; the invite and reset links say when they stop working, and the app asks for an email only when the server can send one; the browser viewer says View Only's notices and "Screenshot saved.", and words its file notices as the app does.
+- **Sizes read the same everywhere,** in powers of 1024 (the web's Shared Files, Deploy, Server and backups, and the app's Server).
 
 ### Fixed
 
@@ -44,6 +46,9 @@
 - **Uninstalling the Windows service removes everything:** the agent's icon in the taskbar exits with it (it kept the program open), and the Program Files folder goes too, even when the uninstall is run from the program in it.
 - **The Windows notice that files are on their way no longer covers the menu** it points to: opening the menu takes it down.
 - **Chat times from a phone being helped** showed a date thousands of years away: they're sent in seconds now.
+- **A web console upload stopped at the computer** (its tray's Stop) says Stopped, as in the app, rather than Failed, and the server stops passing it on to the computer at once rather than sending the rest.
+- **A failed transfer in the app says why** (point at or long-press Failed), and canceling an RDP clipboard download says Canceled.
+- **Each row in the web console's file browser Transfers list is one line again,** rather than a tall gap with the name and its bar far apart.
 
 ## [1.0.0-dev13] - 2026-10-15
 

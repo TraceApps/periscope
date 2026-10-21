@@ -84,11 +84,8 @@ class _HostActions extends StatelessWidget {
             Protocol.sftp => PsIcons.folderOpen,
             _ => PsIcons.plugsConnected,
           },
-          label: switch (host.protocol) {
-            Protocol.ssh => l.hostCardOpenTerminal,
-            Protocol.sftp => l.hostCardBrowseFiles,
-            _ => l.commonConnect,
-          },
+          // Connect for every kind, as the web's menu says it.
+          label: l.commonConnect,
           accent: true,
           onTap: () => pick(HostAction.connect),
         ),

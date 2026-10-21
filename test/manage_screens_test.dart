@@ -333,6 +333,8 @@ class _Fake {
             },
           ],
         });
+      case ('GET', '/api/auth/providers'):
+        return ok({'can_reset': canEmail, 'providers': []});
       case ('POST', '/api/invites'):
         return ok({
           'token': 'n',
@@ -626,6 +628,9 @@ class _Fake {
     return http.Response('{"error":"Not found."}', 404, headers: json);
   });
 }
+
+/// Whether the fake server can send email (GET /api/auth/providers).
+bool canEmail = true;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -1057,13 +1062,24 @@ void main() {
     expect(find.text('Jay'), findsWidgets);
     expect(find.text('You'), findsOneWidget);
     expect(find.text('Invite for a member'), findsOneWidget);
+    // No email set up on the server: no address to type, as on the web.
+    canEmail = false;
     await tester.tap(find.byTooltip('Invite Person'));
-    await tester.pumpAndSettle();
+    await settle(tester);
+    expect(find.text('Email (Optional)'), findsNothing);
+    await tester.tap(find.text('Cancel'));
+    await settle(tester);
+    canEmail = true;
+    await tester.tap(find.byTooltip('Invite Person'));
+    await settle(tester);
+    expect(find.byType(TextField), findsOneWidget);
     await tester.tap(find.text('Make Invite Link'));
     await settle(tester);
     expect(fake.changes.last.$2, '/api/invites');
     expect(find.text('http://srv/invite/n'), findsOneWidget);
     expect(find.text('The link was emailed too.'), findsOneWidget);
+    // When it stops working, as the web says it.
+    expect(find.textContaining('Works once, until'), findsOneWidget);
   });
 
   testWidgets('a person has a page: facts, computers, activity, and Make '
@@ -1133,7 +1149,12 @@ void main() {
     expect(find.textContaining('4.0 KB'), findsOneWidget);
     // The server's own time zone, and this device's time where it differs.
     expect(find.text('Time (Europe/Berlin)'), findsOneWidget);
-    expect(find.textContaining('03:00 Europe/Berlin'), findsOneWidget);
+    // The time's row, and the schedule in the web's sentence.
+    expect(find.textContaining('03:00 Europe/Berlin'), findsNWidgets(2));
+    expect(find.textContaining('A backup every day at 03:00 Europe/Berlin'), findsOneWidget);
+    expect(find.textContaining('Next: '), findsOneWidget);
+    // Where they're kept, warned about inside the data folder, as the web.
+    expect(find.textContaining('Kept in /data/backups, inside the data folder'), findsOneWidget);
 
     await tester.tap(find.text('Weekly'));
     await settle(tester);

@@ -153,6 +153,9 @@
       xhr.upload.onprogress = (e) => { row.done = e.loaded; };
       xhr.onload = () => {
         if (xhr.status === 200) { row.state = 'done'; row.done = row.total; return resolve(true); }
+        // Stopped by the person at the computer (its tray's Stop): said so,
+        // as the app's row, not as a failure.
+        if (xhr.status === 410) { row.state = 'stopped'; row.why = t('filesStoppedThere'); return resolve(false); }
         row.state = 'failed';
         try { row.why = JSON.parse(xhr.responseText).error; } catch { row.why = t('filesUploadFailed', { error: `${xhr.status}` }); }
         resolve(false);
@@ -228,9 +231,10 @@
     </nav>
     <div class="bar">
       {#if parent}<button class="button small" type="button" onclick={() => load(parent)} disabled={busy}><Icon name="arrow-elbow-left-up" size={16} />{t('filesUp')}</button>{/if}
-      <button class="button small" type="button" onclick={() => (making = !making)} disabled={busy}><Icon name="folder-plus" size={16} />{t('filesNewFolder')}</button>
+      <!-- The app's order: Upload, New Folder, Refresh. -->
       <button class="button small" type="button" onclick={() => fileInput.click()} disabled={busy}><Icon name="upload-simple" size={16} />{t('filesUpload')}</button>
       <input bind:this={fileInput} type="file" multiple hidden onchange={(e) => { upload(e.currentTarget.files); e.currentTarget.value = ''; }}>
+      <button class="button small" type="button" onclick={() => (making = !making)} disabled={busy}><Icon name="folder-plus" size={16} />{t('filesNewFolder')}</button>
       <button class="button small" type="button" onclick={() => load(path)} disabled={busy}><Icon name="arrow-clockwise" size={16} />{t('filesRefresh')}</button>
     </div>
     {#if making}
@@ -248,12 +252,12 @@
         </div>
         {#each transfers as x, i (i)}
           <div class="transfer {x.state}" title={x.why || null}>
-            <Icon name={x.state === 'failed' ? 'warning-circle' : x.state === 'canceled' ? 'x-circle' : x.state === 'done' ? 'check-circle' : 'upload-simple'} size={18} />
+            <Icon name={x.state === 'failed' ? 'warning-circle' : x.state === 'canceled' || x.state === 'stopped' ? 'x-circle' : x.state === 'done' ? 'check-circle' : 'upload-simple'} size={18} />
             <div class="what">
               <span class="name">{x.name}</span>
               <div class="meter" aria-hidden="true"><span style="width: {x.total ? Math.min(1, x.done / x.total) * 100 : (x.state === 'done' ? 100 : 0)}%"></span></div>
             </div>
-            <span class="amount">{x.state === 'failed' ? t('filesFailed') : x.state === 'canceled' ? t('filesCanceled') : size(x.done)}</span>
+            <span class="amount">{x.state === 'failed' ? t('filesFailed') : x.state === 'canceled' ? t('filesCanceled') : x.state === 'stopped' ? t('filesStopped') : size(x.done)}</span>
             {#if !settled(x)}
               <button class="icon-button" type="button" title={t('filesCancelTransfer', { name: x.name })} aria-label={t('filesCancelTransfer', { name: x.name })} onclick={() => cancel(x)}><Icon name="x" size={16} /></button>
             {/if}
@@ -343,9 +347,11 @@
   .transfer { display: flex; align-items: center; gap: var(--s2); color: var(--accent); }
   .transfer.done { color: var(--online); }
   .transfer.failed { color: var(--danger); }
-  .transfer.canceled { color: var(--text-3); }
+  .transfer.canceled, .transfer.stopped { color: var(--text-3); }
   .transfer .what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; color: var(--text); }
-  .transfer .name { font-size: var(--fs-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Not the file list's .name (a 200px flex basis, which in this column
+     made each row 200px tall). */
+  .transfer .name { flex: none; display: block; font-size: var(--fs-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .transfer .meter { height: 3px; }
   .transfer .amount { font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-3); }
   .icon-button { display: inline-flex; padding: var(--s1); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); cursor: pointer; }

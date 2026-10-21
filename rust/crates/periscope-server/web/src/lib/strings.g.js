@@ -841,6 +841,8 @@ export const STRINGS = {
   "filesRename": "Rename",
   "filesSentTo": "{file} sent to {host}.",
   "filesSignInNote": "Nothing you type here is saved. It goes to the server only to sign in, and the server keeps the connection only while this page is open.",
+  "filesStopped": "Stopped",
+  "filesStoppedThere": "They stopped this transfer.",
   "filesTransfers": "Transfers",
   "filesUp": "Up One Level",
   "filesUpload": "Upload Files",

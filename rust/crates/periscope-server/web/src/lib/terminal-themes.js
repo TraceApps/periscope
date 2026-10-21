@@ -10,3 +10,16 @@ export const THEMES = {
   paper: { name: 'Paper', theme: { background: '#fafaf7', foreground: '#2b2b2b', cursor: '#7c5a0c', cursorAccent: '#fafaf7', selectionBackground: '#7c5a0c33', black: '#2b2b2b', red: '#c0392b', green: '#1e8449', yellow: '#b7950b', blue: '#1f618d', magenta: '#7d3c98', cyan: '#0b9484', white: '#bdbdbd', brightBlack: '#7f7f7f', brightRed: '#e74c3c', brightGreen: '#27ae60', brightYellow: '#d4ac0d', brightBlue: '#2e86c1', brightMagenta: '#9b59b6', brightCyan: '#17a589', brightWhite: '#2b2b2b' } },
 };
 export const DEFAULT_THEME = 'periscope';
+
+/** [key]'s colors, Periscope's own cursor in [accent] (the page's accent,
+ *  as the app's terminalColors follows the app's). */
+export function themeFor(key, accent = null) {
+  const theme = (THEMES[key] ?? THEMES[DEFAULT_THEME]).theme;
+  return key === 'periscope' && accent ? { ...theme, cursor: accent } : theme;
+}
+
+/** The page's accent as it is now (a custom one included). */
+export function pageAccent() {
+  if (typeof document === 'undefined') return null;
+  return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || null;
+}

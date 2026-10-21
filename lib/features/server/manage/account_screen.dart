@@ -294,6 +294,7 @@ class _AccountScreenState extends State<AccountScreen>
       title: l.accountTwoStep,
       body: l.accountTurnOffAsk,
       confirm: l.manageTurnOff,
+      danger: true,
     );
     if (password == null || !mounted) return;
     if (await attempt(

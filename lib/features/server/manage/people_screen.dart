@@ -235,6 +235,25 @@ class _InviteDialogState extends State<_InviteDialog> {
   String? _error;
   bool _busy = false;
 
+  /// Whether the server can send email: the address field only then, as
+  /// on the web.
+  bool _canEmail = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+      widget.server
+          .api('GET', '/auth/providers')
+          .then((r) {
+            if (mounted && r is Map) {
+              setState(() => _canEmail = r['can_reset'] == true);
+            }
+          })
+          .catchError((Object _) {}),
+    );
+  }
+
   @override
   void dispose() {
     _email.dispose();
@@ -304,6 +323,7 @@ class _InviteDialogState extends State<_InviteDialog> {
                       : l.peopleRoleMemberBody,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
+                if (_canEmail) ...<Widget>[
                 const SizedBox(height: Tk.s3),
                 TextField(
                   controller: _email,
@@ -313,6 +333,7 @@ class _InviteDialogState extends State<_InviteDialog> {
                     helperText: l.peopleInviteEmailHint,
                   ),
                 ),
+                ],
               ] else ...<Widget>[
                 Text(
                   l.peopleInviteLink,
@@ -322,6 +343,15 @@ class _InviteDialogState extends State<_InviteDialog> {
                   made['url'] as String,
                   style: monoStyle(context, size: 12),
                 ),
+                if (made['expires'] is num) ...<Widget>[
+                  const SizedBox(height: Tk.s2),
+                  Text(
+                    l.peopleLinkWorksOnce(
+                      untilText(context, (made['expires'] as num).toInt()),
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
                 if (made['emailed'] == true) ...<Widget>[
                   const SizedBox(height: Tk.s3),
                   Text(l.peopleInviteEmailed),

@@ -3,6 +3,7 @@
 <script>
   import Select from '../lib/Select.svelte';
   import { t } from '../lib/i18n.js';
+  import { bytes } from '../lib/health.js';
   import { api } from '../lib/api.js';
   import { until } from '../lib/time.js';
   import InstallCommand from '../lib/InstallCommand.svelte';
@@ -48,12 +49,14 @@
     return () => clearInterval(every);
   });
 
-  const behind = $derived((data?.devices ?? []).filter((d) => d.state === 'behind'));
+  // Only the online ones are told to update (the server can't reach the
+  // rest), so only they are counted on the button, as in the app.
+  const behind = $derived((data?.devices ?? []).filter((d) => d.state === 'behind' && d.online));
+  const anyBehind = $derived((data?.devices ?? []).some((d) => d.state === 'behind'));
   const current = $derived((data?.devices ?? []).filter((d) => d.state === 'current').length);
   const keys = $derived((data?.keys ?? []).filter((k) => showRevoked || !k.revoked));
   const revokedCount = $derived((data?.keys ?? []).filter((k) => k.revoked).length);
 
-  const mb = (n) => `${(n / 1e6).toFixed(1)} MB`;
   const short = (sha) => sha?.slice(0, 8);
   const date = (at) => new Date(at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
   // A sentence with a value set apart inside it (in code): the words before
@@ -152,7 +155,7 @@
         </p>
       </div>
       <!-- Nothing behind: says so, as the app's row does, beside the button. -->
-      {#if !behind.length}<span class="muted small">{t('deployUpdateNone')}</span>{/if}
+      {#if !anyBehind}<span class="muted small">{t('deployUpdateNone')}</span>{/if}
       <button class="button primary" type="button" disabled={busy || !behind.length} onclick={() => update(null)}>
         <Icon name="arrow-circle-up" size={18} />{t('deployUpdateAll', { count: behind.length })}
       </button>
@@ -163,7 +166,7 @@
         <div class="build">
           <span class="arch">{b.label ?? b.arch}</span>
           {#if b.sha256}
-            <span class="sub">{t('deployBuildHash', { sha: short(b.sha256) })} · {t('deployBuildInfo', { size: mb(b.size), when: date(b.modified) })}</span>
+            <span class="sub">{t('deployBuildHash', { sha: short(b.sha256) })} · {t('deployBuildInfo', { size: bytes(b.size), when: date(b.modified) })}</span>
           {:else}
             {@const [before, after] = cut(t('deployNoBuildPut', { file: MARK }))}
             <span class="sub">{before}<code>{b.file}</code>{after}</span>

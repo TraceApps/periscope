@@ -7,6 +7,7 @@
   import Select from '../lib/Select.svelte';
   import { api } from '../lib/api.js';
   import { t } from '../lib/i18n.js';
+  import { bytes } from '../lib/health.js';
   import PasswordInput from '../lib/PasswordInput.svelte';
   import { scancode, keysym } from '../lib/keys.js';
   import Icon from '../lib/Icon.svelte';
@@ -654,7 +655,6 @@
     try { await api('DELETE', `/screen-drive/${drive}/file?name=${encodeURIComponent(name)}`); } catch (e) { driveError = e.message; }
     loadFiles();
   }
-  const bytes = (n) => (n < 1e3 ? `${n} B` : n < 1e6 ? `${Math.round(n / 1e3)} KB` : n < 1e9 ? `${(n / 1e6).toFixed(1)} MB` : `${(n / 1e9).toFixed(2)} GB`);
 
   async function draw(buffer) {
     const v = new DataView(buffer);
