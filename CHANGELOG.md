@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **A long In Use line on a computer's card in the web console** ("In Use by Jodie Rivera (Pixel 11 Pro Fold)") ends in "..." inside its card, as in the app, rather than running into the next card; all of it shows when you point at it.
+
 ## [1.0.0-dev14] - 2026-10-21
 
 ### Added

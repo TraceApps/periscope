@@ -87,8 +87,8 @@
 {/snippet}
 
 {#snippet status()}
-  <span class="st" class:on={item.status === 'online'} class:sleep={asleep || item.waking}>
-    <StatusDot status={dot} pulse={item.waking} announce={false} />{word}
+  <span class="st" class:on={item.status === 'online'} class:sleep={asleep || item.waking} title={word}>
+    <StatusDot status={dot} pulse={item.waking} announce={false} /><span class="word">{word}</span>
   </span>
 {/snippet}
 
@@ -183,7 +183,7 @@
     <span class="c-name" role="cell">{@render mark(22)}<span class="c-stack">{@render name()}{#if item.owner}<span class="owner">{item.owner}</span>{/if}</span></span>
     <span class="kind-word" role="cell">{@render syncMark(12)}{KINDS[item.kind] ?? item.kind}</span>
     <span class="meta" role="cell">{meta}</span>
-    <span role="cell">{@render status()}</span>
+    <span class="c-status" role="cell">{@render status()}</span>
     <span class="meta" role="cell">{item.lastSeen ?? ''}</span>
     <span class="acts" role="cell">
       {#if asleep && onWake && !item.waking}
@@ -253,7 +253,11 @@
   a.name:hover { color: var(--accent); }
   .star { display: inline-flex; color: var(--accent); flex: none; }
   .line { display: flex; align-items: center; gap: var(--s2); min-width: 0; font-size: var(--fs-meta); }
-  .st { display: inline-flex; align-items: center; gap: 7px; color: var(--text-2); font-weight: 600; white-space: nowrap; }
+  /* A long one ("In Use by Jodie Rivera (Pixel 11 Pro Fold)") ends in
+     "..." inside the card, as the app's does, rather than running on into
+     the next card; all of it is in its tooltip. */
+  .st { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--text-2); font-weight: 600; white-space: nowrap; }
+  .st .word { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .st.on { color: var(--online); }
   .st.sleep { color: var(--asleep); }
   .meta { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3);
@@ -293,6 +297,7 @@
   .compact.picked { background: var(--accent-muted); }
   .compact .meta { margin-left: 0; }
   .c-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .c-status { display: flex; min-width: 0; }
   .c-stack { display: flex; flex-direction: column; min-width: 0; }
   .compact .acts { justify-content: flex-end; }
   @media (max-width: 900px) {
