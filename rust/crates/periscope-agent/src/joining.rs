@@ -101,10 +101,8 @@ pub enum Answer {
     /// Let in, with everything it may do.
     Yes,
     /// Let in to watch: no pointer, keyboard, files or clipboard.
-    #[cfg_attr(windows, allow(dead_code))] // Windows' box has two buttons.
     ViewOnly,
     /// Let in, and again for ten minutes without asking.
-    #[cfg_attr(windows, allow(dead_code))]
     TenMinutes,
 }
 

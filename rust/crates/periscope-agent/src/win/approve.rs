@@ -1,7 +1,10 @@
-//! Asking whoever is at the computer, on Windows: a Yes/No box on their
-//! screen (WTSSendMessage, which waits for the answer with a time limit),
-//! on top of whatever they're doing. Nobody answering within a minute is a
-//! no.
+//! Asking whoever is at the computer, on Windows: a task dialog on their
+//! screen, on top of whatever they're doing, with the choices Linux's
+//! notification has (Allow, Allow 10 Min, View Only, Deny). Nobody
+//! answering within a minute is a no. Under the service, the worker draws
+//! it as SYSTEM; Windows keeps the person's programs from clicking a
+//! SYSTEM window (UIPI), as it does the system's own boxes. Where a task
+//! dialog can't be shown, the system's Yes/No box (WTSSendMessage).
 //!
 //! Notices and chat messages are the tray icon's notifications, which a
 //! click opens (the chat, for a message); with no tray (a help session in
@@ -10,12 +13,18 @@
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use anyhow::Result;
+use windows::Win32::Foundation::{HWND, LPARAM, S_OK, WPARAM};
 use windows::Win32::System::RemoteDesktop::{WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, WTSSendMessageW};
-use windows::Win32::UI::WindowsAndMessaging::{
-    IDYES, MB_ICONINFORMATION, MB_ICONQUESTION, MB_OK, MB_SETFOREGROUND, MB_SYSTEMMODAL, MB_YESNO, MESSAGEBOX_RESULT,
-    MESSAGEBOX_STYLE,
+use windows::Win32::UI::Controls::{
+    TASKDIALOG_BUTTON, TASKDIALOG_NOTIFICATIONS, TASKDIALOGCONFIG, TASKDIALOGCONFIG_0, TASKDIALOGCONFIG_1, TD_INFORMATION_ICON, TDE_FOOTER,
+    TDF_ALLOW_DIALOG_CANCELLATION, TDF_CALLBACK_TIMER, TDF_USE_COMMAND_LINKS, TDM_CLICK_BUTTON, TDM_SET_ELEMENT_TEXT, TDN_CREATED,
+    TDN_TIMER, TaskDialogIndirect,
 };
-use windows::core::PCWSTR;
+use windows::Win32::UI::WindowsAndMessaging::{
+    HWND_TOPMOST, IDYES, MB_ICONINFORMATION, MB_ICONQUESTION, MB_OK, MB_SETFOREGROUND, MB_SYSTEMMODAL, MB_YESNO, MESSAGEBOX_RESULT,
+    MESSAGEBOX_STYLE, SWP_NOMOVE, SWP_NOSIZE, SendMessageW, SetForegroundWindow, SetWindowPos,
+};
+use windows::core::{HRESULT, PCWSTR};
 
 use super::wide;
 use crate::joining::Answer;
@@ -45,8 +54,12 @@ impl Approvals {
                     // for an answer holds nothing else up.
                     Question::Ask { title, body, answer } => {
                         std::thread::spawn(move || {
-                            let yes = message(&title, &body, MB_YESNO | MB_ICONQUESTION, WAIT, true) == IDYES;
-                            let _ = answer.send(if yes { Answer::Yes } else { Answer::No });
+                            let said = choose(&title, &body).unwrap_or_else(|e| {
+                                logln!("couldn't show the question ({e}), asking Yes or No");
+                                let yes = message(&title, &body, MB_YESNO | MB_ICONQUESTION, WAIT, true) == IDYES;
+                                if yes { Answer::Yes } else { Answer::No }
+                            });
+                            let _ = answer.send(said);
                         });
                     }
                     Question::Tell { title, body, open, boxed } => {
@@ -116,6 +129,94 @@ impl Approvals {
     pub fn note(&self, title: String, body: String) {
         let _ = self.questions.send(Question::Tell { title, body, open: None, boxed: false });
     }
+}
+
+// The question's buttons (and what each means), in Linux's order.
+const ALLOW: i32 = 101;
+const TEN: i32 = 102;
+const VIEW: i32 = 103;
+const DENY: i32 = 104;
+
+/// The question as a task dialog: the person's choice, or No when nobody
+/// answers within WAIT seconds (or it's closed). Err when it can't be
+/// shown at all.
+fn choose(title: &str, body: &str) -> windows::core::Result<Answer> {
+    // The question as the heading; the code and who's asking under it.
+    let (window, heading, content) = (wide("Periscope Agent"), wide(title), wide(body));
+    let footer = wide(&left(WAIT));
+    let labels = [
+        (ALLOW, "Allow\nThey can see and use this computer."),
+        (TEN, "Allow 10 Min\nAnd let them back in without asking for 10 minutes."),
+        (VIEW, "View Only\nThey can watch, but not use the mouse, keyboard, files or clipboard."),
+        (DENY, "Deny"),
+    ];
+    let texts: Vec<Vec<u16>> = labels.iter().map(|(_, t)| wide(t)).collect();
+    let buttons: Vec<TASKDIALOG_BUTTON> =
+        labels.iter().zip(&texts).map(|((id, _), t)| TASKDIALOG_BUTTON { nButtonID: *id, pszButtonText: PCWSTR(t.as_ptr()) }).collect();
+    let config = TASKDIALOGCONFIG {
+        cbSize: std::mem::size_of::<TASKDIALOGCONFIG>() as u32,
+        // Closing it (or Esc) is Deny; the timer counts down to that.
+        dwFlags: TDF_ALLOW_DIALOG_CANCELLATION | TDF_CALLBACK_TIMER | TDF_USE_COMMAND_LINKS,
+        pszWindowTitle: PCWSTR(window.as_ptr()),
+        Anonymous1: TASKDIALOGCONFIG_0 { pszMainIcon: TD_INFORMATION_ICON },
+        pszMainInstruction: PCWSTR(heading.as_ptr()),
+        pszContent: PCWSTR(content.as_ptr()),
+        cButtons: buttons.len() as u32,
+        pButtons: buttons.as_ptr(),
+        // Enter alone never lets anyone in.
+        nDefaultButton: DENY,
+        Anonymous2: TASKDIALOGCONFIG_1::default(),
+        pszFooter: PCWSTR(footer.as_ptr()),
+        pfCallback: Some(on_event),
+        ..Default::default()
+    };
+    let mut pressed = 0i32;
+    // SAFETY: everything the config points at lives until it returns.
+    unsafe { TaskDialogIndirect(&config, Some(&mut pressed), None, None)? };
+    Ok(match pressed {
+        ALLOW => Answer::Yes,
+        TEN => Answer::TenMinutes,
+        VIEW => Answer::ViewOnly,
+        _ => Answer::No,
+    })
+}
+
+/// "Counts as Deny in 45 s".
+fn left(secs: u32) -> String {
+    format!("Counts as Deny in {secs} s if nobody answers.")
+}
+
+thread_local! {
+    /// The countdown's text, while the dialog on this thread shows it.
+    static FOOTER: std::cell::RefCell<Vec<u16>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The dialog's events: on top of everything as it opens, and the count
+/// down to Deny.
+unsafe extern "system" fn on_event(hwnd: HWND, event: TASKDIALOG_NOTIFICATIONS, wparam: WPARAM, _: LPARAM, _: isize) -> HRESULT {
+    // SAFETY: the dialog's own window, while it's open.
+    unsafe {
+        if event == TDN_CREATED {
+            let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+            let _ = SetForegroundWindow(hwnd);
+        } else if event == TDN_TIMER {
+            // Milliseconds since it opened (the timer isn't reset).
+            let gone = (wparam.0 / 1000) as u32;
+            if gone >= WAIT {
+                SendMessageW(hwnd, TDM_CLICK_BUTTON.0 as u32, Some(WPARAM(DENY as usize)), Some(LPARAM(0)));
+            } else {
+                // Kept until the next one replaces it: the dialog may hold
+                // on to the text it's given.
+                let text = FOOTER.with(|f| {
+                    let mut f = f.borrow_mut();
+                    *f = wide(&left(WAIT - gone));
+                    f.as_ptr()
+                });
+                SendMessageW(hwnd, TDM_SET_ELEMENT_TEXT.0 as u32, Some(WPARAM(TDE_FOOTER.0 as usize)), Some(LPARAM(text as isize)));
+            }
+        }
+    }
+    S_OK
 }
 
 /// A message box in this process's session: the button pressed, or 0 when
