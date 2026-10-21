@@ -103,8 +103,9 @@ setting is yours to change again.
 | `PERISCOPE_OIDC_AUTO_REGISTER` | Off by default: add anyone the provider lets in, as a member. Never makes the first account: finish setup first. |
 | `PERISCOPE_OIDC_ADMIN_CLAIM`, `_ADMIN_VALUE` | Make people admins when the claim has the value. Promotes only. |
 | `PERISCOPE_ALERT_WEBHOOK` | Where [alerts](#alerts) go (a webhook address). `_ALERT_FORMAT` is `ntfy`, `gotify`, `apprise`, `discord`, `slack` or `generic` (JSON); `_ALERT_TOPIC` is ntfy's topic or Apprise's tag, `_ALERT_TOKEN` (or `_TOKEN_FILE`) Gotify's application token or ntfy's access token; `_ALERT_EMAIL` on also emails the admins; `_ALERT_GRACE_MINUTES` (default 5). |
-| `PERISCOPE_BACKUP_SCHEDULE`, `_BACKUP_TIME`, `_BACKUP_RETENTION` | [Server backups](#backups-and-updates): `off`, `daily`, `weekly` or `monthly`; the time of day as `HH:MM` in UTC (default 03:00); how many to keep, 1 to 99 (default 7). Any of them set locks Server > Server Backups. |
+| `PERISCOPE_BACKUP_SCHEDULE`, `_BACKUP_TIME`, `_BACKUP_RETENTION` | [Server backups](#backups-and-updates): `off`, `daily`, `weekly` or `monthly`; the time of day as `HH:MM` in the server's time zone (default 03:00); how many to keep, 1 to 99 (default 7). Any of them set locks Server > Server Backups. |
 | `PERISCOPE_BACKUP_PATH` | The folder backups are kept in (default `backups` inside the data folder). Point it at another disk or share. |
+| `TZ` | The server's time zone, such as `Europe/Berlin`: scheduled backups run at their time there (default: the system's; UTC in the container). A name the server doesn't know leaves it on UTC, and its log says so. |
 | `PERISCOPE_SYNC_MAX_MB` | The most one [synced backup](#syncing-connections) of a person's connections may weigh (default 8; 0 turns syncing off). |
 | `PERISCOPE_WEB_TERMINAL` | `on` or `off`: [the web terminal](#hosts-and-the-web-terminal) (default off; set, it locks the Server switch). |
 | `PERISCOPE_PASSWORD_LOGIN` | `off` stops passwords signing in, but only once an admin has signed in by the provider, so it can't lock everyone out. `on` brings them back, if the provider is down. |
@@ -1075,7 +1076,10 @@ made (UTC), like `periscope-20261002-030000.db.gz`, and it's taken from the
 running server, so nothing stops while it's made.
 
 - **Schedule:** Off, Daily, Weekly (Sundays) or Monthly (the 1st), at a time
-  you choose (UTC; the page shows what that is for you) and how many to keep
+  you choose in the server's own time zone (set `TZ`, such as
+  `TZ=Europe/Berlin`, in its environment; without one it's the system's,
+  which in the container is UTC; the page names the zone and says what the
+  time is for you where it differs) and how many to keep
   (the newest 1 to 99; the older ones are deleted). A server that was off at
   the scheduled time makes its backup as it starts. Turning a schedule on
   makes the first backup right away.
@@ -1092,13 +1096,33 @@ running server, so nothing stops while it's made.
 - **A new server restores too:** on the first-run page, **Restore from a
   Backup Instead** takes a backup file and the setup code, so moving or
   rebuilding a server doesn't mean setting it up again.
-- Every backup, schedule change, deletion and restore is in
+- **Copies Elsewhere:** **Make Token** gives a token (shown once) for
+  fetching a fresh backup without signing in, from a cron job or another
+  computer:
+
+  ```sh
+  curl -fsS -H "Authorization: Bearer <token>" \
+    -o periscope-$(date +%F).db.gz https://<your server>/api/backups/pull
+  ```
+
+  For a cron job, keep the token out of the command line (and so out of
+  `ps` and the crontab): put `Authorization: Bearer <token>` in a file only
+  you can read, and use `-H @that-file` in its place.
+
+  Each fetch makes a new backup for itself (the kept ones and their number
+  stay as they are), one at a time. **Make a New Token** replaces it (the old
+  one stops working), **Turn Off** stops it, and the page says when it was
+  last used. Wrong tokens count as wrong tries: too many from one address,
+  and it waits a few minutes. Restoring a backup turns copies elsewhere off
+  (a token turned off since it was made doesn't come back); make a new one.
+- Every backup, schedule change, deletion, restore, token and fetch is in
   [Activity](#activity).
 
 Where backups live matters: by default they're in the `backups` folder of the
 data folder, so the same disk has them. A copy elsewhere is what protects you
 from losing the disk: set `PERISCOPE_BACKUP_PATH` to another disk or a share
-(and mount it into the container), or download them now and then. A backup
+(and mount it into the container), fetch them from elsewhere with a token, or
+download them now and then. A backup
 holds password hashes and sign-in secrets, so keep the files like the
 server's own data. (Synced connections inside it stay locked with each
 person's sync passphrase, which the server never has.)

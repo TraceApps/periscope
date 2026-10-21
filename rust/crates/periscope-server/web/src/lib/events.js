@@ -234,12 +234,19 @@ export function describe(e) {
         icon: 'calendar-dots',
         text: s('schedule') === 'off'
           ? t('evBackupOff', { who })
-          : t('evBackupSchedule', { who, schedule: s('schedule'), time: s('time'), keep: s('retention') }),
+          // Older entries have no zone: their time was UTC.
+          : t('evBackupSchedule', { who, schedule: s('schedule'), time: s('time'), zone: has('zone') ? s('zone') : 'UTC', keep: s('retention') }),
       };
     case 'backup_deleted':
       return { icon: 'trash', text: t('evBackupDeleted', { who }), warn: true };
     case 'backup_restored':
       return { icon: 'box-arrow-up', text: t('evBackupRestored', { who, name: s('name') }), warn: true };
+    case 'backup_token_made':
+      return { icon: 'archive', text: d.replaced === true ? t('evBackupTokenReplaced', { who }) : t('evBackupTokenMade', { who }), warn: true };
+    case 'backup_token_off':
+      return { icon: 'archive', text: t('evBackupTokenOff', { who }) };
+    case 'backup_pulled':
+      return { icon: 'archive', text: t('evBackupPulled') };
     case 'server_renamed':
       return { icon: 'pencil-simple', text: has('to') ? t('evServerNamed', { who, name: s('to') }) : t('evServerUnnamed', { who }) };
     case 'help_link_made':

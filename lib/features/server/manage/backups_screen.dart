@@ -63,7 +63,7 @@ class _BackupsScreenState extends State<BackupsScreen>
     final parts = '${data!['time']}'.split(':');
     final at = await showTimePicker(
       context: context,
-      helpText: context.l10n.bkTime,
+      helpText: context.l10n.bkTime('${data!['zone'] ?? 'UTC'}'),
       initialTime: TimeOfDay(
         hour: int.tryParse(parts.first) ?? 3,
         minute: int.tryParse(parts.last) ?? 0,
@@ -212,8 +212,12 @@ class _BackupsScreenState extends State<BackupsScreen>
     );
   }
 
-  String _localTime(String utc) {
-    final parts = utc.split(':');
+  /// The scheduled [time] (in the server's time zone, [offset] seconds
+  /// from UTC now) as this device's clock says it, or null when the two
+  /// zones agree.
+  String? _localTime(String time, int offset) {
+    if (offset == DateTime.now().timeZoneOffset.inSeconds) return null;
+    final parts = time.split(':');
     final now = DateTime.now().toUtc();
     final at = DateTime.utc(
       now.year,
@@ -221,8 +225,72 @@ class _BackupsScreenState extends State<BackupsScreen>
       now.day,
       int.tryParse(parts.first) ?? 3,
       int.tryParse(parts.last) ?? 0,
-    ).toLocal();
+    ).subtract(Duration(seconds: offset)).toLocal();
     return DateFormat.jm(Localizations.localeOf(context).toString()).format(at);
+  }
+
+  /// Copies elsewhere: makes the token (replacing any before it, after
+  /// asking), and shows it this once with the command that fetches.
+  Future<void> _makeToken({required bool again}) async {
+    final l = context.l10n;
+    if (again &&
+        !await confirmAction(
+          context,
+          title: l.bkPullRemakeTitle,
+          body: l.bkPullRemakeBody,
+          action: l.bkPullRemake,
+          danger: false,
+        )) {
+      return;
+    }
+    if (!mounted || _busy) return;
+    setState(() => _busy = true);
+    Object? token;
+    final ok = await attempt(context, () async {
+      token = ((await _server.api('POST', '/backups/token', body: const <String, Object?>{})) as Map)['token'];
+    });
+    await reload();
+    if (mounted) setState(() => _busy = false);
+    if (!ok || !mounted) return;
+    final command = 'curl -fsS -H "Authorization: Bearer $token" -o periscope-\$(date +%F).db.gz ${_server.url}/api/backups/pull';
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.bkPullMadeTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(l.bkPullMadeBody),
+            const SizedBox(height: 12),
+            Text(l.bkPullCommand, style: Theme.of(ctx).textTheme.labelLarge),
+            const SizedBox(height: 4),
+            SelectableText(command, style: const TextStyle(fontFamily: 'monospace')),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => unawaited(copyText(ctx, command)), child: Text(l.manageCopy)),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(l.manageDone)),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _tokenOff() async {
+    final l = context.l10n;
+    if (!await confirmAction(
+      context,
+      title: l.bkPullOffTitle,
+      body: l.bkPullOffBody,
+      action: l.bkPullOff,
+    )) {
+      return;
+    }
+    if (!mounted || _busy) return;
+    setState(() => _busy = true);
+    await attempt(context, () => _server.api('DELETE', '/backups/token'));
+    await reload();
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
@@ -248,6 +316,8 @@ class _BackupsScreenState extends State<BackupsScreen>
     final schedule = '${d['schedule']}';
     final busy = _busy || _phase != null;
     final next = (d['next'] as num?)?.toInt();
+    final zone = '${d['zone'] ?? 'UTC'}';
+    final pull = (d['pull'] as Map?)?.cast<String, Object?>();
     return <Widget>[
       if (_phase != null)
         SettingsGroup(
@@ -289,8 +359,11 @@ class _BackupsScreenState extends State<BackupsScreen>
           if (schedule != 'off') ...<Widget>[
             SettingsLink(
               icon: PsIcons.calendarDots,
-              title: l.bkTime,
-              value: l.bkTimeValue('${d['time']}', _localTime('${d['time']}')),
+              title: l.bkTime(zone),
+              value: switch (_localTime('${d['time']}', (d['offset'] as num?)?.toInt() ?? 0)) {
+                final local? => l.bkTimeValue('${d['time']}', zone, local),
+                null => l.backupServerTimeIn('${d['time']}', zone),
+              },
               onTap: locked ? null : () => unawaited(_pickTime()),
             ),
             SettingsLink(
@@ -366,6 +439,30 @@ class _BackupsScreenState extends State<BackupsScreen>
                   ],
                 ),
               ),
+        ],
+      ),
+      SettingsGroup(
+        title: l.bkPull,
+        footer: l.bkPullIntro,
+        children: <Widget>[
+          if (pull != null)
+            SettingsRow(
+              icon: PsIcons.archive,
+              title: pull['last'] != null
+                  ? l.bkPullUsed(whenText(context, (pull['since'] as num?)?.toInt()), agoText(context, (pull['last'] as num?)?.toInt()))
+                  : l.bkPullUnused(whenText(context, (pull['since'] as num?)?.toInt())),
+            ),
+          SettingsLink(
+            icon: PsIcons.archive,
+            title: pull == null ? l.bkPullMake : l.bkPullRemake,
+            onTap: busy ? null : () => unawaited(_makeToken(again: pull != null)),
+          ),
+          if (pull != null)
+            SettingsLink(
+              icon: PsIcons.trash,
+              title: l.bkPullOff,
+              onTap: busy ? null : () => unawaited(_tokenOff()),
+            ),
         ],
       ),
     ];

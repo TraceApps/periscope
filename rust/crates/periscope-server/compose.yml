@@ -24,6 +24,8 @@ services:
       # Who owns the data folder on this machine (and the server runs as).
       PUID: 1000
       PGID: 1000
+      # The server's time zone, for when scheduled backups run (default UTC here).
+      # TZ: Europe/Berlin
       # How people reach the server: https://periscope.example.com
       PERISCOPE_PUBLIC_URL: ${PERISCOPE_PUBLIC_URL}
       # How the relay is reached from outside: your home's address and the

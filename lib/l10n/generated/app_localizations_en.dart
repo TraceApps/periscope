@@ -7931,9 +7931,10 @@ class AppLocalizationsEn extends AppLocalizations {
     String who,
     String schedule,
     String time,
+    String zone,
     String keep,
   ) {
-    return '$who set backups to $schedule at $time UTC, keeping $keep';
+    return '$who set backups to $schedule at $time $zone, keeping $keep';
   }
 
   @override
@@ -7945,6 +7946,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String evBackupRestored(String who, String name) {
     return '$who restored the server from a backup ($name)';
   }
+
+  @override
+  String evBackupTokenMade(String who) {
+    return '$who made a token for copies elsewhere';
+  }
+
+  @override
+  String evBackupTokenReplaced(String who) {
+    return '$who made a new token for copies elsewhere (the old one stopped working)';
+  }
+
+  @override
+  String evBackupTokenOff(String who) {
+    return '$who turned off copies elsewhere';
+  }
+
+  @override
+  String get evBackupPulled =>
+      'A backup was fetched with the token for copies elsewhere';
 
   @override
   String get mhTitle => 'Host Sync History';
@@ -8192,11 +8212,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bkMonthly => 'Monthly';
 
   @override
-  String get bkTime => 'Time (UTC)';
+  String bkTime(String zone) {
+    return 'Time ($zone)';
+  }
 
   @override
-  String bkTimeValue(String utc, String local) {
-    return '$utc UTC ($local here)';
+  String bkTimeValue(String time, String zone, String local) {
+    return '$time $zone ($local here)';
   }
 
   @override
@@ -8225,6 +8247,56 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bkNone => 'No backups yet. Back up now, or turn on a schedule.';
+
+  @override
+  String get bkPull => 'Copies Elsewhere';
+
+  @override
+  String get bkPullIntro =>
+      'A cron job or another computer can fetch a fresh backup with a token, to keep copies away from this server.';
+
+  @override
+  String bkPullUsed(String when, String ago) {
+    return 'Token made $when, last used $ago.';
+  }
+
+  @override
+  String bkPullUnused(String when) {
+    return 'Token made $when, not used yet.';
+  }
+
+  @override
+  String get bkPullMake => 'Make Token';
+
+  @override
+  String get bkPullRemake => 'Make a New Token';
+
+  @override
+  String get bkPullOff => 'Turn Off';
+
+  @override
+  String get bkPullMadeTitle => 'Token for Copies Elsewhere';
+
+  @override
+  String get bkPullMadeBody =>
+      'Copy it now: it isn\'t shown again. Anything with it can fetch a backup of everything on this server, so keep it as safe as the backups. Fetch one with:';
+
+  @override
+  String get bkPullCommand => 'Fetch Command';
+
+  @override
+  String get bkPullRemakeTitle => 'Make a New Token?';
+
+  @override
+  String get bkPullRemakeBody =>
+      'The current token stops working, so anything fetching with it needs the new one.';
+
+  @override
+  String get bkPullOffTitle => 'Turn Off Copies Elsewhere?';
+
+  @override
+  String get bkPullOffBody =>
+      'The token stops working, so anything fetching with it stops too.';
 
   @override
   String get bkNow => 'Back Up Now';
@@ -9853,8 +9925,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String backupServerTimeUtc(String utc) {
-    return '$utc UTC';
+  String backupServerTimeIn(String time, String zone) {
+    return '$time $zone';
   }
 
   @override

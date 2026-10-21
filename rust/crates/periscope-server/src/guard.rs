@@ -25,6 +25,9 @@ pub enum Guess {
     SignIn,
     Code,
     HelpCode,
+    /// The token for copies of backups elsewhere: counted on its own, so a
+    /// cron job set up wrong doesn't turn people's codes away.
+    BackupToken,
     /// Asking how strong a password is (every ask counts, see [Limits::spend]).
     Strength,
 }
@@ -40,6 +43,7 @@ impl Guess {
             Guess::SignIn => (20, Duration::from_secs(600)),
             Guess::Code => (20, Duration::from_secs(600)),
             Guess::HelpCode => (20, Duration::from_secs(600)),
+            Guess::BackupToken => (20, Duration::from_secs(600)),
             // Plenty for typing (the app asks a moment after each pause).
             Guess::Strength => (120, Duration::from_secs(60)),
         }

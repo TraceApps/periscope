@@ -11,7 +11,7 @@
 //! the server backs itself up first, so a wrong choice can be undone.
 //!
 //! PERISCOPE_BACKUP_SCHEDULE (off, daily, weekly, monthly), PERISCOPE_BACKUP_TIME
-//! (HH:MM, UTC), PERISCOPE_BACKUP_RETENTION (1 to 99) and PERISCOPE_BACKUP_PATH
+//! (HH:MM, in the server's time zone: TZ, else the system's), PERISCOPE_BACKUP_RETENTION (1 to 99) and PERISCOPE_BACKUP_PATH
 //! (the folder, `backups` in the data folder by default) set it from the
 //! environment, and Settings shows the first three locked.
 
@@ -69,7 +69,7 @@ pub fn folder(app: &App) -> PathBuf {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Schedule {
     pub schedule: String,
-    /// "HH:MM", UTC.
+    /// "HH:MM", in the server's time zone ([zone]).
     pub time: String,
     pub retention: i64,
 }
@@ -130,11 +130,6 @@ pub(crate) fn civil_from_days(z: i64) -> (i64, i64, i64) {
     (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
-/// 0 is Sunday.
-fn weekday(days: i64) -> i64 {
-    (days + 4).rem_euclid(7)
-}
-
 /// `20261002-030000`, for a Unix time.
 fn stamp(at: i64) -> String {
     let days = at.div_euclid(86_400);
@@ -166,48 +161,80 @@ fn seconds_of(time: &str) -> i64 {
     h.parse::<i64>().unwrap_or(3) * 3600 + m.parse::<i64>().unwrap_or(0) * 60
 }
 
-/// The latest moment on the schedule that isn't after `at`: today's time (or
-/// yesterday's) for daily, the last Sunday's for weekly, the last 1st's for
-/// monthly. None when off.
-fn last_slot(s: &Schedule, at: i64) -> Option<i64> {
-    let secs = seconds_of(&s.time);
-    let day = at.div_euclid(86_400);
-    match s.schedule.as_str() {
-        "daily" => {
-            let c = day * 86_400 + secs;
-            Some(if c > at { c - 86_400 } else { c })
-        }
-        "weekly" => {
-            let c = (day - weekday(day)) * 86_400 + secs;
-            Some(if c > at { c - 7 * 86_400 } else { c })
-        }
-        "monthly" => {
-            let (y, m, _) = civil_from_days(day);
-            let c = days_from_civil(y, m, 1) * 86_400 + secs;
-            if c <= at {
-                return Some(c);
+/// The server's own time zone, which the schedule's time is in: TZ, else
+/// the system's, else UTC.
+pub(crate) fn zone() -> jiff::tz::TimeZone {
+    jiff::tz::TimeZone::try_system().unwrap_or(jiff::tz::TimeZone::UTC)
+}
+
+/// A time zone's name for Settings ("Europe/Berlin"): UTC for UTC by any
+/// of its names, and its offset now ("UTC+02:00") for one with no name (a
+/// copied /etc/localtime, a POSIX TZ string).
+pub(crate) fn zone_name(tz: &jiff::tz::TimeZone) -> String {
+    match tz.iana_name() {
+        Some("UTC" | "Etc/UTC" | "Etc/Universal" | "Universal" | "Zulu" | "Etc/Zulu" | "Etc/UCT" | "UCT" | "GMT" | "Etc/GMT") => "UTC".into(),
+        Some(name) => name.to_owned(),
+        None => {
+            let secs = jiff::Timestamp::now().to_zoned(tz.clone()).offset().seconds();
+            if secs == 0 {
+                "UTC".into()
+            } else {
+                format!("UTC{}{:02}:{:02}", if secs < 0 { '-' } else { '+' }, secs.abs() / 3600, secs.abs() % 3600 / 60)
             }
-            let (py, pm) = if m == 1 { (y - 1, 12) } else { (y, m - 1) };
-            Some(days_from_civil(py, pm, 1) * 86_400 + secs)
         }
-        _ => None,
     }
 }
 
-/// The next moment a backup runs, for Settings.
-fn next_slot(s: &Schedule, at: i64) -> Option<i64> {
-    let last = last_slot(s, at)?;
-    // The slot after `last`: walk forward a minute past it.
-    let after = match s.schedule.as_str() {
-        "daily" => last + 86_400,
-        "weekly" => last + 7 * 86_400,
-        _ => {
-            let (y, m, _) = civil_from_days(last.div_euclid(86_400));
-            let (ny, nm) = if m == 12 { (y + 1, 1) } else { (y, m + 1) };
-            days_from_civil(ny, nm, 1) * 86_400 + seconds_of(&s.time)
-        }
+/// [time] on [date] in [tz], as a Unix time: on a day the clocks change, a
+/// time that doesn't exist is taken as the one after the gap, and one that
+/// happens twice as the first.
+fn on(date: jiff::civil::Date, time: &str, tz: &jiff::tz::TimeZone) -> Option<i64> {
+    let secs = seconds_of(time);
+    let at = date.at((secs / 3600) as i8, (secs % 3600 / 60) as i8, 0, 0);
+    Some(at.to_zoned(tz.clone()).ok()?.timestamp().as_second())
+}
+
+/// The day of the latest moment on the schedule that isn't after `at`, in
+/// [tz]: today (or yesterday) for daily, the last Sunday for weekly, the
+/// last 1st for monthly. None when off.
+fn last_day(s: &Schedule, at: i64, tz: &jiff::tz::TimeZone) -> Option<jiff::civil::Date> {
+    use jiff::ToSpan;
+    let today = jiff::Timestamp::from_second(at).ok()?.to_zoned(tz.clone()).date();
+    let (day, step) = match s.schedule.as_str() {
+        "daily" => (today, 1.day()),
+        "weekly" => (today.checked_sub(i64::from(today.weekday().to_sunday_zero_offset()).days()).ok()?, 7.days()),
+        "monthly" => (today.first_of_month(), 1.month()),
+        _ => return None,
     };
-    Some(after)
+    if on(day, &s.time, tz)? > at { day.checked_sub(step).ok() } else { Some(day) }
+}
+
+/// The latest moment on the schedule that isn't after `at`, in [tz].
+fn last_slot_in(s: &Schedule, at: i64, tz: &jiff::tz::TimeZone) -> Option<i64> {
+    on(last_day(s, at, tz)?, &s.time, tz)
+}
+
+/// The next moment a backup runs, in [tz], for Settings.
+fn next_slot_in(s: &Schedule, at: i64, tz: &jiff::tz::TimeZone) -> Option<i64> {
+    use jiff::ToSpan;
+    let last = last_day(s, at, tz)?;
+    let next = match s.schedule.as_str() {
+        "daily" => last.checked_add(1.day()),
+        "weekly" => last.checked_add(7.days()),
+        _ => last.checked_add(1.month()),
+    };
+    on(next.ok()?, &s.time, tz)
+}
+
+/// The latest moment on the schedule that isn't after `at`, in the server's
+/// time zone.
+fn last_slot(s: &Schedule, at: i64) -> Option<i64> {
+    last_slot_in(s, at, &zone())
+}
+
+/// The next moment a backup runs, in the server's time zone.
+fn next_slot(s: &Schedule, at: i64) -> Option<i64> {
+    next_slot_in(s, at, &zone())
 }
 
 struct Entry {
@@ -274,6 +301,16 @@ fn make(app: &App, at: i64) -> anyhow::Result<String> {
     let dir = folder(app);
     std::fs::create_dir_all(&dir).with_context(|| format!("can't make {}", dir.display()))?;
     let name = name_for(at);
+    write_backup(app, &dir, &name)?;
+    let keep = schedule(&app.db.lock().unwrap()).retention;
+    keep_only(&dir, keep);
+    Ok(name)
+}
+
+/// A snapshot of the live database, gzipped to [dir]/[name] (by way of
+/// hidden files beside it, so a half-written one never has the name).
+fn write_backup(app: &App, dir: &FsPath, name: &str) -> anyhow::Result<()> {
+    use anyhow::Context;
     let snapshot = dir.join(format!(".{name}.db.part"));
     let _ = std::fs::remove_file(&snapshot);
     // Its own read-only connection, so a big database being copied never holds
@@ -298,10 +335,7 @@ fn make(app: &App, at: i64) -> anyhow::Result<String> {
     if result.is_err() {
         let _ = std::fs::remove_file(&part);
     }
-    result.with_context(|| format!("couldn't write {}", target.display()))?;
-    let keep = schedule(&app.db.lock().unwrap()).retention;
-    keep_only(&dir, keep);
-    Ok(name)
+    result.with_context(|| format!("couldn't write {}", target.display()))
 }
 
 /// Looks over a database file before it is trusted: it opens, passes
@@ -354,6 +388,11 @@ fn stage(data: &FsPath, source: &FsPath) -> Result<(), String> {
         out.flush().ok();
         drop(out);
         check_db(&part)?;
+        // Copies elsewhere comes back off: a token turned off since that
+        // backup was made must not work again.
+        Connection::open(&part)
+            .and_then(|c| c.execute("DELETE FROM settings WHERE key IN (?1, ?2, ?3)", params![TOKEN, TOKEN_SINCE, TOKEN_LAST]))
+            .map_err(|_| "Couldn't write the restore file.".to_owned())?;
         std::fs::rename(&part, &target).map_err(|_| "Couldn't write the restore file.".to_owned())
     })();
     if result.is_err() {
@@ -366,10 +405,10 @@ fn stage(data: &FsPath, source: &FsPath) -> Result<(), String> {
 /// restore that doesn't check out is set aside and the current database is
 /// used as it was.
 pub fn apply_pending(data: &FsPath) {
-    // Leftovers of uploads and stagings that were cut off.
+    // Leftovers of uploads, stagings and fetches that were cut off.
     for e in std::fs::read_dir(data).into_iter().flatten().flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
-        if name.starts_with("periscope.db.upload") || (name.starts_with("periscope.db.restore.") && name.ends_with(".part")) {
+        if name.starts_with("periscope.db.upload") || (name.starts_with("periscope.db.restore.") && name.ends_with(".part")) || is_pull_file(&name) {
             let _ = std::fs::remove_file(e.path());
         }
     }
@@ -498,6 +537,14 @@ pub(crate) fn health(app: &App) -> (Schedule, Option<i64>, bool, Option<String>)
 /// moment? Then it's time. (A server that was off at that moment makes
 /// its backup as it starts.)
 pub fn start(app: Arc<App>) {
+    // Said once, so a mistyped TZ (which leaves it on UTC) shows in the log.
+    let name = zone_name(&zone());
+    match env("TZ") {
+        Some(tz) if name == "UTC" && !tz.to_uppercase().contains("UTC") && !tz.to_uppercase().contains("GMT") => {
+            crate::log_line!("backups: TZ={tz} isn't a time zone this server knows; scheduled backups use UTC")
+        }
+        _ => crate::log_line!("backups: scheduled times are in {name}"),
+    }
     tokio::spawn(async move {
         tokio::time::sleep(Duration::from_secs(20)).await;
         loop {
@@ -532,9 +579,14 @@ pub async fn overview(State(app): State<Arc<App>>, user: User) -> ApiResult<Json
         "locked": locked(),
         "folder": dir.display().to_string(),
         "next": next_slot(&s, now()),
+        // The time's zone, and its offset from UTC now (seconds), so the
+        // app and the web can say when that is for whoever's looking.
+        "zone": zone_name(&zone()),
+        "offset": jiff::Timestamp::now().to_zoned(zone()).offset().seconds(),
         "backups": kept.iter().map(entry_json).collect::<Vec<_>>(),
         "last_error": error,
         "running": running,
+        "pull": pull_json(&app.db.lock().unwrap()),
     })))
 }
 
@@ -562,7 +614,7 @@ pub async fn set_schedule(State(app): State<Arc<App>>, user: User, ip: ClientIp,
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "Schedule must be Off, Daily, Weekly or Monthly."));
     }
     if c.time.as_deref().is_some_and(|t| !valid_time(t)) {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Time must look like 03:00 (UTC)."));
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Time must look like 03:00."));
     }
     if c.retention.is_some_and(|r| !(1..=99).contains(&r)) {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "Keep between 1 and 99 backups."));
@@ -581,7 +633,7 @@ pub async fn set_schedule(State(app): State<Arc<App>>, user: User, ip: ClientIp,
         put("backup_retention", &r.to_string())?;
     }
     let current = schedule(&db);
-    activity::record(&db, Actor::User(&user), "backup_schedule", None, json!({ "schedule": current.schedule, "time": current.time, "retention": current.retention }), &ip);
+    activity::record(&db, Actor::User(&user), "backup_schedule", None, json!({ "schedule": current.schedule, "time": current.time, "zone": zone_name(&zone()), "retention": current.retention }), &ip);
     drop(db);
     // A lower number keeps fewer files from now on.
     keep_only(&folder(&app), current.retention);
@@ -600,6 +652,169 @@ pub async fn download(State(app): State<Arc<App>>, user: User, Path(name): Path<
     headers.insert(header::CONTENT_DISPOSITION, HeaderValue::from_str(&format!("attachment; filename=\"{name}\"")).unwrap());
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     Ok((headers, Body::from_stream(tokio_util_stream(file))).into_response())
+}
+
+// Copies elsewhere: one token, of which only a hash is kept, that fetches
+// a fresh backup without signing in (GET /api/backups/pull with
+// "Authorization: Bearer <token>"), for a cron job or another computer.
+const TOKEN: &str = "backup_token";
+const TOKEN_SINCE: &str = "backup_token_since";
+const TOKEN_LAST: &str = "backup_token_last";
+
+fn setting(db: &Connection, key: &str) -> Option<String> {
+    db.query_row("SELECT value FROM settings WHERE key = ?1", params![key], |r| r.get(0)).optional().ok().flatten()
+}
+
+fn put_setting(db: &Connection, key: &str, value: &str) -> rusqlite::Result<usize> {
+    db.execute("INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = excluded.value", params![key, value])
+}
+
+/// The token's state for Settings: when it was made and last used, or null.
+fn pull_json(db: &Connection) -> Value {
+    if setting(db, TOKEN).is_none() {
+        return Value::Null;
+    }
+    let num = |key| setting(db, key).and_then(|v| v.parse::<i64>().ok());
+    json!({ "since": num(TOKEN_SINCE), "last": num(TOKEN_LAST) })
+}
+
+/// Makes the token (replacing any before it, which stops working), shown
+/// this once.
+pub async fn make_token(State(app): State<Arc<App>>, user: User, ip: ClientIp) -> ApiResult<Json<Value>> {
+    admin_only(&user)?;
+    let token = format!("pbk_{}", crate::auth::token(24));
+    let db = app.db.lock().unwrap();
+    let again = setting(&db, TOKEN).is_some();
+    put_setting(&db, TOKEN, &crate::devices::secret_hash(&token))?;
+    put_setting(&db, TOKEN_SINCE, &now().to_string())?;
+    db.execute("DELETE FROM settings WHERE key = ?1", params![TOKEN_LAST])?;
+    activity::record(&db, Actor::User(&user), "backup_token_made", None, json!({ "replaced": again }), &ip);
+    Ok(Json(json!({ "token": token, "pull": pull_json(&db) })))
+}
+
+/// Turns copies elsewhere off: the token stops working.
+pub async fn remove_token(State(app): State<Arc<App>>, user: User, ip: ClientIp) -> ApiResult<Json<Value>> {
+    admin_only(&user)?;
+    let db = app.db.lock().unwrap();
+    db.execute("DELETE FROM settings WHERE key IN (?1, ?2, ?3)", params![TOKEN, TOKEN_SINCE, TOKEN_LAST])?;
+    activity::record(&db, Actor::User(&user), "backup_token_off", None, json!({}), &ip);
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// One fetch at a time: each makes a copy of the whole database, kept on
+/// disk until it's sent.
+static PULLING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The fetch under way: held by the making (which a client leaving doesn't
+/// stop) and then by the sending, so the next can't start until both end.
+struct Pulling;
+
+impl Drop for Pulling {
+    fn drop(&mut self) {
+        PULLING.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// The token in an Authorization header ("Bearer", in any case).
+fn bearer(headers: &HeaderMap) -> Option<&str> {
+    let (scheme, token) = headers.get(header::AUTHORIZATION)?.to_str().ok()?.trim().split_once(' ')?;
+    scheme.eq_ignore_ascii_case("bearer").then(|| token.trim())
+}
+
+/// A fetch's own files in the data folder (the backup and the parts it's
+/// made from), which one cut off may leave behind.
+fn is_pull_file(name: &str) -> bool {
+    name.starts_with('.') && name.contains(".pull-")
+}
+
+/// A fresh backup for whoever has the token: made for this fetch alone (the
+/// folder and its retention are left as they are), sent, and removed.
+pub async fn pull(State(app): State<Arc<App>>, ip: ClientIp, headers: HeaderMap) -> ApiResult<Response> {
+    app.limits.check(&ip, crate::guard::Guess::BackupToken)?;
+    let right = {
+        let db = app.db.lock().unwrap();
+        matches!((bearer(&headers), setting(&db, TOKEN)), (Some(g), Some(saved)) if crate::devices::secret_hash(g) == saved)
+    };
+    if !right {
+        app.limits.failed(&ip, crate::guard::Guess::BackupToken);
+        return Err(ApiError::new(StatusCode::UNAUTHORIZED, "That token isn't right, or copies elsewhere were turned off."));
+    }
+    if PULLING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "A backup is being fetched already; try again in a minute."));
+    }
+    let held = Arc::new(Pulling);
+    let at = now();
+    let name = name_for(at);
+    let dir = app.data_dir.clone();
+    let hidden = format!(".pull-{}.db.gz", crate::auth::token(6));
+    // Any a fetch cut off before left behind (none is under way: this one
+    // holds the turn).
+    for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+        if is_pull_file(&e.file_name().to_string_lossy()) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+    let made = {
+        let (app, dir, hidden, held) = (app.clone(), dir.clone(), hidden.clone(), held.clone());
+        tokio::task::spawn_blocking(move || {
+            let r = write_backup(&app, &dir, &hidden);
+            drop(held);
+            r
+        })
+        .await
+    };
+    let path = dir.join(&hidden);
+    if let Err(e) = made.map_err(anyhow::Error::from).and_then(|r| r) {
+        let _ = std::fs::remove_file(&path);
+        return Err(ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, format!("Couldn't make the backup: {e:#}")));
+    }
+    let file = tokio::fs::File::open(&path).await.map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't read the backup."))?;
+    let size = file.metadata().await.map(|m| m.len()).unwrap_or(0);
+    // Gone from the folder at once where the system allows it (the open file
+    // is still read to the end); elsewhere, the next fetch clears it.
+    let _ = std::fs::remove_file(&path);
+    // Used, and in Activity, once all of it has gone out.
+    let sent = move || {
+        let db = app.db.lock().unwrap();
+        let _ = put_setting(&db, TOKEN_LAST, &at.to_string());
+        activity::record(&db, Actor::Nobody, "backup_pulled", None, json!({ "size": size }), &ip);
+    };
+    let mut out = HeaderMap::new();
+    out.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/gzip"));
+    out.insert(header::CONTENT_LENGTH, HeaderValue::from(size));
+    out.insert(header::CONTENT_DISPOSITION, HeaderValue::from_str(&format!("attachment; filename=\"{name}\"")).unwrap());
+    out.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    Ok((out, Body::from_stream(stream_then(file, size, held, sent))).into_response())
+}
+
+/// A file of [size] bytes as a body stream, as [tokio_util_stream], holding
+/// [keep] until it ends and calling [done] as its last byte is handed over
+/// (the server stops asking for more once Content-Length is reached, so the
+/// end of the file is never asked for).
+fn stream_then<K: Send + Sync + 'static>(
+    file: tokio::fs::File,
+    size: u64,
+    keep: Arc<K>,
+    done: impl FnOnce() + Send + 'static,
+) -> impl futures_util::Stream<Item = std::io::Result<Vec<u8>>> {
+    use tokio::io::AsyncReadExt;
+    futures_util::stream::unfold((file, size, keep, Some(done)), |(mut f, left, keep, mut done)| async move {
+        let mut buf = vec![0u8; 65_536];
+        match f.read(&mut buf).await {
+            Ok(0) => None,
+            Ok(n) => {
+                buf.truncate(n);
+                let left = left.saturating_sub(n as u64);
+                if left == 0 {
+                    if let Some(done) = done.take() {
+                        done();
+                    }
+                }
+                Some((Ok(buf), (f, left, keep, done)))
+            }
+            Err(e) => Some((Err(e), (f, left, keep, None))),
+        }
+    })
 }
 
 /// A file as a body stream, in 64 KB pieces.
@@ -803,8 +1018,6 @@ mod tests {
             assert_eq!(days_from_civil(y, m, d), days);
         }
         assert_eq!(civil_from_days(0), (1970, 1, 1));
-        assert_eq!(weekday(0), 4); // a Thursday
-        assert_eq!(weekday(days_from_civil(2026, 10, 4)), 0); // a Sunday
     }
 
     #[test]
@@ -817,21 +1030,43 @@ mod tests {
         }
     }
 
+    const UTC: jiff::tz::TimeZone = jiff::tz::TimeZone::UTC;
+
+    #[test]
+    fn the_schedule_keeps_the_servers_own_time() {
+        let chicago = jiff::tz::TimeZone::get("America/Chicago").unwrap();
+        // 03:00 in Chicago in October (CDT, UTC-5) is 08:00 UTC; in
+        // December (CST, UTC-6), 09:00.
+        assert_eq!(last_slot_in(&sched("daily", "03:00"), at(2026, 10, 2, 12, 0), &chicago), Some(at(2026, 10, 2, 8, 0)));
+        assert_eq!(next_slot_in(&sched("daily", "03:00"), at(2026, 12, 2, 12, 0), &chicago), Some(at(2026, 12, 3, 9, 0)));
+        // Before 03:00 there (07:00 UTC is 02:00 CDT): yesterday's.
+        assert_eq!(last_slot_in(&sched("daily", "03:00"), at(2026, 10, 2, 7, 0), &chicago), Some(at(2026, 10, 1, 8, 0)));
+        // The clocks go forward at 02:00 on 2026-03-08: 02:30 doesn't exist
+        // there, so it's the moment after the gap (03:30 CDT, 08:30 UTC).
+        assert_eq!(next_slot_in(&sched("daily", "02:30"), at(2026, 3, 7, 12, 0), &chicago), Some(at(2026, 3, 8, 8, 30)));
+        // Weekly is Sunday there: 22:00 on Sunday in Chicago is Monday in
+        // UTC, and late Saturday there (Sunday in UTC) is still last week's.
+        assert_eq!(last_slot_in(&sched("weekly", "22:00"), at(2026, 10, 5, 4, 0), &chicago), Some(at(2026, 10, 5, 3, 0)));
+        assert_eq!(last_slot_in(&sched("weekly", "22:00"), at(2026, 10, 4, 4, 0), &chicago), Some(at(2026, 9, 28, 3, 0)));
+        assert_eq!(zone_name(&chicago), "America/Chicago");
+        assert_eq!(zone_name(&UTC), "UTC");
+    }
+
     #[test]
     fn the_latest_slot_follows_the_schedule() {
         let now = at(2026, 10, 2, 12, 0); // a Friday
-        assert_eq!(last_slot(&sched("daily", "03:00"), now), Some(at(2026, 10, 2, 3, 0)));
-        assert_eq!(last_slot(&sched("daily", "18:30"), now), Some(at(2026, 10, 1, 18, 30)));
-        assert_eq!(last_slot(&sched("weekly", "03:00"), now), Some(at(2026, 9, 27, 3, 0)));
-        assert_eq!(last_slot(&sched("monthly", "03:00"), now), Some(at(2026, 10, 1, 3, 0)));
-        assert_eq!(last_slot(&sched("monthly", "03:00"), at(2026, 10, 1, 1, 0)), Some(at(2026, 9, 1, 3, 0)));
-        assert_eq!(last_slot(&sched("monthly", "03:00"), at(2026, 1, 1, 1, 0)), Some(at(2025, 12, 1, 3, 0)));
-        assert_eq!(last_slot(&sched("weekly", "03:00"), at(2026, 10, 4, 2, 0)), Some(at(2026, 9, 27, 3, 0)));
-        assert_eq!(last_slot(&sched("off", "03:00"), now), None);
-        assert_eq!(next_slot(&sched("daily", "03:00"), now), Some(at(2026, 10, 3, 3, 0)));
-        assert_eq!(next_slot(&sched("weekly", "03:00"), now), Some(at(2026, 10, 4, 3, 0)));
-        assert_eq!(next_slot(&sched("monthly", "03:00"), now), Some(at(2026, 11, 1, 3, 0)));
-        assert_eq!(next_slot(&sched("monthly", "03:00"), at(2026, 12, 20, 0, 0)), Some(at(2027, 1, 1, 3, 0)));
+        assert_eq!(last_slot_in(&sched("daily", "03:00"), now, &UTC), Some(at(2026, 10, 2, 3, 0)));
+        assert_eq!(last_slot_in(&sched("daily", "18:30"), now, &UTC), Some(at(2026, 10, 1, 18, 30)));
+        assert_eq!(last_slot_in(&sched("weekly", "03:00"), now, &UTC), Some(at(2026, 9, 27, 3, 0)));
+        assert_eq!(last_slot_in(&sched("monthly", "03:00"), now, &UTC), Some(at(2026, 10, 1, 3, 0)));
+        assert_eq!(last_slot_in(&sched("monthly", "03:00"), at(2026, 10, 1, 1, 0), &UTC), Some(at(2026, 9, 1, 3, 0)));
+        assert_eq!(last_slot_in(&sched("monthly", "03:00"), at(2026, 1, 1, 1, 0), &UTC), Some(at(2025, 12, 1, 3, 0)));
+        assert_eq!(last_slot_in(&sched("weekly", "03:00"), at(2026, 10, 4, 2, 0), &UTC), Some(at(2026, 9, 27, 3, 0)));
+        assert_eq!(last_slot_in(&sched("off", "03:00"), now, &UTC), None);
+        assert_eq!(next_slot_in(&sched("daily", "03:00"), now, &UTC), Some(at(2026, 10, 3, 3, 0)));
+        assert_eq!(next_slot_in(&sched("weekly", "03:00"), now, &UTC), Some(at(2026, 10, 4, 3, 0)));
+        assert_eq!(next_slot_in(&sched("monthly", "03:00"), now, &UTC), Some(at(2026, 11, 1, 3, 0)));
+        assert_eq!(next_slot_in(&sched("monthly", "03:00"), at(2026, 12, 20, 0, 0), &UTC), Some(at(2027, 1, 1, 3, 0)));
     }
 
     #[test]
@@ -876,6 +1111,8 @@ mod tests {
     fn a_staged_restore_replaces_the_database_at_start() {
         let dir = scratch("swap");
         let backup = database(&dir, "from-backup");
+        // A token for copies elsewhere, kept in that backup (since turned off).
+        Connection::open(&backup).unwrap().execute("INSERT INTO settings (key, value) VALUES ('backup_token', 'old-hash')", []).unwrap();
         let live = database(&dir, "live");
         let data = live.parent().unwrap().to_path_buf();
         // A stale journal beside the live database, which must not follow it.
@@ -893,7 +1130,40 @@ mod tests {
         let conn = Connection::open(data.join("periscope.db")).unwrap();
         let name: String = conn.query_row("SELECT value FROM settings WHERE key = 'name'", [], |r| r.get(0)).unwrap();
         assert_eq!(name, "from-backup");
+        // ...comes back off.
+        let token: i64 = conn.query_row("SELECT COUNT(*) FROM settings WHERE key = 'backup_token'", [], |r| r.get(0)).unwrap();
+        assert_eq!(token, 0);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_fetch_takes_its_token_and_leaves_nothing_behind() {
+        let with = |v: &str| {
+            let mut h = HeaderMap::new();
+            h.insert(header::AUTHORIZATION, HeaderValue::from_str(v).unwrap());
+            h
+        };
+        assert_eq!(bearer(&with("Bearer pbk_1")), Some("pbk_1"));
+        assert_eq!(bearer(&with("bearer  pbk_1 ")), Some("pbk_1"));
+        assert_eq!(bearer(&with("Basic pbk_1")), None);
+        assert_eq!(bearer(&HeaderMap::new()), None);
+        // The fetch's files, and the parts they're made from, are swept;
+        // the database and kept backups never are.
+        for name in [".pull-ab12cd.db.gz", "..pull-ab12cd.db.gz.db.part", "..pull-ab12cd.db.gz.part"] {
+            assert!(is_pull_file(name), "{name}");
+        }
+        for name in ["periscope.db", "periscope-20261002-030000.db.gz", "pull-notes.txt"] {
+            assert!(!is_pull_file(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_zone_is_named_plainly() {
+        for utc in ["UTC", "Etc/UTC", "Etc/Universal", "Zulu"] {
+            assert_eq!(zone_name(&jiff::tz::TimeZone::get(utc).unwrap()), "UTC", "{utc}");
+        }
+        assert_eq!(zone_name(&jiff::tz::TimeZone::fixed(jiff::tz::offset(2))), "UTC+02:00");
+        assert_eq!(zone_name(&jiff::tz::TimeZone::fixed(jiff::tz::Offset::from_seconds(-(5 * 3600 + 1800)).unwrap())), "UTC-05:30");
     }
 
     #[test]

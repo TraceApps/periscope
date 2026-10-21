@@ -401,10 +401,21 @@ EventLine describeEvent(
         PsIcons.calendarDots,
         s('schedule') == 'off'
             ? l.evBackupOff(who)
-            : l.evBackupSchedule(who, s('schedule'), s('time'), s('retention')),
+            // Older entries have no zone: their time was UTC.
+            : l.evBackupSchedule(who, s('schedule'), s('time'), d.containsKey('zone') ? s('zone') : 'UTC', s('retention')),
       );
     case 'backup_deleted':
       return EventLine(PsIcons.trash, l.evBackupDeleted(who), warn: true);
+    case 'backup_token_made':
+      return EventLine(
+        PsIcons.archive,
+        d['replaced'] == true ? l.evBackupTokenReplaced(who) : l.evBackupTokenMade(who),
+        warn: true,
+      );
+    case 'backup_token_off':
+      return EventLine(PsIcons.archive, l.evBackupTokenOff(who));
+    case 'backup_pulled':
+      return EventLine(PsIcons.archive, l.evBackupPulled);
     case 'backup_restored':
       return EventLine(
         PsIcons.boxArrowUp,

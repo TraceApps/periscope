@@ -415,6 +415,9 @@ class _Fake {
           'locked': false,
           'folder': '/data/backups',
           'next': 1790100000,
+          'zone': 'Europe/Berlin',
+          'offset': 7200,
+          'pull': null,
           'last_error': null,
           'running': false,
           'backups': [
@@ -428,6 +431,8 @@ class _Fake {
       case ('PUT', '/api/backups/schedule'):
       case ('POST', '/api/backups'):
         return ok({'ok': true});
+      case ('POST', '/api/backups/token'):
+        return ok({'token': 'pbk_0123abcd', 'pull': {'since': 1790000000, 'last': null}});
       case ('POST', '/api/backups/periscope-20261002-030000.db.gz/restore'):
         return ok({'ok': true, 'restarting': true});
       case ('GET', '/api/activity'):
@@ -1111,7 +1116,9 @@ void main() {
     await settle(tester);
     expect(find.text('Kept Backups'), findsOneWidget);
     expect(find.textContaining('4.0 KB'), findsOneWidget);
-    expect(find.textContaining('03:00 UTC'), findsOneWidget);
+    // The server's own time zone, and this device's time where it differs.
+    expect(find.text('Time (Europe/Berlin)'), findsOneWidget);
+    expect(find.textContaining('03:00 Europe/Berlin'), findsOneWidget);
 
     await tester.tap(find.text('Weekly'));
     await settle(tester);
@@ -1124,6 +1131,17 @@ void main() {
     await tester.tap(find.text('Back Up Now'));
     await settle(tester);
     expect(fake.changes.last, ('POST', '/api/backups', '{}'));
+
+    // Copies elsewhere: the token, shown once, in the command that fetches.
+    await tester.ensureVisible(find.text('Make Token'));
+    await tester.tap(find.text('Make Token'));
+    await settle(tester);
+    expect(fake.changes.last, ('POST', '/api/backups/token', '{}'));
+    expect(find.text('Token for Copies Elsewhere'), findsOneWidget);
+    expect(find.textContaining('Authorization: Bearer pbk_0123abcd'), findsOneWidget);
+    expect(find.textContaining('/api/backups/pull'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await settle(tester);
 
     await tester.tap(find.byType(PopupMenuButton<String>));
     await settle(tester);

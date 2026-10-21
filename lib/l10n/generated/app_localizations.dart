@@ -12949,11 +12949,12 @@ abstract class AppLocalizations {
   /// No description provided for @evBackupSchedule.
   ///
   /// In en, this message translates to:
-  /// **'{who} set backups to {schedule} at {time} UTC, keeping {keep}'**
+  /// **'{who} set backups to {schedule} at {time} {zone}, keeping {keep}'**
   String evBackupSchedule(
     String who,
     String schedule,
     String time,
+    String zone,
     String keep,
   );
 
@@ -12968,6 +12969,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{who} restored the server from a backup ({name})'**
   String evBackupRestored(String who, String name);
+
+  /// No description provided for @evBackupTokenMade.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} made a token for copies elsewhere'**
+  String evBackupTokenMade(String who);
+
+  /// No description provided for @evBackupTokenReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} made a new token for copies elsewhere (the old one stopped working)'**
+  String evBackupTokenReplaced(String who);
+
+  /// No description provided for @evBackupTokenOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned off copies elsewhere'**
+  String evBackupTokenOff(String who);
+
+  /// No description provided for @evBackupPulled.
+  ///
+  /// In en, this message translates to:
+  /// **'A backup was fetched with the token for copies elsewhere'**
+  String get evBackupPulled;
 
   /// No description provided for @mhTitle.
   ///
@@ -13398,14 +13423,14 @@ abstract class AppLocalizations {
   /// No description provided for @bkTime.
   ///
   /// In en, this message translates to:
-  /// **'Time (UTC)'**
-  String get bkTime;
+  /// **'Time ({zone})'**
+  String bkTime(String zone);
 
   /// No description provided for @bkTimeValue.
   ///
   /// In en, this message translates to:
-  /// **'{utc} UTC ({local} here)'**
-  String bkTimeValue(String utc, String local);
+  /// **'{time} {zone} ({local} here)'**
+  String bkTimeValue(String time, String zone, String local);
 
   /// No description provided for @bkKeep.
   ///
@@ -13448,6 +13473,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No backups yet. Back up now, or turn on a schedule.'**
   String get bkNone;
+
+  /// No description provided for @bkPull.
+  ///
+  /// In en, this message translates to:
+  /// **'Copies Elsewhere'**
+  String get bkPull;
+
+  /// No description provided for @bkPullIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'A cron job or another computer can fetch a fresh backup with a token, to keep copies away from this server.'**
+  String get bkPullIntro;
+
+  /// No description provided for @bkPullUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Token made {when}, last used {ago}.'**
+  String bkPullUsed(String when, String ago);
+
+  /// No description provided for @bkPullUnused.
+  ///
+  /// In en, this message translates to:
+  /// **'Token made {when}, not used yet.'**
+  String bkPullUnused(String when);
+
+  /// No description provided for @bkPullMake.
+  ///
+  /// In en, this message translates to:
+  /// **'Make Token'**
+  String get bkPullMake;
+
+  /// No description provided for @bkPullRemake.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a New Token'**
+  String get bkPullRemake;
+
+  /// No description provided for @bkPullOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn Off'**
+  String get bkPullOff;
+
+  /// No description provided for @bkPullMadeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Token for Copies Elsewhere'**
+  String get bkPullMadeTitle;
+
+  /// No description provided for @bkPullMadeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy it now: it isn\'t shown again. Anything with it can fetch a backup of everything on this server, so keep it as safe as the backups. Fetch one with:'**
+  String get bkPullMadeBody;
+
+  /// No description provided for @bkPullCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch Command'**
+  String get bkPullCommand;
+
+  /// No description provided for @bkPullRemakeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a New Token?'**
+  String get bkPullRemakeTitle;
+
+  /// No description provided for @bkPullRemakeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The current token stops working, so anything fetching with it needs the new one.'**
+  String get bkPullRemakeBody;
+
+  /// No description provided for @bkPullOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn Off Copies Elsewhere?'**
+  String get bkPullOffTitle;
+
+  /// No description provided for @bkPullOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The token stops working, so anything fetching with it stops too.'**
+  String get bkPullOffBody;
 
   /// No description provided for @bkNow.
   ///
@@ -15873,11 +15982,11 @@ abstract class AppLocalizations {
   /// **'Next: {when}.'**
   String backupServerNext(String when);
 
-  /// No description provided for @backupServerTimeUtc.
+  /// No description provided for @backupServerTimeIn.
   ///
   /// In en, this message translates to:
-  /// **'{utc} UTC'**
-  String backupServerTimeUtc(String utc);
+  /// **'{time} {zone}'**
+  String backupServerTimeIn(String time, String zone);
 
   /// No description provided for @deployBuildHash.
   ///

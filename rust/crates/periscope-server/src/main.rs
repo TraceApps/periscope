@@ -286,6 +286,8 @@ async fn main() -> Result<()> {
         .route("/server-log", get(server_log::get))
         .route("/backups", get(backup::overview).post(backup::make_now))
         .route("/backups/schedule", axum::routing::put(backup::set_schedule))
+        .route("/backups/token", post(backup::make_token).delete(backup::remove_token))
+        .route("/backups/pull", get(backup::pull))
         .route("/backups/upload-restore", axum::routing::put(backup::upload_restore).layer(axum::extract::DefaultBodyLimit::disable()))
         .route("/backups/{name}", axum::routing::delete(backup::remove))
         .route("/backups/{name}/download", get(backup::download))

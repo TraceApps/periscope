@@ -7,6 +7,7 @@
   import { api, sendFile, whenBack } from './api.js';
   import Segmented from './Segmented.svelte';
   import Modal from './Modal.svelte';
+  import Copy from './Copy.svelte';
   import { ago } from './time.js';
   import { toast } from './toast.svelte.js';
   import Spinner from './Spinner.svelte';
@@ -139,19 +140,46 @@
     return finish(() => sendFile('PUT', '/backups/upload-restore', file, { onProgress: (done, total) => (progress = { done, total }) }));
   }
 
+  // Copies elsewhere: a token for fetching a fresh backup from elsewhere,
+  // shown once when made.
+  let made = $state(null);
+  let asking = $state(null);
+  let tokenBusy = $state(false);
+  async function tokenCall(method) {
+    asking = null;
+    if (tokenBusy) return;
+    tokenBusy = true;
+    error = '';
+    try {
+      const r = await api(method, '/backups/token');
+      if (method === 'POST') made = r.token;
+      await load();
+    } catch (err) {
+      error = err.message;
+    }
+    tokenBusy = false;
+  }
+  const makeToken = () => tokenCall('POST');
+  const tokenOff = () => tokenCall('DELETE');
+  const pullCommand = (token) => `curl -fsS -H "Authorization: Bearer ${token}" -o periscope-$(date +%F).db.gz ${location.origin}/api/backups/pull`;
+
   const size = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
   const when = (at) => new Date(at * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-  // The scheduled time is UTC (the server has no time zone of its own).
+  // The scheduled time is in the server's time zone; where this browser's
+  // differs, it's said here too.
+  const zone = $derived(info?.zone ?? 'UTC');
   const local = $derived.by(() => {
     const [h, m] = time.split(':').map(Number);
-    if (Number.isNaN(h) || Number.isNaN(m)) return '';
+    if (Number.isNaN(h) || Number.isNaN(m) || !info) return '';
+    const offset = info.offset ?? 0;
+    if (offset === -new Date().getTimezoneOffset() * 60) return '';
     const d = new Date();
-    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, m)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, m) - offset * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   });
   // When the next one is made, in a sentence: "A backup every day at 03:00
-  // UTC (5:00 AM here). Next: Oct 12, 2026, 5:00 AM."
+  // Europe/Berlin (9:00 PM here). Next: Oct 12, 2026, 9:00 PM."
   const scheduleHint = $derived.by(() => {
-    const at = local ? t('bkTimeValue', { utc: time, local }) : t('backupServerTimeUtc', { utc: time });
+    const at = local ? t('bkTimeValue', { time, zone, local }) : t('backupServerTimeIn', { time, zone });
     const every = schedule === 'daily' ? t('backupServerEveryDay', { at })
       : schedule === 'weekly' ? t('backupServerEverySunday', { at })
       : t('backupServerEveryMonth', { at });
@@ -186,7 +214,7 @@
       {#if schedule !== 'off'}
         <div class="two">
           <div class="field">
-            <label for="backup-time">{t('bkTime')}</label>
+            <label for="backup-time">{t('bkTime', { zone })}</label>
             <input id="backup-time" type="time" bind:value={time} disabled={info.locked} required>
           </div>
           <div class="field">
@@ -231,6 +259,21 @@
     {:else}
       <p class="muted">{t('bkNone')}</p>
     {/if}
+    <div class="list-head">
+      <h3>{t('bkPull')}</h3>
+      <div class="actions">
+        {#if info.pull}
+          <button class="button small danger-text" type="button" disabled={tokenBusy} onclick={() => (asking = 'off')}>{t('bkPullOff')}</button>
+          <button class="button small" type="button" disabled={tokenBusy} onclick={() => (asking = 'remake')}>{t('bkPullRemake')}</button>
+        {:else}
+          <button class="button small" type="button" disabled={tokenBusy} onclick={makeToken}>{t('bkPullMake')}</button>
+        {/if}
+      </div>
+    </div>
+    <p class="hint">{t('bkPullIntro')}</p>
+    {#if info.pull}
+      <p class="hint">{info.pull.last ? t('bkPullUsed', { when: when(info.pull.since), ago: ago(info.pull.last) }) : t('bkPullUnused', { when: when(info.pull.since) })}</p>
+    {/if}
     {@const [before, after] = cut(info.folder.startsWith('/data') ? t('backupServerFolderInData', { folder: MARK }) : t('backupServerFolder', { folder: MARK }))}
     <p class="hint">{before}<span class="mono">{info.folder}</span>{after}</p>
   {:else if loadError}
@@ -262,6 +305,34 @@
     {#snippet footer(close)}
       <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
       <button class="button primary" type="button" onclick={fromFile}>{t('bkRestore')}</button>
+    {/snippet}
+  </Modal>
+{/if}
+
+{#if made}
+  <Modal title={t('bkPullMadeTitle')} onClose={() => (made = null)}>
+    {#snippet children()}
+      <p>{t('bkPullMadeBody')}</p>
+      <Copy label={t('bkPullCommand')} value={pullCommand(made)} />
+    {/snippet}
+    {#snippet footer(close)}
+      <button class="button primary" type="button" onclick={close}>{t('manageDone')}</button>
+    {/snippet}
+  </Modal>
+{/if}
+
+{#if asking}
+  <Modal title={asking === 'off' ? t('bkPullOffTitle') : t('bkPullRemakeTitle')} onClose={() => (asking = null)}>
+    {#snippet children()}
+      <p>{asking === 'off' ? t('bkPullOffBody') : t('bkPullRemakeBody')}</p>
+    {/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      {#if asking === 'off'}
+        <button class="button danger" type="button" onclick={tokenOff}>{t('bkPullOff')}</button>
+      {:else}
+        <button class="button primary" type="button" onclick={makeToken}>{t('bkPullRemake')}</button>
+      {/if}
     {/snippet}
   </Modal>
 {/if}
