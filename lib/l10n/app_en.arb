@@ -986,7 +986,7 @@
     }
   },
   "sshConnecting": "Connecting",
-  "sshNoUsername": "No username set for this host",
+  "sshNoUsername": "This host has no username to sign in with.",
   "sshKeyUnloadable": "The key for this host couldn't be loaded, so only the password will be tried.",
   "sshConnected": "Connected",
   "sshKeyRejected": "Host Key Rejected",
@@ -1027,14 +1027,6 @@
   },
   "sshBrowseFiles": "Browse Files",
   "sshSetUsername": "Set a username on this host first.",
-  "sshChangedKeyShort": "The key for {endpoint} isn't the one previously accepted. Only continue if you know why it changed.",
-  "@sshChangedKeyShort": {
-    "placeholders": {
-      "endpoint": {
-        "type": "String"
-      }
-    }
-  },
   "sshConnectFailed": "Couldn't connect: {error}",
   "@sshConnectFailed": {
     "placeholders": {
@@ -1189,7 +1181,7 @@
   },
   "sessionStatusVerifying": "Verifying certificate",
   "sessionStatusAuthenticating": "Authenticating",
-  "sshAuthFailed": "Authentication failed",
+  "sshAuthFailed": "The host refused that sign-in.",
   "fullScreenEnter": "Full Screen (F11)",
   "fullScreenExit": "Exit Full Screen (F11)",
   "sessionNeedsUsername": "This host has no username. Add one in Edit Host to sign in.",
@@ -1568,13 +1560,13 @@
   "settingsSnippetsBody": "Saved commands for the terminal.",
   "netRefused": "Nothing answered on port {port} at {host}. Check the port, and that the server is running there.",
   "@netRefused": {"placeholders": {"host": {"type": "String"}, "port": {"type": "String"}}},
-  "netTimedOut": "{endpoint} didn't answer. It may be asleep, off, or on a network this device can't reach.",
+  "netTimedOut": "{endpoint} didn't answer. It may be asleep, off, or on a network that can't be reached from here.",
   "@netTimedOut": {"placeholders": {"endpoint": {"type": "String"}}},
   "netCutShort": "{host} was reached, but a router on the way drops the rest of the connection. This is often a one-way route between two networks, or a router's NAT acceleration.",
   "@netCutShort": {"placeholders": {"host": {"type": "String"}}},
   "netNotFound": "Couldn't find {host}. Check the name, or use its IP address.",
   "@netNotFound": {"placeholders": {"host": {"type": "String"}}},
-  "netUnreachable": "There's no route to {host} from this network. Is this device on the right network, or VPN?",
+  "netUnreachable": "There's no route to {host} from here. Is it on the right network, or behind a VPN?",
   "@netUnreachable": {"placeholders": {"host": {"type": "String"}}},
   "netReset": "{host} closed the connection as it opened. The server may not speak this protocol on that port.",
   "@netReset": {"placeholders": {"host": {"type": "String"}}},
@@ -3565,12 +3557,6 @@
   "terminalNewSession": "New Session",
   "terminalNothingKept": "Nothing you type here is saved. It goes to the server only to sign in, and this page keeps it only to open more sessions to this host until you leave.",
   "terminalPasteBlocked": "The browser wouldn't paste. Use Ctrl+Shift+V.",
-  "terminalPowerAsk": "{action} {host}? Your sessions to it will end.",
-  "@terminalPowerAsk": {"placeholders": {"action": {"type": "String"}, "host": {"type": "String"}}},
-  "terminalPowerBody": "Over this session's connection, as {user}. The machine needs to be set up to allow it (an administrator, or passwordless sudo, or the password asked for next).",
-  "@terminalPowerBody": {"placeholders": {"user": {"type": "String"}}},
-  "terminalPowerPasswordFor": "Password for {user} (the machine asks for it to {action} it)",
-  "@terminalPowerPasswordFor": {"placeholders": {"user": {"type": "String"}, "action": {"type": "String"}}},
   "terminalTextAndColors": "Text and Colors",
   "wakeFlowCopyFailed": "Couldn't copy.",
   "wakeFlowLoginNote": "{router} wakes it from its own network. Sign in to it; this isn't saved.",

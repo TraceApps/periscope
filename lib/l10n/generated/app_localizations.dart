@@ -3193,7 +3193,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshNoUsername.
   ///
   /// In en, this message translates to:
-  /// **'No username set for this host'**
+  /// **'This host has no username to sign in with.'**
   String get sshNoUsername;
 
   /// No description provided for @sshKeyUnloadable.
@@ -3309,12 +3309,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set a username on this host first.'**
   String get sshSetUsername;
-
-  /// No description provided for @sshChangedKeyShort.
-  ///
-  /// In en, this message translates to:
-  /// **'The key for {endpoint} isn\'t the one previously accepted. Only continue if you know why it changed.'**
-  String sshChangedKeyShort(String endpoint);
 
   /// No description provided for @sshConnectFailed.
   ///
@@ -3613,7 +3607,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshAuthFailed.
   ///
   /// In en, this message translates to:
-  /// **'Authentication failed'**
+  /// **'The host refused that sign-in.'**
   String get sshAuthFailed;
 
   /// No description provided for @fullScreenEnter.
@@ -5185,7 +5179,7 @@ abstract class AppLocalizations {
   /// No description provided for @netTimedOut.
   ///
   /// In en, this message translates to:
-  /// **'{endpoint} didn\'t answer. It may be asleep, off, or on a network this device can\'t reach.'**
+  /// **'{endpoint} didn\'t answer. It may be asleep, off, or on a network that can\'t be reached from here.'**
   String netTimedOut(String endpoint);
 
   /// No description provided for @netCutShort.
@@ -5203,7 +5197,7 @@ abstract class AppLocalizations {
   /// No description provided for @netUnreachable.
   ///
   /// In en, this message translates to:
-  /// **'There\'s no route to {host} from this network. Is this device on the right network, or VPN?'**
+  /// **'There\'s no route to {host} from here. Is it on the right network, or behind a VPN?'**
   String netUnreachable(String host);
 
   /// No description provided for @netReset.
@@ -14661,24 +14655,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The browser wouldn\'t paste. Use Ctrl+Shift+V.'**
   String get terminalPasteBlocked;
-
-  /// No description provided for @terminalPowerAsk.
-  ///
-  /// In en, this message translates to:
-  /// **'{action} {host}? Your sessions to it will end.'**
-  String terminalPowerAsk(String action, String host);
-
-  /// No description provided for @terminalPowerBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Over this session\'s connection, as {user}. The machine needs to be set up to allow it (an administrator, or passwordless sudo, or the password asked for next).'**
-  String terminalPowerBody(String user);
-
-  /// No description provided for @terminalPowerPasswordFor.
-  ///
-  /// In en, this message translates to:
-  /// **'Password for {user} (the machine asks for it to {action} it)'**
-  String terminalPowerPasswordFor(String user, String action);
 
   /// No description provided for @terminalTextAndColors.
   ///

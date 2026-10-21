@@ -4,6 +4,7 @@ import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
 
 import '../hosts/model/host.dart';
+import '../terminal/ssh_run.dart';
 
 /// The MAC address this computer's ARP table holds for [address], which it
 /// has only for machines on its own network that it has just talked to.
@@ -85,9 +86,7 @@ const String macCommand =
 
 Future<String?> macOverSsh(SSHClient client) async {
   try {
-    final out = await client
-        .run(macCommand)
-        .timeout(const Duration(seconds: 5));
+    final out = await client.runWithin(macCommand, const Duration(seconds: 5));
     final mac = normalizeMac(String.fromCharCodes(out).trim());
     return mac == '00:00:00:00:00:00' ? null : mac;
   } catch (_) {

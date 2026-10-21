@@ -13,7 +13,7 @@
   const changed = $derived(!!ask.changed);
   const where = $derived(endpoint || ask.via || t('sshThisHost'));
   const title = $derived(changed ? (certificate ? t('certChangedTitle') : t('sshChangedKeyTitle')) : (certificate ? t('certVerifyTitle') : t('sshUnknownKeyTitle')));
-  const body = $derived(changed ? (certificate ? t('certChangedBody', { endpoint: where }) : t('sshChangedKeyShort', { endpoint: where }))
+  const body = $derived(changed ? (certificate ? t('certChangedBody', { endpoint: where }) : t('sshChangedKeyBody', { endpoint: where }))
     : (certificate ? t('certFirstBody', { endpoint: where }) : t('sshUnknownKeyBody', { endpoint: where })));
   const rows = $derived(changed
     ? [...(ask.previous ? [[certificate ? t('certPreviousFingerprint') : t('sshPrevious'), ask.previous]] : []), [certificate ? t('certNewFingerprint') : t('sshNow'), ask.fingerprint]]

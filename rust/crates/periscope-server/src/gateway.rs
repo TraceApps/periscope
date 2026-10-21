@@ -1207,7 +1207,7 @@ async fn run(
     let Ok(start) = serde_json::from_str::<Start>(text.as_str()) else { return Ok(()) };
     let username = if start.username.trim().is_empty() { saved_user.clone() } else { start.username.trim().to_owned() };
     if username.is_empty() {
-        say(&mut socket, json!({ "type": "error", "error": "Which user should it sign in as?" })).await;
+        say(&mut socket, json!({ "type": "error", "error": "This host has no username to sign in with." })).await;
         return Ok(());
     }
     let creds = Credentials { username: username.clone(), password: start.password.clone(), key: start.key.clone(), passphrase: start.passphrase.clone(), trust: start.trust.clone() };
@@ -1338,7 +1338,7 @@ async fn run_files(
     let Ok(start) = serde_json::from_str::<Start>(text.as_str()) else { return Ok(()) };
     let username = if start.username.trim().is_empty() { saved_user.clone() } else { start.username.trim().to_owned() };
     if username.is_empty() {
-        say(&mut socket, json!({ "type": "error", "error": "Which user should it sign in as?" })).await;
+        say(&mut socket, json!({ "type": "error", "error": "This host has no username to sign in with." })).await;
         return Ok(());
     }
     let creds = Credentials { username: username.clone(), password: start.password, key: start.key, passphrase: start.passphrase, trust: start.trust };

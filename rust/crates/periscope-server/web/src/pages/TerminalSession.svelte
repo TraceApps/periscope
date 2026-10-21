@@ -13,10 +13,12 @@
   import PasswordInput from '../lib/PasswordInput.svelte';
   import Icon from '../lib/Icon.svelte';
   import Modal from '../lib/Modal.svelte';
+  import PowerTiles from '../lib/PowerTiles.svelte';
   import FileBrowser from '../lib/FileBrowser.svelte';
   import SessionState from '../lib/SessionState.svelte';
   import Reconnecting from '../lib/Reconnecting.svelte';
   import { t } from '../lib/i18n.js';
+  import { describeNetworkError } from '../lib/net-errors.js';
   import { menuKeys } from '../lib/menu-keys.js';
   import SnippetsDialog from '../lib/SnippetsDialog.svelte';
   import LoadError from '../lib/LoadError.svelte';
@@ -62,6 +64,8 @@
   let answers = $state([]);
   // Waking the host after it didn't answer, as the app's Wake and Connect.
   let waking = $state(false);
+  // A failure's own words (the server's), behind Details.
+  let technical = $state('');
   let ask = $state(null);
   let screen;
   let socket = null;
@@ -70,7 +74,7 @@
   let search = null;
   let wrap;
   let onResize = null;
-  let fontSize = $state(Math.min(28, Math.max(8, Number(remembered('terminal.font', '14')) || 14)));
+  let fontSize = $state(Math.min(28, Math.max(8, Number(remembered('terminal.font', '13')) || 13)));
   let themeKey = $state(THEMES[remembered('terminal.theme', DEFAULT_THEME)] ? remembered('terminal.theme', DEFAULT_THEME) : DEFAULT_THEME);
   // Once in: the session's name for the server (files and power go through it),
   // and what the machine can be asked to do.
@@ -239,7 +243,11 @@
         } else if (m.type === 'error') {
           // Still out of reach while reconnecting: the next try may find it.
           if (reconnecting && m.network) return;
-          error = m.error;
+          // Not reached: in plain words, as the app's, the server's own
+          // behind Details.
+          const plain = m.network ? describeNetworkError(m.error, host?.address ?? '', host?.port ?? 22) : null;
+          error = plain ?? m.error;
+          technical = plain ? m.error : '';
           reconnecting = false;
           // Not reached: the page that says so. Refused: the sign-in, to
           // change what was typed.
@@ -407,12 +415,22 @@
     try { term?.paste(await navigator.clipboard.readText()); } catch { say(t('terminalPasteBlocked'), true); }
     term?.focus();
   }
+  // Find, as the app's: "3 of 12" (or No Matches) and Match Case.
+  let matchCase = $state(false);
+  let found = $state(null);
+  const findCount = $derived(!query || !found ? '' : found.resultCount === 0 ? t('terminalFindNone')
+    : t('terminalFindCount', { current: Math.max(1, found.resultIndex + 1), total: found.resultCount }));
   const find = (back = false) => {
-    if (!query) return;
-    const opts = { incremental: false, decorations: { matchBackground: '#ffe08a', activeMatchBackground: '#ffb347', matchOverviewRuler: '#ffe08a', activeMatchOverviewRuler: '#ffb347' } };
+    if (!query) {
+      found = null;
+      search?.clearDecorations();
+      return;
+    }
+    const opts = { incremental: false, caseSensitive: matchCase, decorations: { matchBackground: '#ffe08a', activeMatchBackground: '#ffb347', matchOverviewRuler: '#ffe08a', activeMatchOverviewRuler: '#ffb347' } };
     back ? search?.findPrevious(query, opts) : search?.findNext(query, opts);
   };
   function closeFind() {
+    found = null;
     finding = false;
     search?.clearDecorations();
     term?.focus();
@@ -459,9 +477,10 @@
   }
 
   function startTerminal() {
-    term = new Terminal({ cursorBlink: true, fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize, scrollback: 5000, allowProposedApi: true, theme: THEMES[themeKey].theme });
+    term = new Terminal({ cursorBlink: true, fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize, scrollback: 8000, allowProposedApi: true, theme: THEMES[themeKey].theme });
     fit = new FitAddon();
     search = new SearchAddon();
+    search.onDidChangeResults((r) => (found = r));
     term.loadAddon(fit);
     term.loadAddon(search);
     term.open(screen);
@@ -504,7 +523,7 @@
 {:else if stage === 'connecting' && host}
   <SessionState inline kind="connecting" name={host.label} {endpoint} status={t('sessionStageConnecting')} onCancel={cancelPrompts} />
 {:else if (stage === 'ended' || stage === 'failed') && host}
-  <SessionState inline kind={stage} name={host.label} detail={error || (stage === 'ended' ? t('sessionEndedDetail') : '')}
+  <SessionState inline kind={stage} name={host.label} detail={error || (stage === 'ended' ? t('sessionEndedDetail') : '')} technical={stage === 'failed' ? technical : ''}
     onRetry={stage === 'failed' ? () => connect(null) : again}
     onWake={stage === 'failed' && host.mine && host.options?.mac ? () => { stage = 'form'; waking = true; } : null}
     onEdit={() => { close(); stage = 'form'; }} editLabel={t('sessionChangeSignIn')} />
@@ -572,8 +591,11 @@
   {#if reconnecting}<Reconnecting attempt={attempts} at={retryAt} onCancel={stopRetrying} onNow={retryNow} />{/if}
   {#if finding}
     <div class="find">
-      <input type="search" placeholder={t('terminalFind')} bind:value={query} oninput={() => find()} aria-label={t('terminalFindHint')}
+      <input type="search" placeholder={t('terminalFindHint')} bind:value={query} oninput={() => find()} aria-label={t('terminalFindHint')}
         onkeydown={(e) => { if (e.key === 'Enter') find(e.shiftKey); if (e.key === 'Escape') closeFind(); }}>
+      {#if findCount}<span class="find-count" role="status">{findCount}</span>{/if}
+      <button type="button" class="tool" class:on={matchCase} aria-pressed={matchCase} aria-label={t('terminalFindMatchCase')} title={t('terminalFindMatchCase')}
+        onclick={() => { matchCase = !matchCase; search?.clearDecorations(); find(); }}><Icon name="text-aa" size={16} /></button>
       <button type="button" class="tool" aria-label={t('terminalFindOlder')} title={t('terminalFindOlder')} onclick={() => find(true)}><Icon name="caret-up" size={16} /></button>
       <button type="button" class="tool" aria-label={t('terminalFindNewer')} title={t('terminalFindNewer')} onclick={() => find()}><Icon name="caret-down" size={16} /></button>
       <button type="button" class="tool" aria-label={t('terminalFindClose')} onclick={closeFind}><Icon name="x" size={16} /></button>
@@ -598,28 +620,42 @@
 </div>
 
 {#if powerOpen}
-  <Modal title={t('powerMenu')} onClose={() => { powerOpen = false; powerAsk = null; powerNote = ''; powerPassword = ''; powerBusy = false; powerNeeds = false; powerWrong = false; }}>
+  <!-- As PowerDialog and the app's Power panel, over this session's own
+       connection: picked (restart and shut down confirmed), then the
+       account's password if the machine asks for it. -->
+  {@const label = host?.label ?? ''}
+  {@const title = !powerAsk ? t('powerTitle', { host: label })
+    : powerNeeds ? t('powerPasswordTitle')
+    : powerAsk.a === 'restart' ? t('powerRestartTitle', { host: label })
+    : powerAsk.a === 'shutdown' ? t('powerShutDownTitle', { host: label })
+    : t('powerTitle', { host: label })}
+  <Modal {title} onClose={() => { powerOpen = false; powerAsk = null; powerNote = ''; powerPassword = ''; powerBusy = false; powerNeeds = false; powerWrong = false; }}>
     {#snippet children(close)}
-      {#if powerAsk}
-        {@const askParts = t('terminalPowerAsk', { action: powerAsk.verb, host: '\u0001' }).split('\u0001')}
-        <p>{askParts[0]}<b>{host?.label}</b>{askParts[1] ?? ''}</p>
-        {#if powerNeeds}
+      {#if !powerAsk}
+        <p class="muted power-via">{t('powerOverSsh')}</p>
+        <PowerTiles actions={['sleep', 'restart', 'shutdown'].filter((a) => actions.includes(a))} mac={!!host?.options?.mac}
+          onPick={(a) => { powerAsk = { a, verb: { sleep: t('powerSleep'), restart: t('powerRestart'), shutdown: t('powerShutDown') }[a] }; if (a === 'sleep') runPower(close); }} />
+        <p class="muted power-closes"><Icon name="warning" size={16} />{t('powerClosesSessions')}</p>
+      {:else if powerNeeds}
+        <form class="power-sudo" onsubmit={(e) => { e.preventDefault(); if (powerPassword) runPower(close); }}>
+          <p>{t('powerPasswordBody', { user: username, host: label })}</p>
           <div class="field">
-            <label for="p-pass">{powerWrong ? t('powerPasswordWrong') : t('terminalPowerPasswordFor', { user: username, action: powerAsk.verb.toLowerCase() })}</label>
-            <PasswordInput id="p-pass" bind:value={powerPassword} autocomplete="off" />
+            <label for="p-pass">{t('editorPassword')}</label>
+            <PasswordInput id="p-pass" bind:value={powerPassword} autocomplete="current-password" />
           </div>
-        {/if}
-        {#if powerNote}<p class="error" role="alert">{powerNote}</p>{/if}
-        <div class="row">
-          <button class="button text" type="button" onclick={() => { powerAsk = null; powerNeeds = false; powerNote = ''; }} disabled={powerBusy}>{t('commonBack')}</button>
-          <button class="button {powerAsk.a === 'sleep' ? 'primary' : 'danger'}" type="button" onclick={() => runPower(close)} disabled={powerBusy || (powerNeeds && !powerPassword)}>{powerBusy ? t('powerWorking', { host: host?.label }) : powerAsk.verb}</button>
-        </div>
+          {#if powerWrong}<p class="error" role="alert">{t('powerPasswordWrong')}</p>{/if}
+          {#if powerNote}<p class="error" role="alert">{powerNote}</p>{/if}
+          <div class="row end">
+            <button class="button text" type="button" onclick={() => { powerAsk = null; powerNeeds = false; powerNote = ''; }} disabled={powerBusy}>{t('commonCancel')}</button>
+            <button class="button {powerAsk.a === 'shutdown' ? 'danger' : 'primary'}" disabled={powerBusy || !powerPassword}>{powerBusy ? t('powerWorking', { host: label }) : powerAsk.verb}</button>
+          </div>
+        </form>
       {:else}
-        <p class="muted">{t('terminalPowerBody', { user: username })}</p>
-        <div class="power">
-          {#each [['sleep', t('powerSleep')], ['restart', t('powerRestart')], ['shutdown', t('powerShutDown')]] as [a, label] (a)}
-            {#if actions.includes(a)}<button class="button" type="button" onclick={() => { powerAsk = { a, verb: label }; }}>{label}</button>{/if}
-          {/each}
+        {#if powerAsk.a !== 'sleep'}<p>{t('powerConfirmBody')}</p>{/if}
+        {#if powerNote}<p class="error" role="alert">{powerNote}</p>{/if}
+        <div class="row end">
+          <button class="button text" type="button" onclick={() => { powerAsk = null; powerNote = ''; }} disabled={powerBusy}>{t('commonCancel')}</button>
+          <button class="button {powerAsk.a === 'shutdown' ? 'danger' : 'primary'}" type="button" onclick={() => runPower(close)} disabled={powerBusy}>{powerBusy ? t('powerWorking', { host: label }) : powerAsk.verb}</button>
         </div>
       {/if}
     {/snippet}
@@ -640,9 +676,12 @@
   .host-load { max-width: 520px; padding-block: 40px; }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-meta); font-weight: 600; }
   .row { display: flex; gap: var(--s2); flex-wrap: wrap; }
+  .row.end { justify-content: flex-end; }
   .where { margin: 0 0 var(--s3); font-size: var(--fs-body); }
   .files { min-width: 0; }
-  .power { display: flex; gap: var(--s2); flex-wrap: wrap; }
+  .power-via { margin-top: -8px; font-size: var(--fs-meta); }
+  .power-closes { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-meta); }
+  .power-sudo { display: flex; flex-direction: column; gap: var(--s4); }
   .tool.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); }
   .wrap { position: relative; display: flex; flex-direction: column; gap: var(--s2); border-radius: var(--r-md); }
   .wrap:fullscreen { padding: var(--s2); background: var(--term-bg); height: 100%; }
@@ -664,6 +703,7 @@
   .menu hr { margin: 6px 0; border: 0; border-top: 1px solid var(--border-strong); }
   .note { font-size: var(--fs-meta); color: var(--text-2); margin-left: 6px; }
   .find { display: flex; gap: 6px; }
+  .find-count { align-self: center; flex: none; font-size: var(--fs-meta); color: var(--text-3); font-variant-numeric: tabular-nums; }
   .find input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-body); }
   .screen { height: min(70vh, 640px); padding: 10px; border-radius: var(--r-md); background: var(--term-bg); overflow: hidden; }
   .wrap:fullscreen .screen { flex: 1; height: auto; min-height: 0; }

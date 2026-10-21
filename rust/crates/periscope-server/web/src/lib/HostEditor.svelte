@@ -192,7 +192,7 @@
         <span class="field-hint">{t('hostEditorAddressHint')}</span></div>
       <div class="two">
         <div class="field"><label for="h-port">{t('editorPort')}</label><input id="h-port" type="number" min="1" max="65535" bind:value={editing.port}></div>
-        <div class="field"><label for="h-user">{t('editorVncUsername')}</label><input id="h-user" bind:value={editing.username} autocapitalize="off" maxlength="64"></div>
+        <div class="field"><label for="h-user">{editing.protocol === 'ssh' ? t('editorUsername') : t('editorVncUsername')}</label><input id="h-user" bind:value={editing.username} autocapitalize="off" maxlength="64"></div>
       </div>
       {#if editing.protocol === 'rdp'}
         <div class="field"><label for="h-auth">{t('editorAuth')}</label>

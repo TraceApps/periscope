@@ -25,6 +25,7 @@ import 'ssh_connect_flow.dart';
 import '../../l10n/l10n.dart';
 import '../wake/mac_learning.dart';
 import 'terminal_folder.dart';
+import '../hosts/model/host_os.dart';
 import '../hosts/os_detection.dart';
 import '../wake/mac_lookup.dart';
 import 'snippets_sheet.dart';
@@ -100,6 +101,19 @@ class _SshScreenState extends State<SshScreen> {
   double _pinchBase = 13;
   bool _connected = false;
 
+  /// It has been in at least once: a later end is "disconnected", not
+  /// "couldn't connect", and the terminal stays in sight while it retries.
+  bool _everConnected = false;
+
+  // A dropped connection (not an exit) signs in again by itself, as the web
+  // terminal's: three times at most, 2, 4 then 8 s apart, counted down in a
+  // note; a session that stays up half a minute starts the count again.
+  static const int _maxReconnects = 3;
+  int _reconnectAttempts = 0;
+  bool _retrying = false;
+  DateTime? _readyAt;
+  Timer? _reconnectTimer;
+
   /// Where the screen is kept for the host card, once output settles.
   PreviewStore? _previews;
   Timer? _previewTimer;
@@ -157,6 +171,7 @@ class _SshScreenState extends State<SshScreen> {
   void dispose() {
     if (_connected) _savePreview();
     _previewTimer?.cancel();
+    _reconnectTimer?.cancel();
     _searchRefresh?.cancel();
     _search.dispose();
     _searchField.dispose();
@@ -192,7 +207,13 @@ class _SshScreenState extends State<SshScreen> {
         .where((h) => h.id == widget.host.id)
         .firstOrNull;
     if (host == null || host.canWake) return;
-    final mac = await macOverSsh(client);
+    final String? mac;
+    try {
+      mac = await macOverSsh(client);
+    } on Object {
+      // The connection went while asking (a drop): learned next time.
+      return;
+    }
     if (mac == null || !mounted) return;
     final updated = host.copyWith(macAddress: mac);
     await scope.hosts.update(updated);
@@ -205,7 +226,13 @@ class _SshScreenState extends State<SshScreen> {
   /// Asks the machine what it runs, for its card and its settings.
   Future<void> _learnOs(SSHClient client) async {
     final scope = AppScope.of(context);
-    final os = await osOverSsh(client);
+    final HostOs? os;
+    try {
+      os = await osOverSsh(client);
+    } on Object {
+      // The connection went while asking (a drop): learned next time.
+      return;
+    }
     if (os == null || !mounted) return;
     final host = scope.hosts.hosts
         .where((h) => h.id == widget.host.id)
@@ -217,7 +244,21 @@ class _SshScreenState extends State<SshScreen> {
     if (mounted) setState(() => _state = s);
   }
 
-  void _fail(String s, {String? technical, bool unreachable = false}) {
+  void _fail(
+    String s, {
+    String? technical,
+    bool unreachable = false,
+    bool network = false,
+  }) {
+    // Still out of reach while reconnecting: the next try may find it. Out
+    // of tries: lost, as the web says, with the last try's reason behind
+    // Details.
+    if (_retrying && network) {
+      if (_scheduleRetry()) return;
+      technical = [s, ?technical].join('\n');
+      s = tr.sessionConnectionLost;
+    }
+    _retrying = false;
     if (mounted) {
       setState(() {
         _state = s;
@@ -317,7 +358,14 @@ class _SshScreenState extends State<SshScreen> {
         unawaited(_learnMac(client));
         unawaited(_learnOs(client));
         _status(tr.sshConnected);
-        if (mounted) setState(() => _connected = true);
+        if (mounted) {
+          setState(() {
+            _connected = true;
+            _everConnected = true;
+            _retrying = false;
+            _readyAt = DateTime.now();
+          });
+        }
         unawaited(SessionKeepAlive.askForNotifications());
 
       case SshHostKeyUnknown(endpoint: final ep, fingerprint: final fp):
@@ -378,8 +426,8 @@ class _SshScreenState extends State<SshScreen> {
       case SshCanceled():
         _fail(tr.sshCanceled);
 
-      case SshFailed(message: final m, :final technical, :final mayBeAsleep):
-        _fail(m, technical: technical, unreachable: mayBeAsleep);
+      case SshFailed(message: final m, :final technical, :final mayBeAsleep, :final network):
+        _fail(m, technical: technical, unreachable: mayBeAsleep, network: network);
     }
   }
 
@@ -440,12 +488,67 @@ class _SshScreenState extends State<SshScreen> {
     );
 
     shell.done.then((_) {
-      if (!mounted) return;
-      setState(() {
-        _connected = false;
-        _state = tr.sshClosed;
-      });
+      if (!mounted || !identical(shell, _shell)) return;
+      _connected = false;
+      // An exit (the shell said how it ended): ended, with Reconnect. A
+      // drop: signed in again by itself, a few times.
+      if (shell.exitCode != null || shell.exitSignal != null) {
+        _fail(tr.sessionEndedDetail);
+        return;
+      }
+      if (_readyAt != null &&
+          DateTime.now().difference(_readyAt!) > const Duration(seconds: 30)) {
+        _reconnectAttempts = 0;
+      }
+      _readyAt = null;
+      // The dropped connection's client is done with; the next try makes
+      // its own (through the same jump host, kept).
+      _client?.close();
+      _client = null;
+      if (!_scheduleRetry()) {
+        _retrying = false;
+        _fail(tr.sessionConnectionLost);
+      }
     });
+  }
+
+  /// The next try after a drop, counted down in the note: false when the
+  /// tries are used up.
+  bool _scheduleRetry() {
+    if (_reconnectAttempts >= _maxReconnects) return false;
+    _reconnectAttempts++;
+    var left = 1 << _reconnectAttempts;
+    String countdown() =>
+        tr.sessionReconnectingIn(left, _reconnectAttempts, _maxReconnects);
+    setState(() {
+      _retrying = true;
+      _failure = null;
+      _state = countdown();
+    });
+    _reconnectTimer?.cancel();
+    _reconnectTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      if (--left > 0) return setState(() => _state = countdown());
+      t.cancel();
+      setState(() => _state = tr.sessionReconnectingNow(_reconnectAttempts, _maxReconnects));
+      unawaited(_connect());
+    });
+    return true;
+  }
+
+  /// Cancel while it reconnects: given up on, ended with Reconnect.
+  void _stopRetrying() {
+    _reconnectTimer?.cancel();
+    _retrying = false;
+    _fail(tr.sessionConnectionLost);
+  }
+
+  /// Reconnect from the ended page: a fresh count of tries.
+  void _reconnectNow() {
+    _reconnectTimer?.cancel();
+    _reconnectAttempts = 0;
+    _retrying = false;
+    unawaited(_connect());
   }
 
   /// Opens the find bar, with what was last looked for selected so typing
@@ -682,7 +785,7 @@ class _SshScreenState extends State<SshScreen> {
         ],
         // The terminal's own tools, as the web terminal's: text size,
         // colors, copy, paste and clear.
-        bottom: _failure != null
+        bottom: _failure != null || !_everConnected
             ? null
             : PreferredSize(
                 preferredSize: const Size.fromHeight(44),
@@ -722,9 +825,9 @@ class _SshScreenState extends State<SshScreen> {
                   endpoint: _host.endpoint,
                   detail: _failure!,
                   technical: _technical,
-                  neverConnected: true,
+                  neverConnected: !_everConnected,
                   os: _host.os,
-                  onReconnect: () => _connect(),
+                  onReconnect: _reconnectNow,
                   onWakeAndConnect: _unreachable && _host.canWake
                       ? _wakeAndConnect
                       : null,
@@ -734,6 +837,18 @@ class _SshScreenState extends State<SshScreen> {
                           widget.host.id.startsWith('quick:')
                       ? null
                       : () => showHostEditor(context, existing: _host),
+                )
+              // Connecting, the first time: the connecting page (its steps,
+              // a hint when it's slow, Cancel), as the web terminal's.
+              : !_everConnected && !_connected
+              ? SessionStateOverlay(
+                  stage: SessionStage.connecting,
+                  hostLabel: _host.label,
+                  endpoint: _host.endpoint,
+                  detail: _state,
+                  os: _host.os,
+                  onReconnect: _reconnectNow,
+                  onClose: () => closeSession(context),
                 )
               : Stack(
                   children: <Widget>[
@@ -785,13 +900,36 @@ class _SshScreenState extends State<SshScreen> {
                           ),
                         ),
                       ),
+                    // Back after a drop: the terminal as it was, dimmed,
+                    // under the note counting down to the next try.
+                    if (_retrying)
+                      Positioned.fill(
+                        child: SessionStateOverlay(
+                          stage: SessionStage.reconnecting,
+                          retrying: true,
+                          hostLabel: _host.label,
+                          endpoint: _host.endpoint,
+                          detail: _state,
+                          os: _host.os,
+                          onReconnect: () {
+                            _reconnectTimer?.cancel();
+                            unawaited(_connect());
+                          },
+                          onStopRetrying: _stopRetrying,
+                          onClose: () => closeSession(context),
+                        ),
+                      ),
                   ],
                 ),
         ),
       ),
       // A phone keyboard has no Esc, Ctrl or arrows; a hardware one does.
       bottomNavigationBar:
-          _touch && settings.showKeyBar && !HardwareKeyboardState.instance.value
+          _everConnected &&
+              _failure == null &&
+              _touch &&
+              settings.showKeyBar &&
+              !HardwareKeyboardState.instance.value
           ? TerminalKeyBar(
               terminal: _terminal,
               modifiers: _modifiers,

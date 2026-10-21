@@ -17,6 +17,7 @@
 
 ### Changed
 
+- **The web terminal matches the app:** Power with the same choices and words, find with "3 of 12", No Matches and Match Case, network failures in plain words (the details behind Details), Username for SSH hosts, the same text size and scrollback to start with, and the full warning when a host's key changed.
 - **Scheduled backups run in the server's own time zone** (`TZ`, else the system's), and the page names it, rather than always UTC. A server that sets `TZ` and had a schedule: check its time.
 - **Deploy leaves help sessions out:** a phone, browser or Periscope Help being helped isn't an agent to update.
 - **Agent downloads are sent in pieces as they're read,** rather than read whole into memory first.
@@ -25,6 +26,8 @@
 
 ### Fixed
 
+- **The app's SSH terminal reconnects after a dropped connection,** three times, 2, 4 then 8 seconds apart, with the terminal kept and a note counting down, as the web console's; it shows the connecting page with Cancel first, and an exit ends it with Reconnect.
+- **A connection that dropped right after an SSH session opened** no longer left an error behind in the app (the check of what the machine runs).
 - **A Periscope computer's colors come out as they are,** in the app's software, memory and graphics-card pictures alike: the agent's video was read as RDP's (full-range BT.709) when it's BT.601 in video range, so colors were washed out or shifted, some by up to 44 levels of 255.
 - **A viewer whose UDP reaches the relay uses it,** even when its WebSocket got there first: it no longer stays on the slower WebSocket for the whole session.
 - **Periscope Help's window shows only what's for the person** (Ready, messages, files): its log goes to a file in the temporary folder, not the window (it was full of technical lines on Windows).

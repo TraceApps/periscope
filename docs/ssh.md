@@ -3,6 +3,13 @@
 SSH hosts open a full terminal: colors, mouse support for programs like
 `htop` and `vim`, and a scrollback you can pinch to resize (the size sticks).
 
+While it connects, the connecting page shows each step, a hint if it's slow,
+and **Cancel**. If the connection drops (not when you `exit`), it signs in
+again by itself, up to three times, 2, 4 then 8 seconds apart, with the
+terminal and its scrollback kept and a note counting down (**Reconnect Now**,
+or **Cancel** to stop). After the third try, or after an exit, the page says
+so with **Reconnect**. The web console's terminal does the same.
+
 ## Signing in with a key
 
 Keys sign you in without a password and can't be guessed. Under
@@ -53,8 +60,9 @@ The search button (in the **...** menu on a phone), or **Ctrl+Shift+F** with a
 keyboard, opens a find bar over the terminal. It searches everything the
 terminal still holds, scrollback included, and starts at the newest match.
 **Enter** or the up arrow goes to older matches, **Shift+Enter** or the down
-arrow to newer ones, and **Esc** closes it. Output that arrives while it's open
-is searched too.
+arrow to newer ones, and **Esc** closes it. It counts the matches ("3 of 12",
+or No Matches), and **Match Case** (the Aa button) finds only the same
+capitals. Output that arrives while it's open is searched too.
 
 ## Snippets
 

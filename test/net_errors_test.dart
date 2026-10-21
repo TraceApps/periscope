@@ -24,9 +24,14 @@ void main() {
     );
   });
 
-  test('timeouts', () {
+  test('timeouts, and the server giving up', () {
     expect(d(TimeoutException('x')), contains("didn't answer"));
     expect(d('connection timed out (os error 110)'), contains("didn't answer"));
+    // The server's own words for a web session (tests/net-errors.test.mjs).
+    expect(
+      d("198.51.100.2:2222 didn't answer in time."),
+      startsWith("198.51.100.2:2222 didn't answer. It may be asleep"),
+    );
   });
 
   test('an agent reached, then cut off by a router', () {

@@ -9,6 +9,7 @@ import '../../app/app_scope.dart';
 import '../wake/mac_learning.dart';
 import 'model/host.dart';
 import 'model/host_os.dart';
+import '../terminal/ssh_run.dart';
 
 /// How long an OS found over SSH stands before it is checked again, for
 /// the upgrades and kernel updates that change it.
@@ -23,7 +24,7 @@ final Set<String> _tried = <String>{};
 Future<HostOs?> osOverSsh(SSHClient client) async {
   Future<String?> run(String command) async {
     try {
-      final out = await client.run(command).timeout(const Duration(seconds: 5));
+      final out = await client.runWithin(command, const Duration(seconds: 5));
       return utf8.decode(out, allowMalformed: true);
     } catch (e) {
       debugPrint('OS probe command failed: $e');

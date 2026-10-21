@@ -68,9 +68,18 @@ class SshCanceled extends SshConnectResult {
 }
 
 class SshFailed extends SshConnectResult {
-  const SshFailed(this.message, {this.technical, this.mayBeAsleep = false});
+  const SshFailed(
+    this.message, {
+    this.technical,
+    this.mayBeAsleep = false,
+    this.network = false,
+  });
 
   final String message;
+
+  /// It never got as far as the server's sign-in (refused, no answer, cut
+  /// off): a session reconnecting after a drop tries again, as the web's.
+  final bool network;
 
   /// The error as it came, when [message] puts it in plain words.
   final String? technical;
@@ -279,6 +288,7 @@ class SshClientService {
         plain ?? e.toString(),
         technical: plain == null ? null : e.toString(),
         mayBeAsleep: mayBeAsleep(e),
+        network: true,
       );
     }
   }

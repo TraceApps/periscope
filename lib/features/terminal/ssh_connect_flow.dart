@@ -139,7 +139,7 @@ Future<SSHClient?> _signIn(
         final ok = await showTrustDialog(
           context,
           title: tr.sshChangedKeyTitle,
-          body: tr.sshChangedKeyShort(endpoint),
+          body: tr.sshChangedKeyBody(endpoint),
           details: <(String, String)>[
             (tr.sshPrevious, formatFingerprint(expected)),
             (tr.sshNow, formatFingerprint(actual)),

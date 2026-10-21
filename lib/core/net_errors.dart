@@ -32,6 +32,7 @@ String? describeNetworkError(
   if (error is TimeoutException ||
       lower.contains('timed out') ||
       lower.contains('timeout') ||
+      lower.contains("didn't answer in time") ||
       code == 110 ||
       code == 10060) {
     return l.netTimedOut(endpoint);

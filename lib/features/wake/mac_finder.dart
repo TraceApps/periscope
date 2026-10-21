@@ -9,6 +9,7 @@ import 'package:multicast_dns/multicast_dns.dart';
 import '../discovery/network_scan.dart';
 import '../hosts/model/host.dart';
 import 'mac_lookup.dart';
+import '../terminal/ssh_run.dart';
 
 /// Finds a host's MAC address without asking the user for it.
 ///
@@ -275,7 +276,7 @@ String? parseIpNeigh(String output, String ip) {
 
 Future<String?> macThroughRelay(SSHClient relay, String ip) async {
   final out = String.fromCharCodes(
-    await relay.run(relayArpCommand(ip)).timeout(const Duration(seconds: 8)),
+    await relay.runWithin(relayArpCommand(ip), const Duration(seconds: 8)),
   );
   return parseRelayArp(out, ip);
 }

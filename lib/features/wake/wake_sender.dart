@@ -13,6 +13,7 @@ import 'wake_log.dart';
 import 'wake_relay.dart';
 import 'wake_router.dart';
 import 'wake_service.dart';
+import '../terminal/ssh_run.dart';
 
 /// Sends a host's magic packet the way the host is set up to be woken:
 /// from this device, or from an SSH host on its network.
@@ -182,7 +183,7 @@ class _SshShell implements RouterShell {
 
   @override
   Future<String> output(String command) async => terminalDecoder.convert(
-    await client.run(command).timeout(const Duration(seconds: 10)),
+    await client.runWithin(command, const Duration(seconds: 10)),
   );
 
   @override

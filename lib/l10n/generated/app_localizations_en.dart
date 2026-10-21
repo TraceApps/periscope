@@ -1823,7 +1823,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sshConnecting => 'Connecting';
 
   @override
-  String get sshNoUsername => 'No username set for this host';
+  String get sshNoUsername => 'This host has no username to sign in with.';
 
   @override
   String get sshKeyUnloadable =>
@@ -1889,11 +1889,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sshSetUsername => 'Set a username on this host first.';
-
-  @override
-  String sshChangedKeyShort(String endpoint) {
-    return 'The key for $endpoint isn\'t the one previously accepted. Only continue if you know why it changed.';
-  }
 
   @override
   String sshConnectFailed(String error) {
@@ -2086,7 +2081,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionStatusAuthenticating => 'Authenticating';
 
   @override
-  String get sshAuthFailed => 'Authentication failed';
+  String get sshAuthFailed => 'The host refused that sign-in.';
 
   @override
   String get fullScreenEnter => 'Full Screen (F11)';
@@ -3058,7 +3053,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String netTimedOut(String endpoint) {
-    return '$endpoint didn\'t answer. It may be asleep, off, or on a network this device can\'t reach.';
+    return '$endpoint didn\'t answer. It may be asleep, off, or on a network that can\'t be reached from here.';
   }
 
   @override
@@ -3073,7 +3068,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String netUnreachable(String host) {
-    return 'There\'s no route to $host from this network. Is this device on the right network, or VPN?';
+    return 'There\'s no route to $host from here. Is it on the right network, or behind a VPN?';
   }
 
   @override
@@ -9036,21 +9031,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get terminalPasteBlocked =>
       'The browser wouldn\'t paste. Use Ctrl+Shift+V.';
-
-  @override
-  String terminalPowerAsk(String action, String host) {
-    return '$action $host? Your sessions to it will end.';
-  }
-
-  @override
-  String terminalPowerBody(String user) {
-    return 'Over this session\'s connection, as $user. The machine needs to be set up to allow it (an administrator, or passwordless sudo, or the password asked for next).';
-  }
-
-  @override
-  String terminalPowerPasswordFor(String user, String action) {
-    return 'Password for $user (the machine asks for it to $action it)';
-  }
 
   @override
   String get terminalTextAndColors => 'Text and Colors';
