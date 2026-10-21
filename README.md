@@ -140,7 +140,7 @@ the agent and server are newer, working daily, and changing fast.
 | RDP clipboard files, both directions | Working, tested against Windows 11 |
 | Copy files on Linux, paste on the remote; drag and drop onto a session | Working, tested against Windows 11 |
 | Copy files on the remote, paste on Linux, fetched only as they're pasted (FUSE) | Working, tested against Windows 11 |
-| Operating system detection and logos | Working (SSH, SSH banner, VNC version) |
+| Operating system detection and logos | Working (SSH, SSH banner, VNC version); machines behind one address told apart by their trusted keys |
 | Diagnostic logging, shared, copied or saved | Working |
 | SSH port forwarding: local, remote, SOCKS | Working |
 | VNC and RDP through an SSH host (Connect Through) | Working |
@@ -189,7 +189,7 @@ the agent and server are newer, working daily, and changing fast.
 | Quality that follows the network (bitrate, frame rate, then size) | Working, tested on a narrowed relay |
 | Connection quality shown (green, amber, red) with round trip and path | Working |
 | Reconnecting in place after a network change (Wi-Fi to mobile data and back) | Working, app and browser |
-| Ways in: pairing with a typed code, allow once, password, one-time code, ask every time | Working |
+| Ways in: pairing with a typed code, allow once, password, one-time code, ask every time (Allow, Allow 10 Min, View Only or Deny at the computer) | Working; the Windows question tried on Windows 11 (VM) |
 | Tray icon and a settings page on the computer | Working |
 | Uninstall from the computer, or by an admin from the server | Working |
 | Server in Docker: accounts, roles, invites, password policy | Working |
@@ -204,6 +204,9 @@ the agent and server are newer, working daily, and changing fast.
 | Get Help on an Android phone: its screen shared, taps and typing through Accessibility, files both ways, its sound | New; first tries on a real phone |
 | Block Keyboard and Mouse while helping (owners and admins; Ctrl+Alt+Del takes them back) | Working on Linux (X11); Windows built, not yet tried on a PC |
 | Activity log | Working |
+| Server backups: scheduled in the server's own time zone, downloads locked with a passphrase (`age -d` opens them), fresh copies fetched from elsewhere with a token | New |
+| Web console: SSH terminals and RDP/VNC desktops in the browser (an admin turns it on), with the app's terminal settings, Trusted Servers and Files at the shell's folder | Working |
+| The web console learns what a host runs and its MAC over SSH, as the app does | New; tested against OpenSSH |
 | Browser viewer: touch, keyboard, monitors, files, clipboard, sound | Working |
 | Game controllers as virtual Xbox controllers (browser, Android, Linux and Windows app) | Working |
 | Mouse capture for games | Working in the browser, on Android and Linux (X11 and Wayland); Windows app built, not yet tried on a PC; RDP and VNC move the pointer by as much |
@@ -281,6 +284,7 @@ The server's settings, all optional but the first two:
 | `PERISCOPE_OIDC_*` | - | A single sign-on provider (Authentik, Authelia, Keycloak, Pocket ID, Google). |
 | `PERISCOPE_ALERT_WEBHOOK` | - | Where alerts go when a watched computer goes offline (ntfy, Gotify, Apprise, Discord, Slack). |
 | `PERISCOPE_BACKUP_SCHEDULE` | - | Server backups: `off`, `daily`, `weekly` or `monthly`. |
+| `TZ` | system's (UTC in the container) | The server's time zone, which scheduled backups follow (e.g. `Europe/Berlin`). |
 
 Env values take priority over the web page's Server settings and lock them there. The full list, with every option, is in [Settings from the environment](docs/server.md#settings-from-the-environment).
 
