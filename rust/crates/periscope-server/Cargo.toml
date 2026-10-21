@@ -27,6 +27,8 @@ sha2 = "0.10"
 # The backup schedule in the server's own time zone (TZ, or the system's);
 # its own copy of the time zone database for a system without one.
 jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
+# Backups locked with a passphrase, in age's format (age -d opens them anywhere).
+age = { version = "0.12", features = ["armor"] }
 # The relay socket's buffers.
 socket2 = "0.6"
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }

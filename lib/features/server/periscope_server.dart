@@ -292,8 +292,13 @@ class ServerException implements Exception {
     this.twoStep = false,
     this.data,
     this.missing = false,
+    this.status,
   });
   final String message;
+
+  /// The HTTP status the server answered with, where it was asked for (a
+  /// locked backup's 428: ask for its passphrase).
+  final int? status;
 
   /// The server has no such page at all (its own "Not found", not an
   /// answer about one thing): a server from before the page was added.
@@ -1044,7 +1049,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
     }
     if (r.statusCode < 200 || r.statusCode > 299) {
-      throw ServerException(_why(r));
+      throw ServerException(_why(r), status: r.statusCode);
     }
     if (r.body.isEmpty) return null;
     try {
@@ -1055,11 +1060,19 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// A file the server answers with (a computer's log), as its bytes.
-  Future<List<int>> apiBytes(String path) async {
+  /// With [body], asked for by POST with it as JSON (a backup locked with
+  /// a passphrase on the way).
+  Future<List<int>> apiBytes(String path, {Map<String, Object?>? body}) async {
     final base = url;
     if (base == null) throw ServerException(tr.serverSignedOut);
     final r = await _send(
-      () => _client.get(Uri.parse('$base/api$path'), headers: _auth),
+      () => body == null
+          ? _client.get(Uri.parse('$base/api$path'), headers: _auth)
+          : _client.post(
+              Uri.parse('$base/api$path'),
+              headers: <String, String>{..._auth, 'Content-Type': 'application/json'},
+              body: jsonEncode(body),
+            ),
     );
     if (r.statusCode != 200) throw ServerException(_why(r));
     return r.bodyBytes;

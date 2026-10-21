@@ -290,7 +290,7 @@ async fn main() -> Result<()> {
         .route("/backups/pull", get(backup::pull))
         .route("/backups/upload-restore", axum::routing::put(backup::upload_restore).layer(axum::extract::DefaultBodyLimit::disable()))
         .route("/backups/{name}", axum::routing::delete(backup::remove))
-        .route("/backups/{name}/download", get(backup::download))
+        .route("/backups/{name}/download", get(backup::download).post(backup::download_locked))
         .route("/backups/{name}/restore", post(backup::restore))
         .route("/setup/restore", axum::routing::put(backup::setup_restore).layer(axum::extract::DefaultBodyLimit::disable()))
         .route("/devices/{id}/connect", post(connect::connect))

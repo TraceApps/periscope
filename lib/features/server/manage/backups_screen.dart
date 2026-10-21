@@ -1,6 +1,7 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -101,17 +102,76 @@ class _BackupsScreenState extends State<BackupsScreen>
     if (mounted) setState(() => _busy = false);
   }
 
+  /// Download: as it is, or locked with a passphrase on the way (asked for
+  /// first, twice; empty downloads it as it is). Null when canceled.
+  Future<String?> _askLock() {
+    final l = context.l10n;
+    final pass = TextEditingController();
+    final again = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setInner) {
+          final mismatch = pass.text.isNotEmpty && again.text.isNotEmpty && pass.text != again.text;
+          final ready = pass.text.isEmpty || pass.text == again.text;
+          return AlertDialog(
+            title: Text(l.bkDownloadTitle),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(l.bkDownloadBody),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: pass,
+                  obscureText: true,
+                  autofocus: true,
+                  decoration: InputDecoration(labelText: l.bkPassphraseOptional),
+                  onChanged: (_) => setInner(() {}),
+                ),
+                if (pass.text.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: again,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: l.bkPassphraseAgain,
+                      errorText: mismatch ? l.bkPassphraseMismatch : null,
+                    ),
+                    onChanged: (_) => setInner(() {}),
+                  ),
+                ],
+              ],
+            ),
+            actions: <Widget>[
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.commonCancel)),
+              FilledButton(
+                onPressed: ready ? () => Navigator.pop(ctx, pass.text) : null,
+                child: Text(l.bkDownload),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _download(Map<String, Object?> b) async {
     final l = context.l10n;
+    final pass = await _askLock();
+    if (pass == null || !mounted) return;
     String? saved;
     await attempt(context, () async {
-      final bytes = await _server.apiBytes('/backups/${b['name']}/download');
+      final bytes = await _server.apiBytes(
+        '/backups/${b['name']}/download',
+        body: pass.isEmpty ? null : <String, Object?>{'passphrase': pass},
+      );
       saved = await saveFileAs(
         Uint8List.fromList(bytes),
-        '${b['name']}',
-        mime: 'application/gzip',
+        pass.isEmpty ? '${b['name']}' : '${b['name']}.age',
+        mime: pass.isEmpty ? 'application/gzip' : 'application/octet-stream',
         typeLabel: l.bkFileType,
-        extension: 'gz',
+        extension: pass.isEmpty ? 'gz' : 'age',
       );
     });
     if (!mounted || saved == null) return;
@@ -152,7 +212,8 @@ class _BackupsScreenState extends State<BackupsScreen>
     return false;
   }
 
-  Future<void> _finish(Future<void> Function() work) async {
+  /// [refused] handles a refusal itself (true) instead of it being said.
+  Future<void> _finish(Future<void> Function() work, {bool Function(ServerException)? refused}) async {
     final l = context.l10n;
     setState(() => _phase = l.bkRestoring);
     try {
@@ -166,7 +227,7 @@ class _BackupsScreenState extends State<BackupsScreen>
       );
       if (back) Navigator.of(context).pop();
     } on ServerException catch (e) {
-      if (mounted) {
+      if (mounted && !(refused?.call(e) ?? false)) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.message)));
       }
@@ -207,8 +268,68 @@ class _BackupsScreenState extends State<BackupsScreen>
     )) {
       return;
     }
+    await _restoreFile(bytes);
+  }
+
+  /// Restores a file in hand; a locked one asks for its passphrase and is
+  /// sent again with it.
+  Future<void> _restoreFile(Uint8List bytes, [String? passphrase]) async {
+    var locked = false;
+    String? why;
     await _finish(
-      () => _server.apiFile('PUT', '/backups/upload-restore', bytes),
+      () => _server.apiFile(
+        'PUT',
+        '/backups/upload-restore',
+        bytes,
+        headers: passphrase == null ? null : <String, String>{'x-backup-passphrase': base64Encode(utf8.encode(passphrase))},
+      ),
+      // Asked for, or asked again (saying why) when it didn't open it.
+      refused: (e) {
+        locked = e.status == 428;
+        if (locked && passphrase != null) why = e.message;
+        return locked;
+      },
+    );
+    if (!locked || !mounted) return;
+    final typed = await _askUnlock(why);
+    if (typed != null && typed.isNotEmpty && mounted) await _restoreFile(bytes, typed);
+  }
+
+  Future<String?> _askUnlock(String? why) {
+    final l = context.l10n;
+    final pass = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setInner) => AlertDialog(
+          title: Text(l.bkLockedTitle),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(l.bkLockedBody),
+              const SizedBox(height: 12),
+              TextField(
+                controller: pass,
+                obscureText: true,
+                autofocus: true,
+                decoration: InputDecoration(labelText: l.bkPassphrase, errorText: why),
+                onChanged: (_) => setInner(() {}),
+                onSubmitted: (v) {
+                  if (v.isNotEmpty) Navigator.pop(ctx, v);
+                },
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.commonCancel)),
+            FilledButton(
+              onPressed: pass.text.isEmpty ? null : () => Navigator.pop(ctx, pass.text),
+              child: Text(l.bkRestore),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

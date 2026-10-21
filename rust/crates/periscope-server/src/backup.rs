@@ -364,36 +364,115 @@ fn restore_path(data: &FsPath) -> PathBuf {
     data.join("periscope.db.restore")
 }
 
-/// Unpacks `source` (a backup file, gzipped or the bare database) to the
-/// restore file, checks it, and leaves it there for the next start.
-fn stage(data: &FsPath, source: &FsPath) -> Result<(), String> {
+/// The start of a backup locked with a passphrase (age's format), and of
+/// one in its armored text form (`age -a`).
+const AGE_MAGIC: &[u8] = b"age-encryption.org/v1";
+const AGE_ARMORED: &[u8] = b"-----BEGIN AGE ENCRYPTED FILE-----";
+
+/// How hard a passphrase is made to guess (scrypt's log2 N): 17 is 128 MB
+/// and a fraction of a second for each try. Fixed, rather than age's choice
+/// by the processor's speed, which takes as much memory as it likes.
+const LOCK_WORK: u8 = 17;
+/// The most a backup to restore may ask for (1 GB, more than age itself
+/// picks on a fast computer): a file asking more could take the server's
+/// memory.
+const UNLOCK_WORK_MAX: u8 = 20;
+
+/// One passphrase worked out at a time, each holding up to a GB of memory.
+static SCRYPT: Mutex<()> = Mutex::new(());
+
+/// The passphrase sent with a request, if any: in X-Backup-Passphrase, as
+/// base64 of its UTF-8 (a header can't carry every character a passphrase
+/// may have).
+fn passphrase_of(headers: &HeaderMap) -> ApiResult<Option<String>> {
+    use base64::Engine as _;
+    let Some(v) = headers.get("x-backup-passphrase") else { return Ok(None) };
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(v.as_bytes())
+        .map_err(|_| ApiError::new(StatusCode::BAD_REQUEST, "The passphrase didn't arrive whole (X-Backup-Passphrase is base64)."))?;
+    let p = String::from_utf8(bytes).map_err(|_| ApiError::new(StatusCode::BAD_REQUEST, "The passphrase didn't arrive whole."))?;
+    Ok(Some(p).filter(|p| !p.is_empty()))
+}
+
+/// [src] locked with [passphrase] into [dst] (age, scrypt), readable only by
+/// the server's user.
+fn lock_file(src: &FsPath, dst: &FsPath, passphrase: &str) -> anyhow::Result<()> {
+    let mut recipient = age::scrypt::Recipient::new(age::secrecy::SecretString::from(passphrase.to_owned()));
+    recipient.set_work_factor(LOCK_WORK);
+    // The passphrase is worked out here, as the file's key is wrapped.
+    let encryptor = {
+        let _turn = SCRYPT.lock().unwrap_or_else(|e| e.into_inner());
+        age::Encryptor::with_recipients(std::iter::once(&recipient as &dyn age::Recipient))?
+    };
+    let mut options = std::fs::OpenOptions::new();
+    let out = private(options.write(true).create(true).truncate(true)).open(dst)?;
+    let mut w = encryptor.wrap_output(out)?;
+    std::io::copy(&mut std::fs::File::open(src)?, &mut w)?;
+    w.finish()?.sync_all()?;
+    Ok(())
+}
+
+/// What a locked backup holds, opened with [passphrase]: asked for (428)
+/// when there's none or it's wrong (the app and the web ask again).
+fn unlock(file: std::fs::File, passphrase: Option<&str>) -> ApiResult<Box<dyn Read>> {
+    let bad = |why: &str| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, why);
+    let pass = passphrase.ok_or_else(|| ApiError::new(StatusCode::PRECONDITION_REQUIRED, "That backup is locked with a passphrase."))?;
+    let armored = age::armor::ArmoredReader::new(std::io::BufReader::new(file));
+    let decryptor = age::Decryptor::new(armored).map_err(|_| bad("That backup is damaged."))?;
+    if !decryptor.is_scrypt() {
+        return Err(bad("That file is locked with a key, not a passphrase."));
+    }
+    let mut identity = age::scrypt::Identity::new(age::secrecy::SecretString::from(pass.to_owned()));
+    identity.set_max_work_factor(UNLOCK_WORK_MAX);
+    let _turn = SCRYPT.lock().unwrap_or_else(|e| e.into_inner());
+    match decryptor.decrypt(std::iter::once(&identity as &dyn age::Identity)) {
+        Ok(r) => Ok(Box::new(r)),
+        Err(age::DecryptError::DecryptionFailed | age::DecryptError::NoMatchingKeys | age::DecryptError::KeyDecryptionFailed) => {
+            Err(ApiError::new(StatusCode::PRECONDITION_REQUIRED, "That passphrase doesn't open this backup."))
+        }
+        Err(age::DecryptError::ExcessiveWork { .. }) => Err(bad(
+            "That backup's passphrase takes more memory to work out than this server allows. Open it with age -d on a computer, then restore the file it gives.",
+        )),
+        Err(_) => Err(bad("That backup is damaged.")),
+    }
+}
+
+/// Unpacks `source` (a backup file, gzipped or the bare database, either
+/// one locked with a passphrase or not) to the restore file, checks it, and
+/// leaves it there for the next start.
+fn stage(data: &FsPath, source: &FsPath, passphrase: Option<&str>) -> ApiResult<()> {
+    let bad = |why: &str| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, why);
     let target = restore_path(data);
     let part = data.join(format!("periscope.db.restore.{}.part", crate::auth::token(6)));
-    let result = (|| -> Result<(), String> {
-        let mut file = std::fs::File::open(source).map_err(|_| "Couldn't read that file.".to_owned())?;
-        let mut magic = [0u8; 2];
-        let n = file.read(&mut magic).map_err(|_| "Couldn't read that file.".to_owned())?;
-        drop(file);
-        let file = std::fs::File::open(source).map_err(|_| "Couldn't read that file.".to_owned())?;
+    let result = (|| -> ApiResult<()> {
+        let mut head = Vec::new();
+        std::fs::File::open(source).and_then(|f| f.take(AGE_MAGIC.len() as u64).read_to_end(&mut head)).map_err(|_| bad("Couldn't read that file."))?;
+        let file = std::fs::File::open(source).map_err(|_| bad("Couldn't read that file."))?;
+        let locked = head == AGE_MAGIC || head.starts_with(&AGE_ARMORED[..AGE_MAGIC.len()]);
+        let plain: Box<dyn Read> = if locked { unlock(file, passphrase)? } else { Box::new(file) };
+        let mut plain = std::io::BufReader::new(plain);
+        // The passphrase was right by now (its header checks it): what
+        // doesn't read is damage.
+        let gzipped = std::io::BufRead::fill_buf(&mut plain).map(|b| b.starts_with(&[0x1f, 0x8b])).map_err(|_| bad("That backup is damaged."))?;
         let mut options = std::fs::OpenOptions::new();
-        let mut out = private(options.write(true).create(true).truncate(true)).open(&part).map_err(|_| "Couldn't write the restore file.".to_owned())?;
-        let wrote = if n == 2 && magic == [0x1f, 0x8b] {
-            std::io::copy(&mut GzDecoder::new(file).take(UNPACKED_MAX + 1), &mut out).map_err(|_| "That backup is damaged.".to_owned())?
+        let mut out = private(options.write(true).create(true).truncate(true)).open(&part).map_err(|_| bad("Couldn't write the restore file."))?;
+        let wrote = if gzipped {
+            std::io::copy(&mut GzDecoder::new(plain).take(UNPACKED_MAX + 1), &mut out).map_err(|_| bad("That backup is damaged."))?
         } else {
-            std::io::copy(&mut (&file).take(UNPACKED_MAX + 1), &mut out).map_err(|_| "Couldn't write the restore file.".to_owned())?
+            std::io::copy(&mut plain.take(UNPACKED_MAX + 1), &mut out).map_err(|_| bad("That backup is damaged."))?
         };
         if wrote > UNPACKED_MAX {
-            return Err("That backup is far too big to be one.".into());
+            return Err(bad("That backup is far too big to be one."));
         }
         out.flush().ok();
         drop(out);
-        check_db(&part)?;
+        check_db(&part).map_err(|why| bad(&why))?;
         // Copies elsewhere comes back off: a token turned off since that
         // backup was made must not work again.
         Connection::open(&part)
             .and_then(|c| c.execute("DELETE FROM settings WHERE key IN (?1, ?2, ?3)", params![TOKEN, TOKEN_SINCE, TOKEN_LAST]))
-            .map_err(|_| "Couldn't write the restore file.".to_owned())?;
-        std::fs::rename(&part, &target).map_err(|_| "Couldn't write the restore file.".to_owned())
+            .map_err(|_| bad("Couldn't write the restore file."))?;
+        std::fs::rename(&part, &target).map_err(|_| bad("Couldn't write the restore file."))
     })();
     if result.is_err() {
         let _ = std::fs::remove_file(&part);
@@ -721,16 +800,18 @@ fn bearer(headers: &HeaderMap) -> Option<&str> {
     scheme.eq_ignore_ascii_case("bearer").then(|| token.trim())
 }
 
-/// A fetch's own files in the data folder (the backup and the parts it's
-/// made from), which one cut off may leave behind.
+/// A fetch's or a locked download's own files in the data folder (the copy
+/// and the parts it's made from), which one cut off may leave behind.
 fn is_pull_file(name: &str) -> bool {
-    name.starts_with('.') && name.contains(".pull-")
+    name.starts_with('.') && (name.contains(".pull-") || name.contains(".lock-"))
 }
 
 /// A fresh backup for whoever has the token: made for this fetch alone (the
 /// folder and its retention are left as they are), sent, and removed.
 pub async fn pull(State(app): State<Arc<App>>, ip: ClientIp, headers: HeaderMap) -> ApiResult<Response> {
     app.limits.check(&ip, crate::guard::Guess::BackupToken)?;
+    // Locked with this passphrase on the way, if one is sent.
+    let passphrase = passphrase_of(&headers)?;
     let right = {
         let db = app.db.lock().unwrap();
         matches!((bearer(&headers), setting(&db, TOKEN)), (Some(g), Some(saved)) if crate::devices::secret_hash(g) == saved)
@@ -748,22 +829,32 @@ pub async fn pull(State(app): State<Arc<App>>, ip: ClientIp, headers: HeaderMap)
     let dir = app.data_dir.clone();
     let hidden = format!(".pull-{}.db.gz", crate::auth::token(6));
     // Any a fetch cut off before left behind (none is under way: this one
-    // holds the turn).
+    // holds the turn). A locked download's are its own, cleared at start.
     for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
-        if is_pull_file(&e.file_name().to_string_lossy()) {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if is_pull_file(&name) && name.contains(".pull-") {
             let _ = std::fs::remove_file(e.path());
         }
     }
+    let locked = passphrase.is_some();
     let made = {
         let (app, dir, hidden, held) = (app.clone(), dir.clone(), hidden.clone(), held.clone());
         tokio::task::spawn_blocking(move || {
-            let r = write_backup(&app, &dir, &hidden);
+            let r = write_backup(&app, &dir, &hidden).and_then(|()| match &passphrase {
+                Some(p) => {
+                    let (plain, out) = (dir.join(&hidden), dir.join(format!("{hidden}.age")));
+                    let r = lock_file(&plain, &out, p);
+                    let _ = std::fs::remove_file(&plain);
+                    r
+                }
+                None => Ok(()),
+            });
             drop(held);
             r
         })
         .await
     };
-    let path = dir.join(&hidden);
+    let (path, name) = if locked { (dir.join(format!("{hidden}.age")), format!("{name}.age")) } else { (dir.join(&hidden), name) };
     if let Err(e) = made.map_err(anyhow::Error::from).and_then(|r| r) {
         let _ = std::fs::remove_file(&path);
         return Err(ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, format!("Couldn't make the backup: {e:#}")));
@@ -777,10 +868,10 @@ pub async fn pull(State(app): State<Arc<App>>, ip: ClientIp, headers: HeaderMap)
     let sent = move || {
         let db = app.db.lock().unwrap();
         let _ = put_setting(&db, TOKEN_LAST, &at.to_string());
-        activity::record(&db, Actor::Nobody, "backup_pulled", None, json!({ "size": size }), &ip);
+        activity::record(&db, Actor::Nobody, "backup_pulled", None, json!({ "size": size, "locked": locked }), &ip);
     };
     let mut out = HeaderMap::new();
-    out.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/gzip"));
+    out.insert(header::CONTENT_TYPE, HeaderValue::from_static(if locked { "application/octet-stream" } else { "application/gzip" }));
     out.insert(header::CONTENT_LENGTH, HeaderValue::from(size));
     out.insert(header::CONTENT_DISPOSITION, HeaderValue::from_str(&format!("attachment; filename=\"{name}\"")).unwrap());
     out.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -815,6 +906,44 @@ fn stream_then<K: Send + Sync + 'static>(
             Err(e) => Some((Err(e), (f, left, keep, None))),
         }
     })
+}
+
+#[derive(Deserialize)]
+pub struct Lock {
+    passphrase: String,
+}
+
+/// A kept backup locked with a passphrase on the way (age, scrypt): safe to
+/// keep anywhere, and opened by Restore from File (or `age -d`) with it.
+pub async fn download_locked(State(app): State<Arc<App>>, user: User, Path(name): Path<String>, Json(l): Json<Lock>) -> ApiResult<Response> {
+    admin_only(&user)?;
+    let name = clean(&name)?.to_owned();
+    if l.passphrase.is_empty() {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Enter a passphrase."));
+    }
+    let source = folder(&app).join(&name);
+    if !source.exists() {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That backup is gone."));
+    }
+    let path = app.data_dir.join(format!(".lock-{}.age", crate::auth::token(6)));
+    let locked = {
+        let path = path.clone();
+        tokio::task::spawn_blocking(move || lock_file(&source, &path, &l.passphrase)).await
+    };
+    if let Err(e) = locked.map_err(anyhow::Error::from).and_then(|r| r) {
+        let _ = std::fs::remove_file(&path);
+        return Err(ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, format!("Couldn't lock the backup: {e:#}")));
+    }
+    let file = tokio::fs::File::open(&path).await.map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't read the backup."))?;
+    let size = file.metadata().await.map(|m| m.len()).unwrap_or(0);
+    // As a fetch's: gone from the folder at once where the system allows it.
+    let _ = std::fs::remove_file(&path);
+    let mut headers = HeaderMap::new();
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/octet-stream"));
+    headers.insert(header::CONTENT_LENGTH, HeaderValue::from(size));
+    headers.insert(header::CONTENT_DISPOSITION, HeaderValue::from_str(&format!("attachment; filename=\"{name}.age\"")).unwrap());
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    Ok((headers, Body::from_stream(tokio_util_stream(file))).into_response())
 }
 
 /// A file as a body stream, in 64 KB pieces.
@@ -866,13 +995,22 @@ impl Drop for Staging {
 /// server is backed up as it is, and the restart is set going. As a task of its
 /// own, so a browser leaving partway can't leave a restore staged that nobody
 /// finished (which the next unrelated restart would then swap in).
-async fn restore_task(app: Arc<App>, who: (i64, String), ip: ClientIp, source: PathBuf, remove_source: bool, label: String, _held: Staging) -> ApiResult<()> {
+struct Restoring {
+    source: PathBuf,
+    /// The uploaded file, removed once it's staged (a kept backup stays).
+    remove_source: bool,
+    label: String,
+    passphrase: Option<String>,
+}
+
+async fn restore_task(app: Arc<App>, who: (i64, String), ip: ClientIp, r: Restoring, _held: Staging) -> ApiResult<()> {
+    let Restoring { source, remove_source, label, passphrase } = r;
     let data = app.data_dir.clone();
     // Look it over before the server is backed up and restarts.
     let staged = {
         let (data, source) = (data.clone(), source.clone());
         tokio::task::spawn_blocking(move || {
-            let r = stage(&data, &source);
+            let r = stage(&data, &source, passphrase.as_deref());
             if remove_source {
                 let _ = std::fs::remove_file(&source);
             }
@@ -881,7 +1019,7 @@ async fn restore_task(app: Arc<App>, who: (i64, String), ip: ClientIp, source: P
         .await
         .map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't prepare the restore."))?
     };
-    staged.map_err(|why| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, why))?;
+    staged?;
     // The server as it is now, kept (a failed backup stops the restore).
     if let Err(e) = run_task(app.clone(), Some(who.clone()), ip.clone()).await {
         let _ = std::fs::remove_file(restore_path(&data));
@@ -911,15 +1049,18 @@ pub async fn restore(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path
         return Err(ApiError::new(StatusCode::NOT_FOUND, "That backup is gone."));
     }
     let held = Staging::take()?;
-    finish(tokio::spawn(restore_task(app, (user.id, user.name.clone()), ip, source, false, name, held))).await
+    let r = Restoring { source, remove_source: false, label: name, passphrase: None };
+    finish(tokio::spawn(restore_task(app, (user.id, user.name.clone()), ip, r, held))).await
 }
 
 /// Restores from a file the admin brings (a backup downloaded earlier).
-pub async fn upload_restore(State(app): State<Arc<App>>, user: User, ip: ClientIp, body: Body) -> ApiResult<Json<Value>> {
+pub async fn upload_restore(State(app): State<Arc<App>>, user: User, ip: ClientIp, headers: HeaderMap, body: Body) -> ApiResult<Json<Value>> {
     admin_only(&user)?;
+    let passphrase = passphrase_of(&headers)?;
     let held = Staging::take()?;
     let upload = receive(&app, body).await?;
-    finish(tokio::spawn(restore_task(app, (user.id, user.name.clone()), ip, upload, true, "an uploaded file".to_owned(), held))).await
+    let r = Restoring { source: upload, remove_source: true, label: "an uploaded file".to_owned(), passphrase };
+    finish(tokio::spawn(restore_task(app, (user.id, user.name.clone()), ip, r, held))).await
 }
 
 /// A new server's first page can restore too, with the setup code: the only
@@ -940,6 +1081,7 @@ pub async fn setup_restore(State(app): State<Arc<App>>, ip: ClientIp, headers: H
     if users > 0 {
         return Err(ApiError::new(StatusCode::CONFLICT, "This server is set up already."));
     }
+    let passphrase = passphrase_of(&headers)?;
     let held = Staging::take()?;
     let upload = receive(&app, body).await?;
     // Nothing to back up on a server with no one on it: staged, then restarted.
@@ -949,14 +1091,14 @@ pub async fn setup_restore(State(app): State<Arc<App>>, ip: ClientIp, headers: H
         let staged = {
             let upload = upload.clone();
             tokio::task::spawn_blocking(move || {
-                let r = stage(&data, &upload);
+                let r = stage(&data, &upload, passphrase.as_deref());
                 let _ = std::fs::remove_file(&upload);
                 r
             })
             .await
             .map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't prepare the restore."))?
         };
-        staged.map_err(|why| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, why))?;
+        staged?;
         restart_soon();
         Ok(())
     });
@@ -1122,7 +1264,7 @@ mod tests {
         let mut enc = GzEncoder::new(std::fs::File::create(&gz).unwrap(), Compression::new(1));
         enc.write_all(&std::fs::read(&backup).unwrap()).unwrap();
         enc.finish().unwrap();
-        stage(&data, &gz).unwrap();
+        stage(&data, &gz, None).unwrap();
         assert!(restore_path(&data).exists());
         apply_pending(&data);
         assert!(!restore_path(&data).exists());
@@ -1134,6 +1276,57 @@ mod tests {
         let token: i64 = conn.query_row("SELECT COUNT(*) FROM settings WHERE key = 'backup_token'", [], |r| r.get(0)).unwrap();
         assert_eq!(token, 0);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_locked_backup_opens_only_with_its_passphrase() {
+        let dir = scratch("locked");
+        let backup = database(&dir, "from-locked");
+        let gz = dir.join(name_for(at(2026, 10, 2, 3, 0)));
+        let mut enc = GzEncoder::new(std::fs::File::create(&gz).unwrap(), Compression::new(1));
+        enc.write_all(&std::fs::read(&backup).unwrap()).unwrap();
+        enc.finish().unwrap();
+        let locked = dir.join("locked.db.gz.age");
+        lock_file(&gz, &locked, "correct horse ünïcödé").unwrap();
+        assert!(std::fs::read(&locked).unwrap().starts_with(AGE_MAGIC));
+        let data = dir.join("data");
+        std::fs::create_dir_all(&data).unwrap();
+        // None given: asked for, so the app and the web know to ask.
+        let e = stage(&data, &locked, None).unwrap_err();
+        assert_eq!((e.0, e.1.as_str()), (StatusCode::PRECONDITION_REQUIRED, "That backup is locked with a passphrase."));
+        let e = stage(&data, &locked, Some("wrong")).unwrap_err();
+        assert_eq!((e.0, e.1.as_str()), (StatusCode::PRECONDITION_REQUIRED, "That passphrase doesn't open this backup."));
+        assert!(!restore_path(&data).exists());
+        stage(&data, &locked, Some("correct horse ünïcödé")).unwrap();
+        let conn = Connection::open(restore_path(&data)).unwrap();
+        let name: String = conn.query_row("SELECT value FROM settings WHERE key = 'name'", [], |r| r.get(0)).unwrap();
+        assert_eq!(name, "from-locked");
+        drop(conn);
+        // The same, armored as text (age -a): opened the same way.
+        let mut recipient = age::scrypt::Recipient::new(age::secrecy::SecretString::from("armored".to_owned()));
+        recipient.set_work_factor(LOCK_WORK);
+        let encryptor = age::Encryptor::with_recipients(std::iter::once(&recipient as &dyn age::Recipient)).unwrap();
+        let text = dir.join("armored.age");
+        let armor = age::armor::ArmoredWriter::wrap_output(std::fs::File::create(&text).unwrap(), age::armor::Format::AsciiArmor).unwrap();
+        let mut w = encryptor.wrap_output(armor).unwrap();
+        std::io::copy(&mut std::fs::File::open(&gz).unwrap(), &mut w).unwrap();
+        w.finish().unwrap().finish().unwrap();
+        assert!(std::fs::read(&text).unwrap().starts_with(AGE_ARMORED));
+        assert_eq!(stage(&data, &text, None).unwrap_err().0, StatusCode::PRECONDITION_REQUIRED);
+        stage(&data, &text, Some("armored")).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_passphrase_arrives_as_base64() {
+        use base64::Engine as _;
+        let mut h = HeaderMap::new();
+        assert_eq!(passphrase_of(&h).unwrap(), None);
+        let sent = base64::engine::general_purpose::STANDARD.encode("ünïcödé phrase".as_bytes());
+        h.insert("x-backup-passphrase", HeaderValue::from_str(&sent).unwrap());
+        assert_eq!(passphrase_of(&h).unwrap().as_deref(), Some("ünïcödé phrase"));
+        h.insert("x-backup-passphrase", HeaderValue::from_static("not base64!"));
+        assert_eq!(passphrase_of(&h).unwrap_err().0, StatusCode::BAD_REQUEST);
     }
 
     #[test]
@@ -1149,7 +1342,7 @@ mod tests {
         assert_eq!(bearer(&HeaderMap::new()), None);
         // The fetch's files, and the parts they're made from, are swept;
         // the database and kept backups never are.
-        for name in [".pull-ab12cd.db.gz", "..pull-ab12cd.db.gz.db.part", "..pull-ab12cd.db.gz.part"] {
+        for name in [".pull-ab12cd.db.gz", "..pull-ab12cd.db.gz.db.part", "..pull-ab12cd.db.gz.part", ".pull-ab12cd.db.gz.age", ".lock-ab12cd.age"] {
             assert!(is_pull_file(name), "{name}");
         }
         for name in ["periscope.db", "periscope-20261002-030000.db.gz", "pull-notes.txt"] {
@@ -1171,16 +1364,16 @@ mod tests {
         let dir = scratch("refuse");
         let junk = dir.join("junk");
         std::fs::write(&junk, b"definitely not a database, just some text that is long enough").unwrap();
-        assert!(stage(&dir, &junk).is_err());
+        assert!(stage(&dir, &junk, None).is_err());
         assert!(!restore_path(&dir).exists());
         // A real SQLite file that isn't ours.
         let other = dir.join("other.db");
         Connection::open(&other).unwrap().execute_batch("CREATE TABLE t (a); PRAGMA user_version = 3;").unwrap();
-        assert_eq!(stage(&dir, &other).unwrap_err(), "That isn't a Periscope backup.");
+        assert_eq!(stage(&dir, &other, None).unwrap_err().1, "That isn't a Periscope backup.");
         // One from a newer server.
         let newer = database(&dir, "newer");
         Connection::open(&newer).unwrap().pragma_update(None, "user_version", crate::db::steps() as i64 + 1).unwrap();
-        assert!(stage(&dir, &newer).unwrap_err().contains("newer"));
+        assert!(stage(&dir, &newer, None).unwrap_err().1.contains("newer"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

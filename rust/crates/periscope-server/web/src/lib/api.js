@@ -32,6 +32,15 @@ export async function api(method, path, body) {
   return data;
 }
 
+// A backup's passphrase as the server takes it: X-Backup-Passphrase, base64
+// of its UTF-8 (a header can't carry every character a passphrase may have).
+export function passphraseHeader(passphrase) {
+  const bytes = new TextEncoder().encode(passphrase);
+  let text = '';
+  for (const b of bytes) text += String.fromCharCode(b);
+  return { 'x-backup-passphrase': btoa(text) };
+}
+
 // A file as the whole body (a backup to restore), with its progress.
 export function sendFile(method, path, file, { headers = {}, onProgress } = {}) {
   return new Promise((resolve, reject) => {

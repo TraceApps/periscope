@@ -13474,6 +13474,54 @@ abstract class AppLocalizations {
   /// **'No backups yet. Back up now, or turn on a schedule.'**
   String get bkNone;
 
+  /// No description provided for @bkDownloadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download Backup'**
+  String get bkDownloadTitle;
+
+  /// No description provided for @bkDownloadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock it with a passphrase to keep it safe wherever it\'s stored, or leave the passphrase empty to download it as it is. Nobody can recover a forgotten passphrase: without it, the file can\'t be restored.'**
+  String get bkDownloadBody;
+
+  /// No description provided for @bkPassphraseOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase (Optional)'**
+  String get bkPassphraseOptional;
+
+  /// No description provided for @bkPassphraseAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase Again'**
+  String get bkPassphraseAgain;
+
+  /// No description provided for @bkPassphraseMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The passphrases don\'t match.'**
+  String get bkPassphraseMismatch;
+
+  /// No description provided for @bkLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked Backup'**
+  String get bkLockedTitle;
+
+  /// No description provided for @bkLockedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is locked with a passphrase. Enter it to restore.'**
+  String get bkLockedBody;
+
+  /// No description provided for @bkPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase'**
+  String get bkPassphrase;
+
   /// No description provided for @bkPull.
   ///
   /// In en, this message translates to:

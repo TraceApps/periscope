@@ -32,6 +32,7 @@ pub(crate) const SESSION_DAYS: i64 = 30;
 const TRIES: u32 = 5;
 
 /// An error as the API answers it: a status and a sentence for a person.
+#[derive(Debug)]
 pub struct ApiError(pub StatusCode, pub String);
 
 impl ApiError {

@@ -8249,6 +8249,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bkNone => 'No backups yet. Back up now, or turn on a schedule.';
 
   @override
+  String get bkDownloadTitle => 'Download Backup';
+
+  @override
+  String get bkDownloadBody =>
+      'Lock it with a passphrase to keep it safe wherever it\'s stored, or leave the passphrase empty to download it as it is. Nobody can recover a forgotten passphrase: without it, the file can\'t be restored.';
+
+  @override
+  String get bkPassphraseOptional => 'Passphrase (Optional)';
+
+  @override
+  String get bkPassphraseAgain => 'Passphrase Again';
+
+  @override
+  String get bkPassphraseMismatch => 'The passphrases don\'t match.';
+
+  @override
+  String get bkLockedTitle => 'Locked Backup';
+
+  @override
+  String get bkLockedBody =>
+      'This backup is locked with a passphrase. Enter it to restore.';
+
+  @override
+  String get bkPassphrase => 'Passphrase';
+
+  @override
   String get bkPull => 'Copies Elsewhere';
 
   @override

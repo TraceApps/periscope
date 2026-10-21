@@ -4,7 +4,8 @@
 <script>
   import { untrack } from 'svelte';
   import { t } from './i18n.js';
-  import { api, sendFile, whenBack } from './api.js';
+  import { api, sendFile, whenBack, passphraseHeader } from './api.js';
+  import PassphrasePrompt from './PassphrasePrompt.svelte';
   import Segmented from './Segmented.svelte';
   import Modal from './Modal.svelte';
   import Copy from './Copy.svelte';
@@ -109,7 +110,7 @@
 
   // Restoring: the server backs itself up, swaps the file in and restarts;
   // everyone signs in again.
-  async function finish(work) {
+  async function finish(work, refused) {
     error = '';
     phase = t('bkRestoring');
     try {
@@ -123,7 +124,8 @@
       }
     } catch (err) {
       phase = '';
-      error = err.message;
+      // Handled by the caller (a passphrase to ask for), or said here.
+      if (!refused?.(err)) error = err.message;
     }
     progress = null;
   }
@@ -134,10 +136,78 @@
   }
 
   let chosen = $state(null);
-  function fromFile() {
-    const file = chosen;
+  // A file locked with a passphrase: asked for, then sent again with it
+  // (and asked again, saying why, when it doesn't open it).
+  let locked = $state(null);
+  let lockError = $state('');
+  function fromFile(file = chosen, passphrase = '') {
     chosen = null;
-    return finish(() => sendFile('PUT', '/backups/upload-restore', file, { onProgress: (done, total) => (progress = { done, total }) }));
+    locked = null;
+    const headers = passphrase ? passphraseHeader(passphrase) : {};
+    return finish(
+      () => sendFile('PUT', '/backups/upload-restore', file, { headers, onProgress: (done, total) => (progress = { done, total }) }),
+      (err) => {
+        if (err.status !== 428) return false;
+        locked = file;
+        lockError = passphrase ? err.message : '';
+        return true;
+      },
+    );
+  }
+
+  // Download: as it is, or locked with a passphrase on the way.
+  let downloading = $state(null);
+  let pass = $state('');
+  let again = $state('');
+  let fetching = $state(null);
+  const mismatch = $derived(!!pass && !!again && pass !== again);
+  function saveAs(href, name) {
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }
+  async function download(e) {
+    e.preventDefault();
+    const b = downloading;
+    if (!pass) {
+      downloading = null;
+      saveAs(`/api/backups/${b.name}/download`, b.name);
+      return;
+    }
+    if (pass !== again) return;
+    // Cancel stops it.
+    fetching = new AbortController();
+    error = '';
+    try {
+      const res = await fetch(`/api/backups/${b.name}/download`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passphrase: pass }),
+        credentials: 'same-origin',
+        signal: fetching.signal,
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t('serverAnswered', { code: res.status }));
+      const url = URL.createObjectURL(await res.blob());
+      saveAs(url, `${b.name}.age`);
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      downloading = null;
+    } catch (err) {
+      if (err.name !== 'AbortError') error = err.message;
+      downloading = null;
+    }
+    fetching = null;
+  }
+  function closeDownload() {
+    fetching?.abort();
+    downloading = null;
+  }
+  function openDownload(b) {
+    pass = '';
+    again = '';
+    downloading = b;
   }
 
   // Copies elsewhere: a token for fetching a fresh backup from elsewhere,
@@ -238,7 +308,7 @@
         <button class="button primary" type="button" disabled={making || !!phase} onclick={now}>{making ? t('backupServerBackingUp') : t('bkNow')}</button>
       </div>
     </div>
-    <input bind:this={picker} type="file" accept=".gz,.db,.sqlite,application/gzip" hidden
+    <input bind:this={picker} type="file" accept=".gz,.db,.sqlite,.age,application/gzip" hidden
       onchange={(e) => { chosen = e.currentTarget.files[0] ?? null; e.currentTarget.value = ''; }}>
     {#if info.backups.length}
       <ul>
@@ -249,7 +319,7 @@
               <span class="hint">{t('bkRowInfo', { ago: ago(b.at), size: size(b.size) })}</span>
             </div>
             <div class="actions">
-              <a class="button small" href={`/api/backups/${b.name}/download`} download>{t('bkDownload')}</a>
+              <button class="button small" type="button" disabled={!!phase} onclick={() => openDownload(b)}>{t('bkDownload')}</button>
               <button class="button small" type="button" disabled={!!phase} onclick={() => (restoring = b)}>{t('bkRestore')}</button>
               <button class="button small danger-text" type="button" disabled={!!phase} onclick={() => (deleting = b)}>{t('bkDelete')}</button>
             </div>
@@ -304,7 +374,36 @@
     {/snippet}
     {#snippet footer(close)}
       <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
-      <button class="button primary" type="button" onclick={fromFile}>{t('bkRestore')}</button>
+      <button class="button primary" type="button" onclick={() => fromFile()}>{t('bkRestore')}</button>
+    {/snippet}
+  </Modal>
+{/if}
+
+{#if locked}
+  <PassphrasePrompt error={lockError} onSubmit={(p) => fromFile(locked, p)} onClose={() => ((locked = null), (lockError = ''))} />
+{/if}
+
+{#if downloading}
+  <Modal title={t('bkDownloadTitle')} onClose={closeDownload}>
+    {#snippet children()}
+      <form id="download" class="lockform" onsubmit={download}>
+        <p>{t('bkDownloadBody')}</p>
+        <div class="field">
+          <label for="download-pass">{t('bkPassphraseOptional')}</label>
+          <input id="download-pass" type="password" autocomplete="new-password" bind:value={pass}>
+        </div>
+        {#if pass}
+          <div class="field">
+            <label for="download-again">{t('bkPassphraseAgain')}</label>
+            <input id="download-again" type="password" autocomplete="new-password" bind:value={again} aria-invalid={mismatch}>
+            {#if mismatch}<span class="error" role="alert">{t('bkPassphraseMismatch')}</span>{/if}
+          </div>
+        {/if}
+      </form>
+    {/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button primary" type="submit" form="download" disabled={!!fetching || (!!pass && pass !== again)}>{t('bkDownload')}</button>
     {/snippet}
   </Modal>
 {/if}
@@ -368,4 +467,6 @@
   .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--fs-body); }
   .button.small { height: 38px; padding: 0 14px; font-size: var(--fs-body); display: inline-flex; align-items: center; text-decoration: none; }
   .mono { font-family: var(--mono); font-size: var(--fs-meta); overflow-wrap: anywhere; }
+  .lockform { display: flex; flex-direction: column; gap: var(--s3); }
+  .lockform p { margin: 0; }
 </style>

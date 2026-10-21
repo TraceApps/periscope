@@ -3,7 +3,8 @@
      or an access log): filled in and out of the way. -->
 <script>
   import { t } from '../lib/i18n.js';
-  import { api, sendFile, whenBack } from '../lib/api.js';
+  import { api, sendFile, whenBack, passphraseHeader } from '../lib/api.js';
+  import PassphrasePrompt from '../lib/PassphrasePrompt.svelte';
   import { setupCodeFrom } from '../lib/codes.js';
   import PasswordInput from '../lib/PasswordInput.svelte';
   import StrengthMeter from '../lib/StrengthMeter.svelte';
@@ -25,7 +26,12 @@
 
   // A server being moved or rebuilt starts from a backup instead: the code
   // proves it's the owner, the file is checked, and the server restarts on it.
-  async function fromBackup(file) {
+  // A backup locked with a passphrase: asked for, then sent again with it
+  // (and asked again, saying why, when it doesn't open it).
+  let locked = $state(null);
+  let lockError = $state('');
+  async function fromBackup(file, passphrase) {
+    locked = null;
     if (!file) return;
     error = '';
     if (!code.trim()) {
@@ -35,7 +41,7 @@
     busy = true;
     restoring = t('setupRestoring');
     try {
-      await sendFile('PUT', '/setup/restore', file, { headers: { 'x-setup-code': code.trim() } });
+      await sendFile('PUT', '/setup/restore', file, { headers: { 'x-setup-code': code.trim(), ...(passphrase ? passphraseHeader(passphrase) : {}) } });
       restoring = t('bkRestarting');
       if (await whenBack()) {
         location.assign('/');
@@ -43,6 +49,13 @@
       }
       error = t('setupNotBack');
     } catch (err) {
+      if (err.status === 428) {
+        locked = file;
+        lockError = passphrase ? err.message : '';
+        restoring = '';
+        busy = false;
+        return;
+      }
       error = err.message;
       // A link from an earlier start (the code is new each time): the
       // field shows, to type the one in the log now.
@@ -98,10 +111,14 @@
     {#if restoring}<p class="hint" role="status">{restoring}</p>{/if}
     <button class="button primary" disabled={busy}>{t('serverLinkCreateAccount')}</button>
     <button class="link quiet" type="button" disabled={busy} onclick={() => picker.click()}>{t('setupRestoreInstead')}</button>
-    <input bind:this={picker} type="file" accept=".gz,.db,.sqlite,application/gzip" hidden
+    <input bind:this={picker} type="file" accept=".gz,.db,.sqlite,.age,application/gzip" hidden
       onchange={(e) => { const f = e.currentTarget.files[0]; e.currentTarget.value = ''; fromBackup(f); }}>
   </form>
 </AuthCard>
+
+{#if locked}
+  <PassphrasePrompt error={lockError} onSubmit={(p) => fromBackup(locked, p)} onClose={() => ((locked = null), (lockError = ''))} />
+{/if}
 
 <style>
   .hint { font-size: var(--fs-meta); color: var(--text-3); }

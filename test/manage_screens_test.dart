@@ -127,7 +127,12 @@ class _Fake {
       changes.add((
         r.method,
         r.url.path,
-        r.body.isEmpty ? '' : jsonEncode(jsonDecode(r.body)),
+        // A file sent whole (a backup to restore) is noted by its size.
+        r.body.isEmpty
+            ? ''
+            : r.headers['content-type'] == 'application/octet-stream'
+            ? '${r.bodyBytes.length} bytes'
+            : jsonEncode(jsonDecode(r.body)),
       ));
     }
     if (unauthorized && r.url.path != '/api/setup') {
@@ -431,6 +436,16 @@ class _Fake {
       case ('PUT', '/api/backups/schedule'):
       case ('POST', '/api/backups'):
         return ok({'ok': true});
+      case ('POST', '/api/backups/periscope-20261002-030000.db.gz/download'):
+        return http.Response.bytes(<int>[1, 2, 3], 200);
+      case ('PUT', '/api/backups/upload-restore'):
+        // Locked with "right": asked for, and asked again when it's wrong.
+        final sent = r.headers['x-backup-passphrase'];
+        if (sent == null) return http.Response('{"error":"That backup is locked with a passphrase."}', 428);
+        if (utf8.decode(base64Decode(sent)) != 'right') {
+          return http.Response('{"error":"That passphrase doesn\'t open this backup."}', 428);
+        }
+        return ok({'ok': true, 'restarting': true});
       case ('POST', '/api/backups/token'):
         return ok({'token': 'pbk_0123abcd', 'pull': {'since': 1790000000, 'last': null}});
       case ('POST', '/api/backups/periscope-20261002-030000.db.gz/restore'):
@@ -1155,6 +1170,97 @@ void main() {
       '/api/backups/periscope-20261002-030000.db.gz/restore',
       '{}',
     ));
+  });
+
+  testWidgets('a backup downloads locked with a passphrase typed twice', (
+    tester,
+  ) async {
+    // The save dialog, canceled; its temporary copy in a folder of its own.
+    final temp = Directory.systemTemp.createTempSync('periscope-save');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    for (final (channel, answer) in <(String, Object?)>[
+      ('plugins.flutter.io/path_provider', temp.path),
+      ('plugins.flutter.io/file_selector', null),
+    ]) {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        MethodChannel(channel),
+        (call) async => answer,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(MethodChannel(channel), null),
+      );
+    }
+    final fake = await open(tester, const ServerAdminScreen());
+    await tester.tap(find.text('Server Backups'));
+    await settle(tester);
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await settle(tester);
+    await tester.tap(find.text('Download').last);
+    await settle(tester);
+    expect(find.text('Download Backup'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Passphrase (Optional)'), 'tröt horse');
+    await settle(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Passphrase Again'), 'trot horse');
+    await settle(tester);
+    // Not until both match.
+    expect(find.text("The passphrases don't match."), findsOneWidget);
+    final download = find.widgetWithText(FilledButton, 'Download');
+    expect(tester.widget<FilledButton>(download).onPressed, isNull);
+    await tester.enterText(find.widgetWithText(TextField, 'Passphrase Again'), 'tröt horse');
+    await settle(tester);
+    await tester.tap(download);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await settle(tester);
+    expect(fake.changes.last, (
+      'POST',
+      '/api/backups/periscope-20261002-030000.db.gz/download',
+      '{"passphrase":"tröt horse"}',
+    ));
+  });
+
+  testWidgets('a locked backup to restore asks for its passphrase, and again when it is wrong', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('periscope-locked');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/backup.db.gz.age')..writeAsStringSync('age-encryption.org/v1');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/file_selector'),
+      (call) async => call.method == 'openFile' ? <String>[file.path] : null,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/file_selector'), null),
+    );
+    // Real file reads and replies: pumped until [what] shows (or goes).
+    Future<void> until(Finder what, {bool gone = false}) async {
+      for (var i = 0; i < 40 && what.evaluate().isEmpty != gone; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump();
+      }
+      await settle(tester);
+    }
+
+    final fake = await open(tester, const ServerAdminScreen());
+    await tester.tap(find.text('Server Backups'));
+    await settle(tester);
+    await tester.tap(find.text('Restore from File'));
+    await until(find.text('Restore from This File?'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+    await until(find.text('Locked Backup'));
+    expect(find.text('Locked Backup'), findsOneWidget);
+    final restore = find.widgetWithText(FilledButton, 'Restore');
+    // Nothing to send until something's typed.
+    expect(tester.widget<FilledButton>(restore).onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'wrong');
+    await settle(tester);
+    await tester.tap(restore);
+    await until(find.text("That passphrase doesn't open this backup."));
+    expect(find.text("That passphrase doesn't open this backup."), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'right');
+    await settle(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+    await until(find.text('Locked Backup'), gone: true);
+    expect(fake.changes.where((c) => c.$2 == '/api/backups/upload-restore').length, 3);
   });
 
   testWidgets('activity words entries as the web console does', (tester) async {

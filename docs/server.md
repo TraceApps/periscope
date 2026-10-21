@@ -1084,10 +1084,17 @@ running server, so nothing stops while it's made.
   the scheduled time makes its backup as it starts. Turning a schedule on
   makes the first backup right away.
 - **Back Up Now, Download and Delete** for each kept backup. The files are
-  readable only by the server's user.
+  readable only by the server's user. **Download** can lock the file with a
+  passphrase on the way (typed twice; leave it empty for the file as it
+  is): it's then `periscope-….db.gz.age`, in [age](https://age-encryption.org)'s
+  format, so it's safe to keep anywhere, and `age -d` opens it on any
+  computer as well as Restore from File does (a file `age` locked itself
+  opens too, up to 1 GB of the memory its passphrase asks for). Nobody can
+  recover a forgotten passphrase.
 - **Restore** puts the server back to how it was at a backup, from the list or
-  from a file you bring (**Restore from File**: a backup you downloaded, or a
-  bare `periscope.db`). It checks the file first (a Periscope database,
+  from a file you bring (**Restore from File**: a backup you downloaded,
+  locked or not, or a bare `periscope.db`; a locked one asks for its
+  passphrase). It checks the file first (a Periscope database,
   undamaged, not from a newer server), backs the server up as it is now (so a
   wrong choice can be undone by restoring that one), then restarts. Everyone
   is signed out; computers reconnect by themselves. **It needs the server to
@@ -1107,7 +1114,11 @@ running server, so nothing stops while it's made.
 
   For a cron job, keep the token out of the command line (and so out of
   `ps` and the crontab): put `Authorization: Bearer <token>` in a file only
-  you can read, and use `-H @that-file` in its place.
+  you can read, and use `-H @that-file` in its place. To have the copy
+  locked with a passphrase on the way, add an `X-Backup-Passphrase` line to
+  that file with the passphrase in base64 (`base64 -w0 < a-file-holding-it`,
+  which keeps it out of the shell's history too), and name the file
+  `.db.gz.age`.
 
   Each fetch makes a new backup for itself (the kept ones and their number
   stay as they are), one at a time. **Make a New Token** replaces it (the old
