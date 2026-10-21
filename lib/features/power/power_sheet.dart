@@ -16,6 +16,7 @@ import '../hosts/ui/os_badge.dart';
 import '../terminal/ssh_client_service.dart';
 import '../terminal/ssh_connect_flow.dart';
 import 'power.dart';
+import '../hosts/model/same_machine.dart';
 
 /// Sleep, Restart or Shut Down for [host]'s machine, over SSH: picks the
 /// action in a panel, then carries it out. Returns the action once the
@@ -24,6 +25,9 @@ Future<PowerAction?> showPower(BuildContext context, Host host) async {
   // The session this may come from closes along the way, so everything
   // after the panel runs from somewhere that stays.
   final stable = Navigator.of(context, rootNavigator: true).context;
+  // Which SSH host is this machine's, by the keys trusted here (powerRouteFor).
+  final key = await trustedKeys();
+  if (!context.mounted) return null;
   // A panel from the bottom on a phone; on a wider screen, where a sheet
   // rising from the bottom edge is a long way from everything, a dialog.
   final action = MediaQuery.sizeOf(context).width < 600
@@ -33,7 +37,7 @@ Future<PowerAction?> showPower(BuildContext context, Host host) async {
           showDragHandle: true,
           useSafeArea: true,
           constraints: const BoxConstraints(maxWidth: 640),
-          builder: (_) => _PowerSheet(host: host),
+          builder: (_) => _PowerSheet(host: host, trusted: key),
         )
       : await showDialog<PowerAction>(
           context: context,
@@ -42,20 +46,24 @@ Future<PowerAction?> showPower(BuildContext context, Host host) async {
               constraints: const BoxConstraints(maxWidth: 640),
               child: Padding(
                 padding: const EdgeInsets.only(top: Tk.s5),
-                child: _PowerSheet(host: host, dialog: true),
+                child: _PowerSheet(host: host, dialog: true, trusted: key),
               ),
             ),
           ),
         );
   if (action == null || !stable.mounted) return null;
-  final done = await _run(stable, host, action);
+  final done = await _run(stable, host, action, key);
   return done ? action : null;
 }
 
 class _PowerSheet extends StatelessWidget {
-  const _PowerSheet({required this.host, this.dialog = false});
+  const _PowerSheet({required this.host, required this.trusted, this.dialog = false});
 
   final Host host;
+
+  /// The keys trusted here, which tell this machine's SSH host from another
+  /// at the same address.
+  final TrustedKey trusted;
 
   /// In a dialog, which gets a close button; a sheet has its handle.
   final bool dialog;
@@ -66,7 +74,7 @@ class _PowerSheet extends StatelessWidget {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
     final l = context.l10n;
-    final route = powerRouteFor(scope.hosts.hosts, host);
+    final route = powerRouteFor(scope.hosts.hosts, host, key: trusted);
     final os = host.os ?? route?.os;
     final actions = powerActionsFor(os);
     final address = host.address.trim().toLowerCase();
@@ -381,11 +389,11 @@ Future<bool> _confirm(BuildContext context, Host host, PowerAction a) async {
 /// How one attempt went.
 enum _Result { done, needsPassword, wrongPassword, failed }
 
-Future<bool> _run(BuildContext context, Host host, PowerAction a) async {
+Future<bool> _run(BuildContext context, Host host, PowerAction a, TrustedKey key) async {
   final scope = AppScope.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final l = context.l10n;
-  final route = powerRouteFor(scope.hosts.hosts, host);
+  final route = powerRouteFor(scope.hosts.hosts, host, key: key);
   if (route == null) return false;
   if (!await _confirm(context, host, a) || !context.mounted) return false;
 

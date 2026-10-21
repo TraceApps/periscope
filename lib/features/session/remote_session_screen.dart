@@ -89,6 +89,7 @@ import 'widgets/magnifier_loupe.dart';
 import 'widgets/stats_overlay.dart';
 
 import 'package:share_plus/share_plus.dart';
+import '../hosts/model/same_machine.dart';
 
 /// A live remote desktop session, VNC or RDP.
 ///
@@ -3603,14 +3604,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   /// This machine's files over SSH, in a tab of their own beside this one,
   /// or a screen over it when this session is not a tab.
-  void _browseFiles() {
+  Future<void> _browseFiles() async {
     final id = _textureId;
     if (_isAgent && _agentFiles && id != null) {
       _agentFilesScreen(id);
       return;
     }
     final scope = AppScope.of(context);
-    final host = filesHostFor(scope.hosts.hosts, _host);
+    final key = await trustedKeys();
+    if (!mounted) return;
+    final host = filesHostFor(scope.hosts.hosts, _host, key: key);
     if (SessionFrame.maybeOf(context) != null) {
       scope.sessions.open(host, SessionKind.files);
     } else {
@@ -4451,25 +4454,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         // In groups: keys, files, what you see, the machine, and leaving.
         final groups = <List<PopupMenuEntry<_SessionAction>>>[
           // On a phone, what the bar leaves out (it has room for the
-          // quality, one button for the moment, Special Keys and More).
+          // quality, one button for the moment, Special Keys and More), in
+          // the wide bar's order: the view, then input, then Chat. The web
+          // console and the browser viewer list them the same.
           if (narrow)
             <PopupMenuEntry<_SessionAction>>[
-              if (touchBtn != null)
-                item(
-                  _SessionAction.touchMode,
-                  touchMode == TouchMode.trackpad
-                      ? PsIcons.handTap
-                      : PsIcons.mouse,
-                  touchMode == TouchMode.trackpad
-                      ? l.sessionTouchDirect
-                      : l.sessionTouchTrackpad,
-                ),
-              if (keyboardBtn != null)
-                item(
-                  _SessionAction.keyboard,
-                  PsIcons.keyboard,
-                  _softKeyboardUp ? l.keyBarHideKeyboard : l.keyBarShowKeyboard,
-                ),
               if (monitorsBtn != null)
                 item(
                   _SessionAction.monitors,
@@ -4492,6 +4481,28 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   FullScreen.instance.value
                       ? l.fullScreenExit
                       : l.fullScreenEnter,
+                ),
+              if (touchBtn != null)
+                item(
+                  _SessionAction.touchMode,
+                  touchMode == TouchMode.trackpad
+                      ? PsIcons.handTap
+                      : PsIcons.mouse,
+                  touchMode == TouchMode.trackpad
+                      ? l.sessionTouchDirect
+                      : l.sessionTouchTrackpad,
+                ),
+              if (keyboardBtn != null)
+                item(
+                  _SessionAction.keyboard,
+                  PsIcons.keyboard,
+                  _softKeyboardUp ? l.keyBarHideKeyboard : l.keyBarShowKeyboard,
+                ),
+              if (_pipSupported)
+                item(
+                  _SessionAction.pictureInPicture,
+                  PsIcons.pictureInpicture,
+                  l.sessionPictureInPicture,
                 ),
               if (chatBtn != null && contextual != chatBtn)
                 item(_SessionAction.chat, PsIcons.chatCircle, l.sessionChat),
@@ -4589,12 +4600,6 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               ),
           ],
           <PopupMenuEntry<_SessionAction>>[
-            if (_pipSupported && narrow)
-              item(
-                _SessionAction.pictureInPicture,
-                PsIcons.pictureInpicture,
-                l.sessionPictureInPicture,
-              ),
             if (_isAgent && _agentGameMode && !_viewOnly)
               // An icon like every other item, and a check while it's on.
               PopupMenuItem<_SessionAction>(

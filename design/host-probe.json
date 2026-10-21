@@ -1,5 +1,5 @@
 {
- "_doc": "What a machine runs, its MAC, and where a terminal's shell is, asked over SSH: the commands and how their output reads, as both the app (lib/features/hosts/model/host_os.dart, lib/features/wake/mac_lookup.dart, lib/features/terminal/terminal_folder.dart) and the server (rust/crates/periscope-server/src/host_probe.rs, terminal_tools.rs) read them. Both test suites run every case here (test/host_probe_cases_test.dart and host_probe.rs), and check their commands are these. An expect lists only the fields it checks; null means nothing is recognized.",
+ "_doc": "What a machine runs, its MAC, and where a terminal's shell is, asked over SSH, and which saved hosts are the same machine to share it with (same_machine): the commands and how their output reads, as both the app (lib/features/hosts/model/host_os.dart, lib/features/wake/mac_lookup.dart, lib/features/terminal/terminal_folder.dart) and the server (rust/crates/periscope-server/src/host_probe.rs, terminal_tools.rs) read them. Both test suites run every case here (test/host_probe_cases_test.dart and host_probe.rs), and check their commands are these. An expect lists only the fields it checks; null means nothing is recognized.",
  "commands": {
   "os": "PATH=\"$PATH:/usr/sbin:/sbin:/usr/local/sbin\"; export PATH; echo @@OSRELEASE; cat /etc/os-release 2>/dev/null; echo @@UNAME; uname -srm 2>/dev/null; echo @@SWVERS; sw_vers 2>/dev/null; echo @@DEVICE; if [ \"$(uname -s)\" != Darwin ]; then for k in productid firmver buildno extendno DD_BOARD; do echo \"nvram.$k=$(nvram get $k 2>/dev/null)\"; done; fi; [ -r /tmp/sysinfo/model ] && echo \"model=$(cat /tmp/sysinfo/model)\"; [ -r /etc/board.info ] && grep \"^board.name=\" /etc/board.info | sed \"s/^board.name=/ubnt.board=/\"; echo \"ubnt.model=$(ubnt-device-info model 2>/dev/null)\"; [ -d /opt/vyatta ] && echo edgeos=1; [ -r /etc/platform ] && echo \"platform=$(cat /etc/platform)\"; [ -r /etc/version ] && echo \"etcversion=$(head -n1 /etc/version)\"; echo \"opnsense=$(opnsense-version 2>/dev/null)\"; [ -r /etc.defaults/VERSION ] && sed -n 's/^\\([a-z_]*\\)=\"\\(.*\\)\"$/syno.\\1=\\2/p' /etc.defaults/VERSION; [ -r /proc/sys/kernel/syno_hw_version ] && echo \"syno.model=$(cat /proc/sys/kernel/syno_hw_version)\"; echo \"qnap.model=$(getcfg System Model 2>/dev/null)\"; [ -d /home/pi/firewalla ] && echo firewalla=1; echo @@END",
   "mac": "d=$(ip route show default 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i==\"dev\"){print $(i+1);exit}}'); [ -n \"$d\" ] && cat \"/sys/class/net/$d/address\"",
@@ -225,6 +225,297 @@
    "kind": "mac",
    "input": "00:00:00:00:00:00\n",
    "expect": null
+  }
+ ],
+ "same_machine": [
+  {
+   "name": "one machine, SSH and RDP",
+   "hosts": [
+    {
+     "id": "ssh",
+     "protocol": "ssh",
+     "address": "192.0.2.5",
+     "port": 22
+    },
+    {
+     "id": "rdp",
+     "protocol": "rdp",
+     "address": "192.0.2.5",
+     "port": 3389
+    }
+   ],
+   "learner": "ssh",
+   "expect": [
+    "rdp",
+    "ssh"
+   ]
+  },
+  {
+   "name": "one RDP server per screen (KRDP), one certificate",
+   "hosts": [
+    {
+     "id": "s1",
+     "protocol": "rdp",
+     "address": "192.0.2.5",
+     "port": 33890,
+     "key": "C1"
+    },
+    {
+     "id": "s2",
+     "protocol": "rdp",
+     "address": "192.0.2.5",
+     "port": 33891,
+     "key": "C1"
+    },
+    {
+     "id": "s3",
+     "protocol": "rdp",
+     "address": "192.0.2.5",
+     "port": 33892
+    },
+    {
+     "id": "ssh",
+     "protocol": "ssh",
+     "address": "192.0.2.5",
+     "port": 22,
+     "key": "K1"
+    }
+   ],
+   "learner": "s1",
+   "expect": [
+    "s1",
+    "s2",
+    "s3",
+    "ssh"
+   ]
+  },
+  {
+   "name": "VNC displays on one machine",
+   "hosts": [
+    {
+     "id": "d0",
+     "protocol": "vnc",
+     "address": "192.0.2.5",
+     "port": 5900
+    },
+    {
+     "id": "d1",
+     "protocol": "vnc",
+     "address": "192.0.2.5",
+     "port": 5901
+    }
+   ],
+   "learner": "d0",
+   "expect": [
+    "d0",
+    "d1"
+   ]
+  },
+  {
+   "name": "a router forwarding SSH to a NAS and a Pi",
+   "hosts": [
+    {
+     "id": "nas",
+     "protocol": "ssh",
+     "address": "192.0.2.5",
+     "port": 22,
+     "key": "NAS"
+    },
+    {
+     "id": "pi",
+     "protocol": "ssh",
+     "address": "192.0.2.5",
+     "port": 2222,
+     "key": "PI"
+    },
+    {
+     "id": "pc",
+     "protocol": "rdp",
+     "address": "192.0.2.5",
+     "port": 3389
+    }
+   ],
+   "learner": "nas",
+   "expect": [
+    "nas"
+   ]
+  },
+  {
+   "name": "a desktop at an address of several machines keeps to itself",
+   "hosts": [
+    {
+     "id": "nas",
+     "protocol": "ssh",
+     "address": "192.0.2.5",
+     "port": 22,
+     "key": "NAS"
+    },
+    {
+     "id": "pi",
+     "protocol": "ssh",
+     "address": "192.0.2.5",
+     "port": 2222,
+     "key": "PI"
+    },
+    {
+     "id": "pc",
+     "protocol": "rdp",
+     "address": "192.0.2.5",
+     "port": 3389
+    }
+   ],
+   "learner": "pc",
+   "expect": [
+    "pc"
+   ]
+  },
+  {
+   "name": "a container's own SSH on another port",
+   "hosts": [
+    {
+     "id": "box",
+     "protocol": "ssh",
+     "address": "192.0.2.5",
+     "port": 22,
+     "key": "BOX"
+    },
+    {
+     "id": "ctr",
+     "protocol": "ssh",
+     "address": "192.0.2.5",
+     "port": 2222,
+     "key": "CTR"
+    },
+    {
+     "id": "box-rdp",
+     "protocol": "rdp",
+     "address": "192.0.2.5",
+     "port": 3389
+    }
+   ],
+   "learner": "ctr",
+   "expect": [
+    "ctr"
+   ]
+  },
+  {
+   "name": "SSH and SFTP into one endpoint",
+   "hosts": [
+    {
+     "id": "ssh",
+     "protocol": "ssh",
+     "address": "192.0.2.5",
+     "port": 22,
+     "key": "K"
+    },
+    {
+     "id": "files",
+     "protocol": "sftp",
+     "address": "192.0.2.5",
+     "port": 22,
+     "key": "K"
+    },
+    {
+     "id": "rdp",
+     "protocol": "rdp",
+     "address": "192.0.2.5",
+     "port": 3389
+    }
+   ],
+   "learner": "files",
+   "expect": [
+    "files",
+    "rdp",
+    "ssh"
+   ]
+  },
+  {
+   "name": "the same endpoint before its key is known",
+   "hosts": [
+    {
+     "id": "a",
+     "protocol": "ssh",
+     "address": "192.0.2.5",
+     "port": 22,
+     "key": "K"
+    },
+    {
+     "id": "b",
+     "protocol": "ssh",
+     "address": "192.0.2.5",
+     "port": 22
+    }
+   ],
+   "learner": "a",
+   "expect": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "name": "the same address however it's written",
+   "hosts": [
+    {
+     "id": "ssh",
+     "protocol": "ssh",
+     "address": "Box.Lan",
+     "port": 22
+    },
+    {
+     "id": "rdp",
+     "protocol": "rdp",
+     "address": " box.lan ",
+     "port": 3389
+    }
+   ],
+   "learner": "ssh",
+   "expect": [
+    "rdp",
+    "ssh"
+   ]
+  },
+  {
+   "name": "another address",
+   "hosts": [
+    {
+     "id": "a",
+     "protocol": "ssh",
+     "address": "192.0.2.5",
+     "port": 22
+    },
+    {
+     "id": "b",
+     "protocol": "rdp",
+     "address": "192.0.2.6",
+     "port": 3389
+    }
+   ],
+   "learner": "a",
+   "expect": [
+    "a"
+   ]
+  },
+  {
+   "name": "through another jump host",
+   "hosts": [
+    {
+     "id": "direct",
+     "protocol": "ssh",
+     "address": "192.0.2.5",
+     "port": 22
+    },
+    {
+     "id": "tunneled",
+     "protocol": "rdp",
+     "address": "192.0.2.5",
+     "port": 3389,
+     "jump": "j"
+    }
+   ],
+   "learner": "direct",
+   "expect": [
+    "direct"
+   ]
   }
  ]
 }

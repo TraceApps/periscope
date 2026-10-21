@@ -72,7 +72,8 @@ machine needs SSH turned on:
 - **Windows**: Settings > System > Optional features > **OpenSSH Server**.
 
 For an RDP or VNC host, Periscope uses a saved SSH host for the same
-machine if there is one, and otherwise the same address on port 22 with the
+machine if there is one (at the same address, and not one whose key says
+it's another machine behind the same router), and otherwise the same address on port 22 with the
 host's own username and password.
 
 **On a phone** you see the remote's files. Tap a file to save it to

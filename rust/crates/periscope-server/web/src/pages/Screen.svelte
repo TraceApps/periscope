@@ -1409,7 +1409,14 @@
       {#if menuOpen}
         <div class="menu" role="menu" tabindex="-1" aria-label={t('commonMore')} use:menuKeys={{ onClose: () => (menuOpen = false), trigger: moreBtn, back: kbUp ? kbEl : canvas }}>
           {#if !wide}
-            <!-- On a phone, what the bar leaves out. -->
+            <!-- On a phone, what the bar leaves out, in the wide bar's order
+                 (the view, then input), as the app's and the viewer's. -->
+            <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; toggleZoom(); }}>
+              <Icon name={shown.fitted ? 'arrows-in' : 'frame-corners'} size={20} />{shown.fitted ? t('sessionActualSize') : t('sessionFitToWindow')}</button>
+            {#if canFull}
+              <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; fullscreen(); }}>
+                <Icon name={isFull ? 'corners-in' : 'corners-out'} size={20} />{isFull ? t('sessionExitFullScreen') : t('sessionFullScreen')}</button>
+            {/if}
             {#if coarse}
               <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; toggleTouch(); }}>
                 <Icon name={touchMode === 'trackpad' ? 'hand-tap' : 'mouse'} size={20} />{touchMode === 'trackpad' ? t('sessionTouchDirect') : t('sessionTouchTrackpad')}</button>
@@ -1418,12 +1425,7 @@
               <button class="item" role="menuitem" type="button" onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
                 onclick={() => { menuOpen = false; toggleKeyboard(); }}><Icon name="keyboard" size={20} />{kbUp ? t('keyBarHideKeyboard') : t('keyBarShowKeyboard')}</button>
             {/if}
-            <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; toggleZoom(); }}>
-              <Icon name={shown.fitted ? 'arrows-in' : 'frame-corners'} size={20} />{shown.fitted ? t('sessionActualSize') : t('sessionFitToWindow')}</button>
-            {#if canFull}
-              <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; fullscreen(); }}>
-                <Icon name={isFull ? 'corners-in' : 'corners-out'} size={20} />{isFull ? t('sessionExitFullScreen') : t('sessionFullScreen')}</button>
-            {/if}
+            {#if canPip}<button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; pip(); }}><Icon name="picture-in-picture" size={20} />{t('sessionPictureInPicture')}</button>{/if}
             {#if micShown && viewOnly}
               <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; micMuted = !micMuted; }}>
                 <Icon name={micMuted || !micOn ? 'microphone-slash' : 'microphone'} size={20} />{micMuted ? t('sessionUnmuteMicrophone') : t('sessionMuteMicrophone')}</button>
@@ -1459,7 +1461,6 @@
             <button class="item" role="menuitem" type="button" onclick={() => { toggleFiles(); menuOpen = false; }}><Icon name="folder-user" size={20} />{t('sessionSharedFiles')}</button>
           {/if}
           <hr>
-          {#if canPip && !wide}<button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; pip(); }}><Icon name="picture-in-picture" size={20} />{t('sessionPictureInPicture')}</button>{/if}
           {#if host?.protocol === 'rdp'}
             <button class="item" role="menuitem" type="button" onclick={() => { muted = !muted; audio?.resume?.(); menuOpen = false; }}>
               <Icon name={muted ? 'speaker-high' : 'speaker-slash'} size={20} />{muted ? t('sessionUnmute') : t('sessionMute')}</button>

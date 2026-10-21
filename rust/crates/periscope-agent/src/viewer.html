@@ -582,9 +582,6 @@
   <div class="actions"><button type="button" id="retryCancel">Cancel</button><button type="button" id="retryNow">Reconnect Now</button></div></div>
 <div id="notice" role="status" hidden></div>
 <button id="tab" aria-label="Show the toolbar" title="Toolbar" aria-expanded="false" aria-controls="bar"></button>
-<!-- In the app's order: how the connection is, Chat, View Only, Touch Mode,
-     Monitors, Fit to Window / Actual Size, the keyboard, Full Screen,
-     Picture-in-Picture, Special Keys, More. -->
 <div id="bar" role="toolbar" aria-label="Session" hidden>
   <span class="host"><i id="hostDot" aria-hidden="true"></i><span id="hostName"></span><small id="guestLeft" hidden></small></span>
   <span class="divider" aria-hidden="true"></span>
@@ -2321,7 +2318,7 @@ function signIn(dc, code, name) {
 
 // The More menu, as the app's (its order and groups), with what a browser
 // can do: View Only, Capture Mouse, Send Ctrl+Alt+Del, Type Clipboard Text;
-// Send Files, Browse Files; Picture-in-Picture (on a phone), Game Mode,
+// Send Files, Browse Files; Game Mode,
 // Mute, Save Screenshot, Performance, Session Info; then the browser's own
 // Frame Pacing and Video; Disconnect.
 let viewOnly = false;
@@ -2373,20 +2370,22 @@ function refreshBar() {
   bar.classList.toggle('watching', viewOnly);
   pipBtn.hidden = !pipOnBar();
 }
-// On a phone, what the bar leaves out, first in More.
+// On a phone, what the bar leaves out, first in More, in the bar's order
+// (the view, then input, then Chat), as the app's and the web console's.
 function phoneRows() {
   if (innerWidth >= 520) return [];
   const shown = b => b && !b.hidden && !b.classList.contains('pending');
   const chat = document.getElementById('chatBtn');
   const rows = [
+    ...(shown(monitorsBtn) ? [{ label: 'Monitors', icon: 'television-simple', act: () => setTimeout(() => monitorsBtn.click()) }] : []),
+    { label: document.getElementById('fitBtn').title, icon: view.s === 1 ? 'arrows-in' : 'frame-corners', act: () => document.getElementById('fitBtn').click() },
+    ...(shown(full) ? [{ label: full.title, icon: document.fullscreenElement ? 'corners-in' : 'corners-out', act: () => full.click() }] : []),
     // A guest only watches: nothing to touch or type.
     // The mode a tap switches to, with its icon, as the app's item.
     ...(shown(touchBtn) && !GUEST ? [{ label: touch?.mode === 'trackpad' ? 'Touch Mode: Direct' : 'Touch Mode: Trackpad',
       icon: touch?.mode === 'trackpad' ? 'hand-tap' : 'mouse', act: () => touchBtn.click() }] : []),
     ...(shown(keyboardBtn) && !GUEST ? [{ label: keyboardBtn.title, icon: 'keyboard', act: () => keyboardBtn.click() }] : []),
-    ...(shown(monitorsBtn) ? [{ label: 'Monitors', icon: 'television-simple', act: () => setTimeout(() => monitorsBtn.click()) }] : []),
-    { label: document.getElementById('fitBtn').title, icon: view.s === 1 ? 'arrows-in' : 'frame-corners', act: () => document.getElementById('fitBtn').click() },
-    ...(shown(full) ? [{ label: full.title, icon: document.fullscreenElement ? 'corners-in' : 'corners-out', act: () => full.click() }] : []),
+    ...(document.pictureInPictureEnabled ? [{ label: 'Picture-in-Picture', icon: 'picture-in-picture', act: togglePip }] : []),
     ...(shown(chat) && (viewOnly || !chat.dataset.unread) ? [{ label: 'Chat', icon: 'chat-circle', act: () => chat.click() }] : []),
   ];
   // A phone's own buttons, being helped (the rest are in More below).
@@ -2466,8 +2465,6 @@ function wireMore(send, pcNow, files) {
       { label: 'Browse Files', icon: 'folder-open', act: () => files.show() },
       '-',
     ] : []),
-    ...(document.pictureInPictureEnabled && !pipOnBar() ? [{ label: 'Picture-in-Picture', icon: 'picture-in-picture',
-      act: togglePip }] : []),
     ...(viewOnly || !about.game_mode ? [] : [{
       label: 'Game Mode', icon: 'joystick', checked: gameMode, act: () => setGameMode(!gameMode, true),
     }]),

@@ -1253,10 +1253,10 @@ async fn run(
     // owner's hosts keep what was found.
     let (learned_tx, mut learned) = tokio::sync::mpsc::channel::<Value>(1);
     {
-        let (app, session, live, address) = (app.clone(), session.clone(), live.clone(), address.clone());
+        let (app, session, live) = (app.clone(), session.clone(), live.clone());
         let owner = keeps.then_some(user.id);
         tokio::spawn(async move {
-            if let Some(found) = learn_over_ssh(&app, owner, &address, &session).await {
+            if let Some(found) = learn_over_ssh(&app, owner, id, &session).await {
                 live.set_os(found.clone());
                 let _ = learned_tx.send(json!({ "type": "power", "power": crate::terminal_tools::actions_for(Some(&found)) })).await;
             }
@@ -1313,7 +1313,7 @@ async fn run(
 /// to [owner]'s hosts at the same address, when it's theirs: the system
 /// where it differs, the MAC where none is set. The system's logo id, if
 /// one was found.
-async fn learn_over_ssh(app: &App, owner: Option<i64>, address: &str, session: &client::Handle<Client>) -> Option<String> {
+async fn learn_over_ssh(app: &App, owner: Option<i64>, id: i64, session: &client::Handle<Client>) -> Option<String> {
     use crate::host_probe as probe;
     use crate::terminal_tools::output;
     // All of it or nothing: one cut short (the session ending) could read a
@@ -1325,23 +1325,93 @@ async fn learn_over_ssh(app: &App, owner: Option<i64>, address: &str, session: &
     .filter(probe::Os::savable);
     let mac = output(session, probe::MAC_COMMAND).await.as_deref().and_then(probe::parse_mac);
     if let Some(owner) = owner {
-        save_learned(&app.db.lock().unwrap(), owner, address, os.as_ref(), mac.as_deref());
+        save_learned(&app.db.lock().unwrap(), owner, id, os.as_ref(), mac.as_deref());
     }
     os.map(|o| o.id)
 }
 
-/// Puts what a host was found to run, and its MAC, on [owner]'s saved hosts
-/// at [address] (the same machine, as the app's saveHostOs and
-/// shareMacWithSameMachine). Not stamped as changed, as last_used isn't: a
+/// A saved host as same_machine weighs it.
+pub(crate) struct Kept {
+    pub id: i64,
+    pub protocol: String,
+    pub address: String,
+    pub port: i64,
+    /// The key or certificate it was trusted with.
+    pub key: Option<String>,
+}
+
+fn kind(protocol: &str) -> &str {
+    if protocol == "sftp" { "ssh" } else { protocol }
+}
+
+fn norm(address: &str) -> String {
+    address.trim().to_lowercase()
+}
+
+/// Whether [other] is the same machine as [host], for sharing what's
+/// learned about it: hosts at one address are one machine, unless the keys
+/// they were trusted with say otherwise (two of one kind with different
+/// keys: a router forwarding to two machines, a container's own SSH), and
+/// then nothing crosses to that address's other kinds of host either. As
+/// the app's sameMachine (same_machine.dart): design/host-probe.json holds
+/// the cases both test.
+pub(crate) fn same_machine(hosts: &[Kept], host: &Kept, other: &Kept) -> bool {
+    if other.id == host.id {
+        return true;
+    }
+    let address = norm(&host.address);
+    if norm(&other.address) != address {
+        return false;
+    }
+    if kind(&other.protocol) == kind(&host.protocol) {
+        if let (Some(a), Some(b)) = (&host.key, &other.key) {
+            return a == b;
+        }
+        if other.port == host.port {
+            return true;
+        }
+    }
+    !several_machines_at(hosts, &address)
+}
+
+/// Whether [address] is known to be several machines: two hosts of one kind
+/// there trusted with different keys.
+fn several_machines_at(hosts: &[Kept], address: &str) -> bool {
+    let mut seen: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
+    for h in hosts.iter().filter(|h| norm(&h.address) == address) {
+        if let Some(k) = &h.key
+            && *seen.entry(kind(&h.protocol)).or_insert(k.as_str()) != k.as_str()
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// Puts what host [learner] was found to run, and its MAC, on it and on
+/// [owner]'s other saved hosts for the same machine (same_machine, as the
+/// app's saveHostOs and shareMacWithSameMachine). Not stamped as changed, as last_used isn't: a
 /// stamp would refuse the person's next edit there as made elsewhere, and
 /// the app's sync takes a changed field by itself (mirror_merge.dart).
-fn save_learned(db: &rusqlite::Connection, owner: i64, address: &str, os: Option<&crate::host_probe::Os>, mac: Option<&str>) {
-    let address = address.trim().to_lowercase();
-    let rows: Vec<(i64, Option<String>)> = db
-        .prepare("SELECT id, options FROM saved_hosts WHERE user_id = ?1 AND lower(trim(address)) = ?2 AND temp = 0")
-        .and_then(|mut q| q.query_map(params![owner, address], |r| Ok((r.get(0)?, r.get(1)?)))?.collect())
+fn save_learned(db: &rusqlite::Connection, owner: i64, learner: i64, os: Option<&crate::host_probe::Os>, mac: Option<&str>) {
+    let Ok(address) = db.query_row("SELECT address FROM saved_hosts WHERE id = ?1 AND user_id = ?2", params![learner, owner], |r| r.get::<_, String>(0)) else { return };
+    let rows: Vec<(Kept, Option<String>)> = db
+        .prepare("SELECT id, protocol, address, port, host_key, options FROM saved_hosts WHERE user_id = ?1 AND lower(trim(address)) = ?2 AND temp = 0")
+        .and_then(|mut q| {
+            q.query_map(params![owner, norm(&address)], |r| {
+                Ok((Kept { id: r.get(0)?, protocol: r.get(1)?, address: r.get(2)?, port: r.get(3)?, key: r.get(4)? }, r.get(5)?))
+            })?
+            .collect()
+        })
         .unwrap_or_default();
-    for (id, options) in rows {
+    let seen: Vec<Kept> = rows.iter().map(|(s, _)| Kept { id: s.id, protocol: s.protocol.clone(), address: s.address.clone(), port: s.port, key: s.key.clone() }).collect();
+    let Some(host) = seen.iter().find(|s| s.id == learner) else { return };
+    for (s, options) in &rows {
+        if !same_machine(&seen, host, s) {
+            continue;
+        }
+        let id = s.id;
+        let options = options.clone();
         let mut o: Value = options.and_then(|s| serde_json::from_str(&s).ok()).filter(Value::is_object).unwrap_or_else(|| json!({}));
         let mut changed = false;
         if let Some(os) = os
@@ -1854,6 +1924,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_same_machine_as_the_app_tells_it() {
+        let doc: Value = serde_json::from_str(include_str!("../../../../design/host-probe.json")).unwrap();
+        for c in doc["same_machine"].as_array().unwrap() {
+            let specs = c["hosts"].as_array().unwrap();
+            // The server's hosts have no jump hosts (they stay on the device).
+            if specs.iter().any(|h| h.get("jump").is_some()) {
+                continue;
+            }
+            let hosts: Vec<Kept> = specs
+                .iter()
+                .enumerate()
+                .map(|(i, h)| Kept { id: i as i64, protocol: h["protocol"].as_str().unwrap().into(), address: h["address"].as_str().unwrap().into(), port: h["port"].as_i64().unwrap(), key: h["key"].as_str().map(str::to_owned) })
+                .collect();
+            let name = |i: i64| specs[i as usize]["id"].as_str().unwrap().to_owned();
+            let learner = hosts.iter().find(|h| name(h.id) == c["learner"].as_str().unwrap()).unwrap();
+            let mut got: Vec<String> = hosts.iter().filter(|h| same_machine(&hosts, learner, h)).map(|h| name(h.id)).collect();
+            got.sort();
+            let want: Vec<String> = c["expect"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_owned()).collect();
+            assert_eq!(got, want, "{}", c["name"]);
+        }
+    }
+
+    #[test]
     fn what_ssh_found_goes_on_the_same_machines_hosts_only() {
         let dir = std::env::temp_dir().join(format!("periscope-learned-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1870,7 +1963,7 @@ mod tests {
             db.execute("INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created, options) VALUES (?1, ?2, 'ssh', ?3, 22, '', '', 0, ?4)", params![user, label, address, options]).unwrap();
         }
         let os = crate::host_probe::Os { id: "ubuntu".into(), name: "Ubuntu 24.04.1 LTS".into(), version: None, kernel: None, arch: None };
-        save_learned(&db, 1, "192.0.2.5", Some(&os), Some("aa:bb:cc:dd:ee:ff"));
+        save_learned(&db, 1, 1, Some(&os), Some("aa:bb:cc:dd:ee:ff"));
         let options = |label: &str| -> Value { serde_json::from_str(&db.query_row("SELECT options FROM saved_hosts WHERE label = ?1", [label], |r| r.get::<_, String>(0)).unwrap()).unwrap() };
         assert_eq!(options("box ssh"), json!({ "os": { "id": "ubuntu", "name": "Ubuntu 24.04.1 LTS" }, "mac": "aa:bb:cc:dd:ee:ff" }));
         // The same machine by another way in: the system, and its own MAC kept.
@@ -1886,7 +1979,7 @@ mod tests {
         // A name with control characters in it (a host's own words) is saved
         // as the validator takes it: none.
         let odd = crate::host_probe::Os { name: "Evil\u{1b}[2J\tOS".into(), ..os };
-        save_learned(&db, 1, "192.0.2.6", Some(&odd), None);
+        save_learned(&db, 1, 3, Some(&odd), None);
         assert_eq!(options("other")["os"]["name"], "Evil [2J OS");
         assert!(valid_options(&options("other")));
         let _ = std::fs::remove_dir_all(&dir);

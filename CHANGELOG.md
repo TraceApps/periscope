@@ -29,6 +29,8 @@
 
 ### Fixed
 
+- **Several machines behind one address no longer share what Periscope learns about them** (in the app and the web console alike): a router forwarding SSH to a NAS on port 22 and a Pi on 2222 kept flipping the logo, and a container's MAC could reach a PC's entry. Entries whose trusted keys differ are told apart, and Power and Browse Files for a desktop never go through another machine's SSH at the same address; one machine's several entries still share.
+- **A phone's More menu in a remote desktop lists what the bar leaves out in the bar's own order** (the view, then input, then Chat), in the app, the web console and the browser viewer alike.
 - **The app's SSH terminal reconnects after a dropped connection,** three times, 2, 4 then 8 seconds apart, with the terminal kept and a note counting down, as the web console's; it shows the connecting page with Cancel first, and an exit ends it with Reconnect.
 - **A connection that dropped right after an SSH session opened** no longer left an error behind in the app (the check of what the machine runs).
 - **A Periscope computer's colors come out as they are,** in the app's software, memory and graphics-card pictures alike: the agent's video was read as RDP's (full-range BT.709) when it's BT.601 in video range, so colors were washed out or shifted, some by up to 44 levels of 255.

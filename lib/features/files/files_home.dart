@@ -13,6 +13,7 @@ import '../hosts/ui/status_dot.dart';
 import '../sessions/session_manager.dart';
 import 'files_host.dart';
 import '../../core/widgets/settings_widgets.dart';
+import '../hosts/model/same_machine.dart';
 
 /// The Files destination: every machine whose files Periscope can browse,
 /// and the file browsers already open.
@@ -163,10 +164,13 @@ class _FilesHomeState extends State<FilesHome> {
                   subtitle: h.protocol.overSsh
                       ? '${h.username ?? ''}@${h.endpoint}'
                       : l.filesHomeOverSsh(h.address),
-                  onTap: () => scope.sessions.open(
-                    filesHostFor(hosts, h),
-                    SessionKind.files,
-                  ),
+                  onTap: () async {
+                    final key = await trustedKeys();
+                    scope.sessions.open(
+                      filesHostFor(hosts, h, key: key),
+                      SessionKind.files,
+                    );
+                  },
                 ),
             ],
           );

@@ -50,6 +50,7 @@ import '../../backup/backup_settings.dart';
 import '../../backup/shared_hosts.dart';
 import '../../import/import_flow.dart';
 import '../../../core/widgets/adaptive.dart';
+import '../model/same_machine.dart';
 
 class HostsScreen extends StatefulWidget {
   const HostsScreen({super.key});
@@ -569,8 +570,10 @@ class _HostsScreenState extends State<HostsScreen> {
       scope.sessions.open(host, SessionKind.desktop, filesFirst: true);
       return;
     }
+    final key = await trustedKeys();
+    if (!mounted) return;
     scope.sessions.open(
-      filesHostFor(scope.hosts.hosts, host),
+      filesHostFor(scope.hosts.hosts, host, key: key),
       SessionKind.files,
     );
   }

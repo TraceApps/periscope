@@ -33,7 +33,10 @@ app's, with the same icons. It closes 3 seconds after the pointer leaves.
 Once the computer reports how the connection is doing, the tab is a band
 in its color (green, gold or red), tucked away until you point at it. On a
 phone the bar keeps the name, the connection, one button for the moment
-(View Only, unread chat), Special Keys and **More**, which has the rest:
+(View Only, unread chat), Special Keys and **More**, which has the rest,
+first what the bar left out, in the bar's own order (Monitors, Fit, Full
+Screen, Touch Mode, Keyboard, Picture-in-Picture, Chat), as in the app and
+the web console:
 
 - **The signal icon:** the connection's quality, as bars, **green**, **gold**
   or **red**; tap it to show **Performance**, the same card as the app's:

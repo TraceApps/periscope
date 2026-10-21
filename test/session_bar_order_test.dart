@@ -1,0 +1,58 @@
+// One order for a remote desktop's toolbar across the app, the web
+// console's desktop page and the agent's browser viewer: status, the view
+// (Monitors, View Only, Fit, Full Screen), input (Touch Mode, Keyboard,
+// Special Keys), then Picture-in-Picture, Chat and the microphone. On a
+// phone the bar keeps only the quality, one button for the moment, Special
+// Keys and More, and More lists what it left out in that same order.
+//
+// Read from the three sources, so a change to one that breaks the order
+// fails here.
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// Where each marker first appears in [text], in the order given; fails
+/// (with the markers) if one is missing or out of order.
+void expectInOrder(String text, List<String> markers, String where) {
+  var at = -1;
+  for (final m in markers) {
+    final i = text.indexOf(m, at + 1);
+    expect(i, greaterThan(at), reason: '$where: "$m" missing or out of order in $markers');
+    at = i;
+  }
+}
+
+String between(String text, String from, String to) {
+  final a = text.indexOf(from);
+  expect(a, greaterThanOrEqualTo(0), reason: 'no "$from"');
+  final b = text.indexOf(to, a);
+  expect(b, greaterThan(a), reason: 'no "$to" after "$from"');
+  return text.substring(a, b);
+}
+
+void main() {
+  final app = File('lib/features/session/remote_session_screen.dart').readAsStringSync();
+  final web = File('rust/crates/periscope-server/web/src/pages/Screen.svelte').readAsStringSync();
+  final viewer = File('rust/crates/periscope-agent/src/viewer.html').readAsStringSync();
+
+  test('the app: the wide bar, and a phone\'s More in the same order', () {
+    final wide = between(app, 'final phone = _isPhone && !_viewOnly', 'more,\n    ];');
+    expectInOrder(wide, <String>['?monitorsBtn', '?viewOnlyBtn', 'fitBtn', 'FullScreenButton', '?touchBtn', '?keyboardBtn', 'keysBtn', 'pictureInpicture', '?chatBtn', '?micBtn'], 'app bar');
+    final phone = between(app, "// On a phone, what the bar leaves out", "// A phone's own buttons");
+    expectInOrder(phone, <String>['_SessionAction.monitors', '_SessionAction.fit', '_SessionAction.fullScreen', '_SessionAction.touchMode', '_SessionAction.keyboard', '_SessionAction.pictureInPicture', '_SessionAction.chat', '_SessionAction.microphone'], 'app phone More');
+  });
+
+  test('the web console\'s desktop page, the same', () {
+    final bar = between(web, '{#if wide}', '{#if menuOpen}');
+    expectInOrder(bar, <String>["t('sessionFitToWindow')", "t('sessionFullScreen')", "t('sessionTouchTrackpad')", "t('keyBarShowKeyboard')", "t('sessionShowKeys')", "t('sessionPictureInPicture')", "t('settingsMicrophone')"], 'web bar');
+    final phone = between(web, '{#if !wide}', '<hr>');
+    expectInOrder(phone, <String>['toggleZoom()', 'fullscreen()', 'toggleTouch()', 'toggleKeyboard()', 'pip()', 'micMuted = !micMuted'], 'web phone More');
+  });
+
+  test('the agent\'s browser viewer, the same', () {
+    final bar = between(viewer, '<div id="bar"', '</div>');
+    expectInOrder(bar, <String>['id="monitorsBtn"', 'id="viewOnlyBtn"', 'id="fitBtn"', 'id="full"', 'id="touchBtn"', 'id="keyboardBtn"', 'id="keysBtn"', 'id="pipBtn"', 'id="chatBtn"'], 'viewer bar');
+    final phone = between(viewer, 'function phoneRows()', '// A phone\'s own buttons');
+    expectInOrder(phone, <String>["label: 'Monitors'", "getElementById('fitBtn').title", 'full.title', "'Touch Mode: Direct'", 'keyboardBtn.title', "label: 'Picture-in-Picture'", "label: 'Chat'"], 'viewer phone More');
+  });
+}

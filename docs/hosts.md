@@ -4,7 +4,12 @@ A **host** is one way into one machine: its address, the protocol (RDP, VNC
 or SSH), the port, and how to sign in. One computer often has more than one,
 such as RDP for its desktop and SSH for a terminal; Periscope knows they're
 the same machine when the address matches, and shares what it learns (the
-MAC address for waking it, what it runs) between them.
+MAC address for waking it, what it runs) between them. Not when the keys
+say otherwise: two entries of one kind at the address (say SSH on port 22
+and on 2222) trusted with different keys are two machines behind one
+router, and then nothing learned there goes beyond its own entry. One
+machine's several entries (SSH and RDP, an RDP server per screen, a VNC
+display each) still share.
 
 The sidebar has **Computers** (your hosts, and a server's computers once
 you've signed in to one), **Sessions** and **Files**. Under you, at its foot,

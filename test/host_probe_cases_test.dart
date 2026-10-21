@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/hosts/model/host_os.dart';
+import 'package:periscope/features/hosts/model/same_machine.dart';
 import 'package:periscope/features/terminal/terminal_folder.dart';
 import 'package:periscope/features/wake/mac_lookup.dart';
 
@@ -18,6 +19,32 @@ void main() {
     expect(osProbeCommand, commands['os']);
     expect(macCommand, commands['mac']);
     expect(shellFolderCommand, commands['folder']);
+  });
+
+  group('which saved hosts are the same machine', () {
+    for (final c in (doc['same_machine']! as List).cast<Map<String, Object?>>()) {
+      test(c['name']! as String, () {
+        final specs = (c['hosts']! as List).cast<Map<String, Object?>>();
+        final hosts = <Host>[
+          for (final h in specs)
+            Host(
+              id: h['id']! as String,
+              label: h['id']! as String,
+              address: h['address']! as String,
+              protocol: Protocol.values.byName(h['protocol']! as String),
+              port: h['port']! as int,
+              jumpHostId: h['jump'] as String?,
+            ),
+        ];
+        final keys = <String, String?>{for (final h in specs) h['id']! as String: h['key'] as String?};
+        final learner = hosts.firstWhere((h) => h.id == c['learner']);
+        final got = [
+          for (final h in hosts)
+            if (sameMachine(hosts, learner, h, key: (h) => keys[h.id])) h.id,
+        ]..sort();
+        expect(got, (c['expect']! as List).cast<String>());
+      });
+    }
   });
 
   for (final c in (doc['cases']! as List).cast<Map<String, Object?>>()) {

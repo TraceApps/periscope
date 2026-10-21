@@ -10,6 +10,7 @@ import '../wake/mac_learning.dart';
 import 'model/host.dart';
 import 'model/host_os.dart';
 import '../terminal/ssh_run.dart';
+import 'model/same_machine.dart';
 
 /// How long an OS found over SSH stands before it is checked again, for
 /// the upgrades and kernel updates that change it.
@@ -83,16 +84,14 @@ Future<String?> readSshBanner(String address, int port) async {
   }
 }
 
-/// Saves [os] to [host], and to the other saved hosts for the same machine,
-/// unless what they have came from a better source.
+/// Saves [os] to [host], and to the other saved hosts for the same machine
+/// (sameMachine: not across a router's forwarded ports), unless what they
+/// have came from a better source.
 Future<void> saveHostOs(AppScope scope, Host host, HostOs os) async {
-  final address = host.address.trim().toLowerCase();
-  for (final h in scope.hosts.hosts.toList()) {
-    final same =
-        h.id == host.id ||
-        (h.address.trim().toLowerCase() == address &&
-            h.jumpHostId == host.jumpHostId);
-    if (!same) continue;
+  final hosts = scope.hosts.hosts.toList();
+  final key = await trustedKeys();
+  for (final h in hosts) {
+    if (!sameMachine(hosts, host, h, key: key)) continue;
     final current = h.os;
     if (current != null && !current.supersededBy(os)) {
       debugPrint(
@@ -130,15 +129,18 @@ Future<void> learnOsQuietly(AppScope scope, Host host) async {
     'known ${_describe(known)}',
   );
 
-  final address = host.address.trim().toLowerCase();
+  // The host itself, or another way into the same machine: not an SSH host
+  // at the same address that's another machine behind the same router.
+  final hosts = scope.hosts.hosts.toList();
+  final key = await trustedKeys();
   final viaSsh = <Host>[
     if (host.protocol.overSsh) host,
-    ...scope.hosts.hosts.where(
+    ...hosts.where(
       (h) =>
           h.protocol.overSsh &&
           h.id != host.id &&
           h.jumpHostId == null &&
-          h.address.trim().toLowerCase() == address,
+          sameMachine(hosts, host, h, key: key),
     ),
   ].where((h) => h.jumpHostId == null);
   for (final candidate in viaSsh) {

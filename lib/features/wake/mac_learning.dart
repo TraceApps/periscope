@@ -10,6 +10,7 @@ import '../terminal/ssh_client_service.dart';
 import '../terminal/ssh_connect_flow.dart';
 import 'mac_finder.dart';
 import 'mac_lookup.dart';
+import '../hosts/model/same_machine.dart';
 
 /// Hosts already looked for this run, so a machine that cannot be found
 /// is not asked about again every time the host list refreshes.
@@ -33,7 +34,7 @@ Future<Host?> learnMacQuietly(
   if (!_tried.add(key)) return null;
   debugPrint('MAC ${host.label}: looking for it (${host.address})');
   final mac =
-      macFromSameMachine(scope.hosts.hosts, host) ??
+      macFromSameMachine(scope.hosts.hosts, host, key: await trustedKeys()) ??
       await finder.find(host) ??
       await _askRelays(scope, host, finder);
   debugPrint('MAC ${host.label}: ${mac ?? 'not found'}');
@@ -46,16 +47,17 @@ Future<Host?> learnMacQuietly(
   return updated;
 }
 
-/// A MAC another saved host at the same address already has: one machine
-/// often has several entries (RDP and SSH, or one per screen).
+/// A MAC another saved host for the same machine already has: one machine
+/// often has several entries (RDP and SSH, or one per screen). Not from
+/// another machine at the same address (sameMachine).
 @visibleForTesting
-String? macFromSameMachine(List<Host> hosts, Host host) {
-  final address = host.address.trim().toLowerCase();
+String? macFromSameMachine(
+  List<Host> hosts,
+  Host host, {
+  TrustedKey key = noKeys,
+}) {
   for (final h in hosts) {
-    if (h.id != host.id &&
-        h.canWake &&
-        h.jumpHostId == host.jumpHostId &&
-        h.address.trim().toLowerCase() == address) {
+    if (h.id != host.id && h.canWake && sameMachine(hosts, host, h, key: key)) {
       return h.macAddress;
     }
   }
@@ -68,12 +70,11 @@ String? macFromSameMachine(List<Host> hosts, Host host) {
 Future<void> shareMacWithSameMachine(AppScope scope, Host host) async {
   final mac = host.macAddress;
   if (mac == null || mac.isEmpty) return;
-  final address = host.address.trim().toLowerCase();
-  for (final h in scope.hosts.hosts.toList()) {
-    if (h.id != host.id &&
-        !h.canWake &&
-        h.jumpHostId == host.jumpHostId &&
-        h.address.trim().toLowerCase() == address) {
+  final hosts = scope.hosts.hosts.toList();
+  final key = await trustedKeys();
+  for (final h in hosts) {
+    // Not to another machine at the same address (sameMachine).
+    if (h.id != host.id && !h.canWake && sameMachine(hosts, host, h, key: key)) {
       await scope.hosts.update(
         h.copyWith(macAddress: mac, wakeViaId: h.wakeViaId ?? host.wakeViaId),
       );

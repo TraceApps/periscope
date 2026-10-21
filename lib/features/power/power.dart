@@ -1,6 +1,7 @@
 import '../hosts/model/host.dart';
 import '../hosts/model/host_os.dart';
 import '../wake/wake_sender.dart' show sbinPath;
+import '../hosts/model/same_machine.dart';
 
 /// What Periscope can ask a machine to do with its power.
 enum PowerAction { sleep, restart, shutDown }
@@ -40,18 +41,18 @@ List<PowerAction> powerActionsFor(HostOs? os) {
 }
 
 /// The saved SSH login that reaches [host]'s machine: the host itself when
-/// it is an SSH host, otherwise an SSH host at the same address. Null when
-/// there is none. SFTP hosts are left out, since those accounts often have
-/// no shell.
-Host? powerRouteFor(List<Host> hosts, Host host) {
+/// it is an SSH host, otherwise an SSH host for the same machine
+/// (sameMachine: not one at the same address that the keys say is another
+/// machine behind the same router, which would be the one switched off).
+/// Null when there is none. SFTP hosts are left out, since those accounts
+/// often have no shell.
+Host? powerRouteFor(List<Host> hosts, Host host, {TrustedKey key = noKeys}) {
   if (host.protocol == Protocol.ssh) return host;
-  final address = host.address.trim().toLowerCase();
   return hosts
       .where(
         (h) =>
             h.protocol == Protocol.ssh &&
-            h.jumpHostId == host.jumpHostId &&
-            h.address.trim().toLowerCase() == address,
+            sameMachine(hosts, host, h, key: key),
       )
       .firstOrNull;
 }

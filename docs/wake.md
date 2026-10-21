@@ -121,7 +121,8 @@ the server only with the web terminal on.)
 title bar, under **...** on a phone) puts the machine to sleep, restarts it
 or shuts it down.
 It signs in over SSH: the host itself when it's an SSH host, otherwise a
-saved SSH host at the same address. With neither, the panel offers **Add
+saved SSH host for the same machine (at the same address, and not one
+whose key says it's another machine behind the same router). With neither, the panel offers **Add
 SSH Login**. Any open sessions to the machine close first. Restart and Shut
 Down ask before going ahead; Sleep doesn't, since Wake brings it back.
 
