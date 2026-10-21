@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0-dev14] - 2026-10-21
+
 ### Added
 
 - **The web console learns what a host runs and its MAC address** over its terminal's own connection, as the app does: the system's logo and name on the cards, Power's choices at once, and the MAC for Wake.
