@@ -5,6 +5,8 @@
 <script>
   import AppearanceCard from '../lib/AppearanceCard.svelte';
   import RemoteDesktopCard from '../lib/RemoteDesktopCard.svelte';
+  import TerminalCard from '../lib/TerminalCard.svelte';
+  import TrustedServersCard from '../lib/TrustedServersCard.svelte';
   import { balanced } from '../lib/balanced.js';
   import { t } from '../lib/i18n.js';
   import Icon from '../lib/Icon.svelte';
@@ -32,6 +34,8 @@
 <div class="cards" use:balanced={{ gap: 20 }}>
   <AppearanceCard />
   <RemoteDesktopCard />
+  <TerminalCard />
+  <TrustedServersCard />
 
 
   <section class="card panel" aria-labelledby="support">

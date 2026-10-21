@@ -3,6 +3,7 @@
      how to sign in each time (nothing is kept), and about a certificate the
      first time. -->
 <script>
+  import { terminalPrefs } from '../lib/terminal-prefs.svelte.js';
   import Select from '../lib/Select.svelte';
   import { api } from '../lib/api.js';
   import { t } from '../lib/i18n.js';
@@ -115,8 +116,9 @@
   let info = $state(false);
   let mods = $state({ ctrl: false, alt: false, shift: false, meta: false });
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  // Special Keys: shown from the start on a touch screen, as the app's key bar.
-  let keysOpen = $state(coarse);
+  // Special Keys: shown from the start on a touch screen, as the app's key
+  // bar, unless Special Keys is off in Settings.
+  let keysOpen = $state(coarse && terminalPrefs.specialKeys);
   // What the browser can do: full screen (not on an iPhone) and
   // picture-in-picture (not in Firefox), the latter on the bar where there's
   // room and in More on a phone, as the app's.

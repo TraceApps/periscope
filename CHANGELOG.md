@@ -4,6 +4,9 @@
 
 ### Added
 
+- **The web console learns what a host runs and its MAC address** over its terminal's own connection, as the app does: the system's logo and name on the cards, Power's choices at once, and the MAC for Wake.
+- **Terminal and Trusted Servers in the web console's Settings,** as the app's: snippets, color schemes with samples and text size before a session; the SSH keys and RDP certificates you've trusted, with Forget. Special Keys (on a touch screen) turns the key row off.
+- **The web terminal's Files opens in the folder the shell is in,** and two fingers pinch its text size, as in the app.
 - **A QR code in Help Someone,** in the app and the web console alike: on a phone, the person points the camera at it and it opens the help link, with nothing to type.
 - **Get Help from any computer's browser:** the help page on a Windows PC, a Mac, a Chromebook or a Linux computer offers Share My Screen, with nothing installed. The helper watches it in their usual session (app or browser), points with a click (a ring shows on the person's page), and chats both ways; the person is asked first with the same check code, Pop Out (Chrome and Edge) keeps the page over their other apps, and Stop Sharing ends the help session at once. On Linux, the command for full control is still there.
 - **Periscope Help for Windows:** the help page offers Let (you) Control This Computer, a download from your server with the help link built in; opened, it helps for that one session, asks first, installs nothing, and ends when its window is closed. While the person shares their screen, the same button hands over without a new code: once it's running, the helper's session offers Connect to it (app and browser alike). On Linux it gives the command, with a fresh link. Not signed yet, so Windows warns the first time.

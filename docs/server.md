@@ -733,9 +733,20 @@ Solarized Dark and Light, Gruvbox, Nord, Paper), **Copy**, **Paste**, **Clear** 
 Esc, Tab, the arrows, Home, End, paging and the characters phone keyboards bury,
 then Copy and Paste. On a phone the terminal has the whole page: one bar with
 back, the sessions and **+**; text size, color scheme and Clear behind **Aa**;
-and the terminal sized to the room above the keyboard. The text size and scheme
-are remembered per browser, as the app keeps them per device. In a host's files,
-each row's **...** has Rename and Delete.
+and the terminal sized to the room above the keyboard. Two fingers pinch the
+text size, as in the app. The text size and scheme are remembered per browser,
+as the app keeps them per device, and **Settings > Terminal** has them before a
+session too, with **Snippets** to add, edit and delete them. **Settings > Remote
+Desktop > Special Keys** (on a touch screen) turns the key row off, with Copy and
+Paste back on the bar, and starts a remote desktop without its keys too. In a
+host's files, each row's **...** has Rename and Delete.
+
+**What it runs, and its MAC:** once signed in, the server asks the machine over the
+same connection what it runs and, on Linux, the MAC address of its network card,
+the same way the app asks over its own. What it finds goes on your saved hosts at
+that address: the system (its logo and name on the cards, and the right Power
+choices, at once), and the MAC for **Wake** where none is set. A host shared with
+you is asked too, for its Power in that session, but nothing is saved to it.
 
 **Sessions as tabs:** the **+** above the terminal opens another session, to the same
 host or any other saved SSH host, each in its own tab with its own connection and a
@@ -744,7 +755,9 @@ memory (and is gone when you leave it), so another session to that host opens
 without asking again.
 
 **Files:** the **Files** button browses the host over SFTP, through the same
-connection: open folders, download, upload (up to 1 GB), make folders, rename and
+connection, starting in the folder the shell is in (as the app's: from the shell's
+own report where it sends one, otherwise asked of a Linux machine): open folders,
+download, upload (up to 1 GB), make folders, rename and
 delete (a folder with all in it). It needs the host to offer SFTP (most do). Each
 action is in [Activity](#activity) as the same entries a computer's files make.
 
@@ -793,8 +806,11 @@ choose one in either and the other takes it, the newest choice winning. They're 
 on the server as plain choices (nothing secret). Text size and spacing stay per
 device.
 
-**Trusted keys:** an SSH host key (or an RDP or VNC certificate) trusted in the app
-or on the web is trusted on the other side too, where that side has none. Two
+**Trusted keys:** **Settings > Trusted Servers** lists the SSH host keys and RDP
+certificates you've trusted for your saved hosts, by address, with **Forget** (the
+next connection shows it and asks again), as the app's Trusted Servers. A key
+trusted in the app or on the web is trusted on the other side too, where that side
+has none. Two
 different ones are never swapped: each keeps its own, and **What Sync Changed** says
 so. Fingerprints aren't secret, which is why they travel.
 

@@ -159,7 +159,8 @@ counts them all: "11 computers, 5 online, 2 asleep".
   logo sits in the bottom-right corner of the preview and its name is on the
   card, and **Edit Host > System** shows the details (name, version, kernel
   and architecture). Periscope finds this out
-  over SSH when there's a saved login for the machine, and otherwise from
+  over SSH when there's a saved login for the machine (and the web console's
+  terminal asks the same way once you're signed in), and otherwise from
   what the server says about itself. Routers and NAS boxes show their maker
   and model: ASUS, Ubiquiti, MikroTik, pfSense, OPNsense, Synology, QNAP,
   Firewalla, DD-WRT, and OpenWrt on TP-Link, NETGEAR, Linksys, GL.iNet and

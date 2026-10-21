@@ -14,7 +14,8 @@
 
   // [base] is where its calls go (under /api): a computer's by default, or a
   // terminal session's files; [openNow] skips the button that opens it.
-  let { id, name, base = `/devices/${id}/browse`, openNow = false } = $props();
+  // [at]: the folder to open first (a terminal's shell's), else home.
+  let { id, name, base = `/devices/${id}/browse`, openNow = false, at = '' } = $props();
   let open = $state(false);
   let path = $state('');
   let entries = $state([]);
@@ -92,7 +93,8 @@
 
   function start() {
     open = true;
-    load('');
+    // A folder that's gone, or can't be read: home instead.
+    load(at).then(() => { if (openFailed && at) load(''); });
   }
   $effect(() => { if (openNow && !open) start(); });
 

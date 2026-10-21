@@ -39,8 +39,9 @@ pub struct Live {
     user: i64,
     label: String,
     handle: Arc<Handle<Client>>,
-    /// What the machine runs (a logo id), if the app or the page knew.
-    os: Option<String>,
+    /// What the machine runs (a logo id), if the app or the page knew, or
+    /// the session found out once in (set_os).
+    os: Mutex<Option<String>>,
     /// The password this session signed in with, for `sudo` (kept only while
     /// the session is open, as the app does for its own power menu).
     password: Option<String>,
@@ -55,7 +56,16 @@ pub type Open = Mutex<HashMap<String, Arc<Live>>>;
 
 impl Live {
     pub(crate) fn new(user: i64, label: String, handle: Arc<Handle<Client>>, os: Option<String>, password: Option<String>) -> Self {
-        Self { user, label, handle, os, password, sftp: tokio::sync::Mutex::new(None), used: Mutex::new(std::time::Instant::now()) }
+        Self { user, label, handle, os: Mutex::new(os), password, sftp: tokio::sync::Mutex::new(None), used: Mutex::new(std::time::Instant::now()) }
+    }
+
+    /// What it runs, learned over this session: its power actions follow.
+    pub(crate) fn set_os(&self, id: String) {
+        *self.os.lock().unwrap() = Some(id);
+    }
+
+    fn os(&self) -> Option<String> {
+        self.os.lock().unwrap().clone()
     }
 
     /// How long since the page last asked something of it.
@@ -450,6 +460,33 @@ enum Outcome {
     Failed,
 }
 
+/// What [cmd] prints over [handle]'s connection, given up on after 5 s
+/// (None then, or on any trouble: what it's for is a convenience).
+pub(crate) async fn output(handle: &Handle<Client>, cmd: &str) -> Option<String> {
+    let mut channel = handle.channel_open_session().await.ok()?;
+    channel.exec(true, cmd).await.ok()?;
+    let _ = channel.eof().await;
+    let mut out = Vec::new();
+    // Done once the command said so (the end of its output, or how it
+    // exited); the channel ending before that is the connection gone, and
+    // what came only part of it.
+    let read = async {
+        let mut finished = false;
+        loop {
+            match channel.wait().await {
+                Some(ChannelMsg::Data { data }) if out.len() < 256 * 1024 => out.extend_from_slice(&data),
+                Some(ChannelMsg::Eof | ChannelMsg::ExitStatus { .. }) => finished = true,
+                Some(ChannelMsg::Close) | None => return finished,
+                _ => {}
+            }
+        }
+    };
+    if !tokio::time::timeout(Duration::from_secs(5), read).await.ok()? {
+        return None;
+    }
+    Some(String::from_utf8_lossy(&out).into_owned())
+}
+
 /// Runs [cmd] on the host and reads how it went. The connection dropping, or
 /// the command still running after ten seconds, is the machine going down.
 async fn execute(live: &Live, cmd: &str, password: Option<&str>) -> (Outcome, String) {
@@ -494,16 +531,25 @@ pub struct Power {
     password: String,
 }
 
+/// Where the session's shell is, for Browse Files there when the shell
+/// doesn't say (as the app's shellFolder): null when it can't be told.
+pub async fn folder(State(app): State<Arc<App>>, user: User, Path(token): Path<String>) -> ApiResult<Json<Value>> {
+    let live = live(&app, &user, &token)?;
+    let found = output(&live.handle, crate::host_probe::FOLDER_COMMAND).await.as_deref().and_then(crate::host_probe::parse_folder);
+    Ok(Json(json!({ "folder": found })))
+}
+
 /// Sleeps, restarts or shuts down the machine, over the session's SSH
 /// connection. `done` once the machine accepted it; `password` when it needs
 /// the account's password for `sudo` (the page asks, and sends it again).
 pub async fn power(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(token): Path<String>, Json(p): Json<Power>) -> ApiResult<Json<Value>> {
     let live = live(&app, &user, &token)?;
     let action = Action::parse(&p.action).ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST, "Sleep, restart or shut down."))?;
-    if !actions_for(live.os.as_deref()).contains(&action.name()) {
+    let os = live.os();
+    if !actions_for(os.as_deref()).contains(&action.name()) {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "That isn't something this machine can be asked to do."));
     }
-    let (mut outcome, mut detail) = if p.password.is_empty() { execute(&live, &command(action, live.os.as_deref()), None).await } else { execute(&live, &command_with_password(action), Some(&p.password)).await };
+    let (mut outcome, mut detail) = if p.password.is_empty() { execute(&live, &command(action, os.as_deref()), None).await } else { execute(&live, &command_with_password(action), Some(&p.password)).await };
     // The login's own password is usually the one sudo wants too.
     if outcome == Outcome::NeedsPassword
         && let Some(saved) = live.password.as_deref().filter(|s| !s.is_empty())

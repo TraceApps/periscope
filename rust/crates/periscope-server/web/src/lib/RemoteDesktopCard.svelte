@@ -5,6 +5,7 @@
 <script>
   import Select from './Select.svelte';
   import { t } from './i18n.js';
+  import { terminalPrefs, setSpecialKeys } from './terminal-prefs.svelte.js';
 
   // A choice kept in this browser: read once, written as it changes.
   function kept(key, fallback) {
@@ -66,6 +67,15 @@
   </label>
 
   {#if touchScreen}
+    <!-- As the app's Show Key Bar: the key row in a terminal and a remote
+         desktop's Special Keys, open from the start. Only a touch screen
+         has them open by itself. -->
+    <label class="setting">
+      <span class="what"><span class="label">{t('settingsShowKeyBar')}</span>
+        <span class="hint">{t('settingsShowKeyBarBody')}</span></span>
+      <input type="checkbox" role="switch" class="switch" checked={terminalPrefs.specialKeys}
+        onchange={(e) => setSpecialKeys(e.currentTarget.checked)}>
+    </label>
     <div class="setting column">
       <span class="what"><span class="label">{t('settingsTouchMode')}</span>
         <span class="hint">{touch === 'direct' ? t('settingsTouchDirectBody') : t('settingsTouchTrackpadBody')}</span></span>

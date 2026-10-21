@@ -43,6 +43,7 @@ mod email;
 mod gateway;
 mod health;
 mod guard;
+mod host_probe;
 mod oidc;
 mod people;
 mod prefs;
@@ -228,6 +229,7 @@ async fn main() -> Result<()> {
         .route("/terminal/{token}/files/upload", axum::routing::put(terminal_tools::upload).layer(axum::extract::DefaultBodyLimit::disable()))
         .route("/terminal/{token}/files/op", post(terminal_tools::change))
         .route("/terminal/{token}/power", post(terminal_tools::power))
+        .route("/terminal/{token}/folder", get(terminal_tools::folder))
         .route("/hosts/{id}/screen", get(screen::screen))
         .route("/screen-drive/{token}", get(drive::list))
         .route(

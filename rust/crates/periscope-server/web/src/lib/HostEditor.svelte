@@ -3,6 +3,7 @@
      reach; passwords and keys are typed each time and never kept. Quick
      Connect opens a machine without keeping it. -->
 <script>
+  import { fingerprint } from './fingerprint.js';
   import Select from './Select.svelte';
   import { t } from './i18n.js';
   import { untrack } from 'svelte';
@@ -141,7 +142,6 @@
     busy = false;
   }
   // A certificate's hex fingerprint in pairs, as the app shows it.
-  const fingerprintText = (fp) => (/^[0-9a-f]+$/i.test(fp ?? '') && fp.length % 2 === 0 ? fp.toUpperCase().match(/../g).join(':') : (fp ?? ''));
 
   // The protocol tiles, and arrow keys between them as a radio group has.
   const PROTOCOLS = [['ssh', 'SSH', 'terminal-window', t('editorProtocolSshBody')], ['rdp', 'RDP', 'desktop-tower', t('editorProtocolRdpBody')], ['vnc', 'VNC', 'monitor-play', t('editorProtocolVncBody')]];
@@ -205,7 +205,7 @@
              Trusted Servers: forgotten, the next connection asks again. -->
         <div class="trusted">
           <span class="label">{editing.protocol === 'ssh' ? t('hostEditorTrustedKey') : t('hostEditorTrustedCertificate')}</span>
-          {#if editing.fingerprint}<code>{fingerprintText(editing.fingerprint)}</code>{/if}
+          {#if editing.fingerprint}<code>{fingerprint(editing.fingerprint)}</code>{/if}
           {#if forgetting}
             <span class="field-hint">{t('hostEditorForgetAsk')}</span>
             <span class="row-end">

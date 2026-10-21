@@ -1239,10 +1239,8 @@ async fn run(
     // The page can browse files and power the machine off through this same
     // connection while the session is open.
     let token = crate::auth::token(16);
-    app.terminals.lock().unwrap().insert(
-        token.clone(),
-        Arc::new(crate::terminal_tools::Live::new(user.id, label.clone(), session.clone(), os.clone(), (start.key.trim().is_empty() && !start.password.is_empty()).then(|| start.password.clone()))),
-    );
+    let live = Arc::new(crate::terminal_tools::Live::new(user.id, label.clone(), session.clone(), os.clone(), (start.key.trim().is_empty() && !start.password.is_empty()).then(|| start.password.clone())));
+    app.terminals.lock().unwrap().insert(token.clone(), live.clone());
     let _forget = crate::terminal_tools::Forget(app.clone(), token.clone());
     let mut channel = session.channel_open_session().await?;
     channel.request_pty(false, "xterm-256color", start.cols.unwrap_or(80), start.rows.unwrap_or(24), 0, 0, &[]).await?;
@@ -1250,11 +1248,26 @@ async fn run(
     activity::record(&app.db.lock().unwrap(), Actor::User(&user), "terminal_opened", None, json!({ "host": label, "address": format!("{address}:{port}"), "as": username }), &ip);
     touch_host(&app, id);
     say(&mut socket, json!({ "type": "ready", "session": token, "power": crate::terminal_tools::actions_for(os.as_deref()) })).await;
+    // What the machine runs and its MAC, asked over this same connection, as
+    // the app asks over its own: its Power follows on the page, and its
+    // owner's hosts keep what was found.
+    let (learned_tx, mut learned) = tokio::sync::mpsc::channel::<Value>(1);
+    {
+        let (app, session, live, address) = (app.clone(), session.clone(), live.clone(), address.clone());
+        let owner = keeps.then_some(user.id);
+        tokio::spawn(async move {
+            if let Some(found) = learn_over_ssh(&app, owner, &address, &session).await {
+                live.set_os(found.clone());
+                let _ = learned_tx.send(json!({ "type": "power", "power": crate::terminal_tools::actions_for(Some(&found)) })).await;
+            }
+        });
+    }
     // Whether the shell ended on its own (exit, logout): the page reconnects
     // anything else, a dropped connection.
     let mut exited = false;
     loop {
         tokio::select! {
+            Some(update) = learned.recv() => say(&mut socket, update).await,
             incoming = socket.recv() => {
                 match incoming {
                     Some(Ok(Message::Binary(bytes))) => {
@@ -1293,6 +1306,60 @@ async fn run(
     say(&mut socket, json!({ "type": "closed", "clean": exited })).await;
     let _ = session.disconnect(Disconnect::ByApplication, "", "en").await;
     Ok(())
+}
+
+/// What a host runs and its MAC, asked over its terminal's connection once
+/// signed in (host_probe.rs, the app's commands, read the same way). Saved
+/// to [owner]'s hosts at the same address, when it's theirs: the system
+/// where it differs, the MAC where none is set. The system's logo id, if
+/// one was found.
+async fn learn_over_ssh(app: &App, owner: Option<i64>, address: &str, session: &client::Handle<Client>) -> Option<String> {
+    use crate::host_probe as probe;
+    use crate::terminal_tools::output;
+    // All of it or nothing: one cut short (the session ending) could read a
+    // NAS as plain Linux.
+    let os = match output(session, probe::OS_COMMAND).await.filter(|o| o.contains("@@END")).as_deref().and_then(probe::parse_os_probe) {
+        Some(os) => Some(os),
+        None => output(session, probe::WINDOWS_COMMAND).await.as_deref().and_then(probe::parse_windows_ver),
+    }
+    .filter(probe::Os::savable);
+    let mac = output(session, probe::MAC_COMMAND).await.as_deref().and_then(probe::parse_mac);
+    if let Some(owner) = owner {
+        save_learned(&app.db.lock().unwrap(), owner, address, os.as_ref(), mac.as_deref());
+    }
+    os.map(|o| o.id)
+}
+
+/// Puts what a host was found to run, and its MAC, on [owner]'s saved hosts
+/// at [address] (the same machine, as the app's saveHostOs and
+/// shareMacWithSameMachine). Not stamped as changed, as last_used isn't: a
+/// stamp would refuse the person's next edit there as made elsewhere, and
+/// the app's sync takes a changed field by itself (mirror_merge.dart).
+fn save_learned(db: &rusqlite::Connection, owner: i64, address: &str, os: Option<&crate::host_probe::Os>, mac: Option<&str>) {
+    let address = address.trim().to_lowercase();
+    let rows: Vec<(i64, Option<String>)> = db
+        .prepare("SELECT id, options FROM saved_hosts WHERE user_id = ?1 AND lower(trim(address)) = ?2 AND temp = 0")
+        .and_then(|mut q| q.query_map(params![owner, address], |r| Ok((r.get(0)?, r.get(1)?)))?.collect())
+        .unwrap_or_default();
+    for (id, options) in rows {
+        let mut o: Value = options.and_then(|s| serde_json::from_str(&s).ok()).filter(Value::is_object).unwrap_or_else(|| json!({}));
+        let mut changed = false;
+        if let Some(os) = os
+            && o["os"] != os.saved()
+        {
+            o["os"] = os.saved();
+            changed = true;
+        }
+        if let Some(mac) = mac
+            && o["mac"].as_str().unwrap_or("").is_empty()
+        {
+            o["mac"] = json!(mac);
+            changed = true;
+        }
+        if changed {
+            let _ = db.execute("UPDATE saved_hosts SET options = ?1 WHERE id = ?2", params![o.to_string(), id]);
+        }
+    }
 }
 
 /// A host's files with no terminal (the app's Browse Files): a WebSocket that
@@ -1785,6 +1852,45 @@ pub async fn forget_host_key(State(app): State<Arc<App>>, user: User, Path(id): 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_ssh_found_goes_on_the_same_machines_hosts_only() {
+        let dir = std::env::temp_dir().join(format!("periscope-learned-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        for (id, name) in [(1, "alice"), (2, "bob")] {
+            db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (?1, ?2, ?2, 'x', 'member', 0)", params![id, name]).unwrap();
+        }
+        for (user, label, address, options) in [
+            (1, "box ssh", "192.0.2.5", r#"{}"#),
+            (1, "box rdp", " 192.0.2.5 ", r#"{"mac":"11:22:33:44:55:66","os":{"id":"linux","name":"Linux"}}"#),
+            (1, "other", "192.0.2.6", r#"{}"#),
+            (2, "bob's", "192.0.2.5", r#"{}"#),
+        ] {
+            db.execute("INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created, options) VALUES (?1, ?2, 'ssh', ?3, 22, '', '', 0, ?4)", params![user, label, address, options]).unwrap();
+        }
+        let os = crate::host_probe::Os { id: "ubuntu".into(), name: "Ubuntu 24.04.1 LTS".into(), version: None, kernel: None, arch: None };
+        save_learned(&db, 1, "192.0.2.5", Some(&os), Some("aa:bb:cc:dd:ee:ff"));
+        let options = |label: &str| -> Value { serde_json::from_str(&db.query_row("SELECT options FROM saved_hosts WHERE label = ?1", [label], |r| r.get::<_, String>(0)).unwrap()).unwrap() };
+        assert_eq!(options("box ssh"), json!({ "os": { "id": "ubuntu", "name": "Ubuntu 24.04.1 LTS" }, "mac": "aa:bb:cc:dd:ee:ff" }));
+        // The same machine by another way in: the system, and its own MAC kept.
+        assert_eq!(options("box rdp")["os"]["id"], "ubuntu");
+        assert_eq!(options("box rdp")["mac"], "11:22:33:44:55:66");
+        // Another machine, and someone else's host: untouched.
+        assert_eq!(options("other"), json!({}));
+        assert_eq!(options("bob's"), json!({}));
+        // Not stamped as changed: the person's next edit isn't refused as one
+        // made elsewhere.
+        let stamped: i64 = db.query_row("SELECT COUNT(*) FROM saved_hosts WHERE updated > 0", [], |r| r.get(0)).unwrap();
+        assert_eq!(stamped, 0);
+        // A name with control characters in it (a host's own words) is saved
+        // as the validator takes it: none.
+        let odd = crate::host_probe::Os { name: "Evil\u{1b}[2J\tOS".into(), ..os };
+        save_learned(&db, 1, "192.0.2.6", Some(&odd), None);
+        assert_eq!(options("other")["os"]["name"], "Evil [2J OS");
+        assert!(valid_options(&options("other")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_folder_forgets_its_shares_when_it_empties() {

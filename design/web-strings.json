@@ -1783,5 +1783,20 @@
   "netTimedOut",
   "netNotFound",
   "netUnreachable",
-  "netReset"
+  "netReset",
+  "settingsShowKeyBarBody",
+  "settingsColors",
+  "settingsText",
+  "settingsTerminalFooter",
+  "settingsFontSize",
+  "settingsSnippets",
+  "settingsSnippetsBody",
+  "settingsTrustedServers",
+  "settingsTrustedServersBody",
+  "trustedSshKeys",
+  "trustedRdpCerts",
+  "trustedNone",
+  "trustedNoneBody",
+  "trustedForgetTitle",
+  "trustedForgetBody"
 ]

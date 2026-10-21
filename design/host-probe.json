@@ -1,0 +1,230 @@
+{
+ "_doc": "What a machine runs, its MAC, and where a terminal's shell is, asked over SSH: the commands and how their output reads, as both the app (lib/features/hosts/model/host_os.dart, lib/features/wake/mac_lookup.dart, lib/features/terminal/terminal_folder.dart) and the server (rust/crates/periscope-server/src/host_probe.rs, terminal_tools.rs) read them. Both test suites run every case here (test/host_probe_cases_test.dart and host_probe.rs), and check their commands are these. An expect lists only the fields it checks; null means nothing is recognized.",
+ "commands": {
+  "os": "PATH=\"$PATH:/usr/sbin:/sbin:/usr/local/sbin\"; export PATH; echo @@OSRELEASE; cat /etc/os-release 2>/dev/null; echo @@UNAME; uname -srm 2>/dev/null; echo @@SWVERS; sw_vers 2>/dev/null; echo @@DEVICE; if [ \"$(uname -s)\" != Darwin ]; then for k in productid firmver buildno extendno DD_BOARD; do echo \"nvram.$k=$(nvram get $k 2>/dev/null)\"; done; fi; [ -r /tmp/sysinfo/model ] && echo \"model=$(cat /tmp/sysinfo/model)\"; [ -r /etc/board.info ] && grep \"^board.name=\" /etc/board.info | sed \"s/^board.name=/ubnt.board=/\"; echo \"ubnt.model=$(ubnt-device-info model 2>/dev/null)\"; [ -d /opt/vyatta ] && echo edgeos=1; [ -r /etc/platform ] && echo \"platform=$(cat /etc/platform)\"; [ -r /etc/version ] && echo \"etcversion=$(head -n1 /etc/version)\"; echo \"opnsense=$(opnsense-version 2>/dev/null)\"; [ -r /etc.defaults/VERSION ] && sed -n 's/^\\([a-z_]*\\)=\"\\(.*\\)\"$/syno.\\1=\\2/p' /etc.defaults/VERSION; [ -r /proc/sys/kernel/syno_hw_version ] && echo \"syno.model=$(cat /proc/sys/kernel/syno_hw_version)\"; echo \"qnap.model=$(getcfg System Model 2>/dev/null)\"; [ -d /home/pi/firewalla ] && echo firewalla=1; echo @@END",
+  "mac": "d=$(ip route show default 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i==\"dev\"){print $(i+1);exit}}'); [ -n \"$d\" ] && cat \"/sys/class/net/$d/address\"",
+  "windows": "cmd /c ver",
+  "folder": "p=$(ps -o pid=,tty= --ppid $PPID 2>/dev/null | awk '$2 != \"?\" {print $1; exit}'); [ -n \"$p\" ] && readlink \"/proc/$p/cwd\""
+ },
+ "cases": [
+  {
+   "name": "Arch, as Periscope was made on",
+   "kind": "probe",
+   "input": "@@OSRELEASE\nNAME=\"Arch Linux\"\nPRETTY_NAME=\"Arch Linux\"\nID=arch\nBUILD_ID=rolling\nANSI_COLOR=\"38;2;23;147;209\"\nHOME_URL=\"https://archlinux.org/\"\nDOCUMENTATION_URL=\"https://wiki.archlinux.org/\"\nSUPPORT_URL=\"https://bbs.archlinux.org/\"\nBUG_REPORT_URL=\"https://gitlab.archlinux.org/groups/archlinux/-/issues\"\nPRIVACY_POLICY_URL=\"https://terms.archlinux.org/docs/privacy-policy/\"\nLOGO=archlinux-logo\n@@UNAME\nLinux 7.2.6-arch2-1 x86_64\n@@SWVERS\n@@END\n",
+   "expect": {
+    "id": "arch",
+    "name": "Arch Linux",
+    "version": "rolling",
+    "arch": "x86_64"
+   }
+  },
+  {
+   "name": "Ubuntu",
+   "kind": "probe",
+   "input": "@@OSRELEASE\nPRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nID=ubuntu\n@@UNAME\nLinux 6.8.0-45-generic aarch64\n@@SWVERS\n@@END",
+   "expect": {
+    "id": "ubuntu",
+    "name": "Ubuntu 24.04.1 LTS",
+    "version": "24.04",
+    "kernel": "Linux 6.8.0-45-generic",
+    "arch": "aarch64"
+   }
+  },
+  {
+   "name": "macOS",
+   "kind": "probe",
+   "input": "@@OSRELEASE\n@@UNAME\nDarwin 24.1.0 arm64\n@@SWVERS\nProductName:\t\tmacOS\nProductVersion:\t\t15.1\nBuildVersion:\t\t24B83\n@@END",
+   "expect": {
+    "id": "macos",
+    "name": "macOS 15.1",
+    "version": "15.1",
+    "kernel": "Darwin 24.1.0",
+    "arch": "arm64"
+   }
+  },
+  {
+   "name": "only uname: plain Linux",
+   "kind": "probe",
+   "input": "@@OSRELEASE\n\n@@UNAME\nLinux 5.10.0 x86_64\n@@SWVERS\n@@DEVICE\n\n@@END",
+   "expect": {
+    "id": "linux",
+    "name": "Linux",
+    "kernel": "Linux 5.10.0",
+    "arch": "x86_64"
+   }
+  },
+  {
+   "name": "os-release without PRETTY_NAME",
+   "kind": "probe",
+   "input": "@@OSRELEASE\nID=alpine\nNAME='Alpine Linux'\nVERSION=3.21\nVERSION_ID=3.21.0\n@@UNAME\nLinux 6.6.0 x86_64\n@@SWVERS\n@@DEVICE\n\n@@END",
+   "expect": {
+    "id": "alpine",
+    "name": "Alpine Linux 3.21",
+    "version": "3.21.0"
+   }
+  },
+  {
+   "name": "a Windows shell leaves the markers out",
+   "kind": "probe",
+   "input": "'echo' is not recognized",
+   "expect": null
+  },
+  {
+   "name": "Windows 11 from ver",
+   "kind": "windows",
+   "input": "\r\nMicrosoft Windows [Version 10.0.22631.4317]\r\n",
+   "expect": {
+    "id": "windows",
+    "name": "Windows 11",
+    "version": "build 22631",
+    "kernel": "10.0.22631.4317"
+   }
+  },
+  {
+   "name": "Windows 10 from ver",
+   "kind": "windows",
+   "input": "Microsoft Windows [Version 10.0.19045.5011]",
+   "expect": {
+    "id": "windows",
+    "name": "Windows 10",
+    "version": "build 19045"
+   }
+  },
+  {
+   "name": "not ver at all",
+   "kind": "windows",
+   "input": "bash: cmd: command not found",
+   "expect": null
+  },
+  {
+   "name": "ASUS (Asuswrt): model and firmware from nvram",
+   "kind": "probe",
+   "input": "@@OSRELEASE\n\n@@UNAME\nLinux 2.6.36.4brcmarm armv7l\n@@SWVERS\n@@DEVICE\nnvram.productid=RT-AC68U\nnvram.firmver=3.0.0.4\nnvram.buildno=386\nnvram.extendno=51529\nnvram.DD_BOARD=\n@@END",
+   "expect": {
+    "id": "asus",
+    "name": "ASUS RT-AC68U",
+    "version": "3.0.0.4.386_51529",
+    "arch": "armv7l"
+   }
+  },
+  {
+   "name": "DD-WRT is told apart from ASUS",
+   "kind": "probe",
+   "input": "@@OSRELEASE\n\n@@UNAME\nLinux 4.4.302 armv7l\n@@SWVERS\n@@DEVICE\nnvram.productid=\nnvram.firmver=\nnvram.DD_BOARD=Netgear R7000\n@@END",
+   "expect": {
+    "id": "ddwrt",
+    "name": "DD-WRT (Netgear R7000)"
+   }
+  },
+  {
+   "name": "OpenWrt shows the hardware maker",
+   "kind": "probe",
+   "input": "@@OSRELEASE\nID=\"openwrt\"\nPRETTY_NAME=\"OpenWrt 23.05.4\"\nVERSION_ID=\"23.05.4\"\n@@UNAME\nLinux 5.15.162 mips\n@@SWVERS\n@@DEVICE\nmodel=TP-Link Archer C7 v5\n@@END",
+   "expect": {
+    "id": "tplink",
+    "name": "TP-Link Archer C7 v5 (OpenWrt 23.05.4)",
+    "version": "23.05.4"
+   }
+  },
+  {
+   "name": "OpenWrt on a GL.iNet",
+   "kind": "probe",
+   "input": "@@OSRELEASE\nID=\"openwrt\"\nPRETTY_NAME=\"OpenWrt 21.02\"\n@@UNAME\n\n@@SWVERS\n@@DEVICE\nmodel=GL.iNet GL-MT3000\n@@END",
+   "expect": {
+    "id": "gldotinet"
+   }
+  },
+  {
+   "name": "OpenWrt on unknown hardware",
+   "kind": "probe",
+   "input": "@@OSRELEASE\nID=\"openwrt\"\nPRETTY_NAME=\"OpenWrt 23.05\"\n@@UNAME\n\n@@SWVERS\n@@DEVICE\nmodel=Some Unknown Board\n@@END",
+   "expect": {
+    "id": "openwrt"
+   }
+  },
+  {
+   "name": "pfSense",
+   "kind": "probe",
+   "input": "@@OSRELEASE\n\n@@UNAME\nFreeBSD 14.0-CURRENT amd64\n@@SWVERS\n@@DEVICE\nplatform=pfSense\netcversion=2.7.2-RELEASE\n@@END",
+   "expect": {
+    "id": "pfsense",
+    "name": "pfSense 2.7.2-RELEASE",
+    "version": "2.7.2-RELEASE"
+   }
+  },
+  {
+   "name": "OPNsense",
+   "kind": "probe",
+   "input": "@@OSRELEASE\n\n@@UNAME\nFreeBSD 14.1-RELEASE-p5 amd64\n@@SWVERS\n@@DEVICE\nopnsense=OPNsense 24.7.9\n@@END",
+   "expect": {
+    "id": "opnsense",
+    "name": "OPNsense 24.7.9",
+    "version": "24.7.9"
+   }
+  },
+  {
+   "name": "Ubiquiti by model",
+   "kind": "probe",
+   "input": "@@OSRELEASE\n\n@@UNAME\n\n@@SWVERS\n@@DEVICE\nubnt.model=UDM-Pro\n@@END",
+   "expect": {
+    "id": "ubiquiti",
+    "name": "Ubiquiti UDM-Pro"
+   }
+  },
+  {
+   "name": "Ubiquiti EdgeRouter",
+   "kind": "probe",
+   "input": "@@OSRELEASE\n\n@@UNAME\n\n@@SWVERS\n@@DEVICE\nedgeos=1\n@@END",
+   "expect": {
+    "id": "ubiquiti",
+    "name": "Ubiquiti EdgeRouter"
+   }
+  },
+  {
+   "name": "Synology",
+   "kind": "probe",
+   "input": "@@OSRELEASE\nID=debian\n@@UNAME\n\n@@SWVERS\n@@DEVICE\nsyno.os_name=DSM\nsyno.productversion=7.2.2\nsyno.model=DS920+\n@@END",
+   "expect": {
+    "id": "synology",
+    "name": "Synology DS920+ (DSM 7.2.2)",
+    "version": "7.2.2"
+   }
+  },
+  {
+   "name": "QNAP",
+   "kind": "probe",
+   "input": "@@OSRELEASE\n\n@@UNAME\n\n@@SWVERS\n@@DEVICE\nqnap.model=TS-453D\n@@END",
+   "expect": {
+    "id": "qnap",
+    "name": "QNAP TS-453D"
+   }
+  },
+  {
+   "name": "Firewalla",
+   "kind": "probe",
+   "input": "@@OSRELEASE\nID=ubuntu\n@@UNAME\n\n@@SWVERS\n@@DEVICE\nfirewalla=1\n@@END",
+   "expect": {
+    "id": "firewalla",
+    "name": "Firewalla"
+   }
+  },
+  {
+   "name": "a MAC address",
+   "kind": "mac",
+   "input": "AA:BB:CC:00:11:22\n",
+   "expect": "aa:bb:cc:00:11:22"
+  },
+  {
+   "name": "no default route: no MAC",
+   "kind": "mac",
+   "input": "",
+   "expect": null
+  },
+  {
+   "name": "a loopback's zeros aren't a MAC",
+   "kind": "mac",
+   "input": "00:00:00:00:00:00\n",
+   "expect": null
+  }
+ ]
+}

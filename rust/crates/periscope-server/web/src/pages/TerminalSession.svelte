@@ -19,6 +19,7 @@
   import Reconnecting from '../lib/Reconnecting.svelte';
   import { t } from '../lib/i18n.js';
   import { describeNetworkError } from '../lib/net-errors.js';
+  import { folderFromOsc7 } from '../lib/terminal-folder.js';
   import { menuKeys } from '../lib/menu-keys.js';
   import SnippetsDialog from '../lib/SnippetsDialog.svelte';
   import LoadError from '../lib/LoadError.svelte';
@@ -27,14 +28,11 @@
   import { savePreview } from '../lib/term-preview-store.js';
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { toast } from '../lib/toast.svelte.js';
-  import { THEMES, DEFAULT_THEME } from '../lib/terminal-themes.js';
-  import { chose, syncPrefs } from '../lib/appearance.svelte.js';
+  import { THEMES } from '../lib/terminal-themes.js';
+  import { syncPrefs } from '../lib/appearance.svelte.js';
+  import { terminalPrefs, setTerminalFont, setTerminalTheme, reloadTerminalTheme } from '../lib/terminal-prefs.svelte.js';
   import SshSignIn from '../lib/SshSignIn.svelte';
   import SshPrompts from '../lib/SshPrompts.svelte';
-
-  // The look is a per-browser choice, like the app's per-device terminal settings.
-  const remembered = (k, fallback) => { try { return localStorage.getItem(k) ?? fallback; } catch { return fallback; } };
-  const remember = (k, v) => { try { localStorage.setItem(k, String(v)); } catch { /* private window */ } };
 
   // creds: what was typed for this host earlier in this page (kept only in its
   // memory, to open another session without asking again).
@@ -74,13 +72,24 @@
   let search = null;
   let wrap;
   let onResize = null;
-  let fontSize = $state(Math.min(28, Math.max(8, Number(remembered('terminal.font', '13')) || 13)));
-  let themeKey = $state(THEMES[remembered('terminal.theme', DEFAULT_THEME)] ? remembered('terminal.theme', DEFAULT_THEME) : DEFAULT_THEME);
+  // Text size and colors as Settings has them (terminal-prefs.svelte.js).
+  let fontSize = $state(terminalPrefs.font);
+  let themeKey = $state(terminalPrefs.theme);
   // Once in: the session's name for the server (files and power go through it),
   // and what the machine can be asked to do.
   let session = $state('');
   let actions = $state([]);
   let filesOpen = $state(false);
+  // Where the shell is (its own report, else the server asks), for Files
+  // to open there, as the app's.
+  let folder = null;
+  let filesAt = $state('');
+  async function openFiles() {
+    let at = folder;
+    if (!at && session) at = (await api('GET', `/terminal/${session}/folder`).catch(() => ({}))).folder ?? null;
+    filesAt = at ?? '';
+    filesOpen = true;
+  }
   let powerOpen = $state(false);
   let finding = $state(false);
   // Full screen where the browser has it (not on an iPhone), and the More
@@ -122,17 +131,31 @@
   let ctrl = $state('off');
   let alt = $state('off');
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  // The key row on a touch screen, unless Special Keys is off in Settings
+  // (as the app's Show Key Bar); Copy and Paste go with it.
+  const keyRow = $derived(coarse && terminalPrefs.specialKeys);
 
   // Shown again after another tab: fitted to the space, and given the keys.
   $effect(() => {
     if (active && term) queueMicrotask(() => { fit?.fit(); sendSize(); term?.focus(); });
   });
 
+  // Changed in Settings (or another terminal) while this one is open.
+  $effect(() => {
+    const f = terminalPrefs.font;
+    if (term && term.options.fontSize !== f) { fontSize = f; term.options.fontSize = f; fit?.fit(); sendSize(); }
+  });
+  $effect(() => {
+    const k = terminalPrefs.theme;
+    if (term && k !== themeKey) { themeKey = k; term.options.theme = THEMES[k].theme; }
+  });
+
   // The app's choice of colors, if it chose later than this browser did.
   $effect(() => {
     syncPrefs().then(() => {
-      const k = remembered('terminal.theme', DEFAULT_THEME);
-      if (THEMES[k] && k !== themeKey) { themeKey = k; if (term) term.options.theme = THEMES[k].theme; }
+      reloadTerminalTheme();
+      const k = terminalPrefs.theme;
+      if (k !== themeKey) { themeKey = k; if (term) term.options.theme = THEMES[k].theme; }
     });
   });
 
@@ -180,6 +203,7 @@
 
   function close() {
     keepPreview();
+    folder = null;
     clearTimeout(retryTimer);
     reconnecting = false;
     if (onResize) window.removeEventListener('resize', onResize);
@@ -252,6 +276,9 @@
           // Not reached: the page that says so. Refused: the sign-in, to
           // change what was typed.
           stage = stage === 'terminal' ? 'ended' : m.network ? 'failed' : 'form';
+        } else if (m.type === 'power') {
+          // What the machine runs, found out once in: its Power follows.
+          actions = m.power ?? [];
         } else if (m.type === 'closed') {
           exited = m.clean !== false;
           if (exited) stage = 'ended';
@@ -386,14 +413,13 @@
   }
 
   function setFont(delta) {
-    fontSize = Math.min(28, Math.max(8, fontSize + delta));
-    remember('terminal.font', fontSize);
+    setTerminalFont(fontSize + delta);
+    fontSize = terminalPrefs.font;
     if (term) { term.options.fontSize = fontSize; fit?.fit(); sendSize(); }
   }
   function setTheme(key) {
-    themeKey = key;
-    remember('terminal.theme', key);
-    chose('terminal_theme');
+    setTerminalTheme(key);
+    themeKey = terminalPrefs.theme;
     if (term) term.options.theme = THEMES[key].theme;
   }
   function sendSize() {
@@ -479,12 +505,29 @@
   function startTerminal() {
     term = new Terminal({ cursorBlink: true, fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize, scrollback: 8000, allowProposedApi: true, theme: THEMES[themeKey].theme });
     fit = new FitAddon();
+    // The folder the shell says it's in (OSC 7), for Browse Files there.
+    term.parser.registerOscHandler(7, (data) => {
+      folder = folderFromOsc7(data) ?? folder;
+      return true;
+    });
     search = new SearchAddon();
     search.onDidChangeResults((r) => (found = r));
     term.loadAddon(fit);
     term.loadAddon(search);
     term.open(screen);
     fit.fit();
+    // Two fingers pinch the text size, as the app's terminal (and the
+    // choice sticks, as Settings' Font Size).
+    let pinch = null;
+    const apart = (e) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    screen.addEventListener('touchstart', (e) => { if (e.touches.length === 2 && apart(e) > 0) pinch = { from: apart(e), size: fontSize }; }, { passive: true });
+    screen.addEventListener('touchmove', (e) => {
+      if (!pinch || e.touches.length !== 2) return;
+      e.preventDefault();
+      const size = Math.round(pinch.size * (apart(e) / pinch.from));
+      if (size !== fontSize) setTerminalFont(size);
+    }, { passive: false });
+    screen.addEventListener('touchend', (e) => { if (e.touches.length < 2) pinch = null; }, { passive: true });
     term.onData((d) => typed(d));
     // Left to the page (findKey below), not sent to the shell.
     term.attachCustomKeyEventHandler((e) => !isFindKey(e));
@@ -548,7 +591,7 @@
       {#if textOpen}<div class="pop" role="dialog" aria-label={t('terminalTextAndColors')}>{@render textTools()}</div>{/if}
     </span>
     <!-- On a touch screen, Copy and Paste are on the key row, by the keys. -->
-    {#if !coarse}
+    {#if !keyRow}
       <button type="button" class="tool" title={t('terminalCopySelection')} aria-label={t('terminalCopySelection')} onclick={copy}><Icon name="copy" size={18} /></button>
       <button type="button" class="tool" title={t('terminalPaste')} aria-label={t('terminalPaste')} onclick={paste}>{t('terminalPaste')}</button>
     {/if}
@@ -566,7 +609,7 @@
         <button type="button" class="tool" title={t('terminalFindShortcut')} aria-label={t('terminalFind')} aria-keyshortcuts="Control+Shift+F" onclick={() => { if (finding) closeFind(); else openFind(); }}><Icon name="magnifying-glass" size={18} /></button>
         <button type="button" class="tool" title={t('snippetsTitle')} aria-label={t('snippetsTitle')} aria-haspopup="dialog" onclick={() => (snippetsOpen = true)}><Icon name="notepad" size={18} /></button>
         {#if session}
-          <button type="button" class="tool" class:on={filesOpen} aria-pressed={filesOpen} title={t('sshBrowseFiles')} aria-label={t('sshBrowseFiles')} onclick={() => { filesOpen = !filesOpen; }}><Icon name="folder-open" size={18} /></button>
+          <button type="button" class="tool" class:on={filesOpen} aria-pressed={filesOpen} title={t('sshBrowseFiles')} aria-label={t('sshBrowseFiles')} onclick={() => { if (filesOpen) filesOpen = false; else openFiles(); }}><Icon name="folder-open" size={18} /></button>
           {#if actions.length}<button type="button" class="tool" title={t('powerMenu')} aria-label={t('powerMenu')} onclick={() => { powerOpen = true; }}><Icon name="plug-charging" size={18} /></button>{/if}
         {/if}
       </span>
@@ -577,7 +620,7 @@
             <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; openFind(); }}><Icon name="magnifying-glass" size={18} /><span>{t('terminalFind')}</span></button>
             <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; snippetsOpen = true; }}><Icon name="notepad" size={18} /><span>{t('snippetsTitle')}</span></button>
             {#if session}
-              <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; filesOpen = !filesOpen; }}><Icon name="folder-open" size={18} /><span>{t('sshBrowseFiles')}</span></button>
+              <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; if (filesOpen) filesOpen = false; else openFiles(); }}><Icon name="folder-open" size={18} /><span>{t('sshBrowseFiles')}</span></button>
               {#if actions.length}
                 <hr>
                 <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; powerOpen = true; }}><Icon name="plug-charging" size={18} /><span>{t('powerMenu')}</span></button>
@@ -603,9 +646,9 @@
   {/if}
   <div class="screen" bind:this={screen}></div>
   {#if filesOpen && session}
-    <div class="files"><FileBrowser id={0} name={host?.label ?? t('sshThisHost')} base={`/terminal/${session}/files`} openNow /></div>
+    <div class="files">{#key filesAt}<FileBrowser id={0} name={host?.label ?? t('sshThisHost')} base={`/terminal/${session}/files`} at={filesAt} openNow />{/key}</div>
   {/if}
-  {#if coarse}
+  {#if keyRow}
     <div class="keys" role="toolbar" aria-label={t('settingsShowKeyBar')}>
       <button type="button" class="key" aria-label={t('snippetsTitle')} title={t('snippetsTitle')} onclick={() => (snippetsOpen = true)}><Icon name="notepad" size={18} /></button>
       {#each firstKeys as [label, make] (label)}<button type="button" class="key" onclick={() => press(make)}>{label}</button>{/each}
@@ -705,7 +748,8 @@
   .find { display: flex; gap: 6px; }
   .find-count { align-self: center; flex: none; font-size: var(--fs-meta); color: var(--text-3); font-variant-numeric: tabular-nums; }
   .find input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-body); }
-  .screen { height: min(70vh, 640px); padding: 10px; border-radius: var(--r-md); background: var(--term-bg); overflow: hidden; }
+  /* A pinch sizes the text (above), never the page. */
+  .screen { height: min(70vh, 640px); padding: 10px; border-radius: var(--r-md); background: var(--term-bg); overflow: hidden; touch-action: pan-x pan-y; }
   .wrap:fullscreen .screen { flex: 1; height: auto; min-height: 0; }
   /* On a phone, all the room above the keyboard: the page is the terminal's
      alone (no header, no bottom bar), less its bar, tools and key row. */
