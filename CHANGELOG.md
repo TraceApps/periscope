@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- **View Only in a Periscope computer's session shows the computer's pointer,** where it is and as it looks, in the app and the browser viewer alike, and your own mouse is a plain arrow. Before, the pointer wasn't drawn at all while you watched, and your mouse vanished whenever the computer hid its pointer.
+- **View Only in the browser viewer no longer moves the computer's pointer:** your mouse's movement still reached it (clicks and keys didn't).
 - **A long In Use line on a computer's card in the web console** ("In Use by Jodie Rivera (Pixel 11 Pro Fold)") ends in "..." inside its card, as in the app, rather than running into the next card; all of it shows when you point at it.
 
 ## [1.0.0-dev14] - 2026-10-21

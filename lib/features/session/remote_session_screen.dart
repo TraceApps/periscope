@@ -2372,7 +2372,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _controllerSeen(description);
       case rust.BridgeEvent_AgentPointer(:final x, :final y, :final shown):
         _agentPointer = shown ? Offset(x, y) : null;
-        if (_mouseCaptured) _drawAgentPointer();
+        if (_mouseCaptured || _viewOnly) _drawAgentPointer();
       case rust.BridgeEvent_AgentVirtualDisplay(:final screen):
         _virtualSaid(screen);
       case rust.BridgeEvent_AgentSignInScreen(:final up):
@@ -2494,7 +2494,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   // Mouse --------------------------------------------------------------------
 
   void _mouseMove(Offset local) {
-    _mouseAt.value = local;
+    // Only watching, the drawn pointer is the computer's, where it has it.
+    if (!_viewOnly) _mouseAt.value = local;
     // Reaching for the top edge is how the toolbar is asked for.
     if (local.dy < 36) _pokeChrome();
     final input = _input;
@@ -2507,7 +2508,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   }
 
   void _mouseButtons(PointerEvent e) {
-    _mouseAt.value = e.localPosition;
+    if (!_viewOnly) _mouseAt.value = e.localPosition;
     final input = _input;
     if (input == null) return;
     // Some mice (and Android's injected clicks) press without saying which
@@ -3406,6 +3407,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
     _input?.viewOnly = on;
     setState(() => _viewOnly = on);
+    // Only watching: the computer's pointer, drawn where the agent says it
+    // is (RDP and VNC don't say, so none). Back in control, the mouse draws
+    // it again from its next move.
+    if (on && _isAgent) {
+      _drawAgentPointer();
+    } else {
+      _mouseAt.value = null;
+    }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -5185,7 +5194,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             _hasFrame &&
             _cursorShown &&
             touchMode == TouchMode.trackpad &&
-            _isTouchPlatform;
+            _isTouchPlatform &&
+            !_viewOnly;
         final cursorAt = _viewport.toScreen(_cursor);
         final unscaled = (_viewport.scale - 1).abs() < 0.001;
 
@@ -5198,12 +5208,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             builder: (context, child) => MouseRegion(
               // The remote pointer is drawn by us; showing the system one as
               // well would put two pointers on screen.
-              cursor: _remoteCursor.mode == RemoteCursorMode.system
+              // Only watching, this mouse is a plain arrow: never
+              // invisible, and never taken for the computer's pointer.
+              cursor: _viewOnly || _remoteCursor.mode == RemoteCursorMode.system
                   ? SystemMouseCursors.basic
                   : SystemMouseCursors.none,
-              // Captured, the pointer's drawn where the computer has it.
+              // Captured or only watching, the pointer's drawn where the
+              // computer has it.
               onExit: (_) {
-                if (!_mouseCaptured) _mouseAt.value = null;
+                if (!_mouseCaptured && !_viewOnly) _mouseAt.value = null;
               },
               child: child,
             ),

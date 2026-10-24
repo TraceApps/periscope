@@ -906,13 +906,18 @@ function setCursor(buf) {
 // A touch screen has no mouse pointer of its own: the video's style is left
 // alone there (changing it was another thing that held its frames back).
 const pointerStyle = value => { if (!touchScreen && video.style.cursor !== value) video.style.cursor = value; };
+// The computer's pointer as this mouse's, while it moves it; only watching
+// (View Only), the mouse is a plain arrow, never invisible and never taken
+// for the computer's, which is drawn where the computer has it.
+let remotePointerStyle = 'default';
+const mouseStyle = value => { remotePointerStyle = value; pointerStyle(viewOnly ? 'default' : value); };
 function applyCursor(buf) {
   const d = new DataView(buf);
   if (d.byteLength < 9) return;
   const w = d.getUint16(1, true), h = d.getUint16(3, true);
   const hx = d.getUint16(5, true), hy = d.getUint16(7, true);
   cursorNone = !w || !h;
-  if (cursorNone) { pointerStyle('none'); drawPointer(); return; }
+  if (cursorNone) { mouseStyle('none'); drawPointer(); return; }
   if (d.byteLength < 9 + w * h * 4) return;
   const src = document.createElement('canvas');
   src.width = w; src.height = h;
@@ -926,7 +931,7 @@ function applyCursor(buf) {
     img.getContext('2d').drawImage(src, 0, 0, img.width, img.height);
   }
   const url = img.toDataURL();
-  pointerStyle(`url(${url}) ${Math.round(hx * scale)} ${Math.round(hy * scale)}, default`);
+  mouseStyle(`url(${url}) ${Math.round(hx * scale)} ${Math.round(hy * scale)}, default`);
   cursorImage = { url, hx: Math.round(hx * scale), hy: Math.round(hy * scale), w: img.width, h: img.height };
   drawPointer();
 }
@@ -1538,7 +1543,7 @@ let pointerShown = false;
 // monitor not shown: with the mouse captured, the pointer's drawn there.
 let placed = null;
 function drawPointer() {
-  if (!pointerShown || (captured() && cursorNone)) { pointerEl.hidden = true; return; }
+  if (!pointerShown || ((captured() || viewOnly) && cursorNone)) { pointerEl.hidden = true; return; }
   const r = pictureRect();
   if (!r) return;
   const hx = cursorImage ? cursorImage.hx : 1, hy = cursorImage ? cursorImage.hy : 1;
@@ -1746,7 +1751,7 @@ function wireTouch(send) {
   touch = new TouchInterpreter({
     pointerAt(p) {
       const r = pictureRect();
-      if (!r) return;
+      if (!r || viewOnly) return;
       cursor = { x: Math.min(1, Math.max(0, (p.x - r.left) / r.w)), y: Math.min(1, Math.max(0, (p.y - r.top) / r.h)) };
       sendMove(`${cursor.x.toFixed(5)} ${cursor.y.toFixed(5)}`);
       drawPointer();
@@ -1755,7 +1760,7 @@ function wireTouch(send) {
       // One to one with what's on screen, plus acceleration for fast
       // strokes so crossing a large desktop doesn't take several swipes.
       const r = pictureRect();
-      if (!r) return;
+      if (!r || viewOnly) return;
       const accel = 1 + Math.min(2, Math.max(0, dist(d) / 18));
       cursor = {
         x: Math.min(1, Math.max(0, cursor.x + d.x * accel / r.w)),
@@ -1807,7 +1812,7 @@ function wireTouch(send) {
   touchBtn.addEventListener('click', () => {
     touch.mode = touch.mode === 'trackpad' ? 'direct' : 'trackpad';
     try { localStorage.setItem('periscope-viewer-touch', touch.mode); } catch {}
-    pointerShown = touch.mode === 'trackpad';
+    pointerShown = viewOnly ? !!placed : touch.mode === 'trackpad';
     drawPointer();
     updateTouchButtons();
   });
@@ -1820,7 +1825,7 @@ function wireTouch(send) {
   return {
     down(e) {
       unmute();
-      if (touch.mode === 'trackpad' && !pointerShown) { pointerShown = true; drawPointer(); }
+      if (touch.mode === 'trackpad' && !pointerShown && !viewOnly) { pointerShown = true; drawPointer(); }
       touch.down(e.pointerId, { x: e.clientX, y: e.clientY });
     },
     move(e) { touch.move(e.pointerId, { x: e.clientX, y: e.clientY }); },
@@ -1864,7 +1869,7 @@ function wireInput(send, backlog, files) {
     if (e.pointerType === 'touch') { touched.move(e); return; }
     // The mouse points for itself; trackpad mode's drawn pointer goes
     // (captured, the drawn one is the computer's, and stays).
-    if (pointerShown && !captured()) { pointerShown = false; drawPointer(); }
+    if (pointerShown && !captured() && !viewOnly) { pointerShown = false; drawPointer(); }
     if (captured()) {
       // As the mouse moved, unscaled, as games want it; and a button
       // pressed or let go while another's held, which comes as a move.
@@ -2078,7 +2083,7 @@ document.addEventListener('pointerlockchange', () => {
 function place(line) {
   const [x, y] = line.slice(2).split(' ').map(Number);
   placed = Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
-  if (!captured()) return;
+  if (!captured() && !viewOnly) return;
   pointerShown = !!placed;
   if (placed) cursor = { ...placed };
   drawPointer();
@@ -2369,6 +2374,23 @@ function refreshBar() {
   for (const b of phoneBtns) b.hidden = !phoneKeys() || innerWidth < 520;
   bar.classList.toggle('watching', viewOnly);
   pipBtn.hidden = !pipOnBar();
+  watchPointer();
+}
+// Only watching: the computer's pointer drawn where it has it, and this
+// mouse a plain arrow. Back in control: the mouse is the pointer again
+// (or, on a touch screen, trackpad mode's drawn one stays).
+let watchingPointer = false;
+function watchPointer() {
+  pointerStyle(viewOnly ? 'default' : remotePointerStyle);
+  if (viewOnly === watchingPointer) { if (viewOnly) drawPointer(); return; }
+  watchingPointer = viewOnly;
+  if (viewOnly) {
+    pointerShown = !!placed;
+    if (placed) cursor = { ...placed };
+  } else {
+    pointerShown = captured() ? !!placed : touchScreen && touch?.mode === 'trackpad';
+  }
+  drawPointer();
 }
 // On a phone, what the bar leaves out, first in More, in the bar's order
 // (the view, then input, then Chat), as the app's and the web console's.
@@ -3451,6 +3473,9 @@ const send = m => { if (conn && conn.dc.readyState === 'open') conn.dc.send(m); 
 let moveSeq = 0;
 let settleMove = null;
 const sendMove = (p, reliable = false) => {
+  // View Only holds the pointer back too (it went on its own channel,
+  // around the hold on the rest of the input).
+  if (viewOnly) return;
   const line = `m ${p} ${++moveSeq}`;
   clearTimeout(settleMove);
   if (!reliable && conn?.moves?.readyState === 'open') {
@@ -3988,6 +4013,7 @@ async function open(ready, bridge = useBridge) {
             : 'You can see this phone, not control it. Click or tap to point at something on it.');
         } else if (wasLimited && !limits.has('control')) viewOnly = false;
         if (!bar.hidden) refreshBar();
+        watchPointer();
         showMonitorsBtn();
         chat.show(!!about.chat);
         if (about.files) files.attach(pc);
