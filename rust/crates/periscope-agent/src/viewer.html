@@ -223,8 +223,12 @@
   #keybar .sep { flex: none; width: 1px; background: var(--border-strong); margin: var(--s1) 2px; }
   /* The toolbar's tab: slim to see, a thumb's height to hit, and, once the
      agent says how the connection is doing, in its color (below). */
-  #tab { position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: 76px; height: 24px; padding: 0;
+  /* Below the status bar and notch (an iPhone in portrait draws the page
+     under them, and a tap there is the system's, not the page's). */
+  #tab { position: fixed; top: env(safe-area-inset-top, 0px); left: 50%; transform: translateX(-50%); width: 76px; height: 24px; padding: 0;
     border: 0; background: transparent; cursor: pointer; }
+  /* A finger: more to hit, below and to the sides of the same slim band. */
+  @media (pointer: coarse) { #tab { width: 112px; height: 44px; } }
   /* The collapsed toolbar: a solid band in the connection's color, recessed
      when idle so only a smidgen shows, dropping a little on hover. The signal
      bars live inside the bar (#signalBtn), not here. */
@@ -262,7 +266,7 @@
   #notice.acts { pointer-events: auto; display: flex; align-items: center; gap: var(--s2); }
   #notice.acts[hidden] { display: none; }
   #notice[hidden] { display: none; }
-  #bar { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center;
+  #bar { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 50%; transform: translateX(-50%); display: flex; align-items: center;
     max-width: calc(100vw - 16px); box-sizing: border-box; gap: 2px; padding: var(--s1); border-radius: var(--r-md); background: color-mix(in srgb, var(--raised) 96%, transparent); border: 1px solid var(--border-strong);
     box-shadow: var(--shadow-md); }
   .icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0;

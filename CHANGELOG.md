@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **The browser viewer's toolbar tab is easy to tap on an iPhone in portrait:** it sat under the status bar, where Safari gives taps to the system, and so did the top of the toolbar. Both sit below it now, and on a touch screen the tab takes a bigger tap.
 - **View Only in a Periscope computer's session shows the computer's pointer,** where it is and as it looks, in the app and the browser viewer alike, and your own mouse is a plain arrow. Before, the pointer wasn't drawn at all while you watched, and your mouse vanished whenever the computer hid its pointer.
 - **View Only in the browser viewer no longer moves the computer's pointer:** your mouse's movement still reached it (clicks and keys didn't).
 - **A long In Use line on a computer's card in the web console** ("In Use by Jodie Rivera (Pixel 11 Pro Fold)") ends in "..." inside its card, as in the app, rather than running into the next card; all of it shows when you point at it.
