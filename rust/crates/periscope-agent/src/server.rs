@@ -123,17 +123,17 @@ pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, d
             }
             match result {
                 Ok(()) => retry.dropped(awake_time()),
-                Err(e) if help && e.to_string().contains("401") => {
+                Err(e) if help && answered(&e, 401) => {
                     println!("The help session is over. You can close this window.");
                     crate::logs::exit(0);
                 }
                 // Removed there, and to be uninstalled when it next came.
-                Err(e) if !help && e.to_string().contains("410") => {
+                Err(e) if !help && answered(&e, 410) => {
                     logln!("{} removed this computer, and asks it to uninstall", enrollment.url);
                     crate::uninstall::uninstall(true, crate::uninstall::By::Server);
                     crate::logs::exit(0);
                 }
-                Err(e) if e.to_string().contains("401") => {
+                Err(e) if answered(&e, 401) => {
                     logln!(
                         "{} doesn't know this computer any more (removed there?); not connecting again",
                         enrollment.url
@@ -145,6 +145,13 @@ pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, d
             std::thread::sleep(retry.next(awake_time()));
         }
     });
+}
+
+/// Whether the server answered the connection with [status]: only its
+/// answer, never a number in its address ("https://host:8410" timing out
+/// mustn't read as removed, and uninstall).
+fn answered(e: &anyhow::Error, status: u16) -> bool {
+    e.to_string() == format!("the server answered {status}")
 }
 
 /// The waits between tries at the server: a second at first, twice as long
@@ -210,10 +217,7 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
     request
         .headers_mut()
         .insert("Authorization", format!("Bearer {}.{}", e.device, e.secret).parse()?);
-    let (mut ws, _) = tungstenite::connect(request).map_err(|err| match err {
-        tungstenite::Error::Http(r) => anyhow::anyhow!("the server answered {}", r.status().as_u16()),
-        other => anyhow::anyhow!("couldn't connect to {}: {other}", e.url),
-    })?;
+    let mut ws = open(&e.url, request, CONNECT_WITHIN)?;
     logln!("connected to {}", e.url);
     // Small messages (pings, status, input) go out at once, not held by Nagle:
     // a round trip over this connection stays the network's own.
@@ -228,6 +232,8 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
     }
     let _dropped = Dropped(status);
     read_timeout(&mut ws, Duration::from_secs(1));
+    // A write held up as long as the server may stay silent: the connection is gone.
+    write_timeout(&mut ws, SILENT_FOR);
     let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": crate::update::build(), "reports_update": true, "probe": true, "runs_as": runs_as(help) });
     // What can be done here, as it is now: a controller driver installed
     // since this started shows on the computer's page from the next hello.
@@ -622,6 +628,54 @@ fn fresh(about: &About, help: bool) -> About {
     about
 }
 
+/// How long each step of reaching the server (the TCP connection, then each
+/// read and write of the TLS and WebSocket handshakes) may take. Without it,
+/// a connection whose network went away mid-handshake (a card gone a moment
+/// after waking) waits forever, and the server sees the computer asleep.
+const CONNECT_WITHIN: Duration = Duration::from_secs(10);
+
+/// The WebSocket [request] asks for, at the server [url], each step within [within].
+fn open(url: &str, request: tungstenite::handshake::client::Request, within: Duration) -> Result<WebSocket<MaybeTlsStream<TcpStream>>> {
+    let late = || anyhow::anyhow!("{url} didn't answer within {} s", within.as_secs());
+    let tcp = connect_tcp(request.uri(), within).map_err(|err| match err.kind() {
+        ErrorKind::TimedOut => late(),
+        _ => anyhow::anyhow!("couldn't connect to {url}: IO error: {err}"),
+    })?;
+    let (ws, _) = tungstenite::client_tls(request, tcp).map_err(|err| match err {
+        tungstenite::HandshakeError::Failure(tungstenite::Error::Http(r)) => {
+            anyhow::anyhow!("the server answered {}", r.status().as_u16())
+        }
+        tungstenite::HandshakeError::Interrupted(_) => late(),
+        tungstenite::HandshakeError::Failure(tungstenite::Error::Io(err))
+            if matches!(err.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) =>
+        {
+            late()
+        }
+        other => anyhow::anyhow!("couldn't connect to {url}: {other}"),
+    })?;
+    Ok(ws)
+}
+
+/// A TCP connection to [uri]'s host, trying each of its addresses within
+/// [within], and reads and writes on it limited the same.
+fn connect_tcp(uri: &tungstenite::http::Uri, within: Duration) -> std::io::Result<TcpStream> {
+    use std::net::ToSocketAddrs as _;
+    let host = uri.host().unwrap_or_default().trim_start_matches('[').trim_end_matches(']');
+    let port = uri.port_u16().unwrap_or(if uri.scheme_str() == Some("wss") { 443 } else { 80 });
+    let mut last = std::io::Error::new(ErrorKind::NotFound, format!("{host} has no address"));
+    for addr in (host, port).to_socket_addrs()? {
+        match TcpStream::connect_timeout(&addr, within) {
+            Ok(tcp) => {
+                tcp.set_read_timeout(Some(within))?;
+                tcp.set_write_timeout(Some(within))?;
+                return Ok(tcp);
+            }
+            Err(err) => last = err,
+        }
+    }
+    Err(last)
+}
+
 fn read_timeout(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>, t: Duration) {
     let tcp = match ws.get_mut() {
         MaybeTlsStream::Plain(s) => s,
@@ -631,6 +685,15 @@ fn read_timeout(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>, t: Duration) {
     let _ = tcp.set_read_timeout(Some(t));
 }
 
+fn write_timeout(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>, t: Duration) {
+    let tcp = match ws.get_mut() {
+        MaybeTlsStream::Plain(s) => s,
+        MaybeTlsStream::Rustls(s) => s.get_mut(),
+        _ => return,
+    };
+    let _ = tcp.set_write_timeout(Some(t));
+}
+
 fn no_delay(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>) {
     let tcp = match ws.get_mut() {
         MaybeTlsStream::Plain(s) => s,
@@ -638,6 +701,57 @@ fn no_delay(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>) {
         _ => return,
     };
     let _ = tcp.set_nodelay(true);
+}
+
+#[cfg(test)]
+mod connect_tests {
+    use super::*;
+    use std::io::{Read as _, Write as _};
+    use std::time::Instant;
+
+    fn request(port: u16) -> tungstenite::handshake::client::Request {
+        format!("ws://127.0.0.1:{port}/api/agent").into_client_request().unwrap()
+    }
+
+    #[test]
+    fn a_server_gone_silent_mid_handshake_is_given_up_on() {
+        // Takes the connection, reads the request, never answers: the
+        // network went away (a card gone a moment after waking).
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let (mut held, _) = listener.accept().unwrap();
+            let mut buf = [0; 4096];
+            while held.read(&mut buf).is_ok_and(|n| n > 0) {}
+        });
+        let began = Instant::now();
+        let err = open("http://127.0.0.1", request(port), Duration::from_secs(1)).unwrap_err();
+        assert!(began.elapsed() < Duration::from_secs(5), "took {:?}", began.elapsed());
+        assert_eq!(err.to_string(), "http://127.0.0.1 didn't answer within 1 s");
+    }
+
+    #[test]
+    fn a_refusal_still_says_its_status() {
+        // What decides a computer removed there (401, 410) is the status.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let (mut c, _) = listener.accept().unwrap();
+            let mut buf = [0; 4096];
+            let _ = c.read(&mut buf);
+            let _ = c.write_all(b"HTTP/1.1 410 Gone\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+        });
+        let err = open("http://127.0.0.1", request(port), Duration::from_secs(5)).unwrap_err();
+        assert_eq!(err.to_string(), "the server answered 410");
+    }
+
+    #[test]
+    fn only_the_answer_counts_not_a_number_in_the_address() {
+        assert!(answered(&anyhow::anyhow!("the server answered 410"), 410));
+        assert!(!answered(&anyhow::anyhow!("the server answered 410"), 401));
+        assert!(!answered(&anyhow::anyhow!("https://remote.example.com:8410 didn't answer within 10 s"), 410));
+        assert!(!answered(&anyhow::anyhow!("couldn't connect to https://s401.example.com: IO error: refused"), 401));
+    }
 }
 
 #[cfg(test)]
