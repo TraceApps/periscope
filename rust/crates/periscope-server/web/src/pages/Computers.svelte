@@ -785,7 +785,7 @@
   });
 </script>
 
-{#snippet agentBadge(it)}
+{#snippet agentBadgeCell(it)}
   {@const d = it.device}
   {@const b = d ? agentBadge(d, { admin, updating: updating[d.id] }) : null}
   <!-- Its agent is older than the server's: an admin updates it here (it
@@ -931,7 +931,7 @@
               onConnect={() => connect(it)}
               onWake={d ? (d.can_wake && d.manage ? () => wakeDevice(d) : null) : it.host.mine && it.host.options?.mac ? () => wakeHost(it.host) : null}
               onPage={d ? () => onOpen(d.id) : null}
-              onTag={flipTag} {tagOn} extra={agentBadge} fresh={!!(d && joined[d.id])} />
+              onTag={flipTag} {tagOn} extra={agentBadgeCell} fresh={!!(d && joined[d.id])} />
           {/each}
         </div>
       {/if}

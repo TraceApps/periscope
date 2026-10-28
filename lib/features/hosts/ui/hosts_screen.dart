@@ -951,6 +951,7 @@ class _HostsScreenState extends State<HostsScreen> {
     required double? height,
     required double gap,
     required Widget Function(int index) cell,
+    bool sameHeight = true,
   }) {
     return SliverList.separated(
       itemCount: (count / 2).ceil(),
@@ -962,13 +963,16 @@ class _HostsScreenState extends State<HostsScreen> {
         }
 
         final row = Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: sameHeight ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
           children: <Widget>[
             side(0, widths.$1),
             const SizedBox(width: Tk.s4),
             side(1, widths.$2),
           ],
         );
+        // Compact lines just sit side by side, tops aligned: one measures
+        // its width (a LayoutBuilder), which IntrinsicHeight can't ask.
+        if (!sameHeight) return row;
         return height == null
             ? IntrinsicHeight(child: row)
             : SizedBox(height: height, child: row);
@@ -2163,6 +2167,7 @@ class _HostsScreenState extends State<HostsScreen> {
                                                 ? Tk.s4
                                                 : (dense ? Tk.s1 : Tk.s3),
                                             cell: (j) => card(section.hosts[j]),
+                                            sameHeight: !dense,
                                           )
                                         : grid
                                         // Rows of cards, each row as tall

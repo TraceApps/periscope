@@ -3237,6 +3237,16 @@ function wireFiles() {
     document.getElementById('transfers').hidden = true;
   });
   window.addEventListener('beforeunload', e => { if (transfers.some(t => t.state === 'going')) e.preventDefault(); });
+  filesGoing = () => transfers.some(t => t.state === 'going');
+  stopFiles = () => {
+    for (const t of transfers) {
+      if (t.state !== 'going') continue;
+      t.stop = true;
+      t.onStop?.();
+      t.state = 'canceled';
+      t.show();
+    }
+  };
 
   // Saved as it comes where the browser can (asked where first), otherwise
   // gathered and saved at the end.
@@ -4425,12 +4435,22 @@ async function takeOver(next) {
 // agent's own page have nowhere to go back to, so they get the ended page.
 // Confirm Before Disconnecting (the web console's Settings, as the app's):
 // asked first, with the app's words; Stay first, Disconnect last.
+// Files on their way (wireFiles says), and stopping them all.
+let filesGoing = () => false, stopFiles = () => {};
+// Disconnect asks first: while files are on their way, about them (as the
+// app's Stop Transfers?), before anything closes, and stops them if you go,
+// so leaving the page doesn't ask again; else when Settings says to ask.
 function askLeave() {
-  if (!askBeforeLeaving || !conn) return Promise.resolve(true);
+  const files = filesGoing();
+  if (!files && (!askBeforeLeaving || !conn)) return Promise.resolve(true);
   const box = document.getElementById('leaveAsk'), card = document.getElementById('leaveAskCard');
-  document.getElementById('leaveAskTitle').textContent = `Disconnect from ${COMPUTER}?`;
+  document.getElementById('leaveAskTitle').textContent = files ? 'Stop Transfers?' : `Disconnect from ${COMPUTER}?`;
+  document.getElementById('leaveAskBody').textContent = files
+    ? 'Files are still on their way. Leaving stops them, and nothing half sent is kept.'
+    : 'The session ends and anything unsaved on the other end stays there.';
+  card.querySelector('.primary').textContent = files ? 'Stop and Leave' : 'Disconnect';
   return new Promise(done => {
-    const finish = go => { box.hidden = true; card.onsubmit = card.onkeydown = null; done(go); };
+    const finish = go => { box.hidden = true; card.onsubmit = card.onkeydown = null; if (go && files) stopFiles(); done(go); };
     document.getElementById('leaveStay').onclick = () => finish(false);
     card.onsubmit = e => { e.preventDefault(); finish(true); };
     card.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); finish(false); } };

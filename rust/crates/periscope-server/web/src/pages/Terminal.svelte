@@ -3,7 +3,8 @@
      this page's memory (gone when it's left) so another session to that host
      opens without asking again. -->
 <script>
-  import { untrack } from 'svelte';
+  import { untrack, tick } from 'svelte';
+  import { transfersGoing, mayLeave } from '../lib/uploads.js';
   import { claimArrival, arrival } from '../lib/lens.svelte.js';
   import { api } from '../lib/api.js';
   import Icon from '../lib/Icon.svelte';
@@ -54,12 +55,18 @@
 
   // A live session's tab asks first when Settings says to, as the app's tabs.
   let asking = $state(null);
-  function closeTab(key, asked = false) {
+  async function closeTab(key, asked = false) {
     const at = tabs.findIndex((t) => t.key === key);
     if (at < 0) return;
-    if (!asked && tabs[at].stage === 'terminal' && confirmDisconnect()) { asking = tabs[at]; return; }
+    // Files on their way: that's the question (asked before anything
+    // closes; staying keeps the tab and its files), else Settings' own.
+    if (!asked && transfersGoing()) {
+      if (!mayLeave(t('filesLeaveBody'))) return;
+    } else if (!asked && tabs[at].stage === 'terminal' && confirmDisconnect()) { asking = tabs[at]; return; }
     tabs.splice(at, 1);
-    if (!tabs.length) return onBack();
+    // The tab's Files goes first (stopping what it was sending), so leaving
+    // the page doesn't ask again.
+    if (!tabs.length) { await tick(); return onBack(); }
     if (active === key) active = tabs[Math.max(0, at - 1)].key;
   }
 

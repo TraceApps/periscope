@@ -55,7 +55,9 @@ enum AgentBadgeAction { update, retry }
 }) {
   if (agent != 'behind') return null;
   final u = updateStatus(l, update);
-  if (u != null && u.failed) {
+  // Try Again is an admin's (the server refuses anyone else's); others read
+  // the failure.
+  if (u != null && u.failed && admin) {
     return (
       text: l.computersUpdateFailedRetry,
       tip: l.computersUpdateRetryTip(u.detail).trim(),

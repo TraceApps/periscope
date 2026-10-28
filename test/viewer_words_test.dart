@@ -27,6 +27,10 @@ const List<String> sharedWords = <String>[
   'sessionViewOnlyOff',
   'sessionScreenshotDownloaded',
   'sessionCantRecord',
+  // Leaving while files are on their way.
+  'filesLeaveTitle',
+  'filesLeaveBody',
+  'filesLeave',
   'sessionStageFirstPicture',
   'sessionVirtualDisplay',
   // Confirm Before Disconnecting.

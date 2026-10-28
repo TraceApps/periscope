@@ -58,6 +58,39 @@ void main() {
     expect(find.text('Sending to Desk: 40%'), findsNothing);
   });
 
+  // A second transfer while one runs: its progress and Cancel show at once
+  // (not after the first is done), and the first comes back after.
+  testWidgets('a second transfer comes in front, the first after it', (
+    tester,
+  ) async {
+    await pumpHost(tester);
+    final first = TransferNotice(
+      messenger,
+      text: 'Sending a.txt: 10%',
+      cancel: TransferCancel(),
+      cancelLabel: 'Cancel',
+    );
+    await tester.pumpAndSettle();
+    final second = TransferNotice(
+      messenger,
+      text: 'Saving 1 of 2',
+      cancel: TransferCancel(),
+      cancelLabel: 'Cancel',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Saving 1 of 2'), findsOneWidget);
+    expect(find.text('Sending a.txt: 10%'), findsNothing);
+
+    first.text = 'Sending a.txt: 60%';
+    second.end();
+    await tester.pumpAndSettle();
+    expect(find.text('Saving 1 of 2'), findsNothing);
+    expect(find.text('Sending a.txt: 60%'), findsOneWidget);
+    first.end();
+    await tester.pumpAndSettle();
+    expect(find.text('Sending a.txt: 60%'), findsNothing);
+  });
+
   testWidgets('it never times out, and end takes it down for good', (
     tester,
   ) async {

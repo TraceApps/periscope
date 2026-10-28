@@ -247,16 +247,26 @@ pub async fn upload(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(
 
 /// Where an upload to [path] is written until it's whole: the agent's and
 /// the app's name for it ([periscope_stream::host_files::part_name]).
-fn part_path(path: &str) -> String {
+/// Where an upload to [path] is written until it's whole: hidden, ending in
+/// the agent's part name (so every listing leaves it out), with [tag] of its
+/// own, so two uploads to one place at once (two tabs, or the app's SFTP)
+/// never write or remove each other's.
+fn part_path(path: &str, tag: &str) -> String {
     let (dir, leaf) = match path.rfind('/') {
         Some(i) => (&path[..=i], &path[i + 1..]),
         None => ("", path),
     };
-    format!("{dir}{}", periscope_stream::host_files::part_name(leaf))
+    format!("{dir}{}", periscope_stream::host_files::part_name(&format!("{leaf}.{tag}")))
+}
+
+/// A part file's own tag: 8 hex digits.
+fn part_tag() -> String {
+    use rand_core::RngCore as _;
+    format!("{:08x}", rand_core::OsRng.next_u32())
 }
 
 async fn receive_file(s: Arc<SftpSession>, path: String, body: Body) -> ApiResult<u64> {
-    let part = part_path(&path);
+    let part = part_path(&path, &part_tag());
     let mut file = s.create(part.clone()).await.map_err(failed)?;
     let mut stream = body.into_data_stream();
     let mut total = 0u64;
@@ -624,9 +634,11 @@ mod tests {
 
     #[test]
     fn an_upload_is_written_under_the_agents_part_name() {
-        assert_eq!(part_path("/home/jo/report.pdf"), "/home/jo/.report.pdf.periscope-part");
-        assert_eq!(part_path("report.pdf"), ".report.pdf.periscope-part");
-        assert!(periscope_stream::host_files::is_part(name_of(&part_path("/a/b.txt"))));
+        assert_eq!(part_path("/home/jo/report.pdf", "0a1b2c3d"), "/home/jo/.report.pdf.0a1b2c3d.periscope-part");
+        assert_eq!(part_path("report.pdf", "0a1b2c3d"), ".report.pdf.0a1b2c3d.periscope-part");
+        assert!(periscope_stream::host_files::is_part(name_of(&part_path("/a/b.txt", &part_tag()))));
+        // Each upload its own: two at once to one place don't share one.
+        assert_ne!(part_path("/a/b.txt", &part_tag()), part_path("/a/b.txt", &part_tag()));
     }
 
     #[test]

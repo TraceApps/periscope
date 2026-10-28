@@ -30,6 +30,13 @@ void main() {
         SftpBrowser.partPath(r'C:\Users\jo\a.txt'),
         r'C:\Users\jo\.a.txt.periscope-part',
       );
+      // Each upload with a tag of its own, still a part file to every list.
+      expect(
+        SftpBrowser.partPath('/home/jo/report.pdf', tag: '0a1b2c3d'),
+        '/home/jo/.report.pdf.0a1b2c3d.periscope-part',
+      );
+      expect(SftpBrowser.isPart('.report.pdf.0a1b2c3d.periscope-part'), isTrue);
+      expect(SftpBrowser.partTag(), matches(RegExp(r'^[0-9a-f]{8}$')));
       expect(SftpBrowser.isPart('.report.pdf.periscope-part'), isTrue);
       expect(SftpBrowser.isPart('report.pdf.periscope-part'), isTrue);
       expect(SftpBrowser.isPart('report.pdf'), isFalse);

@@ -93,6 +93,16 @@ void main() {
         action: AgentBadgeAction.retry,
       ),
     );
+    // Someone who isn't an admin reads the failure, with nothing to press.
+    expect(
+      badge(
+        update: <String, Object?>{
+          'state': 'failed',
+          'detail': 'No space left.',
+        },
+      ),
+      (text: 'Update failed', tip: null, action: null),
+    );
   });
 
   test('an update runs while the agent says so, or just after it was asked '

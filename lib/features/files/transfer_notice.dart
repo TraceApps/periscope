@@ -7,7 +7,9 @@ import 'transfer_cancel.dart';
 /// How far a transfer has come, with Cancel, at the foot of a session: a
 /// SnackBar that can't be lost while the transfer runs. Another notice may
 /// take its place for a moment (it waits behind it, then comes back), a
-/// swipe doesn't take it away, and it never times out; only [end] does,
+/// swipe doesn't take it away, and it never times out; only [end] does.
+/// A second transfer's notice comes in front, and the first comes back when
+/// it's done,
 /// as the browser viewer's notice comes back with each step.
 class TransferNotice {
   TransferNotice(
@@ -16,7 +18,9 @@ class TransferNotice {
     required this.cancel,
     required this.cancelLabel,
   }) : _text = ValueNotifier<String>(text) {
-    _show();
+    // In front at once, as any new notice is: one already showing (another
+    // transfer's, say) waits behind it and comes back when it's done.
+    _show(pushAside: true);
   }
 
   final ScaffoldMessengerState _messenger;
@@ -42,9 +46,10 @@ class TransferNotice {
     if (!_queued) _show();
   }
 
-  void _show() {
+  void _show({bool pushAside = false}) {
     if (_ended || !_messenger.mounted) return;
     _queued = true;
+    if (pushAside) _messenger.hideCurrentSnackBar();
     final shown = _messenger.showSnackBar(
       SnackBar(
         content: ValueListenableBuilder<String>(

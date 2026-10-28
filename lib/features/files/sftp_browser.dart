@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
@@ -122,10 +123,17 @@ class SftpBrowser implements RemoteFiles {
   /// Where an upload to [path] is written until it's whole, the agent's and
   /// the web console's name for it (periscope-stream's host_files
   /// part_name): beside it, hidden where a leading dot hides it.
-  static String partPath(String path) {
+  /// [tag]: the upload's own (8 hex digits), so two uploads to one place
+  /// at once (the web terminal's, another of yours) never share one.
+  static String partPath(String path, {String? tag}) {
     final i = path.lastIndexOf(_separator);
-    return '${path.substring(0, i + 1)}.${path.substring(i + 1)}.periscope-part';
+    final own = tag == null ? '' : '.$tag';
+    return '${path.substring(0, i + 1)}.${path.substring(i + 1)}$own.periscope-part';
   }
+
+  /// A part file's own tag.
+  static String partTag() =>
+      Random.secure().nextInt(1 << 32).toRadixString(16).padLeft(8, '0');
 
   /// Whether [name] is a file still on its way ([partPath]), left out of
   /// every listing.
@@ -207,7 +215,7 @@ class SftpBrowser implements RemoteFiles {
     // Written beside it, and put in its place once all of it is there: a
     // stopped or broken upload leaves the file that was there (or none),
     // never a truncated one, as the agent does with its .part files.
-    final part = partPath(remotePath);
+    final part = partPath(remotePath, tag: partTag());
     final file = await _sftp.open(
       part,
       mode:

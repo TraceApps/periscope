@@ -33,8 +33,8 @@
   import { throughServer, rttText, rttLevel } from '../lib/round-trip.js';
   import * as sessionPrefs from '../lib/session-prefs.js';
   import DisconnectConfirm from '../lib/DisconnectConfirm.svelte';
-  import { watchTransfers } from '../lib/uploads.js';
-  import { onDestroy } from 'svelte';
+  import { watchTransfers, transfersGoing, mayLeave } from '../lib/uploads.js';
+  import { onDestroy, tick } from 'svelte';
 
   let { id, onBack } = $props();
   // Settings > Remote Desktop's session choices, as the app's: read as the
@@ -44,10 +44,17 @@
   const scrollSign = sessionPrefs.naturalScroll() ? 1 : -1;
   const magnifierOn = sessionPrefs.magnifier();
   let confirming = $state(false);
-  // Disconnect, from the menu: asked first when Settings says so.
-  function disconnect() {
-    if (askBeforeLeaving) { confirming = true; return; }
+  // Disconnect, from the menu: asked first when Settings says so, and
+  // always while files are on their way (that question then is the one),
+  // before anything is closed: staying keeps the session and the files.
+  async function disconnect() {
+    if (transfersGoing()) {
+      if (!mayLeave(t('filesLeaveBody'))) return;
+    } else if (askBeforeLeaving) { confirming = true; return; }
     close();
+    // Browse Files goes first (stopping what it was sending), so leaving
+    // the page doesn't ask again.
+    await tick();
     onBack();
   }
   // Closing or reloading the tab on a live session: the browser's own
@@ -345,6 +352,10 @@
     observer = null;
     pacer.cancel();
     sendQueue = [];
+    // The file on its way stops too (its partial copy is the server's to
+    // remove), so nothing counts as still going once the session's closed.
+    sendingStop?.();
+    sending = null;
     interp.dispose();
     loupe = null;
     try { kbEl?.blur(); } catch {}

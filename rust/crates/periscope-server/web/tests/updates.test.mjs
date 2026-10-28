@@ -29,6 +29,8 @@ test('the agent saying how it goes, then a failure to try again', () => {
   assert.deepEqual(agentBadge(pc({ update: { state: 'downloading', percent: 40 } }), { admin: true }), { text: 'Downloading the update 40%', tip: null, action: null });
   assert.deepEqual(agentBadge(pc({ update: { state: 'failed', detail: 'No space left.' } }), { admin: true, updating: true }),
     { text: 'Update Failed: Try Again', tip: 'No space left. Click to try again.', action: 'retry' });
+  // Someone who isn't an admin reads the failure, with nothing to press.
+  assert.deepEqual(agentBadge(pc({ update: { state: 'failed', detail: 'No space left.' } })), { text: 'Update failed', tip: null, action: null });
 });
 
 test('an update runs while the agent says so, or just after it was asked for', () => {

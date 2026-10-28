@@ -40,7 +40,9 @@ export function updateRunning(d, updating = false) {
 export function agentBadge(d, { admin = false, updating = false } = {}) {
   if (d?.agent !== 'behind') return null;
   const u = updateStatus(d.update);
-  if (u?.failed) return { text: t('computersUpdateFailedRetry'), tip: t('computersUpdateRetryTip', { detail: u.detail }).trim(), action: 'retry' };
+  // Try Again is an admin's (the server refuses anyone else's); others read
+  // the failure.
+  if (u?.failed && admin) return { text: t('computersUpdateFailedRetry'), tip: t('computersUpdateRetryTip', { detail: u.detail }).trim(), action: 'retry' };
   if (u) return { text: u.text, tip: null, action: null };
   if (updating) return { text: d.viewer ? t('computersUpdatingAfterSession') : t('computersUpdating'), tip: null, action: null };
   if (admin && d.online) {

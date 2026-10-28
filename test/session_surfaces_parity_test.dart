@@ -56,7 +56,12 @@ void main() {
 
   test('Disconnect goes back to the computers where there are some', () {
     expect(app, contains('case _SessionAction.disconnect:'));
-    expect(web, contains('close();\n    onBack();'));
+    // Closed, then back (once Browse Files has gone, so leaving doesn't ask
+    // again).
+    expect(web, matches(RegExp(r'close\(\);\s*(//[^\n]*\s*)*await tick\(\);\s*onBack\(\);')));
+    // Files on their way are asked about before anything closes, everywhere.
+    expect(web, contains("if (transfersGoing()) {\n      if (!mayLeave(t('filesLeaveBody'))) return;"));
+    expect(viewer, contains('if (go && files) stopFiles();'));
     expect(viewer, contains("act: async () => { if (await askLeave()) disconnect({ home: true }); }"));
     expect(viewer, contains("if (home && signedIn) {\n    setTimeout(() => location.assign('/devices'), 150);"));
   });
