@@ -4,6 +4,7 @@
 
 ### Changed
 
+- **Capture Mouse in a Remote Desktop session sends the mouse's movement as it is** to a computer that takes relative mouse movement, so games that turn the view with the mouse work there; others still get the pointer moved by as much.
 - **Remote Desktop connections use a newer IronRDP:** Periscope now answers a Windows computer that measures the connection's speed during a session, with when each part really arrived.
 
 ### Fixed

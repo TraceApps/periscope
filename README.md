@@ -209,7 +209,7 @@ the agent and server are newer, working daily, and changing fast.
 | The web console learns what a host runs and its MAC over SSH, as the app does | New; tested against OpenSSH |
 | Browser viewer: touch, keyboard, monitors, files, clipboard, sound | Working |
 | Game controllers as virtual Xbox controllers (browser, Android, Linux and Windows app) | Working |
-| Mouse capture for games | Working in the browser, on Android and Linux (X11 and Wayland); Windows app built, not yet tried on a PC; RDP and VNC move the pointer by as much |
+| Mouse capture for games | Working in the browser, on Android and Linux (X11 and Wayland); Windows app built, not yet tried on a PC; RDP sends relative movement to a computer that takes it (else, as VNC always does, moves the pointer by as much) |
 | Direct connections across the internet (STUN), relay when there's no way | Working; direct across networks depends on the routers |
 | Agent on Windows (DXGI, Media Foundation/NVENC/AMF, a service for the whole computer by default) | Working |
 | Virtual display at the viewer's size and refresh rate (KDE Plasma 6; Windows with the Virtual Display Driver) | Working |

@@ -45,6 +45,7 @@ const PASSWORD: &str = "loopback-password";
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Seen {
     Move(u16, u16),
+    RelMove(i32, i32),
     Button { pressed: bool },
     Key { code: u8, pressed: bool },
 }
@@ -71,6 +72,7 @@ impl RdpServerInputHandler for Recorder {
     fn mouse(&mut self, event: MouseEvent) {
         let seen = match event {
             MouseEvent::Move { x, y } => Seen::Move(x, y),
+            MouseEvent::RelMove { x, y } => Seen::RelMove(x, y),
             MouseEvent::Button { pressed, .. } => Seen::Button { pressed },
             _ => return,
         };
@@ -867,6 +869,29 @@ fn renders_red_and_delivers_input() {
     drop(client.tx);
     let done = wait_for(Duration::from_secs(5), || client.thread.is_finished());
     assert!(done, "session did not exit after the input channel closed");
+}
+
+#[test]
+fn a_captured_mouse_reaches_a_server_that_takes_relative_events_as_them() {
+    // IronRDP's server offers relative mouse (INPUT_FLAG_MOUSE_RELATIVE), as
+    // a server may only for a client announcing RDP 10.12. Each move says
+    // where it reckons the pointer is; relative events ignore that, as the
+    // server moves its pointer by them, not to it.
+    let server = start_server("relative");
+    let client = connect(&server, None, true);
+    let seen = server.seen.clone();
+    assert!(
+        wait_for(Duration::from_secs(15), || client.has(&RdpUpdate::FirstFrame)),
+        "no first frame; updates: {:?}",
+        client.updates.lock().unwrap()
+    );
+    client.tx.send(RdpInput::PointerMoveBy { dx: 30, dy: -20, at: Some((10, 10)) }).unwrap();
+    assert!(
+        wait_for(Duration::from_secs(5), || seen.lock().unwrap().contains(&Seen::RelMove(30, -20))),
+        "server saw {:?}",
+        seen.lock().unwrap()
+    );
+    assert!(!seen.lock().unwrap().contains(&Seen::Move(10, 10)), "moved to the reckoned position too");
 }
 
 #[test]

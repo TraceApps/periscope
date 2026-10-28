@@ -6,8 +6,11 @@
 //!   cargo run -p periscope-rdp --example probe
 //! ```
 //!
-//! Trusts any certificate. Set PROBE_AUTH=tls for TLS-only sign-in, and
-//! PROBE_KEYS=1 to type "hello" once the picture arrives.
+//! Trusts any certificate. Set PROBE_AUTH=tls for TLS-only sign-in,
+//! PROBE_KEYS=1 to type "hello" once the picture arrives, and PROBE_MOVE_BY=1
+//! to put the pointer at 400,300 and then move it as a captured mouse does,
+//! by 100,50 three times (a server that takes relative events ends at
+//! 700,450; one that doesn't, at 10,10, where each move says it reckons).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -41,6 +44,8 @@ impl FrameSink for Keep {
 }
 
 fn main() {
+    // RUST_LOG=info shows what the session decided (the relative mouse, say).
+    tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::from_default_env()).init();
     let env = |k: &str| std::env::var(k).unwrap_or_default();
     let addr = env("PROBE_ADDR");
     let (host, port) = addr.rsplit_once(':').expect("PROBE_ADDR=host:port");
@@ -72,6 +77,7 @@ fn main() {
     };
     let (tx, rx) = std::sync::mpsc::channel();
     let typing = env("PROBE_KEYS") == "1";
+    let moving = env("PROBE_MOVE_BY") == "1";
     let sink = Arc::new(Keep::default());
     let shot = sink.clone();
     let session = std::thread::spawn(move || {
@@ -80,6 +86,17 @@ fn main() {
             sink,
             move |u| {
                 println!("{u:?}");
+                if moving && matches!(u, RdpUpdate::FirstFrame) {
+                    let tx = tx.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(Duration::from_secs(2));
+                        let _ = tx.send(RdpInput::PointerMove { x: 400, y: 300 });
+                        for _ in 0..3 {
+                            std::thread::sleep(Duration::from_millis(300));
+                            let _ = tx.send(RdpInput::PointerMoveBy { dx: 100, dy: 50, at: Some((10, 10)) });
+                        }
+                    });
+                }
                 if typing && matches!(u, RdpUpdate::FirstFrame) {
                     // "hello" at a person's pace, each key a press and its
                     // release together, as Periscope sends typed text.

@@ -344,7 +344,9 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
         desktop_orientation: None,
         device_scale_factor: None,
         monitor_extended_layout: None,
-        relative_mouse_input: false,
+        // Says this client sends relative mouse input, and so RDP 10.12
+        // (raised from 5 by IronRDP), as mstsc and FreeRDP 3 do.
+        relative_mouse_input: CLIENT_ANNOUNCES_RELATIVE,
         rdp_version: ironrdp_pdu::gcc::RdpVersion::V5_PLUS,
     }
 }
@@ -959,6 +961,10 @@ where
     // this client says it speaks RDP 10.12 (see CLIENT_ANNOUNCES_RELATIVE).
     let relative_mouse = CLIENT_ANNOUNCES_RELATIVE
         && result.input_flags.contains(ironrdp::pdu::rdp::capability_sets::InputFlags::MOUSE_RELATIVE);
+    tracing::info!(
+        "a captured mouse moves {}",
+        if relative_mouse { "by relative events (the server takes them)" } else { "the pointer (the server takes no relative events)" }
+    );
     let mut pointer_at = (i32::from(result.desktop_size.width) / 2, i32::from(result.desktop_size.height) / 2);
     let mut moving_by = false;
 
@@ -1507,13 +1513,12 @@ where
     }
 }
 
-/// Whether this client's Client Core Data says it speaks RDP 10.12
-/// (0x00080011) or later, which a server needs before it may take relative
-/// mouse events ([MS-RDPBCGR] 2.2.7.1.6, INPUT_FLAG_MOUSE_RELATIVE). IronRDP
-/// says 5 (RdpVersion::V5_PLUS) for now, so a captured mouse moves the
-/// pointer by as much instead; true once it says 10.12 (Devolutions/IronRDP
-/// #2115 lets the client choose).
-const CLIENT_ANNOUNCES_RELATIVE: bool = false;
+/// Whether this client's Client Core Data says it sends relative mouse input
+/// and speaks RDP 10.12 (0x00080011) or later, which a server needs before it
+/// may take relative mouse events ([MS-RDPBCGR] 2.2.7.1.6,
+/// INPUT_FLAG_MOUSE_RELATIVE). A captured mouse then moves as it is where the
+/// server takes it; elsewhere it moves the pointer by as much.
+const CLIENT_ANNOUNCES_RELATIVE: bool = true;
 
 /// The one-monitor layout a resize asks for: [w]x[h] at the desktop [scale]
 /// (clamped to 100..=500), with the device scale left at 100, as the
@@ -1962,6 +1967,13 @@ mod tests {
         // Out of range is clamped rather than refused.
         assert_eq!(resize_layout(1920, 1080, Some(900)).unwrap().monitors()[0].desktop_scale_factor(), Some(500));
         assert_eq!(resize_layout(1920, 1080, None).unwrap().monitors()[0].desktop_scale_factor(), None);
+    }
+
+    #[test]
+    fn relative_mouse_is_announced() {
+        // A server takes relative mouse events only from a client that says
+        // so; IronRDP then announces RDP 10.12 rather than 5.
+        assert!(build_connector_config(&config(AuthMode::Auto)).relative_mouse_input);
     }
 
     #[test]
