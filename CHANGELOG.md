@@ -12,9 +12,9 @@
 - **Security updates for the app, agent and server's encrypted connections:** rustls 0.23.46 and the certificate checks behind it (rustls-webpki, webpki-roots), with fixes for published advisories, and the same for two cryptography libraries and tokio.
 - **A computer no longer shows Asleep on the server for hours after it wakes:** if the network went away while its agent was connecting (a card dropping out a moment after waking), the agent waited on that connection forever and never tried again. Each step of connecting now gives up after 10 seconds and tries again.
 - **The browser viewer's toolbar tab is easy to tap on an iPhone in portrait:** it sat under the status bar, where Safari gives taps to the system, and so did the top of the toolbar. Both sit below it now, and on a touch screen the tab takes a bigger tap.
-- **View Only in a Periscope computer's session shows the computer's pointer,** where it is and as it looks, in the app and the browser viewer alike, and your own mouse is a plain arrow. Before, the pointer wasn't drawn at all while you watched, and your mouse vanished whenever the computer hid its pointer.
+- **View Only in a Periscope computer's session shows the computer's pointer,** where it is and as it looks, in the app and the browser viewer alike, and your own mouse is a plain arrow; turning it on lets a captured mouse go. Before, the pointer wasn't drawn at all while you watched, and your mouse vanished whenever the computer hid its pointer.
 - **View Only in the browser viewer no longer moves the computer's pointer:** your mouse's movement still reached it (clicks and keys didn't).
-- **A long In Use line on a computer's card in the web console** ("In Use by Jodie Rivera (Pixel 11 Pro Fold)") ends in "..." inside its card, as in the app, rather than running into the next card; all of it shows when you point at it.
+- **A long In Use line on a computer's card in the web console** ("In Use by Alex Morgan (Pixel 9 Pro Fold)") ends in "..." inside its card, as in the app, rather than running into the next card; all of it shows when you point at it.
 
 ## [1.0.0-dev14] - 2026-10-21
 

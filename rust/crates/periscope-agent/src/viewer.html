@@ -2083,9 +2083,10 @@ document.addEventListener('pointerlockchange', () => {
     captureAsked = false;
     notice('Mouse captured. Press Esc to let it go.');
   }
-  // Captured, the pointer's drawn where the computer has it; let go, the
-  // mouse points for itself again.
-  pointerShown = captured() && !!placed;
+  // Captured, or only watching (View Only lets the mouse go), the
+  // pointer's drawn where the computer has it; let go, the mouse points
+  // for itself again.
+  pointerShown = (captured() || viewOnly) && !!placed;
   if (pointerShown) cursor = { ...placed };
   drawPointer();
 });

@@ -134,6 +134,13 @@ Connect again to take it back.
 app, then type the code the computer shows. Or turn off **Ask Every Time**
 in the agent's settings (its tray icon).
 
+**The web console shows a computer Asleep while it's on** (its saved host,
+reached over the network, shows it online). Its agent lost the server while
+the computer woke and didn't connect again; agents from v1.0.0-dev15 give up
+on a connection that stops answering within seconds and try again. Restart
+the agent (or the computer) once, so it connects, then update it (on the
+server, **Deploy > Update All**).
+
 ## Periscope Server
 
 **The server won't start: "unable to open database file".** The data folder

@@ -13,6 +13,7 @@ void main() {
   final app = File('lib/features/session/remote_session_screen.dart').readAsStringSync();
   final input = File('lib/features/session/input/session_input.dart').readAsStringSync();
   final viewer = File('rust/crates/periscope-agent/src/viewer.html').readAsStringSync();
+  final web = File('rust/crates/periscope-server/web/src/pages/Screen.svelte').readAsStringSync();
 
   test('the app: an arrow, the agent\'s pointer drawn, no moves sent', () {
     expect(app, contains('cursor: _viewOnly || _remoteCursor.mode == RemoteCursorMode.system'));
@@ -32,5 +33,13 @@ void main() {
     expect(sendMove.substring(0, sendMove.indexOf('};')), contains('if (viewOnly) return;'));
     // A captured mouse is let go, both ways View Only comes on.
     expect(RegExp(r'viewOnly = true;\s*letMouseGo\(\);').allMatches(viewer).length, 2);
+    // Let go by View Only, the computer's pointer stays drawn.
+    expect(viewer, contains('pointerShown = (captured() || viewOnly) && !!placed;'));
+  });
+
+  test('the web console\'s RDP and VNC page: an arrow, no trackpad pointer', () {
+    expect(web, contains('canvas.view-only { cursor: default !important; }'));
+    expect(web, contains("touchMode === 'trackpad' && !viewOnly"));
+    expect(web, contains('if (viewOnly) releaseMouse();'));
   });
 }

@@ -336,7 +336,8 @@ In a session:
 - **View Only:** you watch without your mouse, keyboard, files or
   clipboard reaching the computer. Its pointer is drawn where it is and as
   it looks, so you can follow the person there, and your own mouse is a
-  plain arrow. The same in the browser viewer.
+  plain arrow (turning it on lets a captured mouse go). The same in the
+  browser viewer.
 - **Game controllers** held at your device (Android, Linux, Windows)
   play as Xbox controllers plugged into the computer, for games, Steam and
   the desktop: on the session in front only, and not in View Only. A

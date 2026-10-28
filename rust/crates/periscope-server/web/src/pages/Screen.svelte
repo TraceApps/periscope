@@ -1336,7 +1336,7 @@
       onkeyup={(e) => key(e, false)}
       onpaste={paste}
     ></canvas>
-    {#if stage === 'screen' && size.width && ((touchy && touchMode === 'trackpad') || mouseCaptured)}
+    {#if stage === 'screen' && size.width && ((touchy && touchMode === 'trackpad' && !viewOnly) || mouseCaptured)}
       <!-- The trackpad cursor, and a captured mouse's: the computer's
            pointer picture, or an arrow. -->
       {#if cursorShape}
@@ -1615,7 +1615,8 @@
   canvas.hidden { display: none; }
   /* The picture as it was while it reconnects: still, grayed, softened. */
   canvas.stale { filter: grayscale(1) brightness(0.5) blur(4px); transition: filter var(--move); }
-  canvas.view-only { cursor: not-allowed !important; }
+  /* Only watching: a plain arrow, as in the app and the browser viewer. */
+  canvas.view-only { cursor: default !important; }
   .rec { position: absolute; top: 18px; left: 14px; z-index: 2; padding: var(--s1) 10px; border-radius: 999px; background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); color: var(--danger); font: 600 13px var(--font); font-variant-numeric: tabular-nums; }
   .rec { display: inline-flex; align-items: center; gap: 6px; }
   .rec i { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }

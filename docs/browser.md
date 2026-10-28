@@ -64,7 +64,8 @@ the web console:
   Files, Browse Files, Picture-in-Picture, Mute, Save Screenshot, Frame Pacing, Show Performance,
   Session Info and Disconnect. **Unblock Keyboard and Mouse** stays there while
   they're blocked, even in View Only. In View Only the computer's pointer
-  is drawn where it is, and your own mouse is a plain arrow.
+  is drawn where it is, and your own mouse is a plain arrow (turning it on
+  lets a captured mouse go).
 
 ## Touch and keyboard
 
