@@ -368,19 +368,23 @@ shared with you last (an admin sees everyone else's computers too, each
 person's under their name). Each shows its last picture (dimmed while it's
 asleep, its system's mark while it's off), its status (**Online**, **In Use**
 by someone, **Asleep** when it can be woken, **Offline** when it can't), its
-kind (Agent, RDP, VNC or SSH), its address or system, and its tags. Click it
-to connect; asleep, it's woken first (if you manage it); off, its page
+kind (Agent, RDP, VNC or SSH), its address or system, whose it is ("Shared
+by Alex", "Help session for Alex", "Shared with 2 people", "Shared with
+everyone") and its tags, which wrap onto more lines rather than being cut
+off; click a tag to show only what has it. Click it to connect; asleep, it's woken first (if you manage it); off, its page
 opens. Its menu has the rest, in the same order in the app and the web
 console: **Connect**, **Files**, **Wake** and **Power** first, then
 **Computer Page**, **Share**, **Update Agent**, **Select** and **Remove** for a
-computer; **Add to Favorites**, **Edit**, **Duplicate** and **Delete** for a
+computer (Connect only while it's on, Update Agent not while an update is
+under way, and Remove asks with the computer's name, as its page does); **Add to Favorites**, **Edit**, **Duplicate** and **Delete** for a
 saved host.
 
 Narrow the list with the search box, **Status** (All, Online, In Use,
 Asleep, Offline), **Kind** (only the kinds you have, each with its icon,
 when there are two or more) and **Tags**; order it with **Sort** (Recently
 Used, Name, Online First, Order Added) and pick a **View**: **Grid** (the
-pictures), **List** (rows, as on a phone) or **Compact** (one line each;
+pictures), **List** (rows, as on a phone) or **Compact** (one line each,
+with its status in words and **Connect** or **Wake** at the end;
 **Automatic** is Grid where there's room and List on a phone), with
 **Screen Previews** and **Show Groups** to turn on or off. The lightning
 button is **Wake-on-LAN**: what you can wake, each with **Wake**, and saved
@@ -395,8 +399,8 @@ everything: "11 computers, 5 online, 2 asleep".
 A computer's name opens **its page**, the same in the app and the web
 console, top to bottom:
 
-- **Its name and how it's doing** ("Asleep, last seen 16 min ago"), then the
-  ways in: **Connect** (**Wake and Connect** when it's asleep), **Files** and
+- **Its name and how it's doing** ("Asleep, last seen 16 min ago"; the dot
+  pulses while it's being woken), then the ways in: **Connect** (**Wake and Connect** when it's asleep), **Files** and
   **Share**.
 - **About This Computer**: the system, desktop, who's signed in, how long
   it's been on and a laptop's battery; its maker and model, processor,
@@ -412,6 +416,11 @@ console, top to bottom:
 - **Access** (its owner, who it's shared with) and, for its owner and admins,
   its **History** (connections, updates, changes).
 - **Remove This Computer** at the end, apart (or **End This Help Session**).
+
+The page keeps itself current while it's in sight (every 5 seconds, every
+second while an update or a driver install runs); if a refresh fails, it
+says so above what it last showed, with **Try Again**. **Restart and
+Reconnect** asks first in a dialog.
 
 ### Agent builds
 
@@ -938,13 +947,17 @@ then the build before it is put back and started, so an update can't strand
 a computer that nobody is at. (A build that stays up for a minute and a half
 is kept.)
 
-**Deploy** shows each computer's agent version. After you update the
-server's image, **Update All** (its count is the online computers that are
+**Deploy** shows each build (its size and the day it was made), each
+computer's agent version, and the deploy keys, each with its install
+command ready to copy; **Update All** and **New Deploy Key** sit beside
+their headings. After you update the server's image, **Update All** (its count is the online computers that are
 behind: only they can be told) sends every online computer the new agent:
 it downloads it, checks it, waits until nobody's connected, and restarts
 itself. In **Computers**, a computer whose agent is older than the server's
-says so under its name; admins can update just that one from there
-(**Update Agent**).
+says so on its card: admins get **Update Agent** there (pointing at it
+says the version it has), which then shows how the update is going
+(**Updating…**, after the session if someone is connected, and **Update
+Failed: Try Again** if it fails); everyone else sees **Out of Date**.
 
 ## Activity
 

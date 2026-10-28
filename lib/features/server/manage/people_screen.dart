@@ -324,15 +324,15 @@ class _InviteDialogState extends State<_InviteDialog> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 if (_canEmail) ...<Widget>[
-                const SizedBox(height: Tk.s3),
-                TextField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: InputDecoration(
-                    labelText: l.peopleInviteEmail,
-                    helperText: l.peopleInviteEmailHint,
+                  const SizedBox(height: Tk.s3),
+                  TextField(
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: InputDecoration(
+                      labelText: l.peopleInviteEmail,
+                      helperText: l.peopleInviteEmailHint,
+                    ),
                   ),
-                ),
                 ],
               ] else ...<Widget>[
                 Text(
@@ -380,14 +380,18 @@ class _InviteDialogState extends State<_InviteDialog> {
             onPressed: () => Navigator.of(context).pop(),
             child: Text(l.commonCancel),
           ),
-        FilledButton(
-          onPressed: _busy
-              ? null
-              : made == null
-              ? () => unawaited(_make())
-              : () => Navigator.of(context).pop(),
-          child: Text(made == null ? l.peopleInviteMake : l.manageDone),
-        ),
+        // Make Invite Link with the invite's person-plus, as the web's.
+        if (made == null)
+          FilledButton.icon(
+            onPressed: _busy ? null : () => unawaited(_make()),
+            icon: const Icon(PsIcons.userPlus, size: 18),
+            label: Text(l.peopleInviteMake),
+          )
+        else
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l.manageDone),
+          ),
       ],
     );
   }

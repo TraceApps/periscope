@@ -20,6 +20,7 @@ import '../../l10n/l10n.dart';
 import '../lock/app_lock.dart';
 import '../import/import_flow.dart';
 import '../import/host_export.dart';
+import '../files/downloads.dart' show formatBytes;
 import '../server/periscope_server.dart';
 import 'backup.dart';
 import 'sync_merge.dart';
@@ -1201,7 +1202,8 @@ class _VersionsDialogState extends State<_VersionsDialog> {
                     value: v.version,
                     title: Text(when.format(v.at)),
                     subtitle: Text(
-                      '${v.device} · ${(v.size / 1000).ceil()} KB'
+                      // Powers of 1024, as every size (and the web's).
+                      '${v.device} · ${formatBytes(v.size)}'
                       '${v == widget.versions.first ? ' · ${l.syncNewest}' : ''}',
                     ),
                   ),

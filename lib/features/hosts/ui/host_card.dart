@@ -11,6 +11,7 @@ import '../../../app/app_scope.dart';
 import '../../../core/widgets/launch_reveal.dart';
 import '../../../core/widgets/periscope_mark.dart';
 import '../../backup/host_mirror.dart';
+import '../../server/manage/agent_update.dart';
 import '../model/host.dart';
 import 'status_dot.dart';
 import '../../../l10n/l10n.dart';
@@ -68,7 +69,11 @@ List<(HostAction, IconData, String)> serverComputerActions(
     if (!d.temporary)
       (HostAction.moveToGroup, PsIcons.squaresFour, l.hostMoveToGroup),
     if (!d.temporary) (HostAction.share, PsIcons.shareNetwork, l.commonShare),
-    if (server!.role == 'admin' && d.agent == 'behind' && d.online)
+    // Not while one is under way (its card says how it's going).
+    if (server!.role == 'admin' &&
+        d.agent == 'behind' &&
+        d.online &&
+        !updateRunning(d.update, updating: server.updatingAgent(d.id)))
       (HostAction.updateAgent, PsIcons.arrowCircleUp, l.bulkUpdate),
     if (!d.temporary) (HostAction.select, PsIcons.checkSquare, l.hostsSelect),
     (
@@ -222,9 +227,9 @@ class HostCard extends StatefulWidget {
     this.activeTunnels = 0,
     this.via,
     this.connected = false,
-    this.sharedBy,
-    this.sharedOut = false,
-    this.belongsTo,
+    this.owner,
+    this.onTag,
+    this.tagOn,
     this.selecting = false,
     this.selected = false,
     this.fresh = false,
@@ -244,18 +249,17 @@ class HostCard extends StatefulWidget {
   final bool selecting;
   final bool selected;
 
-  /// Whose it is, when it's someone else's that this person manages (an
-  /// admin, looking at another's computer).
-  final String? belongsTo;
+  /// Whose it is, in words, on a line of its own under the status: who
+  /// shared it, whose it is, or who it's shared with (see owner_line.dart).
+  final String? owner;
+
+  /// A tag pressed on the card narrows the list to it ([tagOn]: whether
+  /// the list is narrowed to it now), as the web console's tag pills.
+  final ValueChanged<String>? onTag;
+  final bool Function(String tag)? tagOn;
 
   /// A session to this host is open.
   final bool connected;
-
-  /// Who shared this host with this person (a host of someone else's).
-  final String? sharedBy;
-
-  /// This person shares this host of theirs with others.
-  final bool sharedOut;
 
   final Host host;
   final Reachability status;
@@ -280,21 +284,6 @@ class HostCard extends StatefulWidget {
   final Host? via;
   final VoidCallback onConnect;
   final ValueChanged<HostAction> onAction;
-
-  /// How tall a grid card's words are under its 16:10 lens: the name, the
-  /// status line and the meta line (and [gridNote] more with a note).
-  static const double gridDetails = 92;
-  static const double gridNote = 18;
-
-  /// A grid card's height in a column [width] wide, its words grown with
-  /// the text size ([textScale], 1 as designed).
-  static double gridExtent(
-    double width, {
-    bool note = false,
-    double textScale = 1,
-  }) =>
-      width * 10 / 16 +
-      (gridDetails + (note ? gridNote : 0)) * (textScale < 1 ? 1 : textScale);
 
   @override
   State<HostCard> createState() => _HostCardState();
@@ -605,13 +594,7 @@ class _HostCardState extends State<HostCard>
         : false;
     final shown = picture && !_off;
     final wakes = _asleep && _wakes && !widget.waking;
-    // A server's computer that's off, or asleep with nobody here to wake
-    // it, opens its page instead (as tapping it does, and the web's card).
-    final device = AppScope.of(context).server?.deviceFor(host);
-    final toPage =
-        host.fromServer &&
-        widget.status != Reachability.reachable &&
-        !(device != null && device.canWake && device.manage);
+    final toPage = _toPage;
     final lensBorder = widget.selected
         ? c.accentFill
         : _lit
@@ -783,34 +766,52 @@ class _HostCardState extends State<HostCard>
           const SizedBox(height: 2),
           _Note(note),
         ],
+        // Whose it is, then its tags, each wrapping onto more lines rather
+        // than cut off (the rows of cards take the tallest one's height).
+        if (widget.owner case final owner?) ...<Widget>[
+          const SizedBox(height: 4),
+          _OwnerLine(owner),
+        ],
         const SizedBox(height: 6),
         _MetaLine(
           host: host,
           activeTunnels: widget.activeTunnels,
           connected: widget.connected,
-          sharedBy: widget.sharedBy,
-          sharedOut: widget.sharedOut,
-          belongsTo: widget.belongsTo,
           withOs: !host.fromServer,
+          onAction: _act,
+          onTag: widget.onTag,
+          tagOn: widget.tagOn,
         ),
       ],
     );
   }
 
+  /// A server's computer that's off, or asleep with nobody here to wake
+  /// it, opens its page instead (as tapping it does, and the web's card).
+  bool get _toPage {
+    final device = AppScope.of(context).server?.deviceFor(host);
+    return host.fromServer &&
+        widget.status != Reachability.reachable &&
+        !(device != null && device.canWake && device.manage);
+  }
+
+  /// Compact: one line, as the web console's: its system and name (whose
+  /// it is under it), where it is, its status in words, its kind, and Wake
+  /// or Connect at the end.
   Widget _line(BuildContext context) {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
-    return SizedBox(
-      height: 44,
+    final l = context.l10n;
+    final wakes =
+        widget.status == Reachability.sleeping && _wakes && !widget.waking;
+    final owner = widget.owner;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
       child: Padding(
         padding: const EdgeInsets.only(left: Tk.s3),
         child: LayoutBuilder(
           builder: (context, box) => Row(
             children: <Widget>[
-              widget.waking
-                  ? WakingDot(color: PsColors.of(context).sleeping, size: 8)
-                  : StatusDot(status: widget.status, size: 8),
-              const SizedBox(width: Tk.s3),
               if (host.os case final os?) ...<Widget>[
                 OsBadge(os: os, size: 18),
                 const SizedBox(width: Tk.s2),
@@ -819,72 +820,114 @@ class _HostCardState extends State<HostCard>
               // column to read down.
               Expanded(
                 flex: 3,
-                child: Row(
-                  children: <Widget>[
-                    Flexible(
-                      child: Text(
-                        host.label,
-                        style: t.titleSmall,
-                        overflow: TextOverflow.ellipsis,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Tk.s1),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Flexible(
+                            child: Text(
+                              host.label,
+                              style: t.titleSmall,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (host.favorite) ...<Widget>[
+                            const SizedBox(width: Tk.s1),
+                            Icon(PsIcons.starFill, size: 15, color: c.accent),
+                          ],
+                        ],
                       ),
-                    ),
-                    if (host.favorite) ...<Widget>[
-                      const SizedBox(width: Tk.s1),
-                      Icon(PsIcons.starFill, size: 15, color: c.accent),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: Tk.s3),
-              Expanded(
-                flex: 3,
-                child: Text(
-                  _subtitle,
-                  style: TextStyle(
-                    fontFamily: uiFont,
-                    fontSize: 13,
-                    color: c.textFaint,
-                    fontFeatures: const <FontFeature>[
-                      FontFeature.tabularFigures(),
+                      if (owner != null)
+                        Text(
+                          owner,
+                          style: TextStyle(
+                            fontFamily: uiFont,
+                            fontSize: 12,
+                            color: c.textSecondary,
+                          ),
+                        ),
                     ],
                   ),
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              // With room to spare, what it runs, its tags and when it was
-              // last used, as a column of their own.
-              if (box.maxWidth >= 880) ...<Widget>[
+              // Where it is, where there's room (the web's narrow table
+              // leaves it out too).
+              if (box.maxWidth >= 600) ...<Widget>[
                 const SizedBox(width: Tk.s3),
                 Expanded(
-                  flex: 5,
-                  child: _MetaLine(
-                    host: host,
-                    activeTunnels: widget.activeTunnels,
-                    sharedBy: widget.sharedBy,
-                    sharedOut: widget.sharedOut,
-                    belongsTo: widget.belongsTo,
+                  flex: 3,
+                  child: Text(
+                    _subtitle,
+                    style: TextStyle(
+                      fontFamily: uiFont,
+                      fontSize: 13,
+                      color: c.textFaint,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
+              const SizedBox(width: Tk.s3),
+              // Its status in words, with the In Use ring, as on a card.
+              Expanded(flex: 2, child: _status(context)),
+              const SizedBox(width: Tk.s2),
               _ProtocolBadge(protocol: host.protocol, synced: widget.synced),
-              // One fixed slot, so every line's columns stay where they are:
-              // waking a sleeping machine, or that it's connected.
-              SizedBox(
-                width: 40,
-                child: widget.status == Reachability.sleeping && _wakes
-                    ? IconButton(
-                        tooltip: context.l10n.commonWake,
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => _act(HostAction.wake),
-                        icon: Icon(
-                          PsIcons.lightning,
-                          size: 18,
-                          color: c.accent,
-                        ),
-                      )
-                    : widget.connected
-                    ? Icon(PsIcons.plugsConnected, size: 16, color: c.accent)
-                    : null,
+              // Wake or Connect, the thing to do, at the end (a session open
+              // to it: the plug, which is all there is to say).
+              // As wide as Connect, so every line's columns stay put
+              // (grown with the text size).
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  minWidth: MediaQuery.textScalerOf(context).scale(96),
+                ),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  widthFactor: 1,
+                  child: wakes
+                      ? IconButton(
+                          tooltip: l.commonWake,
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _act(HostAction.wake),
+                          icon: Icon(
+                            PsIcons.lightning,
+                            size: 18,
+                            color: c.accent,
+                          ),
+                        )
+                      : widget.connected
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Tk.s3,
+                          ),
+                          child: Icon(
+                            PsIcons.plugsConnected,
+                            size: 16,
+                            color: c.accent,
+                          ),
+                        )
+                      : !widget.waking && !_toPage && !widget.selecting
+                      ? Padding(
+                          padding: const EdgeInsets.only(left: Tk.s2),
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: Tk.s3,
+                              ),
+                            ),
+                            onPressed: () => _act(HostAction.connect),
+                            child: Text(l.commonConnect),
+                          ),
+                        )
+                      : null,
+                ),
               ),
               _Menu(
                 host: host,
@@ -1043,15 +1086,19 @@ class _HostCardState extends State<HostCard>
                   const SizedBox(height: 2),
                   _Note(note),
                 ],
+                if (widget.owner case final owner?) ...<Widget>[
+                  const SizedBox(height: 3),
+                  _OwnerLine(owner),
+                ],
                 const SizedBox(height: 5),
                 _MetaLine(
                   host: host,
                   activeTunnels: widget.activeTunnels,
                   connected: widget.connected,
-                  sharedBy: widget.sharedBy,
-                  sharedOut: widget.sharedOut,
-                  belongsTo: widget.belongsTo,
                   withOs: !host.fromServer,
+                  onAction: _act,
+                  onTag: widget.onTag,
+                  tagOn: widget.tagOn,
                 ),
               ],
             ),
@@ -1134,7 +1181,10 @@ List<PopupMenuEntry<HostAction>> _menuItems(
           PsIcons.plugs,
           context.l10n.commonDisconnect,
         ),
-      ] else
+      ] else if (!host.fromServer ||
+          (AppScope.of(context).server?.deviceFor(host)?.online ?? false))
+        // A server's computer only while it's on (asleep, Wake is next),
+        // as the web console's menu.
         item(
           HostAction.connect,
           PsIcons.plugsConnected,
@@ -1354,15 +1404,36 @@ class _Note extends StatelessWidget {
   );
 }
 
+/// Whose it is, on a line of its own that wraps (never cut off), as the
+/// web console's card has it.
+class _OwnerLine extends StatelessWidget {
+  const _OwnerLine(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: TextStyle(
+      fontFamily: uiFont,
+      fontSize: 13,
+      color: PsColors.of(context).textSecondary,
+    ),
+  );
+}
+
+/// What else there is to know, as tags that wrap onto more lines rather
+/// than being cut off (as the web console's card): connected, forwards, its
+/// agent's update, what it runs, its tags (each narrows the list to it),
+/// when it was last used.
 class _MetaLine extends StatelessWidget {
   const _MetaLine({
     required this.host,
     required this.activeTunnels,
     this.connected = false,
-    this.sharedBy,
-    this.sharedOut = false,
-    this.belongsTo,
     this.withOs = true,
+    this.onAction,
+    this.onTag,
+    this.tagOn,
   });
 
   final Host host;
@@ -1371,60 +1442,87 @@ class _MetaLine extends StatelessWidget {
   /// What it runs, in words (left out where the line above says it).
   final bool withOs;
   final bool connected;
-  final String? sharedBy;
-  final bool sharedOut;
-  final String? belongsTo;
+
+  /// Its agent's Update (or Try Again) on the badge.
+  final ValueChanged<HostAction>? onAction;
+  final ValueChanged<String>? onTag;
+  final bool Function(String tag)? tagOn;
 
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
+    final l = context.l10n;
     final last = host.lastConnected;
+    final server = AppScope.of(context).server;
+    final d = server?.deviceFor(host);
+    // A server computer's agent behind the server's: brass, "your move";
+    // an admin's Update (agent_update.dart, as the web's card).
+    final badge = d == null
+        ? null
+        : agentBadge(
+            l,
+            agent: d.agent,
+            online: d.online,
+            update: d.update,
+            viewer: d.viewer,
+            version: d.agentVersion,
+            admin: server!.role == 'admin',
+            updating: server.updatingAgent(d.id),
+          );
     final parts = <Widget>[
-      if (connected) _Tag(label: context.l10n.hostCardConnected, live: true),
-      // Whose it is, as the web console's tag says.
-      if (sharedBy case final owner?)
-        _Tag(label: context.l10n.hostSharedBy(owner), accent: true)
-      else if (belongsTo case final owner?)
-        _Tag(label: context.l10n.hostBelongsTo(owner))
-      else if (sharedOut)
-        _Tag(label: context.l10n.hostShared, accent: true),
+      if (connected) _Tag(label: l.hostCardConnected, live: true),
       if (activeTunnels > 0)
-        _Tag(label: context.l10n.hostCardForwards(activeTunnels), accent: true),
-      // A server computer's agent behind the server's: brass, "your move".
-      if (AppScope.of(context).server?.deviceFor(host)?.agent == 'behind')
-        _Tag(label: context.l10n.agentBehind, accent: true),
+        _Tag(label: l.hostCardForwards(activeTunnels), accent: true),
+      if (badge != null)
+        _Tag(
+          label: badge.text,
+          accent: true,
+          tooltip: badge.tip,
+          icon: badge.action != null ? PsIcons.arrowCircleUp : null,
+          onTap: badge.action != null && onAction != null
+              ? () => onAction!(HostAction.updateAgent)
+              : null,
+        ),
       // What it runs, in words; the logo on the preview says it at a glance,
       // and Edit Host > System has the rest.
       if (host.os case final os? when withOs)
         Text(os.name, style: t.bodySmall?.copyWith(color: c.textSecondary)),
-      for (final tag in host.tags.take(3)) _Tag(label: tag),
+      for (final tag in host.tags)
+        _Tag(
+          label: tag,
+          selected: tagOn?.call(tag) ?? false,
+          tooltip: onTag == null ? null : l.computersShowOnlyTag(tag),
+          onTap: onTag == null ? null : () => onTag!(tag),
+        ),
       // Only once there is something to say: "Never connected" on every new
       // host crowded out its tags.
       if (last != null)
         Text(
-          timeAgo(last, context.l10n),
+          timeAgo(last, l),
           style: t.bodySmall?.copyWith(color: c.textFaint),
         ),
     ];
-    // One line, most important first: grid cards have a fixed height, so
-    // what doesn't fit is left out rather than pushing the card open.
-    return ClipRect(
-      child: SizedBox(
-        height: 24,
-        child: Wrap(
-          spacing: 6,
-          runSpacing: 24,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: parts,
-        ),
-      ),
+    if (parts.isEmpty) return const SizedBox.shrink();
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: parts,
     );
   }
 }
 
 class _Tag extends StatelessWidget {
-  const _Tag({required this.label, this.accent = false, this.live = false});
+  const _Tag({
+    required this.label,
+    this.accent = false,
+    this.live = false,
+    this.selected = false,
+    this.icon,
+    this.tooltip,
+    this.onTap,
+  });
 
   final String label;
 
@@ -1435,33 +1533,66 @@ class _Tag extends StatelessWidget {
   /// something to press).
   final bool live;
 
+  /// A tag the list is narrowed to now: in the accent, as the web's.
+  final bool selected;
+  final IconData? icon;
+  final String? tooltip;
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
-    return Container(
+    final fg = live
+        ? c.reachable
+        : accent || selected
+        ? c.accent
+        : c.textSecondary;
+    Widget tag = Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         color: live
             ? c.reachable.withValues(alpha: 0.14)
-            : accent
+            : accent || selected
             ? c.accentMuted
             : c.surfaceHigh,
         borderRadius: BorderRadius.circular(Tk.radiusSm),
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontFamily: uiFont,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-          color: live
-              ? c.reachable
-              : accent
-              ? c.accent
-              : c.textSecondary,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (icon != null) ...<Widget>[
+            Icon(icon, size: 14, color: fg),
+            const SizedBox(width: 4),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontFamily: uiFont,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: fg,
+              ),
+            ),
+          ),
+        ],
       ),
     );
+    if (onTap != null) {
+      tag = Semantics(
+        button: true,
+        selected: selected,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(Tk.radiusSm),
+            onTap: onTap,
+            child: tag,
+          ),
+        ),
+      );
+    }
+    return tooltip == null ? tag : Tooltip(message: tooltip, child: tag);
   }
 }
 

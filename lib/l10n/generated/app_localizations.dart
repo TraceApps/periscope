@@ -10582,12 +10582,6 @@ abstract class AppLocalizations {
   /// **'Run it on each computer: it installs the agent and joins it here. A management tool runs it as SYSTEM or root, which installs for the whole computer without asking.'**
   String get deployKeyRunBody;
 
-  /// No description provided for @deployKeyShowCommand.
-  ///
-  /// In en, this message translates to:
-  /// **'Install Command'**
-  String get deployKeyShowCommand;
-
   /// No description provided for @deployKeyRevoke.
   ///
   /// In en, this message translates to:

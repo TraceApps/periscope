@@ -35,7 +35,7 @@
   import FirstComputer from '../lib/FirstComputer.svelte';
   import HelpSomeone from './HelpSomeone.svelte';
   import { toast } from '../lib/toast.svelte.js';
-  import { updateStatus } from '../lib/updates.js';
+  import { agentBadge, updateRunning as agentUpdating } from '../lib/updates.js';
   import { deviceUp, isUp } from '../lib/wake.js';
   import { handoff, goTo, routerAddressNear, ROUTER_NOTE } from '../lib/wake-routers.js';
   import { exportHosts } from '../lib/host-import.js';
@@ -43,6 +43,7 @@
   import { notForShortcuts } from '../lib/shortcuts.js';
   import { openSession } from '../lib/pwa.js';
   import { systemName } from '../lib/os.js';
+  import { computerOwnerLine, hostOwnerLine } from '../lib/owner.js';
 
   // onOpen(id): a computer's page; onOpenHost(host, view): a saved host's
   // terminal or desktop ('files' for its files); onOpenFiles(id): a
@@ -118,7 +119,7 @@
   // Computers every 5 s (each second while an agent updates, so each step
   // shows); saved hosts every minute and on coming back to the tab. Never in
   // a hidden tab, nor while something's being edited.
-  const updateRunning = $derived((devices ?? []).some((d) => d.update && d.update.state !== 'failed'));
+  const updateRunning = $derived((devices ?? []).some((d) => d.agent === 'behind' && agentUpdating(d, updating[d.id])));
   $effect(() => {
     loadDevices();
     const every = setInterval(() => { if (!document.hidden) loadDevices(); }, updateRunning ? 1000 : 5000);
@@ -189,10 +190,7 @@
 
   // ---- One shape for every card ----
   function deviceItem(d) {
-    const owner = d.temporary ? t('computersHelpSessionFor', { owner: d.owner })
-      : !d.mine && !d.manage ? t('hostSharedBy', { owner: d.owner })
-      : !d.mine ? t('hostBelongsTo', { owner: d.owner })
-      : d.shared_with ? t('computersSharedWithPeople', { count: d.shared_with }) : null;
+    const owner = computerOwnerLine({ temporary: !!d.temporary, mine: !!d.mine, manage: !!d.manage, owner: d.owner, sharedWith: d.shared_with ?? 0 });
     return {
       key: `d:${d.id}`, kind: 'agent', name: d.name, favorite: false, status: deviceStatus(d) === 'in-use' ? 'online' : deviceStatus(d),
       waking: waking(d), viewer: d.online ? d.viewer : null, address: '', system: system(d), os: { id: d.about?.id, kernel: d.about?.kernel },
@@ -201,8 +199,7 @@
     };
   }
   function hostItem(h) {
-    const owner = !h.mine ? t('hostSharedBy', { owner: h.owner })
-      : h.shared ? t('computersSharedWithEveryone') : h.shared_with?.length ? t('computersSharedWithPeople', { count: h.shared_with.length }) : null;
+    const owner = hostOwnerLine({ sharedBy: h.mine ? null : h.owner, everyone: !!h.shared, people: h.shared_with?.length ?? 0 });
     const port = h.port !== defaults[h.protocol] ? `:${h.port}` : '';
     return {
       key: `h:${h.id}`, kind: h.protocol, name: h.label, favorite: h.options?.favorite === true, status: hostStatus(h),
@@ -682,7 +679,7 @@
         items.push({ label: t('hostMoveToGroup'), icon: 'squares-four', run: () => moveOne({ devices: [d] }) });
         items.push({ label: t('commonShare'), icon: 'share-network', run: () => (sharing = d) });
       }
-      if (admin && d.agent === 'behind' && d.online && !updating[d.id]) items.push({ label: t('bulkUpdate'), icon: 'arrow-circle-up', run: () => update(d) });
+      if (admin && d.agent === 'behind' && d.online && !agentUpdating(d, updating[d.id])) items.push({ label: t('bulkUpdate'), icon: 'arrow-circle-up', run: () => update(d) });
       // Picked with others, to act on together, as the app's menu starts it.
       if (d.manage && !d.temporary) items.push({ label: t('hostsSelect'), icon: 'check-square', run: () => (picked = { ...picked, [d.id]: true }) });
       if (d.manage) items.push('-', { label: d.temporary ? t('hostEndHelpSession') : t('bulkRemove'), icon: d.temporary ? 'phone-disconnect' : 'minus-circle', danger: true, run: () => (removing = d) });
@@ -790,20 +787,14 @@
 
 {#snippet agentBadge(it)}
   {@const d = it.device}
-  {#if d?.agent === 'behind'}
-    <!-- Its agent is older than the server's: an admin updates it here (it
-         restarts once nobody's using it); anyone sees it. -->
-    {#if updateStatus(d.update)?.failed}
-      <button class="badge" type="button" title={t('computersUpdateRetryTip', { detail: updateStatus(d.update).detail })} onclick={() => update(d)}><Icon name="arrow-circle-up" size={14} />{t('computersUpdateFailedRetry')}</button>
-    {:else if updateStatus(d.update)}
-      <span class="badge">{updateStatus(d.update).text}</span>
-    {:else if updating[d.id]}
-      <span class="badge">{d.viewer ? t('computersUpdatingAfterSession') : t('computersUpdating')}</span>
-    {:else if admin && d.online}
-      <button class="badge" type="button" title={d.agent_version ? t('computersUpdateAgentFrom', { version: d.agent_version }) : t('computersUpdateAgentTip')} onclick={() => update(d)}><Icon name="arrow-circle-up" size={14} />{t('bulkUpdate')}</button>
-    {:else}
-      <span class="badge" title={d.online ? t('computersAdminCanUpdate') : t('computersUpdateWhenOnline')}>{t('agentBehind')}</span>
-    {/if}
+  {@const b = d ? agentBadge(d, { admin, updating: updating[d.id] }) : null}
+  <!-- Its agent is older than the server's: an admin updates it here (it
+       restarts once nobody's using it); anyone sees it (lib/updates.js, as
+       the app's card). -->
+  {#if b?.action}
+    <button class="badge" type="button" title={b.tip} onclick={() => update(d)}><Icon name="arrow-circle-up" size={14} />{b.text}</button>
+  {:else if b}
+    <span class="badge" title={b.tip ?? undefined}>{b.text}</span>
   {/if}
 {/snippet}
 

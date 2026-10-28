@@ -79,14 +79,11 @@ void main() {
           ),
           home: Scaffold(
             body: Center(
+              // A card is as tall as its words need (its row takes the
+              // tallest's height); in a column with room to spare here.
               child: SizedBox(
                 width: width,
-                height: HostCard.gridExtent(
-                  width,
-                  note: note,
-                  textScale: textScale,
-                ),
-                child: child,
+                child: SingleChildScrollView(child: child),
               ),
             ),
           ),
@@ -242,6 +239,11 @@ void main() {
         textScale: scale,
       );
       expect(tester.takeException(), isNull);
+      // Every tag, onto more lines where they don't fit on one (the web's
+      // card), none cut off.
+      for (final tag in <String>['office', 'windows', 'gpu']) {
+        expect(find.text(tag), findsOneWidget);
+      }
     });
   }
 }

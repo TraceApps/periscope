@@ -3,6 +3,7 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../../app/app_scope.dart';
 import '../../../app/place_back.dart';
@@ -130,6 +131,25 @@ class _DeployScreenState extends State<DeployScreen>
       SettingsGroup(
         title: l.deployUpdates,
         footer: l.deployOnBuild(current, devices.length),
+        // Update All at the top, beside the heading, as the web's; up to
+        // date only when none is behind, offline ones too.
+        action: Wrap(
+          spacing: Tk.s3,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            if (!anyBehind)
+              Text(
+                l.deployUpdateNone,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.textSecondary),
+              ),
+            FilledButton.icon(
+              onPressed: behind == 0 ? null : () => unawaited(_updateAll()),
+              icon: const Icon(PsIcons.arrowCircleUp, size: 18),
+              label: Text(l.deployUpdateAll(behind)),
+            ),
+          ],
+        ),
         children: <Widget>[
           for (final b in builds)
             SettingsRow(
@@ -138,8 +158,9 @@ class _DeployScreenState extends State<DeployScreen>
               title: '${b['label']}',
               subtitle: b['sha256'] == null
                   ? l.deployNoBuild
+                  // Built on a date, as the web's says it.
                   : '${l.deployBuildHash(_short('${b['sha256']}'))} · '
-                        '${l.deployBuildInfo(formatBytes((b['size'] as num?)?.toInt() ?? 0), agoText(context, (b['modified'] as num?)?.toInt()))}',
+                        '${l.deployBuildInfo(formatBytes((b['size'] as num?)?.toInt() ?? 0), _date((b['modified'] as num?)?.toInt()))}',
             ),
           if (devices.isEmpty)
             SettingsRow(icon: PsIcons.monitor, title: l.computersNone)
@@ -180,19 +201,17 @@ class _DeployScreenState extends State<DeployScreen>
                       )
                     : null,
               ),
-          if (devices.isNotEmpty)
-            SettingsLink(
-              icon: PsIcons.arrowCircleUp,
-              title: l.deployUpdateAll(behind),
-              // Up to date only when none is behind, offline ones too.
-              subtitle: anyBehind ? null : l.deployUpdateNone,
-              onTap: behind == 0 ? null : () => unawaited(_updateAll()),
-            ),
         ],
       ),
       SettingsGroup(
         title: l.deployKeys,
         footer: l.deployKeysBody,
+        // New Key beside the heading, as the web's.
+        action: OutlinedButton.icon(
+          onPressed: () => unawaited(_newKey()),
+          icon: const Icon(PsIcons.plus, size: 18),
+          label: Text(l.deployKeyNew),
+        ),
         children: <Widget>[
           if (allKeys.isEmpty)
             SettingsRow(
@@ -209,15 +228,16 @@ class _DeployScreenState extends State<DeployScreen>
                   : l.deployKeysShowOff(revokedCount),
               onTap: () => setState(() => _showRevoked = !_showRevoked),
             ),
-          SettingsLink(
-            icon: PsIcons.plus,
-            title: l.deployKeyNew,
-            onTap: () => unawaited(_newKey()),
-          ),
         ],
       ),
     ];
   }
+
+  /// The day a build was made: "Oct 21, 2026", as the web's Deploy.
+  String _date(int? unix) => unix == null
+      ? context.l10n.manageNever
+      : DateFormat.yMMMd(Localizations.localeOf(context).toString())
+            .format(DateTime.fromMillisecondsSinceEpoch(unix * 1000));
 
   Widget _keyRow(AppLocalizations l, Map<String, Object?> k) {
     final revoked = k['revoked'] == true;
@@ -241,39 +261,20 @@ class _DeployScreenState extends State<DeployScreen>
         else
           l.deployKeyNoEnd,
       ].join(' · '),
-      // What can be done with it, in words rather than two bare icons.
+      // Its command right there to copy (as the web's), then Turn Off.
       below: revoked
           ? null
-          : Wrap(
-              spacing: Tk.s2,
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                TextButton.icon(
-                  icon: const Icon(PsIcons.terminal, size: 18),
-                  label: Text(l.deployKeyShowCommand),
-                  onPressed: () => unawaited(
-                    showDialog<void>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: Text('${k['name']}'),
-                        content: DialogWidth(
-                          child: SingleChildScrollView(
-                            child: InstallCommandPicker(url: '${k['url']}'),
-                          ),
-                        ),
-                        actions: <Widget>[
-                          FilledButton(
-                            onPressed: () => Navigator.of(ctx).pop(),
-                            child: Text(l.manageDone),
-                          ),
-                        ],
-                      ),
-                    ),
+                InstallCommandPicker(url: '${k['url']}'),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    icon: const Icon(PsIcons.toggleLeft, size: 18),
+                    label: Text(l.deployKeyRevoke),
+                    onPressed: () => unawaited(_revoke(k)),
                   ),
-                ),
-                TextButton.icon(
-                  icon: const Icon(PsIcons.toggleLeft, size: 18),
-                  label: Text(l.deployKeyRevoke),
-                  onPressed: () => unawaited(_revoke(k)),
                 ),
               ],
             ),

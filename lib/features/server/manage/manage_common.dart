@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'package:periscope/core/widgets/adaptive.dart';
 
 import 'package:flutter/material.dart';
@@ -346,6 +348,74 @@ class LoadState extends StatelessWidget {
               )
             else
               OutlinedButton(onPressed: onRetry, child: Text(l.manageTryAgain)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A reload that failed over a page still showing what it last had: why,
+/// and Try Again (or Sign In Again when the session is over), as the web
+/// console's LoadError above its page.
+class LoadErrorBanner extends StatelessWidget {
+  const LoadErrorBanner({
+    required this.error,
+    required this.onRetry,
+    super.key,
+  });
+  final String error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final server = AppScope.of(context).server;
+    final again = server != null && server.needsSignIn ? server : null;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: Tk.s4),
+        padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s3, Tk.s3),
+        decoration: BoxDecoration(
+          color: c.dangerMuted,
+          border: Border.all(
+            color: Color.lerp(c.danger, c.border, 0.55) ?? c.danger,
+          ),
+          borderRadius: BorderRadius.circular(Tk.radius),
+        ),
+        child: Wrap(
+          spacing: Tk.s3,
+          runSpacing: Tk.s2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(PsIcons.warningCircle, size: 20, color: c.danger),
+                const SizedBox(width: Tk.s3),
+                Flexible(
+                  child: Text(
+                    l.manageLoadFailed(error),
+                    style: TextStyle(color: c.danger),
+                  ),
+                ),
+              ],
+            ),
+            if (again != null)
+              FilledButton(
+                onPressed: () async {
+                  if (await showServerSignIn(context, again)) onRetry();
+                },
+                child: Text(l.serverSignInAgain),
+              )
+            else
+              OutlinedButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(PsIcons.arrowCounterClockwise, size: 18),
+                label: Text(l.manageTryAgain),
+              ),
           ],
         ),
       ),

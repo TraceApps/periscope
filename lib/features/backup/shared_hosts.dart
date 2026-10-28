@@ -32,6 +32,11 @@ class SharedHosts extends ChangeNotifier {
   List<SharedHost> _shared = const <SharedHost>[];
   Set<String> _mirrored = const <String>{};
   Set<String> _sharedOut = const <String>{};
+
+  /// Who each of [_sharedOut] is shared with: everyone, or how many people
+  /// (from a server that says; an older one gives the ids alone).
+  Map<String, ({bool everyone, int people})> _shares =
+      const <String, ({bool everyone, int people})>{};
   String? _server;
 
   /// Others' hosts, by owner and then name.
@@ -43,6 +48,10 @@ class SharedHosts extends ChangeNotifier {
 
   /// Whether [hostId] (one of this person's) is shared with anyone.
   bool isSharedOut(String hostId) => _sharedOut.contains(hostId);
+
+  /// Who [hostId] (one of this person's) is shared with, where the server
+  /// said: everyone, or how many people.
+  ({bool everyone, int people})? shareOf(String hostId) => _shares[hostId];
 
   /// Who shared [hostId], if it's a shared host.
   String? ownerOf(String hostId) {
@@ -61,6 +70,7 @@ class SharedHosts extends ChangeNotifier {
   void take(Object? answer, {required String serverKey}) {
     final shared = <SharedHost>[];
     final out = <String>{};
+    final shares = <String, ({bool everyone, int people})>{};
     if (answer is Map) {
       for (final j in (answer['hosts'] as List? ?? const <Object?>[])) {
         if (j is! Map) continue;
@@ -69,6 +79,15 @@ class SharedHosts extends ChangeNotifier {
       }
       for (final id in (answer['mine_shared'] as List? ?? const <Object?>[])) {
         if (id is String) out.add(id);
+      }
+      for (final j in (answer['mine_shares'] as List? ?? const <Object?>[])) {
+        if (j is Map && j['id'] is String) {
+          out.add(j['id'] as String);
+          shares[j['id'] as String] = (
+            everyone: j['everyone'] == true,
+            people: (j['people'] as num?)?.toInt() ?? 0,
+          );
+        }
       }
     }
     shared.sort((a, b) {
@@ -79,6 +98,7 @@ class SharedHosts extends ChangeNotifier {
     });
     _shared = List<SharedHost>.unmodifiable(shared);
     _sharedOut = out;
+    _shares = shares;
     _server = serverKey;
     notifyListeners();
   }
@@ -90,10 +110,21 @@ class SharedHosts extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// [hostId] was just shared (or stopped being) from here.
-  void markSharedOut(String hostId, bool on) {
+  /// [hostId] was just shared (or stopped being) from here: with everyone,
+  /// or with [people] people.
+  void markSharedOut(
+    String hostId,
+    bool on, {
+    bool everyone = false,
+    int people = 0,
+  }) {
     _sharedOut = <String>{..._sharedOut}..remove(hostId);
-    if (on) _sharedOut.add(hostId);
+    _shares = <String, ({bool everyone, int people})>{..._shares}
+      ..remove(hostId);
+    if (on) {
+      _sharedOut.add(hostId);
+      _shares[hostId] = (everyone: everyone, people: people);
+    }
     notifyListeners();
     _save();
   }
@@ -146,6 +177,7 @@ class SharedHosts extends ChangeNotifier {
     _shared = const <SharedHost>[];
     _mirrored = const <String>{};
     _sharedOut = const <String>{};
+    _shares = const <String, ({bool everyone, int people})>{};
     _server = null;
     notifyListeners();
     await _save();
@@ -174,6 +206,14 @@ class SharedHosts extends ChangeNotifier {
               },
           ],
           'mine_shared': _sharedOut.toList(),
+          'mine_shares': <Object?>[
+            for (final MapEntry(:key, :value) in _shares.entries)
+              <String, Object?>{
+                'id': key,
+                'everyone': value.everyone,
+                'people': value.people,
+              },
+          ],
           'mirrored': _mirrored.toList(),
         }),
       );

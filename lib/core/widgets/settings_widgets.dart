@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -19,11 +20,16 @@ class SettingsGroup extends StatelessWidget {
     required this.children,
     this.title,
     this.footer,
+    this.action,
     super.key,
   });
 
   final String? title;
   final String? footer;
+
+  /// The group's own action beside its title (Update All, New Key), as the
+  /// web console's section heads have it.
+  final Widget? action;
   final List<Widget> children;
 
   @override
@@ -35,10 +41,25 @@ class SettingsGroup extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          if (title != null)
+          if (title != null && action == null)
             Padding(
               padding: const EdgeInsets.fromLTRB(Tk.s1, 0, Tk.s1, Tk.s2),
               child: Text(title!, style: sectionHeadingStyle(context)),
+            )
+          else if (action != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Tk.s1, 0, 0, Tk.s2),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: Tk.s3,
+                runSpacing: Tk.s2,
+                children: <Widget>[
+                  if (title != null)
+                    Text(title!, style: sectionHeadingStyle(context)),
+                  action!,
+                ],
+              ),
             ),
           Material(
             color: c.surface,

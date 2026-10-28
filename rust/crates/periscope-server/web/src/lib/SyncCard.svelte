@@ -5,6 +5,7 @@
   import { api } from './api.js';
   import { t } from './i18n.js';
   import { ago } from './time.js';
+  import { bytes } from './health.js';
 
   let info = $state(null);
   let error = $state('');
@@ -35,7 +36,6 @@
     busy = false;
   }
 
-  const kb = (n) => `${Math.max(1, Math.round(n / 1000))} KB`;
 </script>
 
 {#if info || error}
@@ -45,7 +45,7 @@
     {#if info?.latest}
       <dl>
         <dt>{t('accountSyncLast')}</dt><dd>{t('accountSyncFrom', { when: ago(info.latest.at, false), device: info.latest.device || t('accountSyncSomeDevice') })}</dd>
-        <dt>{t('accountSyncSize')}</dt><dd>{kb(info.latest.size)}</dd>
+        <dt>{t('accountSyncSize')}</dt><dd>{bytes(info.latest.size)}</dd>
         <dt>{t('accountSyncVersions')}</dt><dd>{t('accountSyncVersionsValue', { count: info.versions.length })}</dd>
       </dl>
       {#if sure}

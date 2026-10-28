@@ -78,7 +78,11 @@ class _Fake {
         'owner': 'Ann',
       },
     ],
-    'mine_shared': <String>['h1'],
+    'mine_shared': <String>['h1', 'h3'],
+    'mine_shares': <Object?>[
+      <String, Object?>{'id': 'h1', 'everyone': false, 'people': 2},
+      <String, Object?>{'id': 'h3', 'everyone': true, 'people': 0},
+    ],
   };
 
   late final MockClient client = MockClient((r) async {
@@ -160,9 +164,12 @@ void main() {
         expect(store.shared.first.host.authMode, AuthMode.nla);
         expect(store.ownerOf('shared:7'), 'Vic');
         expect(store.isSharedOut('h1'), isTrue);
+        // With whom, for the card's "Shared with 2 people" (the web's).
+        expect(store.shareOf('h1'), (everyone: false, people: 2));
+        expect(store.shareOf('h3'), (everyone: true, people: 0));
 
         // The cache brings it back for the same server only.
-        store.markSharedOut('h2', true);
+        store.markSharedOut('h2', true, people: 1);
         await Future<void>.delayed(const Duration(milliseconds: 50));
         final again = SharedHosts(directoryOverride: dir);
         await again.load(serverKey: 'https://other');
@@ -173,6 +180,8 @@ void main() {
           'Build Box',
         ]);
         expect(again.isSharedOut('h2'), isTrue);
+        expect(again.shareOf('h2'), (everyone: false, people: 1));
+        expect(again.shareOf('h3'), (everyone: true, people: 0));
       },
     );
 
@@ -323,8 +332,8 @@ void main() {
     expect(find.text('Shared With You'), findsOneWidget);
     expect(find.text('Shared by Vic'), findsOneWidget);
     expect(find.text('Shared by Ann'), findsOneWidget);
-    // This person's own host, shared with someone: tagged as on the web.
-    expect(find.text('Shared'), findsOneWidget);
+    // This person's own host, shared with two people: said as on the web.
+    expect(find.text('Shared with 2 people'), findsOneWidget);
 
     await tester.tap(menuOf('Build Box'));
     await tester.pumpAndSettle();

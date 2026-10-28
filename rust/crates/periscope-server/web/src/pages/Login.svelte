@@ -25,6 +25,7 @@
   // Email is set up: "Forgot password?" asks for a link by email.
   let canReset = $state(false);
   let forgetting = $state(false);
+  // Starts as the username typed for signing in, as the app's.
   let who = $state('');
   let sent = $state('');
   async function forgot(e) {
@@ -172,7 +173,7 @@
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <button class="button primary" disabled={busy}>{t('serverSignIn')}</button>
-      {#if canReset}<div class="links"><button type="button" class="link" onclick={() => { forgetting = true; error = ''; }}>{t('serverForgotPassword')}</button></div>{/if}
+      {#if canReset}<div class="links"><button type="button" class="link" onclick={() => { forgetting = true; error = ''; who = username.trim(); }}>{t('serverForgotPassword')}</button></div>{/if}
       {:else if error}
         <p class="error" role="alert">{error}</p>
       {/if}

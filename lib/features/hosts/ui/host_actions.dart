@@ -77,7 +77,9 @@ class _HostActions extends StatelessWidget {
           accent: true,
           onTap: () => pick(HostAction.goToSession),
         )
-      else
+      // A server's computer only while it's on (asleep, Wake is below), as
+      // the web console's menu.
+      else if (!host.fromServer || (device?.online ?? false))
         _Big(
           icon: switch (host.protocol) {
             Protocol.ssh => PsIcons.terminal,

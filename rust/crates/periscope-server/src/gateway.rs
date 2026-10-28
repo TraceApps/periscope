@@ -1624,13 +1624,16 @@ fn shared_with(db: &rusqlite::Connection, user: &User) -> rusqlite::Result<Vec<V
 }
 
 /// The app's ids of [user]'s own hosts that are shared on their own (with
-/// everyone or with people), for the Shared tag the web console shows too.
-fn shared_out(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<Vec<String>> {
+/// everyone or with people), each with whether it's everyone's and with how
+/// many people, for the cards' "Shared with everyone" / "Shared with 2
+/// people" the web console shows too.
+fn shared_out(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<Vec<(String, bool, i64)>> {
     db.prepare(
-        "SELECT client_id FROM saved_hosts h WHERE user_id = ?1 AND temp = 0 AND client_id IS NOT NULL
+        "SELECT client_id, shared, (SELECT COUNT(*) FROM saved_host_shares s WHERE s.host_id = h.id)
+         FROM saved_hosts h WHERE user_id = ?1 AND temp = 0 AND client_id IS NOT NULL
          AND (shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id)) ORDER BY id",
     )?
-    .query_map(params![user], |r| r.get(0))?
+    .query_map(params![user], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
     .collect()
 }
 
@@ -1641,7 +1644,11 @@ pub async fn shared_get(State(app): State<Arc<App>>, user: User) -> ApiResult<Js
     let db = app.db.lock().unwrap();
     let list = shared_with(&db, &user)?;
     let mine = shared_out(&db, user.id)?;
-    Ok(Json(json!({ "hosts": list, "mine_shared": mine })))
+    // mine_shared: the ids alone (what older apps read); mine_shares: each
+    // with everyone and how many people.
+    let ids: Vec<&String> = mine.iter().map(|(id, _, _)| id).collect();
+    let shares: Vec<Value> = mine.iter().map(|(id, everyone, people)| json!({ "id": id, "everyone": everyone, "people": people })).collect();
+    Ok(Json(json!({ "hosts": list, "mine_shared": ids, "mine_shares": shares })))
 }
 
 /// The server's id of this person's host the app knows as [client_id].
@@ -2253,7 +2260,7 @@ mod options_merge_tests {
         // Alice's own hosts shared on their own (not through a group), by the app's id.
         db.execute("UPDATE saved_hosts SET client_id = 'c' || id WHERE user_id = 1 AND temp = 0", []).unwrap();
         let out = super::shared_out(&db, 1).unwrap();
-        assert_eq!(out, vec![format!("c{to_me}"), format!("c{}", to_me + 1)]);
+        assert_eq!(out, vec![(format!("c{to_me}"), false, 1), (format!("c{}", to_me + 1), true, 0)]);
         assert!(super::shared_out(&db, 2).unwrap().is_empty());
         // Sharing by the app's id: only the owner finds the host.
         assert_eq!(super::mirrored_id(&db, 1, &format!("c{to_me}")).ok(), Some(to_me));

@@ -62,10 +62,20 @@
     busy = false;
   }
 
-  const makeInvite = () => act(async () => {
-    made = await api('POST', '/invites', { role, email: inviteEmail });
-    await load();
-  });
+  // A failure is said in the dialog, where the person is looking (as the
+  // app's), not behind it.
+  let inviteError = $state('');
+  async function makeInvite() {
+    busy = true;
+    inviteError = '';
+    try {
+      made = await api('POST', '/invites', { role, email: inviteEmail });
+      await load();
+    } catch (e) {
+      inviteError = e.message;
+    }
+    busy = false;
+  }
 
   const cancelInvite = (token) => act(async () => {
     await api('DELETE', `/invites/${token}`);
@@ -80,7 +90,7 @@
     <h1>{t('managePeople')}</h1>
     <p class="muted">{summary}</p>
   </div>
-  <button class="button primary" type="button" onclick={() => { inviting = true; made = null; role = 'member'; }}>
+  <button class="button primary" type="button" onclick={() => { inviting = true; made = null; role = 'member'; inviteEmail = ''; inviteError = ''; }}>
     <Icon name="user-plus" size={18} />{t('peopleInvite')}
   </button>
 </div>
@@ -137,8 +147,9 @@
 {#if inviting}
   <Modal title={t('peopleInvite')} onClose={() => (inviting = false)}>
     {#snippet children()}
+      <!-- What happens with the link, before it's made too (the app's). -->
+      <p class="muted">{t('peopleInviteBody')}{made?.emailed ? ` ${t('peopleInviteEmailed')}` : ''}</p>
       {#if made}
-        <p class="muted">{t('peopleInviteBody')}{made.emailed ? ` ${t('peopleInviteEmailed')}` : ''}</p>
         <Copy label={t('peopleInviteLink')} value={made.url} />
         <p class="hint">{t('peopleLinkWorksOnce', { when: until(made.expires) })}</p>
       {:else}
@@ -156,10 +167,12 @@
         {#if canEmail}
           <div class="field">
             <label for="invite-email">{t('peopleInviteEmail')}</label>
-            <input id="invite-email" type="email" bind:value={inviteEmail} autocomplete="off" placeholder="them@example.com">
+            <input id="invite-email" type="email" bind:value={inviteEmail} autocomplete="off" aria-describedby="invite-email-hint">
+            <p class="hint" id="invite-email-hint">{t('peopleInviteEmailHint')}</p>
           </div>
         {/if}
       {/if}
+      {#if inviteError}<p class="error" role="alert">{inviteError}</p>{/if}
     {/snippet}
     {#snippet footer(close)}
       {#if made}

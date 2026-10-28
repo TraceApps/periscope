@@ -49,15 +49,15 @@ Future<void> showShareFolder(
 /// Who one of this person's hosts is shared with, as the web console's
 /// Share does: everyone, or chosen people, each opening it with their
 /// own password. [host] must be on the server (mirrored from here); it is
-/// found there by this app's id for it. Resolves to whether it is now shared
-/// with anyone, or null when nothing was saved.
-Future<bool?> showShareHost(
+/// found there by this app's id for it. Resolves to who it is now shared
+/// with (everyone, or how many people), or null when nothing was saved.
+Future<({bool everyone, int people})?> showShareHost(
   BuildContext context,
   PeriscopeServer server,
   Host host,
 ) {
   final path = '/hosts/mirror/${Uri.encodeComponent(host.id)}/shares';
-  return showDialog<bool>(
+  return showDialog<({bool everyone, int people})>(
     context: context,
     builder: (ctx) => _ShareDialog(
       server: server,
@@ -141,7 +141,10 @@ class _ShareDialogState extends State<_ShareDialog> {
     });
     try {
       await widget.save(_everyone, _everyone ? <int>[] : _with.toList());
-      if (mounted) Navigator.of(context).pop(_everyone || _with.isNotEmpty);
+      if (mounted) {
+        Navigator.of(context)
+            .pop((everyone: _everyone, people: _everyone ? 0 : _with.length));
+      }
     } on ServerException catch (e) {
       if (mounted) {
         setState(() {
@@ -357,12 +360,14 @@ class _SharePeopleListState extends State<SharePeopleList> {
                 child: Wrap(
                   spacing: Tk.s2,
                   children: <Widget>[
-                    for (final (label, bit) in <(String, int)>[
-                      (l.rightControl, 1),
-                      (l.rightFiles, 2),
-                      (l.rightClipboard, 4),
+                    // Each with what it allows, as the web console's.
+                    for (final (label, bit, hint) in <(String, int, String)>[
+                      (l.rightControl, 1, l.shareRightControlHint),
+                      (l.rightFiles, 2, l.shareRightFilesHint),
+                      (l.rightClipboard, 4, l.shareRightClipboardHint),
                     ])
                       FilterChip(
+                        tooltip: hint,
                         label: Text(label),
                         selected:
                             widget.chosen[(p['id'] as num).toInt()]! & bit != 0,

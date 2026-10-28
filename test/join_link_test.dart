@@ -36,7 +36,10 @@ void main() {
         seen.add(r);
         final path = r.url.path;
         if (path == '/api/setup' && r.method == 'GET') {
-          return http.Response(jsonEncode({'needed': true}), 200);
+          return http.Response(
+            jsonEncode({'needed': true, 'strong_passwords': true}),
+            200,
+          );
         }
         if (path == '/api/setup') {
           return http.Response(jsonEncode({'ok': true, 'token': 't1'}), 200);
@@ -48,7 +51,8 @@ void main() {
               'by': 'Jay',
               'usable': true,
               'used': false,
-              'role': 'member',
+              'role': 'admin',
+              'expires': 1790600000,
             }),
             200,
           );
@@ -97,6 +101,10 @@ void main() {
     expect(link.kind, 'invite');
     expect(link.by, 'Jay');
     expect(link.usable, isTrue);
+    // An admin's invite, and when it stops working, as the web's page
+    // says both.
+    expect(link.role, 'admin');
+    expect(link.expires, 1790600000);
     await server.acceptInvite(
       link,
       name: 'Vic',
@@ -110,5 +118,11 @@ void main() {
     expect(sent['username'], 'vic');
     expect(sent['app'], true);
     expect(server.signedIn, isTrue);
+  });
+
+  test('whether a server holds out for strong passwords is asked up front, '
+      'for the hint', () async {
+    final (server, _) = await make();
+    expect(await server.strongPasswords('https://s.example.com'), isTrue);
   });
 }
