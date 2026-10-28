@@ -1,0 +1,96 @@
+// Every transfer on every side: progress, a Cancel that stops the bytes at
+// both ends, nothing half written kept, queued uploads listed and going to
+// the folder they were picked in, and the same words. The app, the web
+// console and the browser viewer are read here, so a change to one side
+// that drops a rule fails.
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+String _body(String source, String start) {
+  final at = source.indexOf(start);
+  expect(at, isNot(-1), reason: start);
+  final rest = source.substring(at + start.length);
+  final next = RegExp(r'\n  (Future<|void |String |List<|bool |Widget |static )').firstMatch(rest);
+  return next == null ? rest : rest.substring(0, next.start);
+}
+
+void main() {
+  final files = File('lib/features/files/files_screen.dart').readAsStringSync();
+  final session = File('lib/features/session/remote_session_screen.dart').readAsStringSync();
+  final sftp = File('lib/features/files/sftp_browser.dart').readAsStringSync();
+  const web = 'rust/crates/periscope-server/web/src';
+  final browser = File('$web/lib/FileBrowser.svelte').readAsStringSync();
+  final screen = File('$web/pages/Screen.svelte').readAsStringSync();
+  final terminal = File('$web/pages/TerminalSession.svelte').readAsStringSync();
+  final viewer = File('rust/crates/periscope-agent/src/viewer.html').readAsStringSync();
+
+  test('queued uploads keep the folder they were picked in, listed with Cancel', () {
+    expect(files, contains('_queue.add((transfer, file, folder));'));
+    expect(files, contains('SftpBrowser.join(to, file.name)'));
+    expect(files, contains('context.l10n.filesWaiting'));
+    expect(browser, contains('sendOne(row, row.folder)'));
+    expect(browser, contains("t('filesWaiting')"));
+    expect(viewer, contains('function upload(files, dir)'));
+    // The web console's Send Files lists what waits, each cancellable.
+    expect(screen, contains('{#each sendQueue as f'));
+    expect(screen, contains('onclick={() => unqueue(f)}'));
+  });
+
+  test('leaving mid-transfer is asked about, and what goes stops', () {
+    expect(files, contains('_askToLeave()'));
+    expect(_body(files, 'void dispose() {'), contains('t.cancel.cancel();'));
+    expect(browser, contains('watchTransfers('));
+    expect(browser, contains("if (x.state === 'going') x.stop?.();"));
+    expect(screen, contains('watchTransfers('));
+    // The terminal's Files panel stays in place (hidden) while the session
+    // lasts, its transfers going on, as the viewer's Browse Files.
+    expect(terminal, contains('hidden={!filesOpen}'));
+    expect(terminal, isNot(contains('{#key filesAt}')));
+    expect(viewer, contains("addEventListener('beforeunload'"));
+  });
+
+  test('the same words: titles, names refused, sent, drops', () {
+    expect(files, contains('context.l10n.filesTitle(widget.host.label)'));
+    for (final page in <String>['HostFiles', 'ComputerFiles']) {
+      expect(File('$web/pages/$page.svelte').readAsStringSync(), contains("t('filesTitle', { host:"));
+    }
+    expect(files, contains('ctx.l10n.filesNameNoSlash'));
+    expect(browser, contains("t('filesNameNoSlash')"));
+    expect(files, contains('tr.filesSentTo(first, widget.host.label)'));
+    expect(browser, contains("t('filesSentTo', { file: first, host: name })"));
+    expect(files, contains('context.l10n.filesDropHere(host)'));
+    expect(files, contains('tr.filesFoldersSkipped'));
+  });
+
+  test('a file over the server\'s limit fails before a byte goes', () {
+    expect(browser, contains('overLimit(file.size, uploadMost)'));
+    expect(browser, contains("t('filesUploadTooBig'"));
+  });
+
+  test('a session\'s transfer notices can\'t be lost, and every one has Cancel', () {
+    for (final name in <String>['_agentCopy(', '_agentDrop(', '_agentCopiedThere(', '_saveAgentCopied(']) {
+      final body = _body(session, 'Future<void> $name');
+      expect(body, contains('TransferNotice('), reason: name);
+      expect(body, contains('cancel: cancel'), reason: name);
+      expect(body, isNot(contains('Duration(minutes: 5)')), reason: name);
+    }
+    // Saving the computer's copied files: the count moves.
+    expect(_body(session, 'Future<void> _saveAgentCopied('), contains('onFile: onFile'));
+  });
+
+  test('nothing half written is kept, and the other end is told', () {
+    // The viewer tells the agent on any failure, as the app does.
+    final write = viewer.substring(viewer.indexOf('async write(path, file, progress, stopped)'));
+    expect(write.substring(0, write.indexOf('\n  }\n')), contains('this.cancel(id);\n      throw e;'));
+    // A save picker's file goes when the download stops or fails.
+    expect(viewer, contains('await handle?.remove?.()'));
+    // A copied file saved into a folder goes on any failure.
+    expect(viewer, contains("try { await dir.removeEntry(parts.at(-1)); } catch {}\n            if (stopped) break;"));
+    // One part name everywhere, left out of listings.
+    expect(sftp, contains("'\${path.substring(0, i + 1)}.\${path.substring(i + 1)}.periscope-part'"));
+    expect(sftp, contains('!isPart(n.filename)'));
+    // Every upload tells the size.
+    expect(_body(files, 'Future<void> _copyToRemote('), contains('size: entry.size'));
+  });
+}

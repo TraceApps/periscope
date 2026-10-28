@@ -12,4 +12,14 @@ void main() {
     expect(safeFileName('a:b?.txt'), 'a_b_.txt');
     expect(safeFileName('dir/'), 'file');
   });
+
+  // The same cases as the web console's tests/uploads.test.mjs.
+  test('a name with a path separator is refused, as on the web', () {
+    for (final bad in <String>['a/b', r'a\b', '/', r'\', '../x']) {
+      expect(nameHasSeparator(bad), isTrue, reason: bad);
+    }
+    for (final ok in <String>['report.pdf', 'New Folder', '.hidden', 'a:b']) {
+      expect(nameHasSeparator(ok), isFalse, reason: ok);
+    }
+  });
 }

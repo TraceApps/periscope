@@ -26,19 +26,31 @@ own connection: no SSH, no shared folder, and it works through your
   under the pointer or on the desktop.
 - **Copy and paste:** copy files in your file manager (Linux or Windows) and
   paste them on the computer with its own Paste. Files copied on the
-  computer paste in your file manager on Linux; otherwise a card offers to
-  **Save** them.
+  computer paste in your file manager on Linux (up to 200 MB, fetched as
+  you copy them, with how far along and **Cancel**); otherwise a card offers
+  to **Save** them.
 
 The same all works in a browser: see [In a Browser](browser.md#files).
 
 ## Transfers
 
 Every file on its way shows in **Transfers** (at the bottom of the file
-browser) with how far it's come, and so do files dropped into a session or
-saved from one, in their notice. **Cancel** stops one: nothing half-written
-is left behind, here or on the other side. An upload over SFTP is written
-beside its place and takes the name only once all of it has arrived, so a
-stopped or failed one never leaves a cut-off file where the old one was.
+browser) with how far it's come, files waiting their turn too (**Waiting**,
+each with its own Cancel), and so do files dropped into a session, copied to
+it or saved from one, in their notice ("Saving 2 of 5"), which stays until
+they're through even when another notice shows for a moment. **Cancel**
+stops one: nothing half-written is left behind, here or on the other side,
+and a transfer that fails or loses its connection stops at both ends at
+once. Files picked while others are still going wait their turn and go to
+the folder that was open when you picked them. An upload is written beside
+its place under a hidden name (`.report.pdf.periscope-part`, never listed)
+and takes the name only once all of it has arrived, so a stopped or failed
+one never leaves a cut-off file where the old one was.
+
+Leaving the file browser while files are on their way asks first (**Stop
+Transfers?**); leaving stops them. In the web console, closing or reloading
+the tab asks too (in the browser's own words), and a terminal's Files panel
+keeps its transfers going while it's closed, until the session ends.
 
 The person at the other end can stop a transfer too: someone at a computer
 with Periscope Agent (its tray menu, see
@@ -83,6 +95,11 @@ host's own username and password.
 **Downloads**; **Upload Files** sends files from the phone. Rename, delete
 and new folders are in each file's menu.
 
+On a computer, files dragged in from your desktop onto the file browser are
+sent to the folder open on the remote ("Drop to send to Desk"); folders are
+left out (send the files in them). Names with `/` or `\` are refused, here and
+in the web console.
+
 **On a wide screen** (an unfolded foldable, a tablet, a computer) this
 device's files sit beside the remote's, like FileZilla. Tap a file, or drag
 it across, to copy it to the folder open on the other side; folders copy
@@ -92,10 +109,14 @@ number. On a phone or tablet, "this device" is Periscope's own folder; use
 
 Opened from a terminal, the browser starts in the folder the terminal is in.
 
-The web console's file browser works the same way: **Refresh**, **Download**
-in each file's menu, a row for each file in Transfers (sent, Failed or
-Canceled, the rest of the queue still sent after one fails), and a folder
-that won't open says so with **Try Again**.
+The web console's file browser works the same way: titled **Files on**
+the machine's name, **Refresh**, **Download** in each file's menu, a row for
+each file in Transfers (sent, Failed or Canceled, the rest of the queue
+still sent after one fails), "report.pdf sent to Desk." once they're
+through, and a folder that won't open says so with **Try Again**. Uploads
+through the web console go up to 100 MB each to a computer (1 GB over a
+terminal's SFTP); a bigger file is marked Failed with "Up to 100 MB at a
+time." before anything is sent.
 
 ## Copy and paste over RDP
 

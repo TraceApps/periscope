@@ -168,7 +168,9 @@ computer's own monitors are all you need.
   needs a browser that can write to one (Chrome, Edge); others save to
   their downloads.
 - **Transfers** lists each file on its way with how far it's come, and
-  **Cancel** stops one; nothing half-written is left on either side. One the
+  **Cancel** stops one; nothing half-written is left on either side (a file
+  that fails part way is removed from the computer, and one being saved
+  into a folder you chose is removed there too, in Chrome and Edge). One the
   person at the computer stopped says **Stopped** ("They stopped this
   transfer.").
 

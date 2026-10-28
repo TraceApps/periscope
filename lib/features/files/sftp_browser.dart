@@ -119,6 +119,18 @@ class SftpBrowser implements RemoteFiles {
   /// take above (an odd spelling), so back can always leave.
   static bool atTop(String path) => isRoot(path) || parent(path) == path;
 
+  /// Where an upload to [path] is written until it's whole, the agent's and
+  /// the web console's name for it (periscope-stream's host_files
+  /// part_name): beside it, hidden where a leading dot hides it.
+  static String partPath(String path) {
+    final i = path.lastIndexOf(_separator);
+    return '${path.substring(0, i + 1)}.${path.substring(i + 1)}.periscope-part';
+  }
+
+  /// Whether [name] is a file still on its way ([partPath]), left out of
+  /// every listing.
+  static bool isPart(String name) => name.endsWith('.periscope-part');
+
   /// The directory above [path], or [path] itself at the root.
   static String parent(String path) {
     if (path.isEmpty) return '/';
@@ -146,7 +158,7 @@ class SftpBrowser implements RemoteFiles {
     final names = await _sftp.listdir(path);
     final entries = <RemoteEntry>[
       for (final n in names)
-        if (n.filename != '.' && n.filename != '..')
+        if (n.filename != '.' && n.filename != '..' && !isPart(n.filename))
           RemoteEntry(
             name: n.filename,
             path: join(path, n.filename),
@@ -195,7 +207,7 @@ class SftpBrowser implements RemoteFiles {
     // Written beside it, and put in its place once all of it is there: a
     // stopped or broken upload leaves the file that was there (or none),
     // never a truncated one, as the agent does with its .part files.
-    final part = '$remotePath.periscope-part';
+    final part = partPath(remotePath);
     final file = await _sftp.open(
       part,
       mode:

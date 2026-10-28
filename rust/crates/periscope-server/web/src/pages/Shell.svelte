@@ -9,6 +9,7 @@
   import Avatar from '../lib/Avatar.svelte';
   import { untrack } from 'svelte';
   import { t } from '../lib/i18n.js';
+  import { mayLeave } from '../lib/uploads.js';
   import { menuKeys } from '../lib/menu-keys.js';
   import { clearPreviews } from '../lib/term-preview-store.js';
   import { api, session } from '../lib/api.js';
@@ -181,6 +182,8 @@
 
   function go(e, to, from) {
     e?.preventDefault();
+    // Files still on their way: asked first (leaving stops them).
+    if (!mayLeave(t('filesLeaveBody'))) return;
     menuOpen = false;
     const change = () => {
       navigated = true;

@@ -22,6 +22,22 @@
 ### Fixed
 
 - **The web terminal's ended page says why the last reconnect try failed,** behind Details, once the tries run out, as the app's.
+- **The app's file browser takes files dragged in from your desktop,** sent to the folder open on the remote, as the web console's does; folders are left out, and it says so.
+- **Files picked while others are still sending wait their turn in the list,** each with its own Cancel, and go to the folder that was open when you picked them (the app and the web console; the browser viewer already did). The web console's Send Files in a Remote Desktop session lists the waiting ones too.
+- **The web console's file browser is titled "Files on" the machine's name,** as in the app, and the app says "report.pdf sent to Desk." when uploads are through, as the web console does.
+- **Leaving a file browser while files are on their way asks first,** in the app and the web console (closing or reloading the tab too); leaving stops them and nothing half sent is kept. A web terminal's Files panel keeps its uploads going while it's closed.
+- **Files copied to a computer to paste there, and files copied on it to paste here, show how far along with Cancel,** and saving the computer's copied files counts up ("Saving 2 of 5") rather than staying at 1.
+- **The web console's upload limits are said as every size is shown:** 100 MB to a computer and 1 GB over a terminal's SFTP (in powers of 1024), and a file over the limit is marked Failed before anything is sent, rather than after sending 100 MB of it.
+
+### Fixed
+
+- **A transfer's progress and Cancel in a session can't be lost any more:** another notice used to replace it for good, leaving the transfer running with no way to stop it. It now comes back once the other notice has had its turn, and never times out.
+- **Uploads stop at once when an agent session reconnects in place,** rather than sending the rest of the file for nothing and then failing; Cancel works while a send waits for the connection too.
+- **Web console uploads to a computer stop and are cleaned up when its agent loses the connection to the server:** before, the half-written file and its Stop in the tray stayed until the agent restarted (and the file after that).
+- **Nothing half sent is left behind any more:** a web console upload whose page closed or whose file browser went away kept sending unseen; a browser viewer upload that failed (not canceled) left its partial file on the computer; and a canceled or failed download in the browser viewer left an empty file where you chose to save it.
+- **Partial uploads are never listed:** every side writes them under one hidden name (`.report.pdf.periscope-part`), and the agent's, the app's SFTP and the web terminal's lists leave them out.
+- **Every upload tells the computer its size,** so its tray says "3.2 MB of 10.0 MB" and it checks all of it came: the app's drag between panes and the web console's uploads didn't.
+- **New Folder and Rename refuse names with / or \ in the web console, as in the app, and both say why** ("A name can't have / or \ in it.") rather than doing nothing.
 - **Security updates for the app, agent and server's encrypted connections:** rustls 0.23.46 and the certificate checks behind it (rustls-webpki, webpki-roots), with fixes for published advisories, and the same for two cryptography libraries and tokio.
 - **A computer no longer shows Asleep on the server for hours after it wakes:** if the network went away while its agent was connecting (a card dropping out a moment after waking), the agent waited on that connection forever and never tried again. Each step of connecting now gives up after 10 seconds and tries again.
 - **The browser viewer's toolbar tab is easy to tap on an iPhone in portrait:** it sat under the status bar, where Safari gives taps to the system, and so did the top of the toolbar. Both sit below it now, and on a touch screen the tab takes a bigger tap.

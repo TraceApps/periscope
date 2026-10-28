@@ -231,6 +231,16 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         }
     }
     let _dropped = Dropped(status);
+    // The web file browser's transfers end with this connection: the server
+    // can't reach them once it's gone (its cancel goes nowhere), so a file
+    // half written goes and the tray's Stop with it.
+    struct EndFiles;
+    impl Drop for EndFiles {
+        fn drop(&mut self) {
+            end_files();
+        }
+    }
+    let _end_files = EndFiles;
     read_timeout(&mut ws, Duration::from_secs(1));
     // A write held up as long as the server may stay silent: the connection is gone.
     write_timeout(&mut ws, SILENT_FOR);
@@ -335,11 +345,13 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
             told_displays = displays.revision;
         }
         // Files the server asked for (its web file browser): what the worker
-        // has ready goes up, and while one is under way the loop turns quickly.
-        let browsing = files_active();
-        if browsing {
-            read_timeout(&mut ws, Duration::from_millis(15));
-            while let Some(out) = FILES.get().and_then(|f| f.lock().unwrap().next()) {
+        // has ready goes up, every turn (a read never waits long on a full
+        // queue), and while one is asked for or under way the loop turns
+        // quickly.
+        let browsing = files_active() || (FILES.lock().unwrap().is_some() && !crate::files::on_its_way().is_empty());
+        read_timeout(&mut ws, if browsing { Duration::from_millis(15) } else { Duration::from_secs(1) });
+        {
+            while let Some(out) = next_files_out() {
                 use base64::Engine as _;
                 let msg = match out {
                     crate::files::Out::Text(t) => json!({ "type": "files_out", "msg": serde_json::from_str::<serde_json::Value>(&t).unwrap_or_default() }),
@@ -347,8 +359,6 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
                 };
                 ws.send(Message::text(msg.to_string()))?;
             }
-        } else {
-            read_timeout(&mut ws, Duration::from_secs(1));
         }
         // Checks of another computer that have finished (Check From the Network).
         for answer in crate::probe::drain() {
@@ -422,8 +432,9 @@ fn asleep_between(on_clock: Duration, on_timer: Duration) -> bool {
     on_clock > on_timer + Duration::from_secs(20)
 }
 
-/// The file worker behind the server's web file browser, made when first asked.
-static FILES: std::sync::OnceLock<Mutex<crate::files::Files>> = std::sync::OnceLock::new();
+/// The file worker behind the server's web file browser, made when first
+/// asked, and ended with the connection to the server ([end_files]).
+static FILES: Mutex<Option<crate::files::Files>> = Mutex::new(None);
 
 /// When a file request last came, in seconds since the epoch.
 static FILES_LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -435,8 +446,22 @@ fn files_active() -> bool {
     last != 0 && crate::access::now().saturating_sub(last) < 90
 }
 
-fn files() -> &'static Mutex<crate::files::Files> {
-    FILES.get_or_init(|| Mutex::new(crate::files::Files::start(None)))
+/// [f] with the web file browser's worker, started if need be.
+fn with_files(f: impl FnOnce(&crate::files::Files)) {
+    f(FILES.lock().unwrap().get_or_insert_with(|| crate::files::Files::start(None)));
+}
+
+/// The next thing the worker has for the server.
+fn next_files_out() -> Option<crate::files::Out> {
+    FILES.lock().unwrap().as_ref().and_then(crate::files::Files::next)
+}
+
+/// The connection to the server is gone: its file worker goes with it, so
+/// files half written are removed, reads stop, and nothing stays in the
+/// tray's Files on Their Way.
+fn end_files() {
+    let files = FILES.lock().unwrap().take();
+    drop(files);
 }
 
 /// What the server asks, and the answer to send back.
@@ -499,14 +524,14 @@ fn handle(
         // protocol of files.rs), and file bytes for a write.
         "files" if !help => {
             FILES_LAST.store(crate::access::now(), std::sync::atomic::Ordering::Relaxed);
-            files().lock().unwrap().text(&m["req"].to_string());
+            with_files(|f| f.text(&m["req"].to_string()));
             None
         }
         "files_bin" if !help => {
             use base64::Engine as _;
             FILES_LAST.store(crate::access::now(), std::sync::atomic::Ordering::Relaxed);
             if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(m["b64"].as_str()?) {
-                files().lock().unwrap().binary(&bytes);
+                with_files(|f| f.binary(&bytes));
             }
             None
         }
@@ -701,6 +726,49 @@ fn no_delay(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>) {
         _ => return,
     };
     let _ = tcp.set_nodelay(true);
+}
+
+#[cfg(test)]
+mod files_tests {
+    use super::*;
+    use std::time::Instant;
+
+    fn until(what: &str, mut done: impl FnMut() -> bool) {
+        let by = Instant::now() + Duration::from_secs(5);
+        while !done() {
+            assert!(Instant::now() < by, "{what}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn a_web_upload_half_written_goes_with_the_connection_to_the_server() {
+        let dir = std::env::temp_dir().join(format!("periscope-web-files-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let to = dir.join("big.bin");
+        let part = dir.join(".big.bin.periscope-part");
+        with_files(|f| f.text(&json!({ "op": "write", "id": 7, "path": to, "size": 1000 }).to_string()));
+        let mut ready = None;
+        until("no answer to the write", || {
+            if let Some(crate::files::Out::Text(t)) = next_files_out() {
+                ready = Some(serde_json::from_str::<serde_json::Value>(&t).unwrap());
+            }
+            ready.is_some()
+        });
+        assert_eq!(ready.unwrap()["ready"], true);
+        let mut bytes = 7u32.to_be_bytes().to_vec();
+        bytes.extend_from_slice(&[1u8; 100]);
+        with_files(|f| f.binary(&bytes));
+        until("no part file", || part.exists());
+        assert!(crate::files::on_its_way().iter().any(|g| g.path == to.display().to_string()));
+        // The connection to the server drops.
+        end_files();
+        until("the part file stayed", || !part.exists());
+        until("still in the tray", || !crate::files::on_its_way().iter().any(|g| g.path == to.display().to_string()));
+        assert!(!to.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 #[cfg(test)]

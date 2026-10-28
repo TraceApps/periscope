@@ -9752,6 +9752,32 @@ class AppLocalizationsEn extends AppLocalizations {
       'Folders were left out: send the files in them instead.';
 
   @override
+  String get filesWaiting => 'Waiting';
+
+  @override
+  String get filesNameNoSlash => 'A name can\'t have / or \\ in it.';
+
+  @override
+  String filesUploadTooBig(String size) {
+    return 'Up to $size at a time.';
+  }
+
+  @override
+  String get filesLeaveTitle => 'Stop Transfers?';
+
+  @override
+  String get filesLeaveBody =>
+      'Files are still on their way. Leaving stops them, and nothing half sent is kept.';
+
+  @override
+  String get filesLeave => 'Stop and Leave';
+
+  @override
+  String fileClipGettingPercent(String host, int percent) {
+    return 'Copying from $host: $percent%';
+  }
+
+  @override
   String get filesSignInNote =>
       'Nothing you type here is saved. It goes to the server only to sign in, and the server keeps the connection only while this page is open.';
 

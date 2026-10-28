@@ -19,6 +19,22 @@ void main() {
   });
 
   group('paths', () {
+    // One name for a file on its way on every side (the agent's, the web
+    // terminal's), left out of listings.
+    test('an upload is written under the agent\'s part name', () {
+      expect(
+        SftpBrowser.partPath('/home/jo/report.pdf'),
+        '/home/jo/.report.pdf.periscope-part',
+      );
+      expect(
+        SftpBrowser.partPath(r'C:\Users\jo\a.txt'),
+        r'C:\Users\jo\.a.txt.periscope-part',
+      );
+      expect(SftpBrowser.isPart('.report.pdf.periscope-part'), isTrue);
+      expect(SftpBrowser.isPart('report.pdf.periscope-part'), isTrue);
+      expect(SftpBrowser.isPart('report.pdf'), isFalse);
+    });
+
     test('join', () {
       expect(SftpBrowser.join('/home/a', 'b'), '/home/a/b');
       expect(SftpBrowser.join('/', 'b'), '/b');

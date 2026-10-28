@@ -10,3 +10,8 @@ String safeFileName(String name) {
   if (cleaned.isEmpty || cleaned == '.' || cleaned == '..') return 'file';
   return cleaned;
 }
+
+/// Whether [name] (a new folder's, or a new name) has a path separator in
+/// it: refused with filesNameNoSlash, as the web console's uploads.js
+/// hasSeparator (the same cases in both tests).
+bool nameHasSeparator(String name) => name.contains('/') || name.contains(r'\');

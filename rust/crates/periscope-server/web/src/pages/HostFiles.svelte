@@ -129,7 +129,8 @@
 
 <header class="head">
   <button class="link" type="button" onclick={onBack}>&larr; {backLabel}</button>
-  <h1>{host?.label ?? t('navFiles')}</h1>
+  <!-- The app's title: "Files on {host}". -->
+  <h1>{host ? t('filesTitle', { host: host.label }) : t('navFiles')}</h1>
   {#if host && stage === 'files'}
     <span class="end">
       {#if host.protocol === 'ssh'}<button class="button small" type="button" onclick={() => onTerminal(host)}><Icon name="terminal" size={16} />{t('hostCardOpenTerminal')}</button>{/if}

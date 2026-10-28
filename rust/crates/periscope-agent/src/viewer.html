@@ -2861,6 +2861,11 @@ class FileLink {
       await this.ask('end', {}, id).catch(e => {
         throw state.error && !e.stopped ? Object.assign(new Error(state.error), { stopped: state.stopped }) : e;
       });
+    } catch (e) {
+      // Whatever ended it (a file that couldn't be read here too), the
+      // computer is told to stop and drop what it half wrote, as the app's.
+      this.cancel(id);
+      throw e;
     } finally {
       this.writes.delete(id);
     }
@@ -3237,10 +3242,14 @@ function wireFiles() {
   // gathered and saved at the end.
   async function download(full, name) {
     let file = null;
+    let handle = null;
     if (asksWhere() && window.showSaveFilePicker) {
-      try { file = await (await showSaveFilePicker({ suggestedName: name })).createWritable(); }
-      catch (e) { if (e.name === 'AbortError') return; }
+      try { handle = await showSaveFilePicker({ suggestedName: name }); file = await handle.createWritable(); }
+      catch (e) { if (e.name === 'AbortError') return; handle = null; }
     }
+    // Stopped or failed: nothing half saved kept (the picker made the file;
+    // remove() where the browser has it, as Chrome and Edge do).
+    const discard = async () => { try { await file?.abort?.(); } catch {} try { await handle?.remove?.(); } catch {} };
     const t = transfer(name, false, 0);
     const parts = [];
     let writing = Promise.resolve();
@@ -3263,12 +3272,12 @@ function wireFiles() {
         t.state = 'done'; t.show();
       },
       fail: (why, stopped) => {
-        file?.abort?.();
+        discard();
         Object.assign(t, stopped ? { state: 'stopped', why: 'They stopped this transfer.' } : { state: 'failed', why: `Download failed: ${why}` });
         t.show();
       },
     });
-    t.onStop = () => { link.cancel(id); file?.abort?.(); };
+    t.onStop = () => { link.cancel(id); discard(); };
   }
   // One after another, into [dir].
   let sending = Promise.resolve();
@@ -3463,9 +3472,10 @@ function wireFiles() {
             await writing;
             await out.close();
           } catch (e) {
-            // Stopped part way: the half-written file goes.
-            await out.abort?.();
-            if (stopped) { try { await dir.removeEntry(parts.at(-1)); } catch {} break; }
+            // Stopped or failed part way: the half-written file goes.
+            try { await out.abort?.(); } catch {}
+            try { await dir.removeEntry(parts.at(-1)); } catch {}
+            if (stopped) break;
             throw e;
           }
         } else {

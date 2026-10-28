@@ -1,9 +1,11 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
@@ -89,6 +91,10 @@ class _Transfer {
   /// Stopped by the person at the other end (a phone being helped).
   bool stoppedThere = false;
 
+  /// Queued behind another upload, not started yet (listed all the same,
+  /// with its Cancel, as the browser's rows).
+  bool waiting = false;
+
   bool get settled => finished || cancelled || stoppedThere || error != null;
 
   /// How it ended, from what was thrown: stopped by the person here or
@@ -140,6 +146,21 @@ class _FilesScreenState extends State<FilesScreen> {
   /// Files waiting for a folder to be picked for them (Send Here).
   List<XFile> _waiting = const <XFile>[];
 
+  /// Uploads waiting their turn, each with the folder open when it was
+  /// picked (as the browser viewer and the web console), and whether one
+  /// is going.
+  final List<(_Transfer, XFile, String)> _queue =
+      <(_Transfer, XFile, String)>[];
+  bool _pumping = false;
+
+  /// Files dragged over from this computer's desktop.
+  bool _dropping = false;
+
+  /// Leaving was asked about and agreed to (transfers stop).
+  bool _leaving = false;
+
+  bool get _going => _transfers.any((t) => !t.settled);
+
   bool get _phone => Platform.isAndroid || Platform.isIOS;
 
   @override
@@ -162,8 +183,56 @@ class _FilesScreenState extends State<FilesScreen> {
 
   @override
   void dispose() {
-    _client?.close();
+    // Nothing carries on unseen: what's going stops (the other end drops
+    // what it half wrote, a half download here goes), and the SSH
+    // connection closes once they've tidied up.
+    final going = _transfers.where((t) => !t.settled).toList();
+    for (final t in going) {
+      t.cancel.cancel();
+      if (t.waiting) t.cancelled = true;
+    }
+    _queue.clear();
+    final client = _client;
+    if (client != null) unawaited(_closeWhenSettled(client, going));
     super.dispose();
+  }
+
+  static Future<void> _closeWhenSettled(
+    SSHClient client,
+    List<_Transfer> going,
+  ) async {
+    final until = DateTime.now().add(const Duration(seconds: 10));
+    while (going.any((t) => !t.settled) && DateTime.now().isBefore(until)) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    client.close();
+  }
+
+  /// Leaving with transfers going: asked first, as the web console asks.
+  Future<void> _askToLeave() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.l10n.filesLeaveTitle),
+        content: Text(ctx.l10n.filesLeaveBody),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(ctx.l10n.commonCancel),
+          ),
+          FilledButton(
+            style: dangerButtonStyle(ctx),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(ctx.l10n.filesLeave),
+          ),
+        ],
+      ),
+    );
+    if (leave != true || !mounted) return;
+    setState(() => _leaving = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(Navigator.of(context).maybePop());
+    });
   }
 
   // Remote ---------------------------------------------------------------------
@@ -336,33 +405,89 @@ class _FilesScreenState extends State<FilesScreen> {
     await _sendAll(await leavingBriefly(openFiles));
   }
 
-  /// [files] sent to the remote folder open now, one after another.
+  /// [files] sent to the remote folder open now, one after another: all
+  /// listed at once, and a later pick waits its turn, still going to the
+  /// folder open when it was picked. Said when all are through, as the
+  /// web console says it.
   Future<void> _sendAll(List<XFile> files) async {
-    final browser = _browser;
-    if (browser == null) return;
+    if (_browser == null || files.isEmpty) return;
+    final folder = _path;
     for (final file in files) {
       final transfer = _track(
         file.name,
         upload: true,
         total: await file.length(),
-      );
-      try {
-        await browser.upload(
-          file.openRead(),
-          SftpBrowser.join(_path, file.name),
-          size: transfer.total,
-          onProgress: (n) {
-            if (mounted) setState(() => transfer.done = n);
-          },
-          cancel: transfer.cancel,
-        );
-        transfer.finished = true;
-      } catch (e) {
-        transfer.ended(e);
-      }
-      if (mounted) setState(() {});
+      )..waiting = true;
+      _queue.add((transfer, file, folder));
     }
-    if (files.isNotEmpty) await _open(_path);
+    if (_pumping) return;
+    _pumping = true;
+    var sent = 0;
+    String? first;
+    try {
+      while (_queue.isNotEmpty) {
+        final (transfer, file, to) = _queue.removeAt(0);
+        final browser = _browser;
+        if (transfer.cancel.cancelled || browser == null || !mounted) {
+          transfer
+            ..waiting = false
+            ..cancelled = true;
+          continue;
+        }
+        setState(() => transfer.waiting = false);
+        try {
+          await browser.upload(
+            file.openRead(),
+            SftpBrowser.join(to, file.name),
+            size: transfer.total,
+            onProgress: (n) {
+              if (mounted) setState(() => transfer.done = n);
+            },
+            cancel: transfer.cancel,
+          );
+          transfer.finished = true;
+          sent++;
+          first ??= file.name;
+        } catch (e) {
+          transfer.ended(e);
+        }
+        if (mounted) setState(() {});
+      }
+    } finally {
+      _pumping = false;
+    }
+    if (!mounted) return;
+    _toastSent(sent, first);
+    await _open(_path);
+  }
+
+  /// "report.pdf sent to Desk." or "3 files sent", as the web console.
+  void _toastSent(int sent, String? first) {
+    if (sent == 1 && first != null) {
+      _toast(tr.filesSentTo(first, widget.host.label));
+    } else if (sent > 1) {
+      _toast(tr.fileClipSent(sent));
+    }
+  }
+
+  /// Files dropped from this computer's desktop: sent to the folder open,
+  /// as the web console's drop. A folder can't be sent as one, so it's
+  /// left out, and said.
+  void _dropped(DropDoneDetails details) {
+    setState(() => _dropping = false);
+    if (_browser == null) return;
+    final files = <XFile>[];
+    var folders = false;
+    for (final f in details.files) {
+      if (f is DropItemDirectory ||
+          (f.path.isNotEmpty && FileSystemEntity.isDirectorySync(f.path))) {
+        folders = true;
+      } else {
+        files.add(f);
+      }
+    }
+    if (folders) _toast(tr.filesFoldersSkipped);
+    unawaited(_sendAll(files));
   }
 
   /// On a phone without the local pane: a remote file saved to Downloads.
@@ -398,7 +523,9 @@ class _FilesScreenState extends State<FilesScreen> {
       if (where != null) _toast(tr.filesSaved(where));
     } catch (e) {
       transfer.ended(e);
-      if (!transfer.cancelled && !transfer.stoppedThere) _toast(tr.filesDownloadFailed('$e'));
+      if (!transfer.cancelled && !transfer.stoppedThere) {
+        _toast(tr.filesDownloadFailed('$e'));
+      }
     } finally {
       if (temp.existsSync()) await temp.delete();
       if (mounted) setState(() {});
@@ -491,6 +618,9 @@ class _FilesScreenState extends State<FilesScreen> {
           (chunk) => chunk is Uint8List ? chunk : Uint8List.fromList(chunk),
         ),
         target,
+        // Told, as every upload tells it: the computer's tray says "of N"
+        // and checks all of it came.
+        size: entry.size,
         onProgress: (n) {
           if (mounted) setState(() => transfer.done = n);
         },
@@ -508,7 +638,13 @@ class _FilesScreenState extends State<FilesScreen> {
       await _copyToLocal(entry, _localPath);
       await _openLocal(_localPath);
     } else {
+      final before = _transfers.where((t) => t.upload && t.finished).length;
       await _copyToRemote(entry, _path);
+      if (!entry.isDirectory && mounted) {
+        final sent =
+            _transfers.where((t) => t.upload && t.finished).length - before;
+        _toastSent(sent, entry.name);
+      }
       await _open(_path);
     }
   }
@@ -546,34 +682,47 @@ class _FilesScreenState extends State<FilesScreen> {
     required String confirm,
   }) async {
     final controller = TextEditingController(text: initial);
+    String? problem;
     try {
       return await showDialog<String>(
         context: context,
-        builder: (ctx) {
-          void submit() {
-            final v = controller.text.trim();
-            if (v.isNotEmpty && !v.contains('/') && !v.contains(r'\')) {
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setInner) {
+            // A path separator: said, as the web console says it.
+            void submit() {
+              final v = controller.text.trim();
+              if (v.isEmpty) return;
+              if (nameHasSeparator(v)) {
+                setInner(() => problem = ctx.l10n.filesNameNoSlash);
+                return;
+              }
               Navigator.of(ctx).pop(v);
             }
-          }
 
-          return AlertDialog(
-            title: Text(title),
-            content: TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: InputDecoration(labelText: context.l10n.filesName),
-              onSubmitted: (_) => submit(),
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: Text(context.l10n.commonCancel),
+            return AlertDialog(
+              title: Text(title),
+              content: TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: context.l10n.filesName,
+                  errorText: problem,
+                ),
+                onChanged: (_) {
+                  if (problem != null) setInner(() => problem = null);
+                },
+                onSubmitted: (_) => submit(),
               ),
-              FilledButton(onPressed: submit, child: Text(confirm)),
-            ],
-          );
-        },
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: Text(context.l10n.commonCancel),
+                ),
+                FilledButton(onPressed: submit, child: Text(confirm)),
+              ],
+            );
+          },
+        ),
       );
     } finally {
       controller.dispose();
@@ -740,14 +889,25 @@ class _FilesScreenState extends State<FilesScreen> {
           // And never a trap: when the way up is itself what wouldn't open,
           // back leaves rather than trying it again; when a folder below this
           // one didn't open, back just clears that and stays.
+          // Transfers going: leaving is asked about first (they stop).
           canPop:
-              remoteAtRoot ||
-              !ready ||
-              (_failedPath != null &&
-                  _failedPath == SftpBrowser.parent(_path)) ||
-              !isSessionVisible(context),
+              !isSessionVisible(context) ||
+              ((!_going || _leaving) &&
+                  (remoteAtRoot ||
+                      !ready ||
+                      (_failedPath != null &&
+                          _failedPath == SftpBrowser.parent(_path)))),
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) return;
+            final leavingNow =
+                remoteAtRoot ||
+                !ready ||
+                (_failedPath != null &&
+                    _failedPath == SftpBrowser.parent(_path));
+            if (leavingNow && _going && !_leaving) {
+              unawaited(_askToLeave());
+              return;
+            }
             final up = SftpBrowser.parent(_path);
             if (_failedPath != null && _failedPath != up) {
               setState(() {
@@ -822,25 +982,27 @@ class _FilesScreenState extends State<FilesScreen> {
             body: Column(
               children: <Widget>[
                 Expanded(
-                  child: _twoPane
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            // Halves, or split on a foldable's crease.
-                            SizedBox(
-                              width: listPaneWidth(
-                                context,
-                                constraints.maxWidth,
-                                preferred: (constraints.maxWidth - 1) / 2,
-                                minDetail: 260,
-                              ),
-                              child: _localPane(localAtRoot),
+                  // Files dropped from this computer's desktop go to the
+                  // folder open on the remote, as the web console's drop.
+                  child: DropTarget(
+                    enable: !_phone && ready,
+                    onDragEntered: (_) => setState(() => _dropping = true),
+                    onDragExited: (_) => setState(() => _dropping = false),
+                    onDragDone: _dropped,
+                    child: Stack(
+                      children: <Widget>[
+                        Positioned.fill(
+                          child: _panes(constraints, localAtRoot, remoteAtRoot),
+                        ),
+                        if (_dropping)
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: _DropHere(host: widget.host.label),
                             ),
-                            VerticalDivider(width: 1, color: c.border),
-                            Expanded(child: _remotePane(remoteAtRoot)),
-                          ],
-                        )
-                      : _remotePane(remoteAtRoot),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
                 if (_waiting.isNotEmpty)
                   _PickBar(
@@ -862,13 +1024,48 @@ class _FilesScreenState extends State<FilesScreen> {
                     onClear: () => setState(
                       () => _transfers.removeWhere((t) => t.settled),
                     ),
-                    onCancel: (t) => setState(t.cancel.cancel),
+                    onCancel: (t) => setState(() {
+                      t.cancel.cancel();
+                      // Not started: it won't, and says Canceled now.
+                      if (t.waiting) {
+                        t
+                          ..waiting = false
+                          ..cancelled = true;
+                      }
+                    }),
                   ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+
+  /// Both sides on a wide screen, the remote's alone on a narrow one.
+  Widget _panes(
+    BoxConstraints constraints,
+    bool localAtRoot,
+    bool remoteAtRoot,
+  ) {
+    final c = PsColors.of(context);
+    if (!_twoPane) return _remotePane(remoteAtRoot);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        // Halves, or split on a foldable's crease.
+        SizedBox(
+          width: listPaneWidth(
+            context,
+            constraints.maxWidth,
+            preferred: (constraints.maxWidth - 1) / 2,
+            minDetail: 260,
+          ),
+          child: _localPane(localAtRoot),
+        ),
+        VerticalDivider(width: 1, color: c.border),
+        Expanded(child: _remotePane(remoteAtRoot)),
+      ],
     );
   }
 
@@ -1109,10 +1306,7 @@ class _Pane extends StatelessWidget {
         itemBuilder: (context, i) {
           if (!atRoot && i == 0) {
             return ListTile(
-              leading: Icon(
-                PsIcons.arrowElbowLeftUp,
-                color: c.textSecondary,
-              ),
+              leading: Icon(PsIcons.arrowElbowLeftUp, color: c.textSecondary),
               title: Text(context.l10n.filesUp),
               onTap: onUp,
             );
@@ -1137,9 +1331,7 @@ class _Pane extends StatelessWidget {
           final Widget tile = ListTile(
             leading: Icon(
               e.isDirectory
-                  ? (e.isLink
-                        ? PsIcons.folderStar
-                        : PsIcons.folder)
+                  ? (e.isLink ? PsIcons.folderStar : PsIcons.folder)
                   : _iconFor(e.name),
               color: e.isDirectory ? c.accent : c.textSecondary,
             ),
@@ -1222,20 +1414,10 @@ class _Pane extends StatelessWidget {
   static IconData _iconFor(String name) {
     final ext = name.contains('.') ? name.split('.').last.toLowerCase() : '';
     return switch (ext) {
-      'png' ||
-      'jpg' ||
-      'jpeg' ||
-      'gif' ||
-      'webp' ||
-      'svg' => PsIcons.fileImage,
+      'png' || 'jpg' || 'jpeg' || 'gif' || 'webp' || 'svg' => PsIcons.fileImage,
       'mp4' || 'mkv' || 'mov' || 'webm' => PsIcons.fileVideo,
       'mp3' || 'flac' || 'ogg' || 'wav' || 'm4a' => PsIcons.musicNote,
-      'zip' ||
-      'gz' ||
-      'xz' ||
-      'zst' ||
-      'tar' ||
-      '7z' => PsIcons.fileZip,
+      'zip' || 'gz' || 'xz' || 'zst' || 'tar' || '7z' => PsIcons.fileZip,
       'sh' ||
       'py' ||
       'rs' ||
@@ -1375,7 +1557,9 @@ class _TransferPanel extends StatelessWidget {
                             const SizedBox(height: 2),
                             LinearProgressIndicator(
                               minHeight: 3,
-                              value: x.total == null || x.total == 0
+                              value: x.waiting
+                                  ? 0
+                                  : x.total == null || x.total == 0
                                   ? (x.finished ? 1 : null)
                                   : (x.done / x.total!).clamp(0.0, 1.0),
                             ),
@@ -1396,8 +1580,14 @@ class _TransferPanel extends StatelessWidget {
                               ? context.l10n.filesCanceled
                               : x.stoppedThere
                               ? context.l10n.filesStopped
+                              : x.waiting
+                              ? context.l10n.filesWaiting
                               : formatBytes(x.done),
-                          style: monoStyle(context, size: 12, color: c.textFaint),
+                          style: monoStyle(
+                            context,
+                            size: 12,
+                            color: c.textFaint,
+                          ),
                         ),
                       ),
                       // While it runs: stopped here, the other end told,
@@ -1414,6 +1604,39 @@ class _TransferPanel extends StatelessWidget {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Over the files while some are dragged in from the desktop: "Drop to
+/// send to {host}", as the web console's.
+class _DropHere extends StatelessWidget {
+  const _DropHere({required this.host});
+
+  final String host;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.surface.withValues(alpha: 0.88),
+        border: Border.all(color: c.accent, width: 2),
+        borderRadius: BorderRadius.circular(Tk.radius),
+      ),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(PsIcons.uploadSimple, size: 28, color: c.accent),
+            const SizedBox(height: Tk.s2),
+            Text(
+              context.l10n.filesDropHere(host),
+              style: TextStyle(color: c.accent, fontWeight: FontWeight.w600),
+            ),
+          ],
         ),
       ),
     );

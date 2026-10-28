@@ -14,7 +14,7 @@ use std::time::Duration;
 use axum::Json;
 use axum::body::{Body, Bytes};
 use axum::extract::{Path, Query, State};
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::Response;
 use base64::Engine as _;
 use futures_util::StreamExt as _;
@@ -38,9 +38,36 @@ pub type Pending = std::sync::Mutex<HashMap<u32, mpsc::UnboundedSender<Frame>>>;
 
 static IDS: AtomicU32 = AtomicU32::new(1);
 
-/// How long an answer may take, and the most one upload may weigh.
+/// How long an answer may take, and the most one upload may weigh (100 MB
+/// as every size is shown, in powers of 1024; the browser checks it first,
+/// told it with each folder).
 const ANSWER_WITHIN: Duration = Duration::from_secs(30);
-const UPLOAD_MAX: usize = 100 * 1_000_000;
+pub const UPLOAD_MAX: usize = 100 * 1024 * 1024;
+
+/// What a browser is told of a file over [most]: the app's words
+/// (filesUploadTooBig), the size as every size is shown.
+pub fn too_big(most: u64) -> ApiError {
+    ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, format!("Up to {} at a time.", bytes(most)))
+}
+
+/// [n] bytes as the app and the web console show sizes (powers of 1024, the
+/// web's health.js bytes).
+pub fn bytes(n: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    let mut value = n as f64;
+    let mut unit = 0;
+    while value >= 1024.0 && unit < UNITS.len() - 1 {
+        value /= 1024.0;
+        unit += 1;
+    }
+    let digits = if unit == 0 || value >= 100.0 { 0 } else { 1 };
+    format!("{value:.digits$} {}", UNITS[unit])
+}
+
+/// The size the browser says it's sending (an upload's Content-Length).
+pub fn told_size(headers: &HeaderMap) -> Option<u64> {
+    headers.get(header::CONTENT_LENGTH)?.to_str().ok()?.trim().parse().ok()
+}
 /// The most file bytes in a message to the agent (files.rs's CHUNK).
 const CHUNK: usize = 48 * 1024;
 
@@ -189,7 +216,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>, 
             a["name"].as_str().unwrap_or("").to_lowercase().cmp(&b["name"].as_str().unwrap_or("").to_lowercase())
         })
     });
-    Ok(Json(json!({ "path": path, "entries": entries, "downloads": downloads })))
+    Ok(Json(json!({ "path": path, "entries": entries, "downloads": downloads, "upload_most": UPLOAD_MAX })))
 }
 
 /// The last part of [path], whichever separator it uses.
@@ -257,13 +284,21 @@ pub async fn upload(
     ip: ClientIp,
     Path(id): Path<i64>,
     Query(w): Query<Where>,
+    headers: HeaderMap,
     body: Body,
 ) -> ApiResult<Json<Value>> {
     let name = allowed(&app, &user, id)?;
     if w.path.is_empty() {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "Where should it go?"));
     }
-    let mut call = Call::start(&app, id, json!({ "op": "write", "path": w.path }))?;
+    // The size, when the browser says it: refused before a byte goes if
+    // it's too big, and told to the agent (its tray's "of N", and its
+    // check that all of it came), as the app and the viewer tell it.
+    let size = told_size(&headers);
+    if size.is_some_and(|n| n > UPLOAD_MAX as u64) {
+        return Err(too_big(UPLOAD_MAX as u64));
+    }
+    let mut call = Call::start(&app, id, json!({ "op": "write", "path": w.path, "size": size }))?;
     let ready = call.text().await?;
     if ready["ready"].as_bool() != Some(true) {
         return Err(ApiError::new(StatusCode::BAD_GATEWAY, "The computer wouldn't take it."));
@@ -278,7 +313,7 @@ pub async fn upload(
         let part = part.map_err(|_| ApiError::new(StatusCode::BAD_REQUEST, "The upload broke off."))?;
         total += part.len();
         if total > UPLOAD_MAX {
-            return Err(ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, format!("Up to {} MB at a time.", UPLOAD_MAX / 1_000_000)));
+            return Err(too_big(UPLOAD_MAX as u64));
         }
         while refused.is_none() {
             match call.rx.try_recv() {
@@ -380,5 +415,28 @@ mod refusal_tests {
         let failed = refusal(&json!({ "id": 1, "error": "Disk full" })).unwrap();
         assert_eq!(failed.0, StatusCode::BAD_REQUEST);
         assert!(refusal(&json!({ "id": 1, "ready": true })).is_none());
+    }
+}
+
+#[cfg(test)]
+mod size_tests {
+    use super::*;
+
+    #[test]
+    fn the_limit_is_said_as_sizes_are_shown() {
+        assert_eq!(UPLOAD_MAX, 104_857_600);
+        let e = too_big(UPLOAD_MAX as u64);
+        assert_eq!((e.0, e.1.as_str()), (StatusCode::PAYLOAD_TOO_LARGE, "Up to 100 MB at a time."));
+        assert_eq!(too_big(1024 * 1024 * 1024).1, "Up to 1.0 GB at a time.");
+    }
+
+    #[test]
+    fn the_size_comes_from_the_browsers_length() {
+        let mut h = HeaderMap::new();
+        assert_eq!(told_size(&h), None);
+        h.insert(header::CONTENT_LENGTH, "157286400".parse().unwrap());
+        assert_eq!(told_size(&h), Some(157_286_400));
+        h.insert(header::CONTENT_LENGTH, "nonsense".parse().unwrap());
+        assert_eq!(told_size(&h), None);
     }
 }

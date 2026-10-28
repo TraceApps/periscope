@@ -33,6 +33,8 @@
   import { throughServer, rttText, rttLevel } from '../lib/round-trip.js';
   import * as sessionPrefs from '../lib/session-prefs.js';
   import DisconnectConfirm from '../lib/DisconnectConfirm.svelte';
+  import { watchTransfers } from '../lib/uploads.js';
+  import { onDestroy } from 'svelte';
 
   let { id, onBack } = $props();
   // Settings > Remote Desktop's session choices, as the app's: read as the
@@ -1226,8 +1228,11 @@
     window.open(`/hosts/${target.id}/files`, '_blank', 'noopener');
   }
   // Send Files: to the session's shared drive (the Periscope drive on the
-  // computer), one after another, the panel showing them arrive.
-  let sendQueue = [];
+  // computer), one after another, the panel showing them arrive and those
+  // waiting their turn, each with its Cancel (as the file browser's rows).
+  let sendQueue = $state([]);
+  const forgetSending = watchTransfers(() => !!sending || sendQueue.length > 0);
+  onDestroy(() => { forgetSending(); sendQueue = []; sendingStop?.(); });
   function sendFiles(list) {
     const picked = [...(list ?? [])];
     if (!picked.length || !drive) return;
@@ -1235,6 +1240,9 @@
     sendQueue.push(...picked);
     if (!filesOpen) toggleFiles();
     if (idle) sendNext(0);
+  }
+  function unqueue(file) {
+    sendQueue = sendQueue.filter((f) => f !== file);
   }
   function sendNext(done) {
     const file = sendQueue.shift();
@@ -1587,6 +1595,8 @@
     <label class="button small">{t('fileClipSendFiles')}<input type="file" multiple hidden onchange={(e) => { sendFiles(e.currentTarget.files); e.currentTarget.value = ''; }}></label>
     {#if sending}<span class="small sending">{t('sessionSendingFile', { name: sending.name, done: bytes(sending.done), total: bytes(sending.total) })}
       <button class="button small text" type="button" aria-label={t('filesCancelTransfer', { name: sending.name })} onclick={() => sendingStop?.()}>{t('commonCancel')}</button></span>{/if}
+    {#each sendQueue as f, i (i)}<span class="small sending muted">{f.name}: {t('filesWaiting')}
+      <button class="button small text" type="button" aria-label={t('filesCancelTransfer', { name: f.name })} onclick={() => unqueue(f)}>{t('commonCancel')}</button></span>{/each}
     {#if driveError}<span class="error small" role="alert">{driveError}</span>{/if}
     <ul>
       {#each files as f (f.name)}

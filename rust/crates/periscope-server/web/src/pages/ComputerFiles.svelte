@@ -25,7 +25,8 @@
 
 <header class="head">
   <button class="link" type="button" onclick={onBack}><Icon name="arrow-left" size={16} />{backLabel}</button>
-  <h1>{device?.name ?? t('navFiles')}</h1>
+  <!-- The app's title: "Files on {host}". -->
+  <h1>{device ? t('filesTitle', { host: device.name }) : t('navFiles')}</h1>
 </header>
 
 {#if loadError}
