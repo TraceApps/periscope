@@ -338,6 +338,14 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
         work_dir: String::new(),
         remote_application_mode: false,
         rail_support_level: ironrdp_pdu::rdp::capability_sets::RailSupportLevel::empty(),
+        // Left to the server, as before: orientation from the desktop's
+        // shape, no physical size, a device scale of 100.
+        desktop_physical_size: None,
+        desktop_orientation: None,
+        device_scale_factor: None,
+        monitor_extended_layout: None,
+        relative_mouse_input: false,
+        rdp_version: ironrdp_pdu::gcc::RdpVersion::V5_PLUS,
     }
 }
 
@@ -902,6 +910,8 @@ where
         server_public_key,
         None,
     )
+    .map_err(|e| format!("could not finalize connection: {:#}", e.report()))?
+    .into_connected()
     .map_err(|e| format!("could not finalize connection: {:#}", e.report()))?;
     tracing::info!(
         "signed in; desktop {}x{}, waiting for the first picture",
@@ -1232,10 +1242,11 @@ where
                 .is_some_and(|dvc| dvc.processor().ready())
         {
             pending_resize = None;
-            match active_stage.encode_resize(w, h, scale, None) {
-                Some(Ok(frame)) => framed.write_all(&frame).map_err(write_failed)?,
-                Some(Err(e)) => tracing::warn!("resize request failed: {e}"),
-                None => {}
+            match resize_layout(w, h, scale).map(|layout| active_stage.encode_monitor_layout(&layout)) {
+                Ok(Some(Ok(frame))) => framed.write_all(&frame).map_err(write_failed)?,
+                Ok(Some(Err(e))) => tracing::warn!("resize request failed: {e}"),
+                Err(e) => tracing::warn!("resize request failed: {e}"),
+                Ok(None) => {}
             }
         }
 
@@ -1434,7 +1445,7 @@ where
 
         let handling = std::time::Instant::now();
         let outputs = active_stage
-            .process(&mut image, action, &payload)
+            .process(&mut image, action, &payload, framed.last_read_at())
             // The full report: the plain message is only "[payload error] PDU
             // error", which hides the channel, field and location that failed.
             .map_err(|e| format!("session error: {:#}", e.report()))?;
@@ -1503,6 +1514,23 @@ where
 /// pointer by as much instead; true once it says 10.12 (Devolutions/IronRDP
 /// #2115 lets the client choose).
 const CLIENT_ANNOUNCES_RELATIVE: bool = false;
+
+/// The one-monitor layout a resize asks for: [w]x[h] at the desktop [scale]
+/// (clamped to 100..=500), with the device scale left at 100, as the
+/// connection said it at the start (IronRDP's own resize derives 140 or 180
+/// from the desktop scale; a server would then hear two different ones).
+fn resize_layout(w: u32, h: u32, scale: Option<u32>) -> Result<ironrdp_displaycontrol::pdu::DisplayControlMonitorLayout, String> {
+    use ironrdp_displaycontrol::pdu::{DeviceScaleFactor, DisplayControlMonitorLayout, MonitorLayoutEntry, MonitorOrientation};
+    let orientation = if w < h { MonitorOrientation::Portrait } else { MonitorOrientation::Landscape };
+    let mut entry = MonitorLayoutEntry::new_primary(w, h).map_err(|e| e.to_string())?.with_orientation(orientation);
+    if let Some(scale) = scale {
+        entry = entry
+            .with_desktop_scale_factor(MonitorLayoutEntry::adjust_desktop_scale_factor(scale))
+            .map_err(|e| e.to_string())?
+            .with_device_scale_factor(DeviceScaleFactor::Scale100Percent);
+    }
+    DisplayControlMonitorLayout::new(&[entry]).map_err(|e| e.to_string())
+}
 
 /// A captured mouse's movement as RDP's relative mouse events, in pieces
 /// each within what one carries.
@@ -1920,6 +1948,20 @@ mod tests {
     fn egfx_is_always_advertised() {
         // krdp refuses clients that do not advertise the graphics pipeline.
         assert!(build_connector_config(&config(AuthMode::Auto)).support_dyn_vc_gfx_protocol);
+    }
+
+    #[test]
+    fn a_resize_keeps_the_device_scale_the_connection_said() {
+        use ironrdp_displaycontrol::pdu::{DeviceScaleFactor, MonitorOrientation};
+        // A phone at 3x: the desktop scale goes, the device scale stays 100.
+        let layout = resize_layout(1080, 2400, Some(300)).unwrap();
+        let m = &layout.monitors()[0];
+        assert_eq!(m.desktop_scale_factor(), Some(300));
+        assert_eq!(m.device_scale_factor(), Some(DeviceScaleFactor::Scale100Percent));
+        assert_eq!(m.orientation(), Some(MonitorOrientation::Portrait));
+        // Out of range is clamped rather than refused.
+        assert_eq!(resize_layout(1920, 1080, Some(900)).unwrap().monitors()[0].desktop_scale_factor(), Some(500));
+        assert_eq!(resize_layout(1920, 1080, None).unwrap().monitors()[0].desktop_scale_factor(), None);
     }
 
     #[test]

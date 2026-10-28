@@ -201,7 +201,7 @@ impl RdpServerDisplay for RedDesktop {
         }
     }
 
-    async fn updates(&mut self) -> ServerResult<Box<dyn RdpServerDisplayUpdates>> {
+    async fn updates(&mut self, _ctx: ironrdp_server::DisplayContext) -> ServerResult<Box<dyn RdpServerDisplayUpdates>> {
         Ok(Box::new(OneFrame {
             step: 0,
             wait_for_input: self.wait_for_input.clone(),

@@ -79,7 +79,7 @@ impl RdpServerDisplay for Display {
         }
     }
 
-    async fn updates(&mut self) -> ServerResult<Box<dyn RdpServerDisplayUpdates>> {
+    async fn updates(&mut self, _ctx: ironrdp_server::DisplayContext) -> ServerResult<Box<dyn RdpServerDisplayUpdates>> {
         Ok(Box::new(Once(false)))
     }
 }
@@ -118,11 +118,11 @@ impl ServerEventSender for Factory {
 }
 
 impl GfxServerFactory for Factory {
-    fn build_gfx_handler(&self) -> Box<dyn GraphicsPipelineHandler> {
+    fn build_gfx_handler(&self, _ctx: ironrdp_server::GfxContext) -> Box<dyn GraphicsPipelineHandler> {
         Box::new(Handler)
     }
 
-    fn build_server_with_handle(&self) -> Option<(GfxDvcBridge, GfxServerHandle)> {
+    fn build_server_with_handle(&self, _ctx: ironrdp_server::GfxContext) -> Option<(GfxDvcBridge, GfxServerHandle)> {
         let handle: GfxServerHandle =
             Arc::new(Mutex::new(GraphicsPipelineServer::new(Box::new(Handler))));
         *self.0.handle.lock().unwrap() = Some(handle.clone());

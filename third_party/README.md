@@ -96,29 +96,6 @@ exactly what Periscope changed:
 - The crate's examples, integration tests and dev-dependencies are left out, and
   doctests are off.
 
-## ironrdp-graphics
-
-IronRDP's `ironrdp-graphics` crate at revision b149f500 (the one
-`rust/Cargo.toml` pins), used through a `[patch]` entry there, with one
-change: `SrlDecoder` in `src/srl.rs` decodes the way FreeRDP does
-(`progressive_rfx_srl_read`), one entry at a time, with bits past the end of
-the stream reading as zero.
-
-RemoteFX Progressive refines tiles with SRL-coded upgrade passes. An encoder
-may stop writing an SRL stream once only zeros remain, and Windows does. IronRDP
-read each zero run to its end marker up front and required a trailing zero
-byte, so against a Windows 11 Pro VM with no GPU (which sends Progressive
-rather than H.264) every session ended within seconds of its first picture:
-first with `Srl(MissingTerminator)`, then, with only that check removed, with
-`Srl(Truncated)`. The raw-bit reader for the same upgrade passes already
-reads missing bits as zero. IronRDP's own 238 graphics tests pass, including
-its encode and decode round trips; three that expected truncation errors now
-check that missing bits read as zeros. Upstream master still has the old
-decoder (checked 2026-09-27).
-
-**Remove this once IronRDP decodes such streams**, then drop the `[patch]`
-entry.
-
 ## irondash_texture
 
 A vendored copy of the `irondash_texture` crate 0.5.0 (MIT) with one change:

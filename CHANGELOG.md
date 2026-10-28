@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Remote Desktop connections use a newer IronRDP:** Periscope now answers a Windows computer that measures the connection's speed during a session, with when each part really arrived.
+
 ### Fixed
 
 - **A computer no longer shows Asleep on the server for hours after it wakes:** if the network went away while its agent was connecting (a card dropping out a moment after waking), the agent waited on that connection forever and never tried again. Each step of connecting now gives up after 10 seconds and tries again.
