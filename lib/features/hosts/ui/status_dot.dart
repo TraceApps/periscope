@@ -26,6 +26,7 @@ class StatusDot extends StatelessWidget {
     this.size = 9,
     this.announce = true,
     this.inUse = false,
+    this.pulse = false,
     super.key,
   });
 
@@ -36,23 +37,33 @@ class StatusDot extends StatelessWidget {
   /// Someone is connected to it now.
   final bool inUse;
 
+  /// Something is under way (being woken): the dot breathes, as the web
+  /// console's StatusDot pulse (still with less motion).
+  final bool pulse;
+
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final (Color color, _Shape shape) = switch (status) {
-      Reachability.reachable => (c.reachable, inUse ? _Shape.inUse : _Shape.disc),
+      Reachability.reachable => (
+        c.reachable,
+        inUse ? _Shape.inUse : _Shape.disc,
+      ),
       Reachability.sleeping => (c.sleeping, _Shape.crescent),
       Reachability.unreachable => (c.unreachable, _Shape.ring),
       Reachability.unknown => (c.textFaint, _Shape.dotted),
     };
 
-    final dot = SizedBox(
+    Widget dot = SizedBox(
       width: size,
       height: size,
       child: CustomPaint(
         painter: _DotPainter(color: color, shape: shape),
       ),
     );
+    if (pulse && !MediaQuery.disableAnimationsOf(context)) {
+      dot = _Pulse(child: dot);
+    }
     if (!announce) return ExcludeSemantics(child: dot);
     final l = context.l10n;
     return Semantics(
@@ -68,6 +79,37 @@ class StatusDot extends StatelessWidget {
 }
 
 enum _Shape { disc, inUse, crescent, ring, dotted }
+
+/// Down to a third and back every 1.2 s, as the web's pulse keyframes.
+class _Pulse extends StatefulWidget {
+  const _Pulse({required this.child});
+  final Widget child;
+
+  @override
+  State<_Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 600),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: Tween<double>(
+      begin: 1,
+      end: 0.35,
+    ).animate(CurvedAnimation(parent: _c, curve: Curves.easeInOut)),
+    child: widget.child,
+  );
+}
 
 class _DotPainter extends CustomPainter {
   const _DotPainter({required this.color, required this.shape});
@@ -97,13 +139,12 @@ class _DotPainter extends CustomPainter {
         final moon = Path.combine(
           PathOperation.difference,
           Path()..addOval(Rect.fromCircle(center: center, radius: r * 0.92)),
-          Path()
-            ..addOval(
-              Rect.fromCircle(
-                center: center.translate(r * 0.42, -r * 0.36),
-                radius: r * 0.72,
-              ),
+          Path()..addOval(
+            Rect.fromCircle(
+              center: center.translate(r * 0.42, -r * 0.36),
+              radius: r * 0.72,
             ),
+          ),
         );
         canvas.drawPath(moon, paint);
       case _Shape.ring:

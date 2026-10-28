@@ -13,6 +13,7 @@ import '../../core/widgets/person_avatar.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import 'help_someone.dart';
+import 'manage/manage_common.dart' show untilText;
 import 'periscope_server.dart';
 import 'strength_meter.dart';
 import 'server_addresses.dart';
@@ -607,9 +608,23 @@ class _JoinDialogState extends State<_JoinDialog> {
   bool get _setup => widget.address != null;
   bool get _reset => _found?.kind == 'reset';
 
+  /// The server holds out for strong passwords: the hint says so, as the
+  /// web's pages do (asked up front, and kept by the strength judge).
+  bool _strongAsked = false;
+
+  /// The setup code came with the link: said, with Change to type another
+  /// (as the web's setup page).
+  bool _editingCode = false;
+
+  Future<void> _askStrong(String address) async {
+    final strong = await widget.server.strongPasswords(address);
+    if (strong != null && mounted) setState(() => _strongAsked = strong);
+  }
+
   @override
   void initState() {
     super.initState();
+    if (widget.address case final address?) unawaited(_askStrong(address));
     if (widget.code case final code?) _code.text = code;
     for (final c in <TextEditingController>[
       _link,
@@ -655,6 +670,7 @@ class _JoinDialogState extends State<_JoinDialog> {
     try {
       final found = await widget.server.inviteInfo(_link.text);
       if (!mounted) return;
+      if (found.usable && !found.used) unawaited(_askStrong(found.base));
       setState(() {
         _busy = false;
         _found = found;
@@ -761,15 +777,45 @@ class _JoinDialogState extends State<_JoinDialog> {
                       ? l.serverSetupBody
                       : _reset
                       ? l.serverLinkResetBody(_found!.person)
+                      // An admin's invite says so, as the web's page.
+                      : _found!.role == 'admin'
+                      ? l.inviteInvitedAdminBody(_found!.by)
                       : l.serverLinkInvitedBody(_found!.by),
                 ),
-                // The code from a pasted setup link is in already: on to
-                // the name.
-                if (_setup)
-                  _field(
-                    _code,
-                    l.serverSetupCode,
-                    autofocus: widget.code == null,
+                // The code from a pasted setup link is in already: said,
+                // with Change, and on to the name.
+                if (_setup && widget.code != null && !_editingCode)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Tk.s3),
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        Text(
+                          l.setupCodeFromLink,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        TextButton(
+                          onPressed: () => setState(() => _editingCode = true),
+                          child: Text(l.manageChange),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (_setup)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Tk.s3),
+                    child: TextField(
+                      controller: _code,
+                      autofocus: true,
+                      autocorrect: false,
+                      enabled: !_busy,
+                      decoration: InputDecoration(
+                        labelText: l.serverSetupCode,
+                        // Where it is, as the web's setup page says it.
+                        helperText: l.setupCodeHint('docker logs periscope'),
+                        helperMaxLines: 4,
+                      ),
+                    ),
                   ),
                 if (!_reset) ...<Widget>[
                   _field(
@@ -786,23 +832,40 @@ class _JoinDialogState extends State<_JoinDialog> {
                 ),
                 StrengthMeter(
                   password: _password,
-                  judge: (pw) => widget.server.passwordStrength(
-                    widget.address ?? _found!.base,
-                    pw,
-                    mine: <String>[_name.text, _username.text],
-                    // A reset: the server counts its person's own.
-                    token: _reset ? _found!.token : null,
-                  ),
+                  judge: (pw) async {
+                    final r = await widget.server.passwordStrength(
+                      widget.address ?? _found!.base,
+                      pw,
+                      mine: <String>[_name.text, _username.text],
+                      // A reset: the server counts its person's own.
+                      token: _reset ? _found!.token : null,
+                    );
+                    if (r != null && r.required != _strongAsked && mounted) {
+                      setState(() => _strongAsked = r.required);
+                    }
+                    return r;
+                  },
                   also: <Listenable>[_name, _username],
                   onOk: (ok) => setState(() => _strongOk = ok),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: Tk.s2),
                   child: Text(
-                    l.serverPasswordHint,
+                    _strongAsked
+                        ? l.accountPasswordHintStrong
+                        : l.serverPasswordHint,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
+                // When the link stops working, as the web's page ends.
+                if (_found?.expires case final expires? when !_setup)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Tk.s3),
+                    child: Text(
+                      l.joinWorksOnce(untilText(context, expires)),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
               ],
               if (_error != null) ...<Widget>[
                 const SizedBox(height: Tk.s3),

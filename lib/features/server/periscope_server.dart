@@ -35,6 +35,7 @@ class ServerDevice {
     this.sharedWith = 0,
     this.agent,
     this.agentVersion,
+    this.update,
     this.lastSeen,
     this.access = 'unattended',
     this.lastUsed,
@@ -63,6 +64,7 @@ class ServerDevice {
     sharedWith: (j['shared_with'] as num?)?.toInt() ?? 0,
     agent: j['agent'] as String?,
     agentVersion: j['agent_version'] as String?,
+    update: (j['update'] as Map?)?.cast<String, Object?>(),
     lastSeen: switch (j['last_seen']) {
       final num t => DateTime.fromMillisecondsSinceEpoch(t.toInt() * 1000),
       _ => null,
@@ -130,6 +132,10 @@ class ServerDevice {
   final String? agent;
   final String? agentVersion;
 
+  /// Where an update of its agent has got to, as the agent said it
+  /// ({state, percent, detail}); only while it's behind.
+  final Map<String, Object?>? update;
+
   /// When the server last heard from it.
   final DateTime? lastSeen;
 }
@@ -192,6 +198,12 @@ class InviteLink {
   bool get used => info['used'] == true;
   String get by => (info['by'] as String?) ?? '';
   String get person => (info['person'] as String?) ?? '';
+
+  /// The role an invite makes ("admin" or "member").
+  String get role => (info['role'] as String?) ?? 'member';
+
+  /// When the link stops working (Unix seconds), if the server said.
+  int? get expires => (info['expires'] as num?)?.toInt();
 
   InviteLink withInfo(Map<String, Object?> info) =>
       InviteLink(base, token, info);
@@ -740,6 +752,22 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Whether the server at [address] holds out for strong passwords (its
+  /// setup answer says, for the pages that set one); null when it can't be
+  /// asked.
+  Future<bool?> strongPasswords(String address) async {
+    final uri = Uri.tryParse('${normalize(address)}/api/setup');
+    if (uri == null || uri.host.isEmpty) return null;
+    try {
+      final r = await _client.get(uri).timeout(const Duration(seconds: 8));
+      if (r.statusCode != 200) return null;
+      final body = jsonDecode(r.body);
+      return body is Map ? body['strong_passwords'] as bool? : null;
+    } on Object {
+      return null;
+    }
+  }
+
   /// Whether the server at [address] is new and still needs its first
   /// account (set up with the code in its log). False when it can't be
   /// asked.
@@ -895,6 +923,8 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
         ];
         _error = null;
         _signedOut = false;
+        _settleUpdating();
+        _schedule();
       }
     } on ServerException catch (e) {
       _error = e.message;
@@ -1070,7 +1100,10 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
           ? _client.get(Uri.parse('$base/api$path'), headers: _auth)
           : _client.post(
               Uri.parse('$base/api$path'),
-              headers: <String, String>{..._auth, 'Content-Type': 'application/json'},
+              headers: <String, String>{
+                ..._auth,
+                'Content-Type': 'application/json',
+              },
               body: jsonEncode(body),
             ),
     );
@@ -1330,12 +1363,62 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
 
   void _schedule() {
     final want = signedIn && _watchers > 0 && _inFront;
-    if (want && _every == null) {
-      _every = Timer.periodic(const Duration(seconds: 10), (_) => refresh());
+    // Each second while an agent updates, so each step shows (as the web
+    // console's list); every 10 s otherwise.
+    final fast = _updateUnderWay;
+    if (want && (_every == null || fast != _everyFast)) {
+      _every?.cancel();
+      _everyFast = fast;
+      _every = Timer.periodic(
+        Duration(seconds: fast ? 1 : 10),
+        (_) => refresh(),
+      );
     } else if (!want) {
       _every?.cancel();
       _every = null;
     }
+  }
+
+  bool _everyFast = false;
+
+  /// Computers told to update from here, by id, and when: "Updating…" on
+  /// their cards until their agent says how it's going (or, saying
+  /// nothing for 12 s, or no longer behind, they're let go).
+  final Map<int, DateTime> _updating = <int, DateTime>{};
+
+  /// Whether computer [id] was told to update a moment ago.
+  bool updatingAgent(int id) => _updating.containsKey(id);
+
+  /// Marks computer [id] as told to update (or, [on] false, not after all).
+  void markUpdating(int id, {bool on = true}) {
+    if (on) {
+      _updating[id] = DateTime.now();
+    } else {
+      _updating.remove(id);
+    }
+    _schedule();
+    notifyListeners();
+  }
+
+  bool get _updateUnderWay =>
+      _updating.isNotEmpty ||
+      _devices.any(
+        (d) =>
+            d.agent == 'behind' &&
+            d.update != null &&
+            d.update!['state'] != 'failed',
+      );
+
+  /// Lets go of computers told to update whose agent has moved on (or never
+  /// answered), from the list just fetched.
+  void _settleUpdating() {
+    final now = DateTime.now();
+    _updating.removeWhere((id, at) {
+      final d = _devices.where((x) => x.id == id).firstOrNull;
+      return d == null ||
+          d.agent != 'behind' ||
+          (d.update == null && now.difference(at).inSeconds > 12);
+    });
   }
 
   @override

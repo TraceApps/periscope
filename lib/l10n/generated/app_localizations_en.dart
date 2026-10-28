@@ -6471,9 +6471,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Run it on each computer: it installs the agent and joins it here. A management tool runs it as SYSTEM or root, which installs for the whole computer without asking.';
 
   @override
-  String get deployKeyShowCommand => 'Install Command';
-
-  @override
   String get deployKeyRevoke => 'Turn Off';
 
   @override

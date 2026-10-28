@@ -18,6 +18,7 @@
   import AgentLogDialog from '../lib/AgentLogDialog.svelte';
   import StatusDot from '../lib/StatusDot.svelte';
   import Spinner from '../lib/Spinner.svelte';
+  import Modal from '../lib/Modal.svelte';
   import LoadError from '../lib/LoadError.svelte';
   import { toast } from '../lib/toast.svelte.js';
   import WakeFlow from '../lib/WakeFlow.svelte';
@@ -260,12 +261,12 @@
   // agent can; the session reconnects on its own once it is back.
   let confirmingRestart = $state(false);
   let restarting = $state(false);
-  async function restart() {
+  async function restart(close) {
     restarting = true;
     try {
       await api('POST', `/devices/${id}/restart`);
       toast(t('deviceRestarting', { pc: d.name }));
-      confirmingRestart = false;
+      close();
     } catch (e) {
       toast(e.message, { error: true });
     } finally {
@@ -577,15 +578,7 @@
         <div class="span"><dt>{t('deviceRestart')}</dt>
           <dd class="upd">
             <span class="muted small">{t('deviceRestartBody')}</span>
-            {#if confirmingRestart}
-              <span>{t('deviceRestartConfirm', { pc: d.name })}</span>
-              <div style="display: flex; gap: 8px;">
-                <button class="button small text" type="button" onclick={() => (confirmingRestart = false)}>{t('commonCancel')}</button>
-                <button class="button small danger" type="button" disabled={restarting} onclick={restart}>{t('powerRestart')}</button>
-              </div>
-            {:else}
-              <button class="button small" type="button" onclick={() => (confirmingRestart = true)}><Icon name="repeat" size={16} />{t('powerRestart')}</button>
-            {/if}
+            <button class="button small" type="button" onclick={() => (confirmingRestart = true)}><Icon name="repeat" size={16} />{t('powerRestart')}</button>
           </dd></div>
       {/if}
       {#if d.about?.id === 'windows'}
@@ -678,6 +671,19 @@
 
 {#if readingLog && d}
   <AgentLogDialog device={d} onClose={() => { readingLog = false; load(); }} />
+{/if}
+
+{#if confirmingRestart && d}
+  <!-- Restart and Reconnect asks first in a dialog, as the app's (it ends
+       whoever is connected for a moment, so the button carries the warning
+       tone). -->
+  <Modal title={t('deviceRestart')} onClose={() => (confirmingRestart = false)}>
+    {#snippet children()}<p class="muted">{t('deviceRestartConfirm', { pc: d.name })}</p>{/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button danger" type="button" disabled={restarting} onclick={() => restart(close)}>{t('powerRestart')}</button>
+    {/snippet}
+  </Modal>
 {/if}
 
 {#if removing && d}

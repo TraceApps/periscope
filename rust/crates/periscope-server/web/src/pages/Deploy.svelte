@@ -197,6 +197,9 @@
           </div>
         {/each}
       </div>
+    {:else}
+      <!-- None yet, as the app's row says it. -->
+      <Empty compact icon="monitor" title={t('computersNone')} />
     {/if}
   </section>
 

@@ -25,6 +25,7 @@ import '../../../core/widgets/settings_widgets.dart' show sectionHeadingStyle;
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../data/host_query.dart';
+import '../data/owner_line.dart';
 import '../../command/command_bar.dart';
 import '../../command/command_query.dart';
 import '../model/host.dart';
@@ -806,13 +807,7 @@ class _HostsScreenState extends State<HostsScreen> {
     if (groups.isEmpty || !scope.settings.showGroups) {
       if (note != null && scope.settings.showGroups) {
         return <_Section>[
-          _Section(
-            null,
-            loose,
-            hosts,
-            collapsed.contains(loose),
-            note: note,
-          ),
+          _Section(null, loose, hosts, collapsed.contains(loose), note: note),
         ];
       }
       return <_Section>[_Section(null, null, hosts, false)];
@@ -1663,8 +1658,15 @@ class _HostsScreenState extends State<HostsScreen> {
       case HostAction.share:
         final server = scope.server;
         if (server == null) return;
-        final on = await showShareHost(context, server, host);
-        if (on != null) scope.shared?.markSharedOut(host.id, on);
+        final now = await showShareHost(context, server, host);
+        if (now != null) {
+          scope.shared?.markSharedOut(
+            host.id,
+            now.everyone || now.people > 0,
+            everyone: now.everyone,
+            people: now.people,
+          );
+        }
       case HostAction.saveCopy:
         // The owner's host, as one's own: where it is and who to sign in as,
         // under a new id, in no group (theirs mean nothing here).
@@ -1695,9 +1697,17 @@ class _HostsScreenState extends State<HostsScreen> {
         final d = _device(host);
         if (server != null &&
             d != null &&
+            // One computer's question, as its page asks it (and the web's
+            // card): its name, and Uninstall the Agent Too.
             await (d.temporary
                 ? endHelpSession(context, server, d.id, host.label)
-                : bulkRemove(context, server, <int>[d.id]))) {
+                : removeComputer(
+                    context,
+                    server,
+                    d.id,
+                    host.label,
+                    online: d.online,
+                  ))) {
           unawaited(server.refresh());
         }
       case HostAction.delete:
@@ -1848,14 +1858,6 @@ class _HostsScreenState extends State<HostsScreen> {
                   ((inner + Tk.s4) / (260 + Tk.s4)).floor(),
                 );
                 final cardWidth = (inner - (columns - 1) * Tk.s4) / columns;
-                // A note line on every card where any host has one, so the
-                // rows stay even.
-                // The words under a lens grow with the text size.
-                final textScale =
-                    MediaQuery.textScalerOf(context).scale(14) / 14;
-                final anyNote = hosts.any(
-                  (h) => (h.notes ?? '').trim().isNotEmpty,
-                );
                 // List rows side by side on a wide window, each at least
                 // 520 wide so a row stays one glance; Compact is a table
                 // and keeps its one column.
@@ -1888,11 +1890,32 @@ class _HostsScreenState extends State<HostsScreen> {
                   child: HostCard(
                     key: ValueKey<String>(host.id),
                     host: host,
-                    sharedBy: owners[host.id],
-                    belongsTo: switch (device(host)) {
-                      final d? when !d.mine && d.manage => d.owner,
-                      _ => null,
+                    // Whose it is, in the web console's words.
+                    owner: switch (device(host)) {
+                      final d? => computerOwnerLine(
+                        context.l10n,
+                        temporary: d.temporary,
+                        mine: d.mine,
+                        manage: d.manage,
+                        owner: d.owner,
+                        sharedWith: d.sharedWith,
+                      ),
+                      null => hostOwnerLine(
+                        context.l10n,
+                        sharedBy: owners[host.id],
+                        everyone:
+                            sharesOut?.shareOf(host.id)?.everyone ?? false,
+                        people: sharesOut?.shareOf(host.id)?.people ?? 0,
+                        sharedOut: sharesOut?.isSharedOut(host.id) ?? false,
+                      ),
                     },
+                    // A tag on a card narrows the list to it, as the Tags
+                    // filter (and the web console's tag pills) do.
+                    onTag: (t) => setState(
+                      () =>
+                          _search.text = toggleToken(_search.text, tagToken(t)),
+                    ),
+                    tagOn: (t) => hasToken(_search.text, tagToken(t)),
                     synced:
                         syncOn &&
                         _ownHost(host) &&
@@ -1902,7 +1925,6 @@ class _HostsScreenState extends State<HostsScreen> {
                       final d? => _picked.contains(d.id),
                       null => _pickedHosts.contains(host.id),
                     },
-                    sharedOut: sharesOut?.isSharedOut(host.id) ?? false,
                     status: _status[host.id] ?? Reachability.unknown,
                     preview: showPreviews && !host.protocol.overSsh
                         ? scope.previews.previewFor(host.id)
@@ -2135,48 +2157,59 @@ class _HostsScreenState extends State<HostsScreen> {
                                         ? _splitRows(
                                             count: section.hosts.length,
                                             widths: split,
-                                            // Tall enough for the wider
-                                            // side's lens.
-                                            height: grid
-                                                ? HostCard.gridExtent(
-                                                    split.$2,
-                                                    note: anyNote,
-                                                    textScale: textScale,
-                                                  )
-                                                : null,
+                                            // As tall as the taller side.
+                                            height: null,
                                             gap: grid
                                                 ? Tk.s4
                                                 : (dense ? Tk.s1 : Tk.s3),
                                             cell: (j) => card(section.hosts[j]),
                                           )
                                         : grid
-                                        ? SliverGrid(
-                                            gridDelegate:
-                                                SliverGridDelegateWithFixedCrossAxisCount(
-                                                  crossAxisCount: columns,
-                                                  mainAxisSpacing: Tk.s4,
-                                                  crossAxisSpacing: Tk.s4,
-                                                  // The lens is 16:10 of
-                                                  // whatever width a column
-                                                  // gets (previews or not:
-                                                  // off, it shows the
-                                                  // system's mark); the words
-                                                  // below are fixed. A note
-                                                  // line where any host has
-                                                  // one.
-                                                  mainAxisExtent:
-                                                      HostCard.gridExtent(
-                                                        cardWidth,
-                                                        note: anyNote,
-                                                        textScale: textScale,
-                                                      ),
-                                                ),
-                                            delegate:
-                                                SliverChildBuilderDelegate(
-                                                  (context, j) =>
-                                                      card(section.hosts[j]),
-                                                  childCount:
-                                                      section.hosts.length,
+                                        // Rows of cards, each row as tall
+                                        // as its tallest card, so a card's
+                                        // tags and whose it is wrap onto
+                                        // more lines rather than being cut
+                                        // off (the web console's grid).
+                                        ? SliverList.separated(
+                                            itemCount:
+                                                (section.hosts.length / columns)
+                                                    .ceil(),
+                                            separatorBuilder: (_, _) =>
+                                                const SizedBox(height: Tk.s4),
+                                            itemBuilder: (context, r) =>
+                                                IntrinsicHeight(
+                                                  child: Row(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .stretch,
+                                                    children: <Widget>[
+                                                      for (
+                                                        var k = 0;
+                                                        k < columns;
+                                                        k++
+                                                      ) ...<Widget>[
+                                                        if (k > 0)
+                                                          const SizedBox(
+                                                            width: Tk.s4,
+                                                          ),
+                                                        SizedBox(
+                                                          width: cardWidth,
+                                                          child:
+                                                              r * columns + k <
+                                                                  section
+                                                                      .hosts
+                                                                      .length
+                                                              ? card(
+                                                                  section
+                                                                      .hosts[r *
+                                                                          columns +
+                                                                      k],
+                                                                )
+                                                              : null,
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
                                                 ),
                                           )
                                         : SliverList.separated(

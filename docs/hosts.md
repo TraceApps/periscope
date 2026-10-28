@@ -151,15 +151,17 @@ counts them all: "11 computers, 5 online, 2 asleep".
 
 - **View**, after Sort, picks how the list looks: **Grid** (cards with
   previews), **List** (rows with a thumbnail), **Compact** (one line per
-  host, for a long list) or **Automatic** (a grid when there's room).
+  host, for a long list, with its status and **Connect** or **Wake**) or **Automatic** (a grid when there's room).
   It also turns previews and groups on or off; **Show Groups** off gives
   one list, sorted as chosen. Settings > Appearance has the same options.
 - **Previews** show each desktop as you last saw it, and the picture shows
   the machine's state too: as it is when it's online, dimmed and tinted
   blue when it's asleep, and only its system's logo when it's off or there's
   no picture yet (or previews are off). Under it, the status in words, and
-  the address; asleep, **Wake** takes the address's place. The web
-  console's cards look the same.
+  the address; asleep, **Wake** takes the address's place. Under that,
+  whose it is ("Shared by Alex", "Shared with 2 people") and its tags,
+  wrapping onto more lines rather than cut off; tap a tag to show only
+  what has it. The web console's cards look the same.
 - **What it runs**: once Periscope knows a machine's operating system, its
   logo sits in the bottom-right corner of the preview and its name is on the
   card, and **Edit Host > System** shows the details (name, version, kernel

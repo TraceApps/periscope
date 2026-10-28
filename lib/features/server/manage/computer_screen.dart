@@ -26,6 +26,7 @@ import '../../wake/wake_via_picker.dart';
 import '../periscope_server.dart';
 import 'events.dart';
 import 'agent_logs.dart';
+import 'agent_update.dart';
 import 'about_facts.dart';
 import 'ping_view.dart';
 import 'manage_common.dart';
@@ -52,15 +53,31 @@ class _ComputerScreenState extends State<ComputerScreen>
   @override
   void initState() {
     super.initState();
-    // While an update or a driver install is under way, follow it (the web
-    // page does the same).
+    // Kept current while it's in sight, as the web's page: every 5 s, and
+    // each second while an update or a driver install is under way, so each
+    // step shows.
     _poll = Timer.periodic(const Duration(seconds: 1), (_) {
-      // Not while the app is in the background (the web page waits too).
+      if (!mounted) return;
+      _ticks++;
+      // Not while the app is in the background, nor under another page
+      // (the web page waits in a hidden tab too).
+      // (Not yet told, as at the start: in front, as the server's list.)
+      final state = WidgetsBinding.instance.lifecycleState;
       final shown =
-          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-      if (mounted && shown && _running(data)) unawaited(reload());
+          (state == null || state == AppLifecycleState.resumed) &&
+          (ModalRoute.of(context)?.isCurrent ?? true);
+      final fast =
+          _running(data) ||
+          (AppScope.of(context).server?.updatingAgent(widget.id) ?? false);
+      if (shown && (fast || _ticks % 5 == 0) && !_loading) {
+        _loading = true;
+        unawaited(reload().whenComplete(() => _loading = false));
+      }
     });
   }
+
+  int _ticks = 0;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -295,19 +312,8 @@ class _ComputerScreenState extends State<ComputerScreen>
   }
 
   Future<void> _update() async {
-    final l = context.l10n;
     setState(() => _busy = true);
-    await attempt(
-      context,
-      () => _server.api(
-        'POST',
-        '/deploy/update',
-        body: <String, Object>{
-          'devices': <int>[widget.id],
-        },
-      ),
-      done: l.deviceUpdateSent,
-    );
+    await updateComputerAgent(context, _server, widget.id);
     if (mounted) setState(() => _busy = false);
   }
 
@@ -472,61 +478,15 @@ class _ComputerScreenState extends State<ComputerScreen>
   }
 
   Future<void> _remove() async {
-    final l = context.l10n;
-    // Its agent uninstalled too: what's usually meant by removing a
-    // computer (the web console's start too).
-    final uninstall = ValueNotifier<bool>(true);
-    final online = data!['online'] == true;
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l.deviceRemoveTitle(data!['name'] as String)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(l.deviceRemoveBody),
-            ValueListenableBuilder<bool>(
-              valueListenable: uninstall,
-              builder: (_, on, _) => CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                value: on,
-                onChanged: (v) => uninstall.value = v ?? false,
-                title: Text(l.deviceRemoveUninstall),
-                subtitle: Text(
-                  online
-                      ? l.deviceRemoveUninstallOnline
-                      : l.deviceRemoveUninstallOffline,
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l.commonCancel),
-          ),
-          FilledButton(
-            style: dangerButtonStyle(ctx),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l.manageRemove),
-          ),
-        ],
-      ),
-    );
-    final wantUninstall = uninstall.value;
-    uninstall.dispose();
-    if (go != true || !mounted) return;
-    if (await attempt(
-      context,
-      () => _server.api(
-        'DELETE',
-        '/devices/${widget.id}',
-        query: <String, String>{'uninstall': '$wantUninstall'},
-      ),
-    )) {
-      if (mounted) Navigator.of(context).pop();
+    if (await removeComputer(
+          context,
+          _server,
+          widget.id,
+          data!['name'] as String,
+          online: data!['online'] == true,
+        ) &&
+        mounted) {
+      Navigator.of(context).pop();
     }
   }
 
@@ -538,7 +498,18 @@ class _ComputerScreenState extends State<ComputerScreen>
       appBar: AppBar(),
       body: d == null
           ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
-          : AdaptivePage(children: _groups(context, l, d)),
+          : AdaptivePage(
+              children: <Widget>[
+                // A reload that failed: said over what it last showed, as
+                // the web's page.
+                if (loadError case final error?)
+                  LoadErrorBanner(
+                    error: error,
+                    onRetry: () => unawaited(reload()),
+                  ),
+                ..._groups(context, l, d),
+              ],
+            ),
     );
   }
 
@@ -562,8 +533,10 @@ class _ComputerScreenState extends State<ComputerScreen>
     // An agent update: under way, or failed (the web's button says so).
     final updateState = (d['update'] as Map?)?['state'];
     final updateFailed = updateState == 'failed';
-    final updating =
-        updateState != null && updateState != 'failed' && updateState != 'done';
+    final updating = updateRunning(
+      (d['update'] as Map?)?.cast<String, Object?>(),
+      updating: _server.updatingAgent(widget.id),
+    );
     final viewer = d['viewer'] as String?;
     final about = (d['about'] as Map?)?.cast<String, Object?>() ?? const {};
     final machine = (d['machine'] as Map?)?.cast<String, Object?>();
@@ -633,24 +606,35 @@ class _ComputerScreenState extends State<ComputerScreen>
                         ),
                       ),
                       if (manage && !temporary)
-                        IconButton(
-                          tooltip: l.deviceNameTitle,
-                          icon: const Icon(PsIcons.pencilSimple, size: 18),
-                          onPressed: () => unawaited(_rename()),
+                        // Rename, as the web's page says it (its name for a
+                        // screen reader).
+                        Semantics(
+                          label: l.deviceRenameNamed(d['name'] as String),
+                          excludeSemantics: true,
+                          button: true,
+                          child: IconButton(
+                            tooltip: l.commonRename,
+                            icon: const Icon(PsIcons.pencilSimple, size: 18),
+                            onPressed: () => unawaited(_rename()),
+                          ),
                         ),
                     ],
                   ),
                   const SizedBox(height: 2),
                   Row(
                     children: <Widget>[
+                      // In Use's ring, and breathing while it's woken, as
+                      // the web's page.
                       StatusDot(
                         status: online
                             ? Reachability.reachable
-                            : d['can_wake'] == true
+                            : _waking || d['can_wake'] == true
                             ? Reachability.sleeping
                             : Reachability.unreachable,
                         size: 9,
                         announce: false,
+                        inUse: online && viewer != null,
+                        pulse: !online && _waking,
                       ),
                       const SizedBox(width: Tk.s2),
                       Flexible(
@@ -660,7 +644,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                             fontWeight: FontWeight.w600,
                             color: online
                                 ? colors.reachable
-                                : d['can_wake'] == true
+                                : _waking || d['can_wake'] == true
                                 ? colors.sleeping
                                 : colors.textSecondary,
                           ),
@@ -907,38 +891,48 @@ class _ComputerScreenState extends State<ComputerScreen>
                       : (v) => unawaited(_diagnostics(v.first)),
                 ),
               ),
-              SettingsLink(
+              // Logs, with Get Logs, as the web's page has it.
+              SettingsRow(
                 icon: PsIcons.scroll,
-                title: l.deviceLog,
+                title: l.deviceLogsLabel,
                 subtitle: online ? l.deviceLogBody : l.deviceLogOffline,
-                onTap: online && !_busy ? () => unawaited(_log()) : null,
+                trailing: OutlinedButton.icon(
+                  onPressed: online && !_busy ? () => unawaited(_log()) : null,
+                  icon: const Icon(PsIcons.scroll, size: 16),
+                  label: Text(l.deviceLog),
+                ),
               ),
             ],
-            SettingsLink(
-              icon: PsIcons.note,
-              title: l.deviceNotes,
-              subtitle: (d['notes'] as String?)?.isNotEmpty == true
-                  ? d['notes'] as String
-                  : (manage ? l.deviceNotesNone : null),
-              onTap: manage ? () => unawaited(_notes()) : null,
-            ),
+            // Only where there's something to read or a way to write it,
+            // as the web's page.
+            if (manage || (d['notes'] as String?)?.isNotEmpty == true)
+              SettingsLink(
+                icon: PsIcons.note,
+                title: l.deviceNotes,
+                subtitle: (d['notes'] as String?)?.isNotEmpty == true
+                    ? d['notes'] as String
+                    : l.deviceNotesNone,
+                onTap: manage ? () => unawaited(_notes()) : null,
+              ),
           ],
         ),
       if (manage && !temporary)
         _ShareLinks(server: _server, id: widget.id, name: '${d['name']}'),
       // A help session's too, as the web shows it (what runs there).
       SettingsGroup(
-          title: l.deviceAgent,
-          children: <Widget>[
-            if (d['agent_version'] != null)
-              SettingsRow(
-                icon: PsIcons.hash,
-                title: l.deviceAgentVersion,
-                subtitle: '${d['agent_version']}',
-              ),
-            // Service or this person (the web console's Runs As).
-            // As the web console's: version, build (and an update under
-            // way), how it runs, then Restart and Reconnect.
+        title: l.deviceAgent,
+        children: <Widget>[
+          if (d['agent_version'] != null)
+            SettingsRow(
+              icon: PsIcons.hash,
+              title: l.deviceAgentVersion,
+              subtitle: '${d['agent_version']}',
+            ),
+          // Service or this person (the web console's Runs As).
+          // As the web console's: version, build (and an update under
+          // way), how it runs, then Restart and Reconnect. No build row
+          // before the server knows how its agent stands (the web's too).
+          if (d['agent'] != null)
             SettingsRow(
               icon: d['agent'] == 'behind'
                   ? PsIcons.arrowCircleUp
@@ -965,112 +959,110 @@ class _ComputerScreenState extends State<ComputerScreen>
                     )
                   : null,
             ),
-            if (d['update'] is Map && d['agent'] == 'behind')
-              _updateRow(l, (d['update'] as Map).cast<String, Object?>()),
-            if (d['runs_as'] == 'service' || d['runs_as'] == 'person')
-              SettingsRow(
-                icon: d['runs_as'] == 'service'
-                    ? PsIcons.shieldStar
-                    : PsIcons.person,
-                iconColor: d['runs_as'] == 'person' ? colors.accent : null,
-                title: l.deviceRunsAs,
-                subtitle: d['runs_as'] == 'service'
-                    ? l.deviceRunsAsService
-                    : l.deviceRunsAsPerson,
-                trailing:
-                    d['runs_as'] == 'person' &&
-                        about['id'] == 'windows' &&
-                        admin &&
-                        online
-                    ? FilledButton.tonal(
-                        onPressed: _busy || _upgradeUnderWay(d)
-                            ? null
-                            : () => unawaited(_upgrade()),
-                        child: Text(
-                          _upgradeUnderWay(d)
-                              ? l.deviceUpgradeWaiting
-                              : (d['upgrade'] as Map?)?['state'] == 'failed'
-                              ? l.commonTryAgain
-                              : l.deviceUpgrade,
-                        ),
-                      )
-                    : null,
-              ),
-            if (d['runs_as'] == 'person' &&
-                about['id'] != null &&
-                about['id'] != 'windows')
-              SettingsRow(
-                icon: PsIcons.terminal,
-                title: l.deviceUpgradeLinux,
-                subtitle: 'periscope-agent install-service',
-              ),
-            if (d['runs_as'] == 'person' && _upgradeUnderWay(d))
-              SettingsRow(
-                icon: PsIcons.hourglass,
-                title: l.deviceUpgradeApproval('${d['name']}'),
-              ),
-            if (d['runs_as'] == 'person' &&
-                (d['upgrade'] as Map?)?['state'] == 'failed')
-              SettingsRow(
-                icon: PsIcons.warningCircle,
-                iconColor: colors.unreachable,
-                title: '${(d['upgrade'] as Map)['detail'] ?? ''}'.isEmpty
-                    ? l.deviceUpgradeFailedPlain
-                    : l.deviceUpgradeFailed(
-                        '${(d['upgrade'] as Map)['detail']}',
-                      ),
-              ),
-            if (manage && online && d['runs_as'] == 'service')
-              SettingsRow(
-                icon: PsIcons.repeat,
-                title: l.deviceRestart,
-                subtitle: l.deviceRestartBody,
-                trailing: FilledButton.tonal(
-                  onPressed: _busy ? null : () => unawaited(_restart()),
-                  child: Text(l.powerRestart),
-                ),
-              ),
-            if (about['id'] == 'windows') ...<Widget>[
-              _controllerSupportRow(l, d, about, admin && online),
-              if (d['controller_support'] is Map)
-                _controllerSupportStatusRow(
-                  l,
-                  (d['controller_support'] as Map).cast<String, Object?>(),
-                  d['name'] as String? ?? '',
-                ),
-              _displaySupportRow(l, d, about, admin && online),
-              if (d['display_support'] is Map)
-                _controllerSupportStatusRow(
-                  l,
-                  (d['display_support'] as Map).cast<String, Object?>(),
-                  d['name'] as String? ?? '',
-                  display: true,
-                ),
-            ],
+          if (d['update'] is Map && d['agent'] == 'behind')
+            _updateRow(l, (d['update'] as Map).cast<String, Object?>()),
+          if (d['runs_as'] == 'service' || d['runs_as'] == 'person')
             SettingsRow(
-              icon: PsIcons.puzzlePiece,
-              title: l.deviceFeatures,
-              below: Wrap(
-                spacing: Tk.s2,
-                runSpacing: Tk.s1,
-                children: <Widget>[
-                  for (final (key, label) in <(String, String)>[
-                    ('files', l.deviceCanFiles),
-                    ('gamepads', l.deviceCanGamepads),
-                    ('virtual_display', l.deviceCanVirtualDisplay),
-                  ])
-                    Chip(
-                      avatar: Icon(
-                        about[key] == true ? PsIcons.check : PsIcons.prohibit,
-                        size: 16,
+              icon: d['runs_as'] == 'service'
+                  ? PsIcons.shieldStar
+                  : PsIcons.person,
+              iconColor: d['runs_as'] == 'person' ? colors.accent : null,
+              title: l.deviceRunsAs,
+              subtitle: d['runs_as'] == 'service'
+                  ? l.deviceRunsAsService
+                  : l.deviceRunsAsPerson,
+              trailing:
+                  d['runs_as'] == 'person' &&
+                      about['id'] == 'windows' &&
+                      admin &&
+                      online
+                  ? FilledButton.tonal(
+                      onPressed: _busy || _upgradeUnderWay(d)
+                          ? null
+                          : () => unawaited(_upgrade()),
+                      child: Text(
+                        _upgradeUnderWay(d)
+                            ? l.deviceUpgradeWaiting
+                            : (d['upgrade'] as Map?)?['state'] == 'failed'
+                            ? l.commonTryAgain
+                            : l.deviceUpgrade,
                       ),
-                      label: Text(label),
-                    ),
-                ],
+                    )
+                  : null,
+            ),
+          if (d['runs_as'] == 'person' &&
+              about['id'] != null &&
+              about['id'] != 'windows')
+            SettingsRow(
+              icon: PsIcons.terminal,
+              title: l.deviceUpgradeLinux,
+              subtitle: 'periscope-agent install-service',
+            ),
+          if (d['runs_as'] == 'person' && _upgradeUnderWay(d))
+            SettingsRow(
+              icon: PsIcons.hourglass,
+              title: l.deviceUpgradeApproval('${d['name']}'),
+            ),
+          if (d['runs_as'] == 'person' &&
+              (d['upgrade'] as Map?)?['state'] == 'failed')
+            SettingsRow(
+              icon: PsIcons.warningCircle,
+              iconColor: colors.unreachable,
+              title: '${(d['upgrade'] as Map)['detail'] ?? ''}'.isEmpty
+                  ? l.deviceUpgradeFailedPlain
+                  : l.deviceUpgradeFailed('${(d['upgrade'] as Map)['detail']}'),
+            ),
+          if (manage && online && d['runs_as'] == 'service')
+            SettingsRow(
+              icon: PsIcons.repeat,
+              title: l.deviceRestart,
+              subtitle: l.deviceRestartBody,
+              trailing: FilledButton.tonal(
+                onPressed: _busy ? null : () => unawaited(_restart()),
+                child: Text(l.powerRestart),
               ),
             ),
+          if (about['id'] == 'windows') ...<Widget>[
+            _controllerSupportRow(l, d, about, admin && online),
+            if (d['controller_support'] is Map)
+              _controllerSupportStatusRow(
+                l,
+                (d['controller_support'] as Map).cast<String, Object?>(),
+                d['name'] as String? ?? '',
+              ),
+            _displaySupportRow(l, d, about, admin && online),
+            if (d['display_support'] is Map)
+              _controllerSupportStatusRow(
+                l,
+                (d['display_support'] as Map).cast<String, Object?>(),
+                d['name'] as String? ?? '',
+                display: true,
+              ),
           ],
-        ),
+          SettingsRow(
+            icon: PsIcons.puzzlePiece,
+            title: l.deviceFeatures,
+            below: Wrap(
+              spacing: Tk.s2,
+              runSpacing: Tk.s1,
+              children: <Widget>[
+                for (final (key, label) in <(String, String)>[
+                  ('files', l.deviceCanFiles),
+                  ('gamepads', l.deviceCanGamepads),
+                  ('virtual_display', l.deviceCanVirtualDisplay),
+                ])
+                  Chip(
+                    avatar: Icon(
+                      about[key] == true ? PsIcons.check : PsIcons.prohibit,
+                      size: 16,
+                    ),
+                    label: Text(label),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
       if (!temporary)
         SettingsGroup(
           title: l.deviceAccess,
@@ -1128,29 +1120,21 @@ class _ComputerScreenState extends State<ComputerScreen>
     ];
   }
 
-  /// Where an update it was told to make has got to.
+  /// Where an update it was told to make has got to (agent_update.dart, as
+  /// the web's page words it).
   Widget _updateRow(AppLocalizations l, Map<String, Object?> u) {
-    final percent = (u['percent'] as num?)?.toInt();
-    final failed = u['state'] == 'failed';
-    final text = switch (u['state']) {
-      'sent' => u['silent'] == true ? l.updSentSilent : l.updSent,
-      'downloading' =>
-        percent == null ? l.updDownloadingNow : l.updDownloading(percent),
-      'verifying' => l.updVerifying,
-      'waiting' => l.updWaiting,
-      'installing' => l.updInstalling,
-      'failed' => l.updFailed,
-      _ => '',
-    };
+    final status = updateStatus(l, u);
+    if (status == null) return const SizedBox.shrink();
+    final failed = status.failed;
     return SettingsRow(
       icon: failed ? PsIcons.warningCircle : PsIcons.arrowCircleUp,
       iconColor: failed ? Theme.of(context).colorScheme.error : null,
       title: l.deviceUpdateTitle,
-      subtitle: failed && '${u['detail'] ?? ''}'.isNotEmpty
-          ? '$text: ${u['detail']}'
-          : text,
-      below: u['state'] == 'downloading' && percent != null
-          ? LinearProgressIndicator(value: percent / 100)
+      subtitle: failed && status.detail.isNotEmpty
+          ? '${status.text}: ${status.detail}'
+          : status.text,
+      below: status.percent != null
+          ? LinearProgressIndicator(value: status.percent! / 100)
           : null,
     );
   }
@@ -1304,22 +1288,91 @@ Future<bool> showShareComputer(
       true;
 }
 
-/// Tells computer [id]'s agent to update, when nobody's connected.
+/// Removes computer [id] from the server after asking, one computer's way
+/// (its page, and its card's menu, as the web console's Remove): its name in
+/// the question, and its agent uninstalled too unless that's unticked (what's
+/// usually meant by removing a computer). True when it's gone.
+Future<bool> removeComputer(
+  BuildContext context,
+  PeriscopeServer server,
+  int id,
+  String name, {
+  required bool online,
+}) async {
+  final l = context.l10n;
+  final uninstall = ValueNotifier<bool>(true);
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l.deviceRemoveTitle(name)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(l.deviceRemoveBody),
+          ValueListenableBuilder<bool>(
+            valueListenable: uninstall,
+            builder: (_, on, _) => CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: on,
+              onChanged: (v) => uninstall.value = v ?? false,
+              title: Text(l.deviceRemoveUninstall),
+              subtitle: Text(
+                online
+                    ? l.deviceRemoveUninstallOnline
+                    : l.deviceRemoveUninstallOffline,
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(l.commonCancel),
+        ),
+        FilledButton(
+          style: dangerButtonStyle(ctx),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(l.manageRemove),
+        ),
+      ],
+    ),
+  );
+  final wantUninstall = uninstall.value;
+  uninstall.dispose();
+  if (go != true || !context.mounted) return false;
+  return attempt(
+    context,
+    () => server.api(
+      'DELETE',
+      '/devices/$id',
+      query: <String, String>{'uninstall': '$wantUninstall'},
+    ),
+  );
+}
+
+/// Tells computer [id]'s agent to update, when nobody's connected; its card
+/// and page say "Updating…" until the agent says how it's going.
 Future<void> updateComputerAgent(
   BuildContext context,
   PeriscopeServer server,
   int id,
-) => attempt(
-  context,
-  () => server.api(
-    'POST',
-    '/deploy/update',
-    body: <String, Object>{
-      'devices': <int>[id],
-    },
-  ),
-  done: context.l10n.deviceUpdateSent,
-);
+) async {
+  server.markUpdating(id);
+  final ok = await attempt(
+    context,
+    () => server.api(
+      'POST',
+      '/deploy/update',
+      body: <String, Object>{
+        'devices': <int>[id],
+      },
+    ),
+    done: context.l10n.deviceUpdateSent,
+  );
+  if (!ok) server.markUpdating(id, on: false);
+}
 
 /// Who a computer is shared with, and what each may do with it.
 class _ShareDialog extends StatefulWidget {
@@ -1694,7 +1747,8 @@ class _LinkDialogState extends State<_LinkDialog> {
         ),
         FilledButton(
           onPressed: () =>
-              Navigator.of(context).pop(_LinkChoice(_minutes, _usesValue, _ask)),
+              Navigator.of(context)
+                  .pop(_LinkChoice(_minutes, _usesValue, _ask)),
           child: Text(l.shareLinkMakeCopy),
         ),
       ],

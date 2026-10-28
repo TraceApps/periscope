@@ -88,9 +88,11 @@ Future<bool> confirmWake(
           onPressed: () => Navigator.of(ctx).pop(false),
           child: Text(l.commonCancel),
         ),
-        FilledButton(
+        // With Wake's bolt, as the web's.
+        FilledButton.icon(
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(thenConnect ? l.hostsWakeAndConnect : l.commonWake),
+          icon: const Icon(PsIcons.lightning, size: 16),
+          label: Text(thenConnect ? l.hostsWakeAndConnect : l.commonWake),
         ),
       ],
     ),
@@ -111,8 +113,7 @@ class WakeDialog extends StatefulWidget {
   State<WakeDialog> createState() => _WakeDialogState();
 }
 
-class _WakeDialogState extends State<WakeDialog>
-    with TickerProviderStateMixin {
+class _WakeDialogState extends State<WakeDialog> with TickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1800),

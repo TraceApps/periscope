@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:periscope/app/app_scope.dart';
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/core/theme/theme.dart';
 import 'package:periscope/features/backup/backup_settings.dart'
@@ -27,6 +28,7 @@ import 'package:periscope/features/server/manage/computer_screen.dart';
 import 'package:periscope/features/hosts/ui/hosts_screen.dart';
 import 'package:periscope/features/server/manage/people_screen.dart';
 import 'package:periscope/features/server/manage/deploy_screen.dart';
+import 'package:periscope/features/server/manage/manage_common.dart';
 import 'package:periscope/features/server/manage/activity_screen.dart';
 import 'package:periscope/features/sessions/sessions_overview.dart';
 import 'package:periscope/features/server/manage/share_folder.dart';
@@ -805,6 +807,59 @@ void main() {
     ));
   });
 
+  testWidgets('Computers: a card says whose it is, its tags narrow the '
+      'list, and an admin updates its agent from it', (tester) async {
+    final fake = await open(tester, const HostsScreen());
+    final server = AppScope.of(tester.element(find.byType(HostsScreen)))
+        .server!;
+    await tester.runAsync(server.refresh);
+    await settle(tester);
+    // Shared with one person, on its own line, as the web's card.
+    expect(find.text('Shared with 1 person'), findsWidgets);
+    // Its tag is a filter: pressed, only what has it shows.
+    await tester.tap(find.text('office'));
+    await tester.pump();
+    expect(find.text('Laptop'), findsNothing);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      'tag:office',
+    );
+    await tester.tap(find.text('office'));
+    await tester.pump();
+    expect(find.text('Laptop'), findsOneWidget);
+    // Behind and online, for an admin: Update Agent on the card, then
+    // Updating… until the agent says how it's going.
+    expect(find.text('Update Agent'), findsOneWidget);
+    expect(
+      find.byTooltip('Update Periscope Agent (Now 0.1.0)'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Update Agent'));
+    await settle(tester);
+    expect(fake.changes.last, (
+      'POST',
+      '/api/deploy/update',
+      '{"devices":[1]}',
+    ));
+    expect(find.text('Updating…'), findsOneWidget);
+    expect(server.updatingAgent(1), isTrue);
+    // Not offered again from its menu meanwhile.
+    await tester.longPress(find.text('Desk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Update Agent'), findsNothing);
+    expect(find.text('Remove'), findsOneWidget);
+    // Removing one asks one computer's way: its name, and Uninstall.
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove Desk?'), findsOneWidget);
+    expect(find.text('Also uninstall Periscope Agent from it'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await settle(tester);
+    expect(fake.changes.last.$1, 'DELETE');
+    expect(fake.changes.last.$2, '/api/devices/1');
+    server.markUpdating(1, on: false);
+  });
+
   testWidgets('a computer\'s page: what it is, a tag, its history', (
     tester,
   ) async {
@@ -843,6 +898,47 @@ void main() {
       find.textContaining('Pixel connected to Desk, through the server'),
       findsOneWidget,
     );
+  });
+
+  testWidgets("a computer's page keeps itself current, and says when that "
+      'fails over what it last had', (tester) async {
+    final failing = <String>{};
+    final fake = await open(tester, const _Launcher(), failing: failing);
+    await tester.tap(find.text('Desk Page'));
+    await settle(tester);
+    // As the web's page: Rename, and Logs with Get Logs.
+    expect(find.byTooltip('Rename'), findsOneWidget);
+    expect(find.text('Logs'), findsOneWidget);
+    expect(find.text('Get Logs'), findsOneWidget);
+    int asked() =>
+        fake.requests.where((r) => r.url.path == '/api/devices/1').length;
+    final before = asked();
+    // Every 5 s while it's in sight.
+    await tester.pump(const Duration(seconds: 5));
+    await settle(tester);
+    expect(asked(), greaterThan(before));
+    // A reload that fails: said, with Try Again, over the page it had.
+    failing.add('/api/devices/1');
+    await tester.pump(const Duration(seconds: 5));
+    await settle(tester);
+    expect(find.text("Couldn't load this: database is locked"), findsOneWidget);
+    expect(find.text('Under the desk'), findsOneWidget);
+    failing.clear();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(LoadErrorBanner),
+        matching: find.text('Try Again'),
+      ),
+    );
+    await settle(tester);
+    expect(find.text("Couldn't load this: database is locked"), findsNothing);
+    // Gone from sight: no more asking.
+    await tester.pageBack();
+    await settle(tester);
+    final gone = asked();
+    await tester.pump(const Duration(seconds: 10));
+    await settle(tester);
+    expect(asked(), gone);
   });
 
   testWidgets('sharing a computer sends who and what each may do', (
@@ -944,9 +1040,11 @@ void main() {
     );
     await tester.tap(find.text('Open'));
     await settle(tester);
-    // Wake is offered, and the computer's own page is a row away.
+    // Wake is offered, and the computer's own page is a row away; no
+    // Connect while it's off (the web's menu neither).
     expect(find.text('Wake'), findsOneWidget);
     expect(find.text('Computer Page'), findsOneWidget);
+    expect(find.text('Connect'), findsNothing);
     await tester.tap(find.text('Wake'));
     await tester.pumpAndSettle();
     expect(chosen, HostAction.wake);
@@ -1073,6 +1171,20 @@ void main() {
     await tester.tap(find.byTooltip('Invite Person'));
     await settle(tester);
     expect(find.byType(TextField), findsOneWidget);
+    // As the web's: what happens with the link before it's made, the
+    // email field's hint, and Make with the invite's icon.
+    expect(
+      find.text(
+        'They open the link, choose a name and a password, and join. It '
+        'works for 7 days.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Emails them the link if the server can send email'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithIcon(FilledButton, PsIcons.userPlus), findsOneWidget);
     await tester.tap(find.text('Make Invite Link'));
     await settle(tester);
     expect(fake.changes.last.$2, '/api/invites');
@@ -1120,6 +1232,15 @@ void main() {
     expect(find.text('No build on this server'), findsOneWidget);
     expect(find.text('Office rollout'), findsOneWidget);
     expect(find.textContaining('3 of 10 computers added'), findsOneWidget);
+    // As the web's Deploy: the day a build was made, Update All and New
+    // Key beside their headings, and a key's command right there to copy.
+    expect(find.textContaining('built Sep 21, 2026'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Update All (1)'), findsOneWidget);
+    expect(
+      find.widgetWithText(OutlinedButton, 'New Deploy Key'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('http://srv/join/k1'), findsOneWidget);
     // As the web console's: each computer behind has its own Update, and a
     // turned-off key stays out of the way until asked for.
     expect(find.widgetWithText(TextButton, 'Update'), findsOneWidget);

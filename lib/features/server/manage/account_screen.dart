@@ -246,6 +246,8 @@ class _AccountScreenState extends State<AccountScreen>
       initial: data!.sso['email'] as String? ?? '',
       allowEmpty: true,
       keyboard: TextInputType.emailAddress,
+      // The server's limit, as the web's field holds it to.
+      maxLength: 120,
     );
     if (email == null || !mounted) return;
     if (await attempt(

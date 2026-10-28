@@ -1800,5 +1800,8 @@
   "trustedNone",
   "trustedNoneBody",
   "trustedForgetTitle",
-  "trustedForgetBody"
+  "trustedForgetBody",
+  "hostShared",
+  "computersNone",
+  "peopleInviteEmailHint"
 ]

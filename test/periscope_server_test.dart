@@ -572,16 +572,23 @@ void main() {
     expect(asked, contains('http://srv:8090/api/setup'));
     await tester.tap(find.text('Set Up This New Server'));
     await tester.pumpAndSettle();
-    final code = tester.widget<TextField>(
-      find.widgetWithText(TextField, 'Setup Code'),
-    );
-    expect(code.controller!.text, 'K7Q2M-X9PDA-3RT8C');
-    expect(code.autofocus, isFalse);
+    // The code came with the link: said, as the web's setup page, with
+    // Change to see or type it.
+    expect(find.text('The setup code came with the link.'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Setup Code'), findsNothing);
     expect(
       tester
           .widget<TextField>(find.widgetWithText(TextField, 'Your Name'))
           .autofocus,
       isTrue,
     );
+    await tester.tap(find.text('Change'));
+    await tester.pumpAndSettle();
+    final code = tester.widget<TextField>(
+      find.widgetWithText(TextField, 'Setup Code'),
+    );
+    expect(code.controller!.text, 'K7Q2M-X9PDA-3RT8C');
+    // Where it is, as the web's page says it.
+    expect(find.textContaining('docker logs periscope'), findsOneWidget);
   });
 }
