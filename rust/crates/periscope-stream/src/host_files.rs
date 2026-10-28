@@ -530,13 +530,27 @@ fn said(e: &std::io::Error) -> String {
     }
 }
 
+/// The one name a file on its way is written under, beside its place, on
+/// every side (the agent, a phone being helped, SFTP from the app and the
+/// web console): hidden where a leading dot hides it, and left out of every
+/// listing ([is_part]).
+pub fn part_name(name: &str) -> String {
+    format!(".{name}.periscope-part")
+}
+
+/// Whether [name] is a file still on its way ([part_name]; the app's SFTP
+/// once wrote them without the dot).
+pub fn is_part(name: &str) -> bool {
+    name.ends_with(".periscope-part")
+}
+
 fn list(path: &Path) -> Result<Value, String> {
     let mut entries = Vec::new();
     for e in std::fs::read_dir(path).map_err(|e| said(&e))?.flatten() {
         let Ok(meta) = e.metadata() else { continue };
         let name = e.file_name().to_string_lossy().into_owned();
         // A file still coming in isn't one yet.
-        if name.ends_with(".periscope-part") {
+        if is_part(&name) {
             continue;
         }
         let modified = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs());
@@ -582,7 +596,7 @@ fn start_writing(to: &Path, size: Option<u64>) -> Result<(Writing, Vec<PathBuf>)
     if to.is_dir() {
         return Err("A folder by that name is already there".into());
     }
-    let part = dir.join(format!(".{name}.periscope-part"));
+    let part = dir.join(part_name(&name));
     let file = File::create(&part).map_err(|e| said(&e))?;
     Ok((Writing { key: 0, to: to.to_owned(), part, file, written: 0, size }, folders))
 }

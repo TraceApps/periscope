@@ -84,11 +84,15 @@
   // to open there, as the app's.
   let folder = null;
   let filesAt = $state('');
+  // Files stays in place once opened, hidden when closed, until the session
+  // ends: its transfers go on and show again, as the viewer's Browse Files.
+  let filesKept = $state(false);
   async function openFiles() {
     let at = folder;
     if (!at && session) at = (await api('GET', `/terminal/${session}/folder`).catch(() => ({}))).folder ?? null;
     filesAt = at ?? '';
     filesOpen = true;
+    filesKept = true;
   }
   let powerOpen = $state(false);
   let finding = $state(false);
@@ -217,6 +221,7 @@
     onResize = null;
     session = '';
     filesOpen = false;
+    filesKept = false;
     try { socket?.close(); } catch {}
     socket = null;
     term?.dispose();
@@ -311,6 +316,7 @@
     readyAt = 0;
     session = '';
     filesOpen = false;
+    filesKept = false;
     if (!kept || attempts >= 3) {
       reconnecting = false;
       stage = 'ended';
@@ -653,8 +659,8 @@
     </div>
   {/if}
   <div class="screen" bind:this={screen}></div>
-  {#if filesOpen && session}
-    <div class="files">{#key filesAt}<FileBrowser id={0} name={host?.label ?? t('sshThisHost')} base={`/terminal/${session}/files`} at={filesAt} openNow />{/key}</div>
+  {#if filesKept && session}
+    <div class="files" hidden={!filesOpen}><FileBrowser id={0} name={host?.label ?? t('sshThisHost')} base={`/terminal/${session}/files`} at={filesAt} openNow /></div>
   {/if}
   {#if keyRow}
     <div class="keys" role="toolbar" aria-label={t('settingsShowKeyBar')}>

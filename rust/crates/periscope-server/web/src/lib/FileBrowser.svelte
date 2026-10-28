@@ -11,6 +11,8 @@
   import MenuButton from './MenuButton.svelte';
   import Spinner from './Spinner.svelte';
   import { toast } from './toast.svelte.js';
+  import { hasSeparator, overLimit, watchTransfers } from './uploads.js';
+  import { onDestroy, untrack } from 'svelte';
 
   // [base] is where its calls go (under /api): a computer's by default, or a
   // terminal session's files; [openNow] skips the button that opens it.
@@ -25,6 +27,8 @@
   // canceled; Cancel while one runs, Clear once all have ended.
   let transfers = $state([]);
   const settled = (x) => x.state !== 'going' && x.state !== 'waiting';
+  // The most one upload may weigh, as the server says with each folder.
+  let uploadMost = $state(null);
   let renaming = $state(null);
   let newName = $state('');
   let confirming = $state(null);
@@ -62,6 +66,7 @@
       const r = await api('GET', `${base}${to ? `?path=${encodeURIComponent(to)}` : ''}`);
       path = r.path;
       entries = r.entries;
+      uploadMost = r.upload_most ?? uploadMost;
       openFailed = null;
     } catch (e) {
       openFailed = { to, why: t('filesOpenFailed', { path: to || t('filesHome'), error: e.message }) };
@@ -97,6 +102,28 @@
     load(at).then(() => { if (openFailed && at) load(''); });
   }
   $effect(() => { if (openNow && !open) start(); });
+  // Opened again at another folder (a terminal's shell moved): there, with
+  // the transfers going on as they were.
+  let lastAt = untrack(() => at);
+  $effect(() => {
+    const to = at;
+    if (open && to !== lastAt) {
+      lastAt = to;
+      load(to);
+    }
+  });
+
+  // Leaving mid-transfer: the page asks first (see uploads.js), and once
+  // this is gone what's going stops (the server drops what it half wrote,
+  // as with Cancel), never sending on unseen.
+  const forget = watchTransfers(() => transfers.some((x) => !settled(x)));
+  onDestroy(() => {
+    forget();
+    for (const x of transfers) {
+      if (x.state === 'going') x.stop?.();
+      else if (x.state === 'waiting') x.state = 'canceled';
+    }
+  });
 
   // In powers of 1024, as the app's formatBytes.
   const size = (n) => (n == null ? '' : bytes(n));
@@ -108,6 +135,7 @@
     e.preventDefault();
     const leaf = madeName.trim();
     if (!leaf) return;
+    if (hasSeparator(leaf)) { error = t('filesNameNoSlash'); return; }
     await change({ op: 'mkdir', path: join(path, leaf) });
     making = false;
     madeName = '';
@@ -132,6 +160,7 @@
       renaming = null;
       return;
     }
+    if (hasSeparator(leaf)) { error = t('filesNameNoSlash'); return; }
     await change({ op: 'rename', from: join(path, renaming.name), to: join(path, leaf) });
     renaming = null;
   }
@@ -171,23 +200,29 @@
     else if (row.state === 'waiting') row.state = 'canceled';
   }
 
-  // Files waiting their turn: a second pick or drop joins the queue. One
-  // that fails doesn't stop the rest, as in the app.
+  // Files waiting their turn: a second pick or drop joins the queue, each
+  // going to the folder open when it was picked (as the app and the
+  // viewer). One that fails doesn't stop the rest, and one over the
+  // server's limit fails before a byte goes.
   let sending = false;
   async function upload(list) {
+    const folder = path;
     for (const file of list ?? []) {
-      transfers.push({ name: file.name, total: file.size, done: 0, state: 'waiting', file, why: '', stop: null });
+      const big = overLimit(file.size, uploadMost);
+      transfers.push({
+        name: file.name, total: file.size, done: 0, state: big ? 'failed' : 'waiting', file, folder,
+        why: big ? t('filesUploadTooBig', { size: size(uploadMost) }) : '', stop: null,
+      });
     }
     if (sending) return;
     sending = true;
     error = '';
-    const folder = path;
     let sent = 0;
     let first = null;
     for (;;) {
       const row = transfers.find((x) => x.state === 'waiting');
       if (!row) break;
-      if (await sendOne(row, folder)) {
+      if (await sendOne(row, row.folder)) {
         first ??= row.name;
         sent++;
       }
@@ -257,7 +292,7 @@
               <span class="name">{x.name}</span>
               <div class="meter" aria-hidden="true"><span style="width: {x.total ? Math.min(1, x.done / x.total) * 100 : (x.state === 'done' ? 100 : 0)}%"></span></div>
             </div>
-            <span class="amount">{x.state === 'failed' ? t('filesFailed') : x.state === 'canceled' ? t('filesCanceled') : x.state === 'stopped' ? t('filesStopped') : size(x.done)}</span>
+            <span class="amount">{x.state === 'failed' ? t('filesFailed') : x.state === 'canceled' ? t('filesCanceled') : x.state === 'stopped' ? t('filesStopped') : x.state === 'waiting' ? t('filesWaiting') : size(x.done)}</span>
             {#if !settled(x)}
               <button class="icon-button" type="button" title={t('filesCancelTransfer', { name: x.name })} aria-label={t('filesCancelTransfer', { name: x.name })} onclick={() => cancel(x)}><Icon name="x" size={16} /></button>
             {/if}

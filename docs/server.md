@@ -876,8 +876,10 @@ it, and a changed key or certificate is confirmed by each person.
 ## Files in the browser
 
 A computer's page has **Files** (for a computer that lets people in right
-away): browse its folders, download, upload (up to 100 MB at a time), make
-folders, rename and delete, without opening its screen. The server asks the
+away): browse its folders, download, upload (up to 100 MB at a time, sizes
+in powers of 1024 as everywhere), make folders, rename and delete, without
+opening its screen. Uploads still going when the agent loses its connection
+to the server are stopped there and their partial files removed. The server asks the
 computer's agent, which reads and writes as the person signed in there (never
 as root or SYSTEM). It needs the files right on a share (view-only people
 don't have it), and is not offered for a computer set to ask someone there

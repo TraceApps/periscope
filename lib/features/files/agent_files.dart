@@ -70,6 +70,15 @@ class AgentFiles implements RemoteFiles {
       path: remotePath,
       size: size,
     );
+    // Stopped while a chunk waits for room (a slow link, or one being made
+    // again): the wait ends at once, not at the next chunk.
+    cancel?.onCancel(() {
+      try {
+        agent.agentFilesCancel(textureId: textureId, id: id);
+      } catch (_) {
+        // The session's over: nothing to stop.
+      }
+    });
     var sent = 0;
     try {
       await for (final chunk in data) {
@@ -91,6 +100,7 @@ class AgentFiles implements RemoteFiles {
       } catch (_) {
         // The session's over: nothing to stop.
       }
+      cancel?.check();
       _stoppedThere(e);
       rethrow;
     }
@@ -144,7 +154,9 @@ class AgentFiles implements RemoteFiles {
   /// [e], the other end's person stopping the transfer (a phone being
   /// helped), thrown as [TransferStoppedThere] rather than a failure.
   void _stoppedThere(Object e) {
-    if (e is String && agent.agentFilesStoppedThere(error: e)) throw TransferStoppedThere(e);
+    if (e is String && agent.agentFilesStoppedThere(error: e)) {
+      throw TransferStoppedThere(e);
+    }
   }
 
   /// A folder of its own on the computer, for files sent there to paste.
@@ -217,26 +229,47 @@ class AgentFiles implements RemoteFiles {
   }
 
   /// Files and folders on the computer ([paths] there) fetched into [dir]
-  /// here, folders whole: what's here now.
+  /// here, folders whole: what's here now. Everything in them is found
+  /// first, so [onFile] can say which file of how many is coming (as the
+  /// browser viewer's "Saving 2 of 5"), and [onProgress] hears the bytes of
+  /// all of them.
   Future<List<String>> fetchInto(
     List<String> paths,
     String dir, {
     void Function(int done)? onProgress,
+    void Function(int current, int total)? onFile,
     TransferCancel? cancel,
   }) async {
-    var done = 0;
-    final out = <String>[];
-    Future<void> fetch(String there, String here) async {
+    final folders = <String>[];
+    final files = <(String, String)>[];
+    Future<void> find(String there, String here) async {
+      cancel?.check();
       final entries = await list(p.posix.dirname(there));
       final entry = entries.where((e) => e.path == there).firstOrNull;
       if (entry != null && entry.isDirectory) {
-        await Directory(here).create(recursive: true);
+        folders.add(here);
         for (final child in await list(there)) {
-          await fetch(child.path, p.join(here, child.name));
+          await find(child.path, p.join(here, child.name));
         }
         return;
       }
+      files.add((there, here));
+    }
+
+    final out = <String>[];
+    for (final there in paths) {
+      final here = p.join(dir, p.posix.basename(there));
+      await find(there, here);
+      out.add(here);
+    }
+    for (final folder in folders) {
+      await Directory(folder).create(recursive: true);
+    }
+    var done = 0;
+    for (final (i, (there, here)) in files.indexed) {
       cancel?.check();
+      onFile?.call(i + 1, files.length);
+      await Directory(p.dirname(here)).create(recursive: true);
       final file = File(here);
       final sink = file.openWrite();
       try {
@@ -258,12 +291,6 @@ class AgentFiles implements RemoteFiles {
         rethrow;
       }
       await sink.close();
-    }
-
-    for (final there in paths) {
-      final here = p.join(dir, p.posix.basename(there));
-      await fetch(there, here);
-      out.add(here);
     }
     return out;
   }

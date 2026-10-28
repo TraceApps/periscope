@@ -28,8 +28,9 @@ use crate::activity::{self, Actor, ClientIp};
 use crate::auth::{ApiError, ApiResult, User};
 use crate::gateway::Client;
 
-/// The most one upload may weigh.
-const UPLOAD_MAX: u64 = 1_000_000_000;
+/// The most one upload may weigh: 1 GB as sizes are shown (powers of
+/// 1024); the browser checks it first, told it with each folder.
+const UPLOAD_MAX: u64 = 1024 * 1024 * 1024;
 const PIECE: usize = 64 * 1024;
 /// Where Linux keeps the commands that power a machine off, for a shell whose
 /// path leaves them out.
@@ -147,7 +148,8 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Path(token): Path<Str
     let mut entries = Vec::new();
     for e in read {
         let name = e.file_name();
-        if name == "." || name == ".." {
+        // A file still on its way (any upload's, the app's too) isn't there yet.
+        if name == "." || name == ".." || periscope_stream::host_files::is_part(&name) {
             continue;
         }
         let meta = e.metadata();
@@ -168,7 +170,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Path(token): Path<Str
         let (da, db) = (a["dir"].as_bool().unwrap_or(false), b["dir"].as_bool().unwrap_or(false));
         db.cmp(&da).then_with(|| a["name"].as_str().unwrap_or("").to_lowercase().cmp(&b["name"].as_str().unwrap_or("").to_lowercase()))
     });
-    Ok(Json(json!({ "path": path, "entries": entries })))
+    Ok(Json(json!({ "path": path, "entries": entries, "upload_most": UPLOAD_MAX })))
 }
 
 fn urlencode(s: &str) -> String {
@@ -224,10 +226,14 @@ pub async fn download(State(app): State<Arc<App>>, user: User, ip: ClientIp, Pat
 
 /// A file sent to the host, to the full path in `path`: written beside it and
 /// moved into place once whole, the file it replaces kept until then.
-pub async fn upload(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(token): Path<String>, Query(w): Query<Where>, body: Body) -> ApiResult<Json<Value>> {
+pub async fn upload(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(token): Path<String>, Query(w): Query<Where>, headers: axum::http::HeaderMap, body: Body) -> ApiResult<Json<Value>> {
     let live = live(&app, &user, &token)?;
     if w.path.is_empty() || w.path.ends_with('/') {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "Where should it go?"));
+    }
+    // Too big: refused before a byte goes, when the browser says its size.
+    if crate::browse::told_size(&headers).is_some_and(|n| n > UPLOAD_MAX) {
+        return Err(crate::browse::too_big(UPLOAD_MAX));
     }
     let s = sftp(&live).await?;
     // As a task of its own: a browser that leaves partway ends the body with an
@@ -239,8 +245,18 @@ pub async fn upload(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(
     Ok(Json(json!({ "ok": true, "size": total })))
 }
 
+/// Where an upload to [path] is written until it's whole: the agent's and
+/// the app's name for it ([periscope_stream::host_files::part_name]).
+fn part_path(path: &str) -> String {
+    let (dir, leaf) = match path.rfind('/') {
+        Some(i) => (&path[..=i], &path[i + 1..]),
+        None => ("", path),
+    };
+    format!("{dir}{}", periscope_stream::host_files::part_name(leaf))
+}
+
 async fn receive_file(s: Arc<SftpSession>, path: String, body: Body) -> ApiResult<u64> {
-    let part = format!("{path}.periscope-{}.part", crate::auth::token(6));
+    let part = part_path(&path);
     let mut file = s.create(part.clone()).await.map_err(failed)?;
     let mut stream = body.into_data_stream();
     let mut total = 0u64;
@@ -255,7 +271,7 @@ async fn receive_file(s: Arc<SftpSession>, path: String, body: Body) -> ApiResul
         };
         total += chunk.len() as u64;
         if total > UPLOAD_MAX {
-            problem = Some(ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, format!("Up to {} MB at a time.", UPLOAD_MAX / 1_000_000)));
+            problem = Some(crate::browse::too_big(UPLOAD_MAX));
             break;
         }
         if let Err(e) = file.write_all(&chunk).await {
@@ -604,6 +620,13 @@ mod tests {
         for not in ["/home", "/C:/Users", "C:\\Users", "/a/b"] {
             assert!(!is_top(not), "{not}");
         }
+    }
+
+    #[test]
+    fn an_upload_is_written_under_the_agents_part_name() {
+        assert_eq!(part_path("/home/jo/report.pdf"), "/home/jo/.report.pdf.periscope-part");
+        assert_eq!(part_path("report.pdf"), ".report.pdf.periscope-part");
+        assert!(periscope_stream::host_files::is_part(name_of(&part_path("/a/b.txt"))));
     }
 
     #[test]

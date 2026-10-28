@@ -5,7 +5,7 @@
 //! whoever asks (the app, through its bridge); every call waits, so give
 //! them a thread that may.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, Sender, SyncSender, TrySendError, channel, sync_channel};
 use std::sync::{Arc, Mutex};
@@ -98,6 +98,9 @@ struct Waiting {
     reads: HashMap<u32, Sender<Piece>>,
     /// Writes the agent gave up on, and why.
     failed_writes: HashMap<u32, String>,
+    /// Writes under way: failed at once when the connection drops, so the
+    /// rest of a file isn't sent for nothing.
+    writes: HashSet<u32>,
     /// Pictures copied there, as they come.
     images: HashMap<u32, Vec<u8>>,
 }
@@ -105,6 +108,9 @@ struct Waiting {
 pub struct FilesLink {
     out: SyncSender<(bool, Vec<u8>)>,
     out_rx: Mutex<Receiver<(bool, Vec<u8>)>>,
+    /// Cancels, which go ahead of everything queued and never wait for
+    /// room (one is asked for from the app's own thread).
+    urgent: Mutex<VecDeque<Vec<u8>>>,
     waiting: Mutex<Waiting>,
     reads: Mutex<HashMap<u32, Receiver<Piece>>>,
     next: AtomicU32,
@@ -118,6 +124,7 @@ impl Default for FilesLink {
         Self {
             out,
             out_rx: Mutex::new(out_rx),
+            urgent: Mutex::default(),
             waiting: Mutex::default(),
             reads: Mutex::default(),
             next: AtomicU32::new(1),
@@ -131,6 +138,9 @@ impl FilesLink {
 
     /// The next message for the agent, if there is one.
     pub fn next_out(&self) -> Option<(bool, Vec<u8>)> {
+        if let Some(cancel) = self.urgent.lock().unwrap().pop_front() {
+            return Some((false, cancel));
+        }
         self.out_rx.lock().unwrap().try_recv().ok()
     }
 
@@ -219,14 +229,10 @@ impl FilesLink {
     }
 
     /// The connection dropped and is being made again: whatever was under
-    /// way fails, and new requests wait for the new one.
+    /// way fails, sends too (the agent on the new connection has never
+    /// heard of them), and new requests wait for the new one.
     pub fn interrupted(&self) {
-        let mut w = self.waiting.lock().unwrap();
-        w.answers.clear();
-        w.partial.clear();
-        for (_, r) in w.reads.drain() {
-            let _ = r.send(Piece::Failed("the connection dropped".into()));
-        }
+        self.fail_all("the connection dropped");
         // Messages queued for the old connection go nowhere now.
         while self.next_out().is_some() {}
     }
@@ -234,21 +240,41 @@ impl FilesLink {
     /// The session is over: whoever waits is told.
     pub fn closed(&self) {
         self.closed.store(true, Ordering::Relaxed);
+        self.fail_all("the session has ended");
+    }
+
+    fn fail_all(&self, why: &str) {
         let mut w = self.waiting.lock().unwrap();
         w.answers.clear();
         w.partial.clear();
         for (_, r) in w.reads.drain() {
-            let _ = r.send(Piece::Failed("the session has ended".into()));
+            let _ = r.send(Piece::Failed(why.into()));
+        }
+        let writes: Vec<u32> = w.writes.drain().collect();
+        for id in writes {
+            w.failed_writes.insert(id, why.into());
         }
     }
 
     // The asking side.
 
     fn send(&self, binary: bool, data: Vec<u8>) -> Result<(), String> {
+        self.send_for(None, binary, data)
+    }
+
+    /// [send], for the write [id] when given: given up as soon as that
+    /// write fails (the connection dropped, or it was canceled), not after
+    /// the session has room again.
+    fn send_for(&self, id: Option<u32>, binary: bool, data: Vec<u8>) -> Result<(), String> {
         let mut msg = (binary, data);
         loop {
             if self.closed.load(Ordering::Relaxed) {
                 return Err("the session has ended".into());
+            }
+            if let Some(id) = id
+                && let Some(e) = self.waiting.lock().unwrap().failed_writes.remove(&id)
+            {
+                return Err(e);
             }
             match self.out.try_send(msg) {
                 Ok(()) => return Ok(()),
@@ -338,6 +364,7 @@ impl FilesLink {
     pub fn start_write(&self, path: &str, size: Option<u64>) -> Result<u32, String> {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         self.ask_as(id, json!({ "op": "write", "path": path, "size": size }))?;
+        self.waiting.lock().unwrap().writes.insert(id);
         Ok(id)
     }
 
@@ -351,15 +378,19 @@ impl FilesLink {
             let mut msg = Vec::with_capacity(4 + part.len());
             msg.extend_from_slice(&id.to_be_bytes());
             msg.extend_from_slice(part);
-            self.send(true, msg)?;
+            self.send_for(Some(id), true, msg)?;
         }
         Ok(())
     }
 
     /// The file sent is whole: in place once the agent has it all.
     pub fn end_write(&self, id: u32) -> Result<(), String> {
-        if let Some(e) = self.waiting.lock().unwrap().failed_writes.remove(&id) {
-            return Err(e);
+        {
+            let mut w = self.waiting.lock().unwrap();
+            if let Some(e) = w.failed_writes.remove(&id) {
+                return Err(e);
+            }
+            w.writes.remove(&id);
         }
         self.ask_as(id, json!({ "op": "end" })).map(|_| ())
     }
@@ -372,11 +403,20 @@ impl FilesLink {
         self.end_write(id)
     }
 
-    /// Stops a fetch or a send.
+    /// Stops a fetch or a send, never waiting: a send held up for room
+    /// gives up at once, and the agent hears before anything queued.
     pub fn cancel(&self, id: u32) {
-        self.waiting.lock().unwrap().reads.remove(&id);
+        {
+            let mut w = self.waiting.lock().unwrap();
+            w.reads.remove(&id);
+            if w.writes.remove(&id) {
+                w.failed_writes.insert(id, "canceled".into());
+            }
+        }
         self.reads.lock().unwrap().remove(&id);
-        let _ = self.send(false, json!({ "op": "cancel", "id": id }).to_string().into_bytes());
+        if !self.closed.load(Ordering::Relaxed) {
+            self.urgent.lock().unwrap().push_back(json!({ "op": "cancel", "id": id }).to_string().into_bytes());
+        }
     }
 }
 
@@ -414,6 +454,61 @@ mod tests {
         assert_eq!(got.len(), 3000);
         assert_eq!(got[2999]["name"], "file-02999-with-a-longish-name.jpg");
         assert!(answer.get("more").is_none() || answer["more"] != true);
+    }
+
+    /// A write started, as the agent would answer it.
+    fn writing(link: &Arc<FilesLink>) -> u32 {
+        let starting = {
+            let link = link.clone();
+            std::thread::spawn(move || link.start_write("/tmp/x", Some(10 << 20)))
+        };
+        let id = loop {
+            if let Some((false, data)) = link.next_out() {
+                break serde_json::from_slice::<Value>(&data).unwrap()["id"].as_u64().unwrap();
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        };
+        link.incoming(false, json!({ "id": id, "ready": true }).to_string().as_bytes());
+        starting.join().unwrap().unwrap()
+    }
+
+    #[test]
+    fn a_send_held_up_while_reconnecting_fails_as_the_connection_drops() {
+        let link = Arc::new(FilesLink::default());
+        let id = writing(&link);
+        // Nothing takes the messages (the connection is being made again):
+        // the queue fills and the send waits.
+        let sending = {
+            let link = link.clone();
+            std::thread::spawn(move || link.write_chunk(id, &vec![0u8; 8 << 20]))
+        };
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(!sending.is_finished());
+        link.interrupted();
+        let started = std::time::Instant::now();
+        assert_eq!(sending.join().unwrap(), Err("the connection dropped".to_owned()));
+        assert!(started.elapsed() < Duration::from_secs(1));
+        // And the next part isn't sent either.
+        assert!(link.write_chunk(id, b"more").is_err() || link.end_write(id).is_err());
+    }
+
+    #[test]
+    fn cancel_never_waits_and_goes_ahead_of_whats_queued() {
+        let link = Arc::new(FilesLink::default());
+        let id = writing(&link);
+        let sending = {
+            let link = link.clone();
+            std::thread::spawn(move || link.write_chunk(id, &vec![0u8; 8 << 20]))
+        };
+        std::thread::sleep(Duration::from_millis(100));
+        // From the app's own thread: back at once though the queue is full.
+        let started = std::time::Instant::now();
+        link.cancel(id);
+        assert!(started.elapsed() < Duration::from_millis(50));
+        assert!(sending.join().unwrap().is_err());
+        let (binary, first) = link.next_out().unwrap();
+        assert!(!binary);
+        assert_eq!(serde_json::from_slice::<Value>(&first).unwrap(), json!({ "op": "cancel", "id": id }));
     }
 
     #[test]

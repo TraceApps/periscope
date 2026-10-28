@@ -64,6 +64,7 @@ import '../server/periscope_server.dart';
 import '../../l10n/l10n.dart';
 import '../files/agent_files.dart';
 import '../files/transfer_cancel.dart';
+import '../files/transfer_notice.dart';
 import '../files/downloads.dart';
 import '../files/files_host.dart';
 import '../files/files_screen.dart';
@@ -3698,13 +3699,46 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       );
       return;
     }
+    // How far along, with Cancel, as a drop's: what's half sent goes.
+    final cancel = TransferCancel();
+    final notice = TransferNotice(
+      messenger,
+      text: l.fileClipSendingTo(paths.length, _host.label),
+      cancel: cancel,
+      cancelLabel: l.commonCancel,
+    );
     try {
       final files = AgentFiles(id);
-      await files.paste(await files.sendForPaste(paths));
+      await files.paste(
+        await files.sendForPaste(
+          paths,
+          cancel: cancel,
+          onProgress: (done, total) => notice.text = l.fileClipSendingPercent(
+            _host.label,
+            total == 0 ? 100 : done * 100 ~/ total,
+          ),
+        ),
+      );
       debugPrint('FILES ${paths.length} copied here, ready to paste there');
+      notice.end();
+      messenger.showSnackBar(
+        SnackBar(content: Text(l.fileClipSent(paths.length))),
+      );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(l.fileClipFailed('$e'))));
+      notice.end();
+      messenger.showSnackBar(SnackBar(content: Text(_transferEnded(e, cancel))));
     }
+  }
+
+  /// What a transfer that didn't finish says: Canceled, stopped at the
+  /// other end, or why it failed.
+  String _transferEnded(Object e, TransferCancel cancel) {
+    final l = tr;
+    return e is TransferCancelled || cancel.cancelled
+        ? l.filesCanceled
+        : e is TransferStoppedThere
+        ? l.filesStoppedThere
+        : l.fileClipFailed('$e');
   }
 
   /// Files dropped on the agent's picture: sent, then pasted where they
@@ -3714,27 +3748,21 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final l = context.l10n;
     final input = _input;
     if (input == null) return;
-    // How far along, with Cancel, as the browser viewer's notice.
+    // How far along, with Cancel, as the browser viewer's notice; never
+    // lost to another notice while it runs.
     final cancel = TransferCancel();
-    final said = ValueNotifier<String>(
-      l.fileClipSendingTo(paths.length, _host.label),
-    );
-    messenger.showSnackBar(
-      SnackBar(
-        content: ValueListenableBuilder<String>(
-          valueListenable: said,
-          builder: (_, text, _) => Text(text),
-        ),
-        duration: const Duration(minutes: 5),
-        action: SnackBarAction(label: l.commonCancel, onPressed: cancel.cancel),
-      ),
+    final notice = TransferNotice(
+      messenger,
+      text: l.fileClipSendingTo(paths.length, _host.label),
+      cancel: cancel,
+      cancelLabel: l.commonCancel,
     );
     try {
       final files = AgentFiles(id);
       final there = await files.sendForPaste(
         paths,
         cancel: cancel,
-        onProgress: (done, total) => said.value = l.fileClipSendingPercent(
+        onProgress: (done, total) => notice.text = l.fileClipSendingPercent(
           _host.label,
           total == 0 ? 100 : done * 100 ~/ total,
         ),
@@ -3748,25 +3776,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       if (!mounted) return;
       final v = RemoteKey.forShortcutChar('v');
       if (v != null) _sendChord(const <RemoteKey>[RemoteKey.control], v);
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(l.fileClipSent(paths.length))));
+      notice.end();
+      messenger.showSnackBar(
+        SnackBar(content: Text(l.fileClipSent(paths.length))),
+      );
     } catch (e) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              e is TransferCancelled || cancel.cancelled
-                  ? l.filesCanceled
-                  : e is TransferStoppedThere
-                  ? l.filesStoppedThere
-                  : l.fileClipFailed('$e'),
-            ),
-          ),
-        );
+      notice.end();
+      messenger.showSnackBar(SnackBar(content: Text(_transferEnded(e, cancel))));
     } finally {
-      said.dispose();
+      notice.end();
     }
   }
 
@@ -3782,22 +3800,48 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         files.every((f) => !f.directory) &&
         files.fold<int>(0, (n, f) => n + (f.size ?? 0)) <= _copyMost;
     if (ClipboardFiles.supported && _sharingClipboard && small) {
+      // Fetched with how far along and Cancel, as any transfer; stopped or
+      // failed, it says so and the card offers to save them instead.
+      final messenger = ScaffoldMessenger.of(context);
+      final l = context.l10n;
+      final total = files.fold<int>(0, (n, f) => n + (f.size ?? 0));
+      final cancel = TransferCancel();
+      final notice = TransferNotice(
+        messenger,
+        text: l.fileClipGettingPercent(_host.label, 0),
+        cancel: cancel,
+        cancelLabel: l.commonCancel,
+      );
       try {
         final staging = await Directory(
           '${(await getTemporaryDirectory()).path}${Platform.pathSeparator}'
           'agent-copied-${DateTime.now().millisecondsSinceEpoch}',
         ).create(recursive: true);
         _fileStaging.add(staging);
-        final here = await AgentFiles(id)
-            .fetchInto(<String>[for (final f in files) f.path], staging.path);
+        final here = await AgentFiles(id).fetchInto(
+          <String>[for (final f in files) f.path],
+          staging.path,
+          cancel: cancel,
+          onProgress: (done) => notice.text = l.fileClipGettingPercent(
+            _host.label,
+            total == 0 ? 100 : (done * 100 ~/ total).clamp(0, 100),
+          ),
+        );
         // Not sent back: these came from there.
         _copyFolders.add(staging.path);
+        notice.end();
         if (await ClipboardFiles.put(here)) {
           debugPrint('FILES ${here.length} copied there, ready to paste here');
           return;
         }
       } catch (e) {
+        notice.end();
         debugPrint('FILES copied there, not fetched: $e');
+        messenger.showSnackBar(
+          SnackBar(content: Text(_transferEnded(e, cancel))),
+        );
+      } finally {
+        notice.end();
       }
     }
     if (!mounted) return;
@@ -3826,29 +3870,33 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final l = context.l10n;
     final choose = AppScope.of(context).settings.chooseSaveFolder;
     // With Cancel, as the browser viewer's notice: what's half saved goes.
+    // Which file of how many is coming, as it moves on.
     final cancel = TransferCancel();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(l.fileClipSaving(1, files.length)),
-        duration: const Duration(minutes: 5),
-        action: SnackBarAction(label: l.commonCancel, onPressed: cancel.cancel),
-      ),
+    final notice = TransferNotice(
+      messenger,
+      text: l.fileClipSaving(1, files.length),
+      cancel: cancel,
+      cancelLabel: l.commonCancel,
     );
+    void onFile(int current, int total) =>
+        notice.text = l.fileClipSaving(current, total);
     try {
       final agent = AgentFiles(id);
       // A computer choosing: one folder, everything in it as it was.
       if (choose && !Platform.isAndroid && !Platform.isIOS) {
         final dir = await leavingBriefly(getDirectoryPath);
         if (dir == null) {
-          messenger.hideCurrentSnackBar();
+          notice.end();
           return;
         }
-        await agent.fetchInto(<String>[
-          for (final f in files) f.path,
-        ], dir, cancel: cancel);
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(l.filesSaved(dir))));
+        await agent.fetchInto(
+          <String>[for (final f in files) f.path],
+          dir,
+          cancel: cancel,
+          onFile: onFile,
+        );
+        notice.end();
+        messenger.showSnackBar(SnackBar(content: Text(l.filesSaved(dir))));
         return;
       }
       // Otherwise staged, then each file kept (in its folder, in Downloads).
@@ -3857,9 +3905,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         'agent-save-${DateTime.now().millisecondsSinceEpoch}',
       ).create(recursive: true);
       _fileStaging.add(staging);
-      await agent.fetchInto(<String>[
-        for (final f in files) f.path,
-      ], staging.path, cancel: cancel);
+      await agent.fetchInto(
+        <String>[for (final f in files) f.path],
+        staging.path,
+        cancel: cancel,
+        onFile: onFile,
+      );
       String? where;
       for (final e in staging.listSync(recursive: true, followLinks: false)) {
         if (e is! File) continue;
@@ -3874,24 +3925,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           folder: parts.isEmpty ? null : parts.join('/'),
         );
       }
-      messenger.hideCurrentSnackBar();
+      notice.end();
       if (where != null) {
         messenger.showSnackBar(SnackBar(content: Text(l.filesSaved(where))));
       }
     } catch (e) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              e is TransferCancelled || cancel.cancelled
-                  ? l.filesCanceled
-                  : e is TransferStoppedThere
-                  ? l.filesStoppedThere
-                  : l.fileClipFailed('$e'),
-            ),
-          ),
-        );
+      notice.end();
+      messenger.showSnackBar(SnackBar(content: Text(_transferEnded(e, cancel))));
+    } finally {
+      notice.end();
     }
   }
 

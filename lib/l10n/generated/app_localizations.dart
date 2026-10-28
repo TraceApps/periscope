@@ -15748,6 +15748,48 @@ abstract class AppLocalizations {
   /// **'Folders were left out: send the files in them instead.'**
   String get filesFoldersSkipped;
 
+  /// No description provided for @filesWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get filesWaiting;
+
+  /// No description provided for @filesNameNoSlash.
+  ///
+  /// In en, this message translates to:
+  /// **'A name can\'t have / or \\ in it.'**
+  String get filesNameNoSlash;
+
+  /// No description provided for @filesUploadTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {size} at a time.'**
+  String filesUploadTooBig(String size);
+
+  /// No description provided for @filesLeaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop Transfers?'**
+  String get filesLeaveTitle;
+
+  /// No description provided for @filesLeaveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Files are still on their way. Leaving stops them, and nothing half sent is kept.'**
+  String get filesLeaveBody;
+
+  /// No description provided for @filesLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop and Leave'**
+  String get filesLeave;
+
+  /// No description provided for @fileClipGettingPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'Copying from {host}: {percent}%'**
+  String fileClipGettingPercent(String host, int percent);
+
   /// No description provided for @filesSignInNote.
   ///
   /// In en, this message translates to:

@@ -557,6 +557,10 @@ pub use crate::os::{downloads, home};
 fn list(path: &str) -> Result<Value, String> {
     let mut entries = Vec::new();
     for e in std::fs::read_dir(path).map_err(|e| said(&e))?.flatten() {
+        // A file still on its way (see [start_writing]) isn't there yet.
+        if periscope_stream::host_files::is_part(&e.file_name().to_string_lossy()) {
+            continue;
+        }
         let Ok(meta) = e.metadata() else { continue };
         let link = meta.file_type().is_symlink();
         // A link to a folder opens as one; one to nothing stays a file.
@@ -691,7 +695,7 @@ fn start_writing(path: &str, size: Option<u64>, id: u32, work: &Weak<Sender<In>>
     if to.is_dir() {
         return Err("A folder by that name is already there".into());
     }
-    let part = dir.join(format!(".{name}.periscope-part"));
+    let part = dir.join(periscope_stream::host_files::part_name(&name));
     let file = File::create(&part).map_err(|e| said(&e))?;
     let (_listed, shown) = Ticket::new(id, &to, true, size, work);
     Ok(Writing { to, part, file, written: 0, size, _listed, shown })
@@ -734,6 +738,26 @@ mod tests {
             Out::Text(t) => serde_json::from_str(&t).unwrap(),
             Out::Binary(_) => panic!("binary where an answer was due"),
         }
+    }
+
+    #[test]
+    fn a_file_on_its_way_isnt_listed() {
+        let dir = std::env::temp_dir().join(format!("periscope-files-part-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let files = Files::start(None);
+        files.text(&json!({"op":"write","id":4,"path":dir.join("report.pdf"),"size":10}).to_string());
+        assert_eq!(answer(&files)["ready"], true);
+        std::fs::write(dir.join("old.periscope-part"), b"").unwrap();
+        std::fs::write(dir.join("kept.txt"), b"").unwrap();
+        assert!(dir.join(".report.pdf.periscope-part").exists());
+        files.text(&json!({"op":"list","id":5,"path":dir}).to_string());
+        let listed = answer(&files);
+        let names: Vec<&str> = listed["entries"].as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect();
+        assert_eq!(names, ["kept.txt"]);
+        files.text(&json!({"op":"cancel","id":4}).to_string());
+        drop(files);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

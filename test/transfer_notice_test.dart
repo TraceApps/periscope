@@ -1,0 +1,85 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:periscope/features/files/transfer_cancel.dart';
+import 'package:periscope/features/files/transfer_notice.dart';
+
+void main() {
+  late ScaffoldMessengerState messenger;
+
+  Future<void> pumpHost(WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              messenger = ScaffoldMessenger.of(context);
+              return const SizedBox.expand();
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Progress and Cancel can't be lost while a transfer runs: another notice
+  // takes its turn, then it comes back, as the viewer's notice does.
+  testWidgets('another notice takes its turn, then progress comes back', (
+    tester,
+  ) async {
+    await pumpHost(tester);
+    final cancel = TransferCancel();
+    final notice = TransferNotice(
+      messenger,
+      text: 'Sending to Desk: 0%',
+      cancel: cancel,
+      cancelLabel: 'Cancel',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sending to Desk: 0%'), findsOneWidget);
+
+    // Another part of the screen says something, the usual way.
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Copied')));
+    notice.text = 'Sending to Desk: 40%';
+    await tester.pumpAndSettle();
+    expect(find.text('Copied'), findsOneWidget);
+    expect(find.text('Sending to Desk: 40%'), findsNothing);
+
+    // Its turn over: progress is back, with Cancel.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Sending to Desk: 40%'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    expect(cancel.cancelled, isTrue);
+
+    notice.end();
+    await tester.pumpAndSettle();
+    expect(find.text('Sending to Desk: 40%'), findsNothing);
+  });
+
+  testWidgets('it never times out, and end takes it down for good', (
+    tester,
+  ) async {
+    await pumpHost(tester);
+    final notice = TransferNotice(
+      messenger,
+      text: 'Saving 1 of 3',
+      cancel: TransferCancel(),
+      cancelLabel: 'Cancel',
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(minutes: 10));
+    notice.text = 'Saving 2 of 3';
+    await tester.pumpAndSettle();
+    expect(find.text('Saving 2 of 3'), findsOneWidget);
+
+    notice.end();
+    messenger.showSnackBar(const SnackBar(content: Text('Saved')));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Saving 2 of 3'), findsNothing);
+  });
+}
