@@ -2968,6 +2968,9 @@ function wireChat() {
   };
 }
 
+// Files on their way, and stopping them all (wireFiles sets both; Disconnect
+// asks with them). Declared before wireFiles runs.
+let filesGoing = () => false, stopFiles = () => {};
 function wireFiles() {
   // Opened once the agent says it takes files (one from before doesn't,
   // and would take a second channel for its input one); again on each new
@@ -4435,8 +4438,6 @@ async function takeOver(next) {
 // agent's own page have nowhere to go back to, so they get the ended page.
 // Confirm Before Disconnecting (the web console's Settings, as the app's):
 // asked first, with the app's words; Stay first, Disconnect last.
-// Files on their way (wireFiles says), and stopping them all.
-let filesGoing = () => false, stopFiles = () => {};
 // Disconnect asks first: while files are on their way, about them (as the
 // app's Stop Transfers?), before anything closes, and stops them if you go,
 // so leaving the page doesn't ask again; else when Settings says to ask.
