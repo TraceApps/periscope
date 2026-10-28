@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0-dev15] - 2026-10-28
+
 ### Added
 
 - **Confirm Before Disconnecting, Pointer Speed, Magnifier and Natural Scrolling in the web console's Settings > Remote Desktop,** as in the app, and the browser viewer and the web console's sessions follow them: Disconnect (and a terminal tab's close, and Disconnect in Sessions) asks first when it's on, as does closing the browser tab on a live session; the browser viewer has the magnifier too. The app's own Disconnect in a session's More asks as well now, not only closing its tab.
@@ -28,7 +30,6 @@
 - **Leaving a file browser while files are on their way asks first,** in the app and the web console (closing or reloading the tab too); leaving stops them and nothing half sent is kept. A web terminal's Files panel keeps its uploads going while it's closed.
 - **Files copied to a computer to paste there, and files copied on it to paste here, show how far along with Cancel,** and saving the computer's copied files counts up ("Saving 2 of 5") rather than staying at 1.
 - **The web console's upload limits are said as every size is shown:** 100 MB to a computer and 1 GB over a terminal's SFTP (in powers of 1024), and a file over the limit is marked Failed before anything is sent, rather than after sending 100 MB of it.
-
 - **A transfer's progress and Cancel in a session can't be lost any more:** another notice used to replace it for good, leaving the transfer running with no way to stop it. It now comes back once the other notice has had its turn, and never times out.
 - **Uploads stop at once when an agent session reconnects in place,** rather than sending the rest of the file for nothing and then failing; Cancel works while a send waits for the connection too.
 - **Web console uploads to a computer stop and are cleaned up when its agent loses the connection to the server:** before, the half-written file and its Stop in the tray stayed until the agent restarted (and the file after that).

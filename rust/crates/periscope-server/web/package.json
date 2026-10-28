@@ -1,7 +1,7 @@
 {
   "name": "periscope-server-web",
   "private": true,
-  "version": "1.0.0-dev14",
+  "version": "1.0.0-dev15",
   "type": "module",
   "license": "AGPL-3.0-only",
   "scripts": {
