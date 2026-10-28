@@ -44,7 +44,12 @@ void main() {
 
   test('the web console\'s desktop page, the same', () {
     final bar = between(web, '{#if wide}', '{#if menuOpen}');
-    expectInOrder(bar, <String>["t('sessionFitToWindow')", "t('sessionFullScreen')", "t('sessionTouchTrackpad')", "t('keyBarShowKeyboard')", "t('sessionShowKeys')", "t('sessionPictureInPicture')", "t('settingsMicrophone')"], 'web bar');
+    expectInOrder(bar, <String>["t('sessionFitToWindow')", "t('sessionFullScreen')", "t('sessionTouchTrackpad')", "t('keyBarShowKeyboard')", "t('sessionShowKeys')", "t('sessionPictureInPicture')", 'micShown && wide}{@render micButton()}'], 'web bar');
+    // A phone's bar: one button for the moment (View Only, else the
+    // microphone) before Special Keys, then More, as the app's.
+    final phoneBar = between(web, '<div class="bar"', '{#if menuOpen}');
+    expectInOrder(phoneBar, <String>['{#if !wide && micShown && !viewOnly}', '{@render micButton()}', "t('sessionShowKeys')", "t('commonMore')"], 'web phone bar');
+    expect(web.contains("t('settingsMicrophone')"), isTrue);
     final phone = between(web, '{#if !wide}', '<hr>');
     expectInOrder(phone, <String>['toggleZoom()', 'fullscreen()', 'toggleTouch()', 'toggleKeyboard()', 'pip()', 'micMuted = !micMuted'], 'web phone More');
   });

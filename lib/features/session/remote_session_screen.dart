@@ -47,6 +47,7 @@ import 'input/session_input.dart';
 import 'input/touch_interpreter.dart';
 import 'keysym.dart';
 import 'session_media.dart';
+import 'session_info_text.dart';
 import 'view/desktop_view.dart';
 import 'widgets/chat_panel.dart';
 import 'widgets/file_clip_card.dart';
@@ -2071,14 +2072,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         :final limits,
         :final points,
       ):
-        final shown = desktop == null
-            ? null
-            : session == null
-            ? desktop
-            : '$desktop ($session)';
         setState(() {
-          _agentSystem = osName;
-          _agentDesktop = shown;
+          _agentSystem = agentSystemText(osName, osVersion);
+          _agentDesktop = agentDesktopText(desktop, session);
           _agentGpu = gpu;
           _agentEncoder = encoder;
           _agentFiles = files;
@@ -2155,7 +2151,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 version: osVersion,
                 kernel: kernel,
                 arch: arch,
-                desktop: shown,
+                desktop: agentDesktopText(desktop, session),
                 source: OsSource.agent,
                 checked: DateTime.now(),
               ),
@@ -3511,7 +3507,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       case _SessionAction.power:
         await showPower(context, _host);
       case _SessionAction.disconnect:
-        closeSession(context);
+        // Asked first when Confirm Before Disconnecting is on, as closing
+        // its tab is (and as the web console and the viewer ask).
+        if (await confirmDisconnect(context, _host.label) && mounted) {
+          closeSession(context);
+        }
     }
   }
 

@@ -222,31 +222,37 @@ void closeSession(BuildContext context) {
 bool isSessionVisible(BuildContext context) =>
     SessionFrame.maybeOf(context)?.selected ?? true;
 
+/// Whether to go ahead with ending a live session with [hostLabel]: asked
+/// first when Confirm Before Disconnecting is on (the web console and the
+/// browser viewer ask the same, from the same setting in their Settings).
+Future<bool> confirmDisconnect(BuildContext context, String hostLabel) async {
+  if (!AppScope.of(context).settings.confirmDisconnect) return true;
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(context.l10n.sessionsDisconnectTitle(hostLabel)),
+      content: Text(context.l10n.sessionsDisconnectBody),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(context.l10n.sessionsStay),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(context.l10n.commonDisconnect),
+        ),
+      ],
+    ),
+  );
+  return go == true;
+}
+
 /// Closes a session's tab, first asking when the user wants to be asked.
 Future<void> requestCloseSession(
   BuildContext context,
   OpenSession session,
 ) async {
   final scope = AppScope.of(context);
-  if (scope.settings.confirmDisconnect) {
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(context.l10n.sessionsDisconnectTitle(session.host.label)),
-        content: Text(context.l10n.sessionsDisconnectBody),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(context.l10n.sessionsStay),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(context.l10n.commonDisconnect),
-          ),
-        ],
-      ),
-    );
-    if (go != true) return;
-  }
+  if (!await confirmDisconnect(context, session.host.label)) return;
   scope.sessions.close(session.id);
 }

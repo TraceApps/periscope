@@ -12,6 +12,8 @@
   import Spinner from '../lib/Spinner.svelte';
   import LoadError from '../lib/LoadError.svelte';
   import { toast } from '../lib/toast.svelte.js';
+  import DisconnectConfirm from '../lib/DisconnectConfirm.svelte';
+  import { confirmDisconnect } from '../lib/session-prefs.js';
 
   let { user } = $props();
   const admin = $derived(user.role === 'admin');
@@ -79,7 +81,11 @@
   };
 
   // One of yours: its tab disconnects, and says it's gone.
-  function leave(y) {
+  // One of this browser's own: asked first when Settings says to, as the
+  // app's Sessions.
+  let leaving = $state(null);
+  function leave(y, asked = false) {
+    if (!asked && confirmDisconnect()) { leaving = y; return; }
     channel?.postMessage({ type: 'end', tab: y.tab });
     toast(t('sessionsDisconnectedFrom', { host: y.name }));
   }
@@ -153,6 +159,10 @@
     <p class="none">{t('sessionsNobodyElse')}</p>
   {/if}
 </section>
+
+{#if leaving}
+  <DisconnectConfirm host={leaving.name} onStay={() => (leaving = null)} onDisconnect={() => { const y = leaving; leaving = null; leave(y, true); }} />
+{/if}
 
 {#if ending}
   <Modal title={t('sessionsEndTitle')} onClose={() => (ending = null)}>

@@ -31,8 +31,31 @@
   import { toast } from '../lib/toast.svelte.js';
   import { menuKeys } from '../lib/menu-keys.js';
   import { throughServer, rttText, rttLevel } from '../lib/round-trip.js';
+  import * as sessionPrefs from '../lib/session-prefs.js';
+  import DisconnectConfirm from '../lib/DisconnectConfirm.svelte';
 
   let { id, onBack } = $props();
+  // Settings > Remote Desktop's session choices, as the app's: read as the
+  // page opens (they're changed on the Settings page).
+  const askBeforeLeaving = sessionPrefs.confirmDisconnect();
+  const speed = sessionPrefs.pointerSpeed();
+  const scrollSign = sessionPrefs.naturalScroll() ? 1 : -1;
+  const magnifierOn = sessionPrefs.magnifier();
+  let confirming = $state(false);
+  // Disconnect, from the menu: asked first when Settings says so.
+  function disconnect() {
+    if (askBeforeLeaving) { confirming = true; return; }
+    close();
+    onBack();
+  }
+  // Closing or reloading the tab on a live session: the browser's own
+  // question, when Settings says to ask.
+  $effect(() => {
+    if (!askBeforeLeaving) return;
+    const guard = (e) => { if (stage === 'screen' && !leaving) { e.preventDefault(); e.returnValue = ''; } };
+    addEventListener('beforeunload', guard);
+    return () => removeEventListener('beforeunload', guard);
+  });
   let host = $state(null);
   // Waking the host after it didn't answer, as the app's Wake and Connect.
   let waking = $state(false);
@@ -59,6 +82,9 @@
   let technical = $state('');
   // Connected, and signing in: the connecting line says so.
   let signingIn = $state(false);
+  // Signed in, and the first picture not here yet: "Waiting for the first
+  // picture", as the app's and the viewer's; the toolbar comes with it.
+  let pictured = $state(false);
   let ask = $state(null);
   let size = $state({ width: 0, height: 0 });
   let clipboardText = $state('');
@@ -134,7 +160,11 @@
   // A touch screen at all (a tablet with a trackpad, a laptop with a touch
   // screen): the phone's keyboard is offered.
   const touchy = coarse || (typeof matchMedia === 'function' && matchMedia('(any-pointer: coarse)').matches);
-  let touchMode = $state(coarse ? 'trackpad' : 'direct');
+  // A touch screen's Touch Mode: this browser's choice (Settings > Remote
+  // Desktop, and the session's own button), shared with the agent's viewer,
+  // as the app keeps one Touch Mode for every kind of session.
+  const TOUCH_KEY = 'periscope-viewer-touch';
+  let touchMode = $state(coarse ? (() => { try { return localStorage.getItem(TOUCH_KEY) === 'direct' ? 'direct' : 'trackpad'; } catch { return 'trackpad'; } })() : 'direct');
   // Where the desktop sits in the viewer (zoomed, panned), as the app's.
   const view = new DesktopView();
   let shown = $state({ x: 0, y: 0, width: 0, height: 0, fitted: true, scale: 1 });
@@ -319,7 +349,11 @@
   }
 
   const send = (m) => socket?.readyState === 1 && socket.send(JSON.stringify(m));
-  function toggleTouch() { touchMode = touchMode === 'trackpad' ? 'direct' : 'trackpad'; say(touchMode === 'trackpad' ? t('sessionTouchTrackpadHint') : t('sessionTouchDirectHint')); }
+  function toggleTouch() {
+    touchMode = touchMode === 'trackpad' ? 'direct' : 'trackpad';
+    try { localStorage.setItem(TOUCH_KEY, touchMode); } catch {}
+    say(touchMode === 'trackpad' ? t('sessionTouchTrackpadHint') : t('sessionTouchDirectHint'));
+  }
   // A phone's bar: the name and four (one button for the moment, View Only
   // or the microphone, then Special Keys and More, which takes the rest),
   // as the app's and the browser viewer's.
@@ -352,6 +386,7 @@
       attempts = 0;
       creds = { username, password, domain, auth, options: { ...options }, gatewayPassword, useDrive };
       viewOnly = options.view_only === true;
+      pictured = false;
       muted = options.sound === false;
       micMuted = false;
       stage = 'connecting';
@@ -387,9 +422,6 @@
           if (stage !== 'screen') {
             stage = 'screen';
             password = '';
-            barOpen = true;
-            // The toolbar folds into its tab a few seconds after connecting.
-            barTimer = setTimeout(() => { if (!menuOpen) barOpen = false; }, 3000);
             frames = 0; received = 0;
             statsHistory = [];
             if (!hostList) loadHostList();
@@ -414,7 +446,7 @@
         else if (m.type === 'drive') { drive = m.token; loadFiles(); }
         else if (m.type === 'mic') { if (m.rate > 0) micStart(m.rate); else micStop(false); }
         else if (m.type === 'hostkey') { ask = m; stage = 'form'; }
-        else if (m.type === 'error') { micStop(true); error = m.error; technical = m.technical ?? ''; reconnecting = false; stage = stage === 'screen' ? 'ended' : 'failed'; }
+        else if (m.type === 'error') { micStop(true); error = m.error; technical = m.technical ?? ''; reconnecting = false; stage = stage === 'screen' && pictured ? 'ended' : 'failed'; }
         else if (m.type === 'closed') { micStop(true); stage = 'ended'; }
       } else {
         const data = e.data;
@@ -425,8 +457,9 @@
     const mine = socket;
     socket.onclose = () => {
       if (mine !== socket || leaving) return;
-      if (stage === 'screen') reconnect();
-      else if (stage === 'connecting') { stage = 'failed'; error ||= t('sessionClosedByServer'); }
+      // Gone before the first picture: it never got in.
+      if (stage === 'screen' && pictured) reconnect();
+      else if (stage === 'connecting' || stage === 'screen') { stage = 'failed'; error ||= t('sessionClosedByServer'); }
     };
   }
 
@@ -674,7 +707,15 @@
     }
     const [x, y, w, h] = [1, 3, 5, 7].map((o) => v.getUint16(o, true));
     if (!ctx) return;
-    if (kind === 1 || kind === 2) frames++;
+    if (kind === 1 || kind === 2) {
+      frames++;
+      if (!pictured) {
+        pictured = true;
+        barOpen = true;
+        // The toolbar folds into its tab a few seconds after the picture comes.
+        barTimer = setTimeout(() => { if (!menuOpen) barOpen = false; }, 3000);
+      }
+    }
     if (kind === 1) {
       const px = await inflate(new Uint8Array(buffer, 9));
       ctx.putImageData(new ImageData(new Uint8ClampedArray(px), w, h), x, y);
@@ -777,7 +818,7 @@
     pointerBy(dx, dy) {
       // One to one with what is on screen, plus acceleration for fast strokes
       // so crossing a large desktop doesn't take several swipes.
-      const accel = 1 + clamp(Math.hypot(dx, dy) / 18, 0, 2);
+      const accel = (1 + clamp(Math.hypot(dx, dy) / 18, 0, 2)) * speed;
       const s = view.scale || 1;
       virtual = { x: clamp(virtual.x + (dx / s) * accel, 0, Math.max(0, size.width - 1)), y: clamp(virtual.y + (dy / s) * accel, 0, Math.max(0, size.height - 1)) };
       if (!view.isFitted) { view.ensureVisible(virtual.x, virtual.y); applyView(); }
@@ -801,7 +842,8 @@
         return;
       }
       if (viewOnly) return;
-      wheelAcc = { x: wheelAcc.x - dx / 40, y: wheelAcc.y - dy / 40 };
+      // Natural: the content follows the fingers. Off: as a wheel.
+      wheelAcc = { x: wheelAcc.x - scrollSign * dx / 40, y: wheelAcc.y - scrollSign * dy / 40 };
       const notch = (k) => {
         const n = Math.trunc(wheelAcc[k]);
         if (!n) return 0;
@@ -857,7 +899,7 @@
   // far enough that what's under the finger is big enough to hit.
   const LOUPE = 124;
   let loupeFinger = null, loupeLast = { x: 0, y: 0 }, loupeArmed = false, loupeFrame = 0;
-  const loupeWanted = () => touchMode === 'direct' && stage === 'screen' && view.scale < 0.5;
+  const loupeWanted = () => magnifierOn && touchMode === 'direct' && stage === 'screen' && view.scale < 0.5;
   function showLoupe(p) {
     if (loupeFinger == null || !loupeWanted()) return;
     loupe = p;
@@ -1352,12 +1394,17 @@
       <div class="loupe" style:left="{loupeBox.left}px" style:top="{loupeBox.top}px" aria-hidden="true"><canvas bind:this={loupeCanvas}></canvas></div>
     {/if}
   </div>
-  {#if stage === 'connecting'}
+  {#if stage === 'connecting' || (stage === 'screen' && !pictured)}
     <SessionState kind="connecting" name={host?.label ?? ''} {endpoint} picture={lastPicture} os={hostOs}
-      status={signingIn ? t('sessionStageSigningIn') : t('sessionStageConnecting')}
+      status={stage === 'screen' ? t('sessionStageFirstPicture') : signingIn ? t('sessionStageSigningIn') : t('sessionStageConnecting')}
       onCancel={() => { close(); stage = 'form'; }} />
   {/if}
-  {#if stage === 'screen'}
+  {#snippet micButton()}
+    <!-- The browser's own (the app sends it all session long): on and off here. -->
+    <button class="icon" type="button" title={micError || (micMuted ? t('sessionMicMuted') : micOn ? t('sessionMicOn') : t('sessionMicWaiting'))} aria-label={t('settingsMicrophone')} aria-pressed={micOn && !micMuted}
+      onclick={() => { micMuted = !micMuted; }}><Icon name={micMuted || !micOn ? 'microphone-slash' : 'microphone'} size={22} /></button>
+  {/snippet}
+  {#if stage === 'screen' && pictured}
     <button class="tab" type="button" aria-label={barOpen ? t('sessionHideToolbar') : t('sessionShowToolbar')} aria-expanded={barOpen}
       onclick={() => { barOpen = !barOpen; menuOpen = false; clearTimeout(barTimer); }}></button>
     {#if barOpen}
@@ -1369,6 +1416,11 @@
              quality indicator or Monitors; those are the agent viewer's.) -->
         <span class="host"><i class:live={size.width > 0} aria-hidden="true"></i><span>{host?.label ?? ''}</span></span>
         <span class="divider" aria-hidden="true"></span>
+        {#if !wide && micShown && !viewOnly}
+          <!-- A phone's one button for the moment: View Only while watching,
+               else the microphone, before Special Keys, as the app's. -->
+          {@render micButton()}
+        {/if}
         {#if viewOnly}
           <button class="icon" type="button" title={t('sessionViewOnlyBadge')} aria-label={t('sessionViewOnlyBadge')} aria-pressed="true"
             onclick={() => { viewOnly = false; say(t('sessionViewOnlyOff')); }}><Icon name="eyeglasses" size={22} /></button>
@@ -1399,11 +1451,7 @@
         {#if canPip && wide}
           <button class="icon" type="button" title={t('sessionPictureInPicture')} aria-label={t('sessionPictureInPicture')} onclick={pip}><Icon name="picture-in-picture" size={22} /></button>
         {/if}
-        {#if micShown && (wide || !viewOnly)}
-          <!-- The browser's own (the app sends it all session long): on and off here. -->
-          <button class="icon" type="button" title={micError || (micMuted ? t('sessionMicMuted') : micOn ? t('sessionMicOn') : t('sessionMicWaiting'))} aria-label={t('settingsMicrophone')} aria-pressed={micOn && !micMuted}
-            onclick={() => { micMuted = !micMuted; }}><Icon name={micMuted || !micOn ? 'microphone-slash' : 'microphone'} size={22} /></button>
-        {/if}
+        {#if micShown && wide}{@render micButton()}{/if}
         <button class="icon" type="button" title={t('commonMore')} aria-label={t('commonMore')} aria-haspopup="menu" aria-expanded={menuOpen} bind:this={moreBtn} onclick={() => (menuOpen = !menuOpen)}><Icon name="dots-three-vertical" size={22} /></button>
       </div>
       {#if menuOpen}
@@ -1476,7 +1524,7 @@
             <hr>
           {/if}
           <!-- As the app's: the session ends and the computers are back. -->
-          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; close(); onBack(); }}><Icon name="plugs" size={20} />{t('commonDisconnect')}</button>
+          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; disconnect(); }}><Icon name="plugs" size={20} />{t('commonDisconnect')}</button>
         </div>
       {/if}
     {/if}
@@ -1492,7 +1540,7 @@
       {@const now = statsHistory.at(-1)}
       <!-- Performance, as the app's overlay: frames a second with a half
            minute's trace, bandwidth, and the picture's size. -->
-      <div class="perf" role="group" aria-label={t('statsTitle')}>
+      <div class="perf" class:below-rec={recording} role="group" aria-label={t('statsTitle')}>
         <div class="perf-row">
           <div class="cell"><span class="k">{t('statsFps')}</span><span class="v">{now ? now.fps : '–'}</span></div>
           <svg class="spark" width="64" height="22" viewBox="0 0 64 22" aria-hidden="true">
@@ -1572,6 +1620,10 @@
   </Modal>
 {/if}
 
+{#if confirming}
+  <DisconnectConfirm host={host?.label ?? ''} onStay={() => (confirming = false)} onDisconnect={() => { confirming = false; close(); onBack(); }} />
+{/if}
+
 {#if waking}
   <WakeFlow {host} mode="connect" ask={false} onDone={(r) => { waking = false; if (r === 'up' || r === 'anyway') connect(null); }} />
 {/if}
@@ -1617,15 +1669,18 @@
   canvas.stale { filter: grayscale(1) brightness(0.5) blur(4px); transition: filter var(--move); }
   /* Only watching: a plain arrow, as in the app and the browser viewer. */
   canvas.view-only { cursor: default !important; }
-  .rec { position: absolute; top: 18px; left: 14px; z-index: 2; padding: var(--s1) 10px; border-radius: 999px; background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); color: var(--danger); font: 600 13px var(--font); font-variant-numeric: tabular-nums; }
+  /* Recording: a badge in the corner below the toolbar, as the app's. */
+  .rec { position: absolute; top: 74px; left: 12px; z-index: 2; padding: var(--s1) 10px; border-radius: 999px; background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); color: var(--danger); font: 600 13px var(--font); font-variant-numeric: tabular-nums; }
   .rec { display: inline-flex; align-items: center; gap: 6px; }
   .rec i { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
   /* The toolbar's tab: slim to see, a thumb's height to hit. */
   .tab { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 88px; height: 44px; padding: 0; border: 0;
     background: transparent; cursor: pointer; z-index: 2; }
   .tab::before { content: ''; position: absolute; top: 0; left: 12px; right: 12px; height: 8px; border-radius: 0 0 var(--r-md) var(--r-md);
-    background: color-mix(in srgb, var(--accent-fill) 55%, transparent); }
-  .tab:hover::before, .tab:focus-visible::before { background: var(--accent-fill); }
+    background: color-mix(in srgb, var(--text) 55%, transparent); }
+  /* No quality report here (only an agent sends one), so the band is
+     neutral, as the app's RDP and VNC handle and the viewer's before a report. */
+  .tab:hover::before, .tab:focus-visible::before { background: color-mix(in srgb, var(--text) 80%, transparent); }
   .bar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: var(--s1);
     border-radius: var(--r-md); background: color-mix(in srgb, var(--raised) 96%, transparent); border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); z-index: 2; max-width: calc(100vw - 16px); box-sizing: border-box; }
   .icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-md);
@@ -1671,6 +1726,7 @@
   .minimap canvas { display: block; width: 100%; height: 100%; }
   .minimap .seen { position: absolute; box-sizing: border-box; border: 1.5px solid var(--accent); border-radius: 3px; box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.45); }
   @media (prefers-reduced-motion: reduce) { .minimap { transition: none; } }
+  .perf.below-rec { top: 110px; }
   .perf-row { display: flex; align-items: flex-end; gap: var(--s3); }
   .perf .cell { display: flex; flex-direction: column; gap: 1px; }
   .perf .k { font: 600 12px var(--font); color: var(--text-2); }

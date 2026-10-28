@@ -172,15 +172,18 @@
   /* Where the soft keyboard types: out of sight. */
   #softkb { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0;
     resize: none; font-size: var(--fs-name); }
-  #rec { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 30; padding: var(--s1) var(--s3); border-radius: 999px;
+  /* Recording: a badge in the corner below the toolbar, as the app's. */
+  #rec { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 68px); left: 12px; z-index: 30; padding: var(--s1) var(--s3); border-radius: 999px;
     background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); color: var(--danger); font: 600 13px var(--font); font-variant-numeric: tabular-nums; pointer-events: none; }
   #rec { display: inline-flex; align-items: center; gap: 6px; }
   #rec i { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
   #rec[hidden] { display: none; }
   /* Performance, as the app's card: FPS with its half-minute trace, then
      the numbers in pairs, each with a dot for whether it's fine (green,
-     gold, red) and its word; what's slow, in words; the codec and size. */
-  #stats { position: fixed; left: 8px; bottom: 8px; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--s3);
+     gold, red) and its word; what's slow, in words; the codec and size.
+     Below the toolbar at the left, as the app's and the web console's, and
+     below the recording badge while it shows. */
+  #stats { position: fixed; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 68px); display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--s3);
     border-radius: var(--r-md); border: 1px solid var(--border); background: color-mix(in srgb, var(--raised) 92%, transparent);
     font: 600 12px var(--font); font-variant-numeric: tabular-nums; pointer-events: none; max-width: 260px; }
   #stats .row { display: flex; align-items: flex-end; gap: var(--s3); }
@@ -245,7 +248,7 @@
      rest are in More. */
   @media (max-width: 519.98px) {
     #bar #touchBtn, #bar #monitorsBtn, #bar #fitBtn, #bar #keyboardBtn, #bar #full, #bar #pipBtn { display: none; }
-    #bar #chatBtn:not([data-unread]), #bar.watching #chatBtn { display: none; }
+    #bar #chatBtn:not([data-unread]):not([data-open]), #bar.watching #chatBtn { display: none; }
   }
   /* A share link's guest only watches: no input controls, and the pill says
      whose computer it is and for how long, with Leave. */
@@ -289,7 +292,7 @@
   /* The special keys take the bottom of the window, as the app's key bar
      does, rather than covering the picture there. */
   body.keys video { height: calc(100% - 51px); }
-  body.keys #stats { bottom: 59px; }
+  body.recording #stats { top: calc(env(safe-area-inset-top, 0px) + 104px); }
   /* Until the computer says how the connection is and which monitors it has,
      the buttons are there dimmed instead of a gap. */
   .icon.pending { opacity: 0.4; cursor: default; }
@@ -507,6 +510,13 @@
   #drop svg { width: 48px; height: 48px; fill: var(--accent); }
   #drop b { display: block; margin-top: var(--s3); font-size: var(--fs-name); font-weight: 600; }
   #drop span { color: var(--text); }
+  /* The magnifier, as the app's and the web console's: a close-up above the
+     finger, pointing directly at a picture drawn small. */
+  #loupe { position: fixed; width: 124px; height: 124px; border-radius: 50%; overflow: hidden; pointer-events: none; z-index: 1;
+    background: var(--surround); box-shadow: 0 0 0 2.5px var(--accent), var(--shadow-lg); }
+  #loupe[hidden], #leaveAsk[hidden] { display: none; }
+  #loupe canvas { display: block; width: 100%; height: 100%; }
+  #leaveAsk { position: fixed; inset: 0; display: grid; place-items: center; padding: var(--s4); background: rgb(0 0 0 / 0.7); z-index: 5; }
   #fileAsk { position: fixed; inset: 0; display: grid; place-items: center; padding: var(--s4); background: rgb(0 0 0 / 0.7); z-index: 3; }
   .card .actions button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
 </style>
@@ -575,6 +585,7 @@
 <video id="video" autoplay muted playsinline></video>
 <audio id="sound" autoplay muted></audio>
 <div id="pointer" hidden></div>
+<div id="loupe" hidden aria-hidden="true"><canvas></canvas></div>
 <textarea id="softkb" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"
   aria-label="Keyboard for the computer"></textarea>
 <div id="stats" hidden></div>
@@ -681,6 +692,10 @@
   <button type="button" class="textbtn solid" id="handoffGo">Connect</button>
   <button type="button" class="icon" id="handoffClose" title="Dismiss" aria-label="Dismiss"></button></div>
 <div id="drop" hidden><div><span id="dropIcon"></span><b id="dropTitle"></b><span id="dropWhere"></span></div></div>
+<div id="leaveAsk" hidden><form class="card" id="leaveAskCard" role="alertdialog" aria-labelledby="leaveAskTitle" aria-describedby="leaveAskBody">
+  <h2 id="leaveAskTitle"></h2><p id="leaveAskBody">The session ends and anything unsaved on the other end stays there.</p>
+  <div class="actions"><button type="button" id="leaveStay">Stay</button><button type="submit" class="primary">Disconnect</button></div>
+</form></div>
 <div id="fileAsk" hidden><form class="card" id="fileAskCard" role="dialog" aria-labelledby="fileAskTitle"></form></div>
 <input type="file" id="filePick" multiple hidden>
 <script>
@@ -952,9 +967,12 @@ function setScreens(list, send) {
   sendMonitor = send;
   showMonitorsBtn();
 }
+// A virtual display is offered only in control, as the app's: watching
+// can't use a new screen.
+const virtualOffered = () => !!about.virtual_display && !viewOnly;
 function showMonitorsBtn() {
   monitorsBtn.classList.remove('pending');
-  monitorsBtn.hidden = monitorList.length < 2 && !about.virtual_display;
+  monitorsBtn.hidden = monitorList.length < 2 && !virtualOffered();
   monitorsBtn.innerHTML = svg(shownScreen < 0 ? 'square-split-horizontal'
     : shownScreen === virtualAt ? 'rectangle-dashed' : 'rectangle');
 }
@@ -964,8 +982,8 @@ monitorsBtn.addEventListener('click', () => monitorsBtn.classList.contains('pend
   ...monitorList.map(([, , w, h], i) => ({
     label: `Monitor ${i + 1}  ·  ${w} × ${h}`, icon: 'rectangle', checked: shownScreen === i, act: () => pickScreen(i),
   })),
-  ...(about.virtual_display ? [{
-    label: virtualAt >= 0 ? `Virtual Display  ·  ${virtualSize().split(' ').slice(0, 2).join(' × ')}` : 'Virtual Display',
+  ...(virtualOffered() ? [{
+    label: 'Virtual Display',
     icon: 'rectangle-dashed', checked: virtualAt >= 0 && shownScreen === virtualAt, act: pickVirtual,
   }] : []),
 ]));
@@ -1652,10 +1670,13 @@ function updateTouchButtons() {
 }
 
 // Special Keys, as the app's: a bar of the keys a keyboard may lack, shown
-// from the start on a touch screen, with its own keyboard button there.
+// from the start on a touch screen, with its own keyboard button there,
+// unless Show Key Bar is off in the web console's Settings (this browser's
+// choice, which the web console's sessions honor too).
 const keysBtn = document.getElementById('keysBtn');
 const touchScreen = matchMedia('(pointer: coarse)').matches;
 let keysShown = touchScreen;
+try { if (localStorage.getItem('periscope-special-keys') === '0') keysShown = false; } catch {}
 keysBtn.innerHTML = svg('option');
 function updateKeysButton() {
   keysBtn.title = keysShown ? 'Hide Special Keys' : 'Show Special Keys';
@@ -1746,12 +1767,91 @@ if (window.visualViewport) {
   visualViewport.addEventListener('scroll', placeKeyBar);
 }
 
+// Settings > Remote Desktop in the web console (this browser's, under the
+// keys its session-prefs.js uses), as the app's Settings: Confirm Before
+// Disconnecting, Pointer Speed, Magnifier and Natural Scrolling, with the
+// app's defaults.
+function sessionPref(key) { try { return localStorage.getItem(key); } catch { return null; } }
+const askBeforeLeaving = sessionPref('periscope-confirm-disconnect') === '1';
+const pointerSpeed = (() => { const n = Number.parseFloat(sessionPref('periscope-pointer-speed') ?? ''); return Number.isFinite(n) ? Math.min(2, Math.max(0.5, n)) : 1; })();
+const magnifierOn = sessionPref('periscope-magnifier') !== '0';
+const scrollSign = sessionPref('periscope-natural-scroll') !== '0' ? 1 : -1;
+
 function wireTouch(send) {
   keyboardSend = send;
   buildKeyBar(send);
   // Scrolling as the app: two fingers' movement over 40 pixels a notch,
-  // content following the fingers.
+  // content following the fingers (Natural Scrolling; off, as a wheel).
   let wx = 0, wy = 0;
+  // The magnifier: pointing directly at a picture drawn small, the finger
+  // hides what it aims at, so once it's held there a close-up shows above
+  // it (and follows as it slides on), as the app's and the web console's.
+  // Not on a plain drag, and not once zoomed in far enough that what's
+  // under the finger is big enough to hit.
+  const LOUPE = 124;
+  const loupeEl = document.getElementById('loupe');
+  const loupeCanvas = loupeEl.querySelector('canvas');
+  let loupeFinger = null, loupeLast = null, loupeArmed = false, loupeAt = null, loupeFrame = 0;
+  const pictureScale = () => { const r = pictureRect(); return r ? r.w / video.videoWidth : 1; };
+  const loupeWanted = () => magnifierOn && touch.mode === 'direct' && !viewOnly && pictureScale() < 0.5;
+  function showLoupe(p) {
+    if (loupeFinger == null || !p || !loupeWanted()) return;
+    loupeAt = p;
+    const lift = 56;
+    let cy = p.y - LOUPE / 2 - lift;
+    if (cy - LOUPE / 2 < 8) cy = p.y + LOUPE / 2 + lift;
+    const cx = Math.min(Math.max(p.x, LOUPE / 2 + 6), Math.max(LOUPE / 2 + 6, innerWidth - LOUPE / 2 - 6));
+    loupeEl.style.left = `${cx - LOUPE / 2}px`;
+    loupeEl.style.top = `${cy - LOUPE / 2}px`;
+    loupeEl.hidden = false;
+    if (!loupeFrame) loupeFrame = requestAnimationFrame(drawLoupe);
+  }
+  function hideLoupe() {
+    loupeFinger = null;
+    loupeAt = null;
+    loupeArmed = false;
+    loupeEl.hidden = true;
+    cancelAnimationFrame(loupeFrame);
+    loupeFrame = 0;
+  }
+  // Drawn each frame while it shows, so it follows the picture as it moves.
+  function drawLoupe() {
+    loupeFrame = 0;
+    const r = pictureRect(), p = loupeAt;
+    if (!r || !p || loupeEl.hidden) return;
+    const dpr = window.devicePixelRatio || 1;
+    const px = Math.round(LOUPE * dpr);
+    if (loupeCanvas.width !== px) { loupeCanvas.width = px; loupeCanvas.height = px; }
+    const g = loupeCanvas.getContext('2d');
+    const scale = r.w / video.videoWidth;
+    // About 1.6 screen pixels a computer pixel, between 2 and 6 times.
+    const m = Math.min(6, Math.max(2, 1.6 / Math.max(scale, 0.01)));
+    const z = scale * m;
+    const rx = (p.x - r.left) / scale, ry = (p.y - r.top) / scale;
+    const span = LOUPE / z;
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, px, px);
+    g.imageSmoothingEnabled = m < 4;
+    // The part of the picture under the finger, clipped to the picture.
+    const sx = Math.max(0, rx - span / 2), sy = Math.max(0, ry - span / 2);
+    const ex = Math.min(video.videoWidth, rx + span / 2), ey = Math.min(video.videoHeight, ry + span / 2);
+    if (ex > sx && ey > sy) {
+      const k = px / span;
+      try { g.drawImage(video, sx, sy, ex - sx, ey - sy, (sx - (rx - span / 2)) * k, (sy - (ry - span / 2)) * k, (ex - sx) * k, (ey - sy) * k); } catch {}
+    }
+    // The crosshair, in the accent.
+    const mid = px / 2, gap = 4 * dpr, len = 9 * dpr;
+    g.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#e2b451';
+    g.lineWidth = 1.5 * dpr;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(mid - gap - len, mid); g.lineTo(mid - gap, mid);
+    g.moveTo(mid + gap, mid); g.lineTo(mid + gap + len, mid);
+    g.moveTo(mid, mid - gap - len); g.lineTo(mid, mid - gap);
+    g.moveTo(mid, mid + gap); g.lineTo(mid, mid + gap + len);
+    g.stroke();
+    loupeFrame = requestAnimationFrame(drawLoupe);
+  }
   touch = new TouchInterpreter({
     pointerAt(p) {
       const r = pictureRect();
@@ -1765,7 +1865,7 @@ function wireTouch(send) {
       // strokes so crossing a large desktop doesn't take several swipes.
       const r = pictureRect();
       if (!r || viewOnly) return;
-      const accel = 1 + Math.min(2, Math.max(0, dist(d) / 18));
+      const accel = (1 + Math.min(2, Math.max(0, dist(d) / 18))) * pointerSpeed;
       cursor = {
         x: Math.min(1, Math.max(0, cursor.x + d.x * accel / r.w)),
         y: Math.min(1, Math.max(0, cursor.y + d.y * accel / r.h)),
@@ -1792,8 +1892,8 @@ function wireTouch(send) {
     },
     twoFingerDrag(d) {
       if (touch.mode === 'direct' && view.s > 1) { panBy(d); return; }
-      wx += -d.x / 40;
-      wy += -d.y / 40;
+      wx += -scrollSign * d.x / 40;
+      wy += -scrollSign * d.y / 40;
       const nx = Math.trunc(wx), ny = Math.trunc(wy);
       wx -= nx; wy -= ny;
       for (let i = 0; i < Math.max(Math.abs(nx), Math.abs(ny)); i++) {
@@ -1801,10 +1901,15 @@ function wireTouch(send) {
       }
     },
     pinch(scale, focal, focalDelta) {
+      hideLoupe();
       zoomAt(scale, focal);
       panBy(focalDelta);
     },
-    longPressArmed() { navigator.vibrate?.(25); },
+    longPressArmed() {
+      navigator.vibrate?.(25);
+      loupeArmed = true;
+      showLoupe(loupeLast);
+    },
     threeFingerTap() { toggleKeyboard(); },
   });
   try { if (localStorage.getItem('periscope-viewer-touch') === 'direct') touch.mode = 'direct'; } catch {}
@@ -1830,11 +1935,20 @@ function wireTouch(send) {
     down(e) {
       unmute();
       if (touch.mode === 'trackpad' && !pointerShown && !viewOnly) { pointerShown = true; drawPointer(); }
+      // A second finger is a pinch or a scroll, not aiming.
+      if (loupeFinger != null) hideLoupe();
+      else { loupeFinger = e.pointerId; loupeLast = { x: e.clientX, y: e.clientY }; loupeArmed = false; }
       touch.down(e.pointerId, { x: e.clientX, y: e.clientY });
     },
-    move(e) { touch.move(e.pointerId, { x: e.clientX, y: e.clientY }); },
-    up(e) { touch.up(e.pointerId); },
-    cancel(e) { touch.cancel(e.pointerId); },
+    move(e) {
+      if (e.pointerId === loupeFinger) {
+        loupeLast = { x: e.clientX, y: e.clientY };
+        if (loupeArmed) showLoupe(loupeLast);
+      }
+      touch.move(e.pointerId, { x: e.clientX, y: e.clientY });
+    },
+    up(e) { if (e.pointerId === loupeFinger) hideLoupe(); touch.up(e.pointerId); },
+    cancel(e) { if (e.pointerId === loupeFinger) hideLoupe(); touch.cancel(e.pointerId); },
   };
 }
 
@@ -1964,7 +2078,7 @@ function wireInput(send, backlog, files) {
   // Keys go to the computer, except those typed into this page's own
   // fields (its sign-in) or its toolbar.
   const ours = e => e.target instanceof Element && e.target !== softkb &&
-    !!e.target.closest('input, textarea, select, #auth, #bar, #files, #fileAsk, #rowMenu, #filesOptionsMenu, #copied, #handoff, #chatPanel');
+    !!e.target.closest('input, textarea, select, #auth, #bar, #files, #fileAsk, #leaveAsk, #rowMenu, #filesOptionsMenu, #copied, #handoff, #chatPanel');
   // Ctrl+V (Cmd+V on a Mac) pastes what's copied here: the key is let
   // through for the browser's paste, which brings this device's clipboard;
   // that goes to the computer's, and then V goes down there. Keys pressed
@@ -2370,7 +2484,7 @@ if (GUEST) {
   const leave = document.getElementById('leaveBtn');
   leave.innerHTML = svg('plugs');
   leave.hidden = false;
-  leave.addEventListener('click', () => disconnect());
+  leave.addEventListener('click', async () => { if (await askLeave()) disconnect(); });
   setInterval(() => { if (!bar.hidden) refreshBar(); }, 30000);
 }
 function refreshBar() {
@@ -2384,6 +2498,8 @@ function refreshBar() {
   for (const b of phoneBtns) b.hidden = !phoneKeys() || innerWidth < 520;
   bar.classList.toggle('watching', viewOnly);
   pipBtn.hidden = !pipOnBar();
+  // View Only on or off changes whether a virtual display is offered.
+  if (!monitorsBtn.classList.contains('pending')) showMonitorsBtn();
   watchPointer();
 }
 // Only watching: the computer's pointer drawn where it has it, and this
@@ -2418,7 +2534,7 @@ function phoneRows() {
       icon: touch?.mode === 'trackpad' ? 'hand-tap' : 'mouse', act: () => touchBtn.click() }] : []),
     ...(shown(keyboardBtn) && !GUEST ? [{ label: keyboardBtn.title, icon: 'keyboard', act: () => keyboardBtn.click() }] : []),
     ...(document.pictureInPictureEnabled ? [{ label: 'Picture-in-Picture', icon: 'picture-in-picture', act: togglePip }] : []),
-    ...(shown(chat) && (viewOnly || !chat.dataset.unread) ? [{ label: 'Chat', icon: 'chat-circle', act: () => chat.click() }] : []),
+    ...(shown(chat) && (viewOnly || !(chat.dataset.unread || chat.hasAttribute('data-open'))) ? [{ label: 'Chat', icon: 'chat-circle', act: () => chat.click() }] : []),
   ];
   // A phone's own buttons, being helped (the rest are in More below).
   const phone = phoneKeys() ? PHONE_KEYS.map(([word, label, icon]) => ({ label, icon, act: () => document.getElementById(`phone-${word}`).click() })) : [];
@@ -2523,16 +2639,13 @@ function wireMore(send, pcNow, files) {
       setCodec(order[(order.indexOf(codecPref) + 1) % order.length]);
     } },
     '-',
-    { label: 'Disconnect', icon: 'plugs', act: () => disconnect() },
+    { label: 'Disconnect', icon: 'plugs', act: async () => { if (await askLeave()) disconnect({ home: true }); } },
   ]));
   // The tab closed: gone on purpose, too.
   addEventListener('pagehide', e => { if (!e.persisted) { send('L 1'); tabs.gone(); } });
   // Reconnect is asked for, so it goes ahead even after a Disconnect, or
   // another device or the server taking the session (they wait for it).
   document.getElementById('again').addEventListener('click', () => { leaving = false; reconnect({ asked: true }); });
-  // Opened in place by an installed web console (which has no back button
-  // on an iPhone): back to its computers. Not for a share link's guest, who
-  // has no computers there, nor a session in a tab of its own.
   // The way out, for a computer of one's own on the server: Back to
   // Computers (Cancel while connecting). Not for a share link's guest, who
   // has no computers there.
@@ -2791,9 +2904,14 @@ function wireChat() {
     })]));
     if (atEnd) list.scrollTop = list.scrollHeight;
   }
+  // Open or closed; while open, a phone's bar keeps Chat on it, as the app's.
+  function setOpen(on) {
+    panel.hidden = !on;
+    button.toggleAttribute('data-open', on);
+  }
   function open() {
     closeBar();
-    panel.hidden = false;
+    setOpen(true);
     unread = 0;
     badge();
     render();
@@ -2812,17 +2930,17 @@ function wireChat() {
     render();
     list.scrollTop = list.scrollHeight;
   }
-  button.addEventListener('click', () => (panel.hidden ? open() : (panel.hidden = true)));
-  document.getElementById('chatClose').addEventListener('click', () => { panel.hidden = true; });
+  button.addEventListener('click', () => (panel.hidden ? open() : setOpen(false)));
+  document.getElementById('chatClose').addEventListener('click', () => setOpen(false));
   document.getElementById('chatForm').addEventListener('submit', e => { e.preventDefault(); submit(); input.focus(); });
   // Enter sends; Shift+Enter is a new line; Escape closes.
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
-    else if (e.key === 'Escape') { panel.hidden = true; }
+    else if (e.key === 'Escape') { setOpen(false); }
   });
   input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; });
   return {
-    show(on) { button.hidden = !on; if (!on) panel.hidden = true; },
+    show(on) { button.hidden = !on; if (!on) setOpen(false); },
     heard(line) {
       let m;
       try { m = JSON.parse(line.slice(2)); } catch { return; }
@@ -3432,7 +3550,8 @@ async function sessionInfo(pc) {
   const osName = (about.name || '').trim(), osVersion = (about.version || '').trim();
   const system = osVersion && !osName.includes(osVersion) ? [osName, osVersion].filter(Boolean).join(' ') : osName;
   if (system) rows.push(['System', system]);
-  if (about.desktop) rows.push(['Desktop', [about.desktop, about.session].filter(Boolean).join(', ')]);
+  // The desktop with its kind of session after it, "KDE (wayland)", as the app's.
+  if (about.desktop) rows.push(['Desktop', about.session ? `${about.desktop} (${about.session})` : about.desktop]);
   if (about.gpu) rows.push(['Graphics', about.gpu]);
   if (about.encoder) rows.push(['Video', about.encoder]);
   const report = await pc.getStats();
@@ -4235,6 +4354,9 @@ async function reconnect({ quiet = false, asked = false } = {}) {
       ]);
       // Given up on while it was trying: not taken.
       if (gone()) { try { next.pc.close(); } catch {} if (round === retryRound) reconnecting = false; return; }
+      // In, from the state page: its line says so while the picture comes,
+      // as on the first connection and in the app.
+      if (!stateEl.hidden) stateParts('stateText').textContent = 'Waiting for the first picture';
       await takeOver(next);
       reconnecting = false;
       return;
@@ -4287,12 +4409,39 @@ async function takeOver(next) {
 }
 
 // Leaving on purpose (Disconnect, or Sessions in the web console): the
-// computer needn't keep anything for this tab.
-function disconnect() {
+// computer needn't keep anything for this tab. Disconnect from the menu goes
+// back to the computers, as the app and the web console's own sessions do,
+// for a computer of one's own on the server; a share link's guest and the
+// agent's own page have nowhere to go back to, so they get the ended page.
+// Confirm Before Disconnecting (the web console's Settings, as the app's):
+// asked first, with the app's words; Stay first, Disconnect last.
+function askLeave() {
+  if (!askBeforeLeaving || !conn) return Promise.resolve(true);
+  const box = document.getElementById('leaveAsk'), card = document.getElementById('leaveAskCard');
+  document.getElementById('leaveAskTitle').textContent = `Disconnect from ${COMPUTER}?`;
+  return new Promise(done => {
+    const finish = go => { box.hidden = true; card.onsubmit = card.onkeydown = null; done(go); };
+    document.getElementById('leaveStay').onclick = () => finish(false);
+    card.onsubmit = e => { e.preventDefault(); finish(true); };
+    card.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); finish(false); } };
+    box.hidden = false;
+    card.querySelector('.primary').focus();
+  });
+}
+// Closing or reloading the tab on a live session: the browser's own
+// question, when that setting says to ask.
+addEventListener('beforeunload', e => {
+  if (askBeforeLeaving && conn && everLive && !leaving) { e.preventDefault(); e.returnValue = ''; }
+});
+function disconnect({ home = false } = {}) {
   leaving = true;
   send('L 1');
   setTimeout(() => conn?.pc.close(), 100);
   say('');
+  if (home && signedIn) {
+    setTimeout(() => location.assign('/devices'), 150);
+    return;
+  }
   showEnded(`You disconnected from ${COMPUTER}.`);
 }
 
@@ -4475,7 +4624,7 @@ const recordedFor = () => {
 function startRecording() {
   // The whole stream, picture and sound.
   const stream = conn?.media;
-  if (!stream || typeof MediaRecorder === 'undefined') return notice("This browser can't record the session.");
+  if (!stream || typeof MediaRecorder === 'undefined') return notice("This browser can't record.");
   const type = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
     .find(t => MediaRecorder.isTypeSupported(t));
   try {
@@ -4504,6 +4653,7 @@ function startRecording() {
   send('R 1');
   const pill = document.getElementById('rec');
   pill.hidden = false;
+  document.body.classList.add('recording');
   // A recording dot, then the words, as the app's and the web console's.
   pill.innerHTML = '<i aria-hidden="true"></i><span></span>';
   const said = pill.querySelector('span');
@@ -4515,6 +4665,7 @@ function stopRecording() {
   if (!recorder) return;
   clearInterval(recordTick);
   document.getElementById('rec').hidden = true;
+  document.body.classList.remove('recording');
   try { recorder.stop(); } catch { recorder = null; }
   send('R 0');
 }
@@ -4743,9 +4894,11 @@ setInterval(async () => {
       const fps = s.framesPerSecond || 0;
       fpsTrace.push(fps);
       if (fpsTrace.length > 30) fpsTrace.shift();
-      const top = Math.max(30, ...fpsTrace);
-      const points = fpsTrace.map((f, i) => `${(i / 29) * 64},${22 - (f / top) * 20}`).join(' ');
-      const spark = `<svg viewBox="0 0 64 22" aria-hidden="true"><polyline points="${points}" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-linejoin="round" /></svg>`;
+      // The trace, as the app's and the web console's: a line with a soft
+      // fill, the newest at the right.
+      const top = Math.max(30, ...fpsTrace), step = 64 / 29, start = 64 - step * (fpsTrace.length - 1);
+      const pts = fpsTrace.map((f, i) => `${(start + step * i).toFixed(1)},${(22 - Math.min(1, f / top) * 22).toFixed(1)}`);
+      const spark = `<svg viewBox="0 0 64 22" aria-hidden="true">${pts.length < 2 ? '' : `<path d="M${pts.join('L')}L64,22L${start.toFixed(1)},22Z" style="fill: color-mix(in srgb, var(--accent) 18%, transparent)" /><path d="M${pts.join('L')}" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-linejoin="round" />`}</svg>`;
       const rows = [
         row(cell('FPS', fps.toFixed(0)), spark),
       ];

@@ -6,6 +6,7 @@
   import Select from './Select.svelte';
   import { t } from './i18n.js';
   import { terminalPrefs, setSpecialKeys } from './terminal-prefs.svelte.js';
+  import * as sessionPrefs from './session-prefs.js';
 
   // A choice kept in this browser: read once, written as it changes.
   function kept(key, fallback) {
@@ -20,6 +21,10 @@
   let sendTo = $state(kept('periscope-send-to', 'downloads'));
   let saveTo = $state(kept('periscope-save-to', 'downloads'));
   let touch = $state(kept('periscope-viewer-touch', 'trackpad'));
+  let confirmAsk = $state(sessionPrefs.confirmDisconnect());
+  let speed = $state(sessionPrefs.pointerSpeed());
+  let magnifier = $state(sessionPrefs.magnifier());
+  let natural = $state(sessionPrefs.naturalScroll());
 
   // In the app's order (Automatic first, as a session's Video menu).
   const codecs = [
@@ -66,6 +71,15 @@
       onchange={(e) => { saveTo = e.currentTarget.checked ? 'ask' : 'downloads'; keep('periscope-save-to', saveTo); }}>
   </label>
 
+  <!-- As the app's: asks before Disconnect ends a live session, or this tab
+       closes on one. -->
+  <label class="setting">
+    <span class="what"><span class="label">{t('settingsConfirmDisconnect')}</span>
+      <span class="hint">{t('settingsConfirmDisconnectBody')}</span></span>
+    <input type="checkbox" role="switch" class="switch" checked={confirmAsk}
+      onchange={(e) => { confirmAsk = e.currentTarget.checked; sessionPrefs.keep(sessionPrefs.KEYS.confirmDisconnect, confirmAsk ? '1' : '0'); }}>
+  </label>
+
   {#if touchScreen}
     <!-- As the app's Show Key Bar: the key row in a terminal and a remote
          desktop's Special Keys, open from the start. Only a touch screen
@@ -82,6 +96,30 @@
       <Select variant="inline" label={t('settingsTouchMode')} value={touch} options={touches}
         onchange={(v) => { touch = v; keep('periscope-viewer-touch', v); }} />
     </div>
+    <!-- The rest of the app's touch choices, in its order. -->
+    <div class="setting">
+      <span class="what"><label class="label" for="pointer-speed">{t('settingsPointerSpeed')}</label>
+        <span class="hint">{t('settingsPointerSpeedBody')}</span></span>
+      <div class="slider">
+        <input id="pointer-speed" type="range" min="0.5" max="2" step="0.1" value={speed}
+          oninput={(e) => { speed = sessionPrefs.pointerSpeed(e.currentTarget.value); sessionPrefs.keep(sessionPrefs.KEYS.pointerSpeed, speed); }}>
+        <span class="value">{speed.toFixed(1)}×</span>
+      </div>
+    </div>
+    {#if touch === 'direct'}
+      <label class="setting">
+        <span class="what"><span class="label">{t('settingsMagnifier')}</span>
+          <span class="hint">{t('settingsMagnifierBody')}</span></span>
+        <input type="checkbox" role="switch" class="switch" checked={magnifier}
+          onchange={(e) => { magnifier = e.currentTarget.checked; sessionPrefs.keep(sessionPrefs.KEYS.magnifier, magnifier ? '1' : '0'); }}>
+      </label>
+    {/if}
+    <label class="setting">
+      <span class="what"><span class="label">{t('settingsNaturalScroll')}</span>
+        <span class="hint">{t('settingsNaturalScrollBody')}</span></span>
+      <input type="checkbox" role="switch" class="switch" checked={natural}
+        onchange={(e) => { natural = e.currentTarget.checked; sessionPrefs.keep(sessionPrefs.KEYS.naturalScroll, natural ? '1' : '0'); }}>
+    </label>
   {/if}
 </section>
 
@@ -92,6 +130,9 @@
   .setting.column .what { flex: none; width: 100%; }
   .what { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
   .label { font-weight: 600; }
+  .slider { display: flex; align-items: center; gap: var(--s3); }
+  .slider input { width: 180px; accent-color: var(--accent); }
+  .value { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); }
   .hint { font-size: var(--fs-meta); color: var(--text-3); }
   .switch { appearance: none; position: relative; width: 44px; height: 26px; flex: none; margin: 0; border-radius: var(--r-md);
     background: var(--border-strong); cursor: pointer; transition: background var(--quick); }

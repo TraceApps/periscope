@@ -10,6 +10,8 @@
   import { t } from '../lib/i18n.js';
   import { menuKeys } from '../lib/menu-keys.js';
   import TerminalSession from './TerminalSession.svelte';
+  import DisconnectConfirm from '../lib/DisconnectConfirm.svelte';
+  import { confirmDisconnect } from '../lib/session-prefs.js';
 
   let { id, onBack } = $props();
 
@@ -50,9 +52,12 @@
     active = t.key;
   }
 
-  function closeTab(key) {
+  // A live session's tab asks first when Settings says to, as the app's tabs.
+  let asking = $state(null);
+  function closeTab(key, asked = false) {
     const at = tabs.findIndex((t) => t.key === key);
     if (at < 0) return;
+    if (!asked && tabs[at].stage === 'terminal' && confirmDisconnect()) { asking = tabs[at]; return; }
     tabs.splice(at, 1);
     if (!tabs.length) return onBack();
     if (active === key) active = tabs[Math.max(0, at - 1)].key;
@@ -110,6 +115,11 @@
     />
   </div>
 {/each}
+
+{#if asking}
+  <DisconnectConfirm host={asking.title || labelOf(asking.hostId)} onStay={() => (asking = null)}
+    onDisconnect={() => { const key = asking.key; asking = null; closeTab(key, true); }} />
+{/if}
 
 <style>
   .head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: var(--s3); }

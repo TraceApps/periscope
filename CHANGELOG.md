@@ -2,13 +2,20 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Confirm Before Disconnecting, Pointer Speed, Magnifier and Natural Scrolling in the web console's Settings > Remote Desktop,** as in the app, and the browser viewer and the web console's sessions follow them: Disconnect (and a terminal tab's close, and Disconnect in Sessions) asks first when it's on, as does closing the browser tab on a live session; the browser viewer has the magnifier too. The app's own Disconnect in a session's More asks as well now, not only closing its tab.
+
 ### Changed
 
 - **Capture Mouse in a Remote Desktop session sends the mouse's movement as it is** to a computer that takes relative mouse movement, so games that turn the view with the mouse work there; others still get the pointer moved by as much.
 - **Remote Desktop connections use a newer IronRDP:** Periscope now answers a Windows computer that measures the connection's speed during a session, with when each part really arrived.
+- **Sessions look and work the same in the app, the web console and the browser viewer:** Performance and the recording badge sit below the toolbar at the left everywhere, and the viewer's frames-a-second trace has the soft fill; the web console's collapsed toolbar tab is neutral, as the app's for RDP and VNC; a phone's bar in the web console puts the microphone before Special Keys and the viewer keeps Chat there while it's open; "Waiting for the first picture" shows between signing in and the picture in the web console and when the viewer reconnects; Disconnect in the browser viewer goes back to your computers, as the app and the web console do (a share link's guest still gets the ended page); the viewer's Virtual Display isn't offered while only watching; Session Info says "Windows 11 Pro 24H2" and "KDE (wayland)" on both sides.
+- **Touch Mode and Show Key Bar are one choice in each browser:** the web console's own RDP and VNC sessions keep the Touch Mode chosen in Settings or in a session, and the browser viewer opens without Special Keys when Show Key Bar is off.
 
 ### Fixed
 
+- **The web terminal's ended page says why the last reconnect try failed,** behind Details, once the tries run out, as the app's.
 - **Security updates for the app, agent and server's encrypted connections:** rustls 0.23.46 and the certificate checks behind it (rustls-webpki, webpki-roots), with fixes for published advisories, and the same for two cryptography libraries and tokio.
 - **A computer no longer shows Asleep on the server for hours after it wakes:** if the network went away while its agent was connecting (a card dropping out a moment after waking), the agent waited on that connection forever and never tried again. Each step of connecting now gives up after 10 seconds and tries again.
 - **The browser viewer's toolbar tab is easy to tap on an iPhone in portrait:** it sat under the status bar, where Safari gives taps to the system, and so did the top of the toolbar. Both sit below it now, and on a touch screen the tab takes a bigger tap.

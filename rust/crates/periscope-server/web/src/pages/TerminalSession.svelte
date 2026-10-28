@@ -64,6 +64,9 @@
   let waking = $state(false);
   // A failure's own words (the server's), behind Details.
   let technical = $state('');
+  // Why the last reconnect try didn't get in: behind Details once the tries
+  // run out, as the app's.
+  let lastTry = '';
   let ask = $state(null);
   let screen;
   let socket = null;
@@ -233,6 +236,8 @@
       clearTimeout(retryTimer);
       reconnecting = false;
       attempts = 0;
+      technical = '';
+      lastTry = '';
       stage = 'connecting';
     }
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -258,6 +263,7 @@
           onSignedIn(kept);
           prompts = null;
           readyAt = Date.now();
+          lastTry = '';
           if (reconnecting) { reconnecting = false; say(t('sessionReconnected')); }
           stage = 'terminal';
           // Back after a drop: the same terminal, its scrollback kept.
@@ -272,11 +278,11 @@
           reconnecting = false;
           stage = 'form';
         } else if (m.type === 'error') {
-          // Still out of reach while reconnecting: the next try may find it.
-          if (reconnecting && m.network) return;
           // Not reached: in plain words, as the app's, the server's own
           // behind Details.
           const plain = m.network ? describeNetworkError(m.error, host?.address ?? '', host?.port ?? 22) : null;
+          // Still out of reach while reconnecting: the next try may find it.
+          if (reconnecting && m.network) { lastTry = [plain, m.error].filter(Boolean).join('\n'); return; }
           error = plain ?? m.error;
           technical = plain ? m.error : '';
           reconnecting = false;
@@ -315,6 +321,7 @@
       reconnecting = false;
       stage = 'ended';
       error ||= t('sessionConnectionLost');
+      technical = lastTry;
       return;
     }
     attempts++;
@@ -573,7 +580,7 @@
 {:else if stage === 'connecting' && host}
   <SessionState inline kind="connecting" name={host.label} {endpoint} status={t('sessionStageConnecting')} onCancel={cancelPrompts} />
 {:else if (stage === 'ended' || stage === 'failed') && host}
-  <SessionState inline kind={stage} name={host.label} detail={error || (stage === 'ended' ? t('sessionEndedDetail') : '')} technical={stage === 'failed' ? technical : ''}
+  <SessionState inline kind={stage} name={host.label} detail={error || (stage === 'ended' ? t('sessionEndedDetail') : '')} {technical}
     onRetry={stage === 'failed' ? () => connect(null) : again}
     onWake={stage === 'failed' && host.mine && host.options?.mac ? () => { stage = 'form'; waking = true; } : null}
     onBack={onBack ? () => { close(); onBack(); } : null} backLabel={t('sessionBackToComputers')}

@@ -15,7 +15,8 @@ to install.
   password, a one-time code, or someone allowing it).
 
 While it connects, the page shows the computer's last picture (where the
-server keeps them) and how far it's got, with **Cancel**. If it can't
+server keeps them) and how far it's got (Connecting, then Waiting for the
+first picture), with **Cancel**. If it can't
 connect, or the session ends, it says why, with **Back to Computers**,
 **Try Again** or **Reconnect**, and **Wake and Connect** when the computer is
 asleep and yours to wake. The app and the web console's remote desktop and
@@ -33,13 +34,14 @@ app's, with the same icons. It closes 3 seconds after the pointer leaves.
 Once the computer reports how the connection is doing, the tab is a band
 in its color (green, gold or red), tucked away until you point at it. On a
 phone the bar keeps the name, the connection, one button for the moment
-(View Only, unread chat), Special Keys and **More**, which has the rest,
+(View Only, else Chat while it has unread messages or is open), Special Keys and **More**, which has the rest,
 first what the bar left out, in the bar's own order (Monitors, Fit, Full
 Screen, Touch Mode, Keyboard, Picture-in-Picture, Chat), as in the app and
 the web console:
 
 - **The signal icon:** the connection's quality, as bars, **green**, **gold**
   or **red**; tap it to show **Performance**, the same card as the app's:
+  below the toolbar at the left (under the **REC** badge while recording),
   frames a second with its last half minute, bandwidth, round trip, packet
   loss, whether the connection is direct or relayed, and frames dropped,
   decoding time and buffering. Each has a dot, green, gold or red, by
@@ -51,7 +53,7 @@ the web console:
   the pointer as on a laptop's trackpad, or **Direct**, where you touch what
   you want to click.
 - **Monitors:** all of them, one at a time, or a **Virtual Display** (see
-  below).
+  below; not offered while in View Only).
 - **Full Screen.** In Chrome and Edge it also sends your shortcuts (Alt+Tab,
   the Windows key, Ctrl+W) to the computer; hold Esc to leave.
 - **Keyboard** (on touch screens): brings up your keyboard to type on the
@@ -62,7 +64,10 @@ the web console:
   [Periscope Agent](agent.md#connecting-from-the-app); for a computer's
   owner and admins, where it can), Copy the Computer's Clipboard, Send
   Files, Browse Files, Picture-in-Picture, Mute, Save Screenshot, Frame Pacing, Show Performance,
-  Session Info and Disconnect. **Unblock Keyboard and Mouse** stays there while
+  Session Info and Disconnect. Disconnect goes back to your computers when
+  you're signed in to the server (a share link's guest, or the computer's own
+  page on the network, gets the page saying it ended, with Reconnect).
+  **Unblock Keyboard and Mouse** stays there while
   they're blocked, even in View Only. In View Only the computer's pointer
   is drawn where it is, and your own mouse is a plain arrow (turning it on
   lets a captured mouse go).
@@ -184,7 +189,7 @@ as browsers allow clipboard access only there.
 
 **Record Session** in the More menu saves what you see and hear to a WebM
 file on your own computer when you stop it (nothing is sent anywhere), with a
-red **REC** timer while it runs. The computer shows a notice that the session
+red **REC** timer below the toolbar at the left while it runs. The computer shows a notice that the session
 is being recorded, and another when it stops, so whoever is there knows. A
 connection that's made again saves the recording first. WebM files from a
 browser don't show their length in some players until they are played or
@@ -204,9 +209,13 @@ browser decodes it in hardware or software where it knows ("H.265,
 hardware").
 
 **Settings > Remote Desktop** in the web console keeps the codec, Show
-Performance, Choose Where to Send, Choose Where to Save (and Touch Mode on a
-touch screen) for this browser, used by every session from it, as the app's
-Remote Desktop settings are for that device.
+Performance, Choose Where to Send, Choose Where to Save, Confirm Before
+Disconnecting (and on a touch screen Show Key Bar, Touch Mode, Pointer
+Speed, Magnifier and Natural Scrolling) for this browser, used by every
+session from it (this viewer and the web console's own RDP, VNC and
+terminal sessions), as the app's settings are for that device. With Confirm
+Before Disconnecting on, Disconnect asks first, and so does closing the tab
+on a live session (the browser's own question).
 
 ## Sound
 

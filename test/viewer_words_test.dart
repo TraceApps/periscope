@@ -26,6 +26,12 @@ const List<String> sharedWords = <String>[
   'sessionViewOnlyOn',
   'sessionViewOnlyOff',
   'sessionScreenshotDownloaded',
+  'sessionCantRecord',
+  'sessionStageFirstPicture',
+  'sessionVirtualDisplay',
+  // Confirm Before Disconnecting.
+  'sessionsDisconnectBody',
+  'sessionsStay',
   // Transfers.
   'filesCanceled',
   'filesStopped',

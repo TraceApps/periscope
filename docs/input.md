@@ -28,7 +28,9 @@ drag, or long press then slide; in **Direct**, just drag.
 In **Direct** mode on a desktop drawn small, holding or dragging a finger
 shows a **magnifier** above it with a crosshair on the exact spot, since a
 fingertip covers what it's aiming at. Turn it off with **Magnifier**
-(Settings > Touch and Input). When a desktop is zoomed in, two fingers pan
+(Settings > Touch and Input). In a browser, these are in the web console's
+**Settings > Remote Desktop**, kept for that browser, and the web console's
+sessions and the browser viewer follow them. When a desktop is zoomed in, two fingers pan
 it instead of scrolling.
 
 ## The on-screen keyboard
