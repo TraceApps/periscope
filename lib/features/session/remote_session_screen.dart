@@ -808,7 +808,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     // the pointer last went), not where the mouse was caught.
     if (got && _isAgent) _drawAgentPointer();
     final input = _input;
-    if (got && !_isAgent && input != null) _mouseAt.value = _viewport.toScreen(input.position);
+    // Not when only watching: View Only lets the mouse go and clears it,
+    // and this answer can come after.
+    if (got && !_isAgent && input != null && !_viewOnly) _mouseAt.value = _viewport.toScreen(input.position);
     setState(() => _mouseCaptured = on && got);
     mouseCaptured.value = _mouseCaptured && !Platform.isAndroid;
     if (!on) return;
@@ -4818,6 +4820,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   @override
   Widget build(BuildContext context) {
+    // Only watching: the computer's pointer stays over the same spot of
+    // the picture as it's zoomed or moved (unchanged, nothing redraws).
+    if (_viewOnly && _isAgent) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _viewOnly && _isAgent) _drawAgentPointer();
+      });
+    }
     // Over (ended, or failed to connect): the window comes back from
     // across the monitors.
     if (_ended && _span != null && FullScreen.instance.spanning) {

@@ -1202,6 +1202,13 @@ where
                         pointer_at = (moved.0.clamp(0, w.max(1) - 1), moved.1.clamp(0, h.max(1) - 1));
                         if relative_mouse {
                             events.extend(relative_moves(by.0, by.1));
+                            // Kept where it's reckoned, though not sent: a
+                            // wheel turn can only go as an absolute event,
+                            // and carries this place rather than where the
+                            // pointer was before the mouse was captured.
+                            let _ = input_db.apply([ironrdp::input::Operation::MouseMove(
+                                ironrdp::input::MousePosition { x: pointer_at.0 as u16, y: pointer_at.1 as u16 },
+                            )]);
                         } else {
                             events.extend(input_db.apply([ironrdp::input::Operation::MouseMove(
                                 ironrdp::input::MousePosition { x: pointer_at.0 as u16, y: pointer_at.1 as u16 },

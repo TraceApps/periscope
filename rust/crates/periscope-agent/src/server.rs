@@ -743,6 +743,9 @@ mod connect_tests {
         });
         let err = open("http://127.0.0.1", request(port), Duration::from_secs(5)).unwrap_err();
         assert_eq!(err.to_string(), "the server answered 410");
+        // And it's what decides removed (uninstall), whatever the wording.
+        assert!(answered(&err, 410));
+        assert!(!answered(&err, 401));
     }
 
     #[test]

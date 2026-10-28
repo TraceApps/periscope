@@ -19,6 +19,9 @@ void main() {
     expect(app, contains('if (_mouseCaptured || _viewOnly) _drawAgentPointer();'));
     expect(app, contains('if (!_viewOnly) _mouseAt.value = local;'));
     expect(input, contains('if (!viewOnly) _sendPosition();'));
+    // A captured mouse is let go, and its late answer draws nothing.
+    expect(app, contains('unawaited(_captureMouse(false));'));
+    expect(app, contains('if (got && !_isAgent && input != null && !_viewOnly)'));
   });
 
   test('the viewer: the same', () {
@@ -27,5 +30,7 @@ void main() {
     expect(viewer, contains('if (pointerShown && !captured() && !viewOnly)'));
     final sendMove = viewer.substring(viewer.indexOf('const sendMove = '));
     expect(sendMove.substring(0, sendMove.indexOf('};')), contains('if (viewOnly) return;'));
+    // A captured mouse is let go, both ways View Only comes on.
+    expect(RegExp(r'viewOnly = true;\s*letMouseGo\(\);').allMatches(viewer).length, 2);
   });
 }
