@@ -88,7 +88,10 @@ void main() {
     // A copied file saved into a folder goes on any failure.
     expect(viewer, contains("try { await dir.removeEntry(parts.at(-1)); } catch {}\n            if (stopped) break;"));
     // One part name everywhere, left out of listings.
-    expect(sftp, contains("'\${path.substring(0, i + 1)}.\${path.substring(i + 1)}.periscope-part'"));
+    // Hidden, the agent's part name, with the upload's own tag (two at once
+    // to one place never share one), on the app's SFTP and the web terminal's.
+    expect(sftp, contains("'\${path.substring(0, i + 1)}.\${path.substring(i + 1)}\$own.periscope-part'"));
+    expect(sftp, contains('partPath(remotePath, tag: partTag())'));
     expect(sftp, contains('!isPart(n.filename)'));
     // Every upload tells the size.
     expect(_body(files, 'Future<void> _copyToRemote('), contains('size: entry.size'));
