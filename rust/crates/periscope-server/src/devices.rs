@@ -590,9 +590,9 @@ fn listed_in(
                 online: live.is_some(),
                 viewer: live.and_then(|a| a.viewer.clone()),
                 last_seen: if live.is_some() { now() } else { r.get(6)? },
-                can_wake: live.is_none() && networks(&r.get::<_, String>(13)?).iter().any(|n| n.mac.is_some()),
+                can_wake: live.is_none() && wake_nets(&r.get::<_, String>(13)?).iter().any(|n| n.mac.is_some()),
                 lan: networks(&r.get::<_, String>(13)?).iter().filter_map(|n| n.v4.map(|a| a.to_string())).collect(),
-                macs: networks(&r.get::<_, String>(13)?).iter().filter_map(|n| n.mac.clone()).collect(),
+                macs: wake_macs(&r.get::<_, String>(13)?),
                 watch: r.get(14)?,
                 picture: r.get(15)?,
                 update: live.and_then(|a| a.update.clone()).filter(|_| crate::deploy::agent_state(build, running) == "behind"),
@@ -649,7 +649,16 @@ pub async fn detail(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
         Vec::new()
     };
     let mut out = serde_json::to_value(&device).map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    out["machine"] = serde_json::from_str(&machine).unwrap_or(Value::Null);
+    // What a wake goes to (the server's choice, remembered cards included),
+    // for the app and the web to use rather than choose again from the
+    // latest report; the remembered cards stay on the server.
+    let (wake_at, wake_mac) = wake_address(&wake_nets(&machine));
+    out["wake"] = json!({ "address": wake_at.map(|a| a.to_string()), "mac": wake_mac });
+    let mut shown: Value = serde_json::from_str(&machine).unwrap_or(Value::Null);
+    if let Some(m) = shown.as_object_mut() {
+        m.remove("seen");
+    }
+    out["machine"] = shown;
     out["address"] = json!(address);
     out["notes"] = json!(notes);
     let diagnostics = diagnostics.filter(|u| *u > now());
@@ -707,7 +716,7 @@ pub async fn probe(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>,
     let Some(_busy) = Busy::take(&PROBING, id) else {
         return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, format!("{name} is being checked already.")));
     };
-    let nets = networks(&machine);
+    let nets = wake_nets(&machine);
     let Some(target) = wake_address(&nets).0 else {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, format!("{name} hasn't reported an address on its network. Connect to it once while it's on.")));
     };
@@ -1255,7 +1264,7 @@ pub(crate) async fn wake_device(app: &Arc<App>, user: &User, ip: &ClientIp, id: 
         return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} is already on.")));
     }
     trace.line(format!("networks it reported: {}", reported_networks(&machine)));
-    let nets = networks(&machine);
+    let nets = wake_nets(&machine);
     if nets.iter().all(|n| n.mac.is_none()) {
         return Err(ApiError::new(
             StatusCode::BAD_REQUEST,
@@ -1367,7 +1376,27 @@ fn reported_networks(machine: &str) -> String {
                 .collect()
         })
         .unwrap_or_default();
-    if list.is_empty() { "none".to_owned() } else { list.join("; ") }
+    let now = if list.is_empty() { "none".to_owned() } else { list.join("; ") };
+    // Cards it reported before and not now (see [with_remembered]), which a
+    // wake still goes to.
+    let same = |a: &str, b: &str| a.replace('-', ":").eq_ignore_ascii_case(&b.replace('-', ":"));
+    let reported: Vec<&str> = parsed["addresses"].as_array().into_iter().flatten().filter_map(|n| n["mac"].as_str()).collect();
+    let earlier: Vec<String> = parsed["seen"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|e| e["mac"].as_str().is_some_and(|m| !reported.iter().any(|r| same(r, m))))
+        .map(|e| {
+            format!(
+                "{} {} {} {}",
+                e["network"].as_str().unwrap_or("?"),
+                e["address"].as_str().unwrap_or("-"),
+                e["mac"].as_str().unwrap_or("?"),
+                e["kind"].as_str().unwrap_or("?")
+            )
+        })
+        .collect();
+    if earlier.is_empty() { now } else { format!("{now}; and before, so still woken: {}", earlier.join("; ")) }
 }
 
 /// [name] and what it resolved to, for the server's log.
@@ -1386,7 +1415,16 @@ pub(crate) fn address_text(name: &str, resolved: Option<std::net::Ipv4Addr>) -> 
 /// first MAC).
 fn wake_address(nets: &[Net]) -> (Option<std::net::Ipv4Addr>, Option<String>) {
     let target = nets.iter().filter(|n| n.wired).find_map(|n| n.v4).or_else(|| nets.iter().find_map(|n| n.v4));
-    let mac = nets.iter().find(|n| target.is_some() && n.v4 == target).and_then(|n| n.mac.clone()).or_else(|| nets.iter().find_map(|n| n.mac.clone()));
+    // The MAC: the target's when it's wired; else a wired card's (the one
+    // that wakes it, often on the same network as its Wi-Fi), else the
+    // target's, else any.
+    let on_target = nets.iter().find(|n| target.is_some() && n.v4 == target);
+    let mac = on_target
+        .filter(|n| n.wired)
+        .and_then(|n| n.mac.clone())
+        .or_else(|| nets.iter().filter(|n| n.wired).find_map(|n| n.mac.clone()))
+        .or_else(|| on_target.and_then(|n| n.mac.clone()))
+        .or_else(|| nets.iter().find_map(|n| n.mac.clone()));
     (target, mac)
 }
 
@@ -1581,6 +1619,111 @@ fn networks(machine: &str) -> Vec<Net> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// How long a card the computer stopped reporting is still woken: a desktop
+/// asleep for weeks still has its wired card.
+const REMEMBER_FOR: i64 = 180 * 24 * 3600;
+
+/// How many cards are remembered at most, the newest kept.
+const REMEMBER_CARDS: usize = 8;
+
+/// How long a remembered card's address is still where it's woken: an
+/// address from longer ago may be another machine's by now (DHCP), or the
+/// computer may have moved.
+const ADDRESS_FOR: i64 = 30 * 24 * 3600;
+
+/// The [machine] report about to be kept for computer [id], with its wired
+/// and Wi-Fi cards remembered under "seen": every card it's reported (by
+/// MAC), with the last IPv4 it had there, kept after the computer stops
+/// reporting it. Just after waking, a computer can report its Wi-Fi alone
+/// (its wired link not up yet), and a wake must still go to the wired card,
+/// the one that wakes it, at the address it had (2026-11-14: woken on Wi-Fi
+/// only, which can't wake it, for days).
+pub(crate) fn with_remembered(db: &rusqlite::Connection, id: i64, machine: &str, now: i64) -> String {
+    let old: String = db
+        .query_row("SELECT machine FROM devices WHERE id = ?1", params![id], |r| r.get(0))
+        .unwrap_or_default();
+    remember(&old, machine, now)
+}
+
+fn remember(old: &str, new: &str, now: i64) -> String {
+    let old: Value = serde_json::from_str(old).unwrap_or_default();
+    let mut new: Value = serde_json::from_str(new).unwrap_or_default();
+    if !new.is_object() {
+        return new.to_string();
+    }
+    let mut seen: Vec<Value> = old["seen"].as_array().cloned().unwrap_or_default();
+    let mut note = |network: &str, kind: &str, mac: &str, v4: Option<&str>| {
+        let mac = mac.to_ascii_lowercase().replace('-', ":");
+        if let Some(e) = seen.iter_mut().find(|e| e["mac"].as_str() == Some(&mac)) {
+            e["network"] = json!(network);
+            e["kind"] = json!(kind);
+            e["at"] = json!(now);
+            if let Some(v4) = v4 {
+                e["address"] = json!(v4);
+                e["address_at"] = json!(now);
+            }
+        } else {
+            seen.push(json!({ "network": network, "kind": kind, "mac": mac, "address": v4, "address_at": v4.map(|_| now), "at": now }));
+        }
+    };
+    let entries = new["addresses"].as_array().into_iter().flatten().chain(new["cards"].as_array().into_iter().flatten());
+    for e in entries {
+        let (Some(kind @ ("wired" | "wifi")), Some(mac)) = (e["kind"].as_str(), e["mac"].as_str()) else { continue };
+        let v4 = e["address"].as_str().filter(|a| a.parse::<std::net::Ipv4Addr>().is_ok());
+        note(e["network"].as_str().unwrap_or(""), kind, mac, v4);
+    }
+    seen.retain(|e| e["at"].as_i64().is_some_and(|at| now - at < REMEMBER_FOR));
+    // A few: wired cards (the ones that wake it) first, then the newest. A
+    // Wi-Fi card whose MAC is made up again for each network (Linux,
+    // Android, Windows can) would otherwise pile up.
+    seen.sort_by_key(|e| (e["kind"].as_str() != Some("wired"), std::cmp::Reverse(e["at"].as_i64().unwrap_or(0))));
+    seen.truncate(REMEMBER_CARDS);
+    new["seen"] = Value::Array(seen);
+    new.to_string()
+}
+
+/// The networks a wake goes by: what [machine] reports now, then every card
+/// it's reported before ("seen", see [with_remembered]) at the address it
+/// last had there, so a computer that just reported its Wi-Fi alone is
+/// still woken on its wired card. One per MAC; what's reported now wins.
+fn wake_nets(machine: &str) -> Vec<Net> {
+    wake_nets_at(machine, crate::auth::now())
+}
+
+/// [wake_nets] at [now]: a remembered address only while it's recent
+/// ([ADDRESS_FOR]); an older one, the card alone.
+fn wake_nets_at(machine: &str, now: i64) -> Vec<Net> {
+    let mut nets = networks(machine);
+    let parsed: Value = serde_json::from_str(machine).unwrap_or_default();
+    let same = |a: &str, b: &str| a.replace('-', ":").eq_ignore_ascii_case(&b.replace('-', ":"));
+    for e in parsed["seen"].as_array().into_iter().flatten() {
+        let Some(mac) = e["mac"].as_str() else { continue };
+        let recent = e["address_at"].as_i64().is_some_and(|at| now - at < ADDRESS_FOR);
+        let v4 = e["address"].as_str().filter(|_| recent).and_then(|s| s.parse().ok());
+        let wired = e["kind"].as_str() == Some("wired");
+        match nets.iter_mut().find(|n| n.mac.as_deref().is_some_and(|m| same(m, mac))) {
+            // Reported now without an address (its link not up): where it was.
+            Some(n) => {
+                if n.v4.is_none() {
+                    n.v4 = v4;
+                }
+            }
+            None => nets.push(Net { v4, mac: Some(mac.to_owned()), wired }),
+        }
+    }
+    nets
+}
+
+/// The MACs a computer is woken by, the one a wake goes to first (its
+/// wired card's, see [wake_address]), so a page showing one shows that.
+fn wake_macs(machine: &str) -> Vec<String> {
+    let nets = wake_nets(machine);
+    let first = wake_address(&nets).1;
+    let mut macs: Vec<String> = first.iter().cloned().collect();
+    macs.extend(nets.iter().filter_map(|n| n.mac.clone()).filter(|m| Some(m) != first.as_ref()));
+    macs
 }
 
 /// The IPv4 addresses a computer reported on its wired and Wi-Fi networks.
@@ -2842,6 +2985,77 @@ mod tests {
         }
         let user = |id: i64, name: &str, role: &str| User { id, name: name.into(), username: name.into(), role: role.into(), two_step: false };
         (dir, db, user(1, "alice", "member"), user(2, "carol", "admin"))
+    }
+
+    #[test]
+    fn a_computer_that_last_reported_its_wifi_alone_still_wakes_on_its_wired_card() {
+        // 2026-11-14: the desktop woke for a moment with only its Wi-Fi up,
+        // said so, and every wake after went to its Wi-Fi card (which can't
+        // wake it), and no longer found it saved as a host with a Wake
+        // Through, since that host has the wired card's MAC.
+        let (dir, db, alice, _) = wake_via_db("wake-remembered");
+        db.execute(
+            "INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created, client_id, options) VALUES (1, 'Desk', 'rdp', '172.17.0.50', 3389, '', '', 0, 'desk', ?1)",
+            params![r#"{"mac":"02:00:00:00:00:51","wake_via":"r1"}"#],
+        )
+        .unwrap();
+        let store = |machine: &str, at: i64| {
+            let kept = with_remembered(&db, 1, machine, at);
+            db.execute("UPDATE devices SET machine = ?1 WHERE id = 1", params![kept]).unwrap();
+            kept
+        };
+        // Reported wired as usual, then Wi-Fi alone, its wired card's link
+        // not up yet: listed without an address (an agent from before
+        // didn't list it at all).
+        store(r#"{"addresses":[{"network":"enp37s0","kind":"wired","address":"172.17.0.50","mac":"02-00-00-00-00-51"}]}"#, 1_000);
+        for wifi_only in [
+            r#"{"addresses":[{"network":"wlan0","kind":"wifi","address":"198.51.100.202","mac":"02:00:00:00:00:77"}],"cards":[{"network":"enp37s0","kind":"wired","mac":"02:00:00:00:00:51"},{"network":"wlan0","kind":"wifi","mac":"02:00:00:00:00:77"}]}"#,
+            r#"{"addresses":[{"network":"wlan0","kind":"wifi","address":"198.51.100.202","mac":"02:00:00:00:00:77"}]}"#,
+        ] {
+            let machine = store(wifi_only, 2_000);
+            // Before, only what it reported now counted: the Wi-Fi card.
+            let now_only = networks(&machine);
+            assert_eq!(wake_address(&now_only), (Some("198.51.100.202".parse().unwrap()), Some("02:00:00:00:00:77".into())));
+            // Now its wired card, where it last was, comes first.
+            let nets = wake_nets_at(&machine, 2_000);
+            assert_eq!(wake_address(&nets), (Some("172.17.0.50".parse().unwrap()), Some("02:00:00:00:00:51".into())));
+            let macs: Vec<String> = nets.iter().filter_map(|n| n.mac.clone()).collect();
+            assert_eq!(saved_host_wake_via(&db, alice.id, &macs).unwrap(), Some(("Desk".into(), "r1".into())));
+            assert!(reported_networks(&machine).contains("and before, so still woken: enp37s0 172.17.0.50 02:00:00:00:00:51 wired"));
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_card_is_remembered_for_half_a_year() {
+        let wired = r#"{"addresses":[{"network":"eth0","kind":"wired","address":"192.0.2.10","mac":"02:00:00:00:00:10"}]}"#;
+        let vpn_only = r#"{"addresses":[{"network":"tailscale0","kind":"vpn","address":"100.64.0.1"}]}"#;
+        let kept = remember("{}", wired, 0);
+        let later = remember(&kept, vpn_only, REMEMBER_FOR - 1);
+        assert_eq!(wake_nets_at(&later, REMEMBER_FOR - 1).iter().filter_map(|n| n.mac.clone()).collect::<Vec<_>>(), vec!["02:00:00:00:00:10"]);
+        // Not reported for longer: forgotten.
+        let much_later = remember(&later, vpn_only, REMEMBER_FOR + 1);
+        assert!(wake_nets_at(&much_later, REMEMBER_FOR + 1).iter().all(|n| n.mac.is_none()));
+        // Wi-Fi with a new made-up MAC every time: the wired card stays.
+        let mut kept = remember("{}", wired, 0);
+        for i in 0..20 {
+            let wifi = format!(r#"{{"addresses":[{{"network":"wlan0","kind":"wifi","address":"192.0.2.20","mac":"02:00:00:00:01:{i:02x}"}}]}}"#);
+            kept = remember(&kept, &wifi, 100 + i);
+        }
+        let seen = serde_json::from_str::<Value>(&kept).unwrap()["seen"].as_array().unwrap().len();
+        assert_eq!(seen, REMEMBER_CARDS);
+        assert_eq!(wake_address(&wake_nets_at(&kept, 200)), (Some("192.0.2.10".parse().unwrap()), Some("02:00:00:00:00:10".into())));
+        // A remembered address goes stale: past a month the card's still
+        // woken, at no address of its own (no probe of what may be another
+        // machine's address now).
+        let wired_then_wifi = remember(&remember("{}", wired, 0), r#"{"addresses":[{"network":"wlan0","kind":"wifi","address":"198.51.100.5","mac":"02:00:00:00:02:01"}]}"#, 10);
+        assert_eq!(wake_address(&wake_nets_at(&wired_then_wifi, ADDRESS_FOR - 1)).0, Some("192.0.2.10".parse().unwrap()));
+        let stale = wake_nets_at(&wired_then_wifi, ADDRESS_FOR + 1);
+        // Sent where it's on now, still for the wired card that wakes it.
+        assert_eq!(wake_address(&stale), (Some("198.51.100.5".parse().unwrap()), Some("02:00:00:00:00:10".into())));
+        assert!(stale.iter().any(|n| n.mac.as_deref() == Some("02:00:00:00:00:10") && n.v4.is_none()));
+        // A report that isn't a machine's is kept as it came.
+        assert_eq!(remember(&kept, "null", 5), "null");
     }
 
     #[test]

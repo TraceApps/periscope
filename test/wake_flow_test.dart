@@ -607,5 +607,42 @@ void main() {
       );
       expect(deviceWakeAddress(null), (null, null));
     });
+
+    // The same cases as the web console's (web tests/facts.test.mjs).
+    test('a computer is woken where the server says, else as reported', () {
+      final reported = <String, Object?>{
+        'addresses': <Object?>[
+          <String, Object?>{
+            'kind': 'wifi',
+            'address': '198.51.100.202',
+            'mac': '22:22:22:22:22:22',
+          },
+        ],
+      };
+      // Last on Wi-Fi alone: the server still wakes its wired card.
+      expect(
+        computerWakeAddress(<String, Object?>{
+          'machine': reported,
+          'wake': <String, Object?>{
+            'address': '192.0.2.159',
+            'mac': '33:33:33:33:33:33',
+          },
+        }),
+        ('192.0.2.159', '33:33:33:33:33:33'),
+      );
+      // An older server says nothing: chosen from what was reported.
+      expect(
+        computerWakeAddress(<String, Object?>{'machine': reported}),
+        ('198.51.100.202', '22:22:22:22:22:22'),
+      );
+      expect(
+        computerWakeAddress(<String, Object?>{
+          'machine': reported,
+          'wake': <String, Object?>{'address': null, 'mac': null},
+        }),
+        ('198.51.100.202', '22:22:22:22:22:22'),
+      );
+      expect(computerWakeAddress(null), (null, null));
+    });
   });
 }

@@ -2,7 +2,7 @@
 // test/about_facts_test.dart, expects the same).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aboutSections, diskName, encoderText, isPublic, momentText, msNumber, msText, pingSummary, uptimeText } from '../src/lib/facts.js';
+import { aboutSections, computerWakeTarget, diskName, encoderText, isPublic, momentText, msNumber, msText, pingSummary, uptimeText } from '../src/lib/facts.js';
 
 // Noon on October 11, 2026, here (the app's test uses the same moment).
 const noon = new Date(2026, 9, 11, 12);
@@ -143,4 +143,16 @@ test('an offline computer can be checked from its network, at its wired address'
   assert.deepEqual([shared.value, shared.probe], ['Not connected', undefined]);
   const noAddress = { ...offline, machine: { ...offline.machine, addresses: [] } };
   assert.ok(!aboutSections(noAddress, noon)[3].facts.some((f) => f.label === 'Response Time'));
+});
+
+// The same cases as the app's (test/wake_flow_test.dart).
+test('a computer is woken where the server says, else as reported', () => {
+  const machine = { addresses: [{ kind: 'wifi', address: '198.51.100.202', mac: '22:22:22:22:22:22' }] };
+  // Last on Wi-Fi alone: the server still wakes its wired card.
+  assert.deepEqual(computerWakeTarget({ machine, wake: { address: '192.0.2.159', mac: '33:33:33:33:33:33' } }),
+    { address: '192.0.2.159', mac: '33:33:33:33:33:33' });
+  // An older server says nothing: chosen from what was reported.
+  assert.deepEqual(computerWakeTarget({ machine }), { address: '198.51.100.202', mac: '22:22:22:22:22:22' });
+  assert.deepEqual(computerWakeTarget({ machine, wake: { address: null, mac: null } }), { address: '198.51.100.202', mac: '22:22:22:22:22:22' });
+  assert.deepEqual(computerWakeTarget(null), { address: null, mac: null });
 });

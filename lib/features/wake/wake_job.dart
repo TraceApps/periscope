@@ -281,9 +281,7 @@ class ServerWakeJob extends WakeJob {
   /// first MAC).
   Future<(String?, String?)> _wakeAddress() async {
     try {
-      final d = await api('GET', '/devices/$id');
-      final machine = d is Map ? d['machine'] : null;
-      return deviceWakeAddress(machine is Map ? machine['addresses'] : null);
+      return computerWakeAddress(await api('GET', '/devices/$id'));
     } on ServerException {
       return (null, null);
     }
@@ -307,6 +305,22 @@ class ServerWakeJob extends WakeJob {
 
   @override
   void close() => _closeSenders?.call();
+}
+
+/// The address and MAC a server's computer is woken by, from its page
+/// ([device], /api/devices/{id}): the server's own choice (`wake`, which
+/// counts the network cards it remembers, so a computer last on Wi-Fi alone
+/// is still woken on its wired card), else, from an older server, chosen
+/// here from what its agent last reported. The web console's
+/// computerWakeTarget (web/src/lib/facts.js) says the same.
+(String?, String?) computerWakeAddress(Object? device) {
+  if (device is! Map) return (null, null);
+  final wake = device['wake'];
+  if (wake is Map && (wake['address'] is String || wake['mac'] is String)) {
+    return (wake['address'] as String?, wake['mac'] as String?);
+  }
+  final machine = device['machine'];
+  return deviceWakeAddress(machine is Map ? machine['addresses'] : null);
 }
 
 /// The address and MAC a computer is woken by, from the networks its agent

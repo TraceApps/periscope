@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **A computer that was briefly on Wi-Fi alone can still be woken from the server:** the server kept only the networks the computer last reported, so after a moment on Wi-Fi alone (just after waking, before its wired link was up) every wake went to its Wi-Fi card, which can't wake it, and missed the Wake Through of the same machine saved as a host. The server now remembers every card a computer has reported, for six months (the address it had there for a month), and wakes its wired card first, in the app's and the web console's wakes too; the agent reports its wired card even before its link is up, and the wake's log names the remembered cards it used.
+
 ## [1.0.0-dev15] - 2026-10-28
 
 ### Added

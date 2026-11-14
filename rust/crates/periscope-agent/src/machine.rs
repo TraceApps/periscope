@@ -44,6 +44,7 @@ pub fn machine() -> Value {
             std::env::var("USER").unwrap_or_default()
         },
         "addresses": addresses(),
+        "cards": cards(),
     })
 }
 
@@ -291,6 +292,38 @@ fn addresses() -> Vec<Value> {
     }
     // SAFETY: the list getifaddrs made.
     unsafe { libc::freeifaddrs(list) };
+    out
+}
+
+/// Its wired network cards, with or without an address: a wired card whose
+/// link isn't up yet (just after waking, Wi-Fi often comes first) is still
+/// the one Wake-on-LAN reaches, so the server's told it's there. Real cards
+/// only (with a device behind them), not bridges, dummies or a container
+/// network's; Wi-Fi isn't listed, as it doesn't wake a sleeping computer.
+fn cards() -> Vec<Value> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir("/sys/class/net").into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let sys = entry.path();
+        let Some(kind) = crate::wol::linux_interface_kind(
+            &name,
+            sys.join("wireless").exists(),
+            std::fs::read_to_string(sys.join("type")).is_ok_and(|t| t.trim() == "1"),
+        ) else {
+            continue;
+        };
+        if kind != "wired" || !sys.join("device").exists() {
+            continue;
+        }
+        let Some(mac) = std::fs::read_to_string(sys.join("address"))
+            .ok()
+            .map(|m| m.trim().to_owned())
+            .filter(|m| !m.is_empty() && m != "00:00:00:00:00:00")
+        else {
+            continue;
+        };
+        out.push(json!({ "network": name, "kind": kind, "mac": mac }));
+    }
     out
 }
 

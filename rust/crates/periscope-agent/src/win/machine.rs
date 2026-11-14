@@ -26,6 +26,7 @@ pub fn machine() -> Value {
     // SAFETY: no arguments.
     let up = unsafe { GetTickCount64() } / 1000;
     let boot = crate::access::now().saturating_sub(up);
+    let (addresses, cards) = adapters();
     json!({
         "model": model(),
         "battery": battery(),
@@ -39,7 +40,8 @@ pub fn machine() -> Value {
         "user": super::session::user_name(),
         // The person at the computer (the service's own account isn't one).
         "signed_in": if super::paths::service_mode() { super::session::console_user_name() } else { super::session::user_name().unwrap_or_default() },
-        "addresses": addresses(),
+        "addresses": addresses,
+        "cards": cards,
     })
 }
 
@@ -129,9 +131,12 @@ fn disks() -> Vec<Value> {
 }
 
 /// Its addresses, by network: not the loopback's, a link's own, or virtual
-/// machines' adapters that aren't up.
-fn addresses() -> Vec<Value> {
+/// machines' adapters that aren't up; and its wired cards, up or not (a
+/// wired card whose link isn't up yet is still the one Wake-on-LAN
+/// reaches; Wi-Fi doesn't wake a sleeping computer).
+fn adapters() -> (Vec<Value>, Vec<Value>) {
     let mut out = Vec::new();
+    let mut cards = Vec::new();
     let mut size = 16_000u32;
     let mut buf: Vec<u64> = Vec::new();
     // SAFETY: the list is read within the buffer it was written to, sized
@@ -151,14 +156,14 @@ fn addresses() -> Vec<Value> {
             }
             if ret != 111 {
                 // Anything but "buffer too small".
-                return out;
+                return (out, cards);
             }
         }
         let mut at = buf.as_ptr() as *const IP_ADAPTER_ADDRESSES_LH;
         while !at.is_null() {
             let a = &*at;
             at = a.Next;
-            if a.IfType == IF_TYPE_SOFTWARE_LOOPBACK || a.OperStatus != IfOperStatusUp {
+            if a.IfType == IF_TYPE_SOFTWARE_LOOPBACK {
                 continue;
             }
             let name = a.FriendlyName.to_string().unwrap_or_default();
@@ -174,6 +179,15 @@ fn addresses() -> Vec<Value> {
             let mac = (a.PhysicalAddressLength == 6)
                 .then(|| a.PhysicalAddress[..6].iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(":"))
                 .filter(|m| m != "00:00:00:00:00:00");
+            // Its wired cards, up or not (see adapters).
+            if kind == "wired"
+                && let Some(mac) = &mac
+            {
+                cards.push(json!({ "network": name, "kind": kind, "mac": mac }));
+            }
+            if a.OperStatus != IfOperStatusUp {
+                continue;
+            }
             let mut u = a.FirstUnicastAddress;
             while !u.is_null() {
                 let ua = &*u;
@@ -205,5 +219,5 @@ fn addresses() -> Vec<Value> {
         }
     }
     crate::wol::keep_external_switch(&mut out);
-    out
+    (out, cards)
 }

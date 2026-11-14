@@ -11,7 +11,7 @@
   import { commandIntent } from '../lib/command-intent.svelte.js';
   import { t } from '../lib/i18n.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
-  import { wakeAddress } from '../lib/facts.js';
+  import { computerWakeTarget } from '../lib/facts.js';
   import { api } from '../lib/api.js';
   import { ago } from '../lib/time.js';
   import Icon from '../lib/Icon.svelte';
@@ -435,7 +435,7 @@
   let wakeOpen = $state(false);
   const wakeReady = $derived([
     ...(devices ?? []).filter((d) => d.can_wake && d.manage && !d.temporary).map((d) => ({
-      key: `d:${d.id}`, name: d.name, sub: (d.machine?.addresses ?? []).find((x) => x.mac)?.mac ?? '',
+      key: `d:${d.id}`, name: d.name, sub: d.macs?.[0] ?? (d.machine?.addresses ?? []).find((x) => x.mac)?.mac ?? '',
       status: d.online ? 'online' : 'asleep', wake: () => { wakeOpen = false; wakeDevice(d); },
     })),
     ...(hosts ?? []).filter((h) => h.mine && h.options?.mac).map((h) => ({
@@ -654,8 +654,7 @@
       const full = await api('GET', `/devices/${d.id}`);
       // Its own address on its network (as wake picks it), not the one it
       // reaches the server from, so a saved SSH login on that network matches.
-      const lan = wakeAddress(full.machine);
-      const mac = (full.machine?.addresses ?? []).find((x) => x.address === lan)?.mac ?? null;
+      const { address: lan, mac } = computerWakeTarget(full);
       powering = { id: `computer-${d.id}`, label: d.name, address: lan ?? full.address ?? '', protocol: 'agent', group: '', mine: false,
         options: mac ? { mac } : {} };
     } catch (e) {

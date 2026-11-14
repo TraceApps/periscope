@@ -1622,10 +1622,8 @@ class _HostsScreenState extends State<HostsScreen> {
         if (host.fromServer && scope.server != null) {
           final id = host.id.substring(PeriscopeServer.hostPrefix.length);
           try {
-            final d = await scope.server!.api('GET', '/devices/$id');
-            final machine = d is Map ? d['machine'] : null;
-            final (address, mac) = deviceWakeAddress(
-              machine is Map ? machine['addresses'] : null,
+            final (address, mac) = computerWakeAddress(
+              await scope.server!.api('GET', '/devices/$id'),
             );
             if (address != null) {
               target = host.copyWith(address: address, macAddress: mac);

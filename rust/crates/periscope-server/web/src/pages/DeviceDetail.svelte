@@ -145,7 +145,7 @@
   // Wake Through: the SSH host of this person's that sends its wake-up (a
   // router, say), theirs alone, as on a saved host. Offered once it has
   // reported a MAC to wake it by, whether it's on or not.
-  const canPickVia = $derived(d?.manage && (m.addresses ?? []).some((a) => a.mac && (a.kind === 'wired' || a.kind === 'wifi')));
+  const canPickVia = $derived(d?.manage && (!!d.wake?.mac || (m.addresses ?? []).some((a) => a.mac && (a.kind === 'wired' || a.kind === 'wifi'))));
   let viaHosts = $state(null);
   let viaAsked = false;
   let savingVia = $state(false);

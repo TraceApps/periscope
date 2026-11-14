@@ -42,7 +42,13 @@ wherever it can, the first time the machine answers:
 - On a computer, Periscope also reads its own network table.
 
 A MAC found for one host is shared with every other host for the same
-machine. If none of these works, **Set Up Wake-on-LAN** in the host's menu
+machine.
+
+A computer with Periscope Agent tells your server its network cards, its
+wired card even before its link is up. The server remembers every card a
+computer has had for six months (and the address it had there, for a
+month), so a computer that was briefly on Wi-Fi alone, just after waking
+say, is still woken on its wired card, the one that wakes it. If none of these works, **Set Up Wake-on-LAN** in the host's menu
 walks you through finding and entering it.
 
 ## Waking from away

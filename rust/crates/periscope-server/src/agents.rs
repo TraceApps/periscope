@@ -689,6 +689,7 @@ fn handle(app: &App, id: i64, text: &str) {
                         &ClientIp::default(),
                     );
                 }
+                let machine = crate::devices::with_remembered(&db, id, &machine, now());
                 let _ = db.execute(
                     "UPDATE devices SET about = ?1, agent = ?2, machine = ?3, last_seen = ?4 WHERE id = ?5",
                     params![about, agent, machine, now(), id],
@@ -801,7 +802,9 @@ fn handle(app: &App, id: i64, text: &str) {
         }
         Some("machine") => {
             let machine = message["machine"].to_string();
-            let _ = app.db.lock().unwrap().execute("UPDATE devices SET machine = ?1 WHERE id = ?2", params![machine, id]);
+            let db = app.db.lock().unwrap();
+            let machine = crate::devices::with_remembered(&db, id, &machine, now());
+            let _ = db.execute("UPDATE devices SET machine = ?1 WHERE id = ?2", params![machine, id]);
         }
         Some(kind @ ("answer" | "refused")) => {
             let Some(waiting) = take_waiting(app, message["id"].as_u64(), id) else { return };

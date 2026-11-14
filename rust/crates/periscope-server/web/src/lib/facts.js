@@ -131,6 +131,21 @@ export function wakeAddress(machine) {
   return (nets.find((x) => x.kind === 'wired') ?? nets[0])?.address ?? null;
 }
 
+/** Where a server's computer [d] (from /api/devices/{id}) is woken:
+ *  { address, mac }, the server's own choice (`wake`, which counts the
+ *  network cards it remembers, so a computer last on Wi-Fi alone is still
+ *  woken on its wired card), else, from an older server, chosen here from
+ *  what its agent last reported. The app's computerWakeAddress
+ *  (lib/features/wake/wake_job.dart) says the same. */
+export function computerWakeTarget(d) {
+  const w = d?.wake;
+  if (w && (w.address || w.mac)) return { address: w.address ?? null, mac: w.mac ?? null };
+  const address = wakeAddress(d?.machine);
+  const nets = (d?.machine?.addresses ?? []).filter((x) => x.kind === 'wired' || x.kind === 'wifi');
+  const mac = nets.find((x) => x.address === address)?.mac ?? nets.find((x) => x.mac)?.mac ?? null;
+  return { address, mac };
+}
+
 /** [d] (a computer from /api/devices/{id}) as titled groups of facts. */
 export function aboutSections(d, now = new Date()) {
   const a = d.about ?? {};
