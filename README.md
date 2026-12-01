@@ -106,7 +106,10 @@ between device and computer whenever they can.
 - **Your connections are yours.** Every agent connection is encrypted end to
   end (WebRTC, DTLS) between the device and the computer; each side's
   identity is pinned, so not even your own server can read or alter a
-  session it relays.
+  session it relays. (A browser that can't connect directly or through the
+  relay, the web terminal and the web console's own RDP and VNC go through
+  the server instead: the docs say exactly [what it can
+  see](docs/security.md#what-the-server-can-and-cant-see).)
 - **Open source under AGPL-3.0.** Every line that touches your screen,
   your files and your passwords is readable.
 

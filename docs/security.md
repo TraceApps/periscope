@@ -19,7 +19,8 @@
   (SPAKE2): the code never crosses the network, and a wrong guess learns
   nothing.
 - **Relayed connections** pass through your server still encrypted; it
-  can't see or change them.
+  can't see or change them. A few kinds of session do go through the server
+  in the clear to it: see [What the server can and can't see](#what-the-server-can-and-cant-see).
 - **Your server account** can have [two-step verification](server.md#two-step-verification).
 - **The agent's settings page** answers only on the computer itself, and
   only to its own tray icon's link.
@@ -45,6 +46,31 @@
   an admin can turn it off, and **Ctrl+Alt+Del** at the computer always
   gives them back. It ends when the viewer disconnects, and Activity
   records it.
+
+## What the server can and can't see
+
+Your server is yours, but it helps to know what passes through it.
+
+- **The Periscope app to a computer's agent, direct or through the
+  server's relay:** nothing. The session is encrypted between the two ends,
+  each checks the other's identity, and the relay only passes packets it
+  can't read.
+- **A browser to a computer's agent, direct or through the relay:** the
+  same, with one difference worth knowing: the viewer page itself comes
+  from your server, so it rests on trusting that server.
+- **A browser that can't connect either way** (a network that blocks
+  WebRTC, or a server reached only through an HTTPS tunnel with its relay
+  off): the server connects to the computer itself and passes the picture
+  and your input to the browser over HTTPS. The server can see that
+  session. The viewer says so when it starts, and Session Info shows
+  "Through the server, encrypted (TLS)".
+- **The web terminal, and Remote Desktop and VNC in the web console:** the
+  server makes the SSH, RDP or VNC connection for the browser, so it sees
+  the session and the password typed for it (it keeps neither).
+- **Who may connect:** the server vouches for each viewer to the agent. A
+  computer set to Connect Right Away lets in whoever the server sends, so
+  whoever controls the server can reach it; **Ask Every Time** puts a person
+  at the computer in the way of that.
 
 ## App lock
 
@@ -98,3 +124,11 @@ guide](server.md#syncing-connections).
 **Restore a Backup File** brings the hosts in on this or another device,
 alongside what's there or replacing it. The app lock and the updater's
 GitHub token are never included.
+
+## Reporting a vulnerability
+
+Please report it privately, not in a public issue: open the repository's
+**Security** tab on GitHub and choose **Report a vulnerability**. Say what an
+attacker can do, what they need (an account, a role, a setting), the version,
+and the steps to reproduce. The fix goes into the next release, with an
+advisory that credits you unless you'd rather not be named.

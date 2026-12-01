@@ -84,7 +84,7 @@
     <ul class="list">
       {#each links as l (l.token)}
         <li>
-          <span class="link"><span class="mono">…{l.token.slice(-6)}</span> <span class="muted small">{[until(l.expires), l.uses_left != null ? t('shareLinkUsesLeft', { n: l.uses_left }) : '', l.ask ? '' : t('shareLinkNoAsk'), t('shareLinkMadeBy', { name: l.by })].filter(Boolean).join(', ')}</span></span>
+          <span class="link"><span class="mono">…{l.token.slice(-6)}</span> <span class="muted small">{[until(l.expires), l.in_use ? t('shareLinkInUse') : '', l.uses_left === 0 ? t('shareLinkNoUsesLeft') : l.uses_left != null ? t('shareLinkUsesLeft', { n: l.uses_left }) : '', l.ask ? '' : t('shareLinkNoAsk'), t('shareLinkMadeBy', { name: l.by })].filter(Boolean).join(', ')}</span></span>
           <button class="button small" type="button" onclick={() => revoke(l.token)}><Icon name="toggle-left" size={16} />{t('shareLinkOff')}</button>
         </li>
       {/each}

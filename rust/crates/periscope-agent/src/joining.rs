@@ -143,8 +143,8 @@ const LOST_FOR: Duration = Duration::from_secs(20);
 /// What someone at the computer is being asked about.
 enum Asked {
     Once(String),
-    /// Someone the server sent.
-    Server(String),
+    /// Someone the server sent, and what they may do (rights bits).
+    Server(String, u8),
 }
 
 /// Pairing under way: the code shown at the computer, until when it
@@ -184,6 +184,13 @@ pub mod rights {
     /// only for its owner or an admin, from the server, never part of ALL
     /// (a share can't give it).
     pub const BLOCK: u8 = 8;
+
+    /// Adding, reshaping or removing a virtual display changes the
+    /// computer's own desktop, so it goes with control: never for someone
+    /// who may only watch (a share link's guest, a View Only share).
+    pub fn may_change_displays(have: u8) -> bool {
+        have & CONTROL != 0
+    }
 
     /// What's withheld, as About names it.
     pub fn limits(have: u8) -> Vec<String> {
@@ -373,7 +380,7 @@ impl Joining {
         if let Some((rx, _)) = &self.asked {
             match rx.try_recv() {
                 Ok(answer @ (Answer::Yes | Answer::ViewOnly | Answer::TenMinutes)) => {
-                    let (_, Asked::Once(name) | Asked::Server(name)) = self.asked.take().unwrap();
+                    let (_, Asked::Once(name) | Asked::Server(name, _)) = self.asked.take().unwrap();
                     self.viewer.asked = true;
                     match answer {
                         Answer::ViewOnly => {
@@ -447,7 +454,8 @@ impl Joining {
                 if let Some(v) = &self.vouched {
                     if v.ask || access.ask_every_time {
                         let by = v.by.clone();
-                        self.ask_at_computer(Asked::Server(by), approvals);
+                        let may = v.rights;
+                        self.ask_at_computer(Asked::Server(by, may), approvals);
                         return None;
                     }
                     logln!("viewer let in: {} (through the server)", v.by);
@@ -656,17 +664,55 @@ impl Joining {
                 format!("Allow \u{201c}{name}\u{201d} to Connect?"),
                 format!("{name} wants to control this computer, this once. Allow it only if it shows this code."),
             ),
-            Asked::Server(name) => (
-                format!("Allow {name} to Connect?"),
-                format!(
-                    "{name} wants to see and control this computer. \
-                     Allow it only if you expect them, and they see this code."
-                ),
-            ),
+            Asked::Server(name, may) => server_question(name, *may),
         };
-        self.asked = Some((approvals.ask(title, body, Some(code)), asked));
+        // Nothing but watching: View Only would be all they'd get anyway.
+        let watch = matches!(asked, Asked::Server(_, may) if may & rights::ALL == 0);
+        self.asked = Some((approvals.ask(title, body, Some(code), watch), asked));
         self.say(&Hello::Wait);
         None
+    }
+}
+
+/// The question about someone the server sent, worded from what they may
+/// do: a share link's guest and a View Only share only watch, and saying
+/// "control" of them is both untrue and alarming. Someone who can't control
+/// but was given files or the clipboard is said to have those.
+fn server_question(name: &str, may: u8) -> (String, String) {
+    let check = "Allow it only if you expect them, and they see this code.";
+    if may & rights::CONTROL != 0 {
+        return (format!("Allow {name} to Connect?"), format!("{name} wants to see and control this computer. {check}"));
+    }
+    let also = match (may & rights::FILES != 0, may & rights::CLIPBOARD != 0) {
+        (true, true) => " They can send and fetch files and use the clipboard, but can't control it.",
+        (true, false) => " They can send and fetch files, but can't control it.",
+        (false, true) => " They can use the clipboard, but can't control it.",
+        (false, false) => " They can't control it.",
+    };
+    (format!("Allow {name} to Watch?"), format!("{name} wants to watch this computer.{also} {check}"))
+}
+
+#[cfg(test)]
+mod question_tests {
+    use super::*;
+
+    #[test]
+    fn someone_who_may_only_watch_is_not_said_to_control() {
+        let (title, body) = server_question("Guest (link 3fK2)", 0);
+        assert_eq!(title, "Allow Guest (link 3fK2) to Watch?");
+        assert!(body.contains("wants to watch this computer. They can't control it."));
+        assert!(!body.contains("see and control"));
+        // Files without control: said, and still no "control".
+        let (title, body) = server_question("Sam", rights::FILES);
+        assert_eq!(title, "Allow Sam to Watch?");
+        assert!(body.contains("They can send and fetch files, but can't control it."));
+        let (title, body) = server_question("Alex", rights::ALL);
+        assert_eq!(title, "Allow Alex to Connect?");
+        assert!(body.contains("see and control"));
+        // And a virtual display, which changes the desktop, goes with control.
+        assert!(!rights::may_change_displays(0));
+        assert!(!rights::may_change_displays(rights::FILES | rights::CLIPBOARD));
+        assert!(rights::may_change_displays(rights::CONTROL));
     }
 }
 

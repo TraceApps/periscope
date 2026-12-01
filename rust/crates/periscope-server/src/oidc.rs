@@ -764,7 +764,10 @@ fn username_from(who: &Who) -> String {
 
 /// Who signed in here: the person, their name, and how they were found.
 fn resolve(app: &App, p: &Provider, who: &Who) -> Result<(i64, String, &'static str), String> {
-    let db = app.db.lock().unwrap();
+    resolve_in(&app.db.lock().unwrap(), p, who)
+}
+
+fn resolve_in(db: &rusqlite::Connection, p: &Provider, who: &Who) -> Result<(i64, String, &'static str), String> {
     let sql_err = |e: rusqlite::Error| {
         crate::log_line!("sso: {e}");
         "Couldn't sign you in.".to_owned()
@@ -788,13 +791,15 @@ fn resolve(app: &App, p: &Provider, who: &Who) -> Result<(i64, String, &'static 
         promote(id);
         return Ok((id, name, "linked"));
     }
-    // 2. A verified address that's one person's here.
+    // 2. A verified address that's one person's here, and proven theirs (a
+    // provider vouched for it): an address someone only typed in Account
+    // could be anybody's, and would hand its real owner's sign-in to them.
     if p.link_by_email
         && who.email_verified
         && let Some(email) = &who.email
     {
         let matching: Vec<(i64, String)> = db
-            .prepare("SELECT id, name FROM users WHERE email = ?1 COLLATE NOCASE")
+            .prepare("SELECT id, name FROM users WHERE email = ?1 COLLATE NOCASE AND email_proven = 1")
             .map_err(sql_err)?
             .query_map(params![email], |r| Ok((r.get(0)?, r.get(1)?)))
             .map_err(sql_err)?
@@ -860,8 +865,8 @@ fn resolve(app: &App, p: &Provider, who: &Who) -> Result<(i64, String, &'static 
         // another provider could be linked here on its say-so.
         let email = who.email.clone().filter(|_| who.email_verified);
         db.execute(
-            "INSERT INTO users (name, username, password, role, created, email) VALUES (?1, ?2, '', ?3, ?4, ?5)",
-            params![name, username, if admin { "admin" } else { "member" }, now(), email],
+            "INSERT INTO users (name, username, password, role, created, email, email_proven) VALUES (?1, ?2, '', ?3, ?4, ?5, ?6)",
+            params![name, username, if admin { "admin" } else { "member" }, now(), email, email.is_some()],
         )
         .map_err(sql_err)?;
         let id = db.last_insert_rowid();
@@ -902,6 +907,11 @@ fn link_to(app: &App, p: &Provider, uid: i64, who: &Who, ip: &ClientIp, back: Op
         "INSERT OR REPLACE INTO oidc_links (provider_id, subject, user_id, email) VALUES (?1, ?2, ?3, ?4)",
         params![p.id, who.subject, uid, who.email],
     );
+    // Added by the person themselves, signed in: an address this provider
+    // vouches for that's the one on their account is now proven theirs.
+    if who.email_verified && let Some(email) = &who.email {
+        let _ = db.execute("UPDATE users SET email_proven = 1 WHERE id = ?1 AND email = ?2 COLLATE NOCASE", params![uid, email]);
+    }
     let name: String = db.query_row("SELECT name FROM users WHERE id = ?1", params![uid], |r| r.get(0)).unwrap_or_default();
     activity::record(&db, Actor::Named(uid, &name), "sso_linked", None, json!({ "sso": p.name }), ip);
     if let Some(back) = back {
@@ -1182,7 +1192,7 @@ pub struct EmailBody {
     email: String,
 }
 
-pub async fn set_email(State(app): State<Arc<App>>, user: User, Json(b): Json<EmailBody>) -> ApiResult<Json<Value>> {
+pub async fn set_email(State(app): State<Arc<App>>, user: User, ip: ClientIp, Json(b): Json<EmailBody>) -> ApiResult<Json<Value>> {
     let email = b.email.trim().to_owned();
     if !email.is_empty() && (!email.contains('@') || email.chars().count() > 120 || email.contains(char::is_whitespace)) {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "That doesn't look like an email address."));
@@ -1198,10 +1208,16 @@ pub async fn set_email(State(app): State<Arc<App>>, user: User, Json(b): Json<Em
             return Err(ApiError::new(StatusCode::CONFLICT, "Somebody else here has that address."));
         }
     }
+    let before: Option<String> = db.query_row("SELECT email FROM users WHERE id = ?1", params![user.id], |r| r.get(0))?;
+    if before.as_deref().unwrap_or("").eq_ignore_ascii_case(&email) {
+        return Ok(Json(json!({ "ok": true })));
+    }
+    // Typed, not proven: no provider links to it on its own say-so.
     db.execute(
-        "UPDATE users SET email = ?1 WHERE id = ?2",
-        params![if email.is_empty() { None } else { Some(email) }, user.id],
+        "UPDATE users SET email = ?1, email_proven = 0 WHERE id = ?2",
+        params![if email.is_empty() { None } else { Some(email.clone()) }, user.id],
     )?;
+    activity::record(&db, Actor::User(&user), "email_changed", None, json!({ "email": email, "from": before.unwrap_or_default() }), &ip);
     Ok(Json(json!({ "ok": true })))
 }
 
@@ -1228,6 +1244,40 @@ pub async fn unlink(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_typed_email_address_is_never_linked_to_on_a_providers_word() {
+        let dir = std::env::temp_dir().join(format!("periscope-oidc-email-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        // The admin, with no address filled in, and a member who typed the
+        // admin's work address as their own in Account.
+        db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Alex', 'alex', 'x', 'admin', 0)", []).unwrap();
+        db.execute("INSERT INTO users (id, name, username, password, role, created, email) VALUES (2, 'Mallory', 'mallory', 'x', 'member', 0, 'alex@example.com')", []).unwrap();
+        let p = Provider {
+            id: 1, name: "Example ID".into(), issuer: String::new(), client_id: String::new(), client_secret: String::new(),
+            scopes: String::new(), link_by_email: true, auto_register: false, admin_claim: "groups".into(), admin_value: "admins".into(),
+            enabled: true, from_env: false,
+        };
+        db.execute("INSERT INTO oidc_providers (id, name, issuer, client_id, client_secret, created) VALUES (1, 'Example ID', 'https://id.example', 'c', 's', 0)", []).unwrap();
+        let alex = Who {
+            subject: "alex-at-idp".into(), email: Some("alex@example.com".into()), email_verified: true, name: None, username: None,
+            claims: json!({ "groups": ["admins"] }),
+        };
+        // The real Alex signs in with the provider: not as Mallory, and
+        // Mallory's account is not made an admin.
+        assert!(resolve_in(&db, &p, &alex).is_err());
+        let role: String = db.query_row("SELECT role FROM users WHERE id = 2", [], |r| r.get(0)).unwrap();
+        assert_eq!(role, "member");
+        assert_eq!(db.query_row("SELECT COUNT(*) FROM oidc_links", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+        // An address a provider proved (as when that provider made the
+        // account, or the person added it from Account) is linked to.
+        db.execute("UPDATE users SET email = NULL WHERE id = 2", []).unwrap();
+        db.execute("UPDATE users SET email = 'alex@example.com', email_proven = 1 WHERE id = 1", []).unwrap();
+        assert_eq!(resolve_in(&db, &p, &alex).unwrap().0, 1);
+        drop(db);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn the_app_challenge_is_pkce_s256() {

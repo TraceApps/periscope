@@ -167,7 +167,11 @@ pub async fn invite(
     let to = i.email.trim();
     let emailed = !to.is_empty() && crate::email::enabled(&app);
     if emailed {
-        crate::email::invite(&app, to, &user.name, &i.role, &url);
+        // The emailed copy points at this server's own address where it
+        // has one (see devices::mail_base), as every mailed link does.
+        let mailed = crate::devices::mail_base(app.public_url.as_deref(), &app.db.lock().unwrap())
+            .map_or_else(|| url.clone(), |base| format!("{base}/invite/{token}"));
+        crate::email::invite(&app, to, &user.name, &i.role, &mailed);
     }
     Ok(Json(json!({
         "token": token,
@@ -205,6 +209,11 @@ pub async fn reset_link(
     Path(id): Path<i64>,
 ) -> ApiResult<Json<Value>> {
     admin_only(&user)?;
+    // A link that sets a password is no use, and no way round the provider,
+    // while passwords are off.
+    if !crate::oidc::password_login(&app) {
+        return Err(ApiError::new(StatusCode::CONFLICT, "Password sign-in is turned off on this server, so there's no password to reset."));
+    }
     let db = app.db.lock().unwrap();
     let person: Option<(String, Option<String>)> = db
         .query_row("SELECT name, email FROM users WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))
@@ -224,10 +233,12 @@ pub async fn reset_link(
     // The database let go before email asks it for its settings.
     drop(db);
     let url = format!("{}/reset/{token}", base_url(&app, &headers));
+    let mailed = crate::devices::mail_base(app.public_url.as_deref(), &app.db.lock().unwrap())
+        .map_or_else(|| url.clone(), |base| format!("{base}/reset/{token}"));
     // To their inbox too, when they have an address and email is set up.
     let emailed = address.as_deref().filter(|a| !a.is_empty()).is_some_and(|a| {
         crate::email::enabled(&app) && {
-            crate::email::reset(&app, a, &url);
+            crate::email::reset(&app, a, &mailed);
             true
         }
     });
@@ -286,7 +297,8 @@ pub async fn accept(
     Json(a): Json<Accept>,
 ) -> ApiResult<Response> {
     app.limits.check(&ip, crate::guard::Guess::Code)?;
-    let id = {
+    let passwords = crate::oidc::password_login(&app);
+    let (id, sign_in) = {
         let db = app.db.lock().unwrap();
         let tx = db.unchecked_transaction()?;
         let found: Option<(String, Option<String>, Option<i64>, i64, Option<i64>)> = tx
@@ -318,6 +330,11 @@ pub async fn accept(
             )?;
             tx.last_insert_rowid()
         } else {
+            // With passwords off everyone signs in through the provider (and
+            // its checks): a link that sets a password isn't a way round it.
+            if !passwords {
+                return Err(ApiError::new(StatusCode::CONFLICT, "Password sign-in is turned off on this server. Sign in with your sign-in provider."));
+            }
             let id = person.ok_or_else(|| ApiError::new(StatusCode::GONE, "That person is gone."))?;
             let (name, username): (String, String) = tx.query_row(
                 "SELECT name, username FROM users WHERE id = ?1",
@@ -340,8 +357,16 @@ pub async fn accept(
         activity::record(&tx, Actor::Named(id, &name), what, None, detail, &ip);
         tx.commit()?;
         crate::log_line!("{} (#{id})", if kind == "invite" { "person joined" } else { "password reset" });
-        id
+        // A reset link is one factor (the mailbox, or whoever was handed
+        // it): with two-step verification on, the new password still has to
+        // be signed in with, code and all.
+        let two_step: bool = kind != "invite"
+            && db.query_row("SELECT totp_secret IS NOT NULL FROM users WHERE id = ?1", params![id], |r| r.get(0))?;
+        (id, !two_step)
     };
+    if !sign_in {
+        return Ok(Json(json!({ "ok": true, "sign_in": true })).into_response());
+    }
     let session = start_session(&app, id)?;
     if a.app {
         return Ok(Json(json!({ "ok": true, "token": session })).into_response());
@@ -375,6 +400,7 @@ pub async fn update(
     if current == "admin" && c.role != "admin" && admins(&db)? <= 1 {
         return Err(ApiError::new(StatusCode::CONFLICT, "There has to be an admin. Make someone else one first."));
     }
+    let mut demoted: Option<(Vec<i64>, Vec<(i64, String)>)> = None;
     if current != c.role {
         db.execute("UPDATE users SET role = ?1 WHERE id = ?2", params![c.role, id])?;
         activity::record(
@@ -385,6 +411,33 @@ pub async fn update(
             json!({ "person": person, "person_id": id, "role": c.role, "from": current }),
             &ip,
         );
+        // No longer an admin: a session of theirs on a computer that isn't
+        // their own had an admin's rights, so it ends (one shared with them
+        // can be opened again, with what the share gives). Share links they
+        // made as an admin on other people's computers go, with whoever is
+        // connected through one.
+        if current == "admin" {
+            let own: Vec<i64> = db
+                .prepare("SELECT id FROM devices WHERE owner_id = ?1")?
+                .query_map(params![id], |r| r.get(0))?
+                .collect::<Result<_, _>>()?;
+            let links: Vec<(i64, String)> = db
+                .prepare("SELECT l.device_id, l.token FROM share_links l JOIN devices d ON d.id = l.device_id WHERE l.created_by = ?1 AND d.owner_id != ?1")?
+                .query_map(params![id], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<Result<_, _>>()?;
+            db.execute(
+                "DELETE FROM share_links WHERE created_by = ?1 AND device_id IN (SELECT id FROM devices WHERE owner_id != ?1)",
+                params![id],
+            )?;
+            demoted = Some((own, links));
+        }
+    }
+    drop(db);
+    if let Some((own, links)) = demoted {
+        crate::agents::end_sessions_of(&app, id, &person, |device| !own.contains(&device));
+        for (device, token) in links {
+            crate::share::end_sessions(&app, device, &token);
+        }
     }
     Ok(Json(json!({ "ok": true })))
 }
@@ -401,12 +454,19 @@ pub async fn remove(
     if id == user.id {
         return Err(ApiError::new(StatusCode::CONFLICT, "You can't remove yourself."));
     }
+    let (moved, links, person) = {
     let db = app.db.lock().unwrap();
     let tx = db.unchecked_transaction()?;
     let person: String = tx
         .query_row("SELECT name FROM users WHERE id = ?1", params![id], |r| r.get(0))
         .optional()?
         .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That person isn't there."))?;
+    // Their share links go with them: whoever is connected through one is
+    // disconnected below, as Turn Off would.
+    let links: Vec<(i64, String)> = tx
+        .prepare("SELECT device_id, token FROM share_links WHERE created_by = ?1")?
+        .query_map(params![id], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
     let moved = tx.execute("UPDATE devices SET owner_id = ?1 WHERE owner_id = ?2", params![user.id, id])?;
     tx.execute("UPDATE join_links SET owner_id = ?1 WHERE owner_id = ?2", params![user.id, id])?;
     // Shared with the one taking them over already: theirs outright now.
@@ -427,6 +487,13 @@ pub async fn remove(
         &ip,
     );
     tx.commit()?;
+    (moved, links, person)
+    };
+    // Gone means out now: their own sessions, and their links' guests.
+    crate::agents::end_sessions_of(&app, id, &person, |_| true);
+    for (device, token) in links {
+        crate::share::end_sessions(&app, device, &token);
+    }
     crate::log_line!("person #{id} removed by {}, {moved} computers moved to them", user.username);
     Ok(Json(json!({ "moved": moved })))
 }

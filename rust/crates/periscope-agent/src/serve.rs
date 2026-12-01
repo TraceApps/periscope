@@ -1704,7 +1704,11 @@ fn stream(
                     v.keyframe = true;
                     // The virtual display it asked for while signing in
                     // (a kept one of its own is reshaped to it).
-                    if let Some(Some((width, height, scale))) = v.virtual_asked.take() {
+                    // Only for someone who may control the computer: it
+                    // changes the desktop's own layout.
+                    if let Some(Some((width, height, scale))) = v.virtual_asked.take()
+                        && crate::joining::rights::may_change_displays(v.rights)
+                    {
                         let old = cap.virtual_display.lock().unwrap().take();
                         v.virtual_job = Some(virtual_job(old, (width, height, scale, v.max_rate.max(60)), cap.cursor.clone(), v.fingerprint.clone()));
                     }
@@ -2061,6 +2065,14 @@ fn stream(
                                 view = View::All;
                                 *cap.view.lock().unwrap() = view;
                             }
+                        } else if let InputEvent::VirtualDisplay(_) = ev
+                            && !crate::joining::rights::may_change_displays(v.rights)
+                        {
+                            // Watching only (a share link's guest, a View
+                            // Only share): the desktop's displays aren't
+                            // theirs to add to or take away, whatever
+                            // their page sends.
+                            logln!("a virtual display was asked for by a viewer who may only watch: ignored");
                         } else if let InputEvent::VirtualDisplay(asked) = ev {
                             // Made, reshaped or taken away beside the stream
                             // (kscreen-doctor and the desktop take a moment):

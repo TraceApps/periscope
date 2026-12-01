@@ -59,6 +59,7 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'sso_provider_changed',
     'sso_provider_removed',
     'sso_linked',
+    'email_changed',
     'sso_unlinked',
     'password_login_on',
     'password_login_off',

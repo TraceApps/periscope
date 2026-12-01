@@ -292,6 +292,10 @@ pub(crate) async fn open_session(
         Err(_) => return failed(StatusCode::GATEWAY_TIMEOUT, format!("{name} didn't answer.")),
     };
     in_();
+    // Who this is, so the session can be ended if their access is taken away.
+    if let Actor::User(u) = actor {
+        crate::agents::note_vouched(app, id, &by, u.id);
+    }
     crate::log_line!("{by} connecting to {name}{}", if addr.is_some() { "" } else { " (no relay)" });
     note("connect", json!({ "from": by, "relay": addr.is_some() }));
     let sdp = match (addr, &token) {

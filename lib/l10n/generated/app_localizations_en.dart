@@ -5096,6 +5096,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String evAddressChanged(String who, String email) {
+    return '$who changed their email address to $email';
+  }
+
+  @override
+  String evAddressRemoved(String who) {
+    return '$who removed their email address';
+  }
+
+  @override
   String evResetEmailed(String who) {
     return '$who asked for a password reset link by email';
   }
@@ -7110,14 +7120,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverLinkBody =>
-      'Paste the link you were sent. It looks like https://your-server/invite/…';
+      'Paste the link you were sent. It looks like https://your-server/invite/… or https://your-server/reset/…';
 
   @override
   String get serverLinkField => 'Link';
 
   @override
   String get serverLinkBad =>
-      'That isn\'t an invite link from a Periscope server. Paste the whole link.';
+      'That isn\'t an invite or reset link from a Periscope server. Paste the whole link.';
+
+  @override
+  String get serverLinkResetSignIn =>
+      'Your new password is set. Sign in with it and your authenticator code.';
+
+  @override
+  String get serverLinkResetDoneTitle => 'Password Set';
 
   @override
   String serverLinkUsed(String by) {
@@ -7514,6 +7531,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String shareLinkUsesLeft(String n) {
     return '$n opens left';
   }
+
+  @override
+  String get shareLinkNoUsesLeft => 'no opens left';
+
+  @override
+  String get shareLinkInUse => 'someone is connected now';
 
   @override
   String get shareLinkNoAsk => 'no asking';
@@ -9882,7 +9905,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminSsoLinkByEmailBody =>
-      'When the provider says an address is verified and it\'s one person\'s here (Account), they\'re signed in as them.';
+      'When the provider says an address is verified and another provider already proved it\'s one person\'s here, they\'re signed in as them. Someone with a password adds a provider from Account.';
 
   @override
   String get adminSsoLinkedByHand => 'Linked by hand only';

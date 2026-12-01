@@ -69,21 +69,31 @@ pub async fn make(
     Ok(Json(json!({ "token": token, "url": format!("{}/share/{token}", base_url(&app, &headers)), "expires": expires, "uses_left": uses, "ask": n.ask })))
 }
 
-/// The links that still work for device [id].
+/// The links for device [id] whose time hasn't run out. One with no opens
+/// left stays listed until then: its guest may still be connected (the
+/// session lasts as long as the link's time), and Turn Off is how the owner
+/// ends that. "in_use" says someone is connected through it right now.
 pub async fn list(State(app): State<Arc<App>>, user: User, headers: HeaderMap, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    let base = base_url(&app, &headers);
+    let mut links = {
     let db = app.db.lock().unwrap();
     manageable(&db, &user, id)?;
-    let base = base_url(&app, &headers);
-    let links = db
+    db
         .prepare(
             "SELECT l.token, l.expires, l.uses_left, l.ask, u.name FROM share_links l JOIN users u ON u.id = l.created_by
-             WHERE l.device_id = ?1 AND l.expires > ?2 AND (l.uses_left IS NULL OR l.uses_left > 0) ORDER BY l.created DESC",
+             WHERE l.device_id = ?1 AND l.expires > ?2 ORDER BY l.created DESC",
         )?
         .query_map(params![id, now()], |r| {
             let token: String = r.get(0)?;
             Ok(json!({ "token": token, "url": format!("{base}/share/{token}"), "expires": r.get::<_, i64>(1)?, "uses_left": r.get::<_, Option<i64>>(2)?, "ask": r.get::<_, bool>(3)?, "by": r.get::<_, String>(4)? }))
         })?
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<_>, _>>()?
+    };
+    let viewer = app.agents.lock().unwrap().get(&id).and_then(|live| live.viewer.clone());
+    for link in &mut links {
+        let token = link["token"].as_str().unwrap_or_default().to_owned();
+        link["in_use"] = json!(viewer.as_deref().is_some_and(|v| through(v, &token)));
+    }
     Ok(Json(json!({ "links": links })))
 }
 
@@ -112,11 +122,19 @@ fn marker(token: &str) -> String {
     format!("link {}", &token[..token.len().min(4)])
 }
 
+/// Whether [viewer] (as the agent names who's connected) came through
+/// [token]'s link: the server lets a link's guest in as "Guest (link 3fK2)",
+/// with their browser after it. A signed-in person's name comes first in
+/// theirs, so naming a link in what their browser calls itself doesn't count.
+fn through(viewer: &str, token: &str) -> bool {
+    viewer.starts_with(&format!("Guest ({})", marker(token)))
+}
+
 /// Disconnects whoever is connected through [token]'s link.
-fn end_sessions(app: &App, id: i64, token: &str) {
+pub(crate) fn end_sessions(app: &App, id: i64, token: &str) {
     let agents = app.agents.lock().unwrap();
     if let Some(live) = agents.get(&id)
-        && live.viewer.as_deref().is_some_and(|v| v.contains(&marker(token)))
+        && live.viewer.as_deref().is_some_and(|v| through(v, token))
     {
         let _ = live.tx.send(json!({ "type": "disconnect" }).to_string());
     }

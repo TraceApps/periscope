@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use axum::Json;
 use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::StatusCode;
 use lettre::message::{Mailbox, MultiPart};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::transport::smtp::client::{Tls, TlsParameters};
@@ -27,7 +27,6 @@ use serde_json::{Value, json};
 use crate::App;
 use crate::activity::{self, Actor, ClientIp};
 use crate::auth::{ApiError, ApiResult, User, now, token};
-use crate::devices::base_url;
 use crate::guard::Guess;
 
 /// What the settings form shows in place of a saved password: the real one
@@ -236,9 +235,16 @@ pub struct Set {
     from: String,
 }
 
-pub async fn set(State(app): State<Arc<App>>, user: User, ip: ClientIp, Json(s): Json<Set>) -> ApiResult<Json<Value>> {
+pub async fn set(State(app): State<Arc<App>>, user: User, ip: ClientIp, headers: axum::http::HeaderMap, Json(s): Json<Set>) -> ApiResult<Json<Value>> {
     if !user.admin() {
         return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
+    }
+    // Where the admin setting email up reaches this server is where its
+    // emailed links point, when no public address is configured.
+    if app.public_url.is_none() {
+        let base = crate::devices::base_url(&app, &headers);
+        crate::devices::remember_admin_address(&app.db.lock().unwrap(), &base);
+        crate::server_log::push(format!("emailed links point at {base}"));
     }
     if locked() {
         return Err(ApiError::new(StatusCode::CONFLICT, "The server's environment sets these (PERISCOPE_SMTP_...), so they can't be changed here."));
@@ -333,14 +339,15 @@ pub struct Forgot {
 /// so it says nothing about who has an account here.
 pub async fn forgot(
     State(app): State<Arc<App>>,
-    headers: HeaderMap,
     ip: ClientIp,
     Json(f): Json<Forgot>,
 ) -> ApiResult<Json<Value>> {
     app.limits.check(&ip, Guess::SignIn)?;
     let said = Json(json!({ "ok": true, "message": "If there's an account with an email address, a link is on its way." }));
     let who = f.who.trim().to_owned();
-    if who.is_empty() || who.chars().count() > 120 || !enabled(&app) {
+    // No link either while passwords are off: it would set one and sign in
+    // past the provider.
+    if who.is_empty() || who.chars().count() > 120 || !enabled(&app) || !crate::oidc::password_login(&app) {
         return Ok(said);
     }
     // Counted like a wrong password, so it can't be used to flood inboxes.
@@ -356,6 +363,12 @@ pub async fn forgot(
         .optional()?
     };
     let Some((id, name, email)) = found else { return Ok(said) };
+    // The link goes to this server's own address, never to the one this
+    // request named (see devices::mail_base).
+    let Some(base) = crate::devices::mail_base(app.public_url.as_deref(), &app.db.lock().unwrap()) else {
+        crate::server_log::push("no reset link mailed: set PERISCOPE_PUBLIC_URL, or open Server as an admin once, so the link has an address");
+        return Ok(said);
+    };
     let t = token(16);
     {
         let db = app.db.lock().unwrap();
@@ -367,7 +380,7 @@ pub async fn forgot(
         )?;
         activity::record(&db, Actor::Named(id, &name), "reset_link_emailed", None, json!({}), &ip);
     }
-    reset(&app, &email, &format!("{}/reset/{t}", base_url(&app, &headers)));
+    reset(&app, &email, &format!("{base}/reset/{t}"));
     Ok(said)
 }
 

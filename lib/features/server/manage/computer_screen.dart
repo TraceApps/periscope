@@ -1639,7 +1639,10 @@ class _ShareLinksState extends State<_ShareLinks> {
               untilText(context, ((x['expires'] as num?) ?? 0).toInt()),
             ),
             subtitle: <String>[
-              if (x['uses_left'] != null)
+              if (x['in_use'] == true) l.shareLinkInUse,
+              if (x['uses_left'] == 0)
+                l.shareLinkNoUsesLeft
+              else if (x['uses_left'] != null)
                 l.shareLinkUsesLeft('${x['uses_left']}'),
               if (x['ask'] == false) l.shareLinkNoAsk,
               l.shareLinkMadeBy('${x['by']}'),

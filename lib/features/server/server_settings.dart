@@ -716,12 +716,20 @@ class _JoinDialogState extends State<_JoinDialog> {
       }
       if (mounted) Navigator.of(context).pop(true);
     } on ServerException catch (e) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = e.message;
-        });
+      if (!mounted) return;
+      // The password is set, and the server wants it signed in with (two-
+      // step verification): not an error. Said, and the dialog closes.
+      if (e.data?['sign_in'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+        Navigator.of(context).pop(false);
+        return;
       }
+      setState(() {
+        _busy = false;
+        _error = e.message;
+      });
     }
   }
 

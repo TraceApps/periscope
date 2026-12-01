@@ -49,6 +49,16 @@ pub async fn get(State(app): State<Arc<App>>, user: User, headers: HeaderMap) ->
     if !user.admin() {
         return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
     }
+    // An admin's own browser says where this server is reached: mailed links
+    // go there when no public address is configured. The first one seen is
+    // kept (saving the Email settings sets it afresh), so opening Server
+    // from the server's own machine later doesn't point emails at localhost.
+    if app.public_url.is_none() {
+        let db = app.db.lock().unwrap();
+        if crate::devices::mail_base(None, &db).is_none() {
+            crate::devices::remember_admin_address(&db, &base_url(&app, &headers));
+        }
+    }
     let (name, strong, people, devices, pictures) = {
         let db = app.db.lock().unwrap();
         let count = |table: &str| -> rusqlite::Result<i64> {

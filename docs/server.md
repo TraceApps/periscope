@@ -6,8 +6,10 @@ reach them, hands out install links, and brokers every connection, relaying
 it only when the device and the computer can't reach each other directly.
 Its web page is also a full [browser viewer](browser.md).
 
-It never sees your screen: connections are encrypted end to end between the
-device and the computer, and relayed ones pass through it still encrypted.
+Connections from the app are encrypted end to end between the device and
+the computer, and relayed ones pass through the server still encrypted, so
+it never sees them. A few browser paths do go through it:
+[what the server can and can't see](security.md#what-the-server-can-and-cant-see).
 
 ## Running it
 
@@ -109,6 +111,7 @@ setting is yours to change again.
 | `PERISCOPE_SYNC_MAX_MB` | The most one [synced backup](#syncing-connections) of a person's connections may weigh (default 8; 0 turns syncing off). |
 | `PERISCOPE_WEB_TERMINAL` | `on` or `off`: [the web terminal](#hosts-and-the-web-terminal) (default off; set, it locks the Server switch). |
 | `PERISCOPE_PASSWORD_LOGIN` | `off` stops passwords signing in, but only once an admin has signed in by the provider, so it can't lock everyone out. `on` brings them back, if the provider is down. |
+| `PERISCOPE_TRUSTED_PROXIES` | How many reverse proxies stand in front of the server, for telling who a request really came from (sign-in limits and the addresses in Activity go by it). Unset, the nearest proxy's word is taken, which suits one proxy or a tunnel; `2` for a tunnel in front of a proxy; `0` when nothing is in front, so a forwarded address is never believed. |
 
 A provider set this way is written to the database on each start, shown
 read-only in Server (Set by the environment), and keeps the people linked
@@ -275,6 +278,16 @@ tells nobody who has an account. The link works once, for an hour, and
 signs the person out everywhere else when it's used. Someone who signs in
 only by a provider has no password to reset and gets nothing.
 
+A mailed link always points at this server's own address:
+`PERISCOPE_PUBLIC_URL` when it's set, otherwise the address an admin set
+email up from (or, before that, first opened Server at). A Forgot Password
+email never follows the address its request named, so nobody can have
+someone's reset link mailed with their own site in it; with neither address
+known yet, none is sent, and the server's log says why. With two-step
+verification on, a reset link sets the new password and then sends you to
+sign in with it and your code; it doesn't sign you in by itself. While
+password sign-in is turned off, no reset links are made, mailed or accepted.
+
 To set it from the environment instead (see [the table above](#settings-from-the-environment)),
 use `PERISCOPE_SMTP_HOST`, `_PORT`, `_SECURE` (on for port 465), `_USER`,
 `_PASS` (or `_PASS_FILE`, for a Docker secret) and `_FROM`. Server then
@@ -310,9 +323,13 @@ How someone is found when they come back from the provider, in order:
 1. **Linked before:** they added it from Account, or came in by it already.
 2. **By email:** with **Link People by Verified Email** on (it is by default), the
    provider says their address is verified and exactly one person here has
-   that address (Account > Sign-In Methods). Authentik (2025.10 and later)
-   says every address is unverified unless its email mapping is changed, so
-   with it people add the provider from Account instead. An address someone
+   that address, proven theirs by a provider (the provider that made their
+   account, or one they added from Account). An address someone only typed
+   under Account is never linked to this way, or anyone could type another
+   person's address and be handed their sign-in: someone with a password
+   adds the provider from Account > Sign-In Methods instead. Authentik
+   (2025.10 and later) says every address is unverified unless its email
+   mapping is changed, so with it people add the provider from Account too. An address someone
    here already has is never given a second account: that sign-in is refused
    and says so.
 3. **Added as new:** with **Add New People** on (off by default), anyone
@@ -574,7 +591,12 @@ noted in Activity, since logs name people and addresses. From its row:
   controllers), **Files** and **Clipboard**. Turn all three off for a
   person who should only look. It's held to at the computer by its agent,
   whatever that person's browser or app says, and anyone given less than
-  everything is named in Activity.
+  everything is named in Activity. Taking someone off, or giving them less,
+  ends a session they have open there (they can connect again with what
+  they have now); so does removing the person, for their own sessions and
+  for anyone connected through a link they made. Someone who may only look
+  can't add a virtual display, and the question at the computer says they
+  want to watch, not control.
 - **Remove** takes it off the list. **Also uninstall Periscope Agent from
   it** (on by default) uninstalls the agent too: at once if it's online, or
   when it's next on.
@@ -906,7 +928,10 @@ swaps who watches). They get a watch-only viewer: no pointer,
 keyboard, files or clipboard, and its bar says whose computer it is and how
 long is left ("Shared by Alex · 30 min left"), with **Leave**. The computer's
 list of links reads the same in the app and the web console ("until 7:44 PM,
-3 opens left, made by Jay"), and turning one off says so. A link that has
+3 opens left, made by Jay"), and turning one off says so. A link stays in
+that list until its time is up, even with no opens left, and says "someone
+is connected now" while its guest is, so **Turn Off** is always there to end
+their session. A link that has
 run out or been turned off opens a page that says so. By default someone at the computer has to allow
 each viewer, with the same code check as any connection; turn that off for a
 computer nobody sits at. When the time is up, or you turn the link off, new

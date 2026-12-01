@@ -56,6 +56,14 @@ pub struct Live {
     pub connection: u64,
     /// Who's watching it, as it last said, and since when.
     pub viewer: Option<String>,
+    /// The people this server lately let in here, by the name the agent
+    /// knows each under ("Alex (Chrome on Linux)") and who that is: how a
+    /// session is found again when its person's access is taken away (see
+    /// [end_sessions_of]). The newest few.
+    pub vouched: Vec<(String, i64)>,
+    /// Who the one watching is, worked out from [vouched] when the agent
+    /// said they were in (so later entries can't push it out).
+    pub viewer_user: Option<i64>,
     pub since: i64,
     /// Where an update it was told to make has got to, as it last said:
     /// `{state, percent?, detail?}` (state: sent, downloading, waiting,
@@ -175,6 +183,77 @@ pub async fn ping_now(app: &App, id: i64, count: usize) -> Option<Vec<Option<f64
         }
     }
     Some(out)
+}
+
+/// Notes that person [user] was let in to computer [id] as [label].
+pub fn note_vouched(app: &App, id: i64, label: &str, user: i64) {
+    if let Some(live) = app.agents.lock().unwrap().get_mut(&id) {
+        live.vouched.retain(|(l, u)| !(l == label && *u == user));
+        live.vouched.push((label.to_owned(), user));
+        let extra = live.vouched.len().saturating_sub(16);
+        live.vouched.drain(..extra);
+        // Back in under the name they're already watching as.
+        if live.viewer.as_deref() == Some(label) {
+            live.viewer_user = Some(user);
+        }
+    }
+}
+
+/// Who was last let in as [label].
+fn user_of(vouched: &[(String, i64)], label: &str) -> Option<i64> {
+    vouched.iter().rev().find(|(l, _)| l == label).map(|(_, u)| *u)
+}
+
+/// Whether the one watching ([viewer], as the agent names them; [known] if
+/// the server worked out who that is) is [user], called [name]. Where the
+/// server doesn't know (it restarted while they were connected), the name
+/// decides: the server lets people in as "Name" or "Name (their browser or
+/// app)". Two people of one name are both taken for it, which errs on the
+/// side of ending a session.
+fn is_session_of(viewer: Option<&str>, known: Option<i64>, user: i64, name: &str) -> bool {
+    let Some(viewer) = viewer else { return false };
+    match known {
+        Some(who) => who == user,
+        None => !name.is_empty() && (viewer == name || viewer.strip_prefix(name).is_some_and(|rest| rest.starts_with(" ("))),
+    }
+}
+
+/// Ends the sessions [user] (called [name]) has open now, on the computers
+/// [which] picks: for when their access is taken away (unshared, lowered,
+/// demoted, removed). A session keeps the rights it started with, so
+/// without this it would run on until they chose to leave. Returns how many
+/// were ended.
+pub fn end_sessions_of(app: &App, user: i64, name: &str, which: impl Fn(i64) -> bool) -> usize {
+    let agents = app.agents.lock().unwrap();
+    let mut ended = 0;
+    for (id, live) in agents.iter() {
+        if which(*id) && is_session_of(live.viewer.as_deref(), live.viewer_user, user, name) {
+            let _ = live.tx.send(serde_json::json!({ "type": "disconnect" }).to_string());
+            ended += 1;
+        }
+    }
+    ended
+}
+
+#[cfg(test)]
+mod access_tests {
+    use super::{is_session_of, user_of};
+
+    #[test]
+    fn a_session_is_found_by_who_was_let_in_under_that_name() {
+        let vouched = vec![("Alex (Chrome on Linux)".to_owned(), 2), ("Sam (Periscope on Android)".to_owned(), 3)];
+        assert_eq!(user_of(&vouched, "Alex (Chrome on Linux)"), Some(2));
+        assert_eq!(user_of(&vouched, "Guest (link 3fK2)"), None);
+        // Known: theirs and nobody else's, whatever they're called now.
+        assert!(is_session_of(Some("Alex (Chrome on Linux)"), Some(2), 2, "Renamed"));
+        assert!(!is_session_of(Some("Alex (Chrome on Linux)"), Some(2), 3, "Alex"));
+        // Not known (the server restarted under the session): by name.
+        assert!(is_session_of(Some("Alex (Chrome on Linux)"), None, 2, "Alex"));
+        assert!(is_session_of(Some("Alex"), None, 2, "Alex"));
+        assert!(!is_session_of(Some("Alexander (Chrome on Linux)"), None, 2, "Alex"));
+        assert!(!is_session_of(Some("Guest (link 3fK2)"), None, 2, "Alex"));
+        assert!(!is_session_of(None, None, 2, "Alex"));
+    }
 }
 
 impl Live {
@@ -499,11 +578,18 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
         .ok()
         .and_then(|a| serde_json::from_str::<Value>(&a).ok())
         .is_some_and(|a| a["browser"] == true);
-    app.agents.lock().unwrap().insert(
+    // A computer that reconnects still has its viewer: who that was let in
+    // as is kept from the connection this one replaces.
+    {
+    let mut agents = app.agents.lock().unwrap();
+    let vouched = agents.get(&id).map(|old| old.vouched.clone()).unwrap_or_default();
+    agents.insert(
         id,
         Live {
             connection,
             viewer: None,
+            vouched,
+            viewer_user: None,
             update: None,
             reports_update: false,
             controller_support: None,
@@ -517,6 +603,7 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
             browser,
         },
     );
+    }
     crate::log_line!("device #{id} online");
     let mut ping = tokio::time::interval(PING_EVERY);
     // A turn held up (a slow send) doesn't fire the missed ones at once,
@@ -837,6 +924,7 @@ fn handle(app: &App, id: i64, text: &str) {
                 if live.viewer == viewer {
                     return;
                 }
+                live.viewer_user = viewer.as_deref().and_then(|v| user_of(&live.vouched, v));
                 let before = std::mem::replace(&mut live.viewer, viewer.clone());
                 let since = std::mem::replace(&mut live.since, now());
                 (before, since)

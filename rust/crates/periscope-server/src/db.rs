@@ -307,6 +307,15 @@ const STEPS: &[&str] = &[
     // (agents.rs handoff): the help device it came from, so the helper's
     // viewer offers Connect only to what this one handed over to.
     "ALTER TABLE join_links ADD COLUMN from_device INTEGER;",
+    // 38: whether a person's email address is proven (a sign-in provider
+    // vouched for it) or only typed by them (oidc.rs): only a proven one is
+    // linked to on a provider's say-so, or someone could type another
+    // person's address and be handed their sign-in. Before this, only the
+    // address of an account a provider made (no password) is known to have
+    // come from the provider, verified: those count as proven.
+    "ALTER TABLE users ADD COLUMN email_proven INTEGER NOT NULL DEFAULT 0;
+     UPDATE users SET email_proven = 1 WHERE email IS NOT NULL AND password = ''
+       AND EXISTS (SELECT 1 FROM oidc_links l WHERE l.user_id = users.id AND l.email = users.email COLLATE NOCASE);",
 ];
 
 /// How many steps there are: the newest layout this server knows.

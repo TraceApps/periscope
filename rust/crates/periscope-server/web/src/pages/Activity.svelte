@@ -21,7 +21,7 @@
       kinds: ['connect', 'connect_failed', 'session_start', 'session_end', 'session_ended', 'help_link_made', 'help_started', 'help_ended', 'input_blocked', 'input_unblocked'],
     },
     { key: 'sign-ins', label: t('activitySignIns'), kinds: ['sign_in', 'sign_in_failed', 'sign_out', 'password_changed', 'password_reset',
-      'two_step_on', 'two_step_off', 'two_step_reset', 'recovery_codes', 'sso_provider_added', 'sso_provider_changed', 'sso_provider_removed', 'sso_linked', 'sso_unlinked', 'password_login_on', 'password_login_off', 'reset_link_emailed'] },
+      'email_changed', 'two_step_on', 'two_step_off', 'two_step_reset', 'recovery_codes', 'sso_provider_added', 'sso_provider_changed', 'sso_provider_removed', 'sso_linked', 'sso_unlinked', 'password_login_on', 'password_login_off', 'reset_link_emailed'] },
     {
       key: 'computers',
       label: t('activityComputers'),

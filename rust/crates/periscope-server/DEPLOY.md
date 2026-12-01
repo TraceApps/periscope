@@ -18,14 +18,14 @@ relay at all.
 
 ## 1. Let the server pull the image
 
-The image is a private package on GitHub's registry,
+While the repository is private, the image is a private package on GitHub's registry,
 `ghcr.io/traceapps/periscope-server:dev`. On the server, sign in to it
 once, with a GitHub token that can read packages (Settings → Developer
 settings → Personal access tokens → Tokens (classic), scope
 `read:packages`); Docker keeps the sign-in:
 
 ```sh
-docker login ghcr.io -u thebigjoe1
+docker login ghcr.io -u YOUR-GITHUB-USERNAME
 ```
 
 ## 2. The compose file and your addresses

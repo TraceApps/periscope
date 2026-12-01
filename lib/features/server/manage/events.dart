@@ -334,6 +334,13 @@ EventLine describeEvent(
       return EventLine(PsIcons.megaphone, l.evEmailTest(who));
     case 'reset_link_emailed':
       return EventLine(PsIcons.lockOpen, l.evResetEmailed(who));
+    case 'email_changed':
+      return EventLine(
+        PsIcons.envelopeSimple,
+        s('email').isEmpty
+            ? l.evAddressRemoved(who)
+            : l.evAddressChanged(who, s('email')),
+      );
     case 'wake_sent':
       return EventLine(PsIcons.lightning, l.evWake(who, pc, _wakeExtra(l, d)));
     case 'host_wake_sent':

@@ -33,7 +33,8 @@ use crate::joining::Answer;
 const WAIT: u32 = 60;
 
 enum Question {
-    Ask { title: String, body: String, answer: Sender<Answer> },
+    /// [watch]: about someone who may only watch (no View Only choice).
+    Ask { title: String, body: String, answer: Sender<Answer>, watch: bool },
     /// [boxed]: shown in a box when there's no tray icon to show it.
     Tell { title: String, body: String, open: Option<String>, boxed: bool },
 }
@@ -52,9 +53,9 @@ impl Approvals {
                 match q {
                     // Each on its own thread: a question waiting a minute
                     // for an answer holds nothing else up.
-                    Question::Ask { title, body, answer } => {
+                    Question::Ask { title, body, answer, watch } => {
                         std::thread::spawn(move || {
-                            let said = choose(&title, &body).unwrap_or_else(|e| {
+                            let said = choose(&title, &body, watch).unwrap_or_else(|e| {
                                 logln!("couldn't show the question ({e}), asking Yes or No");
                                 let yes = message(&title, &body, MB_YESNO | MB_ICONQUESTION, WAIT, true) == IDYES;
                                 if yes { Answer::Yes } else { Answer::No }
@@ -82,13 +83,13 @@ impl Approvals {
 
     /// Asks, with a [code] to check against the other end's: the answer
     /// arrives on the receiver (No for no answer).
-    pub fn ask(&self, title: String, body: String, code: Option<String>) -> Receiver<Answer> {
+    pub fn ask(&self, title: String, body: String, code: Option<String>, watch: bool) -> Receiver<Answer> {
         let (answer, rx) = channel();
         let body = match code {
             Some(code) => format!("Code: {code}\n\n{body}"),
             None => body,
         };
-        let _ = self.questions.send(Question::Ask { title, body, answer });
+        let _ = self.questions.send(Question::Ask { title, body, answer, watch });
         rx
     }
 
@@ -140,16 +141,26 @@ const DENY: i32 = 104;
 /// The question as a task dialog: the person's choice, or No when nobody
 /// answers within WAIT seconds (or it's closed). Err when it can't be
 /// shown at all.
-fn choose(title: &str, body: &str) -> windows::core::Result<Answer> {
+fn choose(title: &str, body: &str, watch: bool) -> windows::core::Result<Answer> {
     // The question as the heading; the code and who's asking under it.
     let (window, heading, content) = (wide("Periscope Agent"), wide(title), wide(body));
     let footer = wide(&left(WAIT));
-    let labels = [
-        (ALLOW, "Allow\nThey can see and use this computer."),
-        (TEN, "Allow 10 Min\nAnd let them back in without asking for 10 minutes."),
-        (VIEW, "View Only\nThey can watch, but not use the mouse, keyboard, files or clipboard."),
-        (DENY, "Deny"),
-    ];
+    // Someone who may only watch isn't offered View Only, and Allow says
+    // what it gives them.
+    let labels: Vec<(i32, &str)> = if watch {
+        vec![
+            (ALLOW, "Allow\nThey can watch this computer, and can't use it."),
+            (TEN, "Allow 10 Min\nAnd let them back in without asking for 10 minutes."),
+            (DENY, "Deny"),
+        ]
+    } else {
+        vec![
+            (ALLOW, "Allow\nThey can see and use this computer."),
+            (TEN, "Allow 10 Min\nAnd let them back in without asking for 10 minutes."),
+            (VIEW, "View Only\nThey can watch, but not use the mouse, keyboard, files or clipboard."),
+            (DENY, "Deny"),
+        ]
+    };
     let texts: Vec<Vec<u16>> = labels.iter().map(|(_, t)| wide(t)).collect();
     let buttons: Vec<TASKDIALOG_BUTTON> =
         labels.iter().zip(&texts).map(|((id, _), t)| TASKDIALOG_BUTTON { nButtonID: *id, pszButtonText: PCWSTR(t.as_ptr()) }).collect();

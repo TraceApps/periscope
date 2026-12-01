@@ -29,28 +29,55 @@ const PAGE: i64 = 50;
 #[derive(Clone, Debug, Default)]
 pub struct ClientIp(pub Option<String>);
 
+/// How many proxies stand in front of this server (PERISCOPE_TRUSTED_PROXIES):
+/// unset, the nearest one is believed; 0, none is (X-Forwarded-For is ignored).
+fn trusted_proxies() -> Option<usize> {
+    static SAID: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
+    *SAID.get_or_init(|| std::env::var("PERISCOPE_TRUSTED_PROXIES").ok().and_then(|v| v.trim().parse().ok()))
+}
+
+/// The caller's address, from the peer and what X-Forwarded-For says. A
+/// proxy adds the address it heard from at the END of the list, after
+/// whatever the caller sent, so only the end can be believed: the first
+/// entry is whatever the caller typed, and believing it let anyone pick
+/// their own address for the sign-in limits and for Activity.
+///
+/// With [proxies] unset, the last entry is the caller (a proxy on this same
+/// machine that heard from another proxy there adds a loopback address:
+/// those are skipped). With a count, that many entries from the end are
+/// proxies' own. Nothing left of an entry that isn't an address is read.
+pub(crate) fn client_address(peer: Option<IpAddr>, forwarded: Option<&str>, proxies: Option<usize>) -> Option<String> {
+    let local = |ip: &IpAddr| match ip.to_canonical() {
+        IpAddr::V4(v4) => v4.is_loopback() || v4.is_private(),
+        IpAddr::V6(v6) => v6.is_loopback() || v6.is_unique_local(),
+    };
+    let own = |ip: IpAddr| Some(ip.to_canonical().to_string());
+    let Some(peer) = peer else {
+        // No peer address (a test, a socket without one): nothing to weigh.
+        return forwarded.and_then(|v| v.rsplit(',').next()).and_then(|p| p.trim().parse::<IpAddr>().ok()).and_then(own);
+    };
+    // Only a proxy on this machine or network is believed at all.
+    if !local(&peer) || proxies == Some(0) {
+        return own(peer);
+    }
+    // From the end, as far as the entries are addresses.
+    let said: Vec<IpAddr> = forwarded
+        .map(|v| v.rsplit(',').map_while(|p| p.trim().parse::<IpAddr>().ok()).collect())
+        .unwrap_or_default();
+    let found = match proxies {
+        Some(n) => said.get(n - 1).copied(),
+        None => said.iter().find(|ip| !ip.to_canonical().is_loopback()).or(said.first()).copied(),
+    };
+    found.and_then(own).or(own(peer))
+}
+
 impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
     type Rejection = std::convert::Infallible;
 
     async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Self::Rejection> {
         let peer = parts.extensions.get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip());
-        let local = |ip: &IpAddr| match ip {
-            IpAddr::V4(v4) => v4.is_loopback() || v4.is_private(),
-            IpAddr::V6(v6) => v6.is_loopback() || v6.is_unique_local(),
-        };
-        let forwarded = parts
-            .headers
-            .get("x-forwarded-for")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.split(',').next())
-            .map(|v| v.trim().to_owned())
-            .filter(|v| v.parse::<IpAddr>().is_ok());
-        let ip = match (peer, forwarded) {
-            (Some(p), Some(f)) if local(&p) => Some(f),
-            (Some(p), _) => Some(p.to_canonical().to_string()),
-            (None, f) => f,
-        };
-        Ok(Self(ip))
+        let forwarded = parts.headers.get("x-forwarded-for").and_then(|v| v.to_str().ok());
+        Ok(Self(client_address(peer, forwarded, trusted_proxies())))
     }
 }
 
@@ -148,6 +175,7 @@ pub const KINDS: &[&str] = &[
     "sign_in_failed",
     "sign_out",
     "sso_linked",
+    "email_changed",
     "sso_provider_added",
     "sso_provider_changed",
     "sso_provider_removed",
@@ -415,4 +443,40 @@ pub async fn undo(
     let dev = device.as_ref().map(|(i, n)| (*i, n.as_str()));
     record(&db, Actor::User(&user), "change_undone", dev, json!({ "of": id, "kind": kind }), &ip);
     Ok(Json(json!({ "ok": true })))
+}
+
+#[cfg(test)]
+mod client_address_tests {
+    use super::client_address;
+    use std::net::IpAddr;
+
+    fn ip(s: &str) -> Option<IpAddr> {
+        Some(s.parse().unwrap())
+    }
+
+    #[test]
+    fn a_caller_cannot_choose_the_address_it_is_counted_under() {
+        let auto = |peer: &str, said: Option<&str>| client_address(ip(peer), said, None);
+        // Behind a proxy, which appends who it heard from: what the caller
+        // put first is not believed, from the internet or from the LAN.
+        assert_eq!(auto("127.0.0.1", Some("192.0.2.99, 203.0.113.7")).as_deref(), Some("203.0.113.7"));
+        assert_eq!(auto("127.0.0.1", Some("8.8.8.8, 192.168.1.20")).as_deref(), Some("192.168.1.20"));
+        // A second proxy on the same machine adds a loopback address.
+        assert_eq!(auto("127.0.0.1", Some("192.0.2.99, 203.0.113.7, 127.0.0.1")).as_deref(), Some("203.0.113.7"));
+        // An honest caller, one proxy.
+        assert_eq!(auto("172.18.0.2", Some("203.0.113.7")).as_deref(), Some("203.0.113.7"));
+        // Nothing left of an entry that isn't an address is read.
+        assert_eq!(auto("127.0.0.1", Some("192.0.2.99, 203.0.113.7:5000, 127.0.0.1")).as_deref(), Some("127.0.0.1"));
+        // From the internet directly: the header is ignored whole.
+        assert_eq!(auto("198.51.100.4", Some("203.0.113.7")).as_deref(), Some("198.51.100.4"));
+        // No header, or rubbish in it.
+        assert_eq!(auto("127.0.0.1", None).as_deref(), Some("127.0.0.1"));
+        assert_eq!(auto("127.0.0.1", Some("not an address")).as_deref(), Some("127.0.0.1"));
+        // A count of proxies: that many from the end are theirs.
+        assert_eq!(client_address(ip("10.0.0.5"), Some("192.0.2.99, 203.0.113.7, 10.0.0.9"), Some(2)).as_deref(), Some("203.0.113.7"));
+        // Fewer entries than proxies: it didn't come through them.
+        assert_eq!(client_address(ip("10.0.0.5"), Some("203.0.113.7"), Some(2)).as_deref(), Some("10.0.0.5"));
+        // None trusted: no proxy in front, so the header means nothing.
+        assert_eq!(client_address(ip("192.168.1.20"), Some("8.8.8.8"), Some(0)).as_deref(), Some("192.168.1.20"));
+    }
 }

@@ -57,6 +57,8 @@ services:
       PERISCOPE_OIDC_ADMIN_VALUE: ${PERISCOPE_OIDC_ADMIN_VALUE:-}
       # on, or off once an admin has signed in by the provider
       PERISCOPE_PASSWORD_LOGIN: ${PERISCOPE_PASSWORD_LOGIN:-}
+      # How many reverse proxies are in front (unset: one; 0: none)
+      PERISCOPE_TRUSTED_PROXIES: ${PERISCOPE_TRUSTED_PROXIES:-}
       # Optional: alerts when a watched computer goes offline (a webhook).
       PERISCOPE_ALERT_WEBHOOK: ${PERISCOPE_ALERT_WEBHOOK:-}
       PERISCOPE_ALERT_FORMAT: ${PERISCOPE_ALERT_FORMAT:-}

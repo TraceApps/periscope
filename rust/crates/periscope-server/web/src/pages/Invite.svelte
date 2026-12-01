@@ -28,13 +28,17 @@
   });
 
   const reset = $derived(info?.kind === 'reset');
+  let signIn = $state(false);
 
   async function submit(e) {
     e.preventDefault();
     error = '';
     busy = true;
     try {
-      await api('POST', `/invite/${encodeURIComponent(token)}`, reset ? { password } : { name, username, password });
+      const r = await api('POST', `/invite/${encodeURIComponent(token)}`, reset ? { password } : { name, username, password });
+      // Two-step verification: the password is set, and it's signed in
+      // with, code and all. Said here, as the app does.
+      if (r?.sign_in) { signIn = true; busy = false; return; }
       // Signed in: on to the server's own pages.
       location.replace('/');
     } catch (err) {
@@ -44,7 +48,11 @@
   }
 </script>
 
-{#if problem}
+{#if signIn}
+  <AuthCard title={t('serverLinkResetDoneTitle')} lead={t('serverLinkResetSignIn')}>
+    <a class="button primary" href="/">{t('serverSignIn')}</a>
+  </AuthCard>
+{:else if problem}
   <AuthCard title={t('joinLinkBadTitle')} lead={problem} />
 {:else if !info}
   <Spinner center />

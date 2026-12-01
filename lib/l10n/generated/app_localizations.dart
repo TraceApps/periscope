@@ -8440,6 +8440,18 @@ abstract class AppLocalizations {
   /// **'{who} sent a test email'**
   String evEmailTest(String who);
 
+  /// No description provided for @evAddressChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} changed their email address to {email}'**
+  String evAddressChanged(String who, String email);
+
+  /// No description provided for @evAddressRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} removed their email address'**
+  String evAddressRemoved(String who);
+
   /// No description provided for @evResetEmailed.
   ///
   /// In en, this message translates to:
@@ -11665,7 +11677,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverLinkBody.
   ///
   /// In en, this message translates to:
-  /// **'Paste the link you were sent. It looks like https://your-server/invite/…'**
+  /// **'Paste the link you were sent. It looks like https://your-server/invite/… or https://your-server/reset/…'**
   String get serverLinkBody;
 
   /// No description provided for @serverLinkField.
@@ -11677,8 +11689,20 @@ abstract class AppLocalizations {
   /// No description provided for @serverLinkBad.
   ///
   /// In en, this message translates to:
-  /// **'That isn\'t an invite link from a Periscope server. Paste the whole link.'**
+  /// **'That isn\'t an invite or reset link from a Periscope server. Paste the whole link.'**
   String get serverLinkBad;
+
+  /// No description provided for @serverLinkResetSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Your new password is set. Sign in with it and your authenticator code.'**
+  String get serverLinkResetSignIn;
+
+  /// No description provided for @serverLinkResetDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Password Set'**
+  String get serverLinkResetDoneTitle;
 
   /// No description provided for @serverLinkUsed.
   ///
@@ -12315,6 +12339,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{n} opens left'**
   String shareLinkUsesLeft(String n);
+
+  /// No description provided for @shareLinkNoUsesLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'no opens left'**
+  String get shareLinkNoUsesLeft;
+
+  /// No description provided for @shareLinkInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'someone is connected now'**
+  String get shareLinkInUse;
 
   /// No description provided for @shareLinkNoAsk.
   ///
@@ -15937,7 +15973,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminSsoLinkByEmailBody.
   ///
   /// In en, this message translates to:
-  /// **'When the provider says an address is verified and it\'s one person\'s here (Account), they\'re signed in as them.'**
+  /// **'When the provider says an address is verified and another provider already proved it\'s one person\'s here, they\'re signed in as them. Someone with a password adds a provider from Account.'**
   String get adminSsoLinkByEmailBody;
 
   /// No description provided for @adminSsoLinkedByHand.

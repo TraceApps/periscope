@@ -208,9 +208,10 @@ class InviteLink {
   InviteLink withInfo(Map<String, Object?> info) =>
       InviteLink(base, token, info);
 
-  /// `https://server/invite/TOKEN`, as pasted (extra text around it is fine).
+  /// `https://server/invite/TOKEN` or `https://server/reset/TOKEN`, as
+  /// pasted (extra text around it is fine).
   static InviteLink? parse(String text) {
-    final m = RegExp(r'(https?://[^\s/]+)/invite/([A-Za-z0-9_\-]+)')
+    final m = RegExp(r'(https?://[^\s/]+)/(?:invite|reset)/([A-Za-z0-9_\-]+)')
         .firstMatch(text);
     if (m == null) return null;
     return InviteLink(m.group(1)!, m.group(2)!);
@@ -866,6 +867,14 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       throw ServerException(tr.serverNotPeriscope);
     }
     final token = body is Map ? body['token'] : null;
+    // A reset with two-step verification on: the password is set, and the
+    // server wants it signed in with, code and all.
+    if (body is Map && body['sign_in'] == true) {
+      throw ServerException(
+        tr.serverLinkResetSignIn,
+        data: const <String, Object?>{'sign_in': true},
+      );
+    }
     if (token is! String) throw ServerException(tr.serverNotPeriscope);
     await _adopt(base, token, username);
   }

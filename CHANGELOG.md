@@ -2,8 +2,21 @@
 
 ## [Unreleased]
 
+### Security
+
+- **Single sign-on no longer links to an address someone only typed:** a member could type another person's email address under Account, and a provider with Link People by Verified Email would then sign that person in as the member's account (and Make Admins by Claim could make it an admin). Only an address a provider has proven is linked to now; someone with a password adds the provider from Account. Changing your email address is recorded in Activity.
+- **A mailed reset link always points at this server:** with email set up and no public address, Forgot Password built its link from the request's own Host header, so anyone could have a real reset link mailed with their own site in it. Mailed links use `PERISCOPE_PUBLIC_URL`, or the address an admin set email up from (or first opened Server at); on a server with neither yet, no Forgot Password email goes out until an admin opens Server once.
+- **A reset link doesn't skip two-step verification or "passwords off":** it sets the new password and sends you to sign in with it and your code, and none are made, mailed or accepted while password sign-in is turned off.
+- **Someone who may only watch can't add a virtual display:** a share link's guest, a View Only share or someone let in as View Only could ask the agent for one; it's refused at the computer now.
+- **Taking access away ends the session:** unsharing a computer, giving someone less there, making an admin a member or removing a person now disconnects their open sessions (and anyone connected through share links a removed person made, or a former admin made on other people's computers), which kept running before.
+- **A share link with no opens left stays listed while its time lasts,** marked "someone is connected now" while its guest is, so it can be turned off; it vanished from the list before, with its guest still connected.
+- **The address sign-in limits and Activity go by is the one the proxy saw:** behind a proxy, the first `X-Forwarded-For` entry (whatever the caller sent) was believed; the server now takes the entry the nearest proxy added. `PERISCOPE_TRUSTED_PROXIES` says how many proxies are in front when it's more than one, or `0` for none.
+
 ### Fixed
 
+- **The question at a computer says "watch" for someone who can't control it,** names files and the clipboard where they were given those, and leaves out the View Only choice for someone who may only watch; it said "see and control" of every viewer.
+- **The app opens password reset links:** Use an Invite or Reset Link only took invite links.
+- **The docs and Session Info say when a session goes through the server:** a browser that can't connect directly or through the relay is carried by the server over HTTPS, which can see it; Session Info in the browser viewer said "Encrypted (WebRTC)" there, and the docs said the server never sees a session. Security now has "What the Server Can and Can't See", and how to report a vulnerability.
 - **A computer that was briefly on Wi-Fi alone can still be woken from the server:** the server kept only the networks the computer last reported, so after a moment on Wi-Fi alone (just after waking, before its wired link was up) every wake went to its Wi-Fi card, which can't wake it, and missed the Wake Through of the same machine saved as a host. The server now remembers every card a computer has reported, for six months (the address it had there for a month), and wakes its wired card first, in the app's and the web console's wakes too; the agent reports its wired card even before its link is up, and the wake's log names the remembered cards it used.
 - **A phone's keyboard no longer hides part of a computer's screen in the browser viewer:** with the keyboard up, the browser scrolled the session's top out of sight while the viewer still drew the desktop under the keyboard, so neither part could be zoomed or panned to until the keyboard was put away. The desktop now gets the room above the keyboard and Special Keys, as in the app and the web console, and Special Keys keep clear of Android's gesture bar.
 

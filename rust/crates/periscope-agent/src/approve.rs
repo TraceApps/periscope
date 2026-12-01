@@ -37,6 +37,9 @@ struct Question {
     stays: Duration,
     /// Files on their way: a Stop in it, for all of them.
     files: bool,
+    /// A question about someone who may only watch: no View Only choice
+    /// (it's all they'd get).
+    watch: bool,
 }
 
 /// How long an ordinary notice stays on screen. Critical notifications
@@ -107,7 +110,7 @@ impl Approvals {
                                 return;
                             };
                             let body = with_code(&conn, &q.body, q.code.as_deref()).await;
-                            let said = ask(&conn, &q.title, &body).await.unwrap_or_else(|e| {
+                            let said = ask(&conn, &q.title, &body, q.watch).await.unwrap_or_else(|e| {
                                 logln!("couldn't ask at the computer: {e:#}");
                                 Answer::No
                             });
@@ -121,7 +124,7 @@ impl Approvals {
 
     /// Asks, with a [code] to check against the other end's: the answer
     /// arrives on the receiver (No for no answer).
-    pub fn ask(&self, title: String, body: String, code: Option<String>) -> Receiver<Answer> {
+    pub fn ask(&self, title: String, body: String, code: Option<String>, watch: bool) -> Receiver<Answer> {
         let (answer, rx) = channel();
         let _ = self.questions.send(Question {
             title,
@@ -131,6 +134,7 @@ impl Approvals {
             chat: None,
             stays: WAIT,
             files: false,
+            watch,
         });
         rx
     }
@@ -146,6 +150,7 @@ impl Approvals {
             chat: Some(ChatNote { reply, open }),
             stays: NOTICE,
             files: false,
+            watch: false,
         });
     }
 
@@ -170,6 +175,7 @@ impl Approvals {
             chat: None,
             stays,
             files: false,
+            watch: false,
         });
     }
 
@@ -184,6 +190,7 @@ impl Approvals {
             chat: None,
             stays: NOTICE,
             files: true,
+            watch: false,
         });
     }
 }
@@ -381,7 +388,17 @@ async fn chat(conn: &zbus::Connection, title: &str, body: &str, note: ChatNote) 
     }
 }
 
-async fn ask(conn: &zbus::Connection, title: &str, body: &str) -> Result<Answer> {
+/// The choices under a question: View Only is left out for someone who
+/// may only watch anyway.
+fn choices(watch: bool) -> Vec<&'static str> {
+    if watch {
+        vec!["allow", "Allow", "ten", "Allow 10 Min", "deny", "Deny"]
+    } else {
+        vec!["allow", "Allow", "ten", "Allow 10 Min", "view", "View Only", "deny", "Deny"]
+    }
+}
+
+async fn ask(conn: &zbus::Connection, title: &str, body: &str, watch: bool) -> Result<Answer> {
     let proxy = zbus::Proxy::new(
         conn,
         "org.freedesktop.Notifications",
@@ -404,7 +421,7 @@ async fn ask(conn: &zbus::Connection, title: &str, body: &str) -> Result<Answer>
                 ICON,
                 title,
                 body,
-                vec!["allow", "Allow", "ten", "Allow 10 Min", "view", "View Only", "deny", "Deny"],
+                choices(watch),
                 hints,
                 0i32,
             ),

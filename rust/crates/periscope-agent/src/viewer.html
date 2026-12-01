@@ -3644,7 +3644,12 @@ async function sessionInfo(pc) {
     const fit = Math.min(video.clientWidth / video.videoWidth, video.clientHeight / video.videoHeight);
     rows.push(['Zoom', `${Math.round(fit * view.s * devicePixelRatio * 100)}%`]);
   }
-  rows.push(['Security', "Encrypted (WebRTC). This computer's identity is checked against the one you first connected to."]);
+  // Through the server over HTTPS (no direct or relayed path from this
+  // network): encrypted to the server, which can see the session, as the
+  // notice at its start says.
+  rows.push(['Security', useBridge
+    ? 'Through the server, encrypted (TLS). Your server can see this session.'
+    : "Encrypted (WebRTC). This computer's identity is checked against the one you first connected to."]);
   const list = document.getElementById('infoList');
   list.replaceChildren();
   for (const [k, v] of rows) {

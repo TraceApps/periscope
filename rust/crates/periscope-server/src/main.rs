@@ -12,6 +12,8 @@
 //!   the relay (28740: the agent's is 8740);
 //! * PERISCOPE_PUBLIC_URL: how people reach it (https://remote.example.com),
 //!   which also says whether cookies need HTTPS;
+//! * PERISCOPE_TRUSTED_PROXIES: how many reverse proxies are in front (see
+//!   activity.rs: whose word is taken for a caller's address);
 //! * PERISCOPE_AGENTS: the folder with the agent's builds, for install
 //!   links to download (/opt/periscope/agents);
 //! * PERISCOPE_RELAY_PORT: the UDP port connections are relayed on, when

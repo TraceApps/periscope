@@ -63,6 +63,29 @@ pub fn base_url(app: &App, headers: &HeaderMap) -> String {
     format!("{scheme}://{host}")
 }
 
+/// Where a link in an email points: the configured address, else the one an
+/// admin last opened this server's settings at. Never the address of the
+/// request that asked for the email: Forgot Password takes no sign-in, so
+/// anyone could name their own site there and be mailed someone's reset link.
+pub fn mail_base(public: Option<&str>, db: &rusqlite::Connection) -> Option<String> {
+    if let Some(url) = public {
+        return Some(url.trim_end_matches('/').to_owned());
+    }
+    db.query_row("SELECT value FROM settings WHERE key = 'admin_address'", [], |r| r.get::<_, String>(0))
+        .optional()
+        .ok()
+        .flatten()
+        .filter(|v| !v.is_empty())
+}
+
+/// Remembers the address an admin reached this server at (see [mail_base]).
+pub fn remember_admin_address(db: &rusqlite::Connection, base: &str) {
+    let _ = db.execute(
+        "INSERT INTO settings (key, value) VALUES ('admin_address', ?1) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        params![base],
+    );
+}
+
 fn access_ok(access: &str) -> ApiResult<()> {
     if access == "unattended" || access == "ask" {
         Ok(())
@@ -2356,9 +2379,16 @@ pub async fn set_shares(
     Path(id): Path<i64>,
     Json(sh): Json<Shares>,
 ) -> ApiResult<Json<Value>> {
+    let lost = {
     let db = app.db.lock().unwrap();
     let owner = manageable(&db, &user, id)?;
     let tx = db.unchecked_transaction()?;
+    let shares_of = |tx: &rusqlite::Connection| -> rusqlite::Result<Vec<(i64, i64, String)>> {
+        tx.prepare("SELECT s.user_id, s.rights, u.name FROM device_shares s JOIN users u ON u.id = s.user_id WHERE s.device_id = ?1 AND u.role != 'admin'")?
+            .query_map(params![id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect()
+    };
+    let before = shares_of(&tx)?;
     tx.execute("DELETE FROM device_shares WHERE device_id = ?1", params![id])?;
     for person in sh.people.iter().filter(|p| **p != owner) {
         let rights = sh.rights.get(&person.to_string()).copied().unwrap_or(7) & 7;
@@ -2385,7 +2415,21 @@ pub async fn set_shares(
         .query_map(params![id], |r| r.get::<_, String>(0))?
         .collect::<Result<Vec<_>, _>>()?;
     activity::record(&tx, Actor::User(&user), "device_shared", Some((id, &device)), json!({ "with": with, "limited": limited }), &ip);
+    // Whoever was unshared, or may do less now: a session of theirs still
+    // has what it started with, so it ends (they can come back with what
+    // they have now).
+    let after = shares_of(&tx)?;
+    let lost: Vec<(i64, String)> = before
+        .iter()
+        .filter(|(person, rights, _)| after.iter().find(|(p, _, _)| p == person).is_none_or(|(_, now, _)| now & rights != *rights))
+        .map(|(person, _, name)| (*person, name.clone()))
+        .collect();
     tx.commit()?;
+    lost
+    };
+    for (person, name) in lost {
+        crate::agents::end_sessions_of(&app, person, &name, |device| device == id);
+    }
     Ok(Json(json!({ "ok": true })))
 }
 
@@ -3273,6 +3317,22 @@ mod wake_network_tests {
 
 #[cfg(test)]
 mod check_tests {
+    #[test]
+    fn a_mailed_link_never_goes_where_the_asking_request_said() {
+        let dir = std::env::temp_dir().join(format!("periscope-mail-base-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        // Nothing configured, no admin seen yet: no address, so no link.
+        assert_eq!(super::mail_base(None, &db), None);
+        // An admin opened Server at this address: links go there.
+        super::remember_admin_address(&db, "https://remote.example.com");
+        assert_eq!(super::mail_base(None, &db).as_deref(), Some("https://remote.example.com"));
+        // The configured address wins.
+        assert_eq!(super::mail_base(Some("https://periscope.example.org/"), &db).as_deref(), Some("https://periscope.example.org"));
+        drop(db);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     use super::*;
 
     #[test]

@@ -20,6 +20,12 @@ void main() {
     expect(l?.token, 'AbC_123-x');
     expect(InviteLink.parse('https://p.example.com/other'), isNull);
     expect(InviteLink.parse('nonsense'), isNull);
+    // A reset link, as the server mails it and an admin hands it over.
+    final r = InviteLink.parse(
+      'Reset it here: https://p.example.com/reset/Ab3_x-9 (works for an hour)',
+    );
+    expect(r?.base, 'https://p.example.com');
+    expect(r?.token, 'Ab3_x-9');
   });
 
   Future<(PeriscopeServer, List<http.Request>)> make() async {

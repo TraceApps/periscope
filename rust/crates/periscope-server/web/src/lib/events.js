@@ -150,6 +150,8 @@ export function describe(e) {
       return { icon: 'megaphone', text: t('evEmailTest', { who }) };
     case 'reset_link_emailed':
       return { icon: 'lock-open', text: t('evResetEmailed', { who }) };
+    case 'email_changed':
+      return { icon: 'envelope-simple', text: d.email ? t('evAddressChanged', { who, email: d.email }) : t('evAddressRemoved', { who }) };
     case 'wake_sent':
       return { icon: 'lightning', text: t('evWake', { who, pc, extra: wakeExtra(d) }) };
     case 'host_wake_sent':

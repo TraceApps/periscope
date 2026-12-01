@@ -109,7 +109,11 @@ still knowing the sleeping machine.
 
 The agent and the viewer talk over WebRTC (DTLS) with each side's identity
 pinned. The server brokers the connection and relays it only when the two
-ends can't reach each other, and can't read what it relays.
+ends can't reach each other, and can't read what it relays. The exception
+is the browser bridge (`periscope-server/src/bridge.rs`): when a browser
+can reach the server only over HTTPS, the server views the computer itself
+and passes the session on over a WebSocket, so it sees that session; the
+viewer says so, and `docs/security.md` lists every such path.
 
 ### H.264 is advertised only when it can be shown
 
