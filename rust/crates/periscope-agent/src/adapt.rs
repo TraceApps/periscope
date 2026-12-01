@@ -5,6 +5,13 @@
 //! again, it rises in steps. Frame rate, then size, go down with it on a
 //! slow network, so every frame stays readable.
 //!
+//! A long round trip is only taken for a queue of this end's making when
+//! enough is being sent to make one, and when it's there in one of the
+//! viewer's reports after another: a path that only wobbles (a tunnel
+//! through a proxy, Wi-Fi) is no reason to send less, and a drop for delay
+//! alone never goes under what was getting through, and is made good in
+//! seconds once the delay has gone.
+//!
 //! Nothing here waits on the network: on a fast one, the picture goes at
 //! full quality as soon as it's asked for, and nothing is held back.
 
@@ -43,6 +50,34 @@ const TOO_MANY_RESENT: f32 = 0.10;
 /// How far back the shortest round trip is looked for.
 const RTT_WINDOW: Duration = Duration::from_secs(20);
 
+/// How much longer than the shortest a round trip has to be, in how many
+/// of the viewer's reports in a row, to be taken for a queue filling: a
+/// little jitter is every network's (more on a slower path), and one long
+/// round trip is Wi-Fi being Wi-Fi.
+const JITTER: Duration = Duration::from_millis(50);
+const REPORTS_QUEUED: u32 = 2;
+
+/// The same through the relay's WebSocket, which is TCP inside TLS, often
+/// behind a proxy: nothing is ever lost there, and round trips jump by
+/// tens of milliseconds whenever a packet is resent or a proxy batches.
+const TUNNEL_JITTER: Duration = Duration::from_millis(150);
+const TUNNEL_REPORTS_QUEUED: u32 = 3;
+
+/// Sending less than this, or than half of what's allowed, a long round
+/// trip isn't this end's doing: a still screen can't fill a queue.
+const TOO_LITTLE_TO_QUEUE: f64 = 1_000_000.0;
+
+/// Each step back up after a drop for delay alone (nothing was lost, so
+/// there's less to fear), until it's back where it was.
+const STEP_BACK: f64 = 2.0;
+
+/// Drops for delay in a row, the round trip no shorter for them, after
+/// which the path itself is taken to have got longer (another route, a
+/// phone gone from Wi-Fi to mobile data) and measured from afresh. Not
+/// when it's longer by more than any route would make it.
+const DROPS_FOR_NOTHING: u32 = 3;
+const LONGEST_NEW_PATH: Duration = Duration::from_millis(500);
+
 /// One of the viewer's reports, as str0m passes it on (its
 /// MediaEgressStats): the totals so far, and the latest round trip and
 /// loss.
@@ -76,8 +111,28 @@ pub struct Adapt {
     /// telling the viewer.
     rtt: Option<Duration>,
     loss: f32,
-    /// Reports in a row whose round trip said a queue was filling.
+    /// The viewer's reports in a row whose round trip said a queue was
+    /// filling, and by how much in the latest.
     queued_streak: u32,
+    queued: Duration,
+    /// Bits a second sent over the last couple of seconds: what a queue
+    /// would be made of.
+    steady: f64,
+    /// Reached through the relay's WebSocket ([set_tunneled]).
+    tunneled: bool,
+    /// The most the far side says it can take ([set_cap]).
+    cap: Option<i64>,
+    /// The limit before a drop for delay alone, to get back to quickly.
+    back_to: Option<Option<i64>>,
+    /// Drops for delay in a row, and how much was queued at the latest.
+    delay_drops: u32,
+    queued_at_drop: Duration,
+    /// How fast the queue grew between the viewer's last two reports:
+    /// seconds of delay a second.
+    growth: f64,
+    /// Or shrank: the queue is draining, and what's sent now gets through.
+    draining: bool,
+    measured: Option<(Instant, Duration)>,
 }
 
 impl Adapt {
@@ -94,12 +149,39 @@ impl Adapt {
             rtt: None,
             loss: 0.0,
             queued_streak: 0,
+            queued: Duration::ZERO,
+            steady: 0.0,
+            tunneled: false,
+            cap: None,
+            back_to: None,
+            delay_drops: 0,
+            queued_at_drop: Duration::ZERO,
+            growth: 0.0,
+            draining: false,
+            measured: None,
         }
+    }
+
+    /// Whether the viewer is reached through the relay's WebSocket, where
+    /// round trips wobble far more than over UDP.
+    pub fn set_tunneled(&mut self, tunneled: bool) {
+        self.tunneled = tunneled;
+    }
+
+    /// The most the far side can take, when it says so itself: a server
+    /// passing the picture on to a browser, which this end's own reports
+    /// (from the server, next door) say nothing about. None for no limit.
+    /// Returns whether that changes what's sent.
+    pub fn set_cap(&mut self, cap: Option<i64>, wanted: i64) -> bool {
+        let before = self.bitrate(wanted);
+        self.cap = cap.map(|c| c.max(FLOOR));
+        self.bitrate(wanted) != before
     }
 
     /// The bitrate to send at, when [wanted] would be sent on a network
     /// with room for it.
     pub fn bitrate(&self, wanted: i64) -> i64 {
+        let wanted = self.cap.map_or(wanted, |c| c.min(wanted));
         self.limit.map_or(wanted, |l| l.min(wanted))
     }
 
@@ -199,31 +281,76 @@ impl Adapt {
             self.loss = self.loss * 0.6 + lost.max(resent) * 0.4;
         }
 
-        // How much longer a round trip takes than with nothing queued.
-        let mut queued = Duration::ZERO;
-        if let Some(rtt) = r.rtt {
+        // What's been going out over a couple of seconds, not one burst.
+        let weight = (secs / 2.0).min(1.0);
+        self.steady = if self.steady == 0.0 { sent } else { self.steady * (1.0 - weight) + sent * weight };
+
+        // How much longer a round trip takes than with nothing queued. The
+        // viewer measures one about once a second, and the reports between
+        // (several a second) repeat it: only a new one says anything.
+        let new_round_trip = r.loss.is_some() || r.rtt != last.rtt;
+        if let Some(rtt) = r.rtt
+            && new_round_trip
+        {
             while self.rtts.front().is_some_and(|(t, _)| now.duration_since(*t) > RTT_WINDOW) {
                 self.rtts.pop_front();
             }
             self.rtts.push_back((now, rtt));
+            (self.growth, self.draining) = match self.measured.replace((now, rtt)) {
+                Some((at, was)) if now > at => (
+                    (rtt.as_secs_f64() - was.as_secs_f64()).max(0.0) / now.duration_since(at).as_secs_f64(),
+                    rtt + Duration::from_millis(5) < was,
+                ),
+                _ => (0.0, false),
+            };
             let base = self.rtts.iter().map(|(_, d)| *d).min().unwrap_or(rtt);
-            queued = rtt.saturating_sub(base);
-            // Past a little jitter (more on a slower path): the queue is filling.
-            if queued < Duration::from_millis(50) + base / 4 {
-                queued = Duration::ZERO;
+            let jitter = if self.tunneled { TUNNEL_JITTER + base / 2 } else { JITTER + base / 4 };
+            self.queued = rtt.saturating_sub(base);
+            if self.queued < jitter {
+                self.queued = Duration::ZERO;
+                self.delay_drops = 0;
             }
-            self.queued_streak = if queued.is_zero() { 0 } else { self.queued_streak + 1 };
+            self.queued_streak = if self.queued.is_zero() { 0 } else { self.queued_streak + 1 };
         }
-        // A long round trip in one report alone is Wi-Fi being Wi-Fi (a
-        // phone's radio waking, a touch keeping it busy): no loss, gone by
-        // the next report. One still there the next time is a queue filling.
-        let queue_filling = self.queued_streak >= 2;
-
         let now_rate = self.bitrate(wanted);
-        if lost > TOO_MUCH_LOSS || resent > TOO_MANY_RESENT || queue_filling {
+        // Only a queue of this end's making counts: with little going out
+        // (a still screen), a long round trip is the path's own business.
+        let could_queue = self.steady > (now_rate as f64 * 0.5).min(TOO_LITTLE_TO_QUEUE);
+        let queued = if could_queue { self.queued } else { Duration::ZERO };
+        let queue_filling =
+            !queued.is_zero() && self.queued_streak >= if self.tunneled { TUNNEL_REPORTS_QUEUED } else { REPORTS_QUEUED };
+        let losing = lost > TOO_MUCH_LOSS || resent > TOO_MANY_RESENT;
+
+        if losing || queue_filling {
             self.unsettled = now;
             if self.dropped.is_some_and(|t| now.duration_since(t) < AFTER_DROP) {
                 return false;
+            }
+            if losing {
+                self.delay_drops = 0;
+                // Back up with care, as after any loss.
+                self.back_to = None;
+            } else {
+                // The queue is on its way out: what's sent now is little
+                // enough, and less would only cost the picture.
+                if self.draining {
+                    return false;
+                }
+                // Dropped for delay again and again, and the round trip no
+                // shorter for it: not a queue, the path got longer. Measured
+                // from here on, and nothing more is taken away.
+                if self.delay_drops >= DROPS_FOR_NOTHING {
+                    self.delay_drops = 0;
+                    // A queue would have grown or drained meanwhile.
+                    let moved = queued.abs_diff(self.queued_at_drop);
+                    if queued <= LONGEST_NEW_PATH && moved <= Duration::from_millis(20) + queued / 10 {
+                        self.rtts.clear();
+                        self.rtts.extend(r.rtt.map(|d| (now, d)));
+                        self.queued = Duration::ZERO;
+                        self.queued_streak = 0;
+                        return false;
+                    }
+                }
             }
             self.dropped = Some(now);
             // Too far up: back to where it was, and longer before trying again.
@@ -232,18 +359,35 @@ impl Adapt {
             {
                 self.calm_for = (self.calm_for * 2).min(MOST_CALM_FOR);
                 self.limit = from.map(|f| f.min(now_rate));
+                // Near what the network carries: small steps from here.
+                self.back_to = None;
                 return true;
             }
-            // What got through, when enough was sent to tell, is about what
-            // the network carries; a bit under it leaves room to drain.
-            let got_through = self.sent * f64::from(1.0 - lost);
-            let mut to = now_rate as f64 * 0.7;
-            if self.sent > (now_rate as f64 * 0.5).min(1_000_000.0) {
-                to = (got_through * 0.85).min(now_rate as f64 * 0.85);
-            }
+            let to = if losing {
+                // What got through, when enough was sent to tell, is about what
+                // the network carries; a bit under it leaves room to drain.
+                let got_through = self.sent * f64::from(1.0 - lost);
+                if self.sent > (now_rate as f64 * 0.5).min(1_000_000.0) {
+                    (got_through * 0.85).min(now_rate as f64 * 0.85)
+                } else {
+                    now_rate as f64 * 0.7
+                }
+            } else {
+                // Delay alone: all of it got through, late. A second's worth
+                // sent that took the queue a second and a bit to pass on says
+                // how much the network carries; a bit under that lets the
+                // queue drain. Never under what did get through.
+                self.queued_at_drop = queued;
+                self.delay_drops += 1;
+                let got_through = self.steady.min(now_rate as f64) / (1.0 + self.growth);
+                got_through * 0.85
+            };
             let to = (to as i64).max(FLOOR);
             if to >= now_rate {
                 return false;
+            }
+            if !losing && self.back_to.is_none() {
+                self.back_to = Some(self.limit);
             }
             self.limit = Some(to);
             return true;
@@ -252,10 +396,15 @@ impl Adapt {
             self.unsettled = now;
             return false;
         }
-        let Some(limit) = self.limit else { return false };
+        let Some(limit) = self.limit else {
+            self.back_to = None;
+            return false;
+        };
         // Up after a calm spell while using most of what's allowed; while
-        // sending little (a still screen), after a longer one.
-        let calm = if self.sent < limit as f64 * 0.4 { self.calm_for.max(IDLE_CALM_FOR) } else { self.calm_for };
+        // sending little (a still screen), after a longer one. After a drop
+        // for delay alone, as soon as it's calm either way: nothing was
+        // lost, and what was held back is owed.
+        let calm = if self.back_to.is_none() && self.sent < limit as f64 * 0.4 { self.calm_for.max(IDLE_CALM_FOR) } else { self.calm_for };
         if now.duration_since(self.unsettled) < calm {
             return false;
         }
@@ -265,7 +414,19 @@ impl Adapt {
         }
         self.unsettled = now;
         self.stepped_from = Some((self.limit, now));
-        let up = (limit as f64 * STEP_UP) as i64;
+        let up = match self.back_to {
+            // Back to where it was in a few big steps, then as ever.
+            Some(to) => {
+                let up = (limit as f64 * STEP_BACK) as i64;
+                if up >= to.unwrap_or(wanted) {
+                    self.back_to = None;
+                    to.unwrap_or(wanted)
+                } else {
+                    up
+                }
+            }
+            None => (limit as f64 * STEP_UP) as i64,
+        };
         self.limit = (up < wanted).then_some(up);
         true
     }
@@ -398,5 +559,181 @@ mod tests {
         assert_eq!(Adapt::max_side(2_000_000), None);
         assert_eq!(Adapt::max_side_for_games(20_000_000), None);
         assert_eq!(Adapt::max_side(800_000), Some(1280));
+    }
+    /// The reports as they really come: four a second, the viewer's round
+    /// trip and loss new in one of them (its receiver report, once a
+    /// second) and the same again in the three after. [secs] of sending
+    /// [bps] (None: all that's allowed), the round trip each second from
+    /// [rtt] (ms), [lost] of it lost.
+    fn run(a: &mut Adapt, r: &mut Report, now: &mut Instant, secs: usize, bps: Option<u64>, lost: f32, rtt: impl Fn(usize) -> u64) {
+        for s in 0..secs {
+            for quarter in 0..4 {
+                *now += Duration::from_millis(250);
+                let b = bps.unwrap_or(a.bitrate(15_000_000) as u64) / 4;
+                r.bytes += b / 8;
+                r.packets += (b / 8 / 1200).max(1);
+                r.rtt = Some(Duration::from_millis(rtt(s)));
+                r.loss = (quarter == 0).then_some(lost);
+                a.report(*r, *now, 15_000_000);
+            }
+        }
+    }
+
+    fn started() -> (Adapt, Report, Instant) {
+        let now = Instant::now();
+        let mut a = Adapt::new(now);
+        let r = Report { bytes: 0, packets: 0, nacks: 0, rtt: None, loss: None };
+        a.report(r, now, 15_000_000);
+        (a, r, now)
+    }
+
+    #[test]
+    fn jitter_on_a_still_screen_leaves_the_limit_alone() {
+        let (mut a, mut r, mut now) = started();
+        // Nothing lost, next to nothing sent, round trips 30 or 110 ms: a
+        // tunnel through a proxy, not a queue of this end's making.
+        run(&mut a, &mut r, &mut now, 30, Some(100_000), 0.0, |s| if s % 2 == 0 { 30 } else { 110 });
+        assert_eq!(a.bitrate(15_000_000), 15_000_000);
+    }
+    /// A round trip that wobbles between [low] and [high] ms with no
+    /// pattern (the same wobble every run).
+    fn wobble(low: u64, high: u64) -> impl Fn(usize) -> u64 {
+        move |s| low + (s as u64 * 2_654_435_761 % 1000) * (high - low) / 1000
+    }
+
+    #[test]
+    fn a_jittery_tunnel_keeps_its_picture() {
+        // Through the relay's WebSocket behind a proxy, a busy screen:
+        // nothing lost, round trips anywhere from 30 to 170 ms.
+        let (mut a, mut r, mut now) = started();
+        a.set_tunneled(true);
+        run(&mut a, &mut r, &mut now, 120, None, 0.0, wobble(30, 170));
+        assert_eq!(a.bitrate(15_000_000), 15_000_000);
+        // And wilder than any allowance (up to 400 ms): it gives a little
+        // now and then, and never falls apart.
+        let mut lowest = i64::MAX;
+        for s in 0..180 {
+            run(&mut a, &mut r, &mut now, 1, None, 0.0, |_| wobble(30, 400)(s));
+            lowest = lowest.min(a.bitrate(15_000_000));
+        }
+        assert!(lowest >= 4_000_000, "{lowest}");
+        // Calm again: all of it back in seconds.
+        run(&mut a, &mut r, &mut now, 10, None, 0.0, |_| 30);
+        assert_eq!(a.bitrate(15_000_000), 15_000_000);
+    }
+
+    #[test]
+    fn wifi_jitter_on_a_busy_screen_is_no_reason_to_send_less() {
+        // Straight across: every other report long, never two running.
+        let (mut a, mut r, mut now) = started();
+        run(&mut a, &mut r, &mut now, 60, None, 0.0, |s| if s % 2 == 0 { 8 } else { 120 });
+        assert_eq!(a.bitrate(15_000_000), 15_000_000);
+    }
+
+    #[test]
+    fn a_queue_filling_backs_off_and_stays_off() {
+        // A 4 Mbit/s link with a queue a second and a half deep, 15 asked
+        // of it: every round trip longer than the last, and nothing lost
+        // until the queue is full (never, in the tunnel's TCP). Straight across, then through the
+        // tunnel (a report later).
+        for tunneled in [false, true] {
+            let (mut a, mut r, mut now) = started();
+            a.set_tunneled(tunneled);
+            run(&mut a, &mut r, &mut now, 3, None, 0.0, |_| 20);
+            let mut queue = 0.0f64;
+            let (mut after, mut lost_for) = (Vec::new(), 0);
+            for s in 0..60 {
+                let b = a.bitrate(15_000_000);
+                queue = (queue + (b - 4_000_000) as f64).max(0.0);
+                let over = (queue - 6_000_000.0).max(0.0);
+                queue -= over;
+                lost_for += u32::from(over > 0.0);
+                let rtt = 20 + (queue / 4_000_000.0 * 1000.0) as u64;
+                run(&mut a, &mut r, &mut now, 1, None, (over / b as f64) as f32, |_| rtt);
+                if s == 4 {
+                    // Down to what the link carries within seconds.
+                    assert!(a.bitrate(15_000_000) < 4_000_000, "{tunneled}: {}", a.bitrate(15_000_000));
+                }
+                if s >= 30 {
+                    after.push((a.bitrate(15_000_000), rtt));
+                }
+            }
+            // Settled about the link's own speed (trying a little more now
+            // and then), the queue gone.
+            let mean = after.iter().map(|(b, _)| b).sum::<i64>() / after.len() as i64;
+            assert!((2_500_000..=4_300_000).contains(&mean), "{tunneled}: {after:?}");
+            assert!(after.iter().all(|(b, rtt)| *b <= 5_500_000 && *rtt < 700), "{tunneled}: {after:?}");
+            assert!(lost_for <= 4, "{tunneled}: {lost_for}");
+        }
+    }
+
+    #[test]
+    fn delay_while_sending_less_than_allowed_drops_to_what_got_through() {
+        // 6 Mbit/s of motion with 15 allowed, into a link that carries 5:
+        // down to what was getting through, less a little to drain.
+        let (mut a, mut r, mut now) = started();
+        run(&mut a, &mut r, &mut now, 3, Some(6_000_000), 0.0, |_| 20);
+        run(&mut a, &mut r, &mut now, 2, Some(6_000_000), 0.0, |s| 220 + 200 * s as u64);
+        let b = a.bitrate(15_000_000);
+        // A fifth of a second more delay every second: five sixths of it
+        // gets through, 5 Mbit/s; a bit under that to drain.
+        assert!((4_200_000..=5_000_000).contains(&b), "{b}");
+    }
+
+    #[test]
+    fn loss_backs_off_even_on_a_still_screen() {
+        let (mut a, mut r, mut now) = started();
+        run(&mut a, &mut r, &mut now, 3, Some(100_000), 0.0, |_| 20);
+        run(&mut a, &mut r, &mut now, 2, Some(100_000), 0.3, |_| 20);
+        assert!(a.bitrate(15_000_000) < 15_000_000);
+    }
+
+    #[test]
+    fn a_drop_for_delay_alone_is_made_good_in_seconds() {
+        let (mut a, mut r, mut now) = started();
+        run(&mut a, &mut r, &mut now, 3, None, 0.0, |_| 20);
+        // A queue for a few seconds (someone's upload), then gone.
+        run(&mut a, &mut r, &mut now, 6, None, 0.0, |s| 150 + 60 * s as u64);
+        let low = a.bitrate(15_000_000);
+        assert!(low < 10_000_000, "{low}");
+        // Busy or still, it's back within ten seconds of calm.
+        let (mut b, mut rb, mut nowb) = (Adapt { rtts: a.rtts.clone(), ..Adapt::new(now) }, r, now);
+        b.limit = a.limit;
+        b.back_to = a.back_to;
+        b.last = a.last;
+        run(&mut a, &mut r, &mut now, 10, None, 0.0, |_| 20);
+        assert_eq!(a.bitrate(15_000_000), 15_000_000);
+        run(&mut b, &mut rb, &mut nowb, 10, Some(100_000), 0.0, |_| 20);
+        assert_eq!(b.bitrate(15_000_000), 15_000_000);
+    }
+
+    #[test]
+    fn a_path_that_got_longer_is_not_a_queue() {
+        // Another route: 30 ms becomes 160 and stays. A few drops, each
+        // doing nothing for the round trip, and it's taken as the path.
+        let (mut a, mut r, mut now) = started();
+        run(&mut a, &mut r, &mut now, 5, None, 0.0, |_| 30);
+        let mut lowest = i64::MAX;
+        for _ in 0..40 {
+            run(&mut a, &mut r, &mut now, 1, None, 0.0, |_| 160);
+            lowest = lowest.min(a.bitrate(15_000_000));
+        }
+        assert!(lowest >= 8_000_000, "{lowest}");
+        assert_eq!(a.bitrate(15_000_000), 15_000_000);
+    }
+
+    #[test]
+    fn the_far_side_can_say_what_it_takes() {
+        let (mut a, mut r, mut now) = started();
+        assert!(a.set_cap(Some(3_000_000), 15_000_000));
+        assert_eq!(a.bitrate(15_000_000), 3_000_000);
+        // No change, no news; never under the floor; and off again.
+        assert!(!a.set_cap(Some(3_000_000), 15_000_000));
+        a.set_cap(Some(1), 15_000_000);
+        assert_eq!(a.bitrate(15_000_000), FLOOR);
+        run(&mut a, &mut r, &mut now, 10, None, 0.0, |_| 5);
+        assert_eq!(a.bitrate(15_000_000), FLOOR);
+        assert!(a.set_cap(None, 15_000_000));
+        assert_eq!(a.bitrate(15_000_000), 15_000_000);
     }
 }

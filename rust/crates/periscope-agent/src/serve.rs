@@ -1894,6 +1894,9 @@ fn stream(
                         rtt: s.rtt,
                         loss: s.loss,
                     };
+                    // Through the relay's WebSocket, round trips wobble: more
+                    // of it is let pass before the picture gives.
+                    v.adapt.set_tunneled(v.peer.tunneled());
                     if v.adapt.report(report, Instant::now(), wanted(bitrate, v.aim)) {
                         let after = v.adapt.bitrate(wanted(bitrate, v.aim));
                         logln!(
