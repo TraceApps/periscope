@@ -169,8 +169,9 @@
     background: no-repeat left top / 100% 100%;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 24'%3E%3Cpath d='M1 1v19l5-5 4 8 3-1.5-4-8h7z' fill='white' stroke='black' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   #pointer[hidden] { display: none; }
-  /* Where the soft keyboard types: out of sight. */
-  #softkb { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0;
+  /* Where the soft keyboard types: out of sight, at the top, so the
+     browser has no reason to scroll the page up to show it. */
+  #softkb { position: fixed; left: 0; top: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0;
     resize: none; font-size: var(--fs-name); }
   /* Recording: a badge in the corner below the toolbar, as the app's. */
   #rec { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 68px); left: 12px; z-index: 30; padding: var(--s1) var(--s3); border-radius: 999px;
@@ -220,6 +221,11 @@
   #keybar { position: fixed; left: 0; right: 0; z-index: 3; display: flex; gap: 6px; padding: 6px var(--s2); overflow-x: auto;
     background: color-mix(in srgb, var(--raised) 94%, transparent); border-top: 1px solid var(--border); -webkit-overflow-scrolling: touch; }
   #keybar[hidden] { display: none; }
+  /* A swipe on the key row (which still scrolls sideways) or the toolbar
+     moves nothing else: with the keyboard up it would slide the page, and
+     the top of the picture, out of sight. */
+  #keybar { touch-action: pan-x; }
+  #bar, #tab { touch-action: none; }
   #keybar button { flex: none; min-width: 44px; height: 38px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--r-sm);
     background: var(--raised); color: var(--text); font: 600 13px var(--font); touch-action: manipulation; }
   #keybar button.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); }
@@ -291,7 +297,6 @@
   #keybar button.kb svg { width: 20px; height: 20px; fill: currentColor; }
   /* The special keys take the bottom of the window, as the app's key bar
      does, rather than covering the picture there. */
-  body.keys video { height: calc(100% - 51px); }
   body.recording #stats { top: calc(env(safe-area-inset-top, 0px) + 104px); }
   /* Until the computer says how the connection is and which monitors it has,
      the buttons are there dimmed instead of a gap. */
@@ -1585,7 +1590,8 @@ function ensureVisible() {
   const r = pictureRect();
   const px = r.left + cursor.x * r.w, py = r.top + cursor.y * r.h, m = 40;
   const dx = px < m ? m - px : px > innerWidth - m ? innerWidth - m - px : 0;
-  const dy = py < m ? m - py : py > innerHeight - m ? innerHeight - m - py : 0;
+  const bottom = video.clientHeight || innerHeight;
+  const dy = py < m ? m - py : py > bottom - m ? bottom - m - py : 0;
   if (dx || dy) panBy({ x: dx, y: dy });
 }
 
@@ -1684,7 +1690,7 @@ function updateKeysButton() {
   keysBtn.setAttribute('aria-pressed', String(keysShown));
   document.getElementById('keybar').hidden = !keysShown;
   document.body.classList.toggle('keys', keysShown);
-  if (keysShown) placeKeyBar();
+  placeKeyBar();
   clampView();
   applyView();
 }
@@ -1756,16 +1762,54 @@ function buildKeyBar(send) {
   }
 }
 // Above the keyboard: at the bottom of what's visible, which the keyboard
-// shrinks.
+// shrinks. The picture ends above both, as the web console's does, so every
+// part of it can still be panned to with the keyboard up.
+// The page runs under Android's gesture bar (viewport-fit=cover), so the
+// key row keeps clear of it. With the keyboard up Chrome stops counting the
+// bar yet still shows the keyboard over it: what it said the bar took is
+// added to what the keyboard covers. (Made on first use: this runs from
+// setup above, before the script gets here.)
 function placeKeyBar() {
   const bar = document.getElementById('keybar');
   const vv = window.visualViewport;
-  bar.style.bottom = vv ? `${Math.max(0, innerHeight - vv.offsetTop - vv.height)}px` : '0';
+  let probe = document.getElementById('safeBottom');
+  if (!probe) {
+    probe = Object.assign(document.createElement('div'), { id: 'safeBottom' });
+    probe.style.cssText = 'position: fixed; bottom: 0; width: 0; height: env(safe-area-inset-bottom, 0px); visibility: hidden; pointer-events: none';
+    document.body.append(probe);
+  }
+  const inset = probe.offsetHeight;
+  const hidden = vv ? Math.max(0, Math.round(innerHeight - vv.offsetTop - vv.height)) : 0;
+  // The keyboard, not the page zoomed by a pinch, as the web console tells.
+  const up = hidden > 0 && keyboardShown() && !(vv.scale > 1.01);
+  let covered = up ? hidden : 0;
+  if (!up) placeKeyBar.barInset = inset;
+  else if (!inset) covered += placeKeyBar.barInset || 0;
+  bar.style.bottom = `${up ? covered : hidden}px`;
+  bar.style.paddingBottom = up ? '' : `calc(6px + ${inset}px)`;
+  // The key row as shown: a guest's, and the one under a stated page, isn't.
+  const below = covered + bar.offsetHeight;
+  const was = video.style.height, before = fitted();
+  video.style.height = below ? `calc(100% - ${below}px)` : '';
+  if (video.style.height === was) return;
+  // Zoomed, what's on screen stays put rather than moving with the box's
+  // middle, and the cursor (where typing goes) is kept in sight.
+  if (view.s !== 1) {
+    const after = fitted();
+    view.x += (before.ox - after.ox) * view.s;
+    view.y += (before.oy - after.oy) * view.s;
+    if (view.actual) keepActual();
+  }
+  clampView();
+  applyView();
+  ensureVisible();
 }
 if (window.visualViewport) {
   visualViewport.addEventListener('resize', placeKeyBar);
   visualViewport.addEventListener('scroll', placeKeyBar);
 }
+// And as the key row itself comes and goes (shown once the picture is).
+new ResizeObserver(() => placeKeyBar()).observe(document.getElementById('keybar'));
 
 // Settings > Remote Desktop in the web console (this browser's, under the
 // keys its session-prefs.js uses), as the app's Settings: Confirm Before
@@ -1800,6 +1844,8 @@ function wireTouch(send) {
     const lift = 56;
     let cy = p.y - LOUPE / 2 - lift;
     if (cy - LOUPE / 2 < 8) cy = p.y + LOUPE / 2 + lift;
+    // Not under the key row or the keyboard.
+    cy = Math.min(cy, Math.max(LOUPE / 2 + 8, (video.clientHeight || innerHeight) - LOUPE / 2 - 8));
     const cx = Math.min(Math.max(p.x, LOUPE / 2 + 6), Math.max(LOUPE / 2 + 6, innerWidth - LOUPE / 2 - 6));
     loupeEl.style.left = `${cx - LOUPE / 2}px`;
     loupeEl.style.top = `${cy - LOUPE / 2}px`;

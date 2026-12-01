@@ -5,6 +5,7 @@
 ### Fixed
 
 - **A computer that was briefly on Wi-Fi alone can still be woken from the server:** the server kept only the networks the computer last reported, so after a moment on Wi-Fi alone (just after waking, before its wired link was up) every wake went to its Wi-Fi card, which can't wake it, and missed the Wake Through of the same machine saved as a host. The server now remembers every card a computer has reported, for six months (the address it had there for a month), and wakes its wired card first, in the app's and the web console's wakes too; the agent reports its wired card even before its link is up, and the wake's log names the remembered cards it used.
+- **A phone's keyboard no longer hides part of a computer's screen in the browser viewer:** with the keyboard up, the browser scrolled the session's top out of sight while the viewer still drew the desktop under the keyboard, so neither part could be zoomed or panned to until the keyboard was put away. The desktop now gets the room above the keyboard and Special Keys, as in the app and the web console, and Special Keys keep clear of Android's gesture bar.
 
 ## [1.0.0-dev15] - 2026-10-28
 
