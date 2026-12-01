@@ -25,6 +25,7 @@
   import { capture as captureKeyboard } from '../lib/soft-keyboard.js';
   import { LAYOUTS, guessLayout, strokeFor, ALT_GR, SHIFT } from '../lib/keyboard-layouts.js';
   import { keyPacer } from '../lib/key-pacer.js';
+  import { wheelNotches } from '../lib/wheel.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
   import { filesHostFor } from '../lib/power.js';
   import { sendPicture, smallPicture } from '../lib/picture.js';
@@ -989,9 +990,16 @@
   function wheel(e) {
     e.preventDefault();
     if (viewOnly) return;
+    // In notches: a touchpad's many small movements add up to one at a time
+    // (see wheel.js), as the viewer's and the app's.
+    const n = notches(e.deltaX, e.deltaY, e.deltaMode);
+    if (!n.x && !n.y) return;
     const where = mouseCaptured ? { x: Math.round(virtual.x), y: Math.round(virtual.y) } : at(e);
-    send({ t: 'w', ...where, dx: Math.sign(e.deltaX), dy: Math.sign(e.deltaY) });
+    for (let i = 0; i < Math.max(Math.abs(n.x), Math.abs(n.y)); i++) {
+      send({ t: 'w', ...where, dx: i < Math.abs(n.x) ? Math.sign(n.x) : 0, dy: i < Math.abs(n.y) ? Math.sign(n.y) : 0 });
+    }
   }
+  const notches = wheelNotches();
 
   // Capture Mouse, as the app's: the browser's pointer lock on the desktop.
   // The pointer is drawn where the computer has it, starting where the
