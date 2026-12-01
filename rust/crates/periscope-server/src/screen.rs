@@ -21,7 +21,8 @@
 //! X keysym and PS/2 scancode, extended as 0xE0xx; with no scancode, RDP types
 //! the keysym's character as Unicode; "again": true is RDP's second release
 //! of a typed key, see `RdpInput::ReleaseAgain`), {"t":"c","text"}
-//! (clipboard), {"t":"r","w","h"} (resize the desktop), {"t":"ping","at"}
+//! (clipboard), {"t":"r","w","h","s"} (resize the desktop: the
+//! window in the screen's own pixels, and its scale in percent), {"t":"ping","at"}
 //! (answered at once, for the page's half of the round trip).
 //!
 //! The session's desktop size "server" (VNC) leaves the desktop as the server
@@ -340,6 +341,11 @@ struct Start {
     width: Option<u16>,
     #[serde(default)]
     height: Option<u16>,
+    /// The page's screen scale in percent (200 on a 2x screen): the width and
+    /// height are in the screen's own pixels, and RDP draws at this scale
+    /// unless the host has a Text Size of its own.
+    #[serde(default)]
+    scale: Option<u32>,
     /// RDP: share a folder for this session (a drive on the remote, files on
     /// the page).
     #[serde(default)]
@@ -422,7 +428,10 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
     }
     // A fixed desktop size, or the window's.
     let fixed = opts.get("size").and_then(Value::as_str).and_then(|s| s.split_once('x')).and_then(|(w, h)| Some((w.parse::<u16>().ok()?, h.parse::<u16>().ok()?)));
-    let (w, h) = fixed.unwrap_or((start.width.unwrap_or(1280).clamp(640, 3840), start.height.unwrap_or(720).clamp(480, 2160)));
+    let (w, h) = fixed.unwrap_or_else(|| window_size(i64::from(start.width.unwrap_or(1280)), i64::from(start.height.unwrap_or(720))));
+    // The host's Text Size, when it has one, over the page's screen scale.
+    let text_size = opts.get("scale").and_then(Value::as_u64).map(|n| n as u32);
+    let page_scale = start.scale.filter(|s| (100..=500).contains(s));
     let flag = |k: &str| opts.get(k).and_then(Value::as_bool);
     let seen: Arc<Mutex<Option<String>>> = Arc::default();
     // A folder for this session, if asked for (RDP): a drive on the remote and
@@ -448,7 +457,7 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
         desktop_size: (w, h),
         certificate_pin: pin,
         play_audio: rdp && flag("sound") != Some(false),
-        scale_factor: opts.get("scale").and_then(Value::as_u64).map(|n| n as u32),
+        scale_factor: text_size.or(page_scale).filter(|_| rdp),
         quality: match opts.get("quality").and_then(Value::as_str) {
             Some("auto") => Quality::Auto,
             Some("best") => Quality::Best,
@@ -657,7 +666,7 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
     };
 
     let mut buttons = 0u64;
-    let mut size = (u32::from(w), u32::from(h));
+    let mut size = (u32::from(w), u32::from(h), text_size.or(page_scale).unwrap_or(0));
     let mut quota = tokio::time::interval(std::time::Duration::from_secs(3));
     loop {
         tokio::select! {
@@ -680,7 +689,7 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                             }
                             continue;
                         }
-                        for i in translate(&v, rdp, &mut buttons, &mut size, fixed.is_some() || server_size) {
+                        for i in translate(&v, rdp, &mut buttons, &mut size, fixed.is_some() || server_size, text_size) {
                             if let Input::Vnc(periscope_vnc::VncInput::Resize { width, height }) = i {
                                 *vnc_want.lock().unwrap() = Some((width, height));
                             }
@@ -730,7 +739,10 @@ fn pong(v: &Value) -> Option<String> {
 }
 
 /// The page's input message as input for the session.
-fn translate(v: &Value, rdp: bool, buttons: &mut u64, size: &mut (u32, u32), fixed: bool) -> Vec<Input> {
+///
+/// [size] is the desktop size and scale last asked for; [text_size] is the
+/// host's own Text Size (percent), which a resize keeps over the page's scale.
+fn translate(v: &Value, rdp: bool, buttons: &mut u64, size: &mut (u32, u32, u32), fixed: bool, text_size: Option<u32>) -> Vec<Input> {
     use periscope_rdp::RdpInput as R;
     use periscope_vnc::VncInput as V;
     let num = |k: &str| v[k].as_i64().unwrap_or(0);
@@ -822,11 +834,16 @@ fn translate(v: &Value, rdp: bool, buttons: &mut u64, size: &mut (u32, u32), fix
         // A desktop size chosen for the host stays; the window does not change it.
         Some("r") if fixed => {}
         Some("r") => {
-            let (w, h) = (num("w").clamp(640, 3840) as u32, num("h").clamp(480, 2160) as u32);
-            if (w, h) != *size {
-                *size = (w, h);
+            let (w, h) = window_size(num("w"), num("h"));
+            let (w, h) = (u32::from(w), u32::from(h));
+            // "s": the page's screen scale in percent; w and h are in the
+            // screen's own pixels. A page that doesn't say (an older one
+            // still open) is at 100%, as before.
+            let scale = text_size.or_else(|| v["s"].as_u64().map(|s| s.clamp(100, 500) as u32));
+            if (w, h, scale.unwrap_or(0)) != *size {
+                *size = (w, h, scale.unwrap_or(0));
                 out.push(if rdp {
-                    Input::Rdp(R::Resize { width: w, height: h, scale: None })
+                    Input::Rdp(R::Resize { width: w, height: h, scale })
                 } else {
                     Input::Vnc(V::Resize { width: w as u16, height: h as u16 })
                 });
@@ -835,6 +852,14 @@ fn translate(v: &Value, rdp: bool, buttons: &mut u64, size: &mut (u32, u32), fix
         _ => {}
     }
     out
+}
+
+/// The window's size as a desktop size the server will run: the page sends
+/// its window in the screen's own pixels, so an upright phone at 3x is tall;
+/// each side is kept between a usable least and what one session may cost
+/// to encode here.
+fn window_size(w: i64, h: i64) -> (u16, u16) {
+    (w.clamp(640, 3840) as u16, h.clamp(480, 3840) as u16)
 }
 
 /// The character a keysym types, for a key with no scancode (a phone's
@@ -896,7 +921,7 @@ mod input_tests {
     use serde_json::json;
 
     fn rdp(v: serde_json::Value) -> Vec<R> {
-        translate(&v, true, &mut 0, &mut (1280, 720), false)
+        translate(&v, true, &mut 0, &mut (1280, 720, 0), false, None)
             .into_iter()
             .map(|i| match i {
                 Input::Rdp(r) => r,
@@ -906,7 +931,7 @@ mod input_tests {
     }
 
     fn vnc(v: serde_json::Value, fixed: bool) -> Vec<V> {
-        translate(&v, false, &mut 0, &mut (1280, 720), fixed)
+        translate(&v, false, &mut 0, &mut (1280, 720, 0), fixed, None)
             .into_iter()
             .map(|i| match i {
                 Input::Vnc(v) => v,
@@ -947,6 +972,32 @@ mod input_tests {
     fn a_kept_size_ignores_the_window() {
         assert!(vnc(json!({ "t": "r", "w": 1000, "h": 700 }), true).is_empty());
         assert!(matches!(vnc(json!({ "t": "r", "w": 1000, "h": 700 }), false).as_slice(), [V::Resize { width: 1000, height: 700 }]));
+    }
+
+    #[test]
+    fn a_resize_carries_the_pages_scale_and_the_hosts_text_size_wins() {
+        // A 2x screen: its own pixels, at 200%.
+        assert_eq!(rdp(json!({ "t": "r", "w": 2880, "h": 1620, "s": 200 })), vec![R::Resize { width: 2880, height: 1620, scale: Some(200) }]);
+        // An older page that says no scale: as before.
+        assert_eq!(rdp(json!({ "t": "r", "w": 1000, "h": 700 })), vec![R::Resize { width: 1000, height: 700, scale: None }]);
+        // The host's own Text Size stays, whatever the screen.
+        let with_text_size: Vec<R> = translate(&json!({ "t": "r", "w": 2880, "h": 1620, "s": 200 }), true, &mut 0, &mut (1280, 720, 150), false, Some(150))
+            .into_iter()
+            .map(|i| match i {
+                Input::Rdp(r) => r,
+                Input::Vnc(_) => panic!("VNC input from an RDP session"),
+            })
+            .collect();
+        assert_eq!(with_text_size, vec![R::Resize { width: 2880, height: 1620, scale: Some(150) }]);
+        // The same size at another scale (the browser zoomed) is asked for; the same again is not.
+        let (mut buttons, mut size) = (0u64, (2880u32, 1620u32, 200u32));
+        assert!(translate(&json!({ "t": "r", "w": 2880, "h": 1620, "s": 200 }), true, &mut buttons, &mut size, false, None).is_empty());
+        assert_eq!(translate(&json!({ "t": "r", "w": 2880, "h": 1620, "s": 250 }), true, &mut buttons, &mut size, false, None).len(), 1);
+        // An upright phone at 3x keeps its height; nothing is past what the server runs.
+        assert_eq!(rdp(json!({ "t": "r", "w": 1236, "h": 2340, "s": 300 })), vec![R::Resize { width: 1236, height: 2340, scale: Some(300) }]);
+        assert_eq!(rdp(json!({ "t": "r", "w": 9000, "h": 9000, "s": 900 })), vec![R::Resize { width: 3840, height: 3840, scale: Some(500) }]);
+        // VNC has no scale: the size alone.
+        assert!(matches!(vnc(json!({ "t": "r", "w": 2880, "h": 1620, "s": 200 }), false).as_slice(), [V::Resize { width: 2880, height: 1620 }]));
     }
 
     #[test]
@@ -1000,17 +1051,17 @@ mod tests {
     #[test]
     fn a_captured_mouse_moves_rdp_by_amounts_and_vnc_to_the_page_reckoning() {
         use periscope_rdp::RdpInput as R;
-        let (mut buttons, mut size) = (0u64, (0u32, 0u32));
+        let (mut buttons, mut size) = (0u64, (0u32, 0u32, 0u32));
         let msg = serde_json::json!({ "t": "m", "dx": 7, "dy": -3, "x": 100, "y": 50, "b": 1 });
         assert_eq!(
-            rdp(translate(&msg, true, &mut buttons, &mut size, false)),
+            rdp(translate(&msg, true, &mut buttons, &mut size, false, None)),
             vec![R::PointerMoveBy { dx: 7, dy: -3, at: Some((100, 50)) }, R::Button { button: 0, down: true }]
         );
         // The button's held: only the movement next time.
         let msg = serde_json::json!({ "t": "m", "dx": 1, "dy": 0, "x": 101, "y": 50, "b": 1 });
-        assert_eq!(rdp(translate(&msg, true, &mut buttons, &mut size, false)), vec![R::PointerMoveBy { dx: 1, dy: 0, at: Some((101, 50)) }]);
+        assert_eq!(rdp(translate(&msg, true, &mut buttons, &mut size, false, None)), vec![R::PointerMoveBy { dx: 1, dy: 0, at: Some((101, 50)) }]);
         let mut buttons = 0u64;
-        match translate(&msg, false, &mut buttons, &mut size, false).as_slice() {
+        match translate(&msg, false, &mut buttons, &mut size, false, None).as_slice() {
             [Input::Vnc(periscope_vnc::VncInput::PointerMove { x: 101, y: 50, .. })] => {}
             other => panic!("not a VNC move to the reckoned place: {}", other.len()),
         }
@@ -1027,7 +1078,7 @@ mod ping_tests {
         assert_eq!(p, json!({ "type": "pong", "at": 1234.5 }));
         assert!(pong(&json!({ "t": "p", "x": 1, "y": 2, "b": 0 })).is_none());
         // A ping is never input for the session.
-        let (mut buttons, mut size) = (0u64, (0u32, 0u32));
-        assert!(translate(&json!({ "t": "ping", "at": 1 }), true, &mut buttons, &mut size, false).is_empty());
+        let (mut buttons, mut size) = (0u64, (0u32, 0u32, 0u32));
+        assert!(translate(&json!({ "t": "ping", "at": 1 }), true, &mut buttons, &mut size, false, None).is_empty());
     }
 }

@@ -27,6 +27,7 @@
   import { keyPacer } from '../lib/key-pacer.js';
   import { wheelNotches } from '../lib/wheel.js';
   import { heldKeys } from '../lib/held-keys.js';
+  import { desktopSize } from '../lib/desktop-size.js';
   import { afterEnd, endedOnPurpose, retryDelay, MAX_RETRIES } from '../lib/session-end.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
   import { filesHostFor } from '../lib/power.js';
@@ -431,11 +432,14 @@
     queue = Promise.resolve();
     socket.onopen = () => {
       signingIn = true;
+      // The window in the screen's own pixels, and its scale (see
+      // desktop-size.js), so a dense screen gets a sharp desktop.
       const box = viewerEl?.getBoundingClientRect();
+      const want = desktopSize(box?.width || 1280, box?.height || 720, window.devicePixelRatio || 1);
       socket.send(JSON.stringify({
         username: c.username, password: c.password, domain: c.domain, auth: c.auth, options: c.options, gateway_password: c.gatewayPassword,
         trust: trust ?? null, drive: host?.protocol === 'rdp' && c.useDrive, microphone: host?.protocol === 'rdp' && c.options?.microphone === true,
-        width: Math.round(box?.width || 1280), height: Math.round(box?.height || 720),
+        width: want.w, height: want.h, scale: want.s,
       }));
     };
     socket.onmessage = (e) => {
@@ -600,7 +604,7 @@
   function requestSize() {
     if (kbFocused || !viewerEl) return;
     const b = viewerEl.getBoundingClientRect();
-    send({ t: 'r', w: Math.round(b.width), h: Math.round(b.height) });
+    send({ t: 'r', ...desktopSize(b.width, b.height, window.devicePixelRatio || 1) });
   }
 
   // Shows the view as the model has it.
