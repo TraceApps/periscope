@@ -1405,6 +1405,7 @@ export const STRINGS = {
   "sessionDetails": "Details",
   "sessionDomainOptional": "Domain (Optional)",
   "sessionEndedDetail": "The session ended.",
+  "sessionEndedRemotely": "The session was ended on {host}.",
   "sessionEndedTitle": "Disconnected from {host}",
   "sessionExitFullScreen": "Exit Full Screen",
   "sessionFilesSentToDrive": "{count, plural, =1{Sent to the Periscope drive on the computer.} other{{count} files sent to the Periscope drive on the computer.}}",

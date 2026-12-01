@@ -10,7 +10,9 @@
   let now = $state(Date.now());
   const tick = setInterval(() => (now = Date.now()), 250);
   onDestroy(() => clearInterval(tick));
-  const left = $derived(at ? Math.max(1, Math.ceil((at - now) / 1000)) : 0);
+  // Read afresh whenever the tick or the time asked for changes, so a new
+  // wait never shows a second too many.
+  const left = $derived(at ? Math.max(1, Math.ceil((at - Math.max(now, Date.now())) / 1000)) : 0);
 </script>
 
 <div class="reconnecting" role="status">

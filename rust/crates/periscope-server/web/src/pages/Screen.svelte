@@ -26,6 +26,8 @@
   import { LAYOUTS, guessLayout, strokeFor, ALT_GR, SHIFT } from '../lib/keyboard-layouts.js';
   import { keyPacer } from '../lib/key-pacer.js';
   import { wheelNotches } from '../lib/wheel.js';
+  import { heldKeys } from '../lib/held-keys.js';
+  import { afterEnd, endedOnPurpose, retryDelay, MAX_RETRIES } from '../lib/session-end.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
   import { filesHostFor } from '../lib/power.js';
   import { sendPicture, smallPicture } from '../lib/picture.js';
@@ -83,6 +85,7 @@
   let attempts = $state(0);
   let reconnecting = $state(false);
   let retryTimer = null;
+  let stableTimer = null;
   // Recording and picture-in-picture, from the canvas.
   let recorder = null, recDest = null, recTick = null, recStart = 0, pipVideo = null;
   let recording = $state(false);
@@ -111,7 +114,9 @@
   $effect(() => {
     const first = setTimeout(() => keepPicture(false), 8000);
     const every = setInterval(() => keepPicture(false), 60000);
-    const closing = () => keepPicture(true);
+    // The tab closing: its picture is kept, and what was being recorded is
+    // saved (the viewer does the same).
+    const closing = () => { keepPicture(true); stopRecording(); };
     addEventListener('pagehide', closing);
     return () => {
       clearTimeout(first);
@@ -333,6 +338,7 @@
     micStop(true);
     leaving = true;
     clearTimeout(retryTimer);
+    clearTimeout(stableTimer);
     reconnecting = false;
     stopRecording();
     try { pipVideo?.srcObject && document.pictureInPictureElement === pipVideo && document.exitPictureInPicture(); } catch {}
@@ -417,6 +423,10 @@
     }
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     socket = new WebSocket(`${proto}://${location.host}/api/hosts/${id}/screen`);
+    // This connection, and whether the server has said it's over (its
+    // socket closing after that isn't a second drop).
+    const mine = socket;
+    let over = false;
     socket.binaryType = 'arraybuffer';
     queue = Promise.resolve();
     socket.onopen = () => {
@@ -432,7 +442,17 @@
       if (typeof e.data === 'string') {
         const m = JSON.parse(e.data);
         if (m.type === 'ready') {
-          if (reconnecting) { reconnecting = false; attempts = 0; say(t('sessionReconnected')); }
+          if (reconnecting) {
+            reconnecting = false;
+            error = '';
+            technical = '';
+            say(t('sessionReconnected'));
+            // Back for half a minute before the count starts over, as the
+            // app's: a computer that lets it in and drops it each time is
+            // given up on after three.
+            clearTimeout(stableTimer);
+            stableTimer = setTimeout(() => { attempts = 0; }, 30000);
+          }
           if (stage !== 'screen') {
             stage = 'screen';
             password = '';
@@ -459,36 +479,82 @@
         else if (m.type === 'clipboard') clipboardText = m.text;
         else if (m.type === 'drive') { drive = m.token; loadFiles(); }
         else if (m.type === 'mic') { if (m.rate > 0) micStart(m.rate); else micStop(false); }
-        else if (m.type === 'hostkey') { ask = m; stage = 'form'; }
-        else if (m.type === 'error') { micStop(true); error = m.error; technical = m.technical ?? ''; reconnecting = false; stage = stage === 'screen' && pictured ? 'ended' : 'failed'; }
-        else if (m.type === 'closed') { micStop(true); stage = 'ended'; }
+        else if (m.type === 'hostkey') { over = true; finish('form'); ask = m; }
+        else if (m.type === 'error' || m.type === 'closed') {
+          // The session is over on the server's side: its socket goes (and
+          // its place among the server's open desktops with it).
+          over = true;
+          try { mine.close(); } catch {}
+          const hadPicture = stage === 'screen' && pictured;
+          // The link from the server to the computer dropped (or a retry
+          // found it still down): signed in again, as the app does. Not an
+          // end made on purpose at the computer.
+          if (afterEnd(m, { hadPicture, haveSignIn: !!creds, attempts }) === 'retry') {
+            error = m.error ?? '';
+            technical = m.technical ?? '';
+            reconnect();
+            return;
+          }
+          const onPurpose = endedOnPurpose(m.technical ?? m.error ?? null);
+          error = onPurpose && hadPicture ? t('sessionEndedRemotely', { host: host?.label ?? '' }) : m.error ?? (hadPicture && attempts >= MAX_RETRIES ? t('sessionConnectionLost') : '');
+          technical = m.technical ?? (onPurpose && hadPicture ? m.error ?? '' : '');
+          finish(m.type === 'closed' || hadPicture ? 'ended' : 'failed');
+        }
       } else {
         const data = e.data;
         received += data.byteLength;
         queue = queue.then(() => draw(data)).catch(() => {});
       }
     };
-    const mine = socket;
     socket.onclose = () => {
-      if (mine !== socket || leaving) return;
+      if (mine !== socket || leaving || over) return;
       // Gone before the first picture: it never got in.
       if (stage === 'screen' && pictured) reconnect();
-      else if (stage === 'connecting' || stage === 'screen') { stage = 'failed'; error ||= t('sessionClosedByServer'); }
+      else if (stage === 'connecting' || stage === 'screen') { error ||= t('sessionClosedByServer'); finish('failed'); }
     };
+  }
+
+  // The session is over (ended, failed, or back at the form for a
+  // certificate): nothing of it is left running. What was being recorded is
+  // saved, a captured mouse is yours again (or the page's buttons couldn't
+  // be clicked), and full screen is left, since it shows only the desktop.
+  function finish(to) {
+    micStop(true);
+    clearTimeout(retryTimer);
+    clearTimeout(stableTimer);
+    retryAt = 0;
+    reconnecting = false;
+    stopRecording();
+    releaseMouse();
+    letGo();
+    pacer.cancel();
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    stage = to;
   }
 
   // The connection dropped while it was in use: sign in again, a few times,
   // with what was typed, which is only in this tab's memory.
   function reconnect() {
-    if (!creds || attempts >= 3) { reconnecting = false; creds = null; stage = 'ended'; error ||= t('sessionConnectionLost'); return; }
+    // Out of tries: ended, with what was typed kept (in this tab only), so
+    // Reconnect signs in again however the session ended.
+    if (!creds || attempts >= MAX_RETRIES) { error ||= t('sessionConnectionLost'); finish('ended'); return; }
     attempts++;
     reconnecting = true;
+    clearTimeout(stableTimer);
+    // What was recorded is saved now, whether or not it connects again, and
+    // a captured mouse is let go: the note's buttons need a pointer.
+    stopRecording();
+    releaseMouse();
+    // Nothing is held on a computer that isn't there; typed keys still
+    // waiting are dropped.
+    letGo();
+    pacer.cancel();
     // The old session's microphone stops with it; the new one asks for it again.
     micStop(false);
     clearInterval(driveTimer);
     drive = null; filesOpen = false;
     // 2, 4, then 8 s, as the app waits, counted down in the note.
-    retryAt = Date.now() + 1000 * (1 << attempts);
+    retryAt = Date.now() + retryDelay(attempts);
     retryTimer = setTimeout(retryNow, retryAt - Date.now());
   }
   // When the next try starts (0 once it has).
@@ -1034,7 +1100,33 @@
     // The page's own shortcuts stay with the page only when it isn't focused.
     e.preventDefault();
     if (viewOnly) return;
-    send({ t: 'k', sym: keysym(e), code: scancode(e), down });
+    const id = e.code || e.key, sym = keysym(e), code = scancode(e);
+    // A modifier whose release went to another window is let go first.
+    held.reconcile(e);
+    if (down) held.press(id, sym, code);
+    else held.released(id);
+    send({ t: 'k', sym, code, down });
+  }
+  // The keys down on the computer (see held-keys.js), let go when the page
+  // loses focus or is hidden, or stops controlling: their releases would
+  // never come, and a held Alt or Win makes every key after it a shortcut.
+  const held = heldKeys((sym, code) => send({ t: 'k', sym, code, down: false }));
+  function letGo() {
+    held.letGo();
+    kbHeld.clear();
+  }
+  $effect(() => {
+    const hidden = () => { if (document.hidden) letGo(); };
+    addEventListener('blur', letGo);
+    document.addEventListener('visibilitychange', hidden);
+    return () => { removeEventListener('blur', letGo); document.removeEventListener('visibilitychange', hidden); };
+  });
+  // Only watching from here on: what's held is let go first (its release
+  // would be dropped), and a captured mouse is yours again.
+  function watchOnly(on) {
+    if (on) { letGo(); releaseMouse(); }
+    viewOnly = on;
+    say(on ? t('sessionViewOnlyOn') : t('sessionViewOnlyOff'));
   }
 
   // Typing from the phone's keyboard (see soft-keyboard.js). Over RDP a
@@ -1387,7 +1479,7 @@
   <input type="file" multiple hidden bind:this={sendInput} onchange={(e) => { sendFiles(e.currentTarget.files); e.currentTarget.value = ''; }}>
   <textarea class="kb-capture" bind:this={kbEl} aria-label={t('sessionTypeOnComputer')} tabindex="-1" rows="1"
     inputmode="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send"
-    onfocus={() => kbFocus(true)} onblur={() => kbFocus(false)}
+    onfocus={() => kbFocus(true)} onblur={() => { letGo(); kbFocus(false); }}
     onkeydown={(e) => kbKey(e, true)} onkeyup={(e) => kbKey(e, false)} onpaste={paste}></textarea>
   <div class="holder" bind:this={holder} role="presentation"
     onpointerdown={pointerDown} onpointermove={pointerMove} onpointerup={pointerUp} onpointercancel={pointerUp}
@@ -1403,6 +1495,7 @@
       onwheel={wheel}
       onkeydown={(e) => key(e, true)}
       onkeyup={(e) => key(e, false)}
+      onblur={letGo}
       onpaste={paste}
     ></canvas>
     {#if stage === 'screen' && size.width && ((touchy && touchMode === 'trackpad' && !viewOnly) || mouseCaptured)}
@@ -1450,7 +1543,7 @@
         {/if}
         {#if viewOnly}
           <button class="icon" type="button" title={t('sessionViewOnlyBadge')} aria-label={t('sessionViewOnlyBadge')} aria-pressed="true"
-            onclick={() => { viewOnly = false; say(t('sessionViewOnlyOff')); }}><Icon name="eyeglasses" size={22} /></button>
+            onclick={() => watchOnly(false)}><Icon name="eyeglasses" size={22} /></button>
         {/if}
         {#if wide}
         <button class="icon" type="button" title={shown.fitted ? t('sessionActualSize') : t('sessionFitToWindow')} aria-label={shown.fitted ? t('sessionActualSize') : t('sessionFitToWindow')}
@@ -1509,7 +1602,7 @@
           {/if}
           <!-- In the app's groups: keys, files, what you see, the machine,
                and leaving. -->
-          <button class="item" role="menuitem" type="button" onclick={() => { viewOnly = !viewOnly; if (viewOnly) releaseMouse(); menuOpen = false; say(viewOnly ? t('sessionViewOnlyOn') : t('sessionViewOnlyOff')); }}>
+          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; watchOnly(!viewOnly); }}>
             <Icon name={viewOnly ? 'hand-grabbing' : 'eyeglasses'} size={20} />{viewOnly ? t('sessionTakeControl') : t('sessionViewOnly')}</button>
           {#if canCapture && !viewOnly}
             <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; mouseCaptured ? releaseMouse() : captureMouse(); }}>

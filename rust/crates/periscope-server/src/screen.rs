@@ -7,7 +7,8 @@
 //!
 //! Messages to the page: text JSON ({"type":"ready"|"size"|"clipboard"|
 //! "hostkey"|"error"|"closed"}, an error with "technical": the reason as the
-//! protocol gave it, when "error" puts it another way; {"type":"link","rtt"}: the round trip from
+//! protocol gave it, when "error" puts it another way, and "final": true when
+//! the page shouldn't sign in again by itself; {"type":"link","rtt"}: the round trip from
 //! the server to the computer in ms, about once a second; {"type":"pong","at"}:
 //! a ping's answer, with its "at"), and binary pictures, little-endian:
 //!   1: x, y, w, h (u16 each), then the rectangle's RGBA, raw-deflated;
@@ -662,7 +663,8 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
         tokio::select! {
             _ = quota.tick(), if drive_path.is_some() => {
                 if drive_path.as_deref().is_some_and(crate::drive::over_quota) {
-                    let full = json!({ "type": "error", "error": "The remote computer filled Shared Files, so the session ended." });
+                    // "final": the server's own decision, not a drop to come back from.
+                    let full = json!({ "type": "error", "final": true, "error": "The remote computer filled Shared Files, so the session ended." });
                     let _ = socket.send(Message::Text(full.to_string().into())).await;
                     break;
                 }
