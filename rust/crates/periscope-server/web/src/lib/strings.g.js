@@ -1621,7 +1621,7 @@ export const STRINGS = {
   "shareLinkAnyNumber": "Any number",
   "shareLinkAsk": "Ask at the computer first",
   "shareLinkAskBody": "Someone there allows each viewer. Turn it off for a computer nobody sits at.",
-  "shareLinkBody": "A link to watch {name}, for someone with no account. They see the screen and can't touch it. It stops working when time is up, and a session made through it ends then.",
+  "shareLinkBody": "A link to watch {name}, for someone with no account. They see the screen, hear its sound and can't touch it. It stops working when time is up, and a session made through it ends then.",
   "shareLinkInUse": "someone is connected now",
   "shareLinkMadeBy": "made by {name}",
   "shareLinkMake": "Make a Link",

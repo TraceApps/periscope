@@ -44,6 +44,10 @@ pub struct State {
     /// The viewer it's with (its fingerprint), and its name.
     with: Option<String>,
     pub viewer_name: Option<String>,
+    /// A share link's guest (nobody in particular, let in as "Guest (link
+    /// 3fK2)"): their page has no chat, and one that sends it anyway isn't
+    /// heard, so a link can't be used to put notifications on the computer.
+    guest: bool,
     /// Goes up with every message, for the settings page to notice.
     pub revision: u64,
 }
@@ -60,6 +64,7 @@ impl State {
         // Its name as shown to people: without the device ("Jay (Chrome
         // on Android)" is Jay).
         self.viewer_name = Some(name.split(" (").next().unwrap_or(name).trim().to_owned());
+        self.guest = name.starts_with("Guest (link ");
     }
 
     /// Over: nothing of it kept.
@@ -71,6 +76,9 @@ impl State {
     /// A message from the viewer: Some when it's new (one sent again after a
     /// reconnect is taken once).
     pub fn from_viewer(&mut self, id: &str, text: &str) -> Option<Message> {
+        if self.guest {
+            return None;
+        }
         let text = clean(text)?;
         if self.messages.iter().any(|m| !m.here && m.id == id) {
             return None;
@@ -137,5 +145,11 @@ mod tests {
         assert_eq!(chat.messages.len(), 2);
         chat.begin("BB", "Ann");
         assert!(chat.messages.is_empty() && chat.to_send.is_empty());
+        // A share link's guest isn't heard, whatever their page sends.
+        chat.begin("CC", "Guest (link 3fK2) (Chrome on Linux)");
+        assert!(chat.from_viewer("9", "click this").is_none());
+        // Someone called Guest who signed in is.
+        chat.begin("DD", "Guest (Chrome on Linux)");
+        assert!(chat.from_viewer("9", "hello").is_some());
     }
 }

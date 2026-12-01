@@ -225,6 +225,9 @@ export class HelpDevice {
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
       if (m.type === 'connect') this.arrive(m).catch((err) => this.refuse(m.id, err));
+      // End Session on the server: whoever is watching is dropped; the
+      // person here still decides who comes back.
+      else if (m.type === 'disconnect' && this.viewer) this.gone(this.viewer);
     };
     ws.onclose = () => {
       if (this.ws !== ws || this.stopped) return;

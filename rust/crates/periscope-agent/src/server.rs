@@ -535,8 +535,11 @@ fn handle(
             }
             None
         }
-        // End whoever is connected (the Sessions page on the server).
-        "disconnect" if !help => {
+        // End whoever is connected (the Sessions page on the server, a share
+        // link turned off, access taken away). In a help session too: it
+        // only drops the one watching, and the person still decides who
+        // comes back.
+        "disconnect" => {
             DISCONNECT.store(true, std::sync::atomic::Ordering::SeqCst);
             None
         }
@@ -572,7 +575,9 @@ fn handle(
         // Tell whoever's at the computer when a viewer connects and leaves,
         // or don't (the computer's page on the server); what it can do is
         // said again, with the setting as it is now.
-        "connection_notices" => {
+        // Never in a help session, which writes nothing here and always
+        // says who's connected.
+        "connection_notices" if !help => {
             let mut access = crate::access::Access::load();
             access.quiet_connections = m["on"].as_bool() == Some(false);
             if let Err(e) = access.save() {

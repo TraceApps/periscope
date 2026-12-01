@@ -12,8 +12,19 @@
 - **A share link with no opens left stays listed while its time lasts,** marked "someone is connected now" while its guest is, so it can be turned off; it vanished from the list before, with its guest still connected.
 - **The address sign-in limits and Activity go by is the one the proxy saw:** behind a proxy, the first `X-Forwarded-For` entry (whatever the caller sent) was believed; the server now takes the entry the nearest proxy added. `PERISCOPE_TRUSTED_PROXIES` says how many proxies are in front when it's more than one, or `0` for none.
 
+- **A computer's notes, and who else it's shared with, are for those who manage it:** anyone it was shared with, watch-only included, could read both.
+- **Sign-in limits can't be used to keep someone out:** five wrong tries a minute for a username held it for everyone, its owner with the right password included. They hold only the address they came from now (thirty a minute from everywhere together still holds the name), and a wrong current password under Account counts as a wrong sign-in.
+- **A share link's guest can't put chat notifications on the computer,** and a link can't be made for a help session.
+
+### Changed
+
+- **A share link's words say what it gives:** the screen and its sound, to one viewer at a time (while they're connected nobody else can be, you included).
+
 ### Fixed
 
+- **End Session works on a help session:** the server said it had ended while the computer, browser or phone being helped ignored it. A phone ends the whole help session; a computer or browser drops whoever is watching.
+- **A guest whose share link was turned off or ran out is told so:** "This Link No Longer Works", at once, where Reconnect used to try for a minute and a half and then blame the connection.
+- **Connection notices can't be turned off for a computer being helped.**
 - **The question at a computer says "watch" for someone who can't control it,** names files and the clipboard where they were given those, and leaves out the View Only choice for someone who may only watch; it said "see and control" of every viewer.
 - **The app opens password reset links:** Use an Invite or Reset Link only took invite links.
 - **The docs and Session Info say when a session goes through the server:** a browser that can't connect directly or through the relay is carried by the server over HTTPS, which can see it; Session Info in the browser viewer said "Encrypted (WebRTC)" there, and the docs said the server never sees a session. Security now has "What the Server Can and Can't See", and how to report a vulnerability.

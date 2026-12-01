@@ -28,8 +28,28 @@ use crate::guard::Guess;
 const COOKIE: &str = "periscope_session";
 /// How long a sign-in lasts without being used.
 pub(crate) const SESSION_DAYS: i64 = 30;
-/// Wrong passwords for a username before it's held off for a minute.
+/// Wrong passwords for a username from one address before that address is
+/// held off it for a minute.
 const TRIES: u32 = 5;
+/// Wrong passwords for a username from everywhere together before it's held
+/// off for everyone for a minute: high enough that someone can't keep a
+/// person out of their own account with a handful of wrong tries a minute
+/// (which five, counted by username alone, allowed), low enough to slow a
+/// guesser who comes from many addresses.
+const TRIES_ALL: u32 = 30;
+
+/// The keys a sign-in's wrong tries are counted under: the username from
+/// this address, and the username from anywhere.
+fn hold_keys(username: &str, ip: &ClientIp) -> (String, String) {
+    let user = username.trim().to_lowercase();
+    (format!("{user}\n{}", ip.0.as_deref().unwrap_or("")), user)
+}
+
+/// Whether a count of wrong tries, as kept, still holds: [most] or more
+/// within the last minute.
+fn holds(kept: Option<&(u32, Instant)>, most: u32) -> bool {
+    kept.is_some_and(|(n, at)| *n >= most && at.elapsed() < Duration::from_secs(60))
+}
 
 /// An error as the API answers it: a status and a sentence for a person.
 #[derive(Debug)]
@@ -418,12 +438,10 @@ pub async fn login(State(app): State<Arc<App>>, ip: ClientIp, Json(l): Json<Logi
             "Passwords are turned off here. Sign in with one of the buttons.",
         ));
     }
-    let key = l.username.trim().to_lowercase();
+    let (key, key_all) = hold_keys(&l.username, &ip);
     let held = {
         let failures = app.failures.lock().unwrap();
-        failures
-            .get(&key)
-            .is_some_and(|(n, at)| *n >= TRIES && at.elapsed() < Duration::from_secs(60))
+        holds(failures.get(&key), TRIES) || holds(failures.get(&key_all), TRIES_ALL)
     };
     app.limits.check(&ip, Guess::SignIn)?;
     if held {
@@ -479,11 +497,13 @@ pub async fn login(State(app): State<Arc<App>>, ip: ClientIp, Json(l): Json<Logi
             &ip,
         );
         let mut failures = app.failures.lock().unwrap();
-        let entry = failures.entry(key).or_insert((0, Instant::now()));
-        if entry.1.elapsed() > Duration::from_secs(60) {
-            *entry = (0, Instant::now());
+        for key in [key, key_all] {
+            let entry = failures.entry(key).or_insert((0, Instant::now()));
+            if entry.1.elapsed() > Duration::from_secs(60) {
+                *entry = (0, Instant::now());
+            }
+            entry.0 += 1;
         }
-        entry.0 += 1;
         if wrong_code {
             return Ok((
                 StatusCode::UNAUTHORIZED,
@@ -496,6 +516,8 @@ pub async fn login(State(app): State<Arc<App>>, ip: ClientIp, Json(l): Json<Logi
             "That username and password don't match.",
         ));
     };
+    // Their own slate is clean; the count across everyone runs out by itself
+    // (or a right guess among wrong ones would wipe it for the guesser).
     app.failures.lock().unwrap().remove(&key);
     let token = start_session(&app, id)?;
     activity::record(
@@ -578,6 +600,24 @@ mod tests {
 
 #[cfg(test)]
 mod strength_tests {
+    #[test]
+    fn wrong_tries_from_one_place_dont_keep_the_person_out_from_another() {
+        let here = ClientIp(Some("203.0.113.7".to_owned()));
+        let there = ClientIp(Some("198.51.100.4".to_owned()));
+        let (mine, all) = hold_keys(" Alex ", &here);
+        let (theirs, all_too) = hold_keys("alex", &there);
+        // Counted apart by address, together by username.
+        assert_ne!(mine, theirs);
+        assert_eq!(all, all_too);
+        let now = Instant::now();
+        // Five wrong from there hold that address off the name...
+        assert!(holds(Some(&(TRIES, now)), TRIES));
+        // ...and nobody else: the count for everyone is far from its limit.
+        assert!(!holds(Some(&(TRIES, now)), TRIES_ALL));
+        assert!(!holds(None, TRIES));
+        assert!(holds(Some(&(TRIES_ALL, now)), TRIES_ALL));
+    }
+
     use super::*;
 
     #[test]

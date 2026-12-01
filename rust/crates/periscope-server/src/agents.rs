@@ -64,6 +64,10 @@ pub struct Live {
     /// Who the one watching is, worked out from [vouched] when the agent
     /// said they were in (so later entries can't push it out).
     pub viewer_user: Option<i64>,
+    /// Who the server just let in, by the name the agent will know them
+    /// under, until the agent says who's watching: a link turned off or
+    /// access taken away in that moment still finds its session.
+    pub arriving: Option<(String, std::time::Instant)>,
     pub since: i64,
     /// Where an update it was told to make has got to, as it last said:
     /// `{state, percent?, detail?}` (state: sent, downloading, waiting,
@@ -185,6 +189,24 @@ pub async fn ping_now(app: &App, id: i64, count: usize) -> Option<Vec<Option<f64
     Some(out)
 }
 
+/// Notes that someone was just let in to computer [id] as [label] (a
+/// person, or a link's guest), until the agent says who's watching.
+pub fn note_arriving(app: &App, id: i64, label: &str) {
+    if let Some(live) = app.agents.lock().unwrap().get_mut(&id) {
+        live.arriving = Some((label.to_owned(), std::time::Instant::now()));
+    }
+}
+
+impl Live {
+    /// Who's watching, as the agent names them: or, in the moment before it
+    /// has said, whoever the server just let in.
+    pub fn watching(&self) -> Option<&str> {
+        self.viewer.as_deref().or_else(|| {
+            self.arriving.as_ref().filter(|(_, at)| at.elapsed() < std::time::Duration::from_secs(30)).map(|(label, _)| label.as_str())
+        })
+    }
+}
+
 /// Notes that person [user] was let in to computer [id] as [label].
 pub fn note_vouched(app: &App, id: i64, label: &str, user: i64) {
     if let Some(live) = app.agents.lock().unwrap().get_mut(&id) {
@@ -227,7 +249,8 @@ pub fn end_sessions_of(app: &App, user: i64, name: &str, which: impl Fn(i64) -> 
     let agents = app.agents.lock().unwrap();
     let mut ended = 0;
     for (id, live) in agents.iter() {
-        if which(*id) && is_session_of(live.viewer.as_deref(), live.viewer_user, user, name) {
+        let known = live.viewer_user.or_else(|| live.watching().and_then(|v| user_of(&live.vouched, v)));
+        if which(*id) && is_session_of(live.watching(), known, user, name) {
             let _ = live.tx.send(serde_json::json!({ "type": "disconnect" }).to_string());
             ended += 1;
         }
@@ -590,6 +613,7 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
             viewer: None,
             vouched,
             viewer_user: None,
+            arriving: None,
             update: None,
             reports_update: false,
             controller_support: None,
@@ -925,6 +949,7 @@ fn handle(app: &App, id: i64, text: &str) {
                     return;
                 }
                 live.viewer_user = viewer.as_deref().and_then(|v| user_of(&live.vouched, v));
+                live.arriving = None;
                 let before = std::mem::replace(&mut live.viewer, viewer.clone());
                 let since = std::mem::replace(&mut live.since, now());
                 (before, since)

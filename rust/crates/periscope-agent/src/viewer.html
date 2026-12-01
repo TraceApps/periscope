@@ -4149,7 +4149,9 @@ async function open(ready, bridge = useBridge) {
         leaving = true;
         c.pc.close();
         say('');
+        // A share link's guest: the likeliest reason is the link itself.
         showEnded(line === 'e stopped' || about.id === 'android' || about.points ? `The session was ended on ${COMPUTER}.`
+          : CONFIG.guest ? `The session on ${COMPUTER} was ended. The link may have been turned off, or its time may be up.`
           : `The session on ${COMPUTER} was ended from the server.`);
       }
       // Where the computer's pointer is.
@@ -4288,7 +4290,9 @@ async function open(ready, bridge = useBridge) {
       const err = new Error(why);
       // Refused (signed out, not theirs, gone), not a network or a computer
       // that isn't there yet (offline for a moment is worth waiting out).
-      err.final = [401, 403, 404].includes(res.status);
+      // 410: a share link turned off or out of time, which no retry mends.
+      err.final = [401, 403, 404, 410].includes(res.status);
+      err.gone = res.status === 410;
       throw err;
     }
     answer = await res.text();
@@ -4441,7 +4445,8 @@ async function reconnect({ quiet = false, asked = false } = {}) {
       if (gone()) return;
       if (e.final) {
         say(''); hideRetry();
-        showEnded(e.message, everLive ? 'Disconnected' : "Couldn't Connect", everLive ? 'Reconnect' : 'Try Again');
+        if (e.gone) linkGone(e.message);
+        else showEnded(e.message, everLive ? 'Disconnected' : "Couldn't Connect", everLive ? 'Reconnect' : 'Try Again');
         reconnecting = false;
         return;
       }
@@ -5080,15 +5085,19 @@ async function connect() {
 
 // Turned away (the computer went offline, the server said no): said with a
 // way to try again, and back, rather than words on a page with no way out.
-// A share link that no longer works: said on the page, with nothing to try.
-if (CONFIG.guest?.gone) {
+// A share link that no longer works (turned off, out of time or opens):
+// said on the page, with nothing to try, when it's opened and when a
+// session through it ends and can't come back.
+function linkGone(why) {
   say('');
-  showEnded(CONFIG.guest.gone, "Couldn't Connect", 'Try Again');
+  showEnded(why, "Couldn't Connect", 'Try Again');
   stateParts('endedTitle').textContent = 'This Link No Longer Works';
   stateParts('again').hidden = true;
   stateParts('stateBroken').hidden = true;
   stateParts('stateMark').hidden = false;
-} else connect().catch(e => { say(''); showEnded(e.message, "Couldn't Connect", 'Try Again'); });
+}
+if (CONFIG.guest?.gone) linkGone(CONFIG.guest.gone);
+else connect().catch(e => { say(''); if (e.gone) linkGone(e.message); else showEnded(e.message, "Couldn't Connect", 'Try Again'); });
 </script>
 </body>
 </html>

@@ -683,11 +683,13 @@ pub async fn detail(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
     }
     out["machine"] = shown;
     out["address"] = json!(address);
-    out["notes"] = json!(notes);
+    // Its owner's notes (people keep door codes there) and who else it's
+    // shared with are for those who manage it, not everyone it's shared with.
+    out["notes"] = json!(if device.manage { notes } else { String::new() });
     let diagnostics = diagnostics.filter(|u| *u > now());
     out["diagnostics_until"] = json!(diagnostics);
     out["diagnostics_keep"] = json!(diagnostics == Some(DIAGNOSTICS_KEEP));
-    out["shared_names"] = json!(shared_with);
+    out["shared_names"] = json!(if device.manage { shared_with } else { Vec::new() });
     out["history"] = json!(history);
     drop(db);
     // How quickly it's been answering the server, the last hour.
@@ -1058,7 +1060,12 @@ pub async fn connection_notices(
     let name: String = {
         let db = app.db.lock().unwrap();
         manageable(&db, &user, id)?;
-        db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))?
+        let (name, temporary): (String, bool) = db.query_row("SELECT name, temporary FROM devices WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        // Someone being helped is always told who's connected.
+        if temporary {
+            return Err(ApiError::new(StatusCode::CONFLICT, "A help session always says who's connected."));
+        }
+        name
     };
     {
         let agents = app.agents.lock().unwrap();

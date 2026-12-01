@@ -434,6 +434,12 @@ class HelpSession extends ChangeNotifier {
     } on FormatException {
       return;
     }
+    // End Session on the server: the phone has no way to drop only the
+    // one watching, so the help session ends, as when the helper ends it.
+    if (m is Map && m['type'] == 'disconnect') {
+      if (watcher != null) unawaited(end(byHelper: true));
+      return;
+    }
     if (m is! Map || m['type'] != 'connect') return;
     final id = m['id'];
     try {

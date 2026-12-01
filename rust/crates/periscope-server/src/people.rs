@@ -536,6 +536,9 @@ pub async fn change_password(
     ip: ClientIp,
     Json(p): Json<NewPassword>,
 ) -> ApiResult<Json<Value>> {
+    // A wrong current password counts as a wrong sign-in from here, so a
+    // borrowed session can't be used to guess it.
+    app.limits.check(&ip, crate::guard::Guess::SignIn)?;
     let db = app.db.lock().unwrap();
     check_password(
         &p.password,
@@ -544,6 +547,7 @@ pub async fn change_password(
     )?;
     let stored: String = db.query_row("SELECT password FROM users WHERE id = ?1", params![user.id], |r| r.get(0))?;
     if !matches(&p.current, &stored) {
+        app.limits.failed(&ip, crate::guard::Guess::SignIn);
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "Your current password isn't right."));
     }
     db.execute("UPDATE users SET password = ?1 WHERE id = ?2", params![hash(&p.password)?, user.id])?;

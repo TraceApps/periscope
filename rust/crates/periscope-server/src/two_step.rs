@@ -253,8 +253,9 @@ pub async fn turn_off(
     ip: ClientIp,
     Json(p): Json<Password>,
 ) -> ApiResult<Json<Value>> {
+    app.limits.check(&ip, crate::guard::Guess::SignIn)?;
     let db = app.db.lock().unwrap();
-    password_right(&db, user.id, &p.password)?;
+    password_right(&db, user.id, &p.password).inspect_err(|_| app.limits.failed(&ip, crate::guard::Guess::SignIn))?;
     db.execute("UPDATE users SET totp_secret = NULL, totp_step = 0 WHERE id = ?1", params![user.id])?;
     db.execute("DELETE FROM recovery_codes WHERE user_id = ?1", params![user.id])?;
     activity::record(&db, Actor::User(&user), "two_step_off", None, json!({}), &ip);
@@ -268,8 +269,9 @@ pub async fn recovery_codes(
     ip: ClientIp,
     Json(p): Json<Password>,
 ) -> ApiResult<Json<Value>> {
+    app.limits.check(&ip, crate::guard::Guess::SignIn)?;
     let db = app.db.lock().unwrap();
-    password_right(&db, user.id, &p.password)?;
+    password_right(&db, user.id, &p.password).inspect_err(|_| app.limits.failed(&ip, crate::guard::Guess::SignIn))?;
     if !is_on(&db, user.id) {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "Two-step verification is off."));
     }

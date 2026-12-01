@@ -12277,7 +12277,7 @@ abstract class AppLocalizations {
   /// No description provided for @shareLinkBody.
   ///
   /// In en, this message translates to:
-  /// **'A link to watch {name}, for someone with no account. They see the screen and can\'t touch it. It stops working when time is up, and a session made through it ends then.'**
+  /// **'A link to watch {name}, for someone with no account. They see the screen, hear its sound and can\'t touch it. It stops working when time is up, and a session made through it ends then.'**
   String shareLinkBody(String name);
 
   /// No description provided for @shareLinkMake.
@@ -12307,7 +12307,7 @@ abstract class AppLocalizations {
   /// No description provided for @shareLinkDialogBody.
   ///
   /// In en, this message translates to:
-  /// **'Anyone with the link can watch this computer\'s screen until it runs out. They can\'t use the mouse, keyboard, files or clipboard.'**
+  /// **'Anyone with the link can watch this computer\'s screen and hear its sound until it runs out, one viewer at a time: while they\'re connected nobody else can be, you included. They can\'t use the mouse, keyboard, files or clipboard.'**
   String get shareLinkDialogBody;
 
   /// No description provided for @shareLinkWorksFor.

@@ -58,6 +58,12 @@ pub async fn make(
     {
         let db = app.db.lock().unwrap();
         manageable(&db, &user, id)?;
+        // Not for a help session: the person being helped agreed to one
+        // helper, not to a link anyone could open.
+        let temporary: bool = db.query_row("SELECT temporary FROM devices WHERE id = ?1", params![id], |r| r.get(0))?;
+        if temporary {
+            return Err(ApiError::new(StatusCode::CONFLICT, "A help session can't be shared by a link."));
+        }
         let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))?;
         db.execute(
             "INSERT INTO share_links (token, device_id, created_by, created, expires, uses_left, ask) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -89,7 +95,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User, headers: HeaderMap, P
         })?
         .collect::<Result<Vec<_>, _>>()?
     };
-    let viewer = app.agents.lock().unwrap().get(&id).and_then(|live| live.viewer.clone());
+    let viewer = app.agents.lock().unwrap().get(&id).and_then(|live| live.watching().map(str::to_owned));
     for link in &mut links {
         let token = link["token"].as_str().unwrap_or_default().to_owned();
         link["in_use"] = json!(viewer.as_deref().is_some_and(|v| through(v, &token)));
@@ -134,7 +140,7 @@ fn through(viewer: &str, token: &str) -> bool {
 pub(crate) fn end_sessions(app: &App, id: i64, token: &str) {
     let agents = app.agents.lock().unwrap();
     if let Some(live) = agents.get(&id)
-        && live.viewer.as_deref().is_some_and(|v| through(v, token))
+        && live.watching().is_some_and(|v| through(v, token))
     {
         let _ = live.tx.send(json!({ "type": "disconnect" }).to_string());
     }
@@ -211,6 +217,22 @@ fn usable(app: &App, token: &str) -> Option<(i64, String, bool)> {
 }
 
 /// As [usable] for [visit], which may try again on the use it took.
+/// A link that doesn't work counted against whoever tried it, as a wrong
+/// guess: unless it's one this server made that has since run out or been
+/// used up, which is no guess (someone coming back to a link they were
+/// given shouldn't be locked out of the next one).
+fn wrong_guess(app: &App, ip: &ClientIp, token: &str) {
+    let made: bool = app
+        .db
+        .lock()
+        .unwrap()
+        .query_row("SELECT 1 FROM share_links WHERE token = ?1", params![token], |_| Ok(true))
+        .unwrap_or(false);
+    if !made {
+        app.limits.failed(ip, crate::guard::Guess::Code);
+    }
+}
+
 fn usable_for(app: &App, token: &str, visit: &str) -> Option<(i64, String, bool)> {
     usable_for_in(&app.db.lock().unwrap(), token, visit)
 }
@@ -240,7 +262,7 @@ pub async fn page(State(app): State<Arc<App>>, ip: ClientIp, Path(token): Path<S
         return Redirect::to("/").into_response();
     }
     let Some((_, name, _)) = usable(&app, &token) else {
-        app.limits.failed(&ip, crate::guard::Guess::Code);
+        wrong_guess(&app, &ip, &token);
         // The viewer's own page, saying so, rather than bare text: the first
         // thing a guest ever sees.
         let mut gone = crate::connect::viewer_page(&app, "", "Periscope", String::new(), None,
@@ -268,7 +290,7 @@ pub async fn page(State(app): State<Arc<App>>, ip: ClientIp, Path(token): Path<S
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn bridged(app: &Arc<App>, headers: &HeaderMap, ip: &ClientIp, token: &str, visit: &str, offer: String, viewer: Option<String>) -> ApiResult<String> {
     let Some((id, name, ask)) = usable_for(app, token, visit) else {
-        app.limits.failed(ip, crate::guard::Guess::Code);
+        wrong_guess(app, ip, token);
         return Err(ApiError::new(StatusCode::GONE, "This link has run out or been turned off."));
     };
     let by = crate::connect::label_with(viewer.as_deref(), &format!("Guest ({})", marker(token)));
@@ -286,7 +308,7 @@ pub async fn connect(
 ) -> ApiResult<Response> {
     app.limits.check(&ip, crate::guard::Guess::Code)?;
     let Some((id, name, ask)) = usable_for(&app, &token, &visit.visit) else {
-        app.limits.failed(&ip, crate::guard::Guess::Code);
+        wrong_guess(&app, &ip, &token);
         return Err(ApiError::new(StatusCode::GONE, "This link has run out or been turned off."));
     };
     let by = crate::connect::viewer_label(&headers, &format!("Guest ({})", marker(&token)));

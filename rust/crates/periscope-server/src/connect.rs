@@ -293,6 +293,7 @@ pub(crate) async fn open_session(
     };
     in_();
     // Who this is, so the session can be ended if their access is taken away.
+    crate::agents::note_arriving(app, id, &by);
     if let Actor::User(u) = actor {
         crate::agents::note_vouched(app, id, &by, u.id);
     }

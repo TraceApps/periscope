@@ -7492,7 +7492,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String shareLinkBody(String name) {
-    return 'A link to watch $name, for someone with no account. They see the screen and can\'t touch it. It stops working when time is up, and a session made through it ends then.';
+    return 'A link to watch $name, for someone with no account. They see the screen, hear its sound and can\'t touch it. It stops working when time is up, and a session made through it ends then.';
   }
 
   @override
@@ -7510,7 +7510,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareLinkDialogBody =>
-      'Anyone with the link can watch this computer\'s screen until it runs out. They can\'t use the mouse, keyboard, files or clipboard.';
+      'Anyone with the link can watch this computer\'s screen and hear its sound until it runs out, one viewer at a time: while they\'re connected nobody else can be, you included. They can\'t use the mouse, keyboard, files or clipboard.';
 
   @override
   String get shareLinkWorksFor => 'Works For';
