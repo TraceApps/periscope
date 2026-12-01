@@ -99,6 +99,25 @@ pub fn start(url: String, sha256: String, status: Arc<Mutex<Status>>) {
     });
 }
 
+/// How long a download's server has to answer, and the whole of it to
+/// come: with no limit, a connection gone quiet would leave an update
+/// "downloading" for good, and no later one could start.
+pub const ANSWER_WITHIN: Duration = Duration::from_secs(30);
+pub const DOWNLOAD_WITHIN: Duration = Duration::from_secs(15 * 60);
+
+/// Asks for [url], giving up when nothing answers within [answer] or the
+/// whole of it hasn't come within [whole].
+pub fn download(url: &str, answer: Duration, whole: Duration) -> Result<ureq::http::Response<ureq::Body>, ureq::Error> {
+    ureq::get(url)
+        .config()
+        .timeout_resolve(Some(answer))
+        .timeout_connect(Some(answer))
+        .timeout_recv_response(Some(answer))
+        .timeout_recv_body(Some(whole))
+        .build()
+        .call()
+}
+
 fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
     let exe = std::env::current_exe().context("can't find this program")?;
     // The build's checksum is in the address too: a cache on the way (a
@@ -108,7 +127,7 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
     logln!("update: downloading {url}");
     report("downloading", Some(0), "");
     let mut body = Vec::new();
-    let response = ureq::get(url).call().with_context(|| format!("couldn't download {url}"))?;
+    let response = download(url, ANSWER_WITHIN, DOWNLOAD_WITHIN).with_context(|| format!("couldn't download {url}"))?;
     let total = response.body().content_length();
     let mut reader = response.into_body().into_reader().take(200 << 20);
     let mut chunk = vec![0u8; 64 * 1024];
@@ -165,13 +184,8 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
     clear_old(&old);
     #[cfg(unix)]
     let _ = std::fs::remove_file(&old);
-    #[cfg(windows)]
-    std::fs::rename(&exe, &old).with_context(|| format!("can't move {} aside", exe.display()))?;
-    #[cfg(unix)]
-    std::fs::copy(&exe, &old).with_context(|| format!("can't keep {}", old.display()))?;
     report("installing", None, "");
-    let _ = std::fs::write(trial_marker(&exe), "0");
-    std::fs::rename(&new, &exe).with_context(|| format!("can't replace {}", exe.display()))?;
+    put_in_place(&exe, &new, &old, cfg!(windows), REPLACE_PAUSE)?;
     logln!("update: in place, starting again");
     #[cfg(unix)]
     {
@@ -217,6 +231,61 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
         // It's waiting for this one to end, which frees what it needs.
         crate::logs::exit(0)
     }
+}
+
+/// How often putting the new build in place is tried, and how long
+/// between: something else may hold a file just written for a moment (a
+/// virus scanner reading it).
+const REPLACE_TRIES: u32 = 10;
+const REPLACE_PAUSE: Duration = Duration::from_millis(300);
+
+/// Puts the build at [new] in place of the program at [exe], the one
+/// before kept at [old], and marks it as on trial. [aside] is Windows's
+/// way, where a running program can't be written over but can be renamed:
+/// it's moved to [old] first, and if the new one then can't be put in its
+/// place, moved back, so there's always a program at [exe] for the next
+/// start (the service starts its worker from there at every sign-in).
+/// Elsewhere the one before is copied to [old] and replaced in one step.
+fn put_in_place(exe: &std::path::Path, new: &std::path::Path, old: &std::path::Path, aside: bool, pause: Duration) -> Result<()> {
+    if aside {
+        std::fs::rename(exe, old).with_context(|| format!("can't move {} aside", exe.display()))?;
+    } else {
+        std::fs::copy(exe, old).with_context(|| format!("can't keep {}", old.display()))?;
+    }
+    let _ = std::fs::write(trial_marker(exe), "0");
+    let mut failed = None;
+    for attempt in 0..REPLACE_TRIES {
+        if attempt > 0 {
+            std::thread::sleep(pause);
+        }
+        match std::fs::rename(new, exe) {
+            Ok(()) => return Ok(()),
+            Err(e) => failed = Some(e),
+        }
+    }
+    let failed = failed.expect("tried at least once");
+    // Not on trial: the one before runs on.
+    let _ = std::fs::remove_file(trial_marker(exe));
+    if aside {
+        let mut back = std::fs::rename(old, exe);
+        for _ in 1..REPLACE_TRIES {
+            if back.is_ok() {
+                break;
+            }
+            std::thread::sleep(pause);
+            back = std::fs::rename(old, exe);
+        }
+        if let Err(e) = back {
+            logln!("update: couldn't put {} back at {}: {e}", old.display(), exe.display());
+            bail!(
+                "couldn't put the new build in place ({failed}), and couldn't put the one before back ({e}): it's at {} and has to be renamed to {} by hand",
+                old.display(),
+                exe.file_name().unwrap_or_default().to_string_lossy()
+            );
+        }
+    }
+    let _ = std::fs::remove_file(new);
+    Err(failed).with_context(|| format!("couldn't put the new build in place of {} (the one before was kept)", exe.display()))
 }
 
 /// Present while a new build is on trial: how many times it has started.
@@ -336,6 +405,85 @@ mod tests {
         assert_eq!(judge(4, true), Trial::GoBack);
         // Nothing to go back to: carry on.
         assert_eq!(judge(9, false), Trial::Continue);
+    }
+
+    /// A folder of its own with a program in it ("one"), and the paths an
+    /// update uses.
+    fn program(name: &str) -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("periscope-update-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("agent.exe");
+        std::fs::write(&exe, "one").unwrap();
+        (exe.clone(), exe.with_extension("new"), exe.with_extension("old"))
+    }
+
+    #[test]
+    fn a_new_build_goes_in_with_the_one_before_kept() {
+        for aside in [false, true] {
+            let (exe, new, old) = program(if aside { "in-aside" } else { "in" });
+            std::fs::write(&new, "two").unwrap();
+            put_in_place(&exe, &new, &old, aside, Duration::ZERO).unwrap();
+            assert_eq!(std::fs::read_to_string(&exe).unwrap(), "two");
+            assert_eq!(std::fs::read_to_string(&old).unwrap(), "one");
+            assert!(trial_marker(&exe).exists() && !new.exists());
+            std::fs::remove_dir_all(exe.parent().unwrap()).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_new_build_that_cant_go_in_leaves_the_one_before_in_place() {
+        // Windows's way (the running program moved aside first): the new
+        // one can't be renamed into place (here it isn't there; there,
+        // something holds it), and the program must still be where the
+        // next start looks for it, not on trial.
+        for aside in [true, false] {
+            let (exe, new, old) = program(if aside { "back-aside" } else { "back" });
+            let e = put_in_place(&exe, &new, &old, aside, Duration::ZERO).unwrap_err();
+            assert!(format!("{e:#}").contains("the one before was kept"), "{e:#}");
+            assert_eq!(std::fs::read_to_string(&exe).unwrap(), "one");
+            assert!(!trial_marker(&exe).exists());
+            std::fs::remove_dir_all(exe.parent().unwrap()).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_new_build_held_for_a_moment_still_goes_in() {
+        // Held at first (a scanner reading it), free a moment later.
+        let (exe, new, old) = program("held");
+        let late = new.clone();
+        let writer = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(60));
+            std::fs::write(late, "two").unwrap();
+        });
+        put_in_place(&exe, &new, &old, true, Duration::from_millis(20)).unwrap();
+        writer.join().unwrap();
+        assert_eq!(std::fs::read_to_string(&exe).unwrap(), "two");
+        std::fs::remove_dir_all(exe.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_download_that_never_answers_gives_up() {
+        // A server that takes the connection and says nothing, then one
+        // that starts answering and stops.
+        for start in [&b""[..], b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nabc"] {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}/agent", listener.local_addr().unwrap());
+            let quiet = std::thread::spawn(move || {
+                use std::io::Write as _;
+                let (mut socket, _) = listener.accept().unwrap();
+                let _ = socket.write_all(start);
+                std::thread::sleep(Duration::from_secs(3));
+            });
+            let began = Instant::now();
+            let got = download(&url, Duration::from_millis(300), Duration::from_millis(600)).and_then(|r| {
+                let mut all = Vec::new();
+                r.into_body().into_reader().read_to_end(&mut all).map_err(ureq::Error::Io)
+            });
+            assert!(got.is_err());
+            assert!(began.elapsed() < Duration::from_secs(2), "{:?}", began.elapsed());
+            quiet.join().unwrap();
+        }
     }
 
     #[test]

@@ -73,6 +73,9 @@ pub fn enroll(link: &str, identity: &Identity, about: &About) -> Result<Enrollme
     let response = ureq::post(&format!("{url}/api/enroll"))
         .config()
         .http_status_as_error(false)
+        // An address that takes the connection and says nothing must not
+        // hang the installer.
+        .timeout_global(Some(Duration::from_secs(30)))
         .build()
         .send_json(json!({
             "token": token,

@@ -129,8 +129,7 @@ fn install() -> anyhow::Result<&'static str> {
     logln!("controller support: downloading {URL}");
     report("downloading", "");
     let mut bytes = Vec::new();
-    ureq::get(URL)
-        .call()
+    crate::update::download(URL, crate::update::ANSWER_WITHIN, crate::update::DOWNLOAD_WITHIN)
         .context("couldn't download the driver's installer")?
         .into_body()
         .into_reader()
