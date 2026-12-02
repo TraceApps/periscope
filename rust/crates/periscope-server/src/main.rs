@@ -270,6 +270,7 @@ async fn main() -> Result<()> {
         .route("/people", get(people::list))
         .route("/people/directory", get(people::directory))
         .route("/people/{id}", axum::routing::patch(people::update).delete(people::remove))
+        .route("/people/{id}/removal", get(people::removal))
         .route("/people/{id}/reset", post(people::reset_link))
         .route("/invites", post(people::invite))
         .route("/invites/{token}", axum::routing::delete(people::cancel_invite))

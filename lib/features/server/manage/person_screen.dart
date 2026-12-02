@@ -15,6 +15,7 @@ import 'activity_screen.dart';
 import 'computer_screen.dart' show ComputerScreen, FactSheet;
 import 'events.dart';
 import 'manage_common.dart';
+import 'removal.dart';
 import '../../../core/widgets/person_avatar.dart';
 
 class _Person {
@@ -243,10 +244,25 @@ class _PersonScreenState extends State<PersonScreen>
 
   Future<void> _remove() async {
     final l = context.l10n;
+    // What goes with them, counted by the server, said before asking.
+    Map<String, Object?>? counts;
+    if (!await attempt(context, () async {
+      try {
+        counts = (await _server.api('GET', '/people/${widget.id}/removal')
+                as Map)
+            .cast<String, Object?>();
+      } on ServerException catch (e) {
+        // An older server: the general sentence.
+        if (!e.missing) rethrow;
+      }
+    })) {
+      return;
+    }
+    if (!mounted) return;
     if (!await confirmAction(
       context,
       title: l.peopleRemoveTitle(_name),
-      body: l.peopleRemoveBody,
+      body: removalLines(l, counts).join('\n\n'),
       action: l.manageRemove,
     )) {
       return;

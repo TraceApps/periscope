@@ -6435,6 +6435,57 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get peopleRemoveSignedOut =>
+      'They\'re signed out and their account is deleted.';
+
+  @override
+  String peopleRemoveComputers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Their $count computers become yours.',
+      one: 'Their computer becomes yours.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String peopleRemoveKeys(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Their $count deploy keys become yours, so install links made with them keep working.',
+      one: 'Their deploy key becomes yours, so install links made with it keep working.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String peopleRemoveInvites(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'The $count invites they sent that haven\'t been taken up become yours.',
+      one: 'The invite they sent that hasn\'t been taken up becomes yours.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String peopleRemoveLinks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Their $count share links stop working, and whoever is connected through one is disconnected.',
+      one: 'Their share link stops working, and whoever is connected through it is disconnected.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get peopleInviteCanceled => 'Invite canceled.';
 
   @override

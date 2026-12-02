@@ -35,6 +35,7 @@
 ### Fixed
 
 - **Sleep on a Windows machine over SSH sleeps:** Power's Sleep ran `rundll32 powrprof.dll,SetSuspendState 0,1,0`, whose numbers Windows never reads: it hibernated where hibernation is on, could turn off the wake events Wake relies on, and said it worked when it hadn't. It calls Windows' own sleep with its arguments read now (sleep, not hibernate, wake events kept), in the app and the web terminal alike, and says so when Windows won't.
+- **Removing a person no longer deletes their deploy keys and invites without a word:** a removed co-admin's deploy keys went with them, so a fleet's install script started failing, and invites they had sent stopped working. Deploy keys and invites not yet taken up now move to the admin removing them, as their computers do, and the question before Remove (in the app and the web console) says how many computers, deploy keys and invites become yours and how many share links stop working.
 - **End Session works on a help session:** the server said it had ended while the computer, browser or phone being helped ignored it. A phone ends the whole help session; a computer or browser drops whoever is watching.
 - **A guest whose share link was turned off or ran out is told so:** "This Link No Longer Works", at once, where Reconnect used to try for a minute and a half and then blame the connection.
 - **Connection notices can't be turned off for a computer being helped.**

@@ -8,6 +8,7 @@
   import { t } from '../lib/i18n.js';
   import { ago, until } from '../lib/time.js';
   import { describe } from '../lib/events.js';
+  import { removalLines } from '../lib/removal.js';
   import Copy from '../lib/Copy.svelte';
   import Icon from '../lib/Icon.svelte';
   import Modal from '../lib/Modal.svelte';
@@ -33,7 +34,10 @@
   let busy = $state(false);
   let promoting = $state(false);
   let unlocking = $state(false);
+  // What Remove takes with it, counted by the server when asked (null
+  // from an older server: the general sentence).
   let removing = $state(false);
+  let removal = $state(null);
   let resetLink = $state(null);
   let moreActivity = $state(false);
 
@@ -95,6 +99,15 @@
     toast(t('peopleTwoStepTurnedOff'));
     close();
     await load();
+  });
+  const askRemove = () => act(async () => {
+    try {
+      removal = await api('GET', `/people/${id}/removal`);
+    } catch (e) {
+      if (e.status !== 404 || e.data?.error) throw e;
+      removal = null;
+    }
+    removing = true;
   });
   const remove = (close) => act(async () => {
     const gone = await api('DELETE', `/people/${id}`);
@@ -177,7 +190,7 @@
     <section class="danger-zone" aria-labelledby="remove">
       <h2 id="remove">{t('peopleRemove')}</h2>
       <div class="row"><span class="muted">{t('peopleRemoveBody')}</span>
-        <button class="button danger" type="button" onclick={() => (removing = true)}>{t('manageRemove')}</button></div>
+        <button class="button danger" type="button" disabled={busy} onclick={askRemove}>{t('manageRemove')}</button></div>
     </section>
   {/if}
 {/if}
@@ -215,7 +228,7 @@
 
 {#if removing}
   <Modal title={t('peopleRemoveTitle', { name: p.name })} onClose={() => (removing = false)}>
-    {#snippet children()}<p class="muted">{t('peopleRemoveBody')}</p>{/snippet}
+    {#snippet children()}{#each removalLines(removal) as line}<p class="muted">{line}</p>{/each}{/snippet}
     {#snippet footer(close)}
       <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
       <button class="button danger" type="button" disabled={busy} onclick={() => remove(close)}>{t('manageRemove')}</button>

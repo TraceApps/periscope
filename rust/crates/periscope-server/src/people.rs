@@ -443,8 +443,56 @@ pub async fn update(
     Ok(Json(json!({ "ok": true })))
 }
 
-/// Someone removed: signed out, gone, and their computers are the admin's
-/// now, rather than lost.
+/// What removing someone takes with it, counted as Remove will find it:
+/// their computers, deploy keys that still work and invites still open
+/// (all three become the remover's), and share links still live (they stop
+/// working). The confirmation on both faces says each.
+fn removal_in(db: &Connection, id: i64) -> rusqlite::Result<Value> {
+    let count = |sql: &str| db.query_row(sql, params![id, now()], |r| r.get::<_, i64>(0));
+    Ok(json!({
+        "computers": db.query_row("SELECT COUNT(*) FROM devices WHERE owner_id = ?1", params![id], |r| r.get::<_, i64>(0))?,
+        "deploy_keys": count(
+            "SELECT COUNT(*) FROM deploy_keys WHERE owner_id = ?1 AND revoked IS NULL
+               AND (expires IS NULL OR expires > ?2) AND (max_uses IS NULL OR uses < max_uses)"
+        )?,
+        "invites": count("SELECT COUNT(*) FROM invites WHERE created_by = ?1 AND kind = 'invite' AND used IS NULL AND expires > ?2")?,
+        "share_links": count("SELECT COUNT(*) FROM share_links WHERE created_by = ?1 AND expires > ?2")?,
+    }))
+}
+
+/// What [from] had that would be lost with them, made [to]'s: their
+/// computers and help links, deploy keys, and invites and reset links they
+/// made for others (one for themselves goes with them). How many computers
+/// moved.
+fn take_over(db: &Connection, from: i64, to: i64) -> rusqlite::Result<usize> {
+    let moved = db.execute("UPDATE devices SET owner_id = ?1 WHERE owner_id = ?2", params![to, from])?;
+    db.execute("UPDATE join_links SET owner_id = ?1 WHERE owner_id = ?2", params![to, from])?;
+    db.execute("UPDATE deploy_keys SET owner_id = ?1 WHERE owner_id = ?2", params![to, from])?;
+    db.execute(
+        "UPDATE invites SET created_by = ?1 WHERE created_by = ?2 AND (user_id IS NULL OR user_id != ?2)",
+        params![to, from],
+    )?;
+    // Shared with the one taking them over already: theirs outright now.
+    db.execute(
+        "DELETE FROM device_shares WHERE user_id = ?1 AND device_id IN (SELECT id FROM devices WHERE owner_id = ?1)",
+        params![to],
+    )?;
+    Ok(moved)
+}
+
+pub async fn removal(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    admin_only(&user)?;
+    let db = app.db.lock().unwrap();
+    let found = db.query_row("SELECT 1 FROM users WHERE id = ?1", params![id], |_| Ok(())).optional()?;
+    if found.is_none() {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That person isn't there."));
+    }
+    Ok(Json(removal_in(&db, id)?))
+}
+
+/// Someone removed: signed out, gone, and their computers, deploy keys and
+/// open invites are the admin's now, rather than lost (a fleet's install
+/// script made with one of their keys keeps working).
 pub async fn remove(
     State(app): State<Arc<App>>,
     user: User,
@@ -455,7 +503,7 @@ pub async fn remove(
     if id == user.id {
         return Err(ApiError::new(StatusCode::CONFLICT, "You can't remove yourself."));
     }
-    let (moved, links, person) = {
+    let (moved, links, person, gone) = {
     let db = app.db.lock().unwrap();
     let tx = db.unchecked_transaction()?;
     let person: String = tx
@@ -468,13 +516,8 @@ pub async fn remove(
         .prepare("SELECT device_id, token FROM share_links WHERE created_by = ?1")?
         .query_map(params![id], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
-    let moved = tx.execute("UPDATE devices SET owner_id = ?1 WHERE owner_id = ?2", params![user.id, id])?;
-    tx.execute("UPDATE join_links SET owner_id = ?1 WHERE owner_id = ?2", params![user.id, id])?;
-    // Shared with the one taking them over already: theirs outright now.
-    tx.execute(
-        "DELETE FROM device_shares WHERE user_id = ?1 AND device_id IN (SELECT id FROM devices WHERE owner_id = ?1)",
-        params![user.id],
-    )?;
+    let gone = removal_in(&tx, id)?;
+    let moved = take_over(&tx, id, user.id)?;
     let removed = tx.execute("DELETE FROM users WHERE id = ?1", params![id])?;
     if removed == 0 {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "That person isn't there."));
@@ -484,11 +527,11 @@ pub async fn remove(
         Actor::User(&user),
         "person_removed",
         None,
-        json!({ "person": person, "moved": moved }),
+        json!({ "person": person, "moved": moved, "deploy_keys": gone["deploy_keys"], "invites": gone["invites"], "share_links": gone["share_links"] }),
         &ip,
     );
     tx.commit()?;
-    (moved, links, person)
+    (moved, links, person, gone)
     };
     // Gone means out now: their own sessions, and their links' guests.
     crate::agents::end_sessions_of(&app, id, &person, |_| true);
@@ -496,7 +539,7 @@ pub async fn remove(
         crate::share::end_sessions(&app, device, &token);
     }
     crate::log_line!("person #{id} removed by {}, {moved} computers moved to them", user.username);
-    Ok(Json(json!({ "moved": moved })))
+    Ok(Json(json!({ "moved": moved, "deploy_keys": gone["deploy_keys"], "invites": gone["invites"], "share_links": gone["share_links"] })))
 }
 
 #[derive(Deserialize)]
@@ -563,4 +606,49 @@ pub async fn change_password(
 
 fn role_now(db: &Connection, id: i64) -> rusqlite::Result<String> {
     db.query_row("SELECT role FROM users WHERE id = ?1", params![id], |r| r.get(0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn removing_someone_hands_over_their_keys_and_invites_and_counts_what_goes() {
+        let dir = std::env::temp_dir().join(format!("periscope-people-removal-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Alex', 'alex', 'x', 'admin', 0)", []).unwrap();
+        db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (2, 'Sam', 'sam', 'x', 'admin', 0)", []).unwrap();
+        db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (3, 'Kim', 'kim', 'x', 'member', 0)", []).unwrap();
+        let later = now() + 3600;
+        // Sam's: a key that works, one revoked, one used up; an open
+        // invite, a used one, a reset link for Kim and one for Sam.
+        for (token, revoked, max, uses) in [("K1", None, None, 0), ("K2", Some(1), None, 0), ("K3", None, Some(2), 2)] {
+            db.execute(
+                "INSERT INTO deploy_keys (token, name, owner_id, grp, access, created, expires, max_uses, uses, revoked) VALUES (?1, 'Fleet', 2, '', 'unattended', 0, NULL, ?2, ?3, ?4)",
+                params![token, max, uses, revoked],
+            ).unwrap();
+        }
+        db.execute("INSERT INTO invites (token, kind, role, created_by, created, expires) VALUES ('I1', 'invite', 'member', 2, 0, ?1)", params![later]).unwrap();
+        db.execute("INSERT INTO invites (token, kind, role, created_by, created, expires, used) VALUES ('I2', 'invite', 'member', 2, 0, ?1, 5)", params![later]).unwrap();
+        db.execute("INSERT INTO invites (token, kind, user_id, created_by, created, expires) VALUES ('R1', 'reset', 3, 2, 0, ?1)", params![later]).unwrap();
+        db.execute("INSERT INTO invites (token, kind, user_id, created_by, created, expires) VALUES ('R2', 'reset', 2, 1, 0, ?1)", params![later]).unwrap();
+        db.execute("INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen) VALUES (7, 'PC', 2, '', 'ask', 'f', 's', 0, 0)", []).unwrap();
+        db.execute("INSERT INTO share_links (token, device_id, created_by, created, expires) VALUES ('S1', 7, 2, 0, ?1)", params![later]).unwrap();
+        db.execute("INSERT INTO share_links (token, device_id, created_by, created, expires) VALUES ('S2', 7, 2, 0, 1)", []).unwrap();
+        assert_eq!(removal_in(&db, 2).unwrap(), json!({ "computers": 1, "deploy_keys": 1, "invites": 1, "share_links": 1 }));
+        assert_eq!(take_over(&db, 2, 1).unwrap(), 1);
+        db.execute("DELETE FROM users WHERE id = 2", []).unwrap();
+        // Every key is Alex's now (the fleet's script keeps working), the
+        // invites and Kim's reset link too; Sam's own reset link is gone.
+        let keys: i64 = db.query_row("SELECT COUNT(*) FROM deploy_keys WHERE owner_id = 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(keys, 3);
+        let invites: Vec<String> = db.prepare("SELECT token FROM invites WHERE created_by = 1 ORDER BY token").unwrap()
+            .query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+        assert_eq!(invites, ["I1", "I2", "R1"]);
+        let links: i64 = db.query_row("SELECT COUNT(*) FROM share_links", [], |r| r.get(0)).unwrap();
+        assert_eq!(links, 0, "share links go with the one who made them");
+        drop(db);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

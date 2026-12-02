@@ -362,6 +362,15 @@ class _Fake {
             {'id': 3, 'name': 'Wes', 'username': 'wes'},
           ],
         });
+      case ('GET', '/api/people/2/removal'):
+        return ok({
+          'computers': 0,
+          'deploy_keys': 2,
+          'invites': 1,
+          'share_links': 0,
+        });
+      case ('DELETE', '/api/people/2'):
+        return ok({'moved': 0, 'deploy_keys': 2, 'invites': 1, 'share_links': 0});
       case ('GET', '/api/people'):
         return ok({
           'people': [
@@ -1807,6 +1816,32 @@ void main() {
       before: (f) => f.deskBuild = 'current',
     );
     expect(find.text('Every computer is up to date.'), findsOneWidget);
+  });
+
+  testWidgets('Remove Person says, from the server, what goes with them', (
+    tester,
+  ) async {
+    final fake = await open(tester, const _Launcher());
+    await tester.tap(find.text('People'));
+    await settle(tester);
+    await tester.tap(find.text('Vic'));
+    await settle(tester);
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Remove'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await settle(tester);
+    expect(find.text('Remove Vic?'), findsOneWidget);
+    expect(
+      find.text(
+        "They're signed out and their account is deleted.\n\n"
+        'Their 2 deploy keys become yours, so install links made with them '
+        "keep working.\n\nThe invite they sent that hasn't been taken up "
+        'becomes yours.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove').last);
+    await settle(tester);
+    expect(fake.changes.last, ('DELETE', '/api/people/2', ''));
   });
 
   testWidgets('deploy: builds, behind computers, keys, update all', (

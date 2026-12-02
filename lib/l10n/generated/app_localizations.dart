@@ -10492,6 +10492,36 @@ abstract class AppLocalizations {
   /// **'{count, plural, =0{Removed.} =1{Removed. 1 computer is yours now.} other{Removed. {count} computers are yours now.}}'**
   String peopleRemoved(int count);
 
+  /// No description provided for @peopleRemoveSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'They\'re signed out and their account is deleted.'**
+  String get peopleRemoveSignedOut;
+
+  /// No description provided for @peopleRemoveComputers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Their computer becomes yours.} other{Their {count} computers become yours.}}'**
+  String peopleRemoveComputers(int count);
+
+  /// No description provided for @peopleRemoveKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Their deploy key becomes yours, so install links made with it keep working.} other{Their {count} deploy keys become yours, so install links made with them keep working.}}'**
+  String peopleRemoveKeys(int count);
+
+  /// No description provided for @peopleRemoveInvites.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The invite they sent that hasn\'t been taken up becomes yours.} other{The {count} invites they sent that haven\'t been taken up become yours.}}'**
+  String peopleRemoveInvites(int count);
+
+  /// No description provided for @peopleRemoveLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Their share link stops working, and whoever is connected through it is disconnected.} other{Their {count} share links stop working, and whoever is connected through one is disconnected.}}'**
+  String peopleRemoveLinks(int count);
+
   /// No description provided for @peopleInviteCanceled.
   ///
   /// In en, this message translates to:
