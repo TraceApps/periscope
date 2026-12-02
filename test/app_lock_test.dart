@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart';
 import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/features/lock/app_lock.dart';
+import 'package:periscope/features/session/captured_input.dart';
 import 'package:periscope/features/vault/vault.dart';
 
 class _MemoryVault extends Vault {
@@ -203,6 +204,31 @@ void main() {
         lock.checkIdle();
       });
       expect(lock.locked, isFalse);
+    });
+
+    test('a captured mouse or system key is input, and nothing goes on '
+        'while locked', () async {
+      var released = 0;
+      final captured = CapturedInput(lock: lock, release: () => released++);
+      addTearDown(captured.dispose);
+      // Working with the mouse captured (Flutter sees none of it).
+      up += const Duration(minutes: 4);
+      expect(captured.take(), isTrue);
+      up += const Duration(minutes: 4);
+      lock.checkIdle();
+      expect(lock.locked, isFalse, reason: 'the captured mouse moved 4 min ago');
+      // Left alone: locks, and the mouse and keys are let go, once.
+      up += const Duration(minutes: 2);
+      lock.checkIdle();
+      expect(lock.locked, isTrue);
+      expect(released, 1);
+      expect(captured.take(), isFalse, reason: 'nothing behind the lock screen');
+      lock.lock();
+      expect(released, 1);
+      // Unlocked: taken again only when the person takes them.
+      expect(await lock.unlockWithPin('1234'), PinResult.ok);
+      expect(released, 1);
+      expect(captured.take(), isTrue);
     });
 
     test('nothing locks with the lock off', () async {

@@ -83,6 +83,7 @@ import '../transfer/transfer_folder.dart';
 import '../../core/platform/keep_alive.dart';
 import '../../core/platform/hardware_keyboard_state.dart';
 import '../lock/app_lock.dart';
+import 'captured_input.dart';
 import '../../core/file_names.dart';
 import '../power/power_sheet.dart';
 import 'widgets/desktop_minimap.dart';
@@ -886,6 +887,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       if (mounted) setState(() => _mouseCaptured = false);
       return;
     }
+    // Input for the app lock's idle time; nothing goes on while it's locked.
+    if (!_captured.take()) return;
     if (input == null || id == null || input.viewOnly) return;
     switch (call.method) {
       case 'move' when args is List:
@@ -1084,6 +1087,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   @override
   void initState() {
     super.initState();
+    // Listening to the app lock from the start (see [_releaseForLock]).
+    _captured;
     HardwareKeyboardState.instance.addListener(_onHardwareKeyboard);
     _imeFocus.addListener(() => setState(() {}));
     _focus.addListener(_updateKeyCapture);
@@ -1264,6 +1269,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   @override
   void dispose() {
     _disposed = true;
+    _captured.dispose();
     // Closed on purpose: the agent needn't keep anything (a virtual
     // display) for this session to come back to.
     final leaving = _textureId;
@@ -2887,6 +2893,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// the key event it would otherwise have been.
   void _onCapturedKey(String name, bool down) {
     final input = _input;
+    // Input for the app lock's idle time; nothing goes on while it's locked.
+    if (!_captured.take()) return;
     if (input == null) return;
     final repeat = down && !_capturedDown.add(name);
     if (!down) _capturedDown.remove(name);
@@ -2904,6 +2912,22 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// System keys taken on Windows that are down now, to tell a held key's
   /// repeats from a new press.
   final Set<String> _capturedDown = <String>{};
+
+  /// The captured mouse and system keys, as the app lock sees them.
+  late final CapturedInput _captured = CapturedInput(release: _releaseForLock);
+
+  /// The app locked: the mouse is let go and the system keys go back to
+  /// this computer (keys held on the computer let go), so nothing drives it
+  /// behind the lock screen. They're taken again only when the person
+  /// does: captures the mouse, clicks the desktop.
+  void _releaseForLock() {
+    if (!mounted) return;
+    unawaited(_captureMouse(false));
+    _keysGivenBack = true;
+    _capturedDown.clear();
+    _releaseHeldKeys();
+    _updateKeyCapture();
+  }
 
   static final Set<LogicalKeyboardKey> _lockKeys = <LogicalKeyboardKey>{
     LogicalKeyboardKey.numLock,

@@ -91,8 +91,12 @@ can be in the background first: immediately, 1, 5 or 15 minutes. On a
 computer (Linux, Windows, macOS), where the window can stay open all day, it
 also locks after that long with no key or mouse input in Periscope's window
 (a minute at least, for Immediately); using a remote computer through the
-app counts as input. Open sessions keep running while it's locked, and on
-Android 13 and later Recent Apps shows no picture of it. The wait after five
+app counts as input, with the mouse captured or the system keys taken too.
+Open sessions keep running while it's locked, but nothing you do reaches
+them: a captured mouse is let go and the system keys go back to this
+computer, until you capture the mouse or click the remote desktop again
+after unlocking. On Android 13 and later Recent Apps shows no picture of
+it. The wait after five
 wrong PINs counts on a clock that setting the system's time forward doesn't
 move.
 

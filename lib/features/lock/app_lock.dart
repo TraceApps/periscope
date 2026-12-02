@@ -201,8 +201,9 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     return false;
   }
 
-  /// A key or the pointer was used: the idle time starts again.
-  @visibleForTesting
+  /// A key or the pointer was used: the idle time starts again. Also told
+  /// of input that never reaches Flutter (a captured mouse, Windows' system
+  /// keys: see CapturedInput).
   void noteInput() => _lastInput = _uptime();
 
   /// How long with no input locks: Lock After, a minute at least.
