@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:periscope/core/format.dart';
 import 'package:periscope/l10n/l10n.dart';
+import 'package:periscope/l10n/generated/app_localizations_en.dart';
 
 void main() {
   final now = DateTime(2026, 9, 24, 15, 0);
@@ -22,5 +23,14 @@ void main() {
     expect(ago(DateTime(2026, 9, 20)), '4 days ago');
     expect(ago(DateTime(2026, 3, 2)), 'Mar 2');
     expect(ago(DateTime(2025, 12, 31)), 'Dec 31, 2025');
+  });
+
+  test('formatCount groups thousands as the language writes them', () {
+    expect(formatCount(7, l), '7');
+    expect(formatCount(2000, l), '2,000');
+    expect(formatCount(1234567, l), '1,234,567');
+    // A language that writes them otherwise (the words English, the
+    // grouping German), as a translation will.
+    expect(formatCount(2000, AppLocalizationsEn('de')), '2.000');
   });
 }

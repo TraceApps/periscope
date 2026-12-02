@@ -28,14 +28,8 @@ String timeAgo(DateTime when, AppLocalizations l, {DateTime? now}) {
   return format.format(when);
 }
 
-/// A count with its thousands apart, "2,000", as the transfers' "214 of
+/// A count with its thousands apart as the app's language writes them
+/// ("2,000" in English, "2.000" in German), as the transfers' "214 of
 /// 2,000" says it.
-String formatCount(int n) {
-  final digits = n.abs().toString();
-  final out = StringBuffer(n < 0 ? '-' : '');
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
-    out.write(digits[i]);
-  }
-  return out.toString();
-}
+String formatCount(int n, AppLocalizations l) =>
+    NumberFormat.decimalPattern(l.localeName).format(n);

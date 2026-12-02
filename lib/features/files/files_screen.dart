@@ -2016,8 +2016,8 @@ class _TransferPanel extends StatelessWidget {
                               ? context.l10n.filesCounting
                               : x.files != null
                               ? context.l10n.filesCountOf(
-                                  formatCount(x.filesDone),
-                                  formatCount(x.files!),
+                                  formatCount(x.filesDone, context.l10n),
+                                  formatCount(x.files!, context.l10n),
                                 )
                               : formatBytes(x.done),
                           style: monoStyle(
