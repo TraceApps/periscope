@@ -430,6 +430,9 @@ pub enum AgentMessage {
     /// The agent ended this viewer's session, and why: "replaced", another
     /// device connected in its place.
     Ended(String),
+    /// The computer let this viewer in but couldn't share its screen (no
+    /// monitor, a screen share refused at the computer), and why.
+    NoScreen(String),
     /// Where the computer's pointer is, as fractions across and down the
     /// picture; None when it's on a monitor not shown.
     Pointer(Option<(f32, f32)>),
@@ -504,6 +507,13 @@ pub fn chat_from_viewer(id: &str, text: &str) -> String {
 
 pub fn ended_message(why: &str) -> String {
     format!("e {why}")
+}
+
+/// A viewer let in is let go again, because the computer couldn't share
+/// its screen ([detail]: why, in the agent's words). Read as an ended
+/// session by an app from before this was said.
+pub fn no_screen_message(detail: &str) -> String {
+    format!("e screen {}", detail.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
 /// How the connection to the viewer is doing, as the agent sees it (its
@@ -658,7 +668,10 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
     match parts.next()? {
         "i" => serde_json::from_str(msg.get(2..)?).ok().map(AgentMessage::About),
         "q" => serde_json::from_str(msg.get(2..)?).ok().map(AgentMessage::Quality),
-        "e" => Some(AgentMessage::Ended(parts.next()?.to_owned())),
+        "e" => match parts.next()? {
+            "screen" => Some(AgentMessage::NoScreen(msg.get(8..).unwrap_or_default().trim().to_owned())),
+            why => Some(AgentMessage::Ended(why.to_owned())),
+        },
         "c" => {
             let v: serde_json::Value = serde_json::from_str(msg.get(2..)?).ok()?;
             match v["ack"].as_str() {
@@ -868,6 +881,9 @@ mod tests {
         assert_eq!(parse_agent("H"), None);
         assert_eq!(parse_agent("H x"), None);
         assert_eq!(parse_agent("H 0"), None);
+        assert_eq!(parse_agent("e replaced"), Some(AgentMessage::Ended("replaced".to_owned())));
+        assert_eq!(parse_agent(&no_screen_message("no monitor\nfound")), Some(AgentMessage::NoScreen("no monitor found".to_owned())));
+        assert_eq!(parse_agent("e screen"), Some(AgentMessage::NoScreen(String::new())));
     }
 
     #[test]

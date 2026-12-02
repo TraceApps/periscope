@@ -4333,6 +4333,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String agentNoScreen(String host) {
+    return '$host couldn\'t share its screen.';
+  }
+
+  @override
   String get sessionViewOnlyOn =>
       'View only: your mouse, keyboard and clipboard stay on this device.';
 

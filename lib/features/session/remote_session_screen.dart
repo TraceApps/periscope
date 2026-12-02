@@ -1510,6 +1510,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   static const String _agentReplaced =
       'another device connected to the computer';
 
+  /// How an agent session's end starts when the computer let this device in
+  /// but couldn't share its screen (periscope_stream::NO_SCREEN); why, in
+  /// the agent's words, follows.
+  static const String _agentNoScreen = "the computer couldn't share its screen";
+
   /// The agent session dropped and is connecting again by itself, the last
   /// picture held (a note says so) until pictures come again.
   bool _resuming = false;
@@ -2266,6 +2271,19 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             _ended = true;
             _status = context.l10n.agentReplaced(_host.label);
             _technical = null;
+          });
+          return;
+        }
+        // Let in, but there's no screen to show (no monitor, the screen
+        // share refused at the computer): said, with the agent's reason
+        // under Details, and not tried again by itself.
+        if (reason != null && reason.startsWith(_agentNoScreen)) {
+          setState(() {
+            _resuming = false;
+            _hasFrame = false;
+            _ended = true;
+            _status = context.l10n.agentNoScreen(_host.label);
+            _technical = reason.length > _agentNoScreen.length ? reason : null;
           });
           return;
         }

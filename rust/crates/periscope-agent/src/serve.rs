@@ -1654,7 +1654,7 @@ fn stream(
                 }
             }
         }
-        if let Some(admitted) = admitted {
+        if let Some(mut admitted) = admitted {
             // The screen, taken now if it isn't (or was taken over
             // since, by krdp say), with the permission given before.
             if slot.as_ref().is_none_or(|c| !c.alive()) {
@@ -1669,6 +1669,16 @@ fn stream(
                     }
                     Err(e) => {
                         logln!("couldn't take the screen: {e:#}");
+                        // Told why, so its page says so and stops, rather
+                        // than a bare drop it would try again for a minute
+                        // and a half (each try asking at the computer).
+                        let gone = &mut admitted.viewer;
+                        if let Some(id) = gone.channel
+                            && let Some(mut ch) = gone.peer.rtc.channel(id)
+                            && ch.write(false, input::no_screen_message(&format!("{e:#}")).as_bytes()).is_ok()
+                        {
+                            let _ = gone.peer.run_until(Instant::now() + Duration::from_millis(50));
+                        }
                         continue;
                     }
                 }

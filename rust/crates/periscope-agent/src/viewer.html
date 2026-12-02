@@ -4289,6 +4289,17 @@ async function open(ready, bridge = useBridge) {
           document.getElementById('handoffClose').onclick = () => { card.hidden = true; };
         }).catch(() => {});
       }
+      // Let in, but the computer has no screen to share (no monitor, its
+      // screen share refused there): over, and said as the app says it,
+      // rather than tried again and again.
+      else if ((line === 'e screen' || line.startsWith('e screen ')) && (conn === c || pendingPc === pc)) {
+        leaving = true;
+        clearTimeout(connectDeadline);
+        if (pendingPc === pc) pendingPc = null;
+        c.pc.close();
+        say('');
+        showEnded(`${COMPUTER} couldn't share its screen.`, "Couldn't Connect", 'Try Again');
+      }
       // Another device connected in this one's place: over, and not taken
       // back by connecting again.
       else if (line === 'e replaced' && conn === c) {

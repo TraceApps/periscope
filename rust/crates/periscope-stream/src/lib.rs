@@ -379,6 +379,10 @@ fn went_away(quiet: Duration, unreported: Duration) -> bool {
     quiet > SILENT_FOR || unreported > NO_REPORT_FOR
 }
 
+/// How a session's end starts when the computer let this device in but
+/// couldn't share its screen (the agent's reason follows after ": ").
+pub const NO_SCREEN: &str = "the computer couldn't share its screen";
+
 /// Why a session ends when another device connected in its place.
 pub const REPLACED: &str = "another device connected to the computer";
 
@@ -782,6 +786,12 @@ fn session(
                                 } else {
                                     format!("the computer ended the session: {why}")
                                 }));
+                            }
+                            // Let in, but there's no screen to show: over,
+                            // and said, rather than a drop tried again and
+                            // again (each try may ask at the computer).
+                            wire::AgentMessage::NoScreen(detail) => {
+                                return Ok(Some(if detail.is_empty() { NO_SCREEN.to_owned() } else { format!("{NO_SCREEN}: {detail}") }));
                             }
                             wire::AgentMessage::About(about) => {
                                 // Files go on a channel of their own, so they

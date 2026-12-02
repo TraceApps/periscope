@@ -1975,6 +1975,8 @@
   "agentAuthDenied": "The computer didn't let this device in.",
   "agentReplaced": "Another device connected to {host}.",
   "@agentReplaced": { "placeholders": { "host": { "type": "String" } } },
+  "agentNoScreen": "{host} couldn't share its screen.",
+  "@agentNoScreen": { "placeholders": { "host": { "type": "String" } } },
   "sessionViewOnlyOn": "View only: your mouse, keyboard and clipboard stay on this device.",
   "sessionViewOnlyOff": "Your mouse, keyboard and clipboard reach the remote again.",
   "sessionViewOnlyBadge": "View Only (Select to Take Control)",

@@ -7228,6 +7228,12 @@ abstract class AppLocalizations {
   /// **'Another device connected to {host}.'**
   String agentReplaced(String host);
 
+  /// No description provided for @agentNoScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} couldn\'t share its screen.'**
+  String agentNoScreen(String host);
+
   /// No description provided for @sessionViewOnlyOn.
   ///
   /// In en, this message translates to:
