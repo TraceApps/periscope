@@ -930,9 +930,16 @@ mod tests {
         answer(&files);
         files.text(r#"{"op":"pause","id":3}"#);
         files.text(r#"{"op":"cancel","id":3}"#);
-        std::thread::sleep(Duration::from_millis(300));
-        while let Some(o) = files.next() {
-            assert!(matches!(o, Out::Binary(_)), "no answer after a cancel");
+        // A chunk already read when the cancel came may still be on its way
+        // (the viewer drops it, the read being gone): what's left drains
+        // until it's been quiet a while, with no answer among it.
+        let mut quiet_since = Instant::now();
+        while quiet_since.elapsed() < Duration::from_millis(300) {
+            if let Some(o) = files.next() {
+                assert!(matches!(o, Out::Binary(_)), "no answer after a cancel");
+                quiet_since = Instant::now();
+            }
+            std::thread::sleep(Duration::from_millis(2));
         }
         std::thread::sleep(Duration::from_millis(200));
         assert!(files.next().is_none());
