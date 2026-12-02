@@ -92,7 +92,11 @@ protocol, which KDE Plasma, Sway and Hyprland have and GNOME doesn't yet.
 **The picture is soft or the frame rate drops.** The agent keeps the
 picture moving on a slow network by lowering the frame rate, then the size;
 the signal icon turns gold and a note says so. Tap the icon for the
-numbers. On the same network, check the computer's graphics card is AMD or
+numbers. If the icon is red on a fast line and **Loss** is 0%, update the
+agent and the server: older ones took a round trip that only wobbled (a
+server behind an HTTPS tunnel or proxy) for a full network. The
+agent's log has a "network: N kbit/s, was M" line each time it changes what
+it sends. On the same network, check the computer's graphics card is AMD or
 Intel (VA-API): without one the agent encodes in software (OpenH264),
 which is slower at big sizes. The agent's log (`journalctl --user -u
 periscope-agent`) says which it's using ("encoding in software" for

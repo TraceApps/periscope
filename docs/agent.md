@@ -316,7 +316,11 @@ In a session:
   rate, bitrate, round trip and packet loss. When the network can't carry
   the full picture, the frame rate comes down first, then the size, and a
   short note says so ("Slow network: 30 fps"); another says when it's back
-  to full quality.
+  to full quality. The agent goes by what's lost on the way and by round
+  trips that keep growing while it sends; a round trip that only wobbles (a
+  server behind an HTTPS tunnel, Wi-Fi) doesn't lower the picture. A browser
+  connected through the server over HTTPS is fitted to its own link the same
+  way: the server tells the agent what that link takes.
 - **Monitors:** show one monitor or all of them, from the Monitors button.
   The agent sends only as many pixels as your screen can show, and more
   when you zoom in. On KDE Plasma 6, and on Windows with its Virtual Display

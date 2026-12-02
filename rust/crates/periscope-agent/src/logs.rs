@@ -186,7 +186,10 @@ const PANICKED: i32 = 101;
 
 /// Whether something starts this program again when it ends with a
 /// failure: systemd (which names every start of a unit) or the Windows
-/// service. Run by hand, in a terminal, it's left for whoever is watching.
+/// service. Run by hand outside systemd's care, it's left for whoever is
+/// watching (a terminal in a desktop session systemd started has the name
+/// too: there it ends as well, which says more than a program that stays
+/// and does nothing).
 fn looked_after() -> bool {
     #[cfg(windows)]
     {
