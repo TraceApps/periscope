@@ -86,6 +86,12 @@ Future<String?> keepDownload(
         ? base.path
         : p.joinAll(<String>[base.path, ...folder.split('/')]),
   );
+  return moveInto(temp, name, dir);
+}
+
+/// Moves [temp] into [dir] as [name], or "name (2)" and so on when that's
+/// taken, never over a file that's there. Resolves to where it went.
+Future<String> moveInto(File temp, String name, Directory dir) async {
   await dir.create(recursive: true);
   var target = File(p.join(dir.path, name));
   for (var n = 2; target.existsSync(); n++) {
@@ -103,6 +109,20 @@ Future<String?> keepDownload(
     await temp.delete();
   }
   return target.path;
+}
+
+/// Keeps a finished session recording. A recording ends on its own when the
+/// connection drops or the screen closes, so on a computer nothing is asked
+/// (a save dialog dismissed there used to delete the recording): it goes to
+/// the Files Folder and the caller says where. On a phone, Downloads, as
+/// before.
+Future<String?> keepRecording(
+  File temp,
+  String name, {
+  required SettingsStore settings,
+}) async {
+  if (Platform.isAndroid) return saveDownload(temp, name);
+  return moveInto(temp, name, await transferFolder(settings));
 }
 
 /// Asks for a folder on a phone for saved files (Settings, Files Folder),

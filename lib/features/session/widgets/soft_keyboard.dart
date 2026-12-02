@@ -25,6 +25,13 @@ class SoftKeyboardEdit {
   }
 }
 
+/// Typed text one character at a time, for sending each as a key or as
+/// text: by code point, never by UTF-16 unit, which would cut an emoji into
+/// two halves that mean nothing on their own (the web goes by code point
+/// too).
+Iterable<String> typedCharacters(String text) =>
+    text.runes.map(String.fromCharCode);
+
 /// An invisible text field that turns the platform's soft keyboard into
 /// remote keystrokes.
 ///

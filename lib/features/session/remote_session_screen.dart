@@ -948,6 +948,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// started: it can finish as this screen goes.
   ScaffoldMessengerState? _recordingMessenger;
   AppLocalizations? _recordingWords;
+  SettingsStore? _recordingSettings;
 
   /// The text last copied on the computer, for Copy the Computer's
   /// Clipboard (whether or not the clipboard is shared).
@@ -3071,7 +3072,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final input = _input;
     if (input == null) return;
     _logInput('text "$text"');
-    for (final char in text.split('')) {
+    for (final char in typedCharacters(text)) {
       // With a modifier latched the character is a shortcut, and shortcuts
       // are keys, not text: Ctrl plus a Unicode "c" does nothing on Windows.
       final key = _latch.any ? RemoteKey.forShortcutChar(char) : null;
@@ -3224,6 +3225,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (id == null || _recording) return;
     final messenger = ScaffoldMessenger.of(context);
     final l = context.l10n;
+    final settings = AppScope.of(context).settings;
     final started = DateTime.now();
     final dir = await getTemporaryDirectory();
     final path =
@@ -3238,6 +3240,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
     _recordingMessenger = messenger;
     _recordingWords = l;
+    _recordingSettings = settings;
     _recordingHost = _host.label;
     _recordingTexture = id;
     _recordingPath = path;
@@ -3283,10 +3286,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final temp = File(path);
     try {
       await recording.stopSessionRecording(textureId: id);
-      final where = await saveDownload(
-        temp,
-        recordingName(_recordingHost, started),
-      );
+      final settings = _recordingSettings;
+      final name = recordingName(_recordingHost, started);
+      // Kept without asking (see keepRecording): this also runs when the
+      // connection drops or the screen closes, when a dialog would come up
+      // unasked, and dismissing it used to delete the recording.
+      final where = settings == null
+          ? await saveDownload(temp, name)
+          : await keepRecording(temp, name, settings: settings);
       if (where != null) {
         messenger?.showSnackBar(
           SnackBar(content: Text(l.sessionRecordingSaved(where))),

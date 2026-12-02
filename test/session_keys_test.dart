@@ -77,6 +77,16 @@ void main() {
     });
   });
 
+  group('typedCharacters', () {
+    test('an emoji is one character, not two broken halves', () {
+      expect(typedCharacters('a\u{1F600}b').toList(), ['a', '\u{1F600}', 'b']);
+      // What the old loop did: two lone surrogates.
+      expect('\u{1F600}'.split(''), hasLength(2));
+      expect(typedCharacters('\u{1F600}').single.runes.single, 0x1F600);
+      expect(typedCharacters('').toList(), isEmpty);
+    });
+  });
+
   group('SoftKeyboardEdit', () {
     const s = SoftKeyboardCapture.sentinel;
 

@@ -14536,6 +14536,18 @@ abstract class AppLocalizations {
   /// **'Send My Clipboard'**
   String get sessionSendMyClipboard;
 
+  /// No description provided for @sessionFullScreenKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shortcuts (Alt+Tab, the Windows key) now go to {host}. Hold Esc to leave full screen.'**
+  String sessionFullScreenKeys(String host);
+
+  /// No description provided for @sessionPasteNotShared.
+  ///
+  /// In en, this message translates to:
+  /// **'This browser didn\'t share what you copied, so {host} pastes what it had. Type Clipboard Text (in More) types it instead.'**
+  String sessionPasteNotShared(String host);
+
   /// No description provided for @sessionSendingFile.
   ///
   /// In en, this message translates to:

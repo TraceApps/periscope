@@ -8961,6 +8961,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionSendMyClipboard => 'Send My Clipboard';
 
   @override
+  String sessionFullScreenKeys(String host) {
+    return 'Your shortcuts (Alt+Tab, the Windows key) now go to $host. Hold Esc to leave full screen.';
+  }
+
+  @override
+  String sessionPasteNotShared(String host) {
+    return 'This browser didn\'t share what you copied, so $host pastes what it had. Type Clipboard Text (in More) types it instead.';
+  }
+
+  @override
   String sessionSendingFile(String name, String done, String total) {
     return 'Sending $name: $done of $total';
   }
