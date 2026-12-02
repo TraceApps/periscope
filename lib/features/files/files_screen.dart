@@ -784,6 +784,15 @@ class _FilesScreenState extends State<FilesScreen> {
       if (mounted) setState(() {});
     }
 
+    // The connection this copy began on is gone: nothing more of it can go,
+    // so it stops there with the one reason, not a failure per file.
+    bool gone() =>
+        !identical(_browser, browser) || (_client?.isClosed ?? false);
+    // The folder made on this device for a download, and how many files
+    // reached it: stopped before any did, it goes again.
+    String? made;
+    var arrived = 0;
+
     try {
       // What's in it first: the folders to make and the files to copy,
       // each with where it goes.
@@ -794,7 +803,10 @@ class _FilesScreenState extends State<FilesScreen> {
         cancel.check();
         folders.add(target);
         // Made as they're found here, so each can take a free name.
-        if (!upload) await Directory(target).create(recursive: true);
+        if (!upload) {
+          made ??= target;
+          await Directory(target).create(recursive: true);
+        }
         final children = upload
             ? await local.list(folder.path)
             : await browser.list(folder.path);
@@ -844,7 +856,16 @@ class _FilesScreenState extends State<FilesScreen> {
           try {
             await browser.mkdir(folder);
           } catch (_) {
-            there.add(folder);
+            // Already there, if it can be listed: files go into it. If it
+            // can't because the connection went, nothing more can go: the
+            // copy ends here, with why. Couldn't be made (no permission),
+            // its files are named among those that failed.
+            try {
+              await browser.list(folder);
+              there.add(folder);
+            } catch (_) {
+              if (gone()) rethrow;
+            }
           }
         }
       }
@@ -887,7 +908,7 @@ class _FilesScreenState extends State<FilesScreen> {
           } on TransferStoppedThere {
             rethrow;
           } catch (e) {
-            if (e is TransferCancelled || cancel.cancelled) rethrow;
+            if (e is TransferCancelled || cancel.cancelled || gone()) rethrow;
             failed.add(child.name);
           }
         } else {
@@ -909,12 +930,14 @@ class _FilesScreenState extends State<FilesScreen> {
             } finally {
               await sink.close();
             }
+            arrived++;
           } catch (e) {
             // Stopped or failed: nothing half-written is left behind.
             if (file.existsSync()) await file.delete();
             if (e is TransferCancelled ||
                 e is TransferStoppedThere ||
-                cancel.cancelled) {
+                cancel.cancelled ||
+                gone()) {
               rethrow;
             }
             failed.add(child.name);
@@ -949,6 +972,20 @@ class _FilesScreenState extends State<FilesScreen> {
       }
     } catch (e) {
       transfer.ended(e);
+      // The connection went under it: said once, in those words.
+      if (transfer.error != null && gone()) {
+        transfer.error = tr.sessionConnectionLost;
+      }
+      // A download stopped before any file arrived (while counting, say)
+      // leaves no empty folders behind.
+      final empty = made;
+      if (!upload && arrived == 0 && empty != null) {
+        try {
+          await Directory(empty).delete(recursive: true);
+        } catch (_) {
+          // Gone already, or not ours to remove: left as it is.
+        }
+      }
     }
     show();
   }

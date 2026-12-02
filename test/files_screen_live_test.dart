@@ -233,6 +233,49 @@ void main() {
     expect(back, 401);
   }, skip: !live);
 
+  testWidgets('a folder copy stops with one reason when the connection drops; a download canceled while counting leaves nothing', (tester) async {
+    await remote(tester, 'rm -rf ~/up && mkdir -p ~/up/deep/a/b/c && for i in \$(seq 1 300); do echo x > ~/up/deep/a/f\$i; done');
+    await open(tester);
+    final big = Directory('${here.path}/big')..createSync();
+    for (var i = 0; i < 300; i++) {
+      File('${big.path}/f$i.bin').writeAsBytesSync(List<int>.filled(2048, i % 256));
+    }
+    expect(await until(find.text('up')), isTrue);
+    await tester.tap(find.byTooltip('Refresh').first);
+    expect(await until(find.text('big')), isTrue);
+    expect(await until(find.text('deep')), isTrue);
+
+    // The server's folder to this device, canceled while it's still being
+    // counted: no empty "deep" tree is left here.
+    await tester.tap(find.byTooltip('Actions').last);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Copy to This Computer'));
+    await tester.pump();
+    expect(await until(find.text('Counting…')), isTrue);
+    await tester.tap(find.byTooltip('Cancel deep'));
+    expect(await until(find.text('Canceled')), isTrue);
+    await settle(tester, 500);
+    expect(Directory('${here.path}/deep').existsSync(), isFalse, reason: 'nothing left behind');
+    await tester.tap(find.text('Clear'));
+    await tester.pump();
+
+    // This device's folder to the server, the connection ended part way.
+    await tester.tap(find.byTooltip('Actions').first);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Copy to Box'));
+    await tester.pump();
+    expect(await until(find.textContaining(RegExp(r'^[2-9]\d of 300$'))), isTrue, reason: 'some of it through');
+    await tester.runAsync(() => Process.run('docker', <String>['exec', box, 'sh', '-c', 'for p in \$(pgrep -f sshd); do [ \$p != \$(cat /config/sshd.pid) ] && kill \$p; done']));
+    expect(await until(find.text('The connection was lost.')), isTrue);
+    await settle(tester, 1500);
+    // One row, failed with the one reason; no "N files couldn't be copied".
+    expect(find.textContaining("couldn't be copied"), findsNothing);
+    expect(find.text('Failed'), findsOneWidget);
+    expect(tester.widget<Tooltip>(find.ancestor(of: find.text('Failed'), matching: find.byType(Tooltip)).first).message, 'The connection was lost.');
+  }, skip: !live);
+
   testWidgets('after the connection drops, Reconnect comes back to the folder', (tester) async {
     await remote(tester, 'rm -rf ~/up && mkdir -p ~/up/inner && echo x > ~/up/inner/here.txt');
     await open(tester);

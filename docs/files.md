@@ -56,7 +56,9 @@ A folder copied across in the app's two-pane view is one transfer: its row
 counts the files ("214 of 2,000", **Counting…** while it's still looking),
 and its **Cancel** stops the whole folder, keeping the files that were
 already through. Files in it that couldn't be copied are named when it
-ends, and the rest still go.
+ends, and the rest still go. If the connection drops part way, it stops
+there with **The connection was lost.**; one copied to this device and
+canceled while it's still counting leaves no empty folders behind.
 
 If the SSH connection drops while the app's file browser is open (the
 device slept, the network changed, the server restarted), it says **The
