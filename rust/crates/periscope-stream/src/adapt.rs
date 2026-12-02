@@ -14,6 +14,10 @@
 //!
 //! Nothing here waits on the network: on a fast one, the picture goes at
 //! full quality as soon as it's asked for, and nothing is held back.
+//!
+//! Used by the agent for each viewer, and by the server for a browser it
+//! passes the picture on to over HTTPS (its bridge), which then tells the
+//! agent the most that browser's link takes ([Adapt::set_cap]).
 
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -47,8 +51,10 @@ const IDLE_CALM_FOR: Duration = Duration::from_secs(6);
 /// which the resends make good.
 const TOO_MANY_RESENT: f32 = 0.10;
 
-/// How far back the shortest round trip is looked for.
+/// How far back the shortest round trip is looked for; further while a
+/// queue stands, so one that takes long to drain isn't taken for the path.
 const RTT_WINDOW: Duration = Duration::from_secs(20);
+const RTT_WINDOW_QUEUED: Duration = Duration::from_secs(60);
 
 /// How much longer than the shortest a round trip has to be, in how many
 /// of the viewer's reports in a row, to be taken for a queue filling: a
@@ -292,7 +298,8 @@ impl Adapt {
         if let Some(rtt) = r.rtt
             && new_round_trip
         {
-            while self.rtts.front().is_some_and(|(t, _)| now.duration_since(*t) > RTT_WINDOW) {
+            let window = if self.queued.is_zero() { RTT_WINDOW } else { RTT_WINDOW_QUEUED };
+            while self.rtts.front().is_some_and(|(t, _)| now.duration_since(*t) > window) {
                 self.rtts.pop_front();
             }
             self.rtts.push_back((now, rtt));

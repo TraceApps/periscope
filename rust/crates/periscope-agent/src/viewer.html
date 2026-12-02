@@ -4020,6 +4020,8 @@ class BridgePeer extends EventTarget {
     this.painted = [];
     this.decoding = new Map();
     this.rtt = null;
+    // When the server last heard anything from the computer (its pongs say).
+    this.agentHeard = 0;
   }
   createDataChannel(label, opts = {}) {
     const ch = new BridgeChannel(this, this.next++, label, opts);
@@ -4062,7 +4064,10 @@ class BridgePeer extends EventTarget {
         else if (m.t === 'state') {
           if (m.state === 'connected') this.reached = true;
           this.state(m.state);
-        } else if (m.t === 'pong') this.rtt = Date.now() - m.at;
+        } else if (m.t === 'pong') {
+          this.rtt = Date.now() - m.at;
+          if (typeof m.quiet === 'number') this.agentHeard = Math.max(this.agentHeard, Date.now() - m.quiet);
+        }
       };
       ws.onclose = () => {
         reject(new Error('The connection to the server closed.'));
@@ -4074,9 +4079,12 @@ class BridgePeer extends EventTarget {
   }
   tick() {
     // Round trip to the server, every couple of seconds.
-    if (!this.pinged || Date.now() - this.pinged > 2000) {
+    // With the last one's, for the server: its pongs wait behind the picture,
+    // so a round trip that grows says this link is slower than the picture,
+    // and the computer is told to send less.
+    if (!this.pinged || Date.now() - this.pinged > 1000) {
       this.pinged = Date.now();
-      this.say({ t: 'ping', at: this.pinged });
+      this.say({ t: 'ping', at: this.pinged, ...(this.rtt == null ? {} : { rtt: Math.round(this.rtt) }) });
     }
     // An upload waiting for room: told when there is.
     const now = this.bufferedAmount;
@@ -4100,6 +4108,7 @@ class BridgePeer extends EventTarget {
     this.dispatchEvent(new Event('iceconnectionstatechange'));
   }
   packet(b) {
+    this.agentHeard = Date.now();
     const kind = b[0];
     if (kind === 68) {
       const ch = this.channels.get((b[1] << 8) | b[2]);
@@ -4845,17 +4854,43 @@ async function wakeAndConnect() {
   }
 }
 
-// A connection gone silent: the computer says how it's doing every couple
-// of seconds, so after 3.5 s of nothing it's taken to be gone, well before
-// the browser would say so, and made again.
-const silent = () => !!conn?.beats && Date.now() - (conn.heard || Date.now()) > 3500;
+// A connection gone silent, taken to be gone well before the browser would
+// say so, and made again: nothing at all from the computer for 6 s (no
+// picture, no report, no answer to a connection check), or none of its
+// reports for 15 s with other traffic still coming. The reports come every
+// two seconds on a channel that sends a lost one again only after a second
+// or three, so one late is no sign of anything. The app goes by the same
+// two (periscope-stream, went_away).
+const SILENT_FOR = 6000, NO_REPORT_FOR = 15000;
+const silent = () => {
+  if (!conn?.beats) return false;
+  const now = Date.now(), heard = conn.heard || now;
+  return now - Math.max(heard, conn.traffic || 0) > SILENT_FOR || now - heard > NO_REPORT_FOR;
+};
+// Whether anything else came while the reports are late: the bytes the
+// browser counts for the connection (or, over HTTPS, what the server heard).
+async function noteTraffic(c) {
+  if (c.counting) return;
+  c.counting = true;
+  try {
+    if (c.pc.agentHeard !== undefined) { c.traffic = Math.max(c.traffic || 0, c.pc.agentHeard); return; }
+    let bytes = 0;
+    (await c.pc.getStats()).forEach(s => {
+      if (s.type === 'transport' || s.type === 'candidate-pair' || s.type === 'inbound-rtp') bytes += s.bytesReceived || 0;
+    });
+    if (c.bytesSeen !== undefined && bytes > c.bytesSeen) c.traffic = Date.now();
+    c.bytesSeen = bytes;
+  } catch {} finally { c.counting = false; }
+}
 setInterval(() => {
-  if (!conn || leaving || document.hidden || !silent()) return;
+  if (!conn || leaving || document.hidden) return;
+  if (conn.beats && Date.now() - (conn.heard || Date.now()) > 1500) noteTraffic(conn);
+  if (!silent()) return;
   if (reconnecting) { if (retryEl.hidden && stateEl.hidden) showRetry(0); }
   else reconnect();
 }, 500);
 // Back in front: what was heard before it went behind doesn't count.
-document.addEventListener('visibilitychange', () => { if (!document.hidden && conn) conn.heard = Date.now(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && conn) { conn.heard = conn.traffic = Date.now(); conn.bytesSeen = undefined; } });
 
 // Recording what the browser is showing (and hearing) into a WebM file that
 // is saved here, never sent anywhere. The computer is told, so whoever is

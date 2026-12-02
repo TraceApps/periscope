@@ -26,6 +26,7 @@ mod audio {
         }
     }
 }
+pub mod adapt;
 pub mod files;
 pub mod host;
 pub mod host_files;
@@ -362,9 +363,21 @@ pub fn run_session(
 const NETWORK_CHANGED: &str = "the network changed";
 const WENT_AWAY: &str = "the agent went away";
 
-/// How long the agent may say nothing before the connection is taken to be
-/// gone (it reports every two seconds).
-const SILENT_FOR: Duration = Duration::from_millis(3500);
+/// How long nothing at all may come from the agent (no picture, no report,
+/// no answer to a connection check) before the connection is taken to be
+/// gone, sooner than ICE would say so. And how long its reports alone may
+/// stop, with other traffic still coming: they come every two seconds on a
+/// channel that sends a lost one again only after a second or three, so one
+/// late is no sign of anything; none for this long is an agent that's stuck.
+/// The browser viewer goes by the same two (viewer.html, `silent`).
+const SILENT_FOR: Duration = Duration::from_secs(6);
+const NO_REPORT_FOR: Duration = Duration::from_secs(15);
+
+/// Whether an agent that reports is gone: [quiet] since anything came from
+/// it, [unreported] since its last message on the input channel.
+fn went_away(quiet: Duration, unreported: Duration) -> bool {
+    quiet > SILENT_FOR || unreported > NO_REPORT_FOR
+}
 
 /// Why a session ends when another device connected in its place.
 pub const REPLACED: &str = "another device connected to the computer";
@@ -533,8 +546,9 @@ fn session(
     // The codec the pictures are in, for the Stats line.
     let mut last_video = Video::H264;
     // When the agent was last heard on the input channel; it reports every
-    // couple of seconds once it's one that does (`q`), so a silence says the
-    // connection is gone, sooner than ICE does.
+    // couple of seconds once it's one that does (`q`), so a long silence
+    // there, or a shorter one of everything, says the connection is gone,
+    // sooner than ICE does (went_away).
     let mut last_heard = Instant::now();
     let mut beats = false;
     let mut files_channel: Option<ChannelId> = None;
@@ -993,7 +1007,7 @@ fn session(
             if route_ip(agent).is_ok_and(|ip| ip.to_string() != local_ip) {
                 return Ok(Some(NETWORK_CHANGED.to_owned()));
             }
-            if beats && last_heard.elapsed() > SILENT_FOR {
+            if beats && went_away(peer.silent_for(), last_heard.elapsed()) {
                 return Ok(Some(WENT_AWAY.to_owned()));
             }
             let secs = since.elapsed().as_secs_f32();
@@ -2101,6 +2115,19 @@ fn post_offer(agent: SocketAddr, sdp: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_late_report_is_not_an_agent_gone() {
+        let s = Duration::from_secs_f32;
+        // A report lost and sent again (5 s between two), the picture
+        // still coming: the session stays.
+        assert!(!went_away(s(0.1), s(5.0)));
+        assert!(!went_away(s(3.6), s(5.5)));
+        // Nothing at all for a while: gone.
+        assert!(went_away(s(6.5), s(6.5)));
+        // Packets but no report for long: an agent that's stuck.
+        assert!(went_away(s(0.1), s(16.0)));
+    }
 
     #[test]
     fn a_picture_shows_as_the_agent_s_screen_only_when_it_is_that() {

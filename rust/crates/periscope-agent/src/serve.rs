@@ -1974,6 +1974,13 @@ fn stream(
                                 logln!("viewer takes up to {rate} fps");
                             }
                             v.max_rate = rate;
+                        } else if let InputEvent::MaxBitrate(kbit) = ev {
+                            let cap = (kbit > 0).then(|| i64::from(kbit) * 1000);
+                            let full = wanted(bitrate, v.aim);
+                            let before = v.adapt.bitrate(full);
+                            if v.adapt.set_cap(cap, full) {
+                                logln!("network: {} kbit/s, was {} (the most the viewer's side takes)", v.adapt.bitrate(full) / 1000, before / 1000);
+                            }
                         } else if let InputEvent::Sound(on) = ev {
                             v.sound_on = on;
                         } else if let InputEvent::DisplaySize { width, height } = ev {

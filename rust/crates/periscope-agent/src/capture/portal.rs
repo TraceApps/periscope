@@ -416,6 +416,7 @@ pub fn start_remote() -> Result<Capture> {
                 InputEvent::ShowMonitor(_)
                 | InputEvent::ViewerStats(_)
                 | InputEvent::MaxRate(_)
+                | InputEvent::MaxBitrate(_)
                 | InputEvent::Paused(_)
                 | InputEvent::Sound(_)
                 | InputEvent::DisplaySize { .. }

@@ -9,7 +9,7 @@ mod display_support;
 mod block;
 mod boost;
 mod access;
-mod adapt;
+use periscope_stream::adapt;
 mod capture;
 mod carry;
 mod chat;

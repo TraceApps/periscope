@@ -17,11 +17,16 @@
 //!   time + an Opus packet;
 //! * text, {"t":"open"|"close","id"} for a channel, {"t":"state"} for the
 //!   connection to the computer, {"t":"key"} from the viewer for a fresh
-//!   picture, {"t":"ping"} answered with {"t":"pong"}.
+//!   picture, {"t":"ping"} answered with {"t":"pong"} (with "quiet", the
+//!   milliseconds since anything came from the computer).
 //!
 //! A browser that can't keep up (its link slower than the computer's
-//! picture) has frames dropped until the next keyframe, and the computer
-//! is asked for fewer frames a second until it can.
+//! picture): the computer only ever sees this server, next door, so it's
+//! told what the browser's link takes ("Q <kbit/s>" on the input channel),
+//! worked out here as the agent works it out for a viewer of its own, from
+//! how much went to the browser and how long its pings take to come back
+//! (they queue behind the picture). Frames with no room at all are dropped
+//! until the next keyframe, and fewer frames a second are asked for.
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -49,6 +54,70 @@ const MEDIA_QUEUE: usize = 48;
 
 /// The fewest frames a second asked of the computer for a slow link.
 const SLOWEST: u32 = 10;
+
+/// How often the computer is asked for a keyframe at most: as a rule, and
+/// while frames are being dropped for a browser that's behind (each
+/// keyframe is many frames' worth, and would only fill its link again).
+const KEY_EVERY: Duration = Duration::from_millis(300);
+const KEY_EVERY_BEHIND: Duration = Duration::from_secs(2);
+const BEHIND_FOR: Duration = Duration::from_secs(5);
+
+/// Whether to ask for a keyframe now: one is owed, the last was asked
+/// [asked] ago, frames were last dropped [dropped] ago, and [room] of the
+/// queue toward the browser is free (a keyframe with nowhere to go would
+/// be dropped like the rest).
+fn key_due(asked: Option<Duration>, dropped: Option<Duration>, room: usize) -> bool {
+    let behind = dropped.is_some_and(|d| d < BEHIND_FOR);
+    if behind && room < MEDIA_QUEUE / 2 {
+        return false;
+    }
+    asked.is_none_or(|a| a > if behind { KEY_EVERY_BEHIND } else { KEY_EVERY })
+}
+
+/// What the browser's link takes, for telling the computer: the agent's own
+/// reckoning (periscope_stream::adapt), fed with what went into the
+/// browser's WebSocket and the round trips its pings measure. A WebSocket
+/// loses nothing: a link too slow shows as pings that take longer and
+/// longer, and at last as frames with no room.
+struct Link {
+    adapt: periscope_stream::adapt::Adapt,
+    /// What was last told, in kbit/s (0: no limit).
+    told: u32,
+}
+
+/// More than any picture is sent at: no limit.
+const NO_LIMIT: i64 = 100_000_000;
+
+impl Link {
+    fn new(now: Instant) -> Self {
+        let mut adapt = periscope_stream::adapt::Adapt::new(now);
+        // TCP inside TLS, as the relay's tunnel: its round trips wobble.
+        adapt.set_tunneled(true);
+        Self { adapt, told: 0 }
+    }
+
+    /// A ping's round trip, with [written] bytes gone to the browser so
+    /// far. The new limit to tell (kbit/s, 0 for none), when it changed.
+    fn round_trip(&mut self, rtt: Duration, written: u64, now: Instant) -> Option<u32> {
+        self.report(Some(rtt), 0.0, written, now)
+    }
+
+    /// Frames had no room: too much, whatever the pings say.
+    fn dropped(&mut self, written: u64, now: Instant) -> Option<u32> {
+        self.report(None, 0.3, written, now)
+    }
+
+    fn report(&mut self, rtt: Option<Duration>, loss: f32, written: u64, now: Instant) -> Option<u32> {
+        let report = periscope_stream::adapt::Report { bytes: written, packets: written / 1200, nacks: 0, rtt, loss: Some(loss) };
+        self.adapt.report(report, now, NO_LIMIT);
+        let limit = self.adapt.bitrate(NO_LIMIT);
+        let tell = if limit >= NO_LIMIT { 0 } else { (limit / 1000) as u32 };
+        (tell != self.told).then(|| {
+            self.told = tell;
+            tell
+        })
+    }
+}
 
 /// Messages queued toward the browser (data channels and state) before the
 /// server stops reading more from the computer: backpressure, so a download
@@ -95,6 +164,8 @@ enum In {
     Open { id: u16, config: ChannelConfig },
     Close(u16),
     Key,
+    /// A ping's round trip as the browser measured it, in milliseconds.
+    RoundTrip(u64),
 }
 
 /// A computer the person may connect to, by its id.
@@ -213,10 +284,23 @@ where
     let (to_session, from_ws) = tokio::sync::mpsc::channel::<In>(FROM_BROWSER);
     let (control, mut control_rx) = tokio::sync::mpsc::channel::<Message>(TO_BROWSER);
     let (media, mut media_rx) = tokio::sync::mpsc::channel::<Message>(MEDIA_QUEUE);
+    // How long since anything came from the computer, in milliseconds, for
+    // the browser's pongs: its viewer can't see the packets itself, and goes
+    // by this to tell a late report from a computer that's gone.
+    let quiet = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let session_quiet = quiet.clone();
+    // Bytes gone into the browser's WebSocket.
+    let written = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let session_written = written.clone();
+    let count = |m: &Message| {
+        if let Message::Binary(b) = m {
+            written.fetch_add(b.len() as u64, std::sync::atomic::Ordering::Relaxed);
+        }
+    };
     let session = tokio::task::spawn_blocking(move || {
         let said = control.clone();
         let mut from_ws = from_ws;
-        let mut s = Session { peer: Some(peer), video: Some(video), sound: Some(sound), channels, control: Some(control), media: Some(media) };
+        let mut s = Session { peer: Some(peer), video: Some(video), sound: Some(sound), channels, control: Some(control), media: Some(media), quiet: session_quiet, written: session_written };
         if let Err(e) = s.run(&mut from_ws) {
             crate::log_line!("bridge: the session ended: {e:#}");
         }
@@ -229,7 +313,7 @@ where
         tokio::select! {
             biased;
             out = control_rx.recv() => match out {
-                Some(m) => { if ws.send(m).await.is_err() { break; } }
+                Some(m) => { count(&m); if ws.send(m).await.is_err() { break; } }
                 None => break,
             },
             // Only read the browser while there's room to hand it on, so its
@@ -238,7 +322,18 @@ where
                 Some(Ok(m)) => {
                     match parse(m) {
                         Some(Parsed::In(i)) => { if to_session.try_send(i).is_err() { break; } waker.wake(); }
-                        Some(Parsed::Ping(at)) => { last_ping = Instant::now(); let _ = ws.send(Message::Text(json!({ "t": "pong", "at": at }).to_string().into())).await; }
+                        Some(Parsed::Ping(at, rtt)) => {
+                            last_ping = Instant::now();
+                            // The round trip its last ping took: how far behind
+                            // the browser is. Missed when there's no room: the
+                            // next says as much.
+                            if let Some(rtt) = rtt {
+                                let _ = to_session.try_send(In::RoundTrip(rtt));
+                                waker.wake();
+                            }
+                            let quiet = quiet.load(std::sync::atomic::Ordering::Relaxed);
+                            let _ = ws.send(Message::Text(json!({ "t": "pong", "at": at, "quiet": quiet }).to_string().into())).await;
+                        }
                         Some(Parsed::Closed) => break,
                         None => {}
                     }
@@ -246,7 +341,7 @@ where
                 _ => break,
             },
             out = media_rx.recv() => match out {
-                Some(m) => { if ws.send(m).await.is_err() { break; } }
+                Some(m) => { count(&m); if ws.send(m).await.is_err() { break; } }
                 None => break,
             },
             _ = idle.tick() => {
@@ -265,7 +360,8 @@ where
 
 enum Parsed {
     In(In),
-    Ping(Value),
+    /// What to answer with, and the round trip the last one took (ms).
+    Ping(Value, Option<u64>),
     Closed,
 }
 
@@ -278,7 +374,7 @@ fn parse(m: Message) -> Option<Parsed> {
                 "open" => Some(Parsed::In(In::Open { id: v["id"].as_u64()? as u16, config: channel_config(&v)? })),
                 "close" => Some(Parsed::In(In::Close(v["id"].as_u64()? as u16))),
                 "key" => Some(Parsed::In(In::Key)),
-                "ping" => Some(Parsed::Ping(v["at"].clone())),
+                "ping" => Some(Parsed::Ping(v["at"].clone(), v["rtt"].as_u64().filter(|ms| *ms < 600_000))),
                 _ => None,
             }
         }
@@ -313,6 +409,10 @@ struct Session {
     channels: HashMap<u16, ChannelId>,
     control: Option<tokio::sync::mpsc::Sender<Message>>,
     media: Option<tokio::sync::mpsc::Sender<Message>>,
+    /// Milliseconds since anything came from the computer.
+    quiet: Arc<std::sync::atomic::AtomicU64>,
+    /// Bytes gone into the browser's WebSocket so far.
+    written: Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl Session {
@@ -339,6 +439,9 @@ impl Session {
         let mut capped_at = Instant::now();
         let mut last_drop: Option<Instant> = None;
         let mut input: Option<ChannelId> = None;
+        let mut link = Link::new(Instant::now());
+        let written = self.written.clone();
+        let written = move || written.load(std::sync::atomic::Ordering::Relaxed);
         let started = Instant::now();
         let mut connected = false;
         loop {
@@ -382,6 +485,11 @@ impl Session {
                         }
                     }
                     Ok(In::Key) => owe_key = true,
+                    Ok(In::RoundTrip(ms)) => {
+                        if let Some(kbit) = link.round_trip(Duration::from_millis(ms), written(), Instant::now()) {
+                            send_bitrate(&mut peer, input, kbit);
+                        }
+                    }
                     Err(TryRecvError::Empty) => break,
                     Err(TryRecvError::Disconnected) => return Ok(()),
                 }
@@ -392,7 +500,9 @@ impl Session {
             if gone_since.is_some_and(|t| t.elapsed() > COMPUTER_GONE) {
                 anyhow::bail!("the computer dropped off");
             }
-            for e in peer.step(Instant::now() + Duration::from_millis(20))? {
+            let events = peer.step(Instant::now() + Duration::from_millis(20))?;
+            self.quiet.store(peer.silent_for().as_millis() as u64, std::sync::atomic::Ordering::Relaxed);
+            for e in events {
                 match e {
                     Event::Connected => {
                         connected = true;
@@ -458,6 +568,9 @@ impl Session {
                                 dropping = true;
                                 owe_key = true;
                                 last_drop = Some(Instant::now());
+                                if let Some(kbit) = link.dropped(written(), Instant::now()) {
+                                    send_bitrate(&mut peer, input, kbit);
+                                }
                                 if capped_at.elapsed() > Duration::from_secs(2) {
                                     let now = cap.or(wanted).unwrap_or(60);
                                     cap = Some((now / 2).max(SLOWEST));
@@ -490,7 +603,7 @@ impl Session {
                 send_rate(&mut peer, input, wanted, cap);
             }
             if owe_key
-                && asked_key.is_none_or(|t| t.elapsed() > Duration::from_millis(300))
+                && key_due(asked_key.map(|t| t.elapsed()), last_drop.map(|t| t.elapsed()), media.capacity())
                 && let Some(mid) = video
                 && let Some(mut writer) = peer.rtc.writer(mid)
             {
@@ -509,6 +622,17 @@ fn send_rate(peer: &mut periscope_stream::peer::Peer, input: Option<ChannelId>, 
         && let Some(mut ch) = peer.rtc.channel(cid)
     {
         let _ = ch.write(false, format!("r {rate}").as_bytes());
+    }
+}
+
+/// Tells the computer the most the browser's link takes ([kbit], 0 for no
+/// limit). An agent from before this was a thing takes no notice.
+fn send_bitrate(peer: &mut periscope_stream::peer::Peer, input: Option<ChannelId>, kbit: u32) {
+    crate::log_line!("bridge: the browser's link takes {}", if kbit == 0 { "all there is again".to_owned() } else { format!("{kbit} kbit/s") });
+    if let Some(cid) = input
+        && let Some(mut ch) = peer.rtc.channel(cid)
+    {
+        let _ = ch.write(false, format!("Q {kbit}").as_bytes());
     }
 }
 
@@ -544,6 +668,82 @@ mod tests {
         assert_eq!(a, cached_identity("d5:browserA").fingerprint());
         assert_ne!(a, cached_identity("d5:browserB").fingerprint());
         assert_ne!(a, cached_identity("d9:browserA").fingerprint());
+    }
+
+    #[test]
+    fn a_browser_behind_isnt_sent_keyframe_after_keyframe() {
+        let ms = Duration::from_millis;
+        // As a rule: one owed is asked for, a few a second at most.
+        assert!(key_due(None, None, MEDIA_QUEUE));
+        assert!(!key_due(Some(ms(200)), None, MEDIA_QUEUE));
+        assert!(key_due(Some(ms(400)), None, MEDIA_QUEUE));
+        // Frames just dropped: not while there's no room for one, and one
+        // every two seconds at most.
+        assert!(!key_due(Some(ms(400)), Some(ms(100)), 3));
+        assert!(!key_due(Some(ms(400)), Some(ms(100)), MEDIA_QUEUE));
+        assert!(!key_due(Some(ms(1900)), Some(ms(1900)), MEDIA_QUEUE));
+        assert!(key_due(Some(ms(2100)), Some(ms(100)), MEDIA_QUEUE));
+        // Long since anything was dropped: as ever.
+        assert!(key_due(Some(ms(400)), Some(ms(6000)), 3));
+    }
+
+    #[test]
+    fn a_slow_browser_link_is_told_to_the_computer() {
+        // 10 Mbit/s of picture into a browser on a 3 Mbit/s link: nothing
+        // is lost (it's TCP), every ping takes longer than the last.
+        let mut now = Instant::now();
+        let mut link = Link::new(now);
+        let (mut written, mut queue, mut rate) = (0u64, 0.0f64, 10_000_000.0f64);
+        let mut told = Vec::new();
+        for _ in 0..3 {
+            now += Duration::from_secs(1);
+            written += rate as u64 / 8;
+            assert_eq!(link.round_trip(Duration::from_millis(40), written, now), None);
+        }
+        for s in 0..40 {
+            now += Duration::from_millis(500);
+            queue = (queue + rate - 3_000_000.0).max(0.0);
+            // What the socket and the frame queue hold: past it there's no
+            // room, and no more goes in than the link takes out.
+            let over = (queue - 9_000_000.0).max(0.0);
+            queue -= over;
+            written += (rate - over) as u64 / 8;
+            let mut tell = None;
+            if over > 0.0 {
+                tell = link.dropped(written, now);
+            }
+            now += Duration::from_millis(500);
+            let rtt = 40 + (queue / 3_000_000.0 * 1000.0) as u64;
+            tell = link.round_trip(Duration::from_millis(rtt), written, now).or(tell);
+            if let Some(kbit) = tell {
+                told.push((s, kbit, rtt));
+                // The computer does as told (0: all it wants again).
+                rate = if kbit == 0 { 10_000_000.0 } else { f64::from(kbit) * 1000.0 };
+            }
+        }
+        // Told within a few seconds, and about what the link carries.
+        assert!(told.iter().any(|(at, kbit, _)| *at <= 5 && (1_500..=3_000).contains(kbit)), "{told:?}");
+        assert!((1_500_000.0..=3_800_000.0).contains(&rate), "{told:?}");
+        assert!(queue < 2_000_000.0, "{queue} {told:?}");
+
+        // The link opens up (the phone back on Wi-Fi): the limit comes off.
+        for _ in 0..120 {
+            now += Duration::from_secs(1);
+            written += rate as u64 / 8;
+            if let Some(kbit) = link.round_trip(Duration::from_millis(40), written, now) {
+                rate = if kbit == 0 { 10_000_000.0 } else { f64::from(kbit) * 1000.0 };
+            }
+        }
+        assert_eq!((link.told, rate), (0, 10_000_000.0));
+
+        // A browser that sends no round trips (an older page): frames with
+        // no room still bring the limit down.
+        let mut link = Link::new(now);
+        now += Duration::from_secs(1);
+        assert_eq!(link.dropped(0, now), None);
+        now += Duration::from_secs(1);
+        let kbit = link.dropped(8_000_000 / 8, now).expect("a limit");
+        assert!((3_000..8_000).contains(&kbit), "{kbit}");
     }
 
     #[test]

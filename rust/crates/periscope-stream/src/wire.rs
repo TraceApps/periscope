@@ -52,6 +52,11 @@ pub enum InputEvent {
     /// The most frames a second the viewer wants: its screen's refresh
     /// rate, or less when it can't decode that many.
     MaxRate(u32),
+    /// The most the way to the viewer takes, in kbit/s, where the agent
+    /// can't tell by itself (a server passing the picture on to a browser
+    /// over HTTPS, which the agent's own reports say nothing about); 0 for
+    /// no limit again.
+    MaxBitrate(u32),
     /// The viewer can't be seen (its app is in the background): no frames
     /// until it can again.
     Paused(bool),
@@ -237,6 +242,9 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     }
     if kind == "r" {
         return Some(InputEvent::MaxRate(a.parse().ok().filter(|r| (1..=1000).contains(r))?));
+    }
+    if kind == "Q" {
+        return Some(InputEvent::MaxBitrate(a.parse::<u32>().ok().filter(|k| *k <= 1_000_000)?));
     }
     if kind == "p" {
         return Some(InputEvent::Paused(a == "1"));
@@ -879,6 +887,9 @@ mod tests {
         assert_eq!(parse("e 0 1"), None);
         assert_eq!(parse("r 120"), Some(InputEvent::MaxRate(120)));
         assert_eq!(parse("r 0"), None);
+        assert_eq!(parse("Q 3000"), Some(InputEvent::MaxBitrate(3000)));
+        assert_eq!(parse("Q 0"), Some(InputEvent::MaxBitrate(0)));
+        assert_eq!(parse("Q lots"), None);
         assert_eq!(parse("p 1"), Some(InputEvent::Paused(true)));
         assert_eq!(parse("p 0"), Some(InputEvent::Paused(false)));
         assert_eq!(parse("z 2560 1440"), Some(InputEvent::DisplaySize { width: 2560, height: 1440 }));
