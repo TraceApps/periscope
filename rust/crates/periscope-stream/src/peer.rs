@@ -116,10 +116,25 @@ const RELAY_EVERY: Duration = Duration::from_secs(10);
 /// UDP out, or no way to that address from here. Not the end of the
 /// connection, which may well go another way (the relay's tunnel, another
 /// of the other end's addresses).
+/// A failed read that says nothing came, not that the connection is over.
+/// Windows fails a UDP socket's next read with "connection reset" when
+/// something it sent was answered "port unreachable" (a connection check
+/// to an address of the other end's that isn't its any more): that says
+/// one address is no good, which the checks find out for themselves.
+fn nothing_came(e: &std::io::Error) -> bool {
+    matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::ConnectionReset)
+}
+
 fn lost(e: &std::io::Error) -> bool {
     matches!(
         e.kind(),
-        ErrorKind::WouldBlock | ErrorKind::PermissionDenied | ErrorKind::NetworkUnreachable | ErrorKind::HostUnreachable | ErrorKind::AddrNotAvailable
+        ErrorKind::WouldBlock
+            | ErrorKind::PermissionDenied
+            | ErrorKind::NetworkUnreachable
+            | ErrorKind::HostUnreachable
+            | ErrorKind::AddrNotAvailable
+            // Windows, for a send after an earlier one was refused.
+            | ErrorKind::ConnectionReset
     )
 }
 
@@ -526,7 +541,7 @@ impl Peer {
             self.buf.resize(2000, 0);
             match self.socket.recv_from(&mut self.buf) {
                 Ok(got) => Ok(Some(got)),
-                Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => Ok(None),
+                Err(e) if nothing_came(&e) => Ok(None),
                 Err(e) => Err(e),
             }
         }
@@ -597,7 +612,10 @@ impl Peer {
                         break Err(e);
                     }
                 }
-                Err(e) if e.kind() == ErrorKind::WouldBlock => break Ok(any),
+                // One address refused (Windows says so here): on to the next
+                // datagram waiting.
+                Err(e) if e.kind() == ErrorKind::ConnectionReset => {}
+                Err(e) if nothing_came(&e) => break Ok(any),
                 Err(e) => break Err(e.into()),
             }
         };
@@ -609,6 +627,25 @@ impl Peer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refused_address_is_not_the_end_of_the_connection() {
+        // What Windows gives a UDP read after a "port unreachable".
+        assert!(nothing_came(&ErrorKind::ConnectionReset.into()));
+        assert!(nothing_came(&ErrorKind::WouldBlock.into()));
+        assert!(!nothing_came(&ErrorKind::PermissionDenied.into()));
+        // The real thing: sent to a port nothing listens on, then read.
+        // (Linux doesn't fail an unconnected socket's read for it; Windows
+        // did, and the session ended while connecting.)
+        let mut peer = Peer::new("127.0.0.1", None).unwrap();
+        let closed = {
+            let s = UdpSocket::bind("127.0.0.1:0").unwrap();
+            s.local_addr().unwrap()
+        };
+        peer.socket.send_to(b"anyone?", closed).unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        peer.run_until(Instant::now() + Duration::from_millis(50)).unwrap();
+    }
 
     #[test]
     fn a_nudge_cuts_a_step_short_but_not_a_run() {
