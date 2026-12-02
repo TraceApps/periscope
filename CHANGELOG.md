@@ -70,6 +70,7 @@
 - **A server started on a newer server's data says so and stops,** naming both versions and what to do (run the newer version again, or put a backup from before in place by hand), rather than running on a database layout it doesn't know.
 - **Ctrl+A and Ctrl+V reach the shell in the app's terminal:** the terminal kept them for Select All and Paste, so tmux and screen's Ctrl+A prefix and the shell's "start of line" did nothing, and Ctrl+V pasted the clipboard into the shell. Copy and paste are Ctrl+Shift+C and Ctrl+Shift+V (Command+C and Command+V on Apple keyboards), and Shift+Insert pastes too.
 - **Accented letters, box drawing and emoji no longer turn into question marks in the app's terminal:** a character whose bytes arrived in two packets was decoded half at a time. Each stream is decoded as one now, as the web terminal always did.
+- **A web terminal left idle behind a proxy is no longer cut and swapped for a new shell:** while the shell said nothing (a prompt, an editor, a long quiet job) nothing went over the page's connection, so nginx, Cloudflare and others closed it after about a minute and the page signed in again into a fresh shell. The server now pings it every 25 seconds, as it already did for the web console's file browser.
 
 ## [1.0.0-dev15] - 2026-10-28
 

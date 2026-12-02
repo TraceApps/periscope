@@ -1265,9 +1265,20 @@ async fn run(
     // Whether the shell ended on its own (exit, logout): the page reconnects
     // anything else, a dropped connection.
     let mut exited = false;
+    // A ping now and then, as the files socket below: a shell sitting quiet
+    // (a prompt, an editor, a long silent job) sends nothing, and a proxy in
+    // between closes a socket that says nothing for a minute or so. The page
+    // would then sign in again into a new shell, the old one's work gone.
+    let mut tick = tokio::time::interval(SOCKET_PING);
+    tick.tick().await;
     loop {
         tokio::select! {
             Some(update) = learned.recv() => say(&mut socket, update).await,
+            _ = tick.tick() => {
+                if socket.send(Message::Ping(Vec::new().into())).await.is_err() {
+                    break;
+                }
+            }
             incoming = socket.recv() => {
                 match incoming {
                     Some(Ok(Message::Binary(bytes))) => {
@@ -1459,6 +1470,11 @@ pub async fn files(State(app): State<Arc<App>>, user: User, ip: ClientIp, header
     }))
 }
 
+/// How often a terminal's or a files session's socket is pinged while
+/// nothing else goes over it: well inside the minute a proxy (nginx by
+/// default) waits before closing a silent one.
+const SOCKET_PING: Duration = Duration::from_secs(25);
+
 /// How long a files session lasts with nothing asked of it.
 const FILES_IDLE: Duration = Duration::from_secs(30 * 60);
 
@@ -1511,7 +1527,7 @@ async fn run_files(
     say(&mut socket, json!({ "type": "ready", "session": token })).await;
     // A ping now and then keeps a proxy in between from closing a quiet
     // socket, and is when the connection and the idle time are checked.
-    let mut tick = tokio::time::interval(Duration::from_secs(25));
+    let mut tick = tokio::time::interval(SOCKET_PING);
     tick.tick().await;
     let why = loop {
         tokio::select! {
