@@ -155,6 +155,6 @@
   .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); }
   .list li { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: 10px 14px; border-bottom: 1px solid var(--border); }
   .list li:last-child { border-bottom: 0; }
-  .sub { color: var(--text-2); font-size: var(--fs-meta); }
+  .sub { color: var(--text-2); font-size: var(--fs-meta); margin-inline-start: var(--s2); }
   .add { display: flex; gap: var(--s2); flex-wrap: wrap; }
 </style>
