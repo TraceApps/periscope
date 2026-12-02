@@ -4365,7 +4365,11 @@ class BridgePeer extends EventTarget {
           const err = new Error(m.message);
           err.final = !!m.final;
           reject(err);
+          // Once up, a final one is the session over for good (its sign-in
+          // ended): said as an end, not tried again.
+          const wasUp = !!this.localDescription;
           this.close();
+          if (wasUp && m.final) bridgeEnded(this, m.message);
         } else if (m.t === 'open') this.channels.get(m.id)?.opened();
         else if (m.t === 'close') this.channels.get(m.id)?.ended();
         else if (m.t === 'state') {
@@ -4808,6 +4812,15 @@ async function open(ready, bridge = useBridge) {
   hello = signIn(dc, code, browserName());
   watch(c);
   return c;
+}
+
+// The server ended a bridged session for good (its sign-in was ended):
+// over, said in its words, and not taken back by connecting again.
+function bridgeEnded(pc, why) {
+  if (!conn || conn.pc !== pc) return;
+  leaving = true;
+  say('');
+  showEnded(why || `The session to ${COMPUTER} ended.`);
 }
 
 // A connection that stops: a new one at once, the picture staying up.
