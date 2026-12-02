@@ -1626,7 +1626,7 @@ fn stream(
     let mut notices = ConnectionNotices::default();
     let mut file_notices = FileNotices::default();
     crate::lock_leave::load();
-    let mut lock_watch = crate::lock_leave::Watch::default();
+    let mut lock_watch = crate::lock_leave::Watch::resumed();
     // The keyboard and mouse at the computer are blocked (see crate::block):
     // by whom, and for which connection.
     let mut blocking: Option<(String, u64)> = None;

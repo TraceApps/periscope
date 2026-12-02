@@ -382,10 +382,17 @@ In a session:
   after about 20 seconds, then gives the viewer 30 more to come back). The menu item is offered
   only to the computer's owner and admins, but the computer's default
   locks it after anyone who can control it; never after someone who may
-  only watch, and never in a help session. It locks the session in front:
-  on Linux `loginctl lock-session` for seat0's active session, on Windows
-  LockWorkStation in the signed-in person's session. Each lock (and the
-  default changing) is in the server's Activity. For trying it on a
+  only watch, and never in a help session (someone who may only watch
+  taking over within the wait doesn't stop it; a restart of the agent in
+  the wait doesn't either). It locks the session in front: on Linux
+  `loginctl lock-session` for seat0's active session when the agent runs
+  as the service, or for its own person's session when it runs as them,
+  and it counts as locked only once the session says so (a text console,
+  or a desktop with no screen locker running, is recorded as not locked,
+  with why); on Windows LockWorkStation in the signed-in person's session
+  at the console. At the sign-in screen there's nothing to lock, and
+  nothing is recorded. Each lock (and the default changing) is in the
+  server's Activity. For trying it on a
   computer that mustn't lock, start the agent with `PERISCOPE_DRY_LOCK=1`:
   it logs and reports what it would lock instead.
 - **Game Mode** (the session menu) puts smooth motion and the least delay

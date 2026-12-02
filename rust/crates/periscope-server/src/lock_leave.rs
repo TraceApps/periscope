@@ -50,3 +50,45 @@ pub async fn set(
     activity::record(&app.db.lock().unwrap(), Actor::User(&user), "lock_on_disconnect", Some((id, &name)), json!({ "on": c.on }), &ip);
     Ok(Json(json!({ "ok": true })))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn person(id: i64, role: &str) -> User {
+        User { id, name: format!("P{id}"), username: format!("p{id}"), role: role.into(), two_step: false }
+    }
+
+    #[tokio::test]
+    async fn only_its_owner_or_an_admin_sets_it_and_never_for_a_help_session() {
+        let app = crate::test_app(&std::env::temp_dir().join(format!("periscope-lock-leave-{}", std::process::id())));
+        app.db.lock().unwrap().execute_batch(
+            "INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Alex', 'alex', 'x', 'admin', 0), (2, 'Sam', 'sam', 'x', 'member', 0), (3, 'Kim', 'kim', 'x', 'member', 0);
+             INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen) VALUES (7, 'Desk', 2, '', 'ask', 'f7', 's', 0, 0);
+             INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen, temporary) VALUES (8, 'Helped', 2, '', 'ask', 'f8', 's', 0, 0, 1);
+             INSERT INTO device_shares (device_id, user_id) VALUES (7, 3);",
+        ).unwrap();
+        let (desk, mut told) = crate::agents::test_live();
+        app.agents.lock().unwrap().insert(7, desk);
+        let (helped, mut told_helped) = crate::agents::test_live();
+        app.agents.lock().unwrap().insert(8, helped);
+        let set_as = |who: User, id: i64, on: bool| set(State(app.clone()), who, ClientIp::default(), Path(id), Json(Set { on }));
+        // Shared with Kim, but not hers to manage: as if it weren't there.
+        assert_eq!(set_as(person(3, "member"), 7, true).await.err().map(|e| e.0), Some(StatusCode::NOT_FOUND));
+        assert!(told.try_recv().is_err(), "nothing sent");
+        // Its owner and an admin: sent to the computer, in Activity.
+        set_as(person(2, "member"), 7, true).await.unwrap();
+        let m: Value = serde_json::from_str(&told.try_recv().unwrap()).unwrap();
+        assert_eq!((m["type"].as_str(), m["on"].as_bool()), (Some("lock_on_disconnect"), Some(true)));
+        set_as(person(1, "admin"), 7, false).await.unwrap();
+        assert!(told.try_recv().is_ok());
+        let kinds: i64 = app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM events WHERE kind = 'lock_on_disconnect'", [], |r| r.get(0)).unwrap();
+        assert_eq!(kinds, 2);
+        // A help session: never.
+        assert_eq!(set_as(person(2, "member"), 8, true).await.err().map(|e| e.0), Some(StatusCode::CONFLICT));
+        assert!(told_helped.try_recv().is_err());
+        // Offline: says so.
+        app.agents.lock().unwrap().remove(&7);
+        assert_eq!(set_as(person(2, "member"), 7, true).await.err().map(|e| e.0), Some(StatusCode::CONFLICT));
+    }
+}

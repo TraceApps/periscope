@@ -273,6 +273,33 @@ pub fn end_sessions_of(app: &App, user: i64, name: &str, which: impl Fn(i64) -> 
     ended
 }
 
+/// A computer online for a handler's test: what's sent to it comes out of
+/// the receiver.
+#[cfg(test)]
+pub(crate) fn test_live() -> (Live, mpsc::UnboundedReceiver<String>) {
+    let (tx, rx) = mpsc::unbounded_channel();
+    let live = Live {
+        connection: 0,
+        viewer: None,
+        vouched: Vec::new(),
+        signed_in: Vec::new(),
+        viewer_user: None,
+        arriving: None,
+        update: None,
+        reports_update: false,
+        controller_support: None,
+        display_support: None,
+        since: 0,
+        tx,
+        latency: Default::default(),
+        pings: mpsc::unbounded_channel().0,
+        waiting: Default::default(),
+        probe: false,
+        browser: false,
+    };
+    (live, rx)
+}
+
 /// Ends the sessions on computers made from the sign-ins [hashes] (ended
 /// just now: see [crate::signed_in::gone]). Two sign-ins the agent knows
 /// under the same name are both taken for it, erring on the side of

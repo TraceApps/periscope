@@ -10,9 +10,15 @@
 //! computer). Leaving on purpose (Disconnect, or the server's End Session)
 //! locks at once; a dropped connection gets [DROP_WAIT] to come back first.
 //!
-//! Linux: `loginctl lock-session` for the session in front on seat0 (the
-//! one the agent shows), as the service and as the person alike. Windows:
+//! Linux: `loginctl lock-session`, for the session in front on seat0 (the
+//! one the agent shows) when the agent runs as the service (root), or for
+//! its own person's session ("auto") when it runs as them: seat0's could be
+//! someone else's. loginctl says it worked even when nothing locks (a text
+//! console, no screen locker running), so the session's LockedHint is read
+//! again after: still unlocked is an error, in Activity with why. Windows:
 //! LockWorkStation in the signed-in person's session (see win::lock).
+//! Nothing to lock (the sign-in screen showing, nobody signed in) is only
+//! logged, never recorded as locked.
 //! `PERISCOPE_DRY_LOCK=1` says what would be locked instead of locking, for
 //! trying it on a computer that mustn't be.
 
@@ -91,35 +97,109 @@ pub struct Present<'a> {
 pub struct Watch {
     armed: Option<(String, bool)>,
     gone_since: Option<Instant>,
+    /// A drop's wait is kept on disk ([Watch::resumed]).
+    kept: bool,
 }
 
 impl Watch {
+    /// The stream loop's: a drop's wait under way when the agent last
+    /// stopped (an update, a crash) carries on, rather than being forgotten
+    /// with the computer left unlocked; and one starting is kept.
+    pub fn resumed() -> Self {
+        let mut w = Watch { kept: true, ..Watch::default() };
+        if let Some((who, ends)) = kept_wait() {
+            let left = ends.saturating_sub(unix_now()).min(DROP_WAIT.as_secs());
+            let now = Instant::now();
+            logln!("lock on disconnect: {who}'s connection dropped before a restart; locking in {left} s unless they're back");
+            w.armed = Some((who, false));
+            w.gone_since = Some(now.checked_sub(DROP_WAIT - Duration::from_secs(left)).unwrap_or(now));
+        }
+        w
+    }
+
     /// Called on every turn of the stream loop with the viewer there now:
     /// who to lock the computer for, once it's time.
     pub fn follow(&mut self, present: Option<Present>, now: Instant) -> Option<(String, &'static str)> {
         let ended = ENDED.swap(false, Ordering::Relaxed);
-        match present {
-            Some(p) => {
-                self.gone_since = None;
-                self.armed = p.locks.then(|| (p.who.to_owned(), p.left || ended));
-                None
+        if let Some(p) = &present {
+            if p.locks {
+                self.waiting(None);
+                self.armed = Some((p.who.to_owned(), p.left || ended));
+                return None;
             }
+            // One it doesn't lock for: the same viewer (it turned it off for
+            // its session) is let be. Someone else (one who may only watch,
+            // taking over) doesn't stand in for the one with control who
+            // went: that one's wait goes on, and the computer locks.
+            match &self.armed {
+                Some((who, _)) if who != p.who => {}
+                _ => {
+                    self.waiting(None);
+                    self.armed = None;
+                    return None;
+                }
+            }
+        }
+        let (who, on_purpose) = self.armed.clone()?;
+        if on_purpose || ended {
+            self.armed = None;
+            self.waiting(None);
+            return Some((who, if ended { "ended" } else { "left" }));
+        }
+        let since = match self.gone_since {
+            Some(since) => since,
             None => {
-                let (who, on_purpose) = self.armed.clone()?;
-                if on_purpose || ended {
-                    self.armed = None;
-                    return Some((who, if ended { "ended" } else { "left" }));
-                }
-                let since = *self.gone_since.get_or_insert(now);
-                if now.duration_since(since) >= DROP_WAIT {
-                    self.armed = None;
-                    self.gone_since = None;
-                    return Some((who, "dropped"));
-                }
-                None
+                self.waiting(Some((&who, now)));
+                now
+            }
+        };
+        if now.duration_since(since) >= DROP_WAIT {
+            self.armed = None;
+            self.waiting(None);
+            return Some((who, "dropped"));
+        }
+        None
+    }
+
+    /// The drop's wait starting (who, when) or over, kept if [Watch::kept].
+    fn waiting(&mut self, from: Option<(&str, Instant)>) {
+        let was = self.gone_since.is_some();
+        self.gone_since = from.map(|(_, at)| at);
+        if self.kept {
+            match from {
+                Some((who, _)) => keep_wait(Some((who, unix_now() + DROP_WAIT.as_secs()))),
+                None if was => keep_wait(None),
+                None => {}
             }
         }
     }
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+/// Where a drop's wait is kept while it runs.
+fn wait_file() -> std::path::PathBuf {
+    crate::access::dir().join("lock-wait.json")
+}
+
+/// Keeps who the computer will lock for and when (seconds since 1970), or
+/// that it won't.
+fn keep_wait(wait: Option<(&str, u64)>) {
+    let file = wait_file();
+    let result = match wait {
+        Some((who, ends)) => std::fs::write(&file, serde_json::json!({ "who": who, "ends": ends }).to_string()),
+        None => std::fs::remove_file(&file).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }),
+    };
+    if let Err(e) = result {
+        logln!("lock on disconnect: couldn't keep the drop's wait: {e}");
+    }
+}
+
+fn kept_wait() -> Option<(String, u64)> {
+    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(wait_file()).ok()?).ok()?;
+    Some((v["who"].as_str()?.to_owned(), v["ends"].as_u64()?))
 }
 
 /// For the server's Activity: locked as whom left, and how ("left",
@@ -152,33 +232,77 @@ pub fn dry_run() -> bool {
     std::env::var("PERISCOPE_DRY_LOCK").is_ok_and(|v| v == "1")
 }
 
+/// What locking came to, when it didn't fail.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Locked {
+    /// Locked (or found locked already).
+    Yes,
+    /// Nothing to lock, and why (the sign-in screen showing): not a lock,
+    /// so not recorded as one.
+    Nothing(&'static str),
+}
+
 /// Locks the computer's session now, as [who] left ([how]), on a thread of
-/// its own (it runs a program); the server is told either way.
+/// its own (it runs a program); the server is told when it locked or
+/// couldn't, not when there was nothing to lock.
 pub fn lock(who: String, how: &'static str) {
     std::thread::spawn(move || {
         let dry = dry_run();
         let result = if dry {
             logln!("lock on disconnect: dry run, would lock {} now ({who} {how})", what());
-            Ok(())
+            match nothing_to_lock() {
+                Some(why) => Ok(Locked::Nothing(why)),
+                None => Ok(Locked::Yes),
+            }
         } else {
             logln!("lock on disconnect: {who} {how}, locking the computer");
             lock_now()
         };
-        if let Err(e) = &result {
-            logln!("lock on disconnect: couldn't lock: {e:#}");
-        }
-        tell_server(Told { by: who, how, dry_run: dry, error: result.err().map(|e| format!("{e:#}")) });
+        let error = match result {
+            Ok(Locked::Yes) => None,
+            Ok(Locked::Nothing(why)) => {
+                logln!("lock on disconnect: nothing to lock ({why})");
+                return;
+            }
+            Err(e) => {
+                logln!("lock on disconnect: couldn't lock: {e:#}");
+                Some(format!("{e:#}"))
+            }
+        };
+        tell_server(Told { by: who, how, dry_run: dry, error });
         crate::serve::ring();
     });
+}
+
+/// The session a lock here is for (see the module's words).
+#[cfg(target_os = "linux")]
+fn target() -> Option<crate::hostd::Session> {
+    // SAFETY: geteuid has no preconditions.
+    if unsafe { libc::geteuid() } == 0 { crate::hostd::active_session() } else { crate::hostd::session("auto") }
+}
+
+/// Why there's nothing to lock, if there isn't.
+#[cfg(target_os = "linux")]
+fn nothing_to_lock() -> Option<&'static str> {
+    match target() {
+        None => Some("no session is signed in"),
+        Some(s) if s.is_greeter() => Some("the sign-in screen is showing"),
+        Some(_) => None,
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn nothing_to_lock() -> Option<&'static str> {
+    None
 }
 
 /// What a lock here locks, for the log.
 fn what() -> String {
     #[cfg(target_os = "linux")]
     {
-        match crate::hostd::active_session() {
-            Some(s) => format!("session {} ({}, {})", s.id, s.user, s.class),
-            None => "no session (none active on seat0)".to_owned(),
+        match target() {
+            Some(s) => format!("session {} ({}, {}, {})", s.id, s.user, s.class, s.kind),
+            None => "no session (none signed in)".to_owned(),
         }
     }
     #[cfg(not(target_os = "linux"))]
@@ -188,24 +312,66 @@ fn what() -> String {
 }
 
 #[cfg(target_os = "linux")]
-fn lock_now() -> anyhow::Result<()> {
-    let session = crate::hostd::active_session().ok_or_else(|| anyhow::anyhow!("no session is active on seat0"))?;
-    // At the sign-in screen there's nothing to lock.
-    if session.class == "greeter" {
-        return Ok(());
+fn lock_now() -> anyhow::Result<Locked> {
+    lock_with(
+        target(),
+        |id| {
+            let out = std::process::Command::new("loginctl").args(["lock-session", id]).output()?;
+            anyhow::ensure!(out.status.success(), "loginctl: {}", String::from_utf8_lossy(&out.stderr).trim());
+            Ok(())
+        },
+        |id| crate::hostd::session(id).is_some_and(|s| s.locked),
+        Duration::from_millis(500),
+    )
+}
+
+/// Locks [session] with [run], then believes it only once [locked] says so,
+/// asking [LOCK_CHECKS] times, [step] apart.
+#[cfg(target_os = "linux")]
+fn lock_with(
+    session: Option<crate::hostd::Session>,
+    run: impl Fn(&str) -> anyhow::Result<()>,
+    locked: impl Fn(&str) -> bool,
+    step: Duration,
+) -> anyhow::Result<Locked> {
+    let Some(session) = session else { return Ok(Locked::Nothing("no session is signed in")) };
+    if session.is_greeter() {
+        return Ok(Locked::Nothing("the sign-in screen is showing"));
     }
-    let out = std::process::Command::new("loginctl").args(["lock-session", &session.id]).output()?;
-    anyhow::ensure!(out.status.success(), "loginctl: {}", String::from_utf8_lossy(&out.stderr).trim());
-    Ok(())
+    run(&session.id)?;
+    // Said to have worked: only true once the session says it's locked
+    // (a screen locker takes a moment to say so).
+    for _ in 0..LOCK_CHECKS {
+        std::thread::sleep(step);
+        if locked(&session.id) {
+            return Ok(Locked::Yes);
+        }
+    }
+    anyhow::bail!("{}", not_locked(&session.kind))
+}
+
+/// How many times the session's LockedHint is read after locking, [step]
+/// apart (half a second each, so 3 seconds in all).
+#[cfg(target_os = "linux")]
+const LOCK_CHECKS: u32 = 6;
+
+/// Why a session asked to lock didn't, by its kind.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn not_locked(kind: &str) -> String {
+    if kind == "tty" {
+        "it's a text console session, which has no lock screen".to_owned()
+    } else {
+        "the session didn't lock: no screen locker answered".to_owned()
+    }
 }
 
 #[cfg(windows)]
-fn lock_now() -> anyhow::Result<()> {
+fn lock_now() -> anyhow::Result<Locked> {
     crate::win::lock::lock_session()
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]
-fn lock_now() -> anyhow::Result<()> {
+fn lock_now() -> anyhow::Result<Locked> {
     anyhow::bail!("this system can't be locked from here")
 }
 
@@ -248,10 +414,34 @@ mod tests {
         w.follow(here("Jay", false, false), t);
         assert_eq!(w.follow(None, t), None);
         assert_eq!(w.follow(None, t + DROP_WAIT * 2), None);
-        // Someone else takes over who doesn't lock it: nothing for Jay.
+        // The same viewer turning it off for its session: nothing.
         w.follow(here("Jay", true, false), t);
-        w.follow(here("Ann", false, true), t);
+        w.follow(here("Jay", false, false), t);
+        assert_eq!(w.follow(None, t + DROP_WAIT * 2), None);
+    }
+
+    #[test]
+    fn someone_who_only_watches_taking_over_does_not_stand_in_for_the_controller() {
+        let t = Instant::now();
+        let mut w = Watch::default();
+        // Jay (with control) drops; Ann, who may only watch, comes in
+        // within the wait: Jay's wait goes on, and the computer locks.
+        w.follow(here("Jay", true, false), t);
         assert_eq!(w.follow(None, t), None);
+        assert_eq!(w.follow(here("Ann", false, false), t + Duration::from_secs(10)), None);
+        assert_eq!(w.follow(here("Ann", false, false), t + DROP_WAIT), Some(("Jay".into(), "dropped")));
+        assert_eq!(w.follow(here("Ann", false, false), t + DROP_WAIT * 2), None, "once");
+        // Taken over straight from Jay: the same.
+        w.follow(here("Jay", true, false), t);
+        assert_eq!(w.follow(here("Ann", false, false), t), None);
+        assert_eq!(w.follow(here("Ann", false, false), t + DROP_WAIT), Some(("Jay".into(), "dropped")));
+        // Jay back within the wait: nothing.
+        w.follow(here("Jay", true, false), t);
+        w.follow(None, t);
+        w.follow(here("Ann", false, false), t + Duration::from_secs(5));
+        w.follow(here("Jay", true, false), t + Duration::from_secs(10));
+        assert_eq!(w.follow(None, t + Duration::from_secs(11)), None);
+        assert_eq!(w.follow(None, t + Duration::from_secs(39)), None);
     }
 
     #[test]
@@ -261,6 +451,28 @@ mod tests {
         w.follow(here("Jay", true, false), t);
         ended_by_server();
         assert_eq!(w.follow(None, t), Some(("Jay".into(), "ended")));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn locked_only_when_the_session_says_so_and_nothing_at_the_sign_in_screen() {
+        use crate::hostd::Session;
+        let session = |kind: &str, class: &str| Some(Session { id: "4".into(), kind: kind.into(), class: class.into(), ..Session::default() });
+        let fine = |_: &str| Ok(());
+        let step = Duration::from_millis(1);
+        // loginctl said yes, the session locked: locked.
+        assert_eq!(lock_with(session("wayland", "user"), fine, |id| id == "4", step).unwrap(), Locked::Yes);
+        // loginctl said yes and nothing locked (a text console, no locker).
+        let e = lock_with(session("tty", "user"), fine, |_| false, step).unwrap_err();
+        assert_eq!(e.to_string(), "it's a text console session, which has no lock screen");
+        let e = lock_with(session("x11", "user"), fine, |_| false, step).unwrap_err();
+        assert_eq!(e.to_string(), "the session didn't lock: no screen locker answered");
+        // Nothing to lock: never run, never "locked".
+        let never = |_: &str| -> anyhow::Result<()> { panic!("nothing should be locked") };
+        assert_eq!(lock_with(session("x11", "greeter"), never, |_| true, step).unwrap(), Locked::Nothing("the sign-in screen is showing"));
+        assert_eq!(lock_with(None, never, |_| true, step).unwrap(), Locked::Nothing("no session is signed in"));
+        // loginctl itself failing.
+        assert!(lock_with(session("wayland", "user"), |_| anyhow::bail!("loginctl: no"), |_| true, step).is_err());
     }
 
     #[test]

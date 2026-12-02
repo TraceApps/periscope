@@ -89,6 +89,8 @@ pub fn parse_session(id: &str, text: &str) -> Option<Session> {
             "Leader" => s.leader = v.parse().unwrap_or(0),
             "Desktop" => s.desktop = v.to_owned(),
             "LockedHint" => s.locked = v == "yes",
+            // Asked for by a name ("auto"): its real id.
+            "Id" if !v.is_empty() => s.id = v.to_owned(),
             _ => {}
         }
     }
@@ -98,6 +100,16 @@ pub fn parse_session(id: &str, text: &str) -> Option<Session> {
 fn loginctl(args: &[&str]) -> Option<String> {
     let out = Command::new("loginctl").args(args).output().ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// A session by its id, or by logind's own names for the caller's ("auto":
+/// the session it runs in, or else its person's graphical one).
+pub fn session(id: &str) -> Option<Session> {
+    let text = loginctl(&[
+        "show-session", id, "-p", "Id", "-p", "Type", "-p", "Class", "-p", "Display", "-p", "Name", "-p", "User", "-p", "Leader",
+        "-p", "Desktop", "-p", "LockedHint",
+    ])?;
+    parse_session(id, &text)
 }
 
 /// The session in front on seat0: the one logind says is active. At the
@@ -555,6 +567,9 @@ mod tests {
         assert_eq!(s.x_display().as_deref(), Some(":0"));
         assert_eq!(s.uid, 117);
         assert!(!s.locked);
+        // Asked for as "auto" (the agent's own person's): its real id.
+        let s = parse_session("auto", "Id=4\nType=tty\nClass=user\nName=jay\nUser=1000\nLockedHint=yes\n").unwrap();
+        assert_eq!((s.id.as_str(), s.kind.as_str(), s.locked), ("4", "tty", true));
     }
 
     #[test]

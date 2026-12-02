@@ -1399,4 +1399,32 @@ mod tests {
         assert!(!restore_path(&data).exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[tokio::test]
+    async fn a_backup_downloaded_is_in_activity_and_only_an_admin_may() {
+        let app = crate::test_app(&std::env::temp_dir().join(format!("periscope-backup-download-{}", std::process::id())));
+        app.db.lock().unwrap().execute_batch(
+            "INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Alex', 'alex', 'x', 'admin', 0), (2, 'Sam', 'sam', 'x', 'member', 0);",
+        ).unwrap();
+        std::fs::create_dir_all(folder(&app)).unwrap();
+        let name = "periscope-20261201-030000.db.gz";
+        std::fs::write(folder(&app).join(name), b"backup bytes").unwrap();
+        let who = |id: i64, role: &str| User { id, name: if id == 1 { "Alex".into() } else { "Sam".into() }, username: String::new(), role: role.into(), two_step: false };
+        let ip = ClientIp(Some("192.0.2.5".into()));
+        let events = |app: &App| -> Vec<(String, Value)> {
+            app.db.lock().unwrap().prepare("SELECT kind, detail FROM events WHERE kind = 'backup_downloaded' ORDER BY id").unwrap()
+                .query_map([], |r| Ok((r.get::<_, String>(0)?, serde_json::from_str(&r.get::<_, String>(1)?).unwrap()))).unwrap()
+                .collect::<Result<_, _>>().unwrap()
+        };
+        assert!(download(State(app.clone()), who(2, "member"), ip.clone(), Path(name.into())).await.is_err());
+        assert!(events(&app).is_empty(), "a refused one isn't recorded");
+        download(State(app.clone()), who(1, "admin"), ip.clone(), Path(name.into())).await.unwrap();
+        download_locked(State(app.clone()), who(1, "admin"), ip.clone(), Path(name.into()), Json(Lock { passphrase: "correct horse".into() })).await.unwrap();
+        let got = events(&app);
+        assert_eq!(got.len(), 2);
+        assert_eq!((got[0].1["name"].as_str(), got[0].1["size"].as_u64(), got[0].1["locked"].as_bool()), (Some(name), Some(12), Some(false)));
+        assert_eq!(got[1].1["locked"].as_bool(), Some(true));
+        let by: String = app.db.lock().unwrap().query_row("SELECT actor_name FROM events WHERE kind = 'backup_downloaded' LIMIT 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(by, "Alex");
+    }
 }
