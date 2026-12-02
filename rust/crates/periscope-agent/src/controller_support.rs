@@ -128,14 +128,8 @@ fn install() -> anyhow::Result<&'static str> {
 
     logln!("controller support: downloading {URL}");
     report("downloading", "");
-    let mut bytes = Vec::new();
-    crate::update::download(URL, crate::update::ANSWER_WITHIN, crate::update::DOWNLOAD_WITHIN)
-        .context("couldn't download the driver's installer")?
-        .into_body()
-        .into_reader()
-        .take(64 << 20)
-        .read_to_end(&mut bytes)
-        .context("couldn't download the driver's installer")?;
+    let response = crate::update::download(URL, crate::update::ANSWER_WITHIN, crate::update::DOWNLOAD_WITHIN).context("couldn't download the driver's installer")?;
+    let bytes = crate::update::read_all(response.into_body().into_reader(), 64 << 20, crate::update::STALLED_AFTER, |_| {}).context("couldn't download the driver's installer")?;
     let sum: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
     if sum != SHA256 {
         bail!("the downloaded installer isn't the one expected (its checksum differs), so it wasn't run");

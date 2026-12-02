@@ -99,11 +99,54 @@ pub fn start(url: String, sha256: String, status: Arc<Mutex<Status>>) {
     });
 }
 
-/// How long a download's server has to answer, and the whole of it to
-/// come: with no limit, a connection gone quiet would leave an update
-/// "downloading" for good, and no later one could start.
+/// How long a download's server has to answer, and how long nothing may
+/// come in the middle of one: with no limit, a connection gone quiet would
+/// leave an update "downloading" for good, and no later one could start.
+/// However long the whole takes is the link's business: a slow one still
+/// gets its update.
 pub const ANSWER_WITHIN: Duration = Duration::from_secs(30);
-pub const DOWNLOAD_WITHIN: Duration = Duration::from_secs(15 * 60);
+pub const STALLED_AFTER: Duration = Duration::from_secs(60);
+/// And the whole of it at the very most (what frees a reader left behind
+/// by a stall).
+pub const DOWNLOAD_WITHIN: Duration = Duration::from_secs(6 * 60 * 60);
+
+/// Everything [from] has, up to [most] bytes, giving up when nothing comes
+/// for [stall]. [progress] hears how many bytes are in so far.
+pub fn read_all(from: impl std::io::Read + Send + 'static, most: u64, stall: Duration, mut progress: impl FnMut(usize)) -> Result<Vec<u8>> {
+    // Read on a thread of its own, so a read that never returns can be
+    // walked away from (it ends with its connection).
+    let (send, receive) = std::sync::mpsc::sync_channel::<std::io::Result<Vec<u8>>>(4);
+    std::thread::Builder::new().name("download".into()).spawn(move || {
+        let mut from = from.take(most);
+        loop {
+            let mut chunk = vec![0u8; 64 * 1024];
+            let got = from.read(&mut chunk).map(|n| {
+                chunk.truncate(n);
+                chunk
+            });
+            let done = !matches!(&got, Ok(c) if !c.is_empty());
+            if send.send(got).is_err() || done {
+                break;
+            }
+        }
+    })?;
+    let mut all = Vec::new();
+    loop {
+        match receive.recv_timeout(stall) {
+            Ok(Ok(chunk)) if chunk.is_empty() => return Ok(all),
+            Ok(Ok(chunk)) => {
+                all.extend_from_slice(&chunk);
+                progress(all.len());
+            }
+            Ok(Err(e)) => return Err(e).context("the download broke off"),
+            Err(_) => bail!("the download stopped coming ({} of it had, then nothing for {} s)", size(all.len()), stall.as_secs()),
+        }
+    }
+}
+
+fn size(bytes: usize) -> String {
+    format!("{:.1} MB", bytes as f64 / (1024.0 * 1024.0))
+}
 
 /// Asks for [url], giving up when nothing answers within [answer] or the
 /// whole of it hasn't come within [whole].
@@ -126,25 +169,17 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
     let url = &format!("{url}{}v={sha256}", if url.contains('?') { '&' } else { '?' });
     logln!("update: downloading {url}");
     report("downloading", Some(0), "");
-    let mut body = Vec::new();
     let response = download(url, ANSWER_WITHIN, DOWNLOAD_WITHIN).with_context(|| format!("couldn't download {url}"))?;
     let total = response.body().content_length();
-    let mut reader = response.into_body().into_reader().take(200 << 20);
-    let mut chunk = vec![0u8; 64 * 1024];
     let mut last = Instant::now();
-    loop {
-        let n = reader.read(&mut chunk)?;
-        if n == 0 {
-            break;
-        }
-        body.extend_from_slice(&chunk[..n]);
+    let body = read_all(response.into_body().into_reader(), 200 << 20, STALLED_AFTER, |so_far| {
         if last.elapsed() > Duration::from_millis(700) {
             last = Instant::now();
             if let Some(total) = total.filter(|t| *t > 0) {
-                report("downloading", Some((body.len() as u64 * 100 / total).min(100) as u8), "");
+                report("downloading", Some((so_far as u64 * 100 / total).min(100) as u8), "");
             }
         }
-    }
+    })?;
     report("verifying", None, "");
     let got = hex(&Sha256::digest(&body));
     if !got.eq_ignore_ascii_case(sha256) {
@@ -242,49 +277,69 @@ const REPLACE_PAUSE: Duration = Duration::from_millis(300);
 /// Puts the build at [new] in place of the program at [exe], the one
 /// before kept at [old], and marks it as on trial. [aside] is Windows's
 /// way, where a running program can't be written over but can be renamed:
-/// it's moved to [old] first, and if the new one then can't be put in its
-/// place, moved back, so there's always a program at [exe] for the next
-/// start (the service starts its worker from there at every sign-in).
-/// Elsewhere the one before is copied to [old] and replaced in one step.
+/// it's moved to [old] and the new one put in its place, one rename right
+/// after the other, so there's a program at [exe] for the next start (the
+/// service starts its worker from there at every sign-in) but for an
+/// instant. What can make the new file wait (a virus scanner reading what
+/// was just written) is found out first, with the running program still
+/// where it was: the new file is renamed beside itself, tried for a few
+/// seconds. Should the second rename fail all the same, the one before is
+/// moved back. Elsewhere the one before is copied to [old] and replaced in
+/// one step.
 fn put_in_place(exe: &std::path::Path, new: &std::path::Path, old: &std::path::Path, aside: bool, pause: Duration) -> Result<()> {
-    if aside {
-        std::fs::rename(exe, old).with_context(|| format!("can't move {} aside", exe.display()))?;
-    } else {
+    if !aside {
         std::fs::copy(exe, old).with_context(|| format!("can't keep {}", old.display()))?;
+        let _ = std::fs::write(trial_marker(exe), "0");
+        return std::fs::rename(new, exe).with_context(|| {
+            let _ = std::fs::remove_file(trial_marker(exe));
+            format!("couldn't put the new build in place of {} (the one before was kept)", exe.display())
+        });
     }
-    let _ = std::fs::write(trial_marker(exe), "0");
-    let mut failed = None;
-    for attempt in 0..REPLACE_TRIES {
-        if attempt > 0 {
-            std::thread::sleep(pause);
+    // Free to be moved? Nothing of the program in use is touched until it is.
+    let ready = exe.with_extension("ready");
+    let _ = std::fs::remove_file(&ready);
+    let mut moved = std::fs::rename(new, &ready);
+    for _ in 1..REPLACE_TRIES {
+        if moved.is_ok() {
+            break;
         }
-        match std::fs::rename(new, exe) {
-            Ok(()) => return Ok(()),
-            Err(e) => failed = Some(e),
-        }
+        std::thread::sleep(pause);
+        moved = std::fs::rename(new, &ready);
     }
-    let failed = failed.expect("tried at least once");
-    // Not on trial: the one before runs on.
-    let _ = std::fs::remove_file(trial_marker(exe));
-    if aside {
-        let mut back = std::fs::rename(old, exe);
-        for _ in 1..REPLACE_TRIES {
-            if back.is_ok() {
-                break;
-            }
-            std::thread::sleep(pause);
-            back = std::fs::rename(old, exe);
-        }
-        if let Err(e) = back {
-            logln!("update: couldn't put {} back at {}: {e}", old.display(), exe.display());
-            bail!(
-                "couldn't put the new build in place ({failed}), and couldn't put the one before back ({e}): it's at {} and has to be renamed to {} by hand",
-                old.display(),
-                exe.file_name().unwrap_or_default().to_string_lossy()
-            );
-        }
+    if let Err(e) = moved {
+        let _ = std::fs::remove_file(new);
+        return Err(e).with_context(|| format!("couldn't put the new build in place of {}: something holds the downloaded file (the one before was kept)", exe.display()));
     }
-    let _ = std::fs::remove_file(new);
+    // The two renames, back to back.
+    if let Err(e) = std::fs::rename(exe, old) {
+        let _ = std::fs::remove_file(&ready);
+        return Err(e).with_context(|| format!("can't move {} aside (the one before was kept)", exe.display()));
+    }
+    let failed = match std::fs::rename(&ready, exe) {
+        Ok(()) => {
+            let _ = std::fs::write(trial_marker(exe), "0");
+            return Ok(());
+        }
+        Err(e) => e,
+    };
+    // Back at once; tried again only if that fails too.
+    let mut back = std::fs::rename(old, exe);
+    for _ in 1..REPLACE_TRIES {
+        if back.is_ok() {
+            break;
+        }
+        std::thread::sleep(pause);
+        back = std::fs::rename(old, exe);
+    }
+    if let Err(e) = back {
+        logln!("update: couldn't put {} back at {}: {e}", old.display(), exe.display());
+        bail!(
+            "couldn't put the new build in place ({failed}), and couldn't put the one before back ({e}): it's at {} and has to be renamed to {} by hand",
+            old.display(),
+            exe.file_name().unwrap_or_default().to_string_lossy()
+        );
+    }
+    let _ = std::fs::remove_file(&ready);
     Err(failed).with_context(|| format!("couldn't put the new build in place of {} (the one before was kept)", exe.display()))
 }
 
@@ -433,10 +488,9 @@ mod tests {
 
     #[test]
     fn a_new_build_that_cant_go_in_leaves_the_one_before_in_place() {
-        // Windows's way (the running program moved aside first): the new
-        // one can't be renamed into place (here it isn't there; there,
-        // something holds it), and the program must still be where the
-        // next start looks for it, not on trial.
+        // The new one can't be moved (here it isn't there; on Windows,
+        // something holds it): the program must still be where the next
+        // start looks for it, not on trial.
         for aside in [true, false] {
             let (exe, new, old) = program(if aside { "back-aside" } else { "back" });
             let e = put_in_place(&exe, &new, &old, aside, Duration::ZERO).unwrap_err();
@@ -448,18 +502,73 @@ mod tests {
     }
 
     #[test]
-    fn a_new_build_held_for_a_moment_still_goes_in() {
-        // Held at first (a scanner reading it), free a moment later.
+    fn the_program_stays_put_while_the_new_build_is_held() {
+        // Held for a while (a scanner reading it; here it turns up late):
+        // all that time the program in use is where it was, never moved
+        // aside to wait. Then the new one goes in.
         let (exe, new, old) = program("held");
-        let late = new.clone();
+        let (late, watched, aside) = (new.clone(), exe.clone(), old.clone());
         let writer = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(60));
+            let mut always_there = true;
+            for _ in 0..12 {
+                std::thread::sleep(Duration::from_millis(10));
+                always_there &= std::fs::read_to_string(&watched).is_ok_and(|s| s == "one") && !aside.exists();
+            }
             std::fs::write(late, "two").unwrap();
+            always_there
         });
         put_in_place(&exe, &new, &old, true, Duration::from_millis(20)).unwrap();
-        writer.join().unwrap();
+        assert!(writer.join().unwrap(), "the program was moved aside before the new build was free");
         assert_eq!(std::fs::read_to_string(&exe).unwrap(), "two");
+        assert_eq!(std::fs::read_to_string(&old).unwrap(), "one");
+        assert!(trial_marker(&exe).exists() && !exe.with_extension("ready").exists());
         std::fs::remove_dir_all(exe.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_program_that_cant_be_moved_aside_is_left_alone() {
+        // The first of the two renames fails (something sits where the one
+        // before would be kept): nothing changed, nothing left behind.
+        let (exe, new, old) = program("stuck");
+        std::fs::write(&new, "two").unwrap();
+        std::fs::create_dir_all(old.join("in-the-way")).unwrap();
+        let e = put_in_place(&exe, &new, &old, true, Duration::ZERO).unwrap_err();
+        assert!(format!("{e:#}").contains("the one before was kept"), "{e:#}");
+        assert_eq!(std::fs::read_to_string(&exe).unwrap(), "one");
+        assert!(!trial_marker(&exe).exists() && !exe.with_extension("ready").exists());
+        std::fs::remove_dir_all(exe.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_slow_download_is_let_finish_and_a_stalled_one_is_not() {
+        use std::io::Write as _;
+        // A trickle (a byte every 20 ms, far longer in all than the stall
+        // limit): all of it comes. Then one that stops halfway.
+        for (stalls, limit) in [(false, 200), (true, 150)] {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}/agent", listener.local_addr().unwrap());
+            let server = std::thread::spawn(move || {
+                let (mut socket, _) = listener.accept().unwrap();
+                let _ = socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 40\r\n\r\n");
+                for i in 0..40 {
+                    if stalls && i == 20 {
+                        std::thread::sleep(Duration::from_millis(600));
+                        return;
+                    }
+                    let _ = socket.write_all(b"x");
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+            });
+            let response = download(&url, Duration::from_secs(2), Duration::from_secs(30)).unwrap();
+            let mut seen = 0;
+            let got = read_all(response.into_body().into_reader(), 1 << 20, Duration::from_millis(limit), |n| seen = n);
+            match (stalls, got) {
+                (false, Ok(all)) => assert_eq!((all.len(), seen), (40, 40)),
+                (true, Err(e)) => assert!(format!("{e:#}").contains("stopped coming"), "{e:#}"),
+                (stalls, got) => panic!("stalls {stalls}: {got:?}"),
+            }
+            server.join().unwrap();
+        }
     }
 
     #[test]
