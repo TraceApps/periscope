@@ -5035,7 +5035,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String accountDeviceEndBody(String device) {
-    return '$device is signed out the next time it\'s used. A session it has open to a computer keeps running until it\'s ended from Sessions.';
+    return '$device is signed out the next time it\'s used, and what it has open ends now: a session to a computer, a web terminal or remote desktop.';
   }
 
   @override
@@ -5043,7 +5043,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountDeviceEndAllBody =>
-      'Every device but this one is signed out the next time it\'s used. Sessions they have open to computers keep running until they\'re ended from Sessions.';
+      'Every device but this one is signed out the next time it\'s used, and what they have open ends now: sessions to computers, web terminals and remote desktops.';
 
   @override
   String accountDeviceEnded(String device) {

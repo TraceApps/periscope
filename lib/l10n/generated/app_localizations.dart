@@ -8389,7 +8389,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountDeviceEndBody.
   ///
   /// In en, this message translates to:
-  /// **'{device} is signed out the next time it\'s used. A session it has open to a computer keeps running until it\'s ended from Sessions.'**
+  /// **'{device} is signed out the next time it\'s used, and what it has open ends now: a session to a computer, a web terminal or remote desktop.'**
   String accountDeviceEndBody(String device);
 
   /// No description provided for @accountDeviceEndAllTitle.
@@ -8401,7 +8401,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountDeviceEndAllBody.
   ///
   /// In en, this message translates to:
-  /// **'Every device but this one is signed out the next time it\'s used. Sessions they have open to computers keep running until they\'re ended from Sessions.'**
+  /// **'Every device but this one is signed out the next time it\'s used, and what they have open ends now: sessions to computers, web terminals and remote desktops.'**
   String get accountDeviceEndAllBody;
 
   /// No description provided for @accountDeviceEnded.
