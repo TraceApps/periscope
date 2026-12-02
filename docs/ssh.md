@@ -56,6 +56,8 @@ you turn it on.
 
 A bar above the keyboard has Esc, Tab, sticky **Ctrl** and **Alt**, arrows
 and common symbols. It hides itself when a hardware keyboard is connected.
+Ctrl and Alt apply to the next key, an arrow included (Ctrl with the left
+arrow goes back a word); a paste or a snippet goes as it is.
 
 ## Copy and paste
 
@@ -64,7 +66,8 @@ With a keyboard, **Ctrl+Shift+C** copies what's selected and **Ctrl+Shift+V**
 keyboard it's **Command+C** and **Command+V**. Every other key goes to the
 host: Ctrl+C interrupts, Ctrl+A is the start of the line (and tmux or
 screen's prefix), Ctrl+V is the shell's own. **Copy Selection** and **Paste**
-are on the terminal's toolbar too.
+are on the terminal's toolbar too. The web console's terminal has the same
+keys (a browser may ask before it lets a page read the clipboard).
 
 ## Finding text
 

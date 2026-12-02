@@ -113,6 +113,22 @@ void main() {
     }
   });
 
+  test('the key bar\'s Ctrl with an arrow sends the modified key', () {
+    // What TerminalKeyBar sends (keyInput with the held modifiers); the web
+    // key row builds the same (tests/term-keys.test.mjs). (Alt with an
+    // arrow differs: the terminal widget's key table sends Ctrl's code for
+    // it, where the web sends xterm's own for Alt; see BACKLOG.)
+    final terminal = Terminal();
+    final sent = <String>[];
+    terminal.onOutput = sent.add;
+    terminal.keyInput(TerminalKey.arrowLeft, ctrl: true);
+    terminal.keyInput(TerminalKey.arrowRight, ctrl: true);
+    terminal.keyInput(TerminalKey.home, ctrl: true);
+    terminal.keyInput(TerminalKey.end, ctrl: true);
+    terminal.keyInput(TerminalKey.pageUp, ctrl: true);
+    expect(sent, <String>['\x1b[1;5D', '\x1b[1;5C', '\x1b[1;5H', '\x1b[1;5F', '\x1b[5;5~']);
+  });
+
   group('shell output split across packets', () {
     // Each character alone and in a line, cut at every byte.
     const samples = <String>['é', '€', '│', '日本語', '😀', 'a│b😀c é'];

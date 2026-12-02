@@ -20,6 +20,7 @@
   import { t } from '../lib/i18n.js';
   import { describeNetworkError } from '../lib/net-errors.js';
   import { folderFromOsc7 } from '../lib/terminal-folder.js';
+  import { withModifiers, terminalShortcut } from '../lib/term-keys.js';
   import { menuKeys } from '../lib/menu-keys.js';
   import SnippetsDialog from '../lib/SnippetsDialog.svelte';
   import LoadError from '../lib/LoadError.svelte';
@@ -419,11 +420,24 @@
   }
 
   // Ctrl+Shift+F finds, as in the app and desktop terminals (Ctrl+F is the shell's).
-  const isFindKey = (e) => e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === 'KeyF';
+  const isFindKey = (e) => terminalShortcut(e) === 'find';
   function findKey(e) {
     if (e.type !== 'keydown' || !isFindKey(e)) return;
     e.preventDefault();
     openFind();
+  }
+  // The terminal's own keys, kept from the shell (term-keys.js): find is
+  // the page's (findKey); Ctrl+Shift+C copies what's selected, where the
+  // browser would open its developer tools; Ctrl+Shift+V is left to the
+  // browser, whose paste the terminal takes as any other.
+  function ownKey(e) {
+    const which = terminalShortcut(e);
+    if (!which) return true;
+    if (which === 'copy') {
+      e.preventDefault();
+      if (e.type === 'keydown') copy();
+    }
+    return false;
   }
   function openFind() {
     finding = true;
@@ -438,17 +452,15 @@
   const enc = new TextEncoder();
   const send = (d) => socket?.readyState === 1 && socket.send(enc.encode(d));
 
-  // What's typed goes through the key row's Ctrl and Alt first.
+  // What's typed goes through the key row's Ctrl and Alt first: one key
+  // takes them (an arrow as Ctrl+arrow), a paste passes as it is and they
+  // wait for a key (term-keys.js, as the app's).
   function typed(d) {
-    let out = d;
-    if (ctrl !== 'off' && d.length === 1) {
-      const c = d.toUpperCase().charCodeAt(0);
-      if (c >= 64 && c <= 95) out = String.fromCharCode(c - 64);
-      else if (d === ' ') out = '\0';
+    const { out, used } = withModifiers(d, { ctrl: ctrl !== 'off', alt: alt !== 'off' });
+    if (used) {
+      if (ctrl === 'once') ctrl = 'off';
+      if (alt === 'once') alt = 'off';
     }
-    if (alt !== 'off') out = `\x1b${out}`;
-    if (ctrl === 'once') ctrl = 'off';
-    if (alt === 'once') alt = 'off';
     send(out);
   }
   const latch = (v) => (v === 'off' ? 'once' : v === 'once' ? 'locked' : 'off');
@@ -585,8 +597,8 @@
     }, { passive: false });
     screen.addEventListener('touchend', (e) => { if (e.touches.length < 2) pinch = null; }, { passive: true });
     term.onData((d) => typed(d));
-    // Left to the page (findKey below), not sent to the shell.
-    term.attachCustomKeyEventHandler((e) => !isFindKey(e));
+    // Left to the page or the browser (ownKey), not sent to the shell.
+    term.attachCustomKeyEventHandler(ownKey);
     const resize = () => {
       fit?.fit();
       if (socket?.readyState === 1 && term) socket.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
