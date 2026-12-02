@@ -335,6 +335,16 @@ pub fn open(dir: &Path) -> Result<Connection> {
     })?;
     conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;")?;
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    // Made by a newer server (an image rolled back, an older build started
+    // on the same folder): this one doesn't know its layout, and running on
+    // it would fail in odd places later. Said now, and nothing is touched.
+    if version as usize > STEPS.len() {
+        anyhow::bail!(
+            "{} was made by a newer Periscope Server (its layout is version {version}; this server knows up to {}). Start the newer server again, or restore a backup made before the update.",
+            path.display(),
+            STEPS.len()
+        );
+    }
     for (i, step) in STEPS.iter().enumerate().skip(version as usize) {
         let tx = conn.unchecked_transaction()?;
         tx.execute_batch(step)
@@ -357,6 +367,20 @@ pub fn open(dir: &Path) -> Result<Connection> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_newer_servers_database_is_refused_and_left_alone() {
+        let dir = std::env::temp_dir().join(format!("periscope-db-newer-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let newer = STEPS.len() as i64 + 1;
+        open(&dir).unwrap().pragma_update(None, "user_version", newer).unwrap();
+        let e = open(&dir).unwrap_err();
+        assert!(format!("{e:#}").contains("made by a newer Periscope Server"), "{e:#}");
+        let conn = Connection::open(dir.join("periscope.db")).unwrap();
+        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(version, newer);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn a_new_database_gets_every_step_and_opening_again_changes_nothing() {
