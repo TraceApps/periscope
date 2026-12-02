@@ -12,6 +12,62 @@ export const hasSeparator = (name) => /[\\/]/.test(name);
 // with each folder; none told, none checked here).
 export const overLimit = (size, most) => most != null && most > 0 && size > most;
 
+// The names in a folder a file is about to be sent to, and whether each is
+// a folder (the app's FolderNames, lib/features/files/upload_conflicts.dart;
+// the same cases in both tests). [caseless]: a Windows computer's folder,
+// where Report.pdf and report.pdf are one file.
+export function folderNames(entries, caseless = false) {
+  const key = (name) => (caseless ? name.toLowerCase() : name);
+  const names = new Map();
+  for (const e of entries ?? []) names.set(key(e.name), !!e.dir);
+  const has = (name) => names.has(key(name));
+  return {
+    has,
+    isFolder: (name) => names.get(key(name)) ?? false,
+    add: (name) => { if (!has(name)) names.set(key(name), false); },
+    // "report (2).pdf", then "report (3).pdf": a name nothing there has.
+    free(name) {
+      const dot = name.lastIndexOf('.');
+      const stem = dot > 0 ? name.slice(0, dot) : name;
+      const ext = dot > 0 ? name.slice(dot) : '';
+      let candidate = name;
+      for (let n = 2; has(candidate); n++) candidate = `${stem} (${n})${ext}`;
+      return candidate;
+    },
+  };
+}
+
+// One send's answers about names already taken (the app's UploadConflicts):
+// [ask]({ name, other, canReplace, more }) answers { choice: 'replace' |
+// 'keepBoth' | 'skip', rest } or null (put away: this one is skipped), and
+// is asked for each until an answer is for the rest too. Nothing is ever
+// replaced without an answer.
+export function uploadConflicts(ask) {
+  let rest = null;
+  const self = {
+    skipped: 0,
+    // The name to send [name] under into a folder holding [taken]; null
+    // when it's skipped.
+    async nameFor(name, taken, more) {
+      if (!taken.has(name)) { taken.add(name); return name; }
+      const other = taken.free(name);
+      // A folder can't be replaced by a file.
+      const canReplace = !taken.isFolder(name);
+      let choice = rest;
+      if (choice == null || (choice === 'replace' && !canReplace)) {
+        const answer = await ask({ name, other, canReplace, more });
+        choice = answer?.choice ?? 'skip';
+        if (answer?.rest) rest = choice;
+      }
+      if (choice === 'replace') return name;
+      if (choice === 'keepBoth') { taken.add(other); return other; }
+      self.skipped++;
+      return null;
+    },
+  };
+  return self;
+}
+
 // Everything with transfers under way, each a function saying whether it
 // has one now.
 const sources = new Set();

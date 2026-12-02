@@ -527,6 +527,8 @@
   #leaveAsk { position: fixed; inset: 0; display: grid; place-items: center; padding: var(--s4); background: rgb(0 0 0 / 0.7); z-index: 5; }
   #fileAsk { position: fixed; inset: 0; display: grid; place-items: center; padding: var(--s4); background: rgb(0 0 0 / 0.7); z-index: 3; }
   .card .actions button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+  .card label.rest[hidden] { display: none; }
+  #fileAskCard .actions { flex-wrap: wrap; }
 </style>
 <script>
 // The person's own look, when the web console (same server, same browser)
@@ -3488,15 +3490,104 @@ function wireFiles() {
     });
     t.onStop = () => { link.cancel(id); discard(); };
   }
-  // One after another, into [dir].
-  let sending = Promise.resolve();
+  // <upload-conflicts> The web console's folderNames and uploadConflicts
+  // (web/src/lib/uploads.js), word for word in what they decide: its test
+  // runs these too.
+  function folderNames(entries, caseless = false) {
+    const key = name => (caseless ? name.toLowerCase() : name);
+    const names = new Map();
+    for (const e of entries ?? []) names.set(key(e.name), !!e.dir);
+    const has = name => names.has(key(name));
+    return {
+      has,
+      isFolder: name => names.get(key(name)) ?? false,
+      add: name => { if (!has(name)) names.set(key(name), false); },
+      free(name) {
+        const dot = name.lastIndexOf('.');
+        const stem = dot > 0 ? name.slice(0, dot) : name;
+        const ext = dot > 0 ? name.slice(dot) : '';
+        let candidate = name;
+        for (let n = 2; has(candidate); n++) candidate = `${stem} (${n})${ext}`;
+        return candidate;
+      },
+    };
+  }
+  function uploadConflicts(ask) {
+    let rest = null;
+    const self = {
+      skipped: 0,
+      async nameFor(name, taken, more) {
+        if (!taken.has(name)) { taken.add(name); return name; }
+        const other = taken.free(name);
+        const canReplace = !taken.isFolder(name);
+        let choice = rest;
+        if (choice == null || (choice === 'replace' && !canReplace)) {
+          const answer = await ask({ name, other, canReplace, more });
+          choice = answer?.choice ?? 'skip';
+          if (answer?.rest) rest = choice;
+        }
+        if (choice === 'replace') return name;
+        if (choice === 'keepBoth') { taken.add(other); return other; }
+        self.skipped++;
+        return null;
+      },
+    };
+    return self;
+  }
+  // </upload-conflicts>
+  // A file that would replace one already in the folder: asked about first,
+  // in the app's and the web console's words and order (Skip, Keep Both,
+  // Replace in red, "Do the Same for the Rest" when more follow). Escape
+  // skips this one.
+  function conflictQuestion({ name, other, canReplace, more }) {
+    return new Promise(done => {
+      askCard.innerHTML = '<h2 id="fileAskTitle">Replace or Keep Both?</h2><p></p>'
+        + '<label class="check rest" hidden><input type="checkbox">Do the Same for the Rest</label>'
+        + '<div class="actions"><button type="button" data-choice="skip">Skip</button>'
+        + '<button type="button" data-choice="keepBoth">Keep Both</button>'
+        + '<button type="button" class="danger" data-choice="replace">Replace</button></div>';
+      askCard.querySelector('p').textContent = canReplace
+        ? `${COMPUTER} already has ${name} in this folder. Replace it, or keep both and send this one as ${other}.`
+        : `${COMPUTER} already has a folder named ${name} here. Keep both and send this one as ${other}, or skip it.`;
+      const rest = askCard.querySelector('.rest');
+      rest.hidden = !more;
+      const finish = v => { ask.hidden = true; askCard.onsubmit = null; askCard.onkeydown = null; done(v); };
+      for (const b of askCard.querySelectorAll('.actions button')) {
+        if (b.dataset.choice === 'replace' && !canReplace) { b.remove(); continue; }
+        b.onclick = () => finish({ choice: b.dataset.choice, rest: rest.querySelector('input').checked });
+      }
+      askCard.onsubmit = ev => ev.preventDefault();
+      askCard.onkeydown = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); finish(null); } };
+      ask.hidden = false;
+      askCard.querySelector('.actions button').focus();
+    });
+  }
+  // Into [dir]: what's there is asked for first, and each file that would
+  // replace one is asked about; the rest are listed and go one after
+  // another. A second pick is asked about once the first has been.
+  let asking = Promise.resolve();
   function upload(files, dir) {
-    for (const f of files) {
-      const t = transfer(f.name, true, f.size);
+    asking = asking.then(async () => {
+      let there = [];
+      try { there = (await link.ask('list', { path: dir })).entries; } catch { /* the upload says what's wrong */ }
+      const taken = folderNames(there, /^\/?[A-Za-z]:|\\/.test(dir));
+      const conflicts = uploadConflicts(conflictQuestion);
+      for (const [i, f] of files.entries()) {
+        const name = await conflicts.nameFor(f.name, taken, files.slice(i + 1).some(x => taken.has(x.name)));
+        if (name != null) queue(f, name, dir);
+      }
+      if (conflicts.skipped) notice(conflicts.skipped === 1 ? '1 file skipped' : `${conflicts.skipped} files skipped`);
+    }).catch(() => {});
+  }
+  // One after another.
+  let sending = Promise.resolve();
+  function queue(f, name, dir) {
+    {
+      const t = transfer(name, true, f.size);
       sending = sending.then(async () => {
         if (t.stop) return;
         try {
-          await link.write(joinPath(dir, f.name), f, n => { t.done = n; t.show(); }, () => t.stop);
+          await link.write(joinPath(dir, name), f, n => { t.done = n; t.show(); }, () => t.stop);
           t.done = f.size; t.state = 'done';
         } catch (e) {
           if (t.stop) t.state = 'canceled';

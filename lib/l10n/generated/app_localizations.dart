@@ -17175,6 +17175,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'See All Activity'**
   String get personSeeAllActivity;
+
+  /// No description provided for @filesConflictTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace or Keep Both?'**
+  String get filesConflictTitle;
+
+  /// No description provided for @filesConflictBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} already has {name} in this folder. Replace it, or keep both and send this one as {other}.'**
+  String filesConflictBody(String host, String name, String other);
+
+  /// No description provided for @filesConflictBodyFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} already has a folder named {name} here. Keep both and send this one as {other}, or skip it.'**
+  String filesConflictBodyFolder(String host, String name, String other);
+
+  /// No description provided for @filesConflictRest.
+  ///
+  /// In en, this message translates to:
+  /// **'Do the Same for the Rest'**
+  String get filesConflictRest;
+
+  /// No description provided for @filesReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get filesReplace;
+
+  /// No description provided for @filesKeepBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Both'**
+  String get filesKeepBoth;
+
+  /// No description provided for @filesSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get filesSkip;
+
+  /// No description provided for @filesSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file skipped} other{{count} files skipped}}'**
+  String filesSkipped(int count);
+
+  /// No description provided for @filesCountOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total}'**
+  String filesCountOf(String done, String total);
+
+  /// No description provided for @filesCounting.
+  ///
+  /// In en, this message translates to:
+  /// **'Counting…'**
+  String get filesCounting;
+
+  /// No description provided for @filesSomeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file in {folder} couldn\'t be copied: {names}} other{{count} files in {folder} couldn\'t be copied: {names}}}'**
+  String filesSomeFailed(int count, String folder, String names);
+
+  /// No description provided for @filesNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Something by that name is already there.'**
+  String get filesNameTaken;
+
+  /// No description provided for @snippetsDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} deleted.'**
+  String snippetsDeleted(String name);
+
+  /// No description provided for @commonUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get commonUndo;
 }
 
 class _AppLocalizationsDelegate

@@ -11,7 +11,7 @@
   import MenuButton from './MenuButton.svelte';
   import Spinner from './Spinner.svelte';
   import { toast } from './toast.svelte.js';
-  import { hasSeparator, overLimit, watchTransfers } from './uploads.js';
+  import { hasSeparator, overLimit, watchTransfers, folderNames, uploadConflicts } from './uploads.js';
   import { onDestroy, untrack } from 'svelte';
 
   // [base] is where its calls go (under /api): a computer's by default, or a
@@ -200,6 +200,20 @@
     else if (row.state === 'waiting') row.state = 'canceled';
   }
 
+  // A file that would replace one already in the folder is asked about
+  // first, as the app asks: Skip, Keep Both or Replace, with "Do the Same
+  // for the Rest" when more follow. Never replaced unasked.
+  let conflict = $state(null);
+  let asked = 0;
+  const askConflict = (q) => new Promise((done) => { conflict = { ...q, n: ++asked, rest: false, done }; });
+  // [n]: the question answered (a dialog closing late never answers the next).
+  function answerConflict(n, choice) {
+    const c = conflict;
+    if (!c || c.n !== n) return;
+    conflict = null;
+    c.done(choice ? { choice, rest: c.rest } : null);
+  }
+
   // Files waiting their turn: a second pick or drop joins the queue, each
   // going to the folder open when it was picked (as the app and the
   // viewer). One that fails doesn't stop the rest, and one over the
@@ -207,13 +221,26 @@
   let sending = false;
   async function upload(list) {
     const folder = path;
-    for (const file of list ?? []) {
+    const files = [...(list ?? [])];
+    if (!files.length) return;
+    // What's there now (asked again: the list on screen may be old).
+    let there = entries;
+    try { there = (await api('GET', `${base}?path=${encodeURIComponent(folder)}`)).entries; } catch { /* the list on screen will do */ }
+    const taken = folderNames(there, /^[A-Za-z]:|\\/.test(folder));
+    const conflicts = uploadConflicts(askConflict);
+    for (const [i, file] of files.entries()) {
       const big = overLimit(file.size, uploadMost);
+      const name = big ? file.name : await conflicts.nameFor(file.name, taken, files.slice(i + 1).some((f) => taken.has(f.name)));
+      if (name == null) continue;
       transfers.push({
-        name: file.name, total: file.size, done: 0, state: big ? 'failed' : 'waiting', file, folder,
+        name, total: file.size, done: 0, state: big ? 'failed' : 'waiting', file, folder,
         why: big ? t('filesUploadTooBig', { size: size(uploadMost) }) : '', stop: null,
       });
+      pump();
     }
+    if (conflicts.skipped) toast(t('filesSkipped', { count: conflicts.skipped }));
+  }
+  async function pump() {
     if (sending) return;
     sending = true;
     error = '';
@@ -341,6 +368,22 @@
   {/if}
 </section>
 
+{#if conflict}
+  {#key conflict.n}
+    <Modal title={t('filesConflictTitle')} onClose={() => answerConflict(conflict?.n, null)}>
+      {#snippet children()}
+        <p class="muted">{conflict.canReplace ? t('filesConflictBody', { host: name, name: conflict.name, other: conflict.other }) : t('filesConflictBodyFolder', { host: name, name: conflict.name, other: conflict.other })}</p>
+        {#if conflict.more}<label class="rest"><input type="checkbox" bind:checked={conflict.rest}>{t('filesConflictRest')}</label>{/if}
+      {/snippet}
+      {#snippet footer()}
+        <button class="button text" type="button" onclick={() => answerConflict(conflict.n, 'skip')}>{t('filesSkip')}</button>
+        <button class="button" type="button" onclick={() => answerConflict(conflict.n, 'keepBoth')}>{t('filesKeepBoth')}</button>
+        {#if conflict.canReplace}<button class="button danger" type="button" onclick={() => answerConflict(conflict.n, 'replace')}>{t('filesReplace')}</button>{/if}
+      {/snippet}
+    </Modal>
+  {/key}
+{/if}
+
 {#if confirming}
   <Modal title={confirming.dir ? t('filesDeleteFolderTitle') : t('filesDeleteFileTitle')} onClose={() => (confirming = null)}>
     {#snippet children()}
@@ -395,6 +438,7 @@
   .failed p { margin: 0; color: var(--text-2); }
   .meter { height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
   .meter span { display: block; height: 100%; background: var(--accent-fill); }
+  .rest { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s3); font-size: var(--fs-body); cursor: pointer; }
   .small { font-size: var(--fs-meta); }
   .button.small { height: 30px; padding: 0 var(--s3); font-size: var(--fs-meta); white-space: nowrap; }
 </style>

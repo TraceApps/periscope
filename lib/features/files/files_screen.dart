@@ -27,6 +27,7 @@ import 'agent_files.dart';
 import '../../core/format.dart';
 import 'sftp_browser.dart';
 import 'transfer_cancel.dart';
+import 'upload_conflicts.dart';
 import '../lock/app_lock.dart';
 import '../../core/file_names.dart';
 
@@ -146,9 +147,9 @@ class _FilesScreenState extends State<FilesScreen> {
   /// Files waiting for a folder to be picked for them (Send Here).
   List<XFile> _waiting = const <XFile>[];
 
-  /// Uploads waiting their turn, each with the folder open when it was
-  /// picked (as the browser viewer and the web console), and whether one
-  /// is going.
+  /// Uploads waiting their turn, each with where it goes: the folder open
+  /// when it was picked (as the browser viewer and the web console), under
+  /// the name settled on there. And whether one is going.
   final List<(_Transfer, XFile, String)> _queue =
       <(_Transfer, XFile, String)>[];
   bool _pumping = false;
@@ -405,21 +406,75 @@ class _FilesScreenState extends State<FilesScreen> {
     await _sendAll(await leavingBriefly(openFiles));
   }
 
+  /// The names in the remote [folder] as it is now (asked again: the list
+  /// on screen may be old), for telling what a file sent there would
+  /// replace.
+  Future<FolderNames> _namesIn(String folder) async {
+    var entries = folder == _path ? _entries : const <RemoteEntry>[];
+    try {
+      entries = await _browser!.list(folder);
+    } catch (_) {
+      // What's on screen will do; the upload itself says what's wrong.
+    }
+    return FolderNames(
+      entries.map((e) => (e.name, e.isDirectory)),
+      caseless: SftpBrowser.isWindowsPath(folder),
+    );
+  }
+
+  /// One send's answers about names already taken: asked here, never
+  /// replaced unasked.
+  UploadConflicts _conflicts() => UploadConflicts(({
+    required String name,
+    required String other,
+    required bool canReplace,
+    required bool more,
+  }) async {
+    if (!mounted) return null;
+    return askUploadConflict(
+      context,
+      host: widget.host.label,
+      name: name,
+      other: other,
+      canReplace: canReplace,
+      more: more,
+    );
+  });
+
   /// [files] sent to the remote folder open now, one after another: all
   /// listed at once, and a later pick waits its turn, still going to the
-  /// folder open when it was picked. Said when all are through, as the
-  /// web console says it.
+  /// folder open when it was picked. One that would replace a file there
+  /// is asked about first (Replace, Keep Both or Skip). Said when all are
+  /// through, as the web console says it.
   Future<void> _sendAll(List<XFile> files) async {
     if (_browser == null || files.isEmpty) return;
     final folder = _path;
-    for (final file in files) {
-      final transfer = _track(
+    final taken = await _namesIn(folder);
+    final conflicts = _conflicts();
+    final pumps = <Future<void>>[];
+    for (var i = 0; i < files.length; i++) {
+      final file = files[i];
+      final name = await conflicts.nameFor(
         file.name,
+        taken,
+        more: files.skip(i + 1).any((f) => taken.has(f.name)),
+      );
+      if (!mounted) return;
+      if (name == null) continue;
+      final transfer = _track(
+        name,
         upload: true,
         total: await file.length(),
       )..waiting = true;
-      _queue.add((transfer, file, folder));
+      _queue.add((transfer, file, SftpBrowser.join(folder, name)));
+      pumps.add(_pump());
     }
+    if (conflicts.skipped > 0) _toast(tr.filesSkipped(conflicts.skipped));
+    await Future.wait(pumps);
+  }
+
+  /// Sends what waits in the queue, one after another, until it's empty.
+  Future<void> _pump() async {
     if (_pumping) return;
     _pumping = true;
     var sent = 0;
@@ -438,7 +493,7 @@ class _FilesScreenState extends State<FilesScreen> {
         try {
           await browser.upload(
             file.openRead(),
-            SftpBrowser.join(to, file.name),
+            to,
             size: transfer.total,
             onProgress: (n) {
               if (mounted) setState(() => transfer.done = n);
@@ -447,7 +502,7 @@ class _FilesScreenState extends State<FilesScreen> {
           );
           transfer.finished = true;
           sent++;
-          first ??= file.name;
+          first ??= transfer.name;
         } catch (e) {
           transfer.ended(e);
         }
@@ -590,6 +645,8 @@ class _FilesScreenState extends State<FilesScreen> {
     RemoteEntry entry,
     String dir, {
     int depth = 0,
+    UploadConflicts? asking,
+    FolderNames? taken,
   }) async {
     final browser = _browser;
     final local = _local;
@@ -598,26 +655,52 @@ class _FilesScreenState extends State<FilesScreen> {
     final target = SftpBrowser.join(dir, entry.name);
     if (entry.isDirectory) {
       try {
+        // Already there: files go into it, and one that would replace a
+        // file in it is asked about (the answer can be for the rest).
+        FolderNames? inside;
         try {
           await browser.mkdir(target);
         } catch (_) {
-          // Already there: files go into it.
+          inside = await _namesIn(target);
         }
+        final conflicts = asking ?? _conflicts();
         for (final child in await local.list(entry.path)) {
-          await _copyToRemote(child, target, depth: depth + 1);
+          await _copyToRemote(
+            child,
+            target,
+            depth: depth + 1,
+            asking: conflicts,
+            taken: inside ?? FolderNames(const <(String, bool)>[]),
+          );
+        }
+        if (asking == null && conflicts.skipped > 0) {
+          _toast(tr.filesSkipped(conflicts.skipped));
         }
       } catch (e) {
         _toast(tr.filesUploadFailed('$e'));
       }
       return;
     }
-    final transfer = _track(entry.name, upload: true, total: entry.size);
+    // A file there by its name already: asked about, never replaced by
+    // the tap or the drag alone.
+    final conflicts = asking ?? _conflicts();
+    final name = await conflicts.nameFor(
+      entry.name,
+      taken ?? await _namesIn(dir),
+      more: asking != null,
+    );
+    if (name == null) {
+      if (asking == null) _toast(tr.filesSkipped(1));
+      return;
+    }
+    if (!mounted) return;
+    final transfer = _track(name, upload: true, total: entry.size);
     try {
       await browser.upload(
         File(entry.path).openRead().map(
           (chunk) => chunk is Uint8List ? chunk : Uint8List.fromList(chunk),
         ),
-        target,
+        SftpBrowser.join(dir, name),
         // Told, as every upload tells it: the computer's tray says "of N"
         // and checks all of it came.
         size: entry.size,

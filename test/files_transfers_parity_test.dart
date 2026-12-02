@@ -26,15 +26,44 @@ void main() {
   final viewer = File('rust/crates/periscope-agent/src/viewer.html').readAsStringSync();
 
   test('queued uploads keep the folder they were picked in, listed with Cancel', () {
-    expect(files, contains('_queue.add((transfer, file, folder));'));
-    expect(files, contains('SftpBrowser.join(to, file.name)'));
+    expect(files, contains('_queue.add((transfer, file, SftpBrowser.join(folder, name)));'));
     expect(files, contains('context.l10n.filesWaiting'));
     expect(browser, contains('sendOne(row, row.folder)'));
     expect(browser, contains("t('filesWaiting')"));
     expect(viewer, contains('function upload(files, dir)'));
+    expect(viewer, contains('queue(f, name, dir)'));
     // The web console's Send Files lists what waits, each cancellable.
     expect(screen, contains('{#each sendQueue as f'));
     expect(screen, contains('onclick={() => unqueue(f)}'));
+  });
+
+  test('a file that would replace one is asked about on every side, never replaced unasked', () {
+    // Each side asks what is in the folder now, then for every name taken:
+    // Skip, Keep Both or Replace (upload_conflicts.dart, uploads.js and the
+    // viewer's copy, the same cases in their tests).
+    expect(_body(files, 'Future<void> _sendAll('), contains('await conflicts.nameFor('));
+    expect(_body(files, 'Future<void> _copyToRemote('), contains('await conflicts.nameFor('));
+    expect(files, contains('askUploadConflict('));
+    expect(browser, contains('await conflicts.nameFor(file.name, taken,'));
+    expect(viewer, contains('await conflicts.nameFor(f.name, taken,'));
+    final ask = File('lib/features/files/upload_conflicts.dart').readAsStringSync();
+    // The same words, in the same order, Replace last.
+    int order(String source, List<String> marks) {
+      var at = 0;
+      for (final m in marks) {
+        final next = source.indexOf(m, at);
+        expect(next, isNot(-1), reason: '$m out of order');
+        at = next;
+      }
+      return at;
+    }
+
+    order(ask, <String>['l.filesConflictRest', 'l.filesSkip', 'l.filesKeepBoth', 'l.filesReplace']);
+    order(browser, <String>["t('filesConflictRest')", "t('filesSkip')", "t('filesKeepBoth')", "t('filesReplace')"]);
+    order(viewer, <String>['Do the Same for the Rest', '>Skip<', '>Keep Both<', '>Replace<']);
+    expect(files, contains('tr.filesSkipped('));
+    expect(browser, contains("t('filesSkipped'"));
+    expect(viewer, contains('files skipped'));
   });
 
   test('leaving mid-transfer is asked about, and what goes stops', () {

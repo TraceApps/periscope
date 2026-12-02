@@ -10707,4 +10707,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get personSeeAllActivity => 'See All Activity';
+
+  @override
+  String get filesConflictTitle => 'Replace or Keep Both?';
+
+  @override
+  String filesConflictBody(String host, String name, String other) {
+    return '$host already has $name in this folder. Replace it, or keep both and send this one as $other.';
+  }
+
+  @override
+  String filesConflictBodyFolder(String host, String name, String other) {
+    return '$host already has a folder named $name here. Keep both and send this one as $other, or skip it.';
+  }
+
+  @override
+  String get filesConflictRest => 'Do the Same for the Rest';
+
+  @override
+  String get filesReplace => 'Replace';
+
+  @override
+  String get filesKeepBoth => 'Keep Both';
+
+  @override
+  String get filesSkip => 'Skip';
+
+  @override
+  String filesSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files skipped',
+      one: '1 file skipped',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String filesCountOf(String done, String total) {
+    return '$done of $total';
+  }
+
+  @override
+  String get filesCounting => 'Counting…';
+
+  @override
+  String filesSomeFailed(int count, String folder, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files in $folder couldn\'t be copied: $names',
+      one: '1 file in $folder couldn\'t be copied: $names',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get filesNameTaken => 'Something by that name is already there.';
+
+  @override
+  String snippetsDeleted(String name) {
+    return '$name deleted.';
+  }
+
+  @override
+  String get commonUndo => 'Undo';
 }

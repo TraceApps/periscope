@@ -61,6 +61,15 @@ app, and for uploads in the web console's file browser (its downloads go to
 the browser's own). A transfer that failed says
 why when you point at (or long-press) its **Failed**.
 
+## Sending a file that's already there
+
+A file sent to a folder that already has one by its name is never replaced
+without asking. **Replace or Keep Both?** offers **Skip** (leave it out),
+**Keep Both** (send this one under a numbered name, `report (2).pdf`) and
+**Replace**. When several of the files you picked are already there, tick
+**Do the Same for the Rest** to answer once. The file browser asks this way
+in the app, in the web console and in the browser viewer's Files panel.
+
 ## Where saved files go
 
 **Settings > Remote Desktop > Files Folder** is where files saved from a
@@ -110,8 +119,10 @@ in the web console.
 **On a wide screen** (an unfolded foldable, a tablet, a computer) this
 device's files sit beside the remote's, like FileZilla. Tap a file, or drag
 it across, to copy it to the folder open on the other side; folders copy
-with everything in them. Copies never overwrite: a name that's taken gets a
-number. On a phone or tablet, "this device" is Periscope's own folder; use
+with everything in them. A copy to this device never overwrites: a name
+that's taken gets a number. A copy to the remote asks first (see
+[Sending a file that's already there](#sending-a-file-thats-already-there)).
+On a phone or tablet, "this device" is Periscope's own folder; use
 **+** to bring files in and **Save to Downloads** to take them out.
 
 Opened from a terminal, the browser starts in the folder the terminal is in.

@@ -71,6 +71,7 @@
 - **Ctrl+A and Ctrl+V reach the shell in the app's terminal:** the terminal kept them for Select All and Paste, so tmux and screen's Ctrl+A prefix and the shell's "start of line" did nothing, and Ctrl+V pasted the clipboard into the shell. Copy and paste are Ctrl+Shift+C and Ctrl+Shift+V (Command+C and Command+V on Apple keyboards), and Shift+Insert pastes too.
 - **Accented letters, box drawing and emoji no longer turn into question marks in the app's terminal:** a character whose bytes arrived in two packets was decoded half at a time. Each stream is decoded as one now, as the web terminal always did.
 - **A web terminal left idle behind a proxy is no longer cut and swapped for a new shell:** while the shell said nothing (a prompt, an editor, a long quiet job) nothing went over the page's connection, so nginx, Cloudflare and others closed it after about a minute and the page signed in again into a fresh shell. The server now pings it every 25 seconds, as it already did for the web console's file browser.
+- **Sending a file no longer replaces one of the same name without asking:** the file browser (in the app, the web console and the browser viewer's Files panel) overwrote it silently, and in the app's two-pane view one tap on a file did it. Each asks first now, **Replace or Keep Both?**, with Skip, Keep Both (sent as `report (2).pdf`) and Replace, and Do the Same for the Rest when several files are already there.
 
 ## [1.0.0-dev15] - 2026-10-28
 

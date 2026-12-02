@@ -43,6 +43,20 @@ const List<String> sharedWords = <String>[
   'filesFailed',
   // The ended page.
   'sessionDetails',
+  // A file that would replace one: the question.
+  'filesConflictTitle',
+  'filesConflictRest',
+  'filesReplace',
+  'filesKeepBoth',
+  'filesSkip',
+];
+
+/// Strings with a name in them: the viewer writes its own (`${COMPUTER}`
+/// where the app has `{host}`), so each stretch of words between the names
+/// must be there.
+const List<String> sharedPhrases = <String>[
+  'filesConflictBody',
+  'filesConflictBodyFolder',
 ];
 
 void main() {
@@ -70,6 +84,14 @@ void main() {
       final words = arb[key] as String?;
       expect(words, isNotNull, reason: '$key is not in the app');
       expect(viewer.contains(words!), isTrue, reason: 'the viewer doesn\'t say "$words" ($key)');
+    }
+    for (final key in sharedPhrases) {
+      final words = arb[key] as String?;
+      expect(words, isNotNull, reason: '$key is not in the app');
+      for (final part in words!.split(RegExp(r'\{[a-z]+\}'))) {
+        if (part.trim().length < 2) continue;
+        expect(viewer.contains(part), isTrue, reason: 'the viewer doesn\'t say "$part" ($key)');
+      }
     }
   });
 }
