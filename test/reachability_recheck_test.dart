@@ -74,6 +74,22 @@ void main() {
     expect(knocks, 3);
   });
 
+  test('a host whose port changed is a new question, checked fully', () async {
+    final probe = ReachabilityProbe(ping: (_) async => true);
+    final memory = ProbeMemory();
+    final ssh = host(Protocol.ssh);
+    await probe.probeAll(<Host>[ssh], memory: memory);
+    await settle();
+    expect(knocks, 1);
+    // Moved to a port nothing listens on: a ping still answers, but the
+    // minute's recheck doesn't trust the old answer.
+    final moved = ssh.copyWith(port: 1);
+    expect(
+      (await probe.probeAll(<Host>[moved], memory: memory, recheck: true))['h'],
+      Reachability.unreachable,
+    );
+  });
+
   test('the wait for a wake goes by the port, not a ping\'s reply', () async {
     final probe = ReachabilityProbe(ping: (_) async => true);
     final rdp = host(Protocol.rdp);

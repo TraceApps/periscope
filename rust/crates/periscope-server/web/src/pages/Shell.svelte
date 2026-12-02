@@ -187,6 +187,9 @@
   // with the page in the browser's history, so reload, back and forward
   // still know.
   let filesFrom = $state(history.state?.from ?? '/devices');
+  // The page's own history state, put back when a Back is undone (an
+  // edited form asks first).
+  let pageState = history.state;
   const current = $derived(
     mine.find((m) => m.path === path) ??
       (shown.find((p) => p.path === (((computerFilesId || filesId) && filesFrom === '/files') ? '/files'
@@ -212,7 +215,8 @@
       navigated = true;
       scrollTo(0, 0);
       if (from) filesFrom = from;
-      history.pushState(from ? { from } : null, '', to);
+      pageState = from ? { from } : null;
+      history.pushState(pageState, '', to);
       path = to;
     };
     // A saved host's desktop or terminal, from its card: the lens grows
@@ -227,10 +231,11 @@
       // the move is undone, the form asks, and it's made again once the
       // edits are let go.
       if (location.pathname !== path && holding()) {
-        history.pushState(null, '', path);
+        history.pushState(pageState, '', path);
         leave(() => history.back());
         return;
       }
+      pageState = history.state;
       navigated = true;
       path = location.pathname;
       filesFrom = history.state?.from ?? '/devices';

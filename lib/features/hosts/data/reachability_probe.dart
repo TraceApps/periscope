@@ -93,8 +93,8 @@ class ReachabilityProbe {
     true when pingsFirst || last == true => RecheckStep.up,
     true => RecheckStep.knock,
     false when answersPing => RecheckStep.down,
-    false when pingsFirst =>
-      last == false ? RecheckStep.down : RecheckStep.unknown,
+    // Never answered one (a firewall that drops ping, as Windows' does by
+    // default): its port decides, as the first check's does.
     false => RecheckStep.knock,
     null when pingsFirst => RecheckStep.unknown,
     null => RecheckStep.knock,
@@ -109,12 +109,13 @@ class ReachabilityProbe {
     Host? via,
   }) async {
     final target = via ?? host;
+    final first = via == null && pingsFirst(host);
     final pinged = await ping(target.address);
     final step = recheckStep(
-      pingsFirst: via == null && pingsFirst(host),
+      pingsFirst: first,
       ping: pinged,
       answersPing: memory.answersPing(target.address),
-      last: memory.last(host.id),
+      last: memory.last(target, first),
     );
     final state = switch (step) {
       RecheckStep.up => Reachability.reachable,
@@ -123,7 +124,7 @@ class ReachabilityProbe {
       RecheckStep.unknown => Reachability.untold,
       RecheckStep.knock => await port(target),
     };
-    memory._learn(host.id, target.address, state, pinged);
+    memory._learn(target, first, state, pinged);
     return state;
   }
 
@@ -150,12 +151,13 @@ class ReachabilityProbe {
         final host = queue[i];
         final jump = host.jumpHostId;
         final via = jump == null ? null : byId[jump];
-        if (memory != null && recheck && memory.knows(host.id)) {
+        final first = via == null && pingsFirst(host);
+        if (memory != null && recheck && memory.knows(via ?? host, first)) {
           results[host.id] = await this.recheck(host, memory, via: via);
           continue;
         }
         final (state, pinged) = await _probe(host, via: via);
-        memory?._learn(host.id, (via ?? host).address, state, pinged);
+        memory?._learn(via ?? host, first, state, pinged);
         results[host.id] = state;
       }
     }
@@ -172,30 +174,38 @@ class ReachabilityProbe {
 enum RecheckStep { up, down, unknown, knock }
 
 /// What the checks have learned, for the minute's rechecks: which addresses
-/// answer ping, and each host's last answer that was up or down.
+/// answer ping, and the last answer that was up or down for each thing
+/// checked: where it's opened and how (its address, port and whether it's
+/// pinged first, as the server's reach.rs keys its Target), so a host whose
+/// address or port changed is a new question, checked fully.
 class ProbeMemory {
   final Set<String> _answersPing = <String>{};
   final Map<String, bool> _last = <String, bool>{};
   final Set<String> _seen = <String>{};
 
-  /// Whether [hostId] has been checked before.
-  bool knows(String hostId) => _seen.contains(hostId);
+  static String _key(Host target, bool pingsFirst) =>
+      '${target.address.trim().toLowerCase()}|${target.port}|$pingsFirst';
+
+  /// Whether [target], opened that way, has been checked before.
+  bool knows(Host target, bool pingsFirst) =>
+      _seen.contains(_key(target, pingsFirst));
 
   /// Whether [address] has ever answered a ping here.
   bool answersPing(String address) =>
       _answersPing.contains(address.trim().toLowerCase());
 
-  /// [hostId]'s last answer that was up (true) or down (false).
-  bool? last(String hostId) => _last[hostId];
+  /// [target]'s last answer that was up (true) or down (false).
+  bool? last(Host target, bool pingsFirst) => _last[_key(target, pingsFirst)];
 
-  void _learn(String hostId, String address, Reachability state, bool? pinged) {
-    _seen.add(hostId);
-    if (pinged == true) _answersPing.add(address.trim().toLowerCase());
+  void _learn(Host target, bool pingsFirst, Reachability state, bool? pinged) {
+    final key = _key(target, pingsFirst);
+    _seen.add(key);
+    if (pinged == true) _answersPing.add(target.address.trim().toLowerCase());
     switch (state) {
       case Reachability.reachable:
-        _last[hostId] = true;
+        _last[key] = true;
       case Reachability.sleeping || Reachability.unreachable:
-        _last[hostId] = false;
+        _last[key] = false;
       case Reachability.unknown || Reachability.untold:
         break;
     }

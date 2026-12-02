@@ -33,10 +33,16 @@ class _Probe extends ReachabilityProbe {
   Future<Reachability> probe(Host host, {Host? via}) async =>
       ++calls >= upAfter ? Reachability.reachable : Reachability.sleeping;
 
+  /// The wait for a wake knocks the port: the same count.
+  @override
+  Future<Reachability> port(Host host) => probe(host);
+
   @override
   Future<Map<String, Reachability>> probeAll(
     Iterable<Host> hosts, {
     int concurrency = 8,
+    ProbeMemory? memory,
+    bool recheck = false,
   }) async => <String, Reachability>{
     for (final h in hosts) h.id: Reachability.sleeping,
   };

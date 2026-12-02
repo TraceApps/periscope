@@ -1145,21 +1145,34 @@ void main() {
     });
 
     testWidgets('through the agent, only the computer\'s own sessions are '
-        'warned about and closed, not the server\'s machine\'s', (
-      tester,
-    ) async {
+        'warned about and closed (its saved hosts too), not the server\'s '
+        'machine\'s', (tester) async {
       final fake = await open(
         tester,
         const HostsScreen(),
         before: (f) => f.devices = <Map<String, Object?>>[
-          <String, Object?>{..._Fake.desk, 'power': true, 'runs_as': 'service'},
+          <String, Object?>{
+            ..._Fake.desk,
+            'power': true,
+            'runs_as': 'service',
+            'lan': <String>['192.0.2.5'],
+          },
         ],
       );
       await saveSsh(tester, 'Server Box', 'srv');
       final scope = AppScope.of(tester.element(find.byType(HostsScreen)));
+      await tester.runAsync(
+        () => scope.hosts.add(
+          label: 'Desk RDP',
+          address: '192.0.2.5',
+          protocol: Protocol.rdp,
+          port: 3389,
+        ),
+      );
       await tester.runAsync(scope.server!.refresh);
       await tester.pumpAndSettle();
-      final box = scope.hosts.hosts.single;
+      final box = scope.hosts.hosts.firstWhere((h) => h.label == 'Server Box');
+      final rdp = scope.hosts.hosts.firstWhere((h) => h.label == 'Desk RDP');
       final desk = scope.server!.hosts.single;
       final boxSession = scope.sessions.open(box, SessionKind.terminal);
       unawaited(showPower(tester.element(find.byType(HostsScreen)), desk));
@@ -1171,10 +1184,19 @@ void main() {
       );
       Navigator.of(tester.element(find.text('Power: Desk'))).pop();
       await tester.pumpAndSettle();
+      final rdpSession = scope.sessions.open(rdp, SessionKind.desktop);
+      unawaited(showPower(tester.element(find.byType(HostsScreen)), desk));
+      await settle(tester);
+      expect(
+        find.text('Open sessions to this machine close first.'),
+        findsOneWidget,
+        reason: 'a saved host that is Desk',
+      );
+      Navigator.of(tester.element(find.text('Power: Desk'))).pop();
+      await tester.pumpAndSettle();
       final deskSession = scope.sessions.open(desk, SessionKind.desktop);
       unawaited(showPower(tester.element(find.byType(HostsScreen)), desk));
       await settle(tester);
-      expect(find.text('Open sessions to this machine close first.'), findsOneWidget);
       await tester.tap(find.text('Restart'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Restart'));
@@ -1183,6 +1205,7 @@ void main() {
       final left = scope.sessions.sessions.map((s) => s.id).toList();
       expect(left, contains(boxSession.id));
       expect(left, isNot(contains(deskSession.id)));
+      expect(left, isNot(contains(rdpSession.id)));
       await tester.pump(const Duration(seconds: 12));
     });
 

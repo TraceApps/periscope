@@ -19,6 +19,7 @@ import '../terminal/ssh_connect_flow.dart';
 import '../wake/wake_job.dart' show computerWakeAddress;
 import 'power.dart';
 import '../hosts/model/same_machine.dart';
+import '../server/same_computer.dart';
 
 /// Sleep, Restart or Shut Down for [host]'s machine: picks the action in a
 /// panel, then carries it out. One of the server's computers ([device], or
@@ -160,7 +161,13 @@ class _PowerSheet extends StatelessWidget {
       _ => powerActionsFor(os),
     };
     final sessionsOpen = scope.sessions.sessions.any(
-      (s) => _closes(scope.hosts.hosts, host, s.host, trusted, viaAgent),
+      (s) => _closes(
+        scope.hosts.hosts,
+        host,
+        s.host,
+        trusted,
+        throughAgent: viaAgent ? device : null,
+      ),
     );
 
     final Widget body;
@@ -601,19 +608,21 @@ Future<bool> _run(BuildContext context, Host host, PowerAction a, TrustedKey key
 /// Whether [other] is a session that [host]'s machine going down ends: the
 /// host itself, one of the server's computers by its id, or a saved host
 /// the keys don't say is another machine at the same address
-/// (sameMachine). Asked [throughAgent], only the computer's own sessions:
-/// its address in the list is the server's, whose other sessions stay.
+/// (sameMachine). Asked through the agent of [throughAgent], the computer's
+/// own sessions and those to saved hosts that are that computer
+/// (sameComputer: its MAC, its network address or its name), never by the
+/// address in the list, which is the server's.
 bool _closes(
   List<Host> hosts,
   Host host,
   Host other,
-  TrustedKey key,
-  bool throughAgent,
-) =>
-    other.id == host.id ||
-    (!throughAgent &&
-        !other.fromServer &&
-        sameMachine(hosts, host, other, key: key));
+  TrustedKey key, {
+  ServerDevice? throughAgent,
+}) {
+  if (other.id == host.id) return true;
+  if (throughAgent != null) return sameComputer(other, throughAgent);
+  return !other.fromServer && sameMachine(hosts, host, other, key: key);
+}
 
 /// Closes the sessions to [host]'s machine, which would only drop and then
 /// try to reconnect. Called once the machine has accepted, never before.
@@ -621,10 +630,16 @@ void _closeSessions(
   AppScope scope,
   Host host,
   TrustedKey key, {
-  bool throughAgent = false,
+  ServerDevice? throughAgent,
 }) {
   for (final s in scope.sessions.sessions.toList()) {
-    if (_closes(scope.hosts.hosts, host, s.host, key, throughAgent)) {
+    if (_closes(
+      scope.hosts.hosts,
+      host,
+      s.host,
+      key,
+      throughAgent: throughAgent,
+    )) {
       scope.sessions.close(s.id);
     }
   }
@@ -690,7 +705,7 @@ Future<bool> _runThroughAgent(
     unawaited(server.refresh());
     return true;
   }
-  _closeSessions(scope, host, noKeys, throughAgent: true);
+  _closeSessions(scope, host, noKeys, throughAgent: device);
   finish(switch (a) {
     PowerAction.sleep => l.powerSleeping(host.label),
     PowerAction.restart => l.powerRestarting(host.label),

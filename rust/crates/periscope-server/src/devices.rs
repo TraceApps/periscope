@@ -2226,10 +2226,12 @@ pub(crate) const TAG_LEN: usize = 40;
 
 /// Whether [c] stays in a tag as it is: a letter, a combining mark (which
 /// Devanagari and Thai write vowels and tones with, so "हिन्दी" keeps its
-/// marks rather than becoming dashes), a digit, a dash or a dot.
+/// marks rather than becoming dashes), a digit, a dash or a dot. By Unicode
+/// category, as the app's and the web's `[\p{L}\p{M}\p{N}]` (not Rust's
+/// alphanumeric, which also takes symbols such as Ⓐ).
 fn tag_char(c: char) -> bool {
     static KEPT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"^[\p{L}\p{M}\p{N}]$").unwrap());
-    c == '-' || c == '.' || c.is_alphanumeric() || KEPT.is_match(c.encode_utf8(&mut [0; 4]))
+    c == '-' || c == '.' || KEPT.is_match(c.encode_utf8(&mut [0; 4]))
 }
 
 /// The one rule for a tag, a computer's and a saved host's alike, wherever

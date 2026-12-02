@@ -231,7 +231,9 @@
   const shownHosts = $derived((hosts ?? []).filter((h) => (!kinds.length || kinds.includes(h.protocol))
     && shows(show, hostStatus(h)) && matchesHost(h, parsed, hostStatus(h))));
 
-  const rank = { online: 0, asleep: 1, unknown: 2, offline: 3 };
+  // As the app's: one still being checked, or a minute's recheck couldn't
+  // tell (untold), between asleep and offline.
+  const rank = { online: 0, asleep: 1, unknown: 2, untold: 2, offline: 3 };
   function sorted(list) {
     const by = {
       name: (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -122,12 +123,23 @@ void main() {
       'shutdown /r /t 0',
     );
     // Sleep: Windows' own call with its arguments read (never rundll32),
-    // the same as the server's terminal_tools.rs.
+    // encoded so no shell reads its quotes, the same as the server's
+    // terminal_tools.rs.
     expect(
       powerCommand(PowerAction.sleep, _os('windows')),
-      'powershell -NoProfile -NonInteractive -Command "Add-Type -AssemblyName System.Windows.Forms; if (-not [System.Windows.Forms.Application]::SetSuspendState(\'Suspend\', 0, 0)) { exit 1 }"',
+      'powershell -NoProfile -NonInteractive -EncodedCommand QQBkAGQALQBUAHkAcABlACAALQBBAHMAcwBlAG0AYgBsAHkATgBhAG0AZQAgAFMAeQBzAHQAZQBtAC4AVwBpAG4AZABvAHcAcwAuAEYAbwByAG0AcwA7ACAAaQBmACAAKAAtAG4AbwB0ACAAWwBTAHkAcwB0AGUAbQAuAFcAaQBuAGQAbwB3AHMALgBGAG8AcgBtAHMALgBBAHAAcABsAGkAYwBhAHQAaQBvAG4AXQA6ADoAUwBlAHQAUwB1AHMAcABlAG4AZABTAHQAYQB0AGUAKAAnAFMAdQBzAHAAZQBuAGQAJwAsACAAJABmAGEAbABzAGUALAAgACQAZgBhAGwAcwBlACkAKQAgAHsAIABlAHgAaQB0ACAAMQAgAH0A',
+    );
+    final encoded = windowsSleepCommand.split(' ').last;
+    final units = base64Decode(encoded);
+    expect(
+      String.fromCharCodes(<int>[
+        for (var i = 0; i < units.length; i += 2) units[i] | units[i + 1] << 8,
+      ]),
+      windowsSleepScript,
     );
     expect(windowsSleepCommand, isNot(contains(r'$')));
+    expect(windowsSleepCommand, isNot(contains('"')));
+    expect(windowsSleepCommand, isNot(contains("'")));
     expect(windowsSleepCommand, isNot(contains('rundll32')));
   });
 

@@ -13,9 +13,10 @@
 //! That is a first check (and Recheck All). The minute-by-minute checks after
 //! it ([recheck_step]) knock as little as they can, since a knock on SSH every
 //! minute is what sshguard and fail2ban in their stricter modes ban for: a
-//! ping where ping works, and a knock only when the ping can't tell (it can't
-//! be sent, the address has never answered one, or a host that was down now
-//! answers it). The wait for a wake knocks the port each time ([Checks::port]):
+//! ping where ping works, and a knock only when the ping can't tell (the
+//! address has never answered one, or a host that was down now answers it)
+//! or can't be sent, except on a desktop that pings first, which is then
+//! unknown rather than knocked each minute. The wait for a wake knocks the port each time ([Checks::port]):
 //! a machine answers ping seconds before its desktop or SSH listens.
 //!
 //! And gently: each address is checked once per [EVERY] however many tabs,
@@ -103,15 +104,9 @@ pub(crate) fn recheck_step(pings_first: bool, ping: Option<bool>, answers_ping: 
         Some(true) => Step::Knock,
         // No reply from an address that answers ping: down.
         Some(false) if answers_ping => Step::Down,
-        // One that never has: its port decides, except a desktop that
-        // announces every knock, which is down if it was, else unknown.
-        Some(false) if pings_first => {
-            if last == Some(false) {
-                Step::Down
-            } else {
-                Step::Unknown
-            }
-        }
+        // One that never has (a firewall that drops ping, as Windows' does
+        // by default, and a Windows PC's system isn't always known): its
+        // port decides, as the first check's does.
         Some(false) => Step::Knock,
         // No ping here: the port, except for those desktops.
         None if pings_first => Step::Unknown,
@@ -178,6 +173,8 @@ impl Net for Real {
                 Some(0) if cfg!(windows) => Some(String::from_utf8_lossy(&out.stdout).contains("TTL=")),
                 Some(0) => Some(true),
                 Some(1) => Some(false),
+                // macOS' and the BSDs' ping end 2 when nothing answered.
+                Some(2) if cfg!(any(target_os = "macos", target_os = "ios", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd")) && !ping_cannot_run(&String::from_utf8_lossy(&out.stderr)) => Some(false),
                 // Anything else: this address couldn't be pinged (a name that
                 // doesn't resolve), or ping can't run here at all.
                 _ => {
@@ -256,8 +253,10 @@ struct Known {
 /// What the checks last found, and the checks under way.
 pub(crate) struct Checks {
     known: Mutex<HashMap<Target, Known>>,
-    /// One check under way per target, which everyone asking waits on.
-    under_way: Mutex<HashMap<Target, Arc<tokio::sync::OnceCell<Option<bool>>>>>,
+    /// One check under way per target and kind (a full one, for a first
+    /// check or Recheck All, never stands in for a minute's gentle one or
+    /// the other way round), which everyone asking waits on.
+    under_way: Mutex<HashMap<(Target, bool), Arc<tokio::sync::OnceCell<Option<bool>>>>>,
     /// Checks under way at once, for everyone together.
     slots: tokio::sync::Semaphore,
 }
@@ -332,7 +331,8 @@ impl Checks {
             self.learn(target, Found { up: Some(up), pinged: None }, true);
             return Some(up);
         }
-        let cell = self.under_way.lock().unwrap().entry(target.clone()).or_default().clone();
+        let key = (target.clone(), how == How::Full);
+        let cell = self.under_way.lock().unwrap().entry(key.clone()).or_default().clone();
         let up = *cell
             .get_or_init(|| async {
                 let _slot = self.slots.acquire().await;
@@ -346,8 +346,8 @@ impl Checks {
             })
             .await;
         let mut under_way = self.under_way.lock().unwrap();
-        if under_way.get(target).is_some_and(|c| Arc::ptr_eq(c, &cell)) {
-            under_way.remove(target);
+        if under_way.get(&key).is_some_and(|c| Arc::ptr_eq(c, &cell)) {
+            under_way.remove(&key);
         }
         up
     }
@@ -594,6 +594,21 @@ mod tests {
         assert!(found.values().all(|up| *up == Some(false)));
         assert_eq!(net.most.load(Ordering::SeqCst), AT_ONCE);
         assert!(started.elapsed() <= Duration::from_secs(12), "{:?}", started.elapsed());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn recheck_all_checks_fully_even_while_a_gentle_check_is_under_way() {
+        let checks = Checks::default();
+        // Where this can't ping, a desktop's gentle recheck says unknown;
+        // Recheck All at the same moment must still ask its port.
+        let net = Fake { slow: Duration::from_millis(500), ..Fake::new(None, true) };
+        let hosts = vec![(1, target("rdp", Some("arch"), 1))];
+        checks.all(&net, &hosts, false).await;
+        tokio::time::advance(Duration::from_secs(60)).await;
+        let (gentle, full) = tokio::join!(checks.all(&net, &hosts, false), checks.all(&net, &hosts, true));
+        assert_eq!(full, HashMap::from([(1, Some(true))]));
+        assert!(gentle[&1].is_none() || gentle[&1] == Some(true));
+        assert_eq!(net.sent().1, 2);
     }
 
     #[tokio::test(start_paused = true)]

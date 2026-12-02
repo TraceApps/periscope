@@ -145,12 +145,18 @@ String powerCommandWithPassword(PowerAction action) {
 /// Windows' sleep over SSH: SetSuspendState(sleep, not forced, wake
 /// events kept) through PowerShell, which reads its arguments (rundll32
 /// never did: its "0,1,0" hibernated where hibernation is on, could turn
-/// off the wake events Wake needs, and always ended happily). No `$` in
-/// it, so it reads the same whether the SSH server's shell is `cmd` or
-/// PowerShell; it exits 1 when Windows won't sleep. The server's
-/// terminal_tools.rs sends the same.
+/// off the wake events Wake needs, and always ended happily). Exits 1 when
+/// Windows won't sleep.
+const String windowsSleepScript =
+    "Add-Type -AssemblyName System.Windows.Forms; if (-not [System.Windows.Forms.Application]::SetSuspendState('Suspend', \$false, \$false)) { exit 1 }";
+
+/// [windowsSleepScript] as the SSH server's shell is given it: encoded
+/// (UTF-16LE, base64), so neither quotes nor `$` are read by `cmd` or by a
+/// PowerShell default shell, which rebuilds `-Command` from its arguments
+/// and drops inner quotes. The server's terminal_tools.rs sends the same.
 const String windowsSleepCommand =
-    'powershell -NoProfile -NonInteractive -Command "Add-Type -AssemblyName System.Windows.Forms; if (-not [System.Windows.Forms.Application]::SetSuspendState(\'Suspend\', 0, 0)) { exit 1 }"';
+    'powershell -NoProfile -NonInteractive -EncodedCommand '
+    'QQBkAGQALQBUAHkAcABlACAALQBBAHMAcwBlAG0AYgBsAHkATgBhAG0AZQAgAFMAeQBzAHQAZQBtAC4AVwBpAG4AZABvAHcAcwAuAEYAbwByAG0AcwA7ACAAaQBmACAAKAAtAG4AbwB0ACAAWwBTAHkAcwB0AGUAbQAuAFcAaQBuAGQAbwB3AHMALgBGAG8AcgBtAHMALgBBAHAAcABsAGkAYwBhAHQAaQBvAG4AXQA6ADoAUwBlAHQAUwB1AHMAcABlAG4AZABTAHQAYQB0AGUAKAAnAFMAdQBzAHAAZQBuAGQAJwAsACAAJABmAGEAbABzAGUALAAgACQAZgBhAGwAcwBlACkAKQAgAHsAIABlAHgAaQB0ACAAMQAgAH0A';
 
 /// Windows' OpenSSH runs `cmd` by default.
 String _windows(PowerAction action) => switch (action) {

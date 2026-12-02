@@ -19,6 +19,8 @@ test("a tag is kept as a computer's is", () => {
   assert.equal(cleanTag('हिन्दी'), 'हिन्दी');
   assert.equal(cleanTag('ภาษาไทย'), 'ภาษาไทย');
   assert.equal(cleanTag('ห้องนั่งเล่น'), 'ห้องนั่งเล่น');
+  // Symbols aren't letters.
+  assert.equal(cleanTag('Ⓐb'), 'b');
   assert.equal(cleanTag('!!!'), '');
 });
 

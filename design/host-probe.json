@@ -24,8 +24,8 @@
   {"name": "a host known to answer ping that doesn't now is down: nothing knocked", "pings_first": false, "ping": false, "answers_ping": true, "last": true, "expect": "down"},
   {"name": "a remote desktop known to answer ping that doesn't now is down", "pings_first": true, "ping": false, "answers_ping": true, "last": true, "expect": "down"},
   {"name": "SSH never seen answering ping (a firewall that drops it, as Windows' often does): knocked", "pings_first": false, "ping": false, "answers_ping": false, "last": true, "expect": "knock"},
-  {"name": "a remote desktop that has never answered ping and was up: unknown, not knocked (KDE starts a session per knock)", "pings_first": true, "ping": false, "answers_ping": false, "last": true, "expect": "unknown"},
-  {"name": "a remote desktop that has never answered ping and was down: still down", "pings_first": true, "ping": false, "answers_ping": false, "last": false, "expect": "down"},
+  {"name": "a remote desktop that has never answered ping (Windows' firewall drops it, and its system may not be known) and was up: its port decides", "pings_first": true, "ping": false, "answers_ping": false, "last": true, "expect": "knock"},
+  {"name": "a remote desktop that has never answered ping and was down: its port tells when it's back", "pings_first": true, "ping": false, "answers_ping": false, "last": false, "expect": "knock"},
   {"name": "where this can't ping, SSH is knocked", "pings_first": false, "ping": null, "answers_ping": false, "last": true, "expect": "knock"},
   {"name": "where this can't ping, a remote desktop that pings first is unknown, not knocked", "pings_first": true, "ping": null, "answers_ping": false, "last": true, "expect": "unknown"},
   {"name": "where this can't ping, a remote desktop that pings first and was down is unknown", "pings_first": true, "ping": null, "answers_ping": true, "last": false, "expect": "unknown"}

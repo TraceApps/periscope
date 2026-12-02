@@ -26,6 +26,10 @@ class _Probe extends ReachabilityProbe {
   @override
   Future<Reachability> probe(Host host, {Host? via}) async =>
       ++calls >= upAfter ? Reachability.reachable : Reachability.sleeping;
+
+  /// The wait for a wake knocks the port: the same count.
+  @override
+  Future<Reachability> port(Host host) => probe(host);
 }
 
 class _Wake extends WakeService {

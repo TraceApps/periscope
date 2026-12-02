@@ -453,10 +453,13 @@ const NEEDS_PASSWORD: u32 = 77;
 
 /// Windows' sleep over SSH, as the app's windowsSleepCommand (power.dart):
 /// SetSuspendState(sleep, not forced, wake events kept) through PowerShell,
-/// which reads its arguments (rundll32's "0,1,0" was never read), with no
-/// `$` so `cmd` and PowerShell shells read it alike; exits 1 when Windows
+/// which reads its arguments (rundll32's "0,1,0" was never read); the script
+/// ([WINDOWS_SLEEP_SCRIPT]) encoded (UTF-16LE, base64) so neither `cmd` nor a
+/// PowerShell default shell reads its quotes or `$`. Exits 1 when Windows
 /// won't sleep.
-const WINDOWS_SLEEP: &str = "powershell -NoProfile -NonInteractive -Command \"Add-Type -AssemblyName System.Windows.Forms; if (-not [System.Windows.Forms.Application]::SetSuspendState('Suspend', 0, 0)) { exit 1 }\"";
+const WINDOWS_SLEEP: &str = "powershell -NoProfile -NonInteractive -EncodedCommand QQBkAGQALQBUAHkAcABlACAALQBBAHMAcwBlAG0AYgBsAHkATgBhAG0AZQAgAFMAeQBzAHQAZQBtAC4AVwBpAG4AZABvAHcAcwAuAEYAbwByAG0AcwA7ACAAaQBmACAAKAAtAG4AbwB0ACAAWwBTAHkAcwB0AGUAbQAuAFcAaQBuAGQAbwB3AHMALgBGAG8AcgBtAHMALgBBAHAAcABsAGkAYwBhAHQAaQBvAG4AXQA6ADoAUwBlAHQAUwB1AHMAcABlAG4AZABTAHQAYQB0AGUAKAAnAFMAdQBzAHAAZQBuAGQAJwAsACAAJABmAGEAbABzAGUALAAgACQAZgBhAGwAcwBlACkAKQAgAHsAIABlAHgAaQB0ACAAMQAgAH0A";
+#[cfg(test)]
+const WINDOWS_SLEEP_SCRIPT: &str = "Add-Type -AssemblyName System.Windows.Forms; if (-not [System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)) { exit 1 }";
 
 /// A command that carries out [action] without asking for anything: each way
 /// as the user and then with `sudo -n`. Exits 0 once one works, or
@@ -623,9 +626,16 @@ mod tests {
         assert!(c.contains("systemctl reboot >/dev/null 2>&1 && exit 0; $S systemctl reboot"));
         assert!(c.ends_with("exit 77"));
         assert_eq!(command(Action::Shutdown, Some("windows")), "shutdown /s /t 0");
-        // Sleep: Windows' own call with its arguments read, never rundll32.
-        assert_eq!(command(Action::Sleep, Some("windows")), "powershell -NoProfile -NonInteractive -Command \"Add-Type -AssemblyName System.Windows.Forms; if (-not [System.Windows.Forms.Application]::SetSuspendState('Suspend', 0, 0)) { exit 1 }\"");
-        assert!(!command(Action::Sleep, Some("windows")).contains('$'));
+        // Sleep: Windows' own call with its arguments read, never rundll32,
+        // encoded so no shell reads its quotes (the app's power_test.dart).
+        assert_eq!(command(Action::Sleep, Some("windows")), "powershell -NoProfile -NonInteractive -EncodedCommand QQBkAGQALQBUAHkAcABlACAALQBBAHMAcwBlAG0AYgBsAHkATgBhAG0AZQAgAFMAeQBzAHQAZQBtAC4AVwBpAG4AZABvAHcAcwAuAEYAbwByAG0AcwA7ACAAaQBmACAAKAAtAG4AbwB0ACAAWwBTAHkAcwB0AGUAbQAuAFcAaQBuAGQAbwB3AHMALgBGAG8AcgBtAHMALgBBAHAAcABsAGkAYwBhAHQAaQBvAG4AXQA6ADoAUwBlAHQAUwB1AHMAcABlAG4AZABTAHQAYQB0AGUAKAAnAFMAdQBzAHAAZQBuAGQAJwAsACAAJABmAGEAbABzAGUALAAgACQAZgBhAGwAcwBlACkAKQAgAHsAIABlAHgAaQB0ACAAMQAgAH0A");
+        let encoded = command(Action::Sleep, Some("windows")).rsplit(' ').next().unwrap().to_owned();
+        let bytes = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, encoded).unwrap();
+        let units: Vec<u16> = bytes.chunks(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
+        assert_eq!(String::from_utf16(&units).unwrap(), WINDOWS_SLEEP_SCRIPT);
+        for c in ['$', '"', '\''] {
+            assert!(!command(Action::Sleep, Some("windows")).contains(c));
+        }
         let w = command_with_password(Action::Sleep);
         assert!(w.starts_with("PATH=\"$PATH:/usr/sbin:/sbin:/usr/local/sbin\"; export PATH; sudo -S -p '' sh -c 'systemctl suspend"));
         assert!(password_rejected("Sorry, try again."));

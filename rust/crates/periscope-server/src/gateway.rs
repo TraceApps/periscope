@@ -2606,6 +2606,8 @@ mod hosts_bulk_tests {
         assert_eq!(one("हिन्दी"), "हिन्दी");
         assert_eq!(one("ภาษาไทย"), "ภาษาไทย");
         assert_eq!(one("ห้องนั่งเล่น"), "ห้องนั่งเล่น");
+        // Symbols that Rust calls alphabetic aren't letters: as the app's.
+        assert_eq!(one("Ⓐb"), "b");
         assert_eq!(one("!!!"), "");
     }
 

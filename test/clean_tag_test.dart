@@ -25,6 +25,8 @@ void main() {
     expect(cleanTag('हिन्दी'), 'हिन्दी');
     expect(cleanTag('ภาษาไทย'), 'ภาษาไทย');
     expect(cleanTag('ห้องนั่งเล่น'), 'ห้องนั่งเล่น');
+    // Symbols aren't letters.
+    expect(cleanTag('Ⓐb'), 'b');
     expect(cleanTag('!!!'), '');
   });
 
