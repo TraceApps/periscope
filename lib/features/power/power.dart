@@ -142,10 +142,19 @@ String powerCommandWithPassword(PowerAction action) {
       "sudo -S -p '' sh -c '$tries'";
 }
 
-/// Windows' OpenSSH runs `cmd` by default. Sleep hibernates instead when
-/// hibernation is turned on, which is Windows' choice rather than ours.
+/// Windows' sleep over SSH: SetSuspendState(sleep, not forced, wake
+/// events kept) through PowerShell, which reads its arguments (rundll32
+/// never did: its "0,1,0" hibernated where hibernation is on, could turn
+/// off the wake events Wake needs, and always ended happily). No `$` in
+/// it, so it reads the same whether the SSH server's shell is `cmd` or
+/// PowerShell; it exits 1 when Windows won't sleep. The server's
+/// terminal_tools.rs sends the same.
+const String windowsSleepCommand =
+    'powershell -NoProfile -NonInteractive -Command "Add-Type -AssemblyName System.Windows.Forms; if (-not [System.Windows.Forms.Application]::SetSuspendState(\'Suspend\', 0, 0)) { exit 1 }"';
+
+/// Windows' OpenSSH runs `cmd` by default.
 String _windows(PowerAction action) => switch (action) {
-  PowerAction.sleep => 'rundll32.exe powrprof.dll,SetSuspendState 0,1,0',
+  PowerAction.sleep => windowsSleepCommand,
   PowerAction.restart => 'shutdown /r /t 0',
   PowerAction.shutDown => 'shutdown /s /t 0',
 };

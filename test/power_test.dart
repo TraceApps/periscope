@@ -121,6 +121,14 @@ void main() {
       powerCommand(PowerAction.restart, _os('windows')),
       'shutdown /r /t 0',
     );
+    // Sleep: Windows' own call with its arguments read (never rundll32),
+    // the same as the server's terminal_tools.rs.
+    expect(
+      powerCommand(PowerAction.sleep, _os('windows')),
+      'powershell -NoProfile -NonInteractive -Command "Add-Type -AssemblyName System.Windows.Forms; if (-not [System.Windows.Forms.Application]::SetSuspendState(\'Suspend\', 0, 0)) { exit 1 }"',
+    );
+    expect(windowsSleepCommand, isNot(contains(r'$')));
+    expect(windowsSleepCommand, isNot(contains('rundll32')));
   });
 
   test('a wrong sudo password is told apart from a refusal', () {

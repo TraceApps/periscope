@@ -32,6 +32,7 @@
 
 ### Fixed
 
+- **Sleep on a Windows machine over SSH sleeps:** Power's Sleep ran `rundll32 powrprof.dll,SetSuspendState 0,1,0`, whose numbers Windows never reads: it hibernated where hibernation is on, could turn off the wake events Wake relies on, and said it worked when it hadn't. It calls Windows' own sleep with its arguments read now (sleep, not hibernate, wake events kept), in the app and the web terminal alike, and says so when Windows won't.
 - **End Session works on a help session:** the server said it had ended while the computer, browser or phone being helped ignored it. A phone ends the whole help session; a computer or browser drops whoever is watching.
 - **A guest whose share link was turned off or ran out is told so:** "This Link No Longer Works", at once, where Reconnect used to try for a minute and a half and then blame the connection.
 - **Connection notices can't be turned off for a computer being helped.**

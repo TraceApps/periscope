@@ -77,11 +77,34 @@ impl System {
     }
 }
 
-/// The program and arguments that carry out [action] on [system]. Pure, so
-/// a test can check the right one is chosen for each.
-pub fn plan(action: Action, system: System) -> (&'static str, Vec<String>) {
-    let sh = |script: &str| ("sh", vec!["-c".to_owned(), script.to_owned()]);
-    let words = |program: &'static str, args: &[&str]| (program, args.iter().map(|a| (*a).to_owned()).collect());
+/// How [action] is carried out on a system: a program with its arguments,
+/// or, for Windows' Sleep, its own call.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Plan {
+    Run(&'static str, Vec<String>),
+    /// `SetSuspendState(FALSE, FALSE, FALSE)`: sleep (not hibernate), not
+    /// forced, wake events kept (Wake needs them). Called itself, not
+    /// through rundll32, which hands a function its own (window, instance,
+    /// command line, show) arguments: "0,1,0" was never read, and the
+    /// window handle was taken for "hibernate" and a pointer's byte for
+    /// "no wake events", with rundll32 ending happily whatever happened.
+    WindowsSuspend,
+}
+
+impl std::fmt::Display for Plan {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Plan::Run(program, args) => write!(f, "{program} {}", args.join(" ")),
+            Plan::WindowsSuspend => f.write_str("SetSuspendState(FALSE, FALSE, FALSE)"),
+        }
+    }
+}
+
+/// What carries out [action] on [system]. Pure, so a test can check the
+/// right one is chosen for each.
+pub fn plan(action: Action, system: System) -> Plan {
+    let sh = |script: &str| Plan::Run("sh", vec!["-c".to_owned(), script.to_owned()]);
+    let words = |program: &'static str, args: &[&str]| Plan::Run(program, args.iter().map(|a| (*a).to_owned()).collect());
     match (system, action) {
         // logind, as the person's own desktop asks it (systemd first, the
         // older commands where there is none). Never asking for a password
@@ -89,10 +112,11 @@ pub fn plan(action: Action, system: System) -> (&'static str, Vec<String>) {
         (System::Linux, Action::Sleep) => sh("systemctl --no-ask-password suspend || loginctl --no-ask-password suspend"),
         (System::Linux, Action::Restart) => sh("systemctl --no-ask-password reboot || shutdown -r now"),
         (System::Linux, Action::ShutDown) => sh("systemctl --no-ask-password poweroff || shutdown -h now"),
-        // Windows' own: sleep (it hibernates instead where hibernation is
-        // on, which is Windows' choice), and a ten second countdown dialog
-        // with the notice before a restart or a shutdown.
-        (System::Windows, Action::Sleep) => words("rundll32.exe", &["powrprof.dll,SetSuspendState", "0,1,0"]),
+        // Windows' own sleep, and a ten second countdown dialog with the
+        // notice before a restart or a shutdown (shutdown.exe enables the
+        // privilege it needs itself and ends unhappily, with why, when it
+        // can't).
+        (System::Windows, Action::Sleep) => Plan::WindowsSuspend,
         (System::Windows, Action::Restart) => words("shutdown", &["/r", "/t", "10", "/c", action.notice()]),
         (System::Windows, Action::ShutDown) => words("shutdown", &["/s", "/t", "10", "/c", action.notice()]),
         (System::Mac, Action::Sleep) => words("pmset", &["sleepnow"]),
@@ -165,13 +189,64 @@ fn can(action: Action) -> Option<String> {
     out.status.success().then(|| parse_can(&String::from_utf8_lossy(&out.stdout))).flatten()
 }
 
-/// Whether the server is answered before the command runs: wherever the
-/// computer may be gone before an answer could leave it (asleep in a
-/// moment, or its services stopping). Windows counts ten seconds down
-/// before a restart or shutdown, so there the command's own verdict is
-/// waited for first.
-pub fn answers_first(action: Action, system: System) -> bool {
-    !(system == System::Windows && action != Action::Sleep)
+/// Whether the system would let this agent, which is or isn't the
+/// [service], do [action], asked before anything runs: `Ok(true)` when it
+/// says yes, `Ok(false)` when it can't be asked (then the command's own
+/// verdict decides), or the refusal.
+fn precheck(action: Action, service: bool) -> Result<bool, Refusal> {
+    match System::this() {
+        System::Linux => {
+            let said = can(action);
+            verdict(said.as_deref(), service).map(|()| said.is_some())
+        }
+        System::Mac => mac_verdict(action, service).map(|()| true),
+        System::Windows => windows_precheck(action),
+    }
+}
+
+/// On a Mac, `pmset sleepnow` is anyone's, but `shutdown` is only root's:
+/// an agent that isn't the service (which runs as root there) is refused
+/// before anything is said to be going.
+pub fn mac_verdict(action: Action, service: bool) -> Result<(), Refusal> {
+    if action == Action::Sleep || service {
+        Ok(())
+    } else {
+        Err(Refusal::NeedsService)
+    }
+}
+
+#[cfg(windows)]
+fn windows_precheck(action: Action) -> Result<bool, Refusal> {
+    if action != Action::Sleep {
+        // shutdown.exe's own verdict is waited for (answers_first).
+        return Ok(false);
+    }
+    // Sleep: the privilege it needs, and a sleep state to go to.
+    if let Err(why) = win::shutdown_privilege() {
+        logln!("can't put this computer to sleep: {why}");
+        return Err(Refusal::NotAllowed);
+    }
+    if !win::can_suspend() {
+        return Err(Refusal::Unsupported);
+    }
+    Ok(true)
+}
+
+#[cfg(not(windows))]
+fn windows_precheck(_: Action) -> Result<bool, Refusal> {
+    Ok(false)
+}
+
+/// Whether the server is answered before the command runs: only once the
+/// system has said yes ([checked]), and wherever the computer may be gone
+/// before an answer could leave it (asleep in a moment, or its services
+/// stopping). Windows counts ten seconds down before a restart or
+/// shutdown, so there the command's own verdict is waited for first; and
+/// where nothing could be asked first, the command's verdict decides
+/// (if the computer is gone before that answer leaves, the server says it
+/// was asked, not done).
+pub fn answers_first(action: Action, system: System, checked: bool) -> bool {
+    checked && !(system == System::Windows && action != Action::Sleep)
 }
 
 /// Whether nothing is to be run (see the module's comment).
@@ -195,12 +270,23 @@ fn say(message: Value) {
 /// exits unhappily at once, Ok when it succeeded or is still at it (a
 /// sleep's call only returns after the computer wakes).
 fn run(action: Action) -> Result<(), String> {
-    let (program, args) = plan(action, System::this());
-    if dry_run() {
-        logln!("dry run: would run `{program} {}`", args.join(" "));
+    let dry = dry_run();
+    if !dry {
+        notify(action);
+    }
+    perform(plan(action, System::this()), dry)
+}
+
+/// Carries out [step], or, [dry], only logs it.
+fn perform(step: Plan, dry: bool) -> Result<(), String> {
+    if dry {
+        logln!("dry run: would run `{step}`");
         return Ok(());
     }
-    notify(action);
+    let (program, args) = match step {
+        Plan::Run(program, args) => (program, args),
+        Plan::WindowsSuspend => return windows_suspend(),
+    };
     let mut cmd = Command::new(program);
     cmd.args(&args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::piped());
     #[cfg(windows)]
@@ -225,6 +311,71 @@ fn run(action: Action) -> Result<(), String> {
             Ok(None) if std::time::Instant::now() >= until => return Ok(()),
             Ok(None) => std::thread::sleep(Duration::from_millis(50)),
             Err(e) => return Err(e.to_string()),
+        }
+    }
+}
+
+#[cfg(windows)]
+fn windows_suspend() -> Result<(), String> {
+    win::shutdown_privilege()?;
+    win::suspend()
+}
+
+#[cfg(not(windows))]
+fn windows_suspend() -> Result<(), String> {
+    Err("Windows' sleep is only on Windows".to_owned())
+}
+
+/// Windows' own sleep, called directly (Plan::WindowsSuspend).
+#[cfg(windows)]
+mod win {
+    use windows::Win32::Foundation::{CloseHandle, GetLastError, HANDLE, LUID};
+    use windows::Win32::Security::{AdjustTokenPrivileges, LUID_AND_ATTRIBUTES, LookupPrivilegeValueW, SE_PRIVILEGE_ENABLED, SE_SHUTDOWN_NAME, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY};
+    use windows::Win32::System::Power::{IsPwrSuspendAllowed, SetSuspendState};
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+
+    /// Turns on SeShutdownPrivilege in this process's token, which
+    /// SetSuspendState needs (the service has it; a person usually does
+    /// too, turned off until asked for). Err with Windows' words when it
+    /// isn't this account's to have.
+    pub fn shutdown_privilege() -> Result<(), String> {
+        unsafe {
+            let mut token = HANDLE::default();
+            OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut token).map_err(|e| e.message())?;
+            let mut luid = LUID::default();
+            let looked = LookupPrivilegeValueW(None, SE_SHUTDOWN_NAME, &mut luid);
+            let adjusted = looked.and_then(|()| {
+                let wanted = TOKEN_PRIVILEGES { PrivilegeCount: 1, Privileges: [LUID_AND_ATTRIBUTES { Luid: luid, Attributes: SE_PRIVILEGE_ENABLED }] };
+                AdjustTokenPrivileges(token, false, Some(&wanted), 0, None, None)
+            });
+            // AdjustTokenPrivileges succeeds without granting what the
+            // account doesn't hold: ERROR_NOT_ALL_ASSIGNED (1300) says so.
+            let missing = adjusted.is_ok() && GetLastError().0 == 1300;
+            let _ = CloseHandle(token);
+            adjusted.map_err(|e| e.message())?;
+            if missing {
+                return Err("this account isn't allowed to shut the computer down or put it to sleep".to_owned());
+            }
+            Ok(())
+        }
+    }
+
+    /// Whether the computer has a sleep state to go to (not a computer
+    /// whose firmware or Modern Standby leaves it none).
+    pub fn can_suspend() -> bool {
+        unsafe { IsPwrSuspendAllowed() }
+    }
+
+    /// Sleep: returns once the computer is awake again, or at once with
+    /// Windows' reason when it won't go.
+    pub fn suspend() -> Result<(), String> {
+        unsafe {
+            if SetSuspendState(false, false, false) {
+                return Ok(());
+            }
+            let error = windows::core::Error::from_thread();
+            let said = error.message();
+            Err(if said.trim().is_empty() { format!("Windows wouldn't sleep ({:#x})", error.code().0) } else { said.trim().to_owned() })
         }
     }
 }
@@ -256,13 +407,16 @@ pub fn start(id: Value, action: &str, by: &str, service: bool) {
     let by = by.to_owned();
     let _ = std::thread::Builder::new().name("power".into()).spawn(move || {
         let what = action.word();
-        if let Err(no) = verdict(can(action).as_deref(), service) {
-            logln!("{by} asked this computer to {what}, but the system won't allow it ({})", no.word());
-            say(json!({ "type": "power", "id": id, "ok": false, "why": no.word() }));
-            return;
-        }
+        let checked = match precheck(action, service) {
+            Ok(checked) => checked,
+            Err(no) => {
+                logln!("{by} asked this computer to {what}, but the system won't allow it ({})", no.word());
+                say(json!({ "type": "power", "id": id, "ok": false, "why": no.word() }));
+                return;
+            }
+        };
         logln!("{by} asks this computer to {what}");
-        if answers_first(action, System::this()) {
+        if answers_first(action, System::this(), checked) {
             say(json!({ "type": "power", "id": id, "ok": true }));
             // Long enough for the answer to leave on the connection's next turn.
             if !dry_run() {
@@ -295,8 +449,7 @@ mod tests {
     use super::*;
 
     fn line(action: Action, system: System) -> String {
-        let (program, args) = plan(action, system);
-        format!("{program} {}", args.join(" "))
+        plan(action, system).to_string()
     }
 
     #[test]
@@ -306,8 +459,11 @@ mod tests {
         assert_eq!(line(Action::Sleep, System::Linux), "sh -c systemctl --no-ask-password suspend || loginctl --no-ask-password suspend");
         assert_eq!(line(Action::Restart, System::Linux), "sh -c systemctl --no-ask-password reboot || shutdown -r now");
         assert_eq!(line(Action::ShutDown, System::Linux), "sh -c systemctl --no-ask-password poweroff || shutdown -h now");
-        // Windows: its own sleep, and shutdown's countdown with the notice.
-        assert_eq!(line(Action::Sleep, System::Windows), "rundll32.exe powrprof.dll,SetSuspendState 0,1,0");
+        // Windows: its own sleep, called itself (never through rundll32,
+        // whose "0,1,0" is never read), and shutdown's countdown with the
+        // notice.
+        assert_eq!(plan(Action::Sleep, System::Windows), Plan::WindowsSuspend);
+        assert_eq!(line(Action::Sleep, System::Windows), "SetSuspendState(FALSE, FALSE, FALSE)");
         assert_eq!(line(Action::Restart, System::Windows), "shutdown /r /t 10 /c Periscope is restarting this computer now.");
         assert_eq!(line(Action::ShutDown, System::Windows), "shutdown /s /t 10 /c Periscope is shutting this computer down now.");
         assert_eq!(line(Action::Sleep, System::Mac), "pmset sleepnow");
@@ -365,15 +521,45 @@ mod tests {
     }
 
     #[test]
-    fn the_answer_leaves_before_the_computer_does() {
+    fn the_answer_leaves_before_the_computer_does_only_once_the_system_said_yes() {
         for system in [System::Linux, System::Mac] {
             for action in [Action::Sleep, Action::Restart, Action::ShutDown] {
-                assert!(answers_first(action, system));
+                assert!(answers_first(action, system, true));
+                // Nothing could be asked first: the command's verdict decides.
+                assert!(!answers_first(action, system, false));
             }
         }
-        assert!(answers_first(Action::Sleep, System::Windows));
+        assert!(answers_first(Action::Sleep, System::Windows, true));
         // Windows counts down ten seconds: shutdown's own verdict first.
-        assert!(!answers_first(Action::Restart, System::Windows));
-        assert!(!answers_first(Action::ShutDown, System::Windows));
+        assert!(!answers_first(Action::Restart, System::Windows, true));
+        assert!(!answers_first(Action::ShutDown, System::Windows, true));
+    }
+
+    #[test]
+    fn a_mac_shuts_down_only_from_the_service() {
+        assert_eq!(mac_verdict(Action::Sleep, false), Ok(()));
+        assert_eq!(mac_verdict(Action::Restart, false), Err(Refusal::NeedsService));
+        assert_eq!(mac_verdict(Action::ShutDown, false), Err(Refusal::NeedsService));
+        assert_eq!(mac_verdict(Action::Restart, true), Ok(()));
+        assert_eq!(mac_verdict(Action::ShutDown, true), Ok(()));
+    }
+
+    // PERISCOPE_POWER_DRY_RUN: nothing runs (the rig's agent runs on the
+    // machine it would otherwise switch off). The same command, not dry,
+    // does run: the marker is how a test can tell.
+    #[cfg(unix)]
+    #[test]
+    fn a_dry_run_runs_nothing() {
+        let marker = std::env::temp_dir().join(format!("periscope-power-dry-{}", std::process::id()));
+        let _ = std::fs::remove_file(&marker);
+        let touch = || Plan::Run("sh", vec!["-c".to_owned(), format!("touch '{}'", marker.display())]);
+        assert_eq!(perform(touch(), true), Ok(()));
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(!marker.exists(), "a dry run ran the command");
+        assert_eq!(perform(touch(), false), Ok(()));
+        assert!(marker.exists(), "not dry, the command runs");
+        let _ = std::fs::remove_file(&marker);
+        // Windows' own sleep is never called on a dry run either.
+        assert_eq!(perform(Plan::WindowsSuspend, true), Ok(()));
     }
 }

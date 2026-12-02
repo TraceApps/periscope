@@ -451,13 +451,20 @@ fn posix(action: Action) -> &'static [&'static str] {
 /// The exit status of [command] when every way needs a password.
 const NEEDS_PASSWORD: u32 = 77;
 
+/// Windows' sleep over SSH, as the app's windowsSleepCommand (power.dart):
+/// SetSuspendState(sleep, not forced, wake events kept) through PowerShell,
+/// which reads its arguments (rundll32's "0,1,0" was never read), with no
+/// `$` so `cmd` and PowerShell shells read it alike; exits 1 when Windows
+/// won't sleep.
+const WINDOWS_SLEEP: &str = "powershell -NoProfile -NonInteractive -Command \"Add-Type -AssemblyName System.Windows.Forms; if (-not [System.Windows.Forms.Application]::SetSuspendState('Suspend', 0, 0)) { exit 1 }\"";
+
 /// A command that carries out [action] without asking for anything: each way
 /// as the user and then with `sudo -n`. Exits 0 once one works, or
 /// [NEEDS_PASSWORD] when they all need a password.
 fn command(action: Action, os: Option<&str>) -> String {
     if os == Some("windows") {
         return match action {
-            Action::Sleep => "rundll32.exe powrprof.dll,SetSuspendState 0,1,0",
+            Action::Sleep => WINDOWS_SLEEP,
             Action::Restart => "shutdown /r /t 0",
             Action::Shutdown => "shutdown /s /t 0",
         }
@@ -616,6 +623,9 @@ mod tests {
         assert!(c.contains("systemctl reboot >/dev/null 2>&1 && exit 0; $S systemctl reboot"));
         assert!(c.ends_with("exit 77"));
         assert_eq!(command(Action::Shutdown, Some("windows")), "shutdown /s /t 0");
+        // Sleep: Windows' own call with its arguments read, never rundll32.
+        assert_eq!(command(Action::Sleep, Some("windows")), "powershell -NoProfile -NonInteractive -Command \"Add-Type -AssemblyName System.Windows.Forms; if (-not [System.Windows.Forms.Application]::SetSuspendState('Suspend', 0, 0)) { exit 1 }\"");
+        assert!(!command(Action::Sleep, Some("windows")).contains('$'));
         let w = command_with_password(Action::Sleep);
         assert!(w.starts_with("PATH=\"$PATH:/usr/sbin:/sbin:/usr/local/sbin\"; export PATH; sudo -S -p '' sh -c 'systemctl suspend"));
         assert!(password_rejected("Sorry, try again."));
