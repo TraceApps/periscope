@@ -1914,6 +1914,7 @@
   "serverForgotNoEmail",
   "serverForgotOwner",
   "serverPlainHttp",
+  "adminEmailPassAgain",
   "snippetsDeleted",
   "snippetsDeleted",
   "wakeTimedOutArpComputer",

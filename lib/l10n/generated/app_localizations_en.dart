@@ -6832,6 +6832,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminEmailPassChange => 'Change';
 
   @override
+  String get adminEmailPassAgain =>
+      'The server or username changed, so type its password: a saved one only goes to the server it was saved for.';
+
+  @override
   String get adminEmailFrom => 'From Address';
 
   @override

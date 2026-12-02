@@ -35,6 +35,7 @@
       username = c.user;
       pass = c.pass;
       from = c.from;
+      saved = { host: c.host, user: c.user, kept: c.pass === KEPT };
       locked = c.locked;
       loaded = true;
       loadError = '';
@@ -49,6 +50,22 @@
 
   const body = () => ({ host, port: Number(port) || 587, secure, user: username, pass, from });
   const holding = $derived(pass === KEPT);
+  // A saved password only goes to the server and username it was saved
+  // for (the server holds to it): another typed in asks for it again.
+  let saved = $state({ host: '', user: '', kept: false });
+  const elsewhere = $derived(saved.kept && (host.trim().toLowerCase() !== saved.host.trim().toLowerCase() || username.trim() !== saved.user.trim()));
+  // Asked for by that alone, it's kept again when the server and username
+  // go back to the saved ones with nothing typed.
+  let askedAgain = false;
+  $effect(() => {
+    if (elsewhere && pass === KEPT) {
+      pass = '';
+      askedAgain = true;
+    } else if (!elsewhere && askedAgain && pass === '') {
+      pass = KEPT;
+      askedAgain = false;
+    }
+  });
 
   async function save(e) {
     e.preventDefault();
@@ -119,10 +136,11 @@
           {#if holding}
             <div class="held">
               <input id="smtp-pass" value={KEPT} readonly disabled>
-              <button class="button small" type="button" disabled={locked} onclick={() => (pass = '')}>{t('adminEmailPassChange')}</button>
+              <button class="button small" type="button" disabled={locked} onclick={() => { pass = ''; askedAgain = false; }}>{t('adminEmailPassChange')}</button>
             </div>
           {:else}
             <PasswordInput id="smtp-pass" bind:value={pass} autocomplete="new-password" disabled={locked} />
+            {#if elsewhere}<span class="hint">{t('adminEmailPassAgain')}</span>{/if}
           {/if}
         </div>
       </div>

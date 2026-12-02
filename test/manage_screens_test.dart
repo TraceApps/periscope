@@ -2235,6 +2235,32 @@ void main() {
     ));
   });
 
+  testWidgets('email asks for the saved password again for another server, '
+      'and keeps it when the server goes back', (tester) async {
+    final fake = await open(tester, const ServerAdminScreen());
+    await tester.tap(find.text('Notifications'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('noreply@example.com'));
+    await tester.pumpAndSettle();
+    final hostField = find.widgetWithText(TextField, 'SMTP Server');
+    expect(find.text('Password: ••••••••'), findsOneWidget);
+    await tester.enterText(hostField, 'mail.elsewhere.example');
+    await tester.pump();
+    expect(find.text('Password: ••••••••'), findsNothing);
+    expect(find.textContaining('a saved one only goes to the server'), findsOneWidget);
+    // Back to the saved server with nothing typed: kept again.
+    await tester.enterText(hostField, 'smtp.example.com');
+    await tester.pump();
+    expect(find.text('Password: ••••••••'), findsOneWidget);
+    await tester.enterText(hostField, 'mail.elsewhere.example');
+    await tester.pump();
+    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'typed-again');
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    final put = fake.changes.lastWhere((c) => c.$2 == '/api/email');
+    expect(jsonDecode(put.$3)['pass'], 'typed-again');
+  });
+
   testWidgets('Server Overview says what needs you first and opens where '
       "it's fixed", (tester) async {
     await open(tester, const ServerAdminScreen());

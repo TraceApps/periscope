@@ -164,6 +164,7 @@ export const STRINGS = {
   "adminEmailHost": "SMTP Server",
   "adminEmailLocked": "Set by the server's environment (PERISCOPE_SMTP_...), so it can't be changed here.",
   "adminEmailPass": "Password",
+  "adminEmailPassAgain": "The server or username changed, so type its password: a saved one only goes to the server it was saved for.",
   "adminEmailPassChange": "Change",
   "adminEmailPort": "Port",
   "adminEmailSaved": "Email settings saved.",

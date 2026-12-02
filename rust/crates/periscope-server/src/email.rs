@@ -235,6 +235,24 @@ pub struct Set {
     from: String,
 }
 
+/// A saved password only goes to the server and username it was saved for:
+/// a form that keeps it ([Set::pass] empty or the placeholder) while
+/// naming another server or username is refused, or one admin could have
+/// another's saved password sent to a server of their own.
+fn keeps_password_elsewhere(saved: &Config, s: &Set) -> bool {
+    let keeping = s.pass.as_deref().is_none_or(|p| p == REDACTED);
+    keeping
+        && !saved.pass.is_empty()
+        && (!s.host.trim().eq_ignore_ascii_case(saved.host.trim()) || s.user.trim() != saved.user.trim())
+}
+
+fn password_again() -> ApiError {
+    ApiError::new(
+        StatusCode::BAD_REQUEST,
+        "The server or username changed, so type its password: a saved password only goes to the server it was saved for.",
+    )
+}
+
 pub async fn set(State(app): State<Arc<App>>, user: User, ip: ClientIp, headers: axum::http::HeaderMap, Json(s): Json<Set>) -> ApiResult<Json<Value>> {
     if !user.admin() {
         return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
@@ -248,6 +266,9 @@ pub async fn set(State(app): State<Arc<App>>, user: User, ip: ClientIp, headers:
     }
     if locked() {
         return Err(ApiError::new(StatusCode::CONFLICT, "The server's environment sets these (PERISCOPE_SMTP_...), so they can't be changed here."));
+    }
+    if keeps_password_elsewhere(&config(&app), &s) {
+        return Err(password_again());
     }
     let from = s.from.trim();
     if !from.is_empty() && from.parse::<Mailbox>().is_err() {
@@ -289,6 +310,9 @@ pub async fn test(State(app): State<Arc<App>>, user: User, ip: ClientIp, Json(t)
     if !locked()
         && let Some(f) = t.form
     {
+        if keeps_password_elsewhere(&c, &f) {
+            return Err(password_again());
+        }
         c.host = f.host.trim().to_owned();
         c.port = f.port.unwrap_or(587);
         c.secure = f.secure;
@@ -387,6 +411,23 @@ pub async fn forgot(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_saved_password_only_goes_to_the_server_it_was_saved_for() {
+        let saved = Config { host: "smtp.example.com".into(), port: 587, secure: false, user: "mailer".into(), pass: "secret".into(), from: "noreply@example.com".into() };
+        let form = |host: &str, user: &str, pass: Option<&str>| Set { host: host.into(), port: Some(587), secure: false, user: user.into(), pass: pass.map(str::to_owned), from: "noreply@example.com".into() };
+        // Kept, to the same server and username (case and spaces aside): fine.
+        assert!(!keeps_password_elsewhere(&saved, &form("smtp.example.com", "mailer", Some(REDACTED))));
+        assert!(!keeps_password_elsewhere(&saved, &form(" SMTP.example.com ", "mailer", None)));
+        // Kept, to another server or as another username: refused.
+        assert!(keeps_password_elsewhere(&saved, &form("mail.attacker.example", "mailer", Some(REDACTED))));
+        assert!(keeps_password_elsewhere(&saved, &form("smtp.example.com", "someone-else", None)));
+        // Typed again: it's theirs to send.
+        assert!(!keeps_password_elsewhere(&saved, &form("mail.attacker.example", "mailer", Some("typed"))));
+        // Nothing saved: nothing to leak.
+        let none = Config { pass: String::new(), ..saved };
+        assert!(!keeps_password_elsewhere(&none, &form("mail.attacker.example", "x", None)));
+    }
 
     #[test]
     fn a_message_has_both_forms_and_escapes_what_it_was_given() {

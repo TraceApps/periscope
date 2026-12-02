@@ -765,6 +765,37 @@ class _EmailDialogState extends State<_EmailDialog> {
 
   bool get _locked => widget.email['locked'] == true;
 
+  /// A saved password only goes to the server and username it was saved
+  /// for (the server holds to it): another typed in asks for it again.
+  bool get _elsewhere =>
+      (widget.email['pass'] as String? ?? '').isNotEmpty &&
+      (_host.text.trim().toLowerCase() !=
+              (widget.email['host'] as String? ?? '').trim().toLowerCase() ||
+          _user.text.trim() != (widget.email['user'] as String? ?? '').trim());
+
+  /// Asked for by that alone: kept again when the server and username go
+  /// back to the saved ones with nothing typed.
+  bool _askedAgain = false;
+
+  void _edited() {
+    setState(() {
+      if (_elsewhere && !_changingPass) {
+        _changingPass = true;
+        _askedAgain = true;
+      } else if (!_elsewhere && _askedAgain && _pass.text.isEmpty) {
+        _changingPass = false;
+        _askedAgain = false;
+      }
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _host.addListener(_edited);
+    _user.addListener(_edited);
+  }
+
   @override
   void dispose() {
     for (final c in <TextEditingController>[
@@ -887,9 +918,17 @@ class _EmailDialogState extends State<_EmailDialog> {
                 decoration: InputDecoration(labelText: l.adminEmailUser),
               ),
               const SizedBox(height: Tk.s2),
-              if (_changingPass)
-                PasswordField(controller: _pass, labelText: l.adminEmailPass)
-              else
+              if (_changingPass) ...<Widget>[
+                PasswordField(controller: _pass, labelText: l.adminEmailPass),
+                if (_elsewhere)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Tk.s1),
+                    child: Text(
+                      l.adminEmailPassAgain,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+              ] else
                 Row(
                   children: <Widget>[
                     Expanded(child: Text('${l.adminEmailPass}: ••••••••')),
