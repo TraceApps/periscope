@@ -189,6 +189,20 @@ struct Talk {
     terminal: bool,
 }
 
+/// The most a viewer's offer may be: one is a few thousand bytes.
+const OFFER_MOST: u64 = 256 * 1024;
+
+/// A posted offer: text, and no more than [OFFER_MOST].
+fn offer_body(from: impl std::io::Read) -> Option<String> {
+    use std::io::Read as _;
+    let mut body = Vec::new();
+    std::io::Read::take(from, OFFER_MOST + 1).read_to_end(&mut body).ok()?;
+    if body.len() as u64 > OFFER_MOST {
+        return None;
+    }
+    String::from_utf8(body).ok()
+}
+
 fn http(port: u16, door: &Door, settings: &settings::Settings) -> Result<()> {
     let server = tiny_http::Server::http(("0.0.0.0", port))
         .map_err(|e| anyhow::anyhow!("can't listen on port {port}: {e}"))?;
@@ -206,8 +220,13 @@ fn http(port: u16, door: &Door, settings: &settings::Settings) -> Result<()> {
                         .unwrap(),
                 ),
             (tiny_http::Method::Post, "/offer") => {
-                let mut sdp = String::new();
-                req.as_reader().read_to_string(&mut sdp)?;
+                // Anything on the network can post here: a body that isn't
+                // text, breaks off or never ends is that request's trouble,
+                // not the end of this web server.
+                let Some(sdp) = offer_body(req.as_reader()) else {
+                    let _ = req.respond(tiny_http::Response::from_string("That isn't a connection offer.").with_status_code(400));
+                    continue;
+                };
                 match door.open(&sdp, None, None, None, &[]) {
                     Ok(answer) => tiny_http::Response::from_string(answer),
                     Err(e) => {
@@ -2700,6 +2719,14 @@ fn viewer_silent(quiet: Duration) -> bool {
 #[cfg(test)]
 mod silence_tests {
     use super::*;
+
+    #[test]
+    fn a_bad_offer_is_only_a_bad_offer() {
+        assert_eq!(offer_body(&b"v=0\r\n"[..]).as_deref(), Some("v=0\r\n"));
+        // Not text; and one that never ends.
+        assert_eq!(offer_body(&b"\xff\xfe"[..]), None);
+        assert_eq!(offer_body(std::io::repeat(b'a')), None);
+    }
 
     #[test]
     fn a_viewer_quiet_for_long_is_gone_and_one_heard_lately_is_not() {
