@@ -339,10 +339,14 @@ pub fn open(dir: &Path) -> Result<Connection> {
     // on the same folder): this one doesn't know its layout, and running on
     // it would fail in odd places later. Said now, and nothing is touched.
     if version as usize > STEPS.len() {
+        // What works with no server running: the newer one again, or a
+        // backup from before put in place by hand (Restore needs a server).
         anyhow::bail!(
-            "{} was made by a newer Periscope Server (its layout is version {version}; this server knows up to {}). Start the newer server again, or restore a backup made before the update.",
-            path.display(),
-            STEPS.len()
+            "{path} was made by a newer Periscope Server (its layout is version {version}; this server knows up to {known}), and nothing in it was changed. Run the newer server again (the image tag or build you had). To stay on this version instead: with the server stopped, move periscope.db, periscope.db-wal and periscope.db-shm out of {dir}, unpack a backup made before the update with gunzip, and put it there as periscope.db. The automatic backups are in {backups} (or wherever PERISCOPE_BACKUP_PATH points), named periscope-<date>-<time>.db.gz; one ending in .age was locked with a passphrase and is unlocked with `age -d` first.",
+            path = path.display(),
+            known = STEPS.len(),
+            dir = dir.display(),
+            backups = dir.join("backups").display(),
         );
     }
     for (i, step) in STEPS.iter().enumerate().skip(version as usize) {
@@ -375,7 +379,11 @@ mod tests {
         let newer = STEPS.len() as i64 + 1;
         open(&dir).unwrap().pragma_update(None, "user_version", newer).unwrap();
         let e = open(&dir).unwrap_err();
-        assert!(format!("{e:#}").contains("made by a newer Periscope Server"), "{e:#}");
+        let said = format!("{e:#}");
+        assert!(said.contains("made by a newer Periscope Server"), "{said}");
+        // What it says to do works without a running server.
+        assert!(said.contains("Run the newer server again") && said.contains(&dir.join("backups").display().to_string()), "{said}");
+        assert!(!said.to_lowercase().contains("restore a backup"), "{said}");
         let conn = Connection::open(dir.join("periscope.db")).unwrap();
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
         assert_eq!(version, newer);

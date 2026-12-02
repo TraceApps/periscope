@@ -152,6 +152,19 @@ isn't writable by the server's user. The image takes the folder over on
 start; if you run it with compose's `user:` instead of `PUID`/`PGID`, the
 folder must already belong to that user.
 
+**The server won't start: "was made by a newer Periscope Server".** An
+older server was started on data a newer one has already changed (an image
+tag set back, an old build started in the same folder). It stops without
+touching anything. Run the newer version again. To stay on the older one
+you need the data from before the update, and since nothing is running,
+**Restore** can't do it: stop the server, move `periscope.db`,
+`periscope.db-wal` and `periscope.db-shm` out of the data folder, and put a
+backup from before the update in their place, unpacked and named
+`periscope.db` (`gunzip -c periscope-<date>-<time>.db.gz > periscope.db`).
+The automatic backups are in the `backups` folder of the data folder, or
+wherever `PERISCOPE_BACKUP_PATH` points; one ending in `.age` was locked
+with a passphrase: `age -d` it first.
+
 **Connections from outside take long, or fail.** Without the relay, a
 connection across the internet works only where the two routers let the
 ends reach each other directly. Forward the UDP port (28740 by default) to
