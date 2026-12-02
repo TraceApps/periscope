@@ -42,7 +42,8 @@ void main() {
     // Skip, Keep Both or Replace (upload_conflicts.dart, uploads.js and the
     // viewer's copy, the same cases in their tests).
     expect(_body(files, 'Future<void> _sendAll('), contains('await conflicts.nameFor('));
-    expect(_body(files, 'Future<void> _copyToRemote('), contains('await conflicts.nameFor('));
+    expect(_body(files, 'Future<String?> _copyToRemote('), contains('await _conflicts().nameFor('));
+    expect(_body(files, 'Future<void> _copyFolder('), contains('await conflicts.nameFor('));
     expect(files, contains('askUploadConflict('));
     expect(browser, contains('await conflicts.nameFor(file.name, taken,'));
     expect(viewer, contains('await conflicts.nameFor(f.name, taken,'));
@@ -64,6 +65,31 @@ void main() {
     expect(files, contains('tr.filesSkipped('));
     expect(browser, contains("t('filesSkipped'"));
     expect(viewer, contains('files skipped'));
+  });
+
+  test('a folder is one transfer in the app: counted, and Cancel stops all of it', () {
+    // (Only the app copies folders in its file browser; the web console's
+    // and the viewer's take files.)
+    final folder = _body(files, 'Future<void> _copyFolder(');
+    // One row and one cancel for the lot, checked between files and handed
+    // to each file's own transfer.
+    expect(RegExp(r'_track\(').allMatches(folder), hasLength(1));
+    expect(folder, contains('final cancel = transfer.cancel;'));
+    expect(RegExp(r'cancel: cancel,').allMatches(folder), hasLength(2));
+    expect(RegExp(r'cancel\.check\(\);').allMatches(folder).length, greaterThanOrEqualTo(3));
+    expect(folder, contains('tr.filesSomeFailed('));
+    expect(files, contains('context.l10n.filesCountOf('));
+    expect(files, contains('context.l10n.filesCounting'));
+  });
+
+  test('a lost connection says so with Reconnect, in the app as on the web', () {
+    expect(files, contains('_connectionLost(client)'));
+    expect(files, contains('_error = tr.sessionConnectionLost;'));
+    expect(files, contains('retryLabel: _lost ? context.l10n.sessionReconnect : null'));
+    expect(_body(files, 'Future<void> _reconnect('), contains('_connect(reopen:'));
+    final hostFiles = File('$web/pages/HostFiles.svelte').readAsStringSync();
+    expect(hostFiles, contains("t('sessionConnectionLost')"));
+    expect(hostFiles, contains("t('sessionReconnect')"));
   });
 
   test('leaving mid-transfer is asked about, and what goes stops', () {
@@ -123,6 +149,6 @@ void main() {
     expect(sftp, contains('partPath(remotePath, tag: partTag())'));
     expect(sftp, contains('!isPart(n.filename)'));
     // Every upload tells the size.
-    expect(_body(files, 'Future<void> _copyToRemote('), contains('size: entry.size'));
+    expect(_body(files, 'Future<String?> _copyToRemote('), contains('size: entry.size'));
   });
 }

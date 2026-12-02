@@ -52,6 +52,17 @@ Transfers?**); leaving stops them. In the web console, closing or reloading
 the tab asks too (in the browser's own words), and a terminal's Files panel
 keeps its transfers going while it's closed, until the session ends.
 
+A folder copied across in the app's two-pane view is one transfer: its row
+counts the files ("214 of 2,000", **Counting…** while it's still looking),
+and its **Cancel** stops the whole folder, keeping the files that were
+already through. Files in it that couldn't be copied are named when it
+ends, and the rest still go.
+
+If the SSH connection drops while the app's file browser is open (the
+device slept, the network changed, the server restarted), it says **The
+connection was lost.** with **Reconnect**, which signs in again and comes
+back to the folder you were in, as the web console's does.
+
 The person at the other end can stop a transfer too: someone at a computer
 with Periscope Agent (its tray menu, see
 [Periscope Agent](agent.md#the-tray-icon-and-settings)), or a phone being

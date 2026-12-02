@@ -46,8 +46,12 @@ class FilesScreen extends StatefulWidget {
     this.agentSession,
     this.uploads = const <XFile>[],
     this.chooseFolder = false,
+    @visibleForTesting this.localStart,
     super.key,
   });
+
+  /// Where this device's side starts, for tests (the home folder otherwise).
+  final String? localStart;
 
   final Host host;
 
@@ -80,10 +84,21 @@ class _Transfer {
 
   final String name;
   final bool upload;
-  final int? total;
+  int? total;
   int done = 0;
   String? error;
   bool finished = false;
+
+  /// A folder being copied, as one row: how many files are in it (null for
+  /// a single file), how many are through, and whether they're still being
+  /// counted. Its Cancel stops the whole folder.
+  int? files;
+  int filesDone = 0;
+  bool counting = false;
+
+  /// Some of a folder's files couldn't be copied ([error] names them);
+  /// the rest were.
+  bool partial = false;
 
   /// Cancel on its row stops it; [cancelled] once it has.
   final TransferCancel cancel = TransferCancel();
@@ -159,6 +174,14 @@ class _FilesScreenState extends State<FilesScreen> {
 
   /// Leaving was asked about and agreed to (transfers stop).
   bool _leaving = false;
+
+  /// The SSH connection is gone (it dropped, or never came up): said in
+  /// place of the list with Reconnect, which signs in again and comes back
+  /// to the folder that was open, as the web console's file browser does.
+  bool _lost = false;
+
+  /// A folder has opened on this connection or one before it.
+  bool _opened = false;
 
   bool get _going => _transfers.any((t) => !t.settled);
 
@@ -238,7 +261,8 @@ class _FilesScreenState extends State<FilesScreen> {
 
   // Remote ---------------------------------------------------------------------
 
-  Future<void> _connect() async {
+  /// [reopen]: the folder to come back to (Reconnect).
+  Future<void> _connect({String? reopen}) async {
     final session = widget.agentSession;
     if (session != null) return _connectAgent(session);
     final client = await openSshClient(context, widget.host);
@@ -249,7 +273,10 @@ class _FilesScreenState extends State<FilesScreen> {
     if (client == null) {
       setState(() {
         _loading = false;
-        _error = tr.filesNotConnected;
+        _lost = true;
+        _error = reopen == null
+            ? tr.filesNotConnected
+            : tr.sessionConnectionLost;
       });
       return;
     }
@@ -262,18 +289,57 @@ class _FilesScreenState extends State<FilesScreen> {
       }
       _client = client;
       _browser = browser;
-      await _open(widget.initialPath ?? home);
+      _lost = false;
+      // Gone later (sleep, a network change, the server restarting): said,
+      // with Reconnect, rather than every folder failing to open.
+      unawaited(
+        client.done.then((_) {}, onError: (_) {}).whenComplete(
+          () => _connectionLost(client),
+        ),
+      );
+      final first = reopen ?? widget.initialPath;
+      await _open(first ?? home);
       // A folder that has gone, or can't be read: home instead.
-      if (_error != null && widget.initialPath != null) await _open(home);
+      if (_error != null && first != null && !_lost) await _open(home);
     } catch (e) {
       client.close();
       if (mounted) {
         setState(() {
           _loading = false;
+          _lost = true;
           _error = tr.filesNoSftp('$e');
         });
       }
     }
+  }
+
+  /// [client]'s connection ended while this was open.
+  void _connectionLost(SSHClient client) {
+    if (!mounted || !identical(client, _client)) return;
+    // Uploads still waiting can't go: said as failed, with why.
+    for (final (transfer, _, _) in _queue) {
+      transfer
+        ..waiting = false
+        ..error = tr.sessionConnectionLost;
+    }
+    _queue.clear();
+    setState(() {
+      _client = null;
+      _browser = null;
+      _lost = true;
+      _loading = false;
+      _failedPath = null;
+      _error = tr.sessionConnectionLost;
+    });
+  }
+
+  /// Reconnect: signs in again and opens the folder that was open.
+  Future<void> _reconnect() async {
+    setState(() {
+      _error = null;
+      _loading = true;
+    });
+    await _connect(reopen: _opened ? _path : null);
   }
 
   /// Over the agent session: its home, or its Downloads for files sent
@@ -324,6 +390,7 @@ class _FilesScreenState extends State<FilesScreen> {
       if (!mounted) return;
       setState(() {
         _path = path;
+        _opened = true;
         _failedPath = null;
         _entries = entries;
         _loading = false;
@@ -349,6 +416,7 @@ class _FilesScreenState extends State<FilesScreen> {
       local = LocalBrowser(start: dir.path, root: dir.path);
     } else {
       final home =
+          widget.localStart ??
           Platform.environment['HOME'] ??
           Platform.environment['USERPROFILE'] ??
           (await getApplicationDocumentsDirectory()).path;
@@ -587,33 +655,15 @@ class _FilesScreenState extends State<FilesScreen> {
     }
   }
 
-  /// Copies a remote file or folder into the local folder [dir], never
-  /// replacing what is there. The server's names are made safe first: a
-  /// name like `../x` from it must not land outside [dir]. Links to folders
-  /// inside a copied folder are left out, since one pointing back up would
-  /// never end.
-  Future<void> _copyToLocal(
-    RemoteEntry entry,
-    String dir, {
-    int depth = 0,
-  }) async {
+  /// Copies a remote file into the local folder [dir], never replacing
+  /// what is there. The server's name is made safe first: a name like
+  /// `../x` from it must not land outside [dir].
+  Future<void> _copyToLocal(RemoteEntry entry, String dir) async {
     final browser = _browser;
     final local = _local;
     if (browser == null || local == null) return;
-    if (entry.isDirectory && (depth > 0 && entry.isLink || depth > 64)) return;
     final name = safeFileName(entry.name);
     final target = local.join(dir, LocalBrowser.freeName(dir, name));
-    if (entry.isDirectory) {
-      try {
-        await Directory(target).create(recursive: true);
-        for (final child in await browser.list(entry.path)) {
-          await _copyToLocal(child, target, depth: depth + 1);
-        }
-      } catch (e) {
-        _toast(tr.filesDownloadFailed('$e'));
-      }
-      return;
-    }
     final transfer = _track(entry.name, upload: false, total: entry.size);
     final file = File(target);
     try {
@@ -639,67 +689,27 @@ class _FilesScreenState extends State<FilesScreen> {
     if (mounted) setState(() {});
   }
 
-  /// Copies a local file or folder into the remote folder [dir]. As with
-  /// downloads, links to folders inside a copied folder are left out.
-  Future<void> _copyToRemote(
-    RemoteEntry entry,
-    String dir, {
-    int depth = 0,
-    UploadConflicts? asking,
-    FolderNames? taken,
-  }) async {
+  /// Copies a local file into the remote folder [dir]; the name it was
+  /// sent under, null when it wasn't.
+  Future<String?> _copyToRemote(RemoteEntry entry, String dir) async {
     final browser = _browser;
-    final local = _local;
-    if (browser == null || local == null) return;
-    if (entry.isDirectory && (depth > 0 && entry.isLink || depth > 64)) return;
-    final target = SftpBrowser.join(dir, entry.name);
-    if (entry.isDirectory) {
-      try {
-        // Already there: files go into it, and one that would replace a
-        // file in it is asked about (the answer can be for the rest).
-        FolderNames? inside;
-        try {
-          await browser.mkdir(target);
-        } catch (_) {
-          inside = await _namesIn(target);
-        }
-        final conflicts = asking ?? _conflicts();
-        for (final child in await local.list(entry.path)) {
-          await _copyToRemote(
-            child,
-            target,
-            depth: depth + 1,
-            asking: conflicts,
-            taken: inside ?? FolderNames(const <(String, bool)>[]),
-          );
-        }
-        if (asking == null && conflicts.skipped > 0) {
-          _toast(tr.filesSkipped(conflicts.skipped));
-        }
-      } catch (e) {
-        _toast(tr.filesUploadFailed('$e'));
-      }
-      return;
-    }
+    if (browser == null) return null;
     // A file there by its name already: asked about, never replaced by
     // the tap or the drag alone.
-    final conflicts = asking ?? _conflicts();
-    final name = await conflicts.nameFor(
+    final name = await _conflicts().nameFor(
       entry.name,
-      taken ?? await _namesIn(dir),
-      more: asking != null,
+      await _namesIn(dir),
+      more: false,
     );
     if (name == null) {
-      if (asking == null) _toast(tr.filesSkipped(1));
-      return;
+      _toast(tr.filesSkipped(1));
+      return null;
     }
-    if (!mounted) return;
+    if (!mounted) return null;
     final transfer = _track(name, upload: true, total: entry.size);
     try {
       await browser.upload(
-        File(entry.path).openRead().map(
-          (chunk) => chunk is Uint8List ? chunk : Uint8List.fromList(chunk),
-        ),
+        _read(entry.path),
         SftpBrowser.join(dir, name),
         // Told, as every upload tells it: the computer's tray says "of N"
         // and checks all of it came.
@@ -714,20 +724,220 @@ class _FilesScreenState extends State<FilesScreen> {
       transfer.ended(e);
     }
     if (mounted) setState(() {});
+    return transfer.finished ? name : null;
+  }
+
+  static Stream<Uint8List> _read(String path) => File(path).openRead().map(
+    (chunk) => chunk is Uint8List ? chunk : Uint8List.fromList(chunk),
+  );
+
+  /// Copies a folder with everything in it across, as one transfer: one
+  /// row that counts its files ("214 of 2,000"), and one Cancel that stops
+  /// all of it, not only the file going. Files that couldn't be copied are
+  /// named at the end; the rest still go. Links to folders inside it are
+  /// left out, since one pointing back up would never end.
+  ///
+  /// To this device it never replaces anything (the folder gets a number
+  /// if its name is taken). To the remote it goes into a folder already
+  /// there by its name, and a file that would replace one in it is asked
+  /// about.
+  Future<void> _copyFolder(_Side from, RemoteEntry entry, String dir) async {
+    final browser = _browser;
+    final local = _local;
+    if (browser == null || local == null) return;
+    final upload = from == _Side.local;
+    final transfer = _track(entry.name, upload: upload)
+      ..files = 0
+      ..counting = true;
+    final cancel = transfer.cancel;
+    final failed = <String>[];
+    final conflicts = _conflicts();
+    void show() {
+      if (mounted) setState(() {});
+    }
+
+    try {
+      // What's in it first: the folders to make and the files to copy,
+      // each with where it goes.
+      final folders = <String>[];
+      final files = <(RemoteEntry, String)>[];
+      var bytes = 0;
+      Future<void> walk(RemoteEntry folder, String target, int depth) async {
+        cancel.check();
+        folders.add(target);
+        // Made as they're found here, so each can take a free name.
+        if (!upload) await Directory(target).create(recursive: true);
+        final children = upload
+            ? await local.list(folder.path)
+            : await browser.list(folder.path);
+        for (final child in children) {
+          if (child.isDirectory) {
+            if (child.isLink || depth >= 64) continue;
+            await walk(
+              child,
+              upload
+                  ? SftpBrowser.join(target, child.name)
+                  : local.join(
+                      target,
+                      LocalBrowser.freeName(target, safeFileName(child.name)),
+                    ),
+              depth + 1,
+            );
+          } else {
+            files.add((child, target));
+            bytes += child.size ?? 0;
+            transfer.files = files.length;
+            show();
+          }
+        }
+      }
+
+      await walk(
+        entry,
+        upload
+            ? SftpBrowser.join(dir, entry.name)
+            : local.join(
+                dir,
+                LocalBrowser.freeName(dir, safeFileName(entry.name)),
+              ),
+        0,
+      );
+      transfer
+        ..counting = false
+        ..total = bytes;
+      show();
+
+      // The remote's folders: one already there is gone into, and what it
+      // holds is asked for when a file is about to go in.
+      final there = <String>{};
+      if (upload) {
+        for (final folder in folders) {
+          cancel.check();
+          try {
+            await browser.mkdir(folder);
+          } catch (_) {
+            there.add(folder);
+          }
+        }
+      }
+      final names = <String, FolderNames>{};
+      var before = 0;
+      for (var i = 0; i < files.length; i++) {
+        cancel.check();
+        final (child, target) = files[i];
+        void progress(int n) {
+          transfer.done = before + n;
+          show();
+        }
+
+        if (upload) {
+          var name = child.name;
+          if (there.contains(target)) {
+            final picked = await conflicts.nameFor(
+              name,
+              names[target] ??= await _namesIn(target),
+              more: i < files.length - 1,
+            );
+            cancel.check();
+            if (picked != null) name = picked;
+            if (picked == null) {
+              before += child.size ?? 0;
+              transfer
+                ..done = before
+                ..filesDone = i + 1;
+              show();
+              continue;
+            }
+          }
+          try {
+            await browser.upload(
+              _read(child.path),
+              SftpBrowser.join(target, name),
+              size: child.size,
+              onProgress: progress,
+              cancel: cancel,
+            );
+          } on TransferStoppedThere {
+            rethrow;
+          } catch (e) {
+            if (e is TransferCancelled || cancel.cancelled) rethrow;
+            failed.add(child.name);
+          }
+        } else {
+          final file = File(
+            local.join(
+              target,
+              LocalBrowser.freeName(target, safeFileName(child.name)),
+            ),
+          );
+          try {
+            final sink = file.openWrite();
+            try {
+              await browser.download(
+                child.path,
+                sink,
+                onProgress: progress,
+                cancel: cancel,
+              );
+            } finally {
+              await sink.close();
+            }
+          } catch (e) {
+            // Stopped or failed: nothing half-written is left behind.
+            if (file.existsSync()) await file.delete();
+            if (e is TransferCancelled ||
+                e is TransferStoppedThere ||
+                cancel.cancelled) {
+              rethrow;
+            }
+            failed.add(child.name);
+          }
+        }
+        before += child.size ?? 0;
+        transfer
+          ..done = before
+          ..filesDone = i + 1;
+        show();
+      }
+      if (failed.isEmpty) {
+        transfer.finished = true;
+      } else {
+        // Which ones, on the row (its Failed says so when pointed at) and
+        // said once, since a row among many is easy to miss.
+        const most = 5;
+        final named = <String>[
+          ...failed.take(most),
+          if (failed.length > most) '…',
+        ].join(', ');
+        transfer
+          ..partial = true
+          ..error = tr.filesSomeFailed(failed.length, entry.name, named);
+        _toast(transfer.error!);
+      }
+      final copied = files.length - failed.length - conflicts.skipped;
+      if (conflicts.skipped > 0) {
+        _toast(tr.filesSkipped(conflicts.skipped));
+      } else if (upload && failed.isEmpty && copied > 0) {
+        _toast(tr.fileClipSent(copied));
+      }
+    } catch (e) {
+      transfer.ended(e);
+    }
+    show();
   }
 
   Future<void> _send(_Side from, RemoteEntry entry) async {
-    if (from == _Side.remote) {
+    if (entry.isDirectory) {
+      await _copyFolder(from, entry, from == _Side.remote ? _localPath : _path);
+      if (!mounted) return;
+      await (from == _Side.remote ? _openLocal(_localPath) : _open(_path));
+    } else if (from == _Side.remote) {
       await _copyToLocal(entry, _localPath);
       await _openLocal(_localPath);
     } else {
-      final before = _transfers.where((t) => t.upload && t.finished).length;
-      await _copyToRemote(entry, _path);
-      if (!entry.isDirectory && mounted) {
-        final sent =
-            _transfers.where((t) => t.upload && t.finished).length - before;
-        _toastSent(sent, entry.name);
-      }
+      final sent = await _copyToRemote(entry, _path);
+      if (!mounted) return;
+      if (sent != null) _toastSent(1, sent);
       await _open(_path);
     }
   }
@@ -1165,7 +1375,8 @@ class _FilesScreenState extends State<FilesScreen> {
     showHeader: _twoPane,
     draggable: _twoPane,
     onUp: () => _open(SftpBrowser.parent(_path)),
-    onRefresh: () => _open(_failedPath ?? _path),
+    onRefresh: () => _lost ? _reconnect() : _open(_failedPath ?? _path),
+    retryLabel: _lost ? context.l10n.sessionReconnect : null,
     onOpenFolder: (e) => _open(e.path),
     onOpenPath: _open,
     onFile: (e) => _twoPane ? _send(_Side.remote, e) : _download(e),
@@ -1251,6 +1462,7 @@ class _Pane extends StatelessWidget {
     required this.draggable,
     required this.onUp,
     required this.onRefresh,
+    this.retryLabel,
     required this.onOpenFolder,
     required this.onOpenPath,
     this.canOpenPath,
@@ -1275,6 +1487,10 @@ class _Pane extends StatelessWidget {
   final bool draggable;
   final VoidCallback onUp;
   final Future<void> Function() onRefresh;
+
+  /// What the button under an error says when it isn't Try Again
+  /// (Reconnect, once the connection is gone).
+  final String? retryLabel;
   final void Function(RemoteEntry) onOpenFolder;
 
   /// Opens a folder by its path, from a breadcrumb.
@@ -1358,7 +1574,11 @@ class _Pane extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Icon(PsIcons.folderDashed, size: 36, color: c.textFaint),
+              Icon(
+                retryLabel == null ? PsIcons.folderDashed : PsIcons.plugs,
+                size: 36,
+                color: c.textFaint,
+              ),
               const SizedBox(height: Tk.s3),
               Text(
                 error,
@@ -1369,7 +1589,7 @@ class _Pane extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: onRefresh,
                 icon: const Icon(PsIcons.arrowCounterClockwise, size: 18),
-                label: Text(context.l10n.commonTryAgain),
+                label: Text(retryLabel ?? context.l10n.commonTryAgain),
               ),
             ],
           ),
@@ -1617,6 +1837,8 @@ class _TransferPanel extends StatelessWidget {
                             ? PsIcons.xCircle
                             : x.finished
                             ? PsIcons.checkCircle
+                            : x.files != null
+                            ? PsIcons.folder
                             : (x.upload
                                   ? PsIcons.uploadSimple
                                   : PsIcons.downloadSimple),
@@ -1642,6 +1864,10 @@ class _TransferPanel extends StatelessWidget {
                               minHeight: 3,
                               value: x.waiting
                                   ? 0
+                                  : x.files != null && x.total == 0
+                                  ? (x.files == 0
+                                        ? (x.finished ? 1.0 : 0.0)
+                                        : x.filesDone / x.files!)
                                   : x.total == null || x.total == 0
                                   ? (x.finished ? 1 : null)
                                   : (x.done / x.total!).clamp(0.0, 1.0),
@@ -1657,7 +1883,7 @@ class _TransferPanel extends StatelessWidget {
                             ? context.l10n.filesStoppedThere
                             : x.error ?? '',
                         child: Text(
-                          x.error != null
+                          x.error != null && !x.partial
                               ? context.l10n.filesFailed
                               : x.cancelled
                               ? context.l10n.filesCanceled
@@ -1665,6 +1891,13 @@ class _TransferPanel extends StatelessWidget {
                               ? context.l10n.filesStopped
                               : x.waiting
                               ? context.l10n.filesWaiting
+                              : x.counting
+                              ? context.l10n.filesCounting
+                              : x.files != null
+                              ? context.l10n.filesCountOf(
+                                  formatCount(x.filesDone),
+                                  formatCount(x.files!),
+                                )
                               : formatBytes(x.done),
                           style: monoStyle(
                             context,
