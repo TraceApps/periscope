@@ -841,6 +841,21 @@ fn handle(app: &App, id: i64, text: &str) {
             // The whole answer: a list of logs, one log, or why not.
             let _ = waiting.send(Ok(message.to_string()));
         }
+        // What became of a Power request (devices.rs power): the whole
+        // answer, to whoever asked.
+        Some("power") => {
+            let Some(waiting) = take_waiting(app, message["id"].as_u64(), id) else { return };
+            let _ = waiting.send(Ok(message.to_string()));
+        }
+        // It said yes, then its system said no: for Activity, since the
+        // person was already told it was going.
+        Some("power_failed") => {
+            let db = app.db.lock().unwrap();
+            let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
+            let action = message["action"].as_str().filter(|a| crate::devices::PowerAction::parse(a).is_some()).unwrap_or("");
+            let why: String = message["detail"].as_str().unwrap_or("").chars().take(200).collect();
+            activity::record(&db, Actor::Nobody, "computer_power_failed", Some((id, &name)), serde_json::json!({ "action": action, "why": why }), &ClientIp::default());
+        }
         Some("update_status") => {
             let state = message["state"].as_str().unwrap_or("").to_owned();
             let status = serde_json::json!({ "state": state, "percent": message["percent"], "detail": message["detail"] });

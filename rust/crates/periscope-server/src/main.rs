@@ -254,6 +254,7 @@ async fn main() -> Result<()> {
         .route("/hosts/client/{client}/picture", get(pictures::client_get).put(pictures::client_put))
         .route("/devices/{id}/disconnect", post(devices::disconnect))
         .route("/devices/{id}/restart", post(devices::restart))
+        .route("/devices/{id}/power", post(devices::power))
         .route("/devices/{id}/controller-support", post(devices::controller_support))
         .route("/devices/{id}/display-support", post(devices::display_support))
         .route("/devices/{id}/connection-notices", post(devices::connection_notices))

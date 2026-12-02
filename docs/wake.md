@@ -126,10 +126,26 @@ the server only with the web terminal on.)
 **Power** in a host's menu (and in a session's menu, or an SSH terminal's
 title bar, under **...** on a phone) puts the machine to sleep, restarts it
 or shuts it down.
-It signs in over SSH: the host itself when it's an SSH host, otherwise a
+
+**A computer on your Periscope Server** (one that runs Periscope Agent) is
+asked through its own agent, with no SSH login: **Power** in its card's menu
+and on its page, in the app and the web console, for its owner and admins.
+The computer must be online. An agent that runs as the service can always do
+it. One that runs as the person signed in there asks the system as that
+person would, and the system may say no (someone else is signed in too, or
+it would ask for a password); Periscope then says so, and that installing
+the agent as the service would allow it. An agent from before this says to
+update it first (a service one still restarts). Each one is recorded in
+Activity ("Jay put Desk to sleep"). A computer put to sleep reads **Asleep**
+where it can be woken, and **Wake** brings it back. While a computer is
+offline, or its agent too old, Power falls back to a saved SSH host for the
+same machine, as below, when you have one.
+
+**A saved host** signs in over SSH: the host itself when it's an SSH host, otherwise a
 saved SSH host for the same machine (at the same address, and not one
 whose key says it's another machine behind the same router). With neither, the panel offers **Add
-SSH Login**. Any open sessions to the machine close first. Restart and Shut
+SSH Login**. Open sessions to the machine close once it has accepted (not
+before: a sign-in that fails leaves them as they were). Restart and Shut
 Down ask before going ahead; Sleep doesn't, since Wake brings it back.
 
 Periscope tries the machine's own way (`systemctl`, `pmset`, `shutdown`

@@ -35,6 +35,8 @@ class ServerDevice {
     this.sharedWith = 0,
     this.agent,
     this.agentVersion,
+    this.runsAs,
+    this.power = false,
     this.update,
     this.lastSeen,
     this.access = 'unattended',
@@ -64,6 +66,8 @@ class ServerDevice {
     sharedWith: (j['shared_with'] as num?)?.toInt() ?? 0,
     agent: j['agent'] as String?,
     agentVersion: j['agent_version'] as String?,
+    runsAs: j['runs_as'] as String?,
+    power: j['power'] == true,
     update: (j['update'] as Map?)?.cast<String, Object?>(),
     lastSeen: switch (j['last_seen']) {
       final num t => DateTime.fromMillisecondsSinceEpoch(t.toInt() * 1000),
@@ -131,6 +135,14 @@ class ServerDevice {
   /// Its agent against the server's build: current, behind or unknown.
   final String? agent;
   final String? agentVersion;
+
+  /// How its agent runs: "service", "person" (as whoever is signed in
+  /// there) or "help"; null from an agent before it said.
+  final String? runsAs;
+
+  /// Its agent takes Power (Sleep, Restart, Shut Down); false from one too
+  /// old to know the request.
+  final bool power;
 
   /// Where an update of its agent has got to, as the agent said it
   /// ({state, percent, detail}); only while it's behind.

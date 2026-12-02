@@ -36,3 +36,14 @@ export function powerActionsFor(os) {
   if (NAS.includes(os)) return ['restart', 'shutdown'];
   return ['sleep', 'restart', 'shutdown'];
 }
+
+/** What Power can do for one of the server's computers through its own
+ *  agent, as the app's agentPowerFor (power.dart): 'all' (Sleep, Restart,
+ *  Shut Down), 'restart' (a service agent from before Power: Restart only),
+ *  'old' (an agent from before Power: update it first) or 'offline' (not
+ *  connected, so its agent can't be asked). */
+export function agentPowerFor(device) {
+  if (!device?.online) return 'offline';
+  if (device.power === true) return 'all';
+  return device.runs_as === 'service' ? 'restart' : 'old';
+}

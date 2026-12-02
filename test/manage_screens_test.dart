@@ -63,6 +63,9 @@ class _Fake {
   /// Every request, to see what was asked for.
   final List<http.BaseRequest> requests = <http.BaseRequest>[];
 
+  /// Paths the server refuses this time, each with its sentence (409).
+  final Map<String, String> refusing = <String, String>{};
+
   /// The computers the server lists, when not Desk and Laptop.
   List<Map<String, Object?>>? devices;
 
@@ -132,6 +135,9 @@ class _Fake {
     }
     http.Response ok(Object? body) =>
         http.Response(jsonEncode(body), 200, headers: json);
+    if (refusing[r.url.path] case final why?) {
+      return http.Response(jsonEncode({'error': why}), 409, headers: json);
+    }
     if (r.method != 'GET') {
       changes.add((
         r.method,
@@ -865,6 +871,126 @@ void main() {
     expect(find.text('Desk'), findsOneWidget);
     expect(find.text('No matches'), findsNothing);
     expect(find.text('Clear Filters'), findsNothing);
+  });
+
+  group('Power for a computer goes through its agent', () {
+    // Where the keys trusted on this device are kept (the way over SSH).
+    const paths = MethodChannel('plugins.flutter.io/path_provider');
+    setUp(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(paths, (_) async => dir.path),
+    );
+    tearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(paths, null),
+    );
+
+    Future<_Fake> openWith(
+      WidgetTester tester,
+      Map<String, Object?> desk,
+    ) async {
+      final fake = await open(
+        tester,
+        const HostsScreen(),
+        before: (f) => f.devices = <Map<String, Object?>>[
+          <String, Object?>{..._Fake.desk, ...desk},
+        ],
+      );
+      final server = AppScope.of(tester.element(find.byType(HostsScreen)))
+          .server!;
+      await tester.runAsync(server.refresh);
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('Desk'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Power'));
+      await settle(tester);
+      return fake;
+    }
+
+    testWidgets('all three, no SSH login asked for; Restart is confirmed, '
+        'sent to the server and said', (tester) async {
+      final fake = await openWith(tester, <String, Object?>{
+        'power': true,
+        'runs_as': 'service',
+      });
+      expect(find.text('Power: Desk'), findsOneWidget);
+      expect(find.text('Through Periscope Agent'), findsOneWidget);
+      expect(find.text('Sleep'), findsOneWidget);
+      expect(find.text('Shut Down'), findsOneWidget);
+      expect(find.textContaining('Add an SSH login'), findsNothing);
+      // The service can: no warning that its system may refuse.
+      expect(find.textContaining('may refuse'), findsNothing);
+      await tester.tap(find.text('Restart'));
+      await tester.pumpAndSettle();
+      expect(find.text('Restart Desk?'), findsOneWidget);
+      expect(
+        find.text('Anything unsaved on it is lost, for anyone using it.'),
+        findsOneWidget,
+      );
+      expect(
+        fake.changes.where((c) => c.$2.endsWith('/power')),
+        isEmpty,
+        reason: 'nothing is sent before the question is answered',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Restart'));
+      await settle(tester);
+      expect(fake.changes.where((c) => c.$2.endsWith('/power')).single, (
+        'POST',
+        '/api/devices/1/power',
+        '{"action":"restart"}',
+      ));
+      expect(find.text('Desk is restarting.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 12));
+    });
+
+    testWidgets('Sleep goes at once; an agent that isn\'t the service is '
+        'said to be one the system may refuse, and its refusal is shown in '
+        'the server\'s words', (tester) async {
+      final fake = await openWith(tester, <String, Object?>{
+        'power': true,
+        'runs_as': 'person',
+      });
+      expect(find.textContaining('so its system may refuse'), findsOneWidget);
+      fake.refusing['/api/devices/1/power'] =
+          'Desk wouldn\'t go to sleep: its agent runs as the person signed in '
+          'there.';
+      await tester.tap(find.text('Sleep'));
+      await settle(tester);
+      expect(
+        find.textContaining('Desk wouldn\'t go to sleep: its agent runs as'),
+        findsOneWidget,
+      );
+      expect(find.text('Desk is going to sleep.'), findsNothing);
+      await tester.pump(const Duration(seconds: 12));
+    });
+
+    testWidgets('an agent too old for it says to update the agent', (
+      tester,
+    ) async {
+      await openWith(tester, <String, Object?>{'runs_as': 'person'});
+      expect(
+        find.text(
+          'Desk\'s agent is too old for Power. Update the agent, then try '
+          'again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Sleep'), findsNothing);
+      expect(find.text('Add SSH Login'), findsNothing);
+    });
+
+    testWidgets('an old agent that is the service still restarts', (
+      tester,
+    ) async {
+      await openWith(tester, <String, Object?>{'runs_as': 'service'});
+      expect(find.text('Restart'), findsOneWidget);
+      expect(find.text('Sleep'), findsNothing);
+      expect(find.text('Shut Down'), findsNothing);
+      expect(
+        find.textContaining('too old to put it to sleep or shut it down'),
+        findsOneWidget,
+      );
+    });
   });
 
   testWidgets('Computers: tapping an asleep computer wakes it, then connects', (

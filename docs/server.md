@@ -436,8 +436,10 @@ console, top to bottom:
 
 The page keeps itself current while it's in sight (every 5 seconds, every
 second while an update or a driver install runs); if a refresh fails, it
-says so above what it last showed, with **Try Again**. **Restart and
-Reconnect** asks first in a dialog.
+says so above what it last showed, with **Try Again**. **Power** (for
+whoever manages the computer) puts it to sleep, restarts it or shuts it
+down through its agent, as its card's menu does: see
+[Sleep, restart and shut down](wake.md#sleep-restart-and-shut-down).
 
 ### Agent builds
 

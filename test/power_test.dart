@@ -40,6 +40,45 @@ Future<ProcessResult> _sleepWith(Set<String> works, {String uid = '1000'}) {
 }
 
 void main() {
+  group('what Power can ask of a computer\'s agent (the web\'s '
+      'agentPowerFor, tests/power.test.mjs)', () {
+    test('an agent that knows Power does all three, whatever it runs as', () {
+      expect(
+        agentPowerFor(online: true, power: true, runsAs: 'service'),
+        AgentPower.all,
+      );
+      expect(
+        agentPowerFor(online: true, power: true, runsAs: 'person'),
+        AgentPower.all,
+      );
+    });
+    test('an agent from before Power: a service one still restarts, another '
+        'is told to update', () {
+      expect(
+        agentPowerFor(online: true, power: false, runsAs: 'service'),
+        AgentPower.restartOnly,
+      );
+      expect(
+        agentPowerFor(online: true, power: false, runsAs: 'person'),
+        AgentPower.tooOld,
+      );
+      expect(agentPowerFor(online: true, power: false), AgentPower.tooOld);
+    });
+    test('a computer that is not connected cannot be asked', () {
+      expect(
+        agentPowerFor(online: false, power: true, runsAs: 'service'),
+        AgentPower.offline,
+      );
+    });
+    test('the server\'s words for the actions', () {
+      expect(PowerAction.values.map(powerWord), <String>[
+        'sleep',
+        'restart',
+        'shutdown',
+      ]);
+    });
+  });
+
   test('an SSH host powers itself; others go through an SSH login', () {
     final rdp = _host('rdp', Protocol.rdp);
     final ssh = _host('ssh', Protocol.ssh);

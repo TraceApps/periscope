@@ -57,6 +57,41 @@ Host? powerRouteFor(List<Host> hosts, Host host, {TrustedKey key = noKeys}) {
       .firstOrNull;
 }
 
+/// What Power can do for one of the server's computers through its own
+/// agent (the web console's `agentPowerFor`, lib/power.js).
+enum AgentPower {
+  /// Sleep, Restart and Shut Down.
+  all,
+
+  /// An agent from before Power that runs as the service: Restart only.
+  restartOnly,
+
+  /// An agent from before Power: it has to be updated first.
+  tooOld,
+
+  /// The computer isn't connected, so its agent can't be asked.
+  offline,
+}
+
+/// What Power can ask of a computer's agent: [online], whether the agent
+/// knows the request ([power]), and how it runs ([runsAs]).
+AgentPower agentPowerFor({
+  required bool online,
+  required bool power,
+  String? runsAs,
+}) {
+  if (!online) return AgentPower.offline;
+  if (power) return AgentPower.all;
+  return runsAs == 'service' ? AgentPower.restartOnly : AgentPower.tooOld;
+}
+
+/// The server's word for [action] (POST /devices/{id}/power).
+String powerWord(PowerAction action) => switch (action) {
+  PowerAction.sleep => 'sleep',
+  PowerAction.restart => 'restart',
+  PowerAction.shutDown => 'shutdown',
+};
+
 /// The commands that carry out [action] on a POSIX machine, best first.
 /// Each is tried as the user and then with `sudo -n`; the first to succeed
 /// wins. Linux with systemd, older Linux, macOS, BusyBox routers and the

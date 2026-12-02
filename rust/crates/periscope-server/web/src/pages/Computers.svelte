@@ -11,6 +11,7 @@
   import { commandIntent } from '../lib/command-intent.svelte.js';
   import { t } from '../lib/i18n.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
+  import { agentPowerFor } from '../lib/power.js';
   import { computerWakeTarget } from '../lib/facts.js';
   import { api } from '../lib/api.js';
   import { ago } from '../lib/time.js';
@@ -646,10 +647,17 @@
     return items;
   }
 
-  // Power, as the app's card menu has it: through a saved SSH login at the
-  // machine's address. A computer's address comes from its page.
+  // Power, as the app's card menu has it: a computer through its own agent
+  // (PowerDialog), or, while that can't be asked, through a saved SSH login
+  // at the machine's address, which comes from its page.
   let powering = $state(null);
+  let poweringDevice = $state(null);
   async function powerDevice(d) {
+    poweringDevice = d;
+    if (['all', 'restart'].includes(agentPowerFor(d))) {
+      powering = { id: `computer-${d.id}`, label: d.name, address: '', protocol: 'agent', group: '', mine: false, options: d.macs?.length ? { mac: d.macs[0] } : {} };
+      return;
+    }
     try {
       const full = await api('GET', `/devices/${d.id}`);
       // Its own address on its network (as wake picks it), not the one it
@@ -688,7 +696,7 @@
     const items = [{ label: t('commonConnect'), icon: 'plugs-connected', run: () => openHost(h) }];
     if (h.protocol === 'ssh') items.push({ label: t('navFiles'), icon: 'folder-open', run: () => openHost(h, 'files') });
     if (h.mine && h.options?.mac && reach[h.id] !== true) items.push({ label: t('commonWake'), icon: 'lightning', run: () => wakeHost(h) });
-    items.push({ label: t('powerMenu'), icon: 'plug-charging', run: () => (powering = h) });
+    items.push({ label: t('powerMenu'), icon: 'plug-charging', run: () => { poweringDevice = null; powering = h; } });
     if (!h.mine) return items;
     items.push('-',
       { label: h.options?.favorite ? t('hostUnfavorite') : t('hostFavorite'), icon: h.options?.favorite ? 'star-fill' : 'star', run: () => toggleFavorite(h) },
@@ -1078,7 +1086,7 @@
 
 
 {#if powering}
-  <PowerDialog host={powering} onClose={() => (powering = null)} onDone={(_, text) => { powering = null; if (text) toast(text); }} />
+  <PowerDialog host={powering} device={poweringDevice} onClose={() => (powering = null)} onDone={(_, text) => { powering = null; if (text) toast(text); loadDevices(); }} />
 {/if}
 <style>
   .head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s5); margin-bottom: var(--s5); flex-wrap: wrap; }

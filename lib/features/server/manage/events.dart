@@ -354,6 +354,18 @@ EventLine describeEvent(
         'restart' => l.evPowerRestart(who, s('host')),
         _ => l.evPowerShutDown(who, s('host')),
       }, warn: true);
+    case 'computer_power':
+      return EventLine(PsIcons.plugCharging, switch (s('action')) {
+        'sleep' => l.evPowerSleep(who, pc),
+        'restart' => l.evPowerRestart(who, pc),
+        _ => l.evPowerShutDown(who, pc),
+      }, warn: true);
+    case 'computer_power_failed':
+      return EventLine(
+        PsIcons.plugCharging,
+        has('why') ? l.evPowerFailed(pc, s('why')) : l.evPowerFailedPlain(pc),
+        warn: true,
+      );
     case 'connection_notices':
       return EventLine(
         PsIcons.bell,

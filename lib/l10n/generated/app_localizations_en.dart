@@ -6050,23 +6050,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceUpdateAgent => 'Update Agent';
 
   @override
-  String get deviceRestart => 'Restart and Reconnect';
-
-  @override
-  String get deviceRestartBody =>
-      'Restart the computer. Your session reconnects when it is back.';
-
-  @override
-  String deviceRestartConfirm(String pc) {
-    return 'Restart $pc? Everything open on it closes.';
-  }
-
-  @override
-  String deviceRestarting(String pc) {
-    return 'Restarting $pc.';
-  }
-
-  @override
   String get deviceUpdateSent => 'Told to update when nobody\'s connected.';
 
   @override
@@ -10709,68 +10692,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personSeeAllActivity => 'See All Activity';
 
   @override
-  String get filesConflictTitle => 'Replace or Keep Both?';
+  String get powerThroughAgent => 'Through Periscope Agent';
 
   @override
-  String filesConflictBody(String host, String name, String other) {
-    return '$host already has $name in this folder. Replace it, or keep both and send this one as $other.';
+  String get powerAgentPerson =>
+      'Its agent runs as the person signed in there, not as the service, so its system may refuse.';
+
+  @override
+  String powerAgentOld(String host) {
+    return '$host\'s agent is too old for Power. Update the agent, then try again.';
   }
 
   @override
-  String filesConflictBodyFolder(String host, String name, String other) {
-    return '$host already has a folder named $name here. Keep both and send this one as $other, or skip it.';
+  String powerAgentOldRestart(String host) {
+    return '$host\'s agent is too old to put it to sleep or shut it down. Update the agent for those.';
   }
 
   @override
-  String get filesConflictRest => 'Do the Same for the Rest';
-
-  @override
-  String get filesReplace => 'Replace';
-
-  @override
-  String get filesKeepBoth => 'Keep Both';
-
-  @override
-  String get filesSkip => 'Skip';
-
-  @override
-  String filesSkipped(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count files skipped',
-      one: '1 file skipped',
-    );
-    return '$_temp0';
+  String powerAgentOffline(String host) {
+    return '$host is offline, so its agent can\'t be asked.';
   }
 
   @override
-  String filesCountOf(String done, String total) {
-    return '$done of $total';
+  String get devicePowerBody =>
+      'Put this computer to sleep, restart it or shut it down, through its agent.';
+
+  @override
+  String evPowerFailed(String pc, String why) {
+    return '$pc said yes to a power request, then couldn\'t carry it out: $why';
   }
 
   @override
-  String get filesCounting => 'Counting…';
-
-  @override
-  String filesSomeFailed(int count, String folder, String names) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count files in $folder couldn\'t be copied: $names',
-      one: '1 file in $folder couldn\'t be copied: $names',
-    );
-    return '$_temp0';
+  String evPowerFailedPlain(String pc) {
+    return '$pc said yes to a power request, then couldn\'t carry it out';
   }
-
-  @override
-  String get filesNameTaken => 'Something by that name is already there.';
-
-  @override
-  String snippetsDeleted(String name) {
-    return '$name deleted.';
-  }
-
-  @override
-  String get commonUndo => 'Undo';
 }

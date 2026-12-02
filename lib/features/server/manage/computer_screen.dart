@@ -19,6 +19,7 @@ import '../../backup/host_mirror.dart';
 import '../../hosts/model/host.dart';
 import '../../hosts/ui/os_badge.dart';
 import '../../hosts/ui/status_dot.dart';
+import '../../power/power_sheet.dart';
 import '../../sessions/session_manager.dart';
 import '../../wake/wake_dialog.dart';
 import '../../wake/wake_job.dart';
@@ -337,36 +338,18 @@ class _ComputerScreenState extends State<ComputerScreen>
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _restart() async {
-    final l = context.l10n;
-    final name = '${data?['name'] ?? ''}';
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l.deviceRestart),
-        content: Text(l.deviceRestartConfirm(name)),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l.commonCancel),
-          ),
-          // It ends whoever is connected, so it carries the warning tone.
-          FilledButton(
-            style: dangerButtonStyle(ctx),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l.powerRestart),
-          ),
-        ],
-      ),
-    );
-    if (go != true || !mounted) return;
-    setState(() => _busy = true);
-    await attempt(
-      context,
-      () => _server.api('POST', '/devices/${widget.id}/restart'),
-      done: l.deviceRestarting(name),
-    );
-    if (mounted) setState(() => _busy = false);
+  /// Power: Sleep, Restart or Shut Down through the computer's own agent
+  /// (or over SSH while that can't be asked), in the panel its card opens.
+  Future<void> _power() async {
+    final device = _server.devices
+        .where((x) => x.id == widget.id)
+        .firstOrNull;
+    final host = _server.hosts
+        .where((h) => h.id == '${PeriscopeServer.hostPrefix}${widget.id}')
+        .firstOrNull;
+    if (device == null || host == null) return;
+    final done = await showPower(context, host, device: device);
+    if (done != null && mounted) await reload();
   }
 
   /// Installs or updates the driver game controllers need on Windows, only
@@ -1012,14 +995,16 @@ class _ComputerScreenState extends State<ComputerScreen>
                   ? l.deviceUpgradeFailedPlain
                   : l.deviceUpgradeFailed('${(d['upgrade'] as Map)['detail']}'),
             ),
-          if (manage && online && d['runs_as'] == 'service')
+          // Power, as its card's menu has it: for whoever manages it,
+          // never a help session's.
+          if (manage && d['temporary'] != true)
             SettingsRow(
-              icon: PsIcons.repeat,
-              title: l.deviceRestart,
-              subtitle: l.deviceRestartBody,
+              icon: PsIcons.plugCharging,
+              title: l.powerMenu,
+              subtitle: l.devicePowerBody,
               trailing: FilledButton.tonal(
-                onPressed: _busy ? null : () => unawaited(_restart()),
-                child: Text(l.powerRestart),
+                onPressed: _busy ? null : () => unawaited(_power()),
+                child: Text(l.powerMenu),
               ),
             ),
           if (about['id'] == 'windows') ...<Widget>[

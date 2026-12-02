@@ -19,3 +19,11 @@ test('a failure with no reason ends at the failure, not a colon', () => {
   assert.equal(line('agent_update_failed', { why: '' }), 'The update of WIN-DESKTOP failed.');
   assert.equal(line('controller_support_failed', { why: 'declined' }), 'Installing controller support on WIN-DESKTOP failed: declined');
 });
+
+test('Power through a computer\'s agent reads as Power over SSH does, and a late failure says so', () => {
+  assert.equal(line('computer_power', { action: 'sleep' }), 'Jay put WIN-DESKTOP to sleep');
+  assert.equal(line('computer_power', { action: 'restart' }), 'Jay restarted WIN-DESKTOP');
+  assert.equal(line('computer_power', { action: 'shutdown' }), 'Jay shut down WIN-DESKTOP');
+  assert.equal(line('computer_power_failed', { action: 'sleep', why: 'Access denied' }), "WIN-DESKTOP said yes to a power request, then couldn't carry it out: Access denied");
+  assert.equal(line('computer_power_failed', { action: 'sleep', why: '' }), "WIN-DESKTOP said yes to a power request, then couldn't carry it out");
+});

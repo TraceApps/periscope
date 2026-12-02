@@ -40,6 +40,7 @@ import '../../wake/mac_learning.dart';
 import '../../wake/wake_screen.dart';
 import '../../wake/wake_setup.dart';
 import 'host_editor.dart';
+import '../../power/power.dart';
 import '../../power/power_sheet.dart';
 import '../../../core/settings/settings_store.dart';
 import '../../../core/widgets/periscope_mark.dart';
@@ -1676,7 +1677,22 @@ class _HostsScreenState extends State<HostsScreen>
         // A server's computer: its own address on its network (as wake
         // picks it), not the server's, so a saved SSH login there matches.
         var target = host;
-        if (host.fromServer && scope.server != null) {
+        final device = _device(host);
+        // Asked through its own agent when that can be (power_sheet.dart);
+        // otherwise over SSH, as a saved host is.
+        final viaAgent =
+            device != null &&
+            const <AgentPower>{
+              AgentPower.all,
+              AgentPower.restartOnly,
+            }.contains(
+              agentPowerFor(
+                online: device.online,
+                power: device.power,
+                runsAs: device.runsAs,
+              ),
+            );
+        if (host.fromServer && scope.server != null && !viaAgent) {
           final id = host.id.substring(PeriscopeServer.hostPrefix.length);
           try {
             final (address, mac) = computerWakeAddress(
@@ -1690,7 +1706,7 @@ class _HostsScreenState extends State<HostsScreen>
           }
           if (!mounted) return;
         }
-        final done = await showPower(context, target);
+        final done = await showPower(context, target, device: device);
         // Give it a moment to go, then show where it stands.
         if (done != null && mounted) {
           await Future<void>.delayed(const Duration(seconds: 8));

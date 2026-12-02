@@ -9898,30 +9898,6 @@ abstract class AppLocalizations {
   /// **'Update Agent'**
   String get deviceUpdateAgent;
 
-  /// No description provided for @deviceRestart.
-  ///
-  /// In en, this message translates to:
-  /// **'Restart and Reconnect'**
-  String get deviceRestart;
-
-  /// No description provided for @deviceRestartBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Restart the computer. Your session reconnects when it is back.'**
-  String get deviceRestartBody;
-
-  /// No description provided for @deviceRestartConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Restart {pc}? Everything open on it closes.'**
-  String deviceRestartConfirm(String pc);
-
-  /// No description provided for @deviceRestarting.
-  ///
-  /// In en, this message translates to:
-  /// **'Restarting {pc}.'**
-  String deviceRestarting(String pc);
-
   /// No description provided for @deviceUpdateSent.
   ///
   /// In en, this message translates to:
@@ -17176,89 +17152,53 @@ abstract class AppLocalizations {
   /// **'See All Activity'**
   String get personSeeAllActivity;
 
-  /// No description provided for @filesConflictTitle.
+  /// No description provided for @powerThroughAgent.
   ///
   /// In en, this message translates to:
-  /// **'Replace or Keep Both?'**
-  String get filesConflictTitle;
+  /// **'Through Periscope Agent'**
+  String get powerThroughAgent;
 
-  /// No description provided for @filesConflictBody.
+  /// No description provided for @powerAgentPerson.
   ///
   /// In en, this message translates to:
-  /// **'{host} already has {name} in this folder. Replace it, or keep both and send this one as {other}.'**
-  String filesConflictBody(String host, String name, String other);
+  /// **'Its agent runs as the person signed in there, not as the service, so its system may refuse.'**
+  String get powerAgentPerson;
 
-  /// No description provided for @filesConflictBodyFolder.
+  /// No description provided for @powerAgentOld.
   ///
   /// In en, this message translates to:
-  /// **'{host} already has a folder named {name} here. Keep both and send this one as {other}, or skip it.'**
-  String filesConflictBodyFolder(String host, String name, String other);
+  /// **'{host}\'s agent is too old for Power. Update the agent, then try again.'**
+  String powerAgentOld(String host);
 
-  /// No description provided for @filesConflictRest.
+  /// No description provided for @powerAgentOldRestart.
   ///
   /// In en, this message translates to:
-  /// **'Do the Same for the Rest'**
-  String get filesConflictRest;
+  /// **'{host}\'s agent is too old to put it to sleep or shut it down. Update the agent for those.'**
+  String powerAgentOldRestart(String host);
 
-  /// No description provided for @filesReplace.
+  /// No description provided for @powerAgentOffline.
   ///
   /// In en, this message translates to:
-  /// **'Replace'**
-  String get filesReplace;
+  /// **'{host} is offline, so its agent can\'t be asked.'**
+  String powerAgentOffline(String host);
 
-  /// No description provided for @filesKeepBoth.
+  /// No description provided for @devicePowerBody.
   ///
   /// In en, this message translates to:
-  /// **'Keep Both'**
-  String get filesKeepBoth;
+  /// **'Put this computer to sleep, restart it or shut it down, through its agent.'**
+  String get devicePowerBody;
 
-  /// No description provided for @filesSkip.
+  /// No description provided for @evPowerFailed.
   ///
   /// In en, this message translates to:
-  /// **'Skip'**
-  String get filesSkip;
+  /// **'{pc} said yes to a power request, then couldn\'t carry it out: {why}'**
+  String evPowerFailed(String pc, String why);
 
-  /// No description provided for @filesSkipped.
+  /// No description provided for @evPowerFailedPlain.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 file skipped} other{{count} files skipped}}'**
-  String filesSkipped(int count);
-
-  /// No description provided for @filesCountOf.
-  ///
-  /// In en, this message translates to:
-  /// **'{done} of {total}'**
-  String filesCountOf(String done, String total);
-
-  /// No description provided for @filesCounting.
-  ///
-  /// In en, this message translates to:
-  /// **'Counting…'**
-  String get filesCounting;
-
-  /// No description provided for @filesSomeFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 file in {folder} couldn\'t be copied: {names}} other{{count} files in {folder} couldn\'t be copied: {names}}}'**
-  String filesSomeFailed(int count, String folder, String names);
-
-  /// No description provided for @filesNameTaken.
-  ///
-  /// In en, this message translates to:
-  /// **'Something by that name is already there.'**
-  String get filesNameTaken;
-
-  /// No description provided for @snippetsDeleted.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} deleted.'**
-  String snippetsDeleted(String name);
-
-  /// No description provided for @commonUndo.
-  ///
-  /// In en, this message translates to:
-  /// **'Undo'**
-  String get commonUndo;
+  /// **'{pc} said yes to a power request, then couldn\'t carry it out'**
+  String evPowerFailedPlain(String pc);
 }
 
 class _AppLocalizationsDelegate

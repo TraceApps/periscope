@@ -19,6 +19,7 @@
 ### Added
 
 - **Share Clipboard in the web console's Settings > Remote Desktop,** as in the app (on unless turned off, this browser's choice, for the web desktop page and the browser viewer): off, a session neither reads nor writes this device's clipboard by itself; Copy the Computer's Clipboard, Send My Clipboard and Type Clipboard Text in More still work.
+- **Power for a computer goes through its agent:** Sleep, Restart and Shut Down for a computer that runs Periscope Agent no longer need a saved SSH login. Power in its card's menu and on its page (app and web console, for its owner and admins) asks the agent, with the same confirmations as before, and each one is recorded in Activity. An agent that isn't the service asks the system as the person signed in there, and when the system says no Periscope says why. An agent from before this says to update it (a service one still restarts). While a computer is offline, Power still goes over a saved SSH host for the machine when there is one. The page's Restart and Reconnect is now Power.
 
 ### Changed
 
@@ -89,6 +90,7 @@
 - **An admin whose only matches are other people's computers sees them in the app,** where "No Matches" with Clear Filters showed with no filter set.
 - **The web console's status dots no longer knock on every saved desktop each minute:** the server opened a connection to every saved RDP and VNC port once a minute for each open tab, and KDE's RDP server starts a screen-sharing session for every one, filling that desktop's tray. The server now checks as the app does (a remote desktop that isn't Windows is pinged first, its port tried only when the ping goes unanswered), each address once a minute at most however many tabs, pages and people ask, a few at a time, and every host on a long list (it stopped at 200, leaving the rest at Checking). The server's Docker image now includes `ping`.
 - **The app's saved hosts don't keep this morning's status:** they were checked at launch and after an edit only. They're checked again each minute while the list is showing, when the app comes back to the front and when you return to Computers, as the web console's are. Settings > Check Hosts on Launch is now Check Hosts Automatically and turns all of it off.
+- **Power no longer closes your sessions before it knows the machine will go:** the app closed every session at the machine's address first, so a failed SSH sign-in or a dismissed password prompt left them closed with the machine still on, and so did a session to another machine behind the same address. Sessions close once the machine has accepted, in the app and the web console, and only those to the same machine.
 
 ## [1.0.0-dev15] - 2026-10-28
 

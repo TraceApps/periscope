@@ -163,6 +163,14 @@ export function describe(e) {
         : t('evPowerShutDown', { who, pc: host });
       return { icon: 'plug-charging', text, warn: true };
     }
+    case 'computer_power': {
+      const text = d.action === 'sleep' ? t('evPowerSleep', { who, pc })
+        : d.action === 'restart' ? t('evPowerRestart', { who, pc })
+        : t('evPowerShutDown', { who, pc });
+      return { icon: 'plug-charging', text, warn: true };
+    }
+    case 'computer_power_failed':
+      return { icon: 'plug-charging', text: has('why') ? t('evPowerFailed', { pc, why: s('why') }) : t('evPowerFailedPlain', { pc }), warn: true };
     case 'connection_notices':
       return { icon: 'bell', text: d.on === true ? t('evConnectionNoticesOn', { who, pc }) : t('evConnectionNoticesOff', { who, pc }) };
     case 'diagnostics_on':

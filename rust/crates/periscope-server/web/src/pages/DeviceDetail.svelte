@@ -24,7 +24,8 @@
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { deviceUp } from '../lib/wake.js';
   import { openSession, sessionTarget } from '../lib/pwa.js';
-  import { aboutSections } from '../lib/facts.js';
+  import { aboutSections, computerWakeTarget } from '../lib/facts.js';
+  import PowerDialog from '../lib/PowerDialog.svelte';
   import PingDialog from '../lib/PingDialog.svelte';
   import ProbeDialog from '../lib/ProbeDialog.svelte';
   import ResponseChart from '../lib/ResponseChart.svelte';
@@ -257,21 +258,13 @@
     askingUpgrade = false;
   }
   const upgradeUnderWay = $derived(['sent', 'asking'].includes(d?.upgrade?.state));
-  // Restart and Reconnect: ask the computer's agent to restart. Only a service
-  // agent can; the session reconnects on its own once it is back.
-  let confirmingRestart = $state(false);
-  let restarting = $state(false);
-  async function restart(close) {
-    restarting = true;
-    try {
-      await api('POST', `/devices/${id}/restart`);
-      toast(t('deviceRestarting', { pc: d.name }));
-      close();
-    } catch (e) {
-      toast(e.message, { error: true });
-    } finally {
-      restarting = false;
-    }
+  // Power, as its card's menu has it: through the computer's own agent, or
+  // over a saved SSH login at its address while that can't be asked.
+  let powering = $state(null);
+  function power() {
+    const { address: lan, mac } = computerWakeTarget(d);
+    powering = { id: `computer-${d.id}`, label: d.name, address: lan ?? d.address ?? '', protocol: 'agent', group: '', mine: false,
+      options: mac ? { mac } : {} };
   }
   async function installControllers() {
     askingControllers = true;
@@ -573,12 +566,12 @@
             {/if}
           </dd></div>
       {/if}
-      {#if d.runs_as === 'service' && d.online && d.manage}
-        <!-- Restart and Reconnect, its button Restart, as the app's row. -->
-        <div class="span"><dt>{t('deviceRestart')}</dt>
+      {#if d.manage && !d.temporary}
+        <!-- Power, as the app's row and the card's menu. -->
+        <div class="span"><dt>{t('powerMenu')}</dt>
           <dd class="upd">
-            <span class="muted small">{t('deviceRestartBody')}</span>
-            <button class="button small" type="button" onclick={() => (confirmingRestart = true)}><Icon name="repeat" size={16} />{t('powerRestart')}</button>
+            <span class="muted small">{t('devicePowerBody')}</span>
+            <button class="button small" type="button" onclick={power}><Icon name="plug-charging" size={16} />{t('powerMenu')}</button>
           </dd></div>
       {/if}
       {#if d.about?.id === 'windows'}
@@ -673,17 +666,8 @@
   <AgentLogDialog device={d} onClose={() => { readingLog = false; load(); }} />
 {/if}
 
-{#if confirmingRestart && d}
-  <!-- Restart and Reconnect asks first in a dialog, as the app's (it ends
-       whoever is connected for a moment, so the button carries the warning
-       tone). -->
-  <Modal title={t('deviceRestart')} onClose={() => (confirmingRestart = false)}>
-    {#snippet children()}<p class="muted">{t('deviceRestartConfirm', { pc: d.name })}</p>{/snippet}
-    {#snippet footer(close)}
-      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
-      <button class="button danger" type="button" disabled={restarting} onclick={() => restart(close)}>{t('powerRestart')}</button>
-    {/snippet}
-  </Modal>
+{#if powering && d}
+  <PowerDialog host={powering} device={d} onClose={() => (powering = null)} onDone={(_, text) => { powering = null; if (text) toast(text); load(); }} />
 {/if}
 
 {#if removing && d}

@@ -1,8 +1,11 @@
-<!-- Sleep, Restart or Shut Down for a remote desktop host's machine, as the
-     app's Power panel (power_sheet.dart): through the saved SSH host at the
-     same address, picked, confirmed (restart and shut down), signed in to
-     (nothing is kept), then carried out over that SSH connection. With no
-     SSH host for the machine, it offers to add one, as the app's Add SSH
+<!-- Sleep, Restart or Shut Down for a machine, as the app's Power panel
+     (power_sheet.dart). One of the server's computers (device) is asked
+     through its own agent: picked, confirmed (restart and shut down), then
+     the server asks and answers with what the computer said. A saved host,
+     or a computer whose agent can't be asked (offline, too old), goes
+     through the saved SSH host at the same address: signed in to (nothing
+     is kept), then carried out over that SSH connection. With no SSH host
+     for a saved host's machine, it offers to add one, as the app's Add SSH
      Login. -->
 <script>
   import { api } from './api.js';
@@ -13,12 +16,18 @@
   import SshSignIn from './SshSignIn.svelte';
   import SshPrompts from './SshPrompts.svelte';
   import PowerTiles from './PowerTiles.svelte';
-  import { powerRouteFor, powerActionsFor } from './power.js';
+  import { powerRouteFor, powerActionsFor, agentPowerFor } from './power.js';
   import { t } from './i18n.js';
 
   // onBeforeRun: the sessions to the machine close first (they'd only drop);
   // onDone(action): it accepted.
-  let { host, onClose, onBeforeRun = () => {}, onDone = () => {} } = $props();
+  // device: the server's computer this is (as its list gives it).
+  let { host, device = null, onClose, onBeforeRun = () => {}, onDone = () => {} } = $props();
+
+  // Through the agent: every action, or Restart alone from a service agent
+  // that predates Power.
+  const agent = $derived(device ? agentPowerFor(device) : null);
+  const viaAgent = $derived(agent === 'all' || agent === 'restart');
 
   let hosts = $state(null);
   let loadError = $state('');
@@ -47,7 +56,7 @@
 
   const route = $derived(hosts ? powerRouteFor(hosts, host) : null);
   const os = $derived(host?.options?.os?.id ?? route?.options?.os?.id ?? null);
-  const actions = $derived(powerActionsFor(os));
+  const actions = $derived(agent === 'all' ? ['sleep', 'restart', 'shutdown'] : agent === 'restart' ? ['restart'] : powerActionsFor(os));
   const label = $derived(host?.label ?? '');
   const TILES = {
     sleep: { title: t('powerSleep'), icon: 'moon', tint: 'sleep' },
@@ -65,7 +74,8 @@
     }
   }
   $effect(() => {
-    load();
+    // The saved hosts are only needed for the way over SSH.
+    if (!viaAgent) load();
     return () => closeSocket();
   });
 
@@ -85,8 +95,31 @@
 
   function pick(a) {
     action = a;
-    if (a === 'sleep') toSignIn();
+    if (a === 'sleep') go();
     else stage = 'confirm';
+  }
+
+  // Confirmed (or Sleep, which isn't asked about): the agent is asked, or
+  // the SSH host signed in to.
+  function go() {
+    if (viaAgent) askAgent();
+    else toSignIn();
+  }
+
+  // The server asks the computer's agent and answers once it has accepted,
+  // or with why it wouldn't, in words (offline, an agent to update, what
+  // its system said).
+  async function askAgent() {
+    stage = 'working';
+    failure = '';
+    try {
+      await api('POST', `/devices/${device.id}/power`, { action });
+      onBeforeRun();
+      onDone(action, doneText(action));
+    } catch (e) {
+      failure = e.message;
+      stage = 'failed';
+    }
   }
 
   function toSignIn() {
@@ -167,7 +200,6 @@
   async function run(withPassword) {
     stage = 'working';
     failure = '';
-    onBeforeRun();
     try {
       let r = await api('POST', `/terminal/${session}/power`, { action, password: withPassword });
       if (r.result === 'password' && !withPassword && typed) {
@@ -176,6 +208,9 @@
       }
       if (r.result === 'done') {
         closeSocket();
+        // Only now: a sign-in that failed or a password prompt that was
+        // dismissed leaves the sessions as they were.
+        onBeforeRun();
         onDone(action, doneText(action));
         return;
       }
@@ -203,8 +238,21 @@
 <Modal {title} {onClose}>
   {#snippet children(close)}
     {#if stage === 'pick'}
-      {#if !hosts}
+      {#if viaAgent}
+        <p class="muted via">{t('powerThroughAgent')}</p>
+        <PowerTiles {actions} mac={!!host?.options?.mac} onPick={pick} />
+        {#if agent === 'restart'}
+          <p class="muted closes"><Icon name="warning" size={16} />{t('powerAgentOldRestart', { host: label })}</p>
+        {:else if device.runs_as !== 'service'}
+          <p class="muted closes"><Icon name="warning" size={16} />{t('powerAgentPerson')}</p>
+        {/if}
+        <p class="muted closes"><Icon name="warning" size={16} />{t('powerClosesSessions')}</p>
+      {:else if !hosts}
         {#if loadError}<p class="error" role="alert">{loadError}</p><div class="row end"><button class="button" type="button" onclick={load}>{t('commonTryAgain')}</button></div>{:else}<Spinner />{/if}
+      {:else if !route && agent}
+        <!-- A computer whose agent can't be asked, with no SSH login either. -->
+        <div class="notice"><div class="line"><Icon name={agent === 'offline' ? 'warning-circle' : 'arrow-circle-up'} size={20} />
+          <span>{agent === 'offline' ? t('powerAgentOffline', { host: label }) : t('powerAgentOld', { host: label })}</span></div></div>
       {:else if !route}
         <div class="notice">
           <div class="line"><Icon name="terminal-window" size={20} /><span>{t('powerNeedsSsh')}</span></div>
@@ -222,7 +270,7 @@
       <p>{t('powerConfirmBody')}</p>
       <div class="row end">
         <button class="button text" type="button" onclick={() => (stage = 'pick')}>{t('commonCancel')}</button>
-        <button class="button {action === 'shutdown' ? 'danger' : 'primary'}" type="button" onclick={toSignIn}>{action === 'restart' ? t('powerRestart') : t('powerShutDown')}</button>
+        <button class="button {action === 'shutdown' ? 'danger' : 'primary'}" type="button" onclick={go}>{action === 'restart' ? t('powerRestart') : t('powerShutDown')}</button>
       </div>
     {:else if stage === 'signin'}
       <SshSignIn plain bind:username bind:method bind:password bind:key bind:passphrase {ask} {error} idPrefix="pw-{host.id}"
@@ -249,7 +297,7 @@
       <p class="error" role="alert">{failure}</p>
       <div class="row end">
         <button class="button text" type="button" onclick={close}>{t('commonClose')}</button>
-        <button class="button primary" type="button" onclick={() => run('')}>{t('commonTryAgain')}</button>
+        <button class="button primary" type="button" onclick={() => (viaAgent ? askAgent() : run(''))}>{t('commonTryAgain')}</button>
       </div>
     {/if}
   {/snippet}
@@ -264,6 +312,7 @@
   .notice { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s4); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--high); }
   .notice .line { display: flex; gap: var(--s3); align-items: flex-start; color: var(--text); }
   .notice .line :global(svg) { flex: none; color: var(--text-2); }
-  .closes { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-meta); }
+  .closes { display: flex; align-items: flex-start; gap: var(--s2); font-size: var(--fs-meta); }
+  .closes :global(svg) { flex: none; margin-top: 2px; }
   .sudo { display: flex; flex-direction: column; gap: var(--s4); }
 </style>

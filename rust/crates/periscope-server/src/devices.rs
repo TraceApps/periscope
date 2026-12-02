@@ -510,6 +510,9 @@ struct Listed {
     /// signed in: no sign-in screen, lock screen or admin prompts) or
     /// "help"; none from an agent before it said.
     runs_as: Option<String>,
+    /// Its agent takes Power (Sleep, Restart, Shut Down): false from one
+    /// too old to know the request, and for a help session.
+    power: bool,
     online: bool,
     viewer: Option<String>,
     last_seen: i64,
@@ -610,6 +613,7 @@ fn listed_in(
                 agent: (!temporary).then(|| crate::deploy::agent_state(build, running)),
                 agent_version: agent["version"].as_str().map(str::to_owned),
                 runs_as: agent["runs_as"].as_str().map(str::to_owned),
+                power: !temporary && agent["power"] == true,
                 online: live.is_some(),
                 viewer: live.and_then(|a| a.viewer.clone()),
                 last_seen: if live.is_some() { now() } else { r.get(6)? },
@@ -1146,6 +1150,134 @@ pub async fn restart(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path
         let _ = live.tx.send(json!({ "type": "restart", "by": user.name }).to_string());
     }
     activity::record(&app.db.lock().unwrap(), Actor::User(&user), "restart_asked", Some((id, &name)), json!({}), &ip);
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// What Power can ask of a computer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PowerAction {
+    Sleep,
+    Restart,
+    ShutDown,
+}
+
+impl PowerAction {
+    pub(crate) fn parse(word: &str) -> Option<Self> {
+        match word {
+            "sleep" => Some(Self::Sleep),
+            "restart" => Some(Self::Restart),
+            "shutdown" => Some(Self::ShutDown),
+            _ => None,
+        }
+    }
+
+    /// The word for it, to the agent and in Activity (as `host_power`'s).
+    pub(crate) fn word(self) -> &'static str {
+        match self {
+            Self::Sleep => "sleep",
+            Self::Restart => "restart",
+            Self::ShutDown => "shutdown",
+        }
+    }
+
+    /// "{name} wouldn't ...".
+    fn verb(self) -> &'static str {
+        match self {
+            Self::Sleep => "go to sleep",
+            Self::Restart => "restart",
+            Self::ShutDown => "shut down",
+        }
+    }
+}
+
+/// What to do about a Power request for [name], from what its agent says of
+/// itself ([agent]: its hello's `power` and `runs_as`): ask it (the new
+/// request, answered), ask it the old way (Restart, from a service agent
+/// that predates Power: nothing comes back), or why not.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum PowerRoute {
+    Ask,
+    OldRestart,
+}
+
+pub(crate) fn power_route(name: &str, agent: &Value, action: PowerAction) -> Result<PowerRoute, String> {
+    if agent["power"] == true {
+        return Ok(PowerRoute::Ask);
+    }
+    if action == PowerAction::Restart && agent["runs_as"] == "service" {
+        return Ok(PowerRoute::OldRestart);
+    }
+    Err(format!("{name}'s agent is too old for this. Update the agent, then try again."))
+}
+
+/// The sentence for an agent's refusal ([why]: its word, with [detail] for
+/// "failed").
+pub(crate) fn power_refusal(name: &str, action: PowerAction, why: &str, detail: &str) -> String {
+    let verb = action.verb();
+    match why {
+        "needs_service" => format!(
+            "{name} wouldn't {verb}: its agent runs as the person signed in there, and the system didn't allow it (someone else may be signed in too, or it asks for a password). Install Periscope Agent as the service on it to do this from here."
+        ),
+        "not_allowed" => format!("{name} wouldn't {verb}: its system doesn't allow it."),
+        "unsupported" => format!("{name} can't {verb}: its system says it has no way to."),
+        _ if detail.trim().is_empty() => format!("{name} couldn't {verb}."),
+        _ => format!("{name} couldn't {verb}: {}", detail.trim().trim_end_matches('.').to_owned() + "."),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct PowerAsk {
+    /// sleep, restart or shutdown.
+    action: String,
+}
+
+/// How long an agent has to say what became of a Power request.
+const POWER_ANSWER: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Power: asks the computer's own agent to put it to sleep, restart it or
+/// shut it down. For whoever manages the computer (its owner or an admin),
+/// never a help session's; the computer must be online. An agent that is
+/// the service can; one that runs as the person signed in asks the system
+/// as that person, and its refusal comes back in words. An agent from
+/// before Power is told to update (a service one still restarts, the old
+/// way). Recorded in Activity once the agent has accepted.
+pub async fn power(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id): Path<i64>, Json(ask): Json<PowerAsk>) -> ApiResult<Json<Value>> {
+    let action = PowerAction::parse(&ask.action).ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST, "That isn't something Power does."))?;
+    let (name, agent, temporary): (String, String, bool) = {
+        let db = app.db.lock().unwrap();
+        manageable(&db, &user, id)?;
+        db.query_row("SELECT name, agent, temporary FROM devices WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+    };
+    if temporary {
+        return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} is only here for a help session.")));
+    }
+    let agent: Value = serde_json::from_str(&agent).unwrap_or(Value::Null);
+    let tx = app.agents.lock().unwrap().get(&id).map(|a| a.tx.clone()).ok_or_else(|| ApiError::new(StatusCode::CONFLICT, format!("{name} is offline.")))?;
+    let record = |app: &App| activity::record(&app.db.lock().unwrap(), Actor::User(&user), "computer_power", Some((id, &name)), json!({ "action": action.word() }), &ip);
+    match power_route(&name, &agent, action).map_err(|why| ApiError::new(StatusCode::CONFLICT, why))? {
+        PowerRoute::OldRestart => {
+            let _ = tx.send(json!({ "type": "restart", "by": user.name }).to_string());
+            record(&app);
+            return Ok(Json(json!({ "ok": true })));
+        }
+        PowerRoute::Ask => {}
+    }
+    let asked = crate::connect::SESSIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let (answer_tx, answer_rx) = tokio::sync::oneshot::channel();
+    app.waiting.lock().unwrap().insert(asked, (id, answer_tx));
+    let _ = tx.send(json!({ "type": "power", "id": asked, "action": action.word(), "by": user.name }).to_string());
+    let answer = tokio::time::timeout(POWER_ANSWER, answer_rx).await;
+    app.waiting.lock().unwrap().remove(&asked);
+    let answer: Value = match answer {
+        Ok(Ok(Ok(text))) => serde_json::from_str(&text).unwrap_or_default(),
+        // Gone without a word: it went down before its answer got out.
+        _ if !app.agents.lock().unwrap().contains_key(&id) => json!({ "ok": true }),
+        _ => return Err(ApiError::new(StatusCode::GATEWAY_TIMEOUT, format!("{name} didn't answer."))),
+    };
+    if answer["ok"] != true {
+        return Err(ApiError::new(StatusCode::CONFLICT, power_refusal(&name, action, answer["why"].as_str().unwrap_or(""), answer["detail"].as_str().unwrap_or(""))));
+    }
+    record(&app);
     Ok(Json(json!({ "ok": true })))
 }
 
@@ -3360,5 +3492,52 @@ mod check_tests {
         assert!(ping_ran("4 packets transmitted, 0 received, 100% packet loss"));
         assert!(ping_ran("Pakete: Gesendet = 4, Empfangen = 0, Verloren = 4 (100% Verlust)"));
         assert!(!ping_ran("'case' is not recognized as an internal or external command"));
+    }
+}
+
+#[cfg(test)]
+mod power_tests {
+    use super::*;
+
+    #[test]
+    fn an_agent_that_knows_power_is_asked_whatever_it_runs_as() {
+        for action in [PowerAction::Sleep, PowerAction::Restart, PowerAction::ShutDown] {
+            assert_eq!(power_route("Desk", &json!({ "power": true, "runs_as": "service" }), action), Ok(PowerRoute::Ask));
+            assert_eq!(power_route("Desk", &json!({ "power": true, "runs_as": "person" }), action), Ok(PowerRoute::Ask));
+        }
+    }
+
+    #[test]
+    fn an_agent_too_old_is_told_to_update_but_a_service_one_still_restarts() {
+        let old_service = json!({ "runs_as": "service", "version": "1.0.0-dev15" });
+        assert_eq!(power_route("Desk", &old_service, PowerAction::Restart), Ok(PowerRoute::OldRestart));
+        let told = "Desk's agent is too old for this. Update the agent, then try again.";
+        assert_eq!(power_route("Desk", &old_service, PowerAction::Sleep), Err(told.to_owned()));
+        assert_eq!(power_route("Desk", &old_service, PowerAction::ShutDown), Err(told.to_owned()));
+        for action in [PowerAction::Sleep, PowerAction::Restart, PowerAction::ShutDown] {
+            assert_eq!(power_route("Desk", &json!({ "runs_as": "person" }), action), Err(told.to_owned()));
+            assert_eq!(power_route("Desk", &Value::Null, action), Err(told.to_owned()));
+        }
+    }
+
+    #[test]
+    fn a_refusal_says_why_in_words() {
+        let said = power_refusal("Desk", PowerAction::ShutDown, "needs_service", "");
+        assert!(said.starts_with("Desk wouldn't shut down: its agent runs as the person signed in there"), "{said}");
+        assert!(said.contains("as the service"), "{said}");
+        assert_eq!(power_refusal("Desk", PowerAction::Sleep, "unsupported", ""), "Desk can't go to sleep: its system says it has no way to.");
+        assert_eq!(power_refusal("Desk", PowerAction::Restart, "not_allowed", ""), "Desk wouldn't restart: its system doesn't allow it.");
+        assert_eq!(power_refusal("Desk", PowerAction::Restart, "failed", "Access is denied.(5)"), "Desk couldn't restart: Access is denied.(5).");
+        assert_eq!(power_refusal("Desk", PowerAction::Restart, "failed", "Interactive authentication required."), "Desk couldn't restart: Interactive authentication required.");
+        assert_eq!(power_refusal("Desk", PowerAction::Sleep, "failed", " "), "Desk couldn't go to sleep.");
+    }
+
+    #[test]
+    fn the_words_are_the_agents() {
+        for (word, action) in [("sleep", PowerAction::Sleep), ("restart", PowerAction::Restart), ("shutdown", PowerAction::ShutDown)] {
+            assert_eq!(PowerAction::parse(word), Some(action));
+            assert_eq!(action.word(), word);
+        }
+        assert_eq!(PowerAction::parse("hibernate"), None);
     }
 }

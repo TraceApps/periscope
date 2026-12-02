@@ -75,6 +75,8 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'wake_sent',
     'host_wake_sent',
     'host_power',
+    'computer_power',
+    'computer_power_failed',
     'diagnostics_on',
     'connection_notices',
     'diagnostics_off',
