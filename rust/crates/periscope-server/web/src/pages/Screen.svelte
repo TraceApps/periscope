@@ -315,6 +315,9 @@
       console.warn('microphone:', e?.name, e?.message);
       micOn = false;
       micError = e?.name === 'NotAllowedError' ? t('sessionMicBlocked') : t('sessionMicUnavailable');
+      // Said, not only in the button's tooltip: a phone has no hover, and a
+      // crossed-out microphone alone says nothing of why.
+      say(micError);
     }
   }
 
@@ -798,7 +801,7 @@
         pictured = true;
         barOpen = true;
         // The toolbar folds into its tab a few seconds after the picture comes.
-        barTimer = setTimeout(() => { if (!menuOpen) barOpen = false; }, 3000);
+        barLater();
       }
     }
     if (kind === 1) {
@@ -857,7 +860,49 @@
     virtual = p;
     send({ t: 'p', ...p, b: e.buttons });
   }
+  // The toolbar, as the viewer's and the app's: its tab opens it (a click,
+  // or the mouse reaching it at the top edge), and it folds away 3 s after
+  // the pointer leaves it, or at a press on the picture. Not while its menu
+  // is open, or while the pointer is on it.
+  let overBar = false;
+  function openBar() {
+    clearTimeout(barTimer);
+    barOpen = true;
+  }
+  function closeBar() {
+    clearTimeout(barTimer);
+    menuOpen = false;
+    barOpen = false;
+    overBar = false;
+  }
+  function barLater() {
+    clearTimeout(barTimer);
+    barTimer = setTimeout(() => { if (!menuOpen && !overBar) barOpen = false; }, 3000);
+  }
+  // The menu closed with the pointer elsewhere: the bar's 3 s start then.
+  $effect(() => {
+    if (!menuOpen && barOpen && pictured && !overBar) barLater();
+  });
+  // After a button on the bar or in More, typing goes to the computer
+  // again (the phone's keyboard if it's up), not to the button, which
+  // Space or Enter would press a second time. Not when it opened something
+  // of the page's own to type or choose in.
+  function backToDesktop() {
+    setTimeout(() => { if (stage === 'screen' && !menuOpen && !info && !powerOpen && !confirming) refocus(); }, 0);
+  }
+  function afterPress(node) {
+    node.addEventListener('click', backToDesktop);
+    return { destroy: () => node.removeEventListener('click', backToDesktop) };
+  }
+  function barEvents(node) {
+    const enter = () => { overBar = true; clearTimeout(barTimer); };
+    const leave = () => { overBar = false; barLater(); };
+    node.addEventListener('pointerenter', enter);
+    node.addEventListener('pointerleave', leave);
+    return { destroy: () => { node.removeEventListener('pointerenter', enter); node.removeEventListener('pointerleave', leave); overBar = false; } };
+  }
   function pointerDown(e) {
+    if (barOpen && pictured) closeBar();
     menuOpen = false;
     if (e.pointerType === 'touch') {
       // Taps belong to the desktop: the phone's keyboard stays up.
@@ -1245,6 +1290,8 @@
     }
     // The keyboard's own Shift: the characters already carry their case.
     if (e.key === 'Shift' || e.key === 'CapsLock') return;
+    // AltGr's characters (Ctrl+Alt to Windows) are text, taken from the field.
+    if (e.getModifierState?.('AltGraph') && [...e.key].length === 1) return;
     if (e.ctrlKey || e.altKey || e.metaKey || ['Control', 'Alt', 'Meta', 'AltGraph', 'OS'].includes(e.key)) {
       kbHeld.add(id);
       key(e, true);
@@ -1317,10 +1364,10 @@
     document.addEventListener('paste', onPaste);
     return () => document.removeEventListener('paste', onPaste);
   });
-  function say(text) {
+  function say(text, ms = 3500) {
     notice = text;
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => (notice = ''), 3500);
+    noticeTimer = setTimeout(() => (notice = ''), ms);
   }
   // The keys a phone's keyboard hasn't got, sent as a real keyboard would.
   const MODS = { ctrl: ['Control', 'ControlLeft'], alt: ['Alt', 'AltLeft'], shift: ['Shift', 'ShiftLeft'], meta: ['Meta', 'MetaLeft'] };
@@ -1369,7 +1416,10 @@
       else {
         await viewerEl.requestFullscreen();
         // Alt+Tab, the Windows key and Ctrl+W go to the computer, not the browser.
-        try { await navigator.keyboard?.lock?.(); } catch {}
+        // Said, with the way out, as the viewer's and the app's do.
+        if (navigator.keyboard?.lock) {
+          try { await navigator.keyboard.lock(); say(t('sessionFullScreenKeys', { host: host?.label ?? '' }), 6000); } catch {}
+        }
       }
     } catch (e) { say(t('sessionFullScreenFailed', { error: e?.message || e })); }
   }
@@ -1487,8 +1537,18 @@
     return () => document.removeEventListener('fullscreenchange', changed);
   });
   function ctrlAltDel() {
-    for (const [code, sym] of [[0x1d, 0xffe3], [0x38, 0xffe9], [0xe053, 0xffff]]) send({ t: 'k', sym, code, down: true });
-    for (const [code, sym] of [[0xe053, 0xffff], [0x38, 0xffe9], [0x1d, 0xffe3]]) send({ t: 'k', sym, code, down: false });
+    const keys = [[0x1d, 0xffe3], [0x38, 0xffe9], [0xe053, 0xffff]];
+    if (rdp) {
+      // One at a time over RDP, as every other key this page presses for
+      // you (see key-pacer.js): six at once can reach KDE's desktop out of
+      // order and leave Ctrl or Alt held.
+      for (const [code, sym] of keys) pacer.add(() => sendKey(sym, code, true), { after: 45 });
+      for (const [code, sym] of [...keys].reverse()) pacer.add(() => sendKey(sym, code, false), { then: releaseAgain(code) });
+    } else {
+      for (const [code, sym] of keys) sendKey(sym, code, true);
+      for (const [code, sym] of [...keys].reverse()) sendKey(sym, code, false);
+    }
+    refocus();
   }
   // Opened from its card: the form, or the screen, is where the lens grows to.
   const arriving = claimArrival();
@@ -1603,9 +1663,10 @@
   {/snippet}
   {#if stage === 'screen' && pictured}
     <button class="tab" type="button" aria-label={barOpen ? t('sessionHideToolbar') : t('sessionShowToolbar')} aria-expanded={barOpen}
-      onclick={() => { barOpen = !barOpen; menuOpen = false; clearTimeout(barTimer); }}></button>
+      onpointerenter={(e) => { if (e.pointerType === 'mouse') openBar(); }}
+      onclick={() => { if (barOpen) closeBar(); else openBar(); backToDesktop(); }}></button>
     {#if barOpen}
-      <div class="bar" role="toolbar" aria-label={t('settingsRemoteDesktop')}>
+      <div class="bar" role="toolbar" aria-label={t('settingsRemoteDesktop')} use:barEvents use:afterPress>
         <!-- One order across the app, the viewer and the web console: the
              computer's name, then the view (View Only, Actual Size, Full
              Screen), then input (Touch Mode, the keyboard, Special Keys),
@@ -1652,7 +1713,7 @@
         <button class="icon" type="button" title={t('commonMore')} aria-label={t('commonMore')} aria-haspopup="menu" aria-expanded={menuOpen} bind:this={moreBtn} onclick={() => (menuOpen = !menuOpen)}><Icon name="dots-three-vertical" size={22} /></button>
       </div>
       {#if menuOpen}
-        <div class="menu" role="menu" tabindex="-1" aria-label={t('commonMore')} use:menuKeys={{ onClose: () => (menuOpen = false), trigger: moreBtn, back: kbUp ? kbEl : canvas }}>
+        <div class="menu" role="menu" tabindex="-1" aria-label={t('commonMore')} use:menuKeys={{ onClose: () => (menuOpen = false), trigger: moreBtn, back: kbUp ? kbEl : canvas }} use:afterPress>
           {#if !wide}
             <!-- On a phone, what the bar leaves out, in the wide bar's order
                  (the view, then input), as the app's and the viewer's. -->

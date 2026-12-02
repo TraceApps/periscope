@@ -3535,6 +3535,8 @@
   "sessionReconnected": "Reconnected.",
   "sessionScreenshotDownloaded": "Screenshot saved.",
   "sessionSendMyClipboard": "Send My Clipboard",
+  "sessionFullScreenKeys": "Your shortcuts (Alt+Tab, the Windows key) now go to {host}. Hold Esc to leave full screen.",
+  "@sessionFullScreenKeys": {"placeholders": {"host": {"type": "String"}}},
   "sessionPasteNotShared": "This browser didn't share what you copied, so {host} pastes what it had. Type Clipboard Text (in More) types it instead.",
   "@sessionPasteNotShared": {"placeholders": {"host": {"type": "String"}}},
   "sessionSendingFile": "Sending {name}: {done} of {total}",

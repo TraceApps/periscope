@@ -1598,27 +1598,90 @@ function ensureVisible() {
 // The soft keyboard, three fingers or its button away: what's typed goes
 // as the characters it makes, as the app's.
 const softkb = document.getElementById('softkb');
-const SENTINEL = '__';
+const SENTINEL = '                ';
 softkb.value = SENTINEL;
 let keyboardSend = () => {};
+// Lets go of Special Keys' latched Ctrl, Alt, Shift and Meta (set where the
+// key row is built).
+let releaseMods = () => {};
+// The key behind a character, for a shortcut: with a modifier latched the
+// character is a key, not text (Ctrl plus a Unicode "c" does nothing on
+// Windows), as the app's and the web console's.
+const SHORTCUT_PUNCT = { '-': 'Minus', '=': 'Equal', '[': 'BracketLeft', ']': 'BracketRight', ';': 'Semicolon', "'": 'Quote', '`': 'Backquote', '\\': 'Backslash', ',': 'Comma', '.': 'Period', '/': 'Slash', ' ': 'Space' };
+function shortcutCode(ch) {
+  if (/^[a-z]$/i.test(ch)) return `Key${ch.toUpperCase()}`;
+  if (/^[0-9]$/.test(ch)) return `Digit${ch}`;
+  return SHORTCUT_PUNCT[ch] ?? null;
+}
 function typeText(text) {
   for (const ch of text) {
+    // Ctrl (or another) latched on the key row: the chord goes as real
+    // keys, and the latch is used up, as after any key from the row.
+    const code = heldMods.size && !viewOnly ? shortcutCode(ch) : null;
+    if (code) {
+      keyboardSend(`k ${code} 1`);
+      keyboardSend(`k ${code} 0`);
+      releaseMods();
+      continue;
+    }
     const cp = ch.codePointAt(0);
     const sym = ch === '\n' ? 0xff0d : ch === '\t' ? 0xff09 : cp < 0x100 ? cp : 0x1000000 + cp;
     keyboardSend(`y ${sym} 1`);
     keyboardSend(`y ${sym} 0`);
   }
 }
-softkb.addEventListener('input', () => {
-  const v = softkb.value;
-  // What changed, against the two characters it always holds: fewer is
-  // Backspace, more is typed text.
-  let common = 0;
-  while (common < v.length && common < SENTINEL.length && v[common] === SENTINEL[common]) common++;
-  for (let i = common; i < SENTINEL.length; i++) { keyboardSend('y 65288 1'); keyboardSend('y 65288 0'); }
-  typeText(v.slice(common));
-  softkb.value = SENTINEL;
-  softkb.setSelectionRange(SENTINEL.length, SENTINEL.length);
+// The phone's keyboard as keystrokes, the same way as the web console's
+// soft-keyboard.js and the app's SoftKeyboardCapture (kept in step with
+// them by hand: this page is one file). Soft keyboards replace text rather
+// than press keys, so the field holds a few spaces and each change is
+// compared with what it held: deleting and typing both come back. A word
+// still being built (predictive or swipe typing, an input method) is
+// provisional and waited for. The field is refilled only when nearly empty
+// or very long: a keyboard learns of a refill a round trip later, and an
+// edit made in between builds on the text from before it.
+function softDiff(before, after) {
+  let prefix = 0;
+  const max = Math.min(before.length, after.length);
+  while (prefix < max && before.charCodeAt(prefix) === after.charCodeAt(prefix)) prefix++;
+  // Never split a surrogate pair.
+  if (prefix > 0 && prefix < before.length && /[\uD800-\uDBFF]/.test(before[prefix - 1])) prefix--;
+  return { backspaces: [...before.slice(prefix)].length, inserted: after.slice(prefix) };
+}
+function captureKeyboard(el, { onText, onBackspace, onEnter }) {
+  let last = SENTINEL, beforeReset = null, composing = false;
+  const reset = () => {
+    if (last !== SENTINEL) beforeReset = last;
+    last = SENTINEL;
+    el.value = SENTINEL;
+    try { el.setSelectionRange(SENTINEL.length, SENTINEL.length); } catch {}
+  };
+  const changed = () => {
+    if (composing) return;
+    const value = el.value;
+    const stale = beforeReset != null && value.startsWith(beforeReset);
+    const base = stale ? beforeReset : last;
+    beforeReset = null;
+    const edit = softDiff(base, value);
+    for (let i = 0; i < edit.backspaces; i++) onBackspace();
+    edit.inserted.replace(/\r\n?/g, '\n').split('\n').forEach((part, i) => {
+      if (i > 0) onEnter();
+      if (part) onText(part);
+    });
+    last = value;
+    if (stale || value.length < 2 || value.length > 2000) reset();
+  };
+  el.addEventListener('input', e => { if (e.isComposing) { composing = true; return; } changed(); });
+  el.addEventListener('compositionstart', () => { composing = true; });
+  // Chrome sends the last input before compositionend, Firefox after it;
+  // a comparison that finds nothing new sends nothing, so both are safe.
+  el.addEventListener('compositionend', () => { composing = false; changed(); });
+  el.addEventListener('focus', () => { reset(); beforeReset = null; });
+  reset();
+}
+captureKeyboard(softkb, {
+  onText: typeText,
+  onBackspace: () => { keyboardSend('y 65288 1'); keyboardSend('y 65288 0'); },
+  onEnter: () => { keyboardSend('y 65293 1'); keyboardSend('y 65293 0'); },
 });
 function keyboardShown() { return document.activeElement === softkb; }
 // Android hides the keyboard (the back gesture, its own button) without
@@ -1645,9 +1708,8 @@ window.visualViewport?.addEventListener('resize', () => {
 function toggleKeyboard() {
   if (keyboardShown()) softkb.blur();
   else {
-    softkb.value = SENTINEL;
+    // Refilled as it takes focus (captureKeyboard).
     softkb.focus();
-    softkb.setSelectionRange(SENTINEL.length, SENTINEL.length);
   }
   updateTouchButtons();
 }
@@ -1718,7 +1780,11 @@ const metaLabel = () => about.id === 'windows' ? 'Win' : about.id === 'macos' ? 
 function buildKeyBar(send) {
   const bar = document.getElementById('keybar');
   bar.replaceChildren();
-  const releaseMods = () => { for (const m of heldMods) send(`k ${m} 0`); heldMods.clear(); bar.querySelectorAll('.on').forEach(b => b.classList.remove('on')); };
+  // A latch left from before (a connection that dropped with Ctrl lit): let
+  // go on this one, so the buttons and the computer agree.
+  for (const m of heldMods) send(`k ${m} 0`);
+  heldMods.clear();
+  releaseMods = () => { for (const m of heldMods) send(`k ${m} 0`); heldMods.clear(); bar.querySelectorAll('.on').forEach(b => b.classList.remove('on')); };
   // On a touch screen, the keyboard's button by the keys, as the app's.
   if (touchScreen) {
     const kb = document.createElement('button');
@@ -2171,7 +2237,11 @@ function wireInput(send, backlog, files) {
     if (!e.code || ours(e)) return;
     // Typed into the soft keyboard's field: characters go as they're
     // typed there (softkb's input); other keys (arrows, Escape) as keys.
-    if (e.target === softkb && (e.key.length === 1 || e.keyCode === 229)) return;
+    // A hardware keyboard's shortcut there (Ctrl+C, Alt+F on a tablet's
+    // keyboard) types nothing, so it goes as its keys; AltGr's characters
+    // are text.
+    const shortcut = (e.ctrlKey || e.altKey || e.metaKey) && e.keyCode !== 229 && !e.getModifierState?.('AltGraph');
+    if (e.target === softkb && (e.key.length === 1 || e.keyCode === 229) && !shortcut) return;
     unmute();
     if (e.code === 'KeyV' && down && (e.ctrlKey || e.metaKey) && !e.altKey) {
       if (!pasting) pasting = { sent: false, up: false, later: [], timer: setTimeout(pressV, 300) };
@@ -2207,7 +2277,9 @@ function wireInput(send, backlog, files) {
   // The keys this page has down on the computer, let go when the page is
   // left (its releases would go to another window), so none stays down.
   const keysDown = new Set();
-  const letGo = () => { for (const code of keysDown) send(`k ${code} 0`); keysDown.clear(); };
+  // Special Keys' latched modifiers too: they're down there for the next
+  // key, which won't come from a page that isn't in front.
+  const letGo = () => { for (const code of keysDown) send(`k ${code} 0`); keysDown.clear(); releaseMods(); };
   window.addEventListener('keydown', key(true));
   window.addEventListener('keyup', key(false));
   window.addEventListener('blur', letGo);
@@ -2730,7 +2802,9 @@ const clip = {
     if (!text) return;
     clip.last = text;
     const bytes = new TextEncoder().encode(text);
-    if (bytes.length > 200000) return;
+    // Too much for the computer's clipboard to be sent: said, since a paste
+    // there then gives what it had.
+    if (bytes.length > 200000) { notice(`That's too much text to send to ${COMPUTER}'s clipboard (about 200,000 characters at most), so it keeps what it had.`); return; }
     const msg = new Uint8Array(bytes.length + 1);
     msg[0] = 88;
     msg.set(bytes, 1);
@@ -4367,6 +4441,9 @@ function showRetry(until = 0) {
   if (until) retryTick = setInterval(paint, 250);
   retryEl.hidden = false;
   video.classList.add('stale');
+  // A captured mouse is yours again, as in the app: the note's buttons
+  // need a pointer.
+  letMouseGo();
 }
 function hideRetry() {
   clearInterval(retryTick);
@@ -4442,7 +4519,10 @@ async function reconnect({ quiet = false, asked = false } = {}) {
       // A try that didn't get in stops trying, so it can't get in later
       // behind the next one (or keep the computer waiting on it).
       if (pendingPc && pendingPc !== conn?.pc) { try { pendingPc.close(); } catch {} pendingPc = null; }
-      if (gone()) return;
+      // Left (Disconnect) while this try was failing: no longer trying, or
+      // the ended page's Reconnect would find one still "under way" and do
+      // nothing.
+      if (gone()) { if (round === retryRound) reconnecting = false; return; }
       if (e.final) {
         say(''); hideRetry();
         if (e.gone) linkGone(e.message);
@@ -4455,7 +4535,7 @@ async function reconnect({ quiet = false, asked = false } = {}) {
       wait = Math.min(quiet ? 2000 : 8000, attempt === 0 ? 500 : wait * 2 || 1000);
     }
   }
-  if (gone()) return;
+  if (gone()) { if (round === retryRound) reconnecting = false; return; }
   const blocked = await localNetworkBlocked(lastAnswer);
   say('');
   hideRetry();
@@ -4634,6 +4714,10 @@ function hideState() {
 function showEnded(why, title = 'Disconnected', button = 'Reconnect') {
   tabs.gone();
   hideRetry();
+  // Nothing to send the mouse or the system keys to: both are yours again,
+  // or this page's buttons couldn't be reached.
+  letMouseGo();
+  try { navigator.keyboard?.unlock?.(); } catch {}
   clearTimeout(stateSlow);
   document.body.classList.add('stated');
   stateEl.classList.add('done');

@@ -1412,6 +1412,7 @@ export const STRINGS = {
   "sessionFitToWindow": "Fit to Window",
   "sessionFullScreen": "Full Screen",
   "sessionFullScreenFailed": "Couldn't go full screen ({error}).",
+  "sessionFullScreenKeys": "Your shortcuts (Alt+Tab, the Windows key) now go to {host}. Hold Esc to leave full screen.",
   "sessionHideDetails": "Hide Details",
   "sessionHideKeys": "Hide Special Keys",
   "sessionHideToolbar": "Hide Toolbar",

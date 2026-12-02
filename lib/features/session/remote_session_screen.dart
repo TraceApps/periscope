@@ -2230,6 +2230,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         });
       case rust.BridgeEvent_MicrophoneFailed():
         setState(() => _micFailed = true);
+        // Said, not only in the button's tooltip: a phone has no hover,
+        // and a crossed-out microphone alone says nothing of why.
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(context.l10n.sessionMicUnavailable)),
+          );
       case rust.BridgeEvent_Disconnected(:final reason):
         // Why it ended, for the log: what decides whether it reconnects.
         debugPrint('SESSIONEND $reason');

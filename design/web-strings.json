@@ -1828,5 +1828,6 @@
   "computersNone",
   "peopleInviteEmailHint",
   "sessionEndedRemotely",
-  "sessionPasteNotShared"
+  "sessionPasteNotShared",
+  "sessionFullScreenKeys"
 ]
