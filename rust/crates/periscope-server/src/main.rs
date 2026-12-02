@@ -49,6 +49,7 @@ mod host_probe;
 mod oidc;
 mod people;
 mod prefs;
+mod reach;
 mod pictures;
 mod relay;
 mod screen;

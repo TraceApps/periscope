@@ -3,6 +3,7 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -60,7 +61,8 @@ class HostsScreen extends StatefulWidget {
   State<HostsScreen> createState() => _HostsScreenState();
 }
 
-class _HostsScreenState extends State<HostsScreen> {
+class _HostsScreenState extends State<HostsScreen>
+    with WidgetsBindingObserver {
   final Map<String, Reachability> _status = <String, Reachability>{};
   final TextEditingController _search = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
@@ -78,10 +80,14 @@ class _HostsScreenState extends State<HostsScreen> {
       if (!mounted) return;
       // The server's computers, kept fresh while the list is up.
       _server = AppScope.of(context).server?..watch();
-      if (AppScope.of(context).settings.probeOnLaunch) _refresh();
+      if (AppScope.of(context).settings.probeOnLaunch) unawaited(_refresh());
       // A shortcut or the tile may have started the app.
       _onHostRequests();
     });
+    // Saved hosts checked again each minute while the list is in sight, as
+    // the web console's are: a dot from this morning isn't a status.
+    WidgetsBinding.instance.addObserver(this);
+    _recheckEvery = Timer.periodic(recheckEvery, (_) => _recheck());
     HostRequests.instance.addListener(_onHostRequests);
     commandComputers = _commandEntries;
     _commands = appCommands.stream.listen((c) {
@@ -100,6 +106,50 @@ class _HostsScreenState extends State<HostsScreen> {
   }
 
   PeriscopeServer? _server;
+
+  /// How often saved hosts are checked while the list is in sight (the web
+  /// console's minute).
+  static const Duration recheckEvery = Duration(minutes: 1);
+  Timer? _recheckEvery;
+
+  /// When the hosts were last checked, by anything.
+  DateTime? _checkedAt;
+  bool _inFront = true;
+
+  /// Whether this page is the one showing (not a place behind another).
+  bool _shown = true;
+
+  /// Checks the saved hosts again, when that's wanted (Settings > Check
+  /// Hosts Automatically) and somebody can see the answer: the app in
+  /// front, this page showing with nothing over it, no check under way,
+  /// and the last one at least [after] ago.
+  void _recheck({Duration after = Duration.zero}) {
+    if (!mounted || !_inFront || !_shown || _probing) return;
+    if (!AppScope.of(context).settings.probeOnLaunch) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final last = _checkedAt;
+    if (last != null && clock.now().difference(last) < after) return;
+    unawaited(_refresh(server: false));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final front = state == AppLifecycleState.resumed;
+    if (front == _inFront) return;
+    _inFront = front;
+    // Back from somewhere else: what the dots say is from before.
+    if (front) _recheck(after: const Duration(seconds: 15));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Hidden places have their tickers off (FadeIndexedStack).
+    final shown = TickerMode.valuesOf(context).enabled;
+    if (shown == _shown) return;
+    _shown = shown;
+    if (shown) _recheck(after: recheckEvery);
+  }
 
   /// Everything listed, as last built: what the command bar finds.
   List<Host> _everything = const <Host>[];
@@ -266,6 +316,8 @@ class _HostsScreenState extends State<HostsScreen> {
   @override
   void dispose() {
     _server?.unwatch();
+    _recheckEvery?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     if (commandComputers == _commandEntries) commandComputers = null;
     HostRequests.instance.removeListener(_onHostRequests);
     unawaited(_commands?.cancel());
@@ -329,11 +381,16 @@ class _HostsScreenState extends State<HostsScreen> {
     }
   }
 
-  Future<void> _refresh() async {
+  /// Checks every saved host (and, unless it's the minute's own check, asks
+  /// the server for its computers, which it also keeps fresh by itself).
+  Future<void> _refresh({bool server = true}) async {
     final scope = AppScope.of(context);
-    unawaited(scope.server?.refresh());
+    if (server) unawaited(scope.server?.refresh());
     final shared = <Host>[for (final s in _sharedHere()) s.host];
     if (scope.hosts.hosts.isEmpty && shared.isEmpty) return;
+    if (_probing) return;
+    // From package:clock, which a test can move.
+    _checkedAt = clock.now();
     setState(() => _probing = true);
     final results = await scope.probe.probeAll(scope.hosts.hosts);
     final theirs = await scope.probe.probeAll(shared);

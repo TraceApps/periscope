@@ -853,13 +853,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsProbe.
   ///
   /// In en, this message translates to:
-  /// **'Check Hosts on Launch'**
+  /// **'Check Hosts Automatically'**
   String get settingsProbe;
 
   /// No description provided for @settingsProbeBody.
   ///
   /// In en, this message translates to:
-  /// **'A brief connection to each host to see if it\'s up. Turn off on metered connections.'**
+  /// **'A brief check of each host to see if it\'s up: when the app opens, each minute while the list is showing, and when you come back to it. Turn off on metered connections.'**
   String get settingsProbeBody;
 
   /// No description provided for @settingsWakeRouter.

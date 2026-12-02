@@ -73,7 +73,7 @@
     await Promise.all([
       loadDevices(),
       // Couldn't ask: the dots go back to what they last said, not Checking.
-      gateway ? api('GET', '/hosts-reachable').then((x) => (reach = { ...x })).catch(() => (reach = before)) : (reach = before),
+      gateway ? api('GET', '/hosts-reachable?fresh=1').then((x) => (reach = { ...x })).catch(() => (reach = before)) : (reach = before),
     ]);
     rechecking = false;
   }

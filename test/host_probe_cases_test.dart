@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:periscope/features/hosts/data/reachability_probe.dart';
 import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/hosts/model/host_os.dart';
 import 'package:periscope/features/hosts/model/same_machine.dart';
@@ -43,6 +44,23 @@ void main() {
             if (sameMachine(hosts, learner, h, key: (h) => keys[h.id])) h.id,
         ]..sort();
         expect(got, (c['expect']! as List).cast<String>());
+      });
+    }
+  });
+
+  group('which hosts are pinged before their port is knocked on', () {
+    for (final c in (doc['pings_first']! as List).cast<Map<String, Object?>>()) {
+      test(c['name']! as String, () {
+        final os = c['os'] as String?;
+        final host = Host(
+          id: 'h',
+          label: 'h',
+          address: '192.0.2.1',
+          protocol: Protocol.values.byName(c['protocol']! as String),
+          port: 1,
+          os: os == null ? null : HostOs(id: os, name: os, source: OsSource.hint, checked: DateTime(2026)),
+        );
+        expect(ReachabilityProbe.pingsFirst(host), c['expect']);
       });
     }
   });

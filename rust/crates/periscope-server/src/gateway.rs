@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use axum::Json;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use rusqlite::{OptionalExtension, params};
@@ -349,37 +349,41 @@ async fn wake_host(app: &Arc<App>, user: &User, ip: &ClientIp, id: i64, login: W
     Ok(Json(json!({ "ok": true, "relayed": !report.asked.is_empty(), "direct": report.direct, "through": report.asked })))
 }
 
-/// Whether the service a saved host is opened with answers (its port takes a
-/// TCP connection from the server, which is where the session will come from).
-/// Waiting for the port rather than a ping, as the app does: a machine answers
-/// ping seconds into waking, long before its desktop or SSH is ready.
-async fn answers(address: &str, port: i64, wait: Duration) -> bool {
-    let Ok(port) = u16::try_from(port) else { return false };
-    matches!(tokio::time::timeout(wait, tokio::net::TcpStream::connect((address.trim(), port))).await, Ok(Ok(_)))
-}
-
-/// Whether one host answers, for the page waiting for it to wake.
+/// Whether one host answers, for the page waiting for it to wake: checked as
+/// the dots are (reach.rs), now.
 pub async fn reachable(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
     require(&app)?;
     let row = usable_host(&app, &user, id)?.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."))?;
-    Ok(Json(json!({ "up": answers(&row.address, row.port, Duration::from_secs(2)).await })))
+    let options = serde_json::from_str::<Value>(&row.options).unwrap_or(Value::Null);
+    let up = match crate::reach::Target::of(&row.protocol, &row.address, row.port, &options) {
+        Some(target) => crate::reach::CHECKS.one(&crate::reach::Real, &target, Duration::from_secs(2)).await,
+        None => false,
+    };
+    Ok(Json(json!({ "up": up })))
 }
 
-/// Which of the hosts this person may open answer right now, all at once, for
-/// the dots on the list (by id: true or false).
-pub async fn reachable_all(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+#[derive(Deserialize)]
+pub struct Recheck {
+    /// Recheck All: asked for now, not what the last minute's check found.
+    #[serde(default)]
+    fresh: Option<String>,
+}
+
+/// Which of the hosts this person may open answer, for the dots on the list
+/// (by id: true or false). Every one of them, each checked at most once a
+/// minute whoever asks and from however many tabs (reach.rs).
+pub async fn reachable_all(State(app): State<Arc<App>>, user: User, Query(q): Query<Recheck>) -> ApiResult<Json<Value>> {
     require(&app)?;
-    let hosts: Vec<(i64, String, i64)> = {
+    let hosts: Vec<(i64, crate::reach::Target)> = {
         let db = app.db.lock().unwrap();
         visible_hosts(&db, &user, None)?
             .into_iter()
-            .filter_map(|h| Some((h["id"].as_i64()?, h["address"].as_str()?.to_owned(), h["port"].as_i64()?)))
-            .take(200)
+            .filter_map(|h| Some((h["id"].as_i64()?, crate::reach::Target::of(h["protocol"].as_str()?, h["address"].as_str()?, h["port"].as_i64()?, &h["options"])?)))
             .collect()
     };
-    let checks = hosts.into_iter().map(|(id, address, port)| async move { (id, answers(&address, port, Duration::from_millis(1500)).await) });
-    let found = futures_util::future::join_all(checks).await;
-    let out: serde_json::Map<String, Value> = found.into_iter().map(|(id, up)| (id.to_string(), json!(up))).collect();
+    let found = crate::reach::CHECKS.all(&crate::reach::Real, user.id, &hosts, q.fresh.is_some()).await;
+    // A host with nothing to check (a port that can't be one) isn't up.
+    let out: serde_json::Map<String, Value> = hosts.iter().map(|(id, _)| (id.to_string(), json!(found.get(id).copied().unwrap_or(false)))).collect();
     Ok(Json(Value::Object(out)))
 }
 

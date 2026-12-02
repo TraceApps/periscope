@@ -457,11 +457,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Fewer animations, whatever the system setting.';
 
   @override
-  String get settingsProbe => 'Check Hosts on Launch';
+  String get settingsProbe => 'Check Hosts Automatically';
 
   @override
   String get settingsProbeBody =>
-      'A brief connection to each host to see if it\'s up. Turn off on metered connections.';
+      'A brief check of each host to see if it\'s up: when the app opens, each minute while the list is showing, and when you come back to it. Turn off on metered connections.';
 
   @override
   String get settingsWakeRouter => 'Router';

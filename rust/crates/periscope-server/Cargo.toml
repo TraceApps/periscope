@@ -14,7 +14,7 @@ periscope-stream = { path = "../periscope-stream", default-features = false }
 str0m = { version = "0.24", default-features = false, features = ["rust-crypto"] }
 anyhow.workspace = true
 axum = { version = "0.8", features = ["ws"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "process"] }
 libc = "0.2"
 rusqlite = { version = "0.40", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
@@ -50,3 +50,6 @@ periscope-rdp = { path = "../periscope-rdp" }
 jpeg-encoder = "0.6"
 flate2 = "1"
 russh-sftp = "3.0.1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }

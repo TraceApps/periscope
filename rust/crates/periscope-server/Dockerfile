@@ -28,7 +28,7 @@ RUN cargo build --release -p periscope-server && \
     cp target/release/periscope-server /periscope-server
 
 FROM debian:12-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libasound2 libstdc++6 && \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libasound2 libstdc++6 iputils-ping && \
     rm -rf /var/lib/apt/lists/* && \
     useradd --system --uid 1000 --home /data periscope && mkdir /data && chown periscope /data
 COPY --from=server /periscope-server /usr/local/bin/periscope-server

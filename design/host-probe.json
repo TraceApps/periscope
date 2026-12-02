@@ -1,11 +1,21 @@
 {
- "_doc": "What a machine runs, its MAC, and where a terminal's shell is, asked over SSH, and which saved hosts are the same machine to share it with (same_machine): the commands and how their output reads, as both the app (lib/features/hosts/model/host_os.dart, lib/features/wake/mac_lookup.dart, lib/features/terminal/terminal_folder.dart) and the server (rust/crates/periscope-server/src/host_probe.rs, terminal_tools.rs) read them. Both test suites run every case here (test/host_probe_cases_test.dart and host_probe.rs), and check their commands are these. An expect lists only the fields it checks; null means nothing is recognized.",
+ "_doc": "What a machine runs, its MAC, and where a terminal's shell is, asked over SSH, and which saved hosts are the same machine to share it with (same_machine): the commands and how their output reads, as both the app (lib/features/hosts/model/host_os.dart, lib/features/wake/mac_lookup.dart, lib/features/terminal/terminal_folder.dart) and the server (rust/crates/periscope-server/src/host_probe.rs, terminal_tools.rs) read them. Both test suites run every case here (test/host_probe_cases_test.dart and host_probe.rs), and check their commands are these. An expect lists only the fields it checks; null means nothing is recognized. pings_first: which hosts a status check pings before it knocks on their port (reachability_probe.dart, the server's reach.rs).",
  "commands": {
   "os": "PATH=\"$PATH:/usr/sbin:/sbin:/usr/local/sbin\"; export PATH; echo @@OSRELEASE; cat /etc/os-release 2>/dev/null; echo @@UNAME; uname -srm 2>/dev/null; echo @@SWVERS; sw_vers 2>/dev/null; echo @@DEVICE; if [ \"$(uname -s)\" != Darwin ]; then for k in productid firmver buildno extendno DD_BOARD; do echo \"nvram.$k=$(nvram get $k 2>/dev/null)\"; done; fi; [ -r /tmp/sysinfo/model ] && echo \"model=$(cat /tmp/sysinfo/model)\"; [ -r /etc/board.info ] && grep \"^board.name=\" /etc/board.info | sed \"s/^board.name=/ubnt.board=/\"; echo \"ubnt.model=$(ubnt-device-info model 2>/dev/null)\"; [ -d /opt/vyatta ] && echo edgeos=1; [ -r /etc/platform ] && echo \"platform=$(cat /etc/platform)\"; [ -r /etc/version ] && echo \"etcversion=$(head -n1 /etc/version)\"; echo \"opnsense=$(opnsense-version 2>/dev/null)\"; [ -r /etc.defaults/VERSION ] && sed -n 's/^\\([a-z_]*\\)=\"\\(.*\\)\"$/syno.\\1=\\2/p' /etc.defaults/VERSION; [ -r /proc/sys/kernel/syno_hw_version ] && echo \"syno.model=$(cat /proc/sys/kernel/syno_hw_version)\"; echo \"qnap.model=$(getcfg System Model 2>/dev/null)\"; [ -d /home/pi/firewalla ] && echo firewalla=1; echo @@END",
   "mac": "d=$(ip route show default 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i==\"dev\"){print $(i+1);exit}}'); [ -n \"$d\" ] && cat \"/sys/class/net/$d/address\"",
   "windows": "cmd /c ver",
   "folder": "p=$(ps -o pid=,tty= --ppid $PPID 2>/dev/null | awk '$2 != \"?\" {print $1; exit}'); [ -n \"$p\" ] && readlink \"/proc/$p/cwd\""
  },
+ "pings_first": [
+  {"name": "a Linux remote desktop is pinged first (KDE's RDP server starts a session per knock)", "protocol": "rdp", "os": "arch", "expect": true},
+  {"name": "a remote desktop nothing is known about is pinged first", "protocol": "rdp", "os": null, "expect": true},
+  {"name": "VNC to a Mac is pinged first", "protocol": "vnc", "os": "macos", "expect": true},
+  {"name": "VNC with nothing known is pinged first", "protocol": "vnc", "os": null, "expect": true},
+  {"name": "Windows' remote desktop is knocked on: it announces nothing", "protocol": "rdp", "os": "windows", "expect": false},
+  {"name": "VNC to Windows is knocked on", "protocol": "vnc", "os": "windows", "expect": false},
+  {"name": "SSH is knocked on", "protocol": "ssh", "os": "arch", "expect": false},
+  {"name": "SFTP is knocked on", "protocol": "sftp", "os": null, "expect": false}
+ ],
  "cases": [
   {
    "name": "Arch, as Periscope was made on",

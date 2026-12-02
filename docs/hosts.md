@@ -132,6 +132,20 @@ help sessions first and what others shared with you last (an admin sees
 everyone else's computers too, under each person's name). The summary
 counts them all: "11 computers, 5 online, 2 asleep".
 
+**How a saved host's status is checked:** a host is Online when the port
+it's opened with takes a connection (from this device in the app; from the
+server in the web console, where its session will come from). A remote
+desktop that isn't known to be Windows is pinged first and its port tried
+only when the ping goes unanswered: KDE's RDP server, among others, starts
+a screen-sharing session for anything that connects, so a status check
+would fill that desktop's tray with sessions nobody opened. Hosts are
+checked when the list opens, each minute while it's showing and when you
+come back to it (the app: **Settings > Check Hosts Automatically**, on
+unless turned off; pull down or **Recheck All Hosts** asks now). The server
+checks each address once a minute at most, however many tabs and people
+have the list open. The server's own computers say for themselves whether
+they're on.
+
 - **Filters:** search, **Status** (All, Online, In Use, Asleep, Offline),
   **Kind** (Agent, RDP, VNC, SSH, SFTP) and **Tags**. The search box takes
   the web console's terms too: `tag:office`, `group:"Home Lab"`,
