@@ -124,7 +124,37 @@ struct Pending {
     challenge: Option<String>,
     /// Adding this provider to someone already signed in.
     link: Option<i64>,
+    /// Signing in again as someone already signed in, to prove it's them
+    /// (Set a Password): the person, and the stored hash of the session
+    /// that's then [fresh].
+    reauth: Option<(i64, String)>,
+    /// A browser sign-in that goes back to Account, not the start page.
+    to_account: bool,
     at: Instant,
+}
+
+/// How long after signing in (or in again) a session may do what needs a
+/// fresh sign-in: setting a password on an account that has none.
+pub(crate) const FRESH_FOR: Duration = Duration::from_secs(600);
+
+/// Sessions whose person signed in again at their provider, and when.
+fn confirmed() -> &'static Mutex<HashMap<String, Instant>> {
+    static CONFIRMED: OnceLock<Mutex<HashMap<String, Instant>>> = OnceLock::new();
+    CONFIRMED.get_or_init(Mutex::default)
+}
+
+/// Whether the session [stored] (its hash) signed in, or in again at its
+/// provider, in the last [FRESH_FOR].
+pub(crate) fn fresh(db: &rusqlite::Connection, stored: &str) -> bool {
+    let mut all = confirmed().lock().unwrap();
+    all.retain(|_, at| at.elapsed() < FRESH_FOR);
+    if all.contains_key(stored) {
+        return true;
+    }
+    db.query_row("SELECT created FROM sessions WHERE token = ?1", params![stored], |r| r.get::<_, Option<i64>>(0))
+        .ok()
+        .flatten()
+        .is_some_and(|created| now() - created < FRESH_FOR.as_secs() as i64)
 }
 
 fn pending() -> &'static Mutex<HashMap<String, Pending>> {
@@ -135,8 +165,11 @@ fn pending() -> &'static Mutex<HashMap<String, Pending>> {
 /// A signed-in app can't hand its session to the browser, so it asks for a
 /// ticket: good once, for two minutes, for adding a sign-in method to that
 /// one person (/auth/oidc/{id}/start?link=1&ticket=...).
-fn tickets() -> &'static Mutex<HashMap<String, (i64, Instant)>> {
-    static TICKETS: OnceLock<Mutex<HashMap<String, (i64, Instant)>>> = OnceLock::new();
+/// -> (the person, the stored hash of the session that asked, when).
+type Tickets = Mutex<HashMap<String, (i64, String, Instant)>>;
+
+fn tickets() -> &'static Tickets {
+    static TICKETS: OnceLock<Tickets> = OnceLock::new();
     TICKETS.get_or_init(Mutex::default)
 }
 
@@ -192,11 +225,12 @@ fn redeemed(r: &Redeem) -> ApiResult<String> {
     }
 }
 
-pub async fn link_ticket(user: User) -> ApiResult<Json<Value>> {
+pub async fn link_ticket(user: User, headers: HeaderMap) -> ApiResult<Json<Value>> {
     let ticket = crate::auth::token(24);
+    let session = crate::auth::cookie_token(&headers).map(|t| crate::auth::stored(&t)).unwrap_or_default();
     let mut all = tickets().lock().unwrap();
-    all.retain(|_, (_, at)| at.elapsed() < Duration::from_secs(120));
-    all.insert(ticket.clone(), (user.id, Instant::now()));
+    all.retain(|_, (_, _, at)| at.elapsed() < Duration::from_secs(120));
+    all.insert(ticket.clone(), (user.id, session, Instant::now()));
     Ok(Json(json!({ "ticket": ticket })))
 }
 
@@ -439,6 +473,12 @@ pub struct StartQuery {
     /// See [Pending::challenge].
     #[serde(default)]
     challenge: Option<String>,
+    /// "1": sign in again, to prove it's you (see [Pending::reauth]).
+    #[serde(default)]
+    reauth: Option<String>,
+    /// "account": a browser comes back to Account.
+    #[serde(default)]
+    next: Option<String>,
 }
 
 /// Sends the browser to the provider to sign in (or, with ?link=1 and a
@@ -465,25 +505,28 @@ pub async fn start(
     let Some(p) = load(&app, id).filter(|p| p.enabled) else {
         return failed(for_app, ret.as_deref(), "That sign-in isn't set up.");
     };
-    let link = if q.link.as_deref() == Some("1") {
+    let reauth = q.reauth.as_deref() == Some("1");
+    let (link, again) = if q.link.as_deref() == Some("1") || reauth {
         // A ticket, when there is one, decides who it's for: never fall back
         // to whoever this browser happens to be signed in as.
-        match &q.ticket {
-            Some(t) => match tickets().lock().unwrap().remove(t).filter(|(_, at)| at.elapsed() < Duration::from_secs(120)) {
-                Some((uid, _)) => Some(uid),
+        let who = match &q.ticket {
+            Some(t) => match tickets().lock().unwrap().remove(t).filter(|(_, _, at)| at.elapsed() < Duration::from_secs(120)) {
+                Some((uid, session, _)) => (uid, session),
                 None => return failed(for_app, ret.as_deref(), "That ran out. Try adding it again."),
             },
             None => match &user {
-                Ok(u) => Some(u.id),
+                Ok(u) => (u.id, crate::auth::cookie_token(&headers).map(|t| crate::auth::stored(&t)).unwrap_or_default()),
                 Err(_) => return failed(for_app, ret.as_deref(), "Sign in first, to add another way to."),
             },
-        }
+        };
+        if reauth { (None, Some(who)) } else { (Some(who.0), None) }
     } else {
-        None
+        (None, None)
     };
+    let to_account = q.next.as_deref() == Some("account");
     let challenge = q.challenge.clone().filter(|c| for_app && challenge_ok(c));
     let redirect = redirect_url(&app, &headers);
-    match begin(&p, &redirect, for_app, ret.clone(), challenge, link).await {
+    match begin(&p, &redirect, for_app, ret.clone(), challenge, link, again, to_account).await {
         Ok(url) => Redirect::to(&url).into_response(),
         Err(e) => {
             crate::log_line!("sso: couldn't start {}: {e:#}", p.name);
@@ -514,6 +557,8 @@ async fn begin(
     ret: Option<String>,
     app_challenge: Option<String>,
     link: Option<i64>,
+    reauth: Option<(i64, String)>,
+    to_account: bool,
 ) -> anyhow::Result<String> {
     let http = http()?;
     let client = client!(p, redirect, &http);
@@ -538,6 +583,8 @@ async fn begin(
             ret,
             challenge: app_challenge,
             link,
+            reauth,
+            to_account,
             at: Instant::now(),
         },
     );
@@ -603,6 +650,32 @@ pub async fn callback(
         }
     };
 
+    // Signing in again, to prove it's them: the provider's account must be
+    // theirs here; their session is then fresh for a while.
+    if let Some((uid, session)) = &wait.reauth {
+        let back = for_app.then(|| ret.unwrap_or(APP_RETURN));
+        let theirs = app
+            .db
+            .lock()
+            .unwrap()
+            .query_row("SELECT user_id FROM oidc_links WHERE provider_id = ?1 AND subject = ?2", params![p.id, who.subject], |r| r.get::<_, i64>(0))
+            .optional()
+            .ok()
+            .flatten()
+            == Some(*uid);
+        if !theirs {
+            let message = format!("That {} account isn't the one you sign in with here.", p.name);
+            return match back {
+                Some(back) => back_with(back, &format!("error={}", encode(&message))),
+                None => Redirect::to(&format!("/account?sso_error={}", encode(&message))).into_response(),
+            };
+        }
+        confirmed().lock().unwrap().insert(session.clone(), Instant::now());
+        return match back {
+            Some(back) => back_with(back, "confirmed=1"),
+            None => Redirect::to("/account?confirmed=1").into_response(),
+        };
+    }
     // Adding it to someone signed in already: asked first, by them.
     if let Some(uid) = wait.link {
         return ask_link(&app, &p, uid, &who, for_app.then(|| ret.unwrap_or(APP_RETURN)), wait.challenge.clone());
@@ -646,7 +719,7 @@ pub async fn callback(
         }
         return Redirect::to(&format!("{back}{join}token={token}")).into_response();
     }
-    let mut response = Redirect::to("/").into_response();
+    let mut response = Redirect::to(if wait.to_account { "/account" } else { "/" }).into_response();
     response
         .headers_mut()
         .insert(header::SET_COOKIE, session_cookie(&app, &token, SESSION_DAYS * 86_400));
@@ -1335,8 +1408,9 @@ pub async fn set_password_login(
 
 // What each person sees of it, in Account.
 
-pub async fn mine(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+pub async fn mine(State(app): State<Arc<App>>, user: User, headers: HeaderMap) -> ApiResult<Json<Value>> {
     let db = app.db.lock().unwrap();
+    let here = crate::auth::cookie_token(&headers).map(|t| crate::auth::stored(&t)).unwrap_or_default();
     let email: Option<String> = db.query_row("SELECT email FROM users WHERE id = ?1", params![user.id], |r| r.get(0))?;
     let has_password: bool = db.query_row("SELECT password != '' FROM users WHERE id = ?1", params![user.id], |r| r.get(0))?;
     let links: Vec<Value> = db
@@ -1358,7 +1432,10 @@ pub async fn mine(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
             Ok(json!({ "id": r.get::<_, i64>(0)?, "name": name, "logo": logo_for(&name, &issuer) }))
         })?
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Json(json!({ "email": email, "has_password": has_password, "links": links, "available": available })))
+    // An account with no password may set one while its sign-in is fresh
+    // (see [fresh]); otherwise it signs in again at its provider first.
+    let fresh = !has_password && fresh(&db, &here);
+    Ok(Json(json!({ "email": email, "has_password": has_password, "fresh": fresh, "links": links, "available": available })))
 }
 
 #[derive(Deserialize)]
@@ -1407,7 +1484,7 @@ pub async fn unlink(
     if !has_password && links <= 1 {
         return Err(ApiError::new(
             StatusCode::CONFLICT,
-            "It's the only way you can sign in. Set a password first, or add another.",
+            "It's the only way you can sign in. Set a password first (Account > Password), or add another.",
         ));
     }
     db.execute("DELETE FROM oidc_links WHERE user_id = ?1 AND provider_id = ?2", params![user.id, provider])?;
@@ -1449,6 +1526,28 @@ mod tests {
         db.execute("UPDATE users SET email = NULL WHERE id = 2", []).unwrap();
         db.execute("UPDATE users SET email = 'alex@example.com', email_proven = 1 WHERE id = 1", []).unwrap();
         assert_eq!(resolve_in(&db, &p, &alex, &ClientIp::default()).unwrap().0, 1);
+        drop(db);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_session_is_fresh_just_after_signing_in_or_in_again() {
+        let dir = std::env::temp_dir().join(format!("periscope-oidc-fresh-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Kim', 'kim', '', 'member', 0)", []).unwrap();
+        db.execute("INSERT INTO sessions (token, user_id, expires, created) VALUES ('new', 1, 9999999999, ?1)", params![now() - 60]).unwrap();
+        db.execute("INSERT INTO sessions (token, user_id, expires, created) VALUES ('old', 1, 9999999999, ?1)", params![now() - 3600]).unwrap();
+        db.execute("INSERT INTO sessions (token, user_id, expires) VALUES ('before', 1, 9999999999)", []).unwrap();
+        assert!(fresh(&db, "new"));
+        assert!(!fresh(&db, "old"));
+        assert!(!fresh(&db, "before"), "a sign-in from before the server kept when is never fresh");
+        assert!(!fresh(&db, "made-up"));
+        // Signed in again at the provider: fresh, for a while.
+        confirmed().lock().unwrap().insert("old".into(), Instant::now());
+        assert!(fresh(&db, "old"));
+        confirmed().lock().unwrap().insert("old".into(), Instant::now() - FRESH_FOR);
+        assert!(!fresh(&db, "old"));
         drop(db);
         std::fs::remove_dir_all(&dir).unwrap();
     }

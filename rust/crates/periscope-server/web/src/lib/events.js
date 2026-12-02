@@ -77,6 +77,8 @@ export function describe(e) {
       };
     case 'devices_signed_out':
       return { icon: 'sign-out', text: t('evDevicesSignedOut', { who, count: d.count ?? 0 }) };
+    case 'password_set':
+      return { icon: 'password', text: t('evPasswordSet', { who }) };
     case 'password_changed':
       return { icon: 'password', text: t('evPasswordChanged', { who }) };
     case 'password_reset':

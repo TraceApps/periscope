@@ -52,6 +52,7 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'device_signed_out',
     'devices_signed_out',
     'password_changed',
+    'password_set',
     'password_reset',
     'two_step_on',
     'two_step_off',

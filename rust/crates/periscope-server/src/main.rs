@@ -280,6 +280,7 @@ async fn main() -> Result<()> {
         .route("/me/picture", axum::routing::put(pictures::me_put).delete(pictures::me_delete))
         .route("/people/{id}/picture", get(pictures::person_get))
         .route("/me/password", axum::routing::put(people::change_password))
+        .route("/me/password/first", post(people::set_first_password))
         .route("/me/two-step", post(two_step::start))
         .route("/me/two-step/confirm", post(two_step::confirm))
         .route("/me/two-step/off", post(two_step::turn_off))

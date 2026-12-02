@@ -244,9 +244,20 @@ took it), and the server keeps it; it shows beside your name at the foot of
 the sidebar, on People, a person's page and the Share list. **Remove Photo**
 puts your initial back.
 
+### A password for an account a provider made
+
+An account a sign-in provider made has no password, so it can only sign in
+through that provider. **Account > Password** (in the app and the web
+console) lets it set one, so it can sign in without the provider too (or
+when the provider is down). With no current password to ask for, it needs a
+fresh sign-in instead: within 10 minutes of signing in with the provider, or
+after **Sign In Again with** the provider there, which has to be the
+provider account that signs in to it. Setting it signs every other device
+out and is recorded in Activity.
+
 ### Two-step verification
 
-Anyone can turn it on for their own account in **Account > Two-Step
+Anyone with a password can turn it on for their own account in **Account > Two-Step
 Verification > Set Up**: scan the QR code with an authenticator app (or
 type its key; on a phone, **Open in Authenticator App** hands it over), and
 enter the code it shows. Signing in, on the web and in
@@ -257,7 +268,9 @@ You get **ten recovery codes**, each good once, for when your phone isn't
 at hand. **Download** saves them as a file (the web and the app alike); keep
 them apart from your phone. **New Recovery Codes** makes a fresh set (the
 old ones stop working); **Turn Off** asks for your password, and says when
-it's off.
+it's off. It's asked for at password sign-in, so an account with no password
+can't turn it on (its provider asks for its own second step); one that had it
+on from before can turn it off without a password.
 
 An admin can turn it off for someone who's locked out (their phone lost,
 with their recovery codes): the shield button beside them in **People**.
@@ -377,7 +390,8 @@ while an admin can still sign in by an enabled provider, so turning that
 provider off brings passwords back. If the provider is ever the thing that's
 broken, start the server with `PERISCOPE_PASSWORD_LOGIN=on` to bring
 passwords back. That helps only someone with a password: an account the
-provider created has none, so keep at least one admin who has one. (From
+provider created has none until it sets one under Account > Password, so keep
+at least one admin who has one. (From
 the environment, `PERISCOPE_PASSWORD_LOGIN=off` waits until an admin has
 signed in by the provider, so it can't lock everyone out.) A provider can also come from the
 environment: see [the table above](#settings-from-the-environment). Client secrets are kept in the

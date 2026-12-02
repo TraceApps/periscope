@@ -165,6 +165,14 @@ pub fn sign_in(db: &Connection, user: i64, code: Option<&str>) -> rusqlite::Resu
 /// Starts setting it up: the secret, as a QR code for the app to scan and
 /// as text to type, good for a while.
 pub async fn start(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    // It's asked for at password sign-in; an account with no password signs
+    // in by its provider, which asks for its own.
+    if !has_password(&app.db.lock().unwrap(), user.id)? {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "Two-step verification is asked for at password sign-in. Set a password first.",
+        ));
+    }
     let mut secret = vec![0u8; 20];
     getrandom::getrandom(&mut secret).map_err(|e| anyhow::anyhow!("{e}"))?;
     let issuer = crate::settings::name(&app.db.lock().unwrap()).unwrap_or_else(|| "Periscope".to_owned());
@@ -234,7 +242,12 @@ pub async fn confirm(
 
 #[derive(Deserialize)]
 pub struct Password {
+    #[serde(default)]
     password: String,
+}
+
+fn has_password(db: &Connection, user: i64) -> rusqlite::Result<bool> {
+    db.query_row("SELECT password != '' FROM users WHERE id = ?1", params![user], |r| r.get(0))
 }
 
 fn password_right(db: &Connection, user: i64, password: &str) -> ApiResult<()> {
@@ -246,7 +259,8 @@ fn password_right(db: &Connection, user: i64, password: &str) -> ApiResult<()> {
     }
 }
 
-/// Turns it off, with the password.
+/// Turns it off, with the password. An account with no password (turned
+/// on before that was refused) has nothing it protects: off without one.
 pub async fn turn_off(
     State(app): State<Arc<App>>,
     user: User,
@@ -255,7 +269,9 @@ pub async fn turn_off(
 ) -> ApiResult<Json<Value>> {
     app.limits.check(&ip, crate::guard::Guess::SignIn)?;
     let db = app.db.lock().unwrap();
-    password_right(&db, user.id, &p.password).inspect_err(|_| app.limits.failed(&ip, crate::guard::Guess::SignIn))?;
+    if has_password(&db, user.id)? {
+        password_right(&db, user.id, &p.password).inspect_err(|_| app.limits.failed(&ip, crate::guard::Guess::SignIn))?;
+    }
     db.execute("UPDATE users SET totp_secret = NULL, totp_step = 0 WHERE id = ?1", params![user.id])?;
     db.execute("DELETE FROM recovery_codes WHERE user_id = ?1", params![user.id])?;
     activity::record(&db, Actor::User(&user), "two_step_off", None, json!({}), &ip);

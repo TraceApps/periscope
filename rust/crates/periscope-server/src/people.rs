@@ -604,6 +604,42 @@ pub async fn change_password(
     Ok(Json(json!({ "ok": true, "signed_out": ended })))
 }
 
+#[derive(Deserialize)]
+pub struct FirstPassword {
+    password: String,
+}
+
+/// A password for an account that has none (one a sign-in provider made),
+/// so it can sign in without the provider too. There's no current password
+/// to ask for, so it needs a fresh sign-in at the provider instead (see
+/// [crate::oidc::fresh]): a session left open somewhere can't be used to
+/// give the account a password someone else knows.
+pub async fn set_first_password(
+    State(app): State<Arc<App>>,
+    user: User,
+    headers: HeaderMap,
+    ip: ClientIp,
+    Json(p): Json<FirstPassword>,
+) -> ApiResult<Json<Value>> {
+    let db = app.db.lock().unwrap();
+    let stored: String = db.query_row("SELECT password FROM users WHERE id = ?1", params![user.id], |r| r.get(0))?;
+    if !stored.is_empty() {
+        return Err(ApiError::new(StatusCode::CONFLICT, "You have a password already: change it instead."));
+    }
+    let here = crate::auth::stored(&cookie_token(&headers).unwrap_or_default());
+    if !crate::oidc::fresh(&db, &here) {
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "Sign in again with your provider first: a password can be set for 10 minutes after.",
+        ));
+    }
+    check_password(&p.password, &[&user.name, &user.username], crate::settings::strong_passwords(&db))?;
+    db.execute("UPDATE users SET password = ?1 WHERE id = ?2", params![hash(&p.password)?, user.id])?;
+    let ended = db.execute("DELETE FROM sessions WHERE user_id = ?1 AND token != ?2", params![user.id, here])?;
+    activity::record(&db, Actor::User(&user), "password_set", None, json!({}), &ip);
+    Ok(Json(json!({ "ok": true, "signed_out": ended })))
+}
+
 fn role_now(db: &Connection, id: i64) -> rusqlite::Result<String> {
     db.query_row("SELECT role FROM users WHERE id = ?1", params![id], |r| r.get(0))
 }

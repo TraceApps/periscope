@@ -8116,6 +8116,54 @@ abstract class AppLocalizations {
   /// **'Enter your password to turn off two-step verification.'**
   String get accountTurnOffAsk;
 
+  /// No description provided for @accountPasswordSetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a Password'**
+  String get accountPasswordSetTitle;
+
+  /// No description provided for @accountPasswordSetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A password lets you sign in here without your provider too. To keep it yours, it can be set within 10 minutes of signing in with your provider.'**
+  String get accountPasswordSetBody;
+
+  /// No description provided for @accountPasswordSetAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In Again with {provider}'**
+  String accountPasswordSetAgain(String provider);
+
+  /// No description provided for @accountPasswordSetSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Password'**
+  String get accountPasswordSetSave;
+
+  /// No description provided for @accountPasswordSetDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Password set.'**
+  String get accountPasswordSetDone;
+
+  /// No description provided for @accountTwoStepNoPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked for at password sign-in. You sign in with a provider, which asks for its own: set a password to turn this on.'**
+  String get accountTwoStepNoPassword;
+
+  /// No description provided for @accountTwoStepOffNoPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off two-step verification? You sign in with a provider, so it isn\'t asked for.'**
+  String get accountTwoStepOffNoPassword;
+
+  /// No description provided for @evPasswordSet.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} set a password'**
+  String evPasswordSet(String who);
+
   /// No description provided for @accountSignIn.
   ///
   /// In en, this message translates to:

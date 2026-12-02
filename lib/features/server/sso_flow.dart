@@ -152,6 +152,23 @@ class SsoFlow {
     return null;
   }
 
+  /// Signs in again at [provider] as the person signed in ([ticket] as for
+  /// [link]), to prove it's them: the server then lets this sign-in do
+  /// what needs a fresh one (set a first password) for a while.
+  Future<void> signInAgain(
+    String address,
+    SsoProvider provider,
+    String ticket,
+  ) async {
+    final done = await _go(address, provider, <String, String>{
+      'reauth': '1',
+      'ticket': ticket,
+    });
+    if (done.queryParameters['confirmed'] != '1') {
+      throw ServerException(tr.serverSsoFailed);
+    }
+  }
+
   Future<Uri> _go(
     String address,
     SsoProvider provider,
@@ -221,6 +238,7 @@ class SsoFlow {
               uri.queryParameters.containsKey('token') ||
               uri.queryParameters.containsKey('linked') ||
               uri.queryParameters.containsKey('confirm') ||
+              uri.queryParameters.containsKey('confirmed') ||
               uri.queryParameters.containsKey('error'));
       request.response.headers
         ..contentType = ContentType.html

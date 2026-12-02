@@ -337,6 +337,38 @@ class _AccountScreenState extends State<AccountScreen>
     }
   }
 
+  /// A password for an account a provider made: while the sign-in is
+  /// fresh, set it; otherwise sign in again at [provider] first (through
+  /// the browser, as adding one is), which makes it fresh.
+  Future<void> _firstPassword(Map<String, Object?>? provider) async {
+    final l = context.l10n;
+    if (provider != null) {
+      final name = provider['name'] as String;
+      final id = (provider['id'] as num).toInt();
+      if (!await attempt(context, () async {
+        final ticket = await _server.ssoLinkTicket();
+        await SsoFlow.instance.signInAgain(
+          _server.url!,
+          SsoProvider(id, name),
+          ticket,
+        );
+      })) {
+        return;
+      }
+      await reload();
+      if (!mounted || data?.sso['fresh'] != true) return;
+    }
+    final signedOut = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ChangePassword(_server, first: true),
+    );
+    if (signedOut == null || !mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(l.accountPasswordSetDone)));
+    await reload();
+  }
+
   Future<void> _twoStepOn() async {
     final codes = await showDialog<List<String>>(
       context: context,
@@ -349,6 +381,26 @@ class _AccountScreenState extends State<AccountScreen>
 
   Future<void> _twoStepOff() async {
     final l = context.l10n;
+    // Without a password it protects nothing: off with a plain question.
+    if (data?.sso['has_password'] != true) {
+      if (!await confirmAction(
+            context,
+            title: l.accountTwoStep,
+            body: l.accountTwoStepOffNoPassword,
+            action: l.manageTurnOff,
+          ) ||
+          !mounted) {
+        return;
+      }
+      if (await attempt(
+        context,
+        () => _server.api('POST', '/me/two-step/off', body: const {}),
+        done: l.accountTwoStepTurnedOff,
+      )) {
+        await reload();
+      }
+      return;
+    }
     final password = await askPassword(
       context,
       title: l.accountTwoStep,
@@ -644,12 +696,29 @@ class _AccountScreenState extends State<AccountScreen>
               subtitle: l.accountPasswordBody,
               onTap: () => unawaited(_password()),
             )
-          else
+          else ...<Widget>[
             SettingsRow(
               icon: PsIcons.password,
               title: l.accountPassword,
-              subtitle: l.accountPasswordNone,
+              subtitle: '${l.accountPasswordNone} ${l.accountPasswordSetBody}',
             ),
+            // Set it now while the sign-in is fresh, or sign in again at
+            // the provider first (one button each, as the web's card).
+            if (a.sso['fresh'] == true)
+              SettingsLink(
+                icon: PsIcons.password,
+                title: l.accountPasswordSetTitle,
+                onTap: () => unawaited(_firstPassword(null)),
+              )
+            else
+              for (final link in links)
+                SettingsLink(
+                  icon: PsIcons.signIn,
+                  leading: providerLogo(link['logo']),
+                  title: l.accountPasswordSetAgain(link['name'] as String),
+                  onTap: () => unawaited(_firstPassword(link)),
+                ),
+          ],
         ],
       ),
       SettingsGroup(
@@ -658,8 +727,14 @@ class _AccountScreenState extends State<AccountScreen>
           SettingsRow(
             icon: PsIcons.shieldCheck,
             title: l.accountTwoStep,
-            subtitle: twoStep ? l.accountTwoStepOn(left) : l.accountTwoStepOff,
-            trailing: twoStep
+            subtitle: twoStep
+                ? l.accountTwoStepOn(left)
+                : hasPassword
+                ? l.accountTwoStepOff
+                : l.accountTwoStepNoPassword,
+            // It's asked for at password sign-in: without one, nothing to
+            // turn on.
+            trailing: twoStep || !hasPassword
                 ? null
                 : FilledButton.tonal(
                     onPressed: () => unawaited(_twoStepOn()),
@@ -667,15 +742,16 @@ class _AccountScreenState extends State<AccountScreen>
                   ),
           ),
           if (twoStep) ...<Widget>[
-            SettingsLink(
-              icon: PsIcons.lifebuoy,
-              title: l.accountRecoveryNew,
-              onTap: hasPassword ? () => unawaited(_newCodes()) : null,
-            ),
+            if (hasPassword)
+              SettingsLink(
+                icon: PsIcons.lifebuoy,
+                title: l.accountRecoveryNew,
+                onTap: () => unawaited(_newCodes()),
+              ),
             SettingsLink(
               icon: PsIcons.shieldCheck,
               title: l.manageTurnOff,
-              onTap: hasPassword ? () => unawaited(_twoStepOff()) : null,
+              onTap: () => unawaited(_twoStepOff()),
             ),
           ],
         ],
@@ -713,8 +789,12 @@ class _AccountScreenState extends State<AccountScreen>
 }
 
 class _ChangePassword extends StatefulWidget {
-  const _ChangePassword(this.server);
+  const _ChangePassword(this.server, {this.first = false});
   final PeriscopeServer server;
+
+  /// Setting one on an account that has none: no current password to ask
+  /// for (the server wants a fresh sign-in at the provider instead).
+  final bool first;
 
   @override
   State<_ChangePassword> createState() => _ChangePasswordState();
@@ -751,7 +831,7 @@ class _ChangePasswordState extends State<_ChangePassword> {
   }
 
   bool get _filled =>
-      _current.text.isNotEmpty &&
+      (widget.first || _current.text.isNotEmpty) &&
       _next.text.isNotEmpty &&
       _again.text.isNotEmpty;
 
@@ -766,13 +846,21 @@ class _ChangePasswordState extends State<_ChangePassword> {
       _error = null;
     });
     try {
-      final r = await widget.server.api(
-        'PUT',
-        '/me/password',
-        body: {'current': _current.text, 'password': _next.text},
-      );
-      // Whether other devices were signed out, said as the web says it.
-      final signedOut = r is Map && r['signed_out'] == true;
+      final r = widget.first
+          ? await widget.server.api(
+              'POST',
+              '/me/password/first',
+              body: {'password': _next.text},
+            )
+          : await widget.server.api(
+              'PUT',
+              '/me/password',
+              body: {'current': _current.text, 'password': _next.text},
+            );
+      // Whether other devices were signed out (the server says how many),
+      // said as the web says it.
+      final ended = r is Map ? r['signed_out'] : null;
+      final signedOut = ended == true || (ended is num && ended > 0);
       if (mounted) Navigator.of(context).pop(signedOut);
     } on ServerException catch (e) {
       if (mounted) {
@@ -788,20 +876,25 @@ class _ChangePasswordState extends State<_ChangePassword> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AlertDialog(
-      title: Text(l.accountPasswordChange),
+      title: Text(
+        widget.first ? l.accountPasswordSetTitle : l.accountPasswordChange,
+      ),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            PasswordField(
-              controller: _current,
-              labelText: l.accountPasswordCurrent,
-              autofocus: true,
-            ),
-            const SizedBox(height: Tk.s3),
+            if (!widget.first) ...<Widget>[
+              PasswordField(
+                controller: _current,
+                labelText: l.accountPasswordCurrent,
+                autofocus: true,
+              ),
+              const SizedBox(height: Tk.s3),
+            ],
             PasswordField(
               controller: _next,
+              autofocus: widget.first,
               labelText: l.accountPasswordNew,
               helperText: _strongAsked
                   ? l.accountPasswordHintStrong
@@ -849,7 +942,9 @@ class _ChangePasswordState extends State<_ChangePassword> {
           onPressed: _busy || !_filled || !_strongOk
               ? null
               : () => unawaited(_go()),
-          child: Text(l.accountPasswordChange),
+          child: Text(
+            widget.first ? l.accountPasswordSetSave : l.accountPasswordChange,
+          ),
         ),
       ],
     );

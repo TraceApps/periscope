@@ -153,6 +153,7 @@ pub const KINDS: &[&str] = &[
     "invite_made",
     "logs_fetched",
     "password_changed",
+    "password_set",
     "password_login_off",
     "password_login_on",
     "password_policy",

@@ -24,7 +24,20 @@
   // provider has none to change, or to confirm two-step changes with (the
   // app's Account says the same). Taken as yes until the server says.
   let hasPassword = $state(true);
-  api('GET', '/me/sso').then((info) => { hasPassword = info?.has_password !== false; }).catch(() => {});
+  // Without one, it can be set while this sign-in is fresh (signed in, or
+  // in again at the provider, in the last 10 minutes): the server says.
+  let fresh = $state(false);
+  let providers = $state([]);
+  function loadSso() {
+    api('GET', '/me/sso').then((info) => {
+      hasPassword = info?.has_password !== false;
+      fresh = info?.fresh === true;
+      providers = info?.links ?? [];
+    }).catch(() => {});
+  }
+  loadSso();
+  // Back from signing in again at the provider.
+  if (new URLSearchParams(location.search).has('confirmed')) history.replaceState(null, '', location.pathname);
 
   // Your photo: picked, cut to a square here, and kept by the server (the
   // app's Account does the same).
@@ -171,6 +184,25 @@
     busy = false;
   }
 
+  async function setFirstPassword(e) {
+    e.preventDefault();
+    passwordError = '';
+    if (password !== again) {
+      passwordError = t('backupPasswordMismatch');
+      return;
+    }
+    busy = true;
+    try {
+      await api('POST', '/me/password/first', { password });
+      password = again = '';
+      toast(t('accountPasswordSetDone'));
+      loadSso();
+    } catch (err) {
+      passwordError = err.message;
+    }
+    busy = false;
+  }
+
   async function savePassword(e) {
     e.preventDefault();
     passwordError = '';
@@ -234,10 +266,32 @@
   <WakeRoutersCard {user} />
 
   {#if !hasPassword}
-  <section class="card panel">
+  <form class="card panel" onsubmit={setFirstPassword}>
     <h2>{t('accountPassword')}</h2>
-    <p class="muted">{t('accountPasswordNone')}</p>
-  </section>
+    <p class="muted">{t('accountPasswordNone')} {t('accountPasswordSetBody')}</p>
+    {#if fresh}
+      <div class="field">
+        <label for="new">{t('accountPasswordNew')}</label>
+        <PasswordInput id="new" bind:value={password} autocomplete="new-password" minlength="10" required />
+        <span class="hint">{server.strongPasswords ? t('accountPasswordHintStrong') : t('serverPasswordHint')}</span>
+        <StrengthMeter {password} mine={[user.name, user.username]} strong={server.strongPasswords} bind:ok={strongEnough} />
+      </div>
+      <div class="field">
+        <label for="new-again">{t('accountPasswordAgain')}</label>
+        <PasswordInput id="new-again" bind:value={again} autocomplete="new-password" required />
+      </div>
+      {#if passwordError}<p class="error" role="alert">{passwordError}</p>{/if}
+      <div class="end">
+        <button class="button primary" disabled={busy || !strongEnough}>{t('accountPasswordSetSave')}</button>
+      </div>
+    {:else}
+      <div class="end wrap">
+        {#each providers as p (p.id)}
+          <a class="button" href="/auth/oidc/{p.id}/start?reauth=1&next=account">{#if p.logo}<img class="logo" src="/sso/{p.logo}.svg" alt="" width="18" height="18" />{/if}{t('accountPasswordSetAgain', { provider: p.name })}</a>
+        {/each}
+      </div>
+    {/if}
+  </form>
   {:else}
   <form class="card panel" onsubmit={savePassword}>
     <h2>{t('accountPassword')}</h2>
@@ -267,16 +321,19 @@
     <h2>{t('accountTwoStep')}</h2>
     {#if twoStep}
       <p class="muted">{t('accountTwoStepOn', { left: codesLeft })}</p>
+    {:else if !hasPassword}
+      <p class="muted">{t('accountTwoStepNoPassword')}</p>
     {:else}
       <p class="muted">{t('accountTwoStepOff')}</p>
     {/if}
     {#if twoStepError && !setup && !confirming}<p class="error" role="alert">{twoStepError}</p>{/if}
     <div class="end">
       {#if twoStep}
-        <!-- Both are confirmed with the password: without one, there's none to give. -->
-        <button class="button" type="button" disabled={!hasPassword} onclick={() => { confirming = 'codes'; twoStepError = ''; }}>{t('accountRecoveryNew')}</button>
-        <button class="button" type="button" disabled={!hasPassword} onclick={() => { confirming = 'off'; twoStepError = ''; }}>{t('manageTurnOff')}</button>
-      {:else}
+        <!-- Both are confirmed with the password. Without one, it protects
+             nothing: no new codes, and off with a plain question. -->
+        {#if hasPassword}<button class="button" type="button" onclick={() => { confirming = 'codes'; twoStepError = ''; }}>{t('accountRecoveryNew')}</button>{/if}
+        <button class="button" type="button" onclick={() => { confirming = 'off'; twoStepError = ''; }}>{t('manageTurnOff')}</button>
+      {:else if hasPassword}
         <button class="button primary" type="button" onclick={startSetup}>{t('manageTurnOn')}</button>
       {/if}
     </div>
@@ -327,11 +384,13 @@
     onClose={() => { confirming = null; confirmPassword = ''; twoStepError = ''; }}>
     {#snippet children()}
       <p class="muted">
-        {confirming === 'off' ? t('accountTurnOffAsk') : t('accountRecoveryAsk')}
+        {confirming === 'off' ? (hasPassword ? t('accountTurnOffAsk') : t('accountTwoStepOffNoPassword')) : t('accountRecoveryAsk')}
       </p>
       <form id="with-password" onsubmit={withPassword} class="field">
-        <label for="confirm-password">{t('accountPassword')}</label>
-        <PasswordInput id="confirm-password" bind:value={confirmPassword} autocomplete="current-password" required />
+        {#if hasPassword}
+          <label for="confirm-password">{t('accountPassword')}</label>
+          <PasswordInput id="confirm-password" bind:value={confirmPassword} autocomplete="current-password" required />
+        {/if}
       </form>
       {#if twoStepError}<p class="error" role="alert">{twoStepError}</p>{/if}
     {/snippet}
@@ -349,6 +408,8 @@
   .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
   .card h2 { font-size: var(--fs-name); }
   .end { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+  .end.wrap { flex-wrap: wrap; }
+  .end.wrap .button { display: inline-flex; align-items: center; gap: var(--s2); }
   .hint { font-size: var(--fs-meta); color: var(--text-3); }
   .qr { align-self: center; width: 200px; height: 200px; padding: var(--s2); border-radius: var(--r-md); background: #fff; }
   .qr :global(svg) { display: block; width: 100%; height: 100%; }

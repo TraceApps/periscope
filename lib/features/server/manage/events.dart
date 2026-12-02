@@ -141,6 +141,8 @@ EventLine describeEvent(
         PsIcons.signOut,
         l.evDevicesSignedOut(who, (d['count'] as num?)?.toInt() ?? 0),
       );
+    case 'password_set':
+      return EventLine(PsIcons.password, l.evPasswordSet(who));
     case 'password_changed':
       return EventLine(PsIcons.password, l.evPasswordChanged(who));
     case 'password_reset':

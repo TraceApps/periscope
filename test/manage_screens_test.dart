@@ -63,6 +63,11 @@ class _Fake {
 
   /// A provider the person could add (Account > Sign-In Methods).
   bool ssoToAdd = false;
+
+  /// An account a provider made: no password, and whether its sign-in is
+  /// fresh enough to set one.
+  bool noPassword = false;
+  bool fresh = false;
   final List<(String, String, String)> changes = <(String, String, String)>[];
 
   /// Every request, to see what was asked for.
@@ -193,7 +198,8 @@ class _Fake {
       case ('GET', '/api/me/sso'):
         return ok({
           'email': 'jay@example.com',
-          'has_password': true,
+          'has_password': !noPassword,
+          'fresh': fresh,
           'links': [
             {'id': 1, 'name': 'Dex', 'email': 'jay@example.com'},
           ],
@@ -201,6 +207,11 @@ class _Fake {
             if (ssoToAdd) {'id': 2, 'name': 'Example ID'},
           ],
         });
+      case ('POST', '/api/me/password/first'):
+        noPassword = false;
+        return ok({'ok': true, 'signed_out': 0});
+      case ('POST', '/api/me/two-step/off'):
+        return ok({'ok': true});
       case ('POST', '/api/me/sso/link-ticket'):
         return ok({'ticket': 'tk'});
       case ('GET', '/api/me/sso/confirm/held'):
@@ -2479,6 +2490,81 @@ void main() {
       }
     });
   }
+
+  testWidgets('an account a provider made can set a password after signing '
+      'in again', (tester) async {
+    final fake = await open(tester, const _Launcher());
+    fake.noPassword = true;
+    final flow = SsoFlow.instance
+      ..forceLink = true
+      ..open = (uri) async {
+        expect(uri.queryParameters['reauth'], '1');
+        expect(uri.queryParameters['ticket'], 'tk');
+        fake.fresh = true;
+        Future<void>.delayed(Duration.zero, () {
+          SsoFlow.instance.deliver(
+            Uri.parse('periscope://oidc-callback/?confirmed=1'),
+          );
+        });
+        return true;
+      };
+    addTearDown(() => flow.forceLink = null);
+    await tester.tap(find.text('Account'));
+    await settle(tester);
+    await tester.scrollUntilVisible(
+      find.text('Sign In Again with Dex'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Sign In Again with Dex'));
+    await settle(tester);
+    expect(find.text('Set a Password'), findsWidgets);
+    final fields = find.byType(TextField);
+    expect(fields, findsNWidgets(2), reason: 'no current password asked');
+    await tester.enterText(fields.at(0), 'a-long-enough-password-77');
+    await tester.enterText(fields.at(1), 'a-long-enough-password-77');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Set Password'));
+    await settle(tester);
+    expect(
+      fake.changes,
+      contains((
+        'POST',
+        '/api/me/password/first',
+        '{"password":"a-long-enough-password-77"}',
+      )),
+    );
+    expect(find.text('Password set.'), findsOneWidget);
+  });
+
+  testWidgets('two-step with no password: off without one, never on', (
+    tester,
+  ) async {
+    final fake = await open(tester, const _Launcher());
+    fake.noPassword = true;
+    await tester.tap(find.text('Account'));
+    await settle(tester);
+    expect(find.text('Turn On'), findsNothing);
+    expect(find.text('New Recovery Codes'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Turn Off'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Turn Off'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        "Turn off two-step verification? You sign in with a provider, so it "
+        "isn't asked for.",
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'Turn Off'));
+    await settle(tester);
+    expect(fake.changes.last, ('POST', '/api/me/two-step/off', '{}'));
+  });
 
   testWidgets('account on a server from before Signed-In Devices leaves it out', (
     tester,

@@ -4851,6 +4851,37 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter your password to turn off two-step verification.';
 
   @override
+  String get accountPasswordSetTitle => 'Set a Password';
+
+  @override
+  String get accountPasswordSetBody =>
+      'A password lets you sign in here without your provider too. To keep it yours, it can be set within 10 minutes of signing in with your provider.';
+
+  @override
+  String accountPasswordSetAgain(String provider) {
+    return 'Sign In Again with $provider';
+  }
+
+  @override
+  String get accountPasswordSetSave => 'Set Password';
+
+  @override
+  String get accountPasswordSetDone => 'Password set.';
+
+  @override
+  String get accountTwoStepNoPassword =>
+      'Asked for at password sign-in. You sign in with a provider, which asks for its own: set a password to turn this on.';
+
+  @override
+  String get accountTwoStepOffNoPassword =>
+      'Turn off two-step verification? You sign in with a provider, so it isn\'t asked for.';
+
+  @override
+  String evPasswordSet(String who) {
+    return '$who set a password';
+  }
+
+  @override
   String get accountSignIn => 'Sign-In Methods';
 
   @override
