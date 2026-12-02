@@ -191,6 +191,10 @@ const PANICKED: i32 = 101;
 /// too: there it ends as well, which says more than a program that stays
 /// and does nothing).
 fn looked_after() -> bool {
+    // Never in this program's own tests, where a failed one must be told.
+    if cfg!(test) {
+        return false;
+    }
     #[cfg(windows)]
     {
         crate::win::paths::service_mode()

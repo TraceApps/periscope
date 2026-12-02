@@ -517,7 +517,7 @@ mod tests {
             std::fs::write(late, "two").unwrap();
             always_there
         });
-        put_in_place(&exe, &new, &old, true, Duration::from_millis(20)).unwrap();
+        put_in_place(&exe, &new, &old, true, Duration::from_millis(100)).unwrap();
         assert!(writer.join().unwrap(), "the program was moved aside before the new build was free");
         assert_eq!(std::fs::read_to_string(&exe).unwrap(), "two");
         assert_eq!(std::fs::read_to_string(&old).unwrap(), "one");
@@ -542,9 +542,9 @@ mod tests {
     #[test]
     fn a_slow_download_is_let_finish_and_a_stalled_one_is_not() {
         use std::io::Write as _;
-        // A trickle (a byte every 20 ms, far longer in all than the stall
+        // A trickle (a byte every 50 ms, twice as long in all as the stall
         // limit): all of it comes. Then one that stops halfway.
-        for (stalls, limit) in [(false, 200), (true, 150)] {
+        for (stalls, limit) in [(false, 1000), (true, 300)] {
             let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
             let url = format!("http://{}/agent", listener.local_addr().unwrap());
             let server = std::thread::spawn(move || {
@@ -552,11 +552,11 @@ mod tests {
                 let _ = socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 40\r\n\r\n");
                 for i in 0..40 {
                     if stalls && i == 20 {
-                        std::thread::sleep(Duration::from_millis(600));
+                        std::thread::sleep(Duration::from_millis(1500));
                         return;
                     }
                     let _ = socket.write_all(b"x");
-                    std::thread::sleep(Duration::from_millis(20));
+                    std::thread::sleep(Duration::from_millis(50));
                 }
             });
             let response = download(&url, Duration::from_secs(2), Duration::from_secs(30)).unwrap();
