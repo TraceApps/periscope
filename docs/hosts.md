@@ -48,9 +48,13 @@ them. **Add Host** asks for:
   for accounts with no shell, or a machine you use as a file server), RDP or
   VNC. The port fills in with the usual one (22, 3389, 5900); change it if
   the server listens elsewhere.
-- **Address**: a hostname, an IP address, or a Tailscale name.
+- **Address**: a hostname, an IP address, or a Tailscale name. Paste
+  `jay@desk.example.com:2222` or `ssh://desk.example.com` and the app puts
+  each part in its own field.
 - **Username and password**: optional. Anything left empty is asked for when
   you connect. Passwords are kept in the system keychain, never in a file.
+  Leaving the password empty while editing keeps the saved one; **Forget
+  Saved Password** clears it when you save.
 - **Group**: the section the host list shows it under ("Home", "Work",
   "Lab"). Tap a group's heading to fold it away; its **...** menu renames
   or ungroups it. A host's own menu has **Move to Group**, and on a
@@ -74,6 +78,14 @@ shows a tip under Protocol: what Periscope Agent would add on that computer
 server from anywhere), with **Add Agent** (Add Computer, for another
 computer) and **Dismiss**, which hides it on this device for good. The web
 console's editor has the same, per browser. It never shows in a session.
+
+Closing the editor with something changed (the X, Escape, a click beside it,
+or the back gesture) asks **Discard Changes?** first, in the app and the web
+console. **Delete Host** in the editor asks the same question as the card's
+menu: its saved password, preview and port forwards go with it, and the
+question names any hosts that connect through it (a jump host) and any
+hosts and computers that wake through it (Wake Through), which stop working
+until they're changed.
 
 ## Quick Connect
 

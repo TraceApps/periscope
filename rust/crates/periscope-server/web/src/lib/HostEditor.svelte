@@ -21,7 +21,9 @@
   // onStale: saving was refused because it changed elsewhere; the list
   // fetches the newer copy.
   // onAddAgent: Add Computer, for this machine (the agent tip's Add Agent).
-  let { host, hosts = [], user, router = false, onClose, onOpen, onStale = () => {}, onAddAgent = null } = $props();
+  // onDelete(host): Delete Host, for the list to ask its question (the
+  // card menu's); the editor stays under it until the host is gone.
+  let { host, hosts = [], user, router = false, onClose, onOpen, onStale = () => {}, onAddAgent = null, onDelete = null } = $props();
 
   // One of your own RDP or VNC computers: what Periscope Agent would add,
   // until dismissed in this browser (as the app's editor, per device).
@@ -38,6 +40,14 @@
   let error = $state('');
   let busy = $state(false);
   let forgetting = $state(false);
+
+  // What the form held as it opened: closing with anything else asks first
+  // (the X, Escape and Cancel; the app's editor does the same).
+  const snapshot = () => JSON.stringify({ ...editing, tagText: cleanTags((editing.tagText ?? '').split(',')).join(', ') });
+  const opened = snapshot();
+  let leaving = false;
+  let discarding = $state(false);
+  const held = () => !leaving && snapshot() !== opened;
 
   function protocolChanged() {
     // The port follows the protocol while it's still one of the usual ones.
@@ -84,7 +94,8 @@
     try {
       const body = { label: (editing.label ?? '').trim() || address, protocol: editing.protocol, address, port: Number(editing.port) || defaults[editing.protocol], username: editing.username, group: '', auth: editing.protocol === 'rdp' ? (editing.auth || 'auto') : 'auto', options: cleanOptions(), temporary: true };
       const { id } = await api('POST', '/hosts', body);
-      close();
+      leaving = true;
+      close(true);
       onOpen({ ...body, id, mine: true });
     } catch (e) {
       error = e.message;
@@ -163,7 +174,8 @@
   }
 </script>
 
-<Modal title={editing.id ? t('editorEditTitle') : router ? t('wakeRouterAddTitle') : t('editorAddTitle')} onClose={() => onClose(editing.id && !host.id ? editing.id : null)}>
+<Modal title={editing.id ? t('editorEditTitle') : router ? t('wakeRouterAddTitle') : t('editorAddTitle')} onClose={() => onClose(editing.id && !host.id ? editing.id : null)}
+  {held} onHeld={() => (discarding = true)}>
   {#snippet children(close)}
     <form class="form" onsubmit={(e) => { e.preventDefault(); save(); }}>
       <!-- As the app's editor, in its order: Protocol, Connection, Display,
@@ -260,11 +272,23 @@
       {#if editing.id && editing.modified}<span class="field-hint">{t('hostEditorLastEdited', { when: edited(editing.modified) })}</span>{/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <div class="end">
+        {#if editing.id && editing.mine && !router && onDelete}
+          <button class="button text danger-text delete" type="button" disabled={busy} onclick={() => onDelete(host)}><Icon name="trash" size={18} />{t('editorDeleteHost')}</button>
+        {/if}
         <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
         {#if !editing.id && !router}<button class="button" type="button" disabled={busy} onclick={() => quickConnect(close)}>{t('quickTitle')}</button>{/if}
         <button class="button primary" disabled={busy}>{editing.id ? t('editorSave') : t('editorAdd')}</button>
       </div>
     </form>
+    {#if discarding}
+      <Modal title={t('editorDiscardTitle')} onClose={() => (discarding = false)}>
+        {#snippet children()}<p class="muted">{t('editorDiscardBody')}</p>{/snippet}
+        {#snippet footer(keep)}
+          <button class="button text" type="button" onclick={keep}>{t('editorKeepEditing')}</button>
+          <button class="button danger" type="button" onclick={() => { leaving = true; discarding = false; close(true); }}>{t('commonDiscard')}</button>
+        {/snippet}
+      </Modal>
+    {/if}
   {/snippet}
 </Modal>
 
@@ -283,7 +307,8 @@
   .check { display: flex; gap: var(--s2); align-items: center; font-size: var(--fs-body); font-weight: 400; }
   .two { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: var(--s3); }
   .two > .field, .two input { min-width: 0; }
-  .end { display: flex; justify-content: flex-end; gap: var(--s2); }
+  .end { display: flex; justify-content: flex-end; gap: var(--s2); flex-wrap: wrap; }
+  .end .delete { margin-right: auto; }
   .field-hint { font-size: var(--fs-meta); font-weight: 400; color: var(--text-3); }
   .small { font-size: var(--fs-meta); }
   h3 { margin: 10px 0 0; font-size: var(--fs-meta); font-weight: 700; color: var(--text-2); }

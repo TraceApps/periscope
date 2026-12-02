@@ -1,0 +1,307 @@
+// The host editor never throws edits away without asking (the web console's
+// editor does the same), splits a pasted address into its fields, and
+// deletes with the one question the card's menu asks.
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:periscope/app/app_scope.dart';
+import 'package:periscope/core/settings/settings_store.dart';
+import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/features/discovery/network_scan.dart';
+import 'package:periscope/features/hosts/data/host_store.dart';
+import 'package:periscope/features/hosts/data/reachability_probe.dart';
+import 'package:periscope/features/hosts/model/host.dart';
+import 'package:periscope/features/hosts/ui/host_delete.dart';
+import 'package:periscope/features/hosts/ui/host_editor.dart';
+import 'package:periscope/features/hosts/ui/quick_connect.dart';
+import 'package:periscope/features/keys/key_store.dart';
+import 'package:periscope/features/previews/preview_store.dart';
+import 'package:periscope/features/server/periscope_server.dart';
+import 'package:periscope/features/sessions/session_manager.dart';
+import 'package:periscope/features/tunnels/tunnel_manager.dart';
+import 'package:periscope/features/vault/vault.dart';
+import 'package:periscope/features/wake/wake_service.dart';
+import 'package:periscope/l10n/l10n.dart';
+
+const _router = Host(
+  id: 'r1',
+  label: 'Router',
+  address: '192.0.2.1',
+  protocol: Protocol.ssh,
+  port: 22,
+  username: 'admin',
+);
+const _desk = Host(
+  id: 'd1',
+  label: 'Desk',
+  address: '192.0.2.10',
+  protocol: Protocol.rdp,
+  port: 3389,
+  wakeViaId: 'r1',
+  macAddress: 'aa:bb:cc:dd:ee:ff',
+);
+const _nas = Host(
+  id: 'n1',
+  label: 'NAS',
+  address: '192.0.2.11',
+  protocol: Protocol.ssh,
+  port: 22,
+  jumpHostId: 'r1',
+);
+const _pi = Host(
+  id: 'p1',
+  label: 'Pi',
+  address: '192.0.2.12',
+  protocol: Protocol.ssh,
+  port: 22,
+  jumpHostId: 'r1',
+);
+
+void main() {
+  late Directory dir;
+  late HostStore hosts;
+  bool? result;
+
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('periscope-editor-close');
+    NetworkScanner.offline = true;
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
+    result = null;
+  });
+  tearDown(() {
+    NetworkScanner.offline = false;
+    dir.deleteSync(recursive: true);
+  });
+
+  Future<void> open(
+    WidgetTester tester,
+    Host host, {
+    Size size = const Size(900, 1600),
+    Map<String, String> secrets = const <String, String>{},
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    FlutterSecureStorage.setMockInitialValues(secrets);
+    hosts = HostStore(directoryOverride: dir);
+    await tester.runAsync(() async {
+      await hosts.load();
+      await hosts.restore(<Host>[_router, _desk, _nas, _pi], replace: true);
+    });
+    await tester.pumpWidget(
+      AppScope(
+        hosts: hosts,
+        settings: SettingsStore(directoryOverride: dir),
+        vault: Vault(),
+        probe: const ReachabilityProbe(),
+        wake: const WakeService(),
+        keys: KeyStore(vault: Vault(), directoryOverride: dir),
+        tunnels: TunnelManager(),
+        sessions: SessionManager(),
+        previews: PreviewStore(directoryOverride: dir),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: buildTheme(Brightness.dark),
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async =>
+                  result = await showHostEditor(context, existing: host),
+              child: const Text('Edit'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Edit'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
+  // Real file and keychain work, a step at a time between frames.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pumpAndSettle();
+  }
+
+  Finder field(String label) => find.widgetWithText(TextFormField, label);
+
+  testWidgets('nothing changed: the X, Escape and a click beside it close at '
+      'once', (tester) async {
+    await open(tester, _nas);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Host'), findsNothing);
+    expect(find.text('Discard Changes?'), findsNothing);
+    expect(result, isFalse);
+  });
+
+  testWidgets('something changed: the X asks, Keep Editing stays with what '
+      'was typed, Discard closes', (tester) async {
+    await open(tester, _nas);
+    await tester.enterText(field('Name'), 'NAS in the attic');
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard Changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep Editing'));
+    await tester.pumpAndSettle();
+    expect(find.text('NAS in the attic'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.text('NAS in the attic'), findsNothing);
+    expect(result, isFalse);
+    expect(hosts.hosts.firstWhere((h) => h.id == 'n1').label, 'NAS');
+  });
+
+  testWidgets('Escape and a click beside the dialog ask too', (tester) async {
+    await open(tester, _nas);
+    await tester.enterText(field('Name'), 'Changed');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Discard Changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep Editing'));
+    await tester.pumpAndSettle();
+    // Beside the dialog (it's 600 wide in a 900 window).
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard Changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep Editing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Changed'), findsOneWidget);
+  });
+
+  testWidgets('a phone\'s back gesture asks too', (tester) async {
+    await open(tester, _nas, size: const Size(400, 800));
+    await tester.enterText(field('Name'), 'Changed');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard Changes?'), findsOneWidget);
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Host'), findsNothing);
+  });
+
+  testWidgets('a pasted user@host:port goes into its fields', (tester) async {
+    await open(tester, _nas);
+    await tester.enterText(field('Address'), 'jay@files.example.com:2222');
+    await tester.pump();
+    TextFormField f(String label) => tester.widget<TextFormField>(field(label));
+    expect(f('Address').controller!.text, 'files.example.com');
+    expect(f('Port').controller!.text, '2222');
+    expect(f('Username').controller!.text, 'jay');
+  });
+
+  test('what counts as a pasted address with more than an address in it', () {
+    final a = QuickTarget.pasted('jay@desk.lan:2222')!;
+    expect((a.target.address, a.target.port, a.target.username, a.named), (
+      'desk.lan',
+      2222,
+      'jay',
+      false,
+    ));
+    final b = QuickTarget.pasted('ssh://desk.lan')!;
+    expect((b.target.address, b.target.protocol, b.named), (
+      'desk.lan',
+      Protocol.ssh,
+      true,
+    ));
+    // A port says where, not what kind: the editor's own choice stays.
+    expect(QuickTarget.pasted('192.0.2.5:3389')!.named, isFalse);
+    // A plain address is left alone, an IPv6 one too.
+    expect(QuickTarget.pasted('192.0.2.5'), isNull);
+    expect(QuickTarget.pasted('desk.lan'), isNull);
+    expect(QuickTarget.pasted('fe80::1'), isNull);
+    expect(QuickTarget.pasted('not an address'), isNull);
+  });
+
+  testWidgets('Forget Saved Password clears it on Save, and only then', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      _nas,
+      secrets: <String, String>{'host.n1.password': 'hunter2'},
+    );
+    await settle(tester);
+    final vault = Vault();
+    final key = (await tester.runAsync(() => vault.password('n1')))!;
+    expect(key, 'hunter2');
+    await tester.tap(find.text('Forget Saved Password'));
+    await tester.pump();
+    expect(
+      find.text('The saved password is forgotten when you save.'),
+      findsOneWidget,
+    );
+    // Not yet: closing without saving keeps it (after the question).
+    expect(await tester.runAsync(() => vault.password('n1')), 'hunter2');
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(await tester.runAsync(() => vault.password('n1')), isNull);
+    expect(result, isTrue);
+  });
+
+  test('the hosts that lean on one: those that connect and wake through it',
+      () {
+    final all = <Host>[_router, _desk, _nas, _pi];
+    final leaning = hostDependants(all, _router);
+    expect(leaning.connect, <String>['NAS', 'Pi']);
+    expect(leaning.wake, <String>['Desk']);
+    // A server computer woken through it is named with the hosts.
+    const studio = ServerDevice(
+      id: 7,
+      name: 'Studio',
+      owner: 'me',
+      group: '',
+      fingerprint: '',
+      online: false,
+      about: <String, Object?>{},
+      wakeVia: 'r1',
+    );
+    expect(
+      hostDependants(all, _router, devices: const <ServerDevice>[studio]).wake,
+      <String>['Desk', 'Studio'],
+    );
+    final none = hostDependants(all, _desk);
+    expect(none.connect, isEmpty);
+    expect(none.wake, isEmpty);
+  });
+
+  testWidgets('Delete in the editor asks the card menu\'s question, naming '
+      'what connects and wakes through it', (tester) async {
+    await open(tester, _router);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete Router?'), findsOneWidget);
+    expect(
+      find.text(
+        'Its saved password, preview and port forwards go with it. This '
+        "can't be undone.",
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        "NAS and Pi connect through it, and won't until that's changed.",
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text("Desk wakes through it, and won't until that's changed."),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await settle(tester);
+    expect(hosts.hosts.any((h) => h.id == 'r1'), isFalse);
+    expect(result, isTrue);
+  });
+}

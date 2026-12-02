@@ -1212,14 +1212,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorDeleteHost => 'Delete Host';
 
   @override
-  String get editorDeleteTitle => 'Delete Host?';
-
-  @override
-  String editorDeleteBody(String name) {
-    return '$name will be removed, along with its saved password and preview.';
-  }
-
-  @override
   String get editorAgentTipTitle => 'Add Periscope Agent to This Computer';
 
   @override
@@ -10783,4 +10775,48 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get editorDiscardTitle => 'Discard Changes?';
+
+  @override
+  String get editorDiscardBody => 'What you changed here isn\'t saved yet.';
+
+  @override
+  String get editorKeepEditing => 'Keep Editing';
+
+  @override
+  String get commonDiscard => 'Discard';
+
+  @override
+  String hostsDeleteJumpFor(String names, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'connect',
+      one: 'connects',
+    );
+    return '$names $_temp0 through it, and won\'t until that\'s changed.';
+  }
+
+  @override
+  String hostsDeleteWakeFor(String names, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'wake',
+      one: 'wakes',
+    );
+    return '$names $_temp0 through it, and won\'t until that\'s changed.';
+  }
+
+  @override
+  String get editorForgetPassword => 'Forget Saved Password';
+
+  @override
+  String get editorPasswordWillForget =>
+      'The saved password is forgotten when you save.';
+
+  @override
+  String get editorKeepPassword => 'Keep It';
 }

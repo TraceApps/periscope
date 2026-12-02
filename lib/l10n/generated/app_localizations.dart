@@ -2176,18 +2176,6 @@ abstract class AppLocalizations {
   /// **'Delete Host'**
   String get editorDeleteHost;
 
-  /// No description provided for @editorDeleteTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete Host?'**
-  String get editorDeleteTitle;
-
-  /// No description provided for @editorDeleteBody.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} will be removed, along with its saved password and preview.'**
-  String editorDeleteBody(String name);
-
   /// No description provided for @editorAgentTipTitle.
   ///
   /// In en, this message translates to:
@@ -17253,6 +17241,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{It doesn\'t have the tag {tag}.} other{None of the {count} has the tag {tag}.}}'**
   String bulkTagNoneHad(int count, String tag);
+
+  /// No description provided for @editorDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard Changes?'**
+  String get editorDiscardTitle;
+
+  /// No description provided for @editorDiscardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'What you changed here isn\'t saved yet.'**
+  String get editorDiscardBody;
+
+  /// No description provided for @editorKeepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Editing'**
+  String get editorKeepEditing;
+
+  /// No description provided for @commonDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get commonDiscard;
+
+  /// No description provided for @hostsDeleteJumpFor.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} {count, plural, =1{connects} other{connect}} through it, and won\'t until that\'s changed.'**
+  String hostsDeleteJumpFor(String names, int count);
+
+  /// No description provided for @hostsDeleteWakeFor.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} {count, plural, =1{wakes} other{wake}} through it, and won\'t until that\'s changed.'**
+  String hostsDeleteWakeFor(String names, int count);
+
+  /// No description provided for @editorForgetPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Forget Saved Password'**
+  String get editorForgetPassword;
+
+  /// No description provided for @editorPasswordWillForget.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved password is forgotten when you save.'**
+  String get editorPasswordWillForget;
+
+  /// No description provided for @editorKeepPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep It'**
+  String get editorKeepPassword;
 }
 
 class _AppLocalizationsDelegate

@@ -29,6 +29,22 @@ class QuickTarget {
   /// Named by a scheme (`ssh://`) or implied by a well-known port.
   final Protocol? protocol;
 
+  /// [input] when it's an address carrying more than an address, as pasted
+  /// from somewhere else ("jay@desk.lan:2222", "ssh://desk.lan",
+  /// "192.0.2.5:3389"): for the host editor to split into its fields.
+  /// [named] says whether the kind was spelled out (`ssh://`), not just
+  /// guessed from the port. Null for a plain address, or anything else.
+  static ({QuickTarget target, bool named})? pasted(String input) {
+    final target = parse(input);
+    if (target == null) return null;
+    final named = RegExp(
+      r'^(rdp|vnc|ssh)://',
+      caseSensitive: false,
+    ).hasMatch(input.trim());
+    if (!named && target.username == null && target.port == null) return null;
+    return (target: target, named: named);
+  }
+
   /// Reads [input], or null when it does not look like an address at all.
   /// A lone word ("desk") is taken as a search, not a machine, unless it
   /// has a scheme, a user or a port that says otherwise.

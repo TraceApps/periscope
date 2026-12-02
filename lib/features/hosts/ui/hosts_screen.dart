@@ -40,6 +40,7 @@ import '../../wake/mac_finder.dart';
 import '../../wake/mac_learning.dart';
 import '../../wake/wake_screen.dart';
 import '../../wake/wake_setup.dart';
+import 'host_delete.dart';
 import 'host_editor.dart';
 import '../../power/power.dart';
 import '../../power/power_sheet.dart';
@@ -1804,29 +1805,7 @@ class _HostsScreenState extends State<HostsScreen>
           unawaited(server.refresh());
         }
       case HostAction.delete:
-        final go = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(context.l10n.hostsDeleteTitle(host.label)),
-            content: Text(context.l10n.hostsDeleteBody),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: Text(context.l10n.commonCancel),
-              ),
-              FilledButton(
-                style: dangerButtonStyle(ctx),
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: Text(context.l10n.commonDelete),
-              ),
-            ],
-          ),
-        );
-        if (go != true) return;
-        await scope.tunnels.stopAll(host);
-        await scope.vault.forget(host.id);
-        await scope.previews.forget(host.id);
-        await scope.hosts.remove(host.id);
+        if (!await deleteHostAsking(context, host)) return;
         if (mounted) setState(() => _pickedHosts.remove(host.id));
     }
   }

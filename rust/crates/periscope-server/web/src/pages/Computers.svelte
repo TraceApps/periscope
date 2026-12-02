@@ -9,7 +9,8 @@
 <script>
   import { untrack } from 'svelte';
   import { commandIntent } from '../lib/command-intent.svelte.js';
-  import { t } from '../lib/i18n.js';
+  import { t, andList } from '../lib/i18n.js';
+  import { wakingThrough } from '../lib/host-delete.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
   import { agentPowerFor } from '../lib/power.js';
   import { computerWakeTarget } from '../lib/facts.js';
@@ -511,6 +512,8 @@
     busy = true;
     try {
       await api('DELETE', `/hosts/${h.id}`);
+      // Deleted from its editor: that goes too.
+      if (editing?.id === h.id) editing = null;
       toast(t('computersHostDeleted', { name: h.label }));
       await loadHosts();
     } catch (e) {
@@ -1032,7 +1035,7 @@
 {#if wakeOpen}<WakeDialog ready={wakeReady} notSetUp={wakeNotSetUp} onClose={() => (wakeOpen = false)} />{/if}
 {#if editing}
   <HostEditor host={editing} hosts={hosts ?? []} {user} router={routerForm} onClose={editorClosed} onStale={loadHosts}
-    onOpen={(h) => { editing = null; onOpenHost(h); }}
+    onOpen={(h) => { editing = null; onOpenHost(h); }} onDelete={(h) => (deleting = h)}
     onAddAgent={() => { addingWhere = 'other'; addingComputer = true; }} />
 {/if}
 
@@ -1044,6 +1047,10 @@
   <Modal title={t('hostsDeleteTitle', { host: deleting.label })} onClose={() => (deleting = null)}>
     {#snippet children()}
       <p class="muted">{t('computersDeleteHostBody')}</p>
+      {@const names = wakingThrough(deleting, hosts ?? [], devices ?? [])}
+      {#if names.length}
+        <p class="muted">{t('hostsDeleteWakeFor', { names: andList(names), count: names.length })}</p>
+      {/if}
     {/snippet}
     {#snippet footer(close)}
       <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>

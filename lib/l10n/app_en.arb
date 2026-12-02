@@ -579,15 +579,6 @@
   "editorSave": "Save",
   "editorAdd": "Add",
   "editorDeleteHost": "Delete Host",
-  "editorDeleteTitle": "Delete Host?",
-  "editorDeleteBody": "{name} will be removed, along with its saved password and preview.",
-  "@editorDeleteBody": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "editorAgentTipTitle": "Add Periscope Agent to This Computer",
   "editorAgentTipBody": "A sharper, faster picture than RDP or VNC, with files, sound and chat, and it reaches this computer through your server from anywhere.",
   "editorAgentTipAdd": "Add Agent",
@@ -4152,5 +4143,16 @@
   "bulkTagAllHad": "{count, plural, =1{It already has the tag {tag}.} other{All {count} already have the tag {tag}.}}",
   "@bulkTagAllHad": {"placeholders": {"count": {"type": "int"}, "tag": {"type": "String"}}},
   "bulkTagNoneHad": "{count, plural, =1{It doesn't have the tag {tag}.} other{None of the {count} has the tag {tag}.}}",
-  "@bulkTagNoneHad": {"placeholders": {"count": {"type": "int"}, "tag": {"type": "String"}}}
+  "@bulkTagNoneHad": {"placeholders": {"count": {"type": "int"}, "tag": {"type": "String"}}},
+  "editorDiscardTitle": "Discard Changes?",
+  "editorDiscardBody": "What you changed here isn't saved yet.",
+  "editorKeepEditing": "Keep Editing",
+  "commonDiscard": "Discard",
+  "hostsDeleteJumpFor": "{names} {count, plural, =1{connects} other{connect}} through it, and won't until that's changed.",
+  "@hostsDeleteJumpFor": {"placeholders": {"names": {"type": "String"}, "count": {"type": "int"}}},
+  "hostsDeleteWakeFor": "{names} {count, plural, =1{wakes} other{wake}} through it, and won't until that's changed.",
+  "@hostsDeleteWakeFor": {"placeholders": {"names": {"type": "String"}, "count": {"type": "int"}}},
+  "editorForgetPassword": "Forget Saved Password",
+  "editorPasswordWillForget": "The saved password is forgotten when you save.",
+  "editorKeepPassword": "Keep It"
 }

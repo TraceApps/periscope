@@ -1,14 +1,25 @@
 <!-- A dialog over the page: a title, what it's about, and its buttons.
      Shown while it's in the page; closing (its X, Escape, or close() from
      a button) calls onClose, for the page to take it away. wide: room for
-     a log or a list. -->
+     a log or a list. held(): true while closing would lose something (an
+     edited form); the X and Escape then call onHeld (to ask first) instead,
+     and close(true) closes anyway. -->
 <script>
   import Icon from './Icon.svelte';
 
-  let { title, onClose, children, footer, wide = false } = $props();
+  let { title, onClose, children, footer, wide = false, held = null, onHeld = () => {} } = $props();
   let dialog;
   const id = `modal-${Math.random().toString(36).slice(2)}`;
-  const close = () => dialog.close();
+  const close = (anyway = false) => {
+    if (anyway !== true && held?.()) onHeld();
+    else dialog.close();
+  };
+  // Escape: held, it stays open and asks.
+  function cancel(e) {
+    if (!held?.()) return;
+    e.preventDefault();
+    onHeld();
+  }
 
   $effect(() => {
     dialog.showModal();
@@ -23,10 +34,10 @@
   });
 </script>
 
-<dialog bind:this={dialog} class:wide onclose={onClose} aria-labelledby={id}>
+<dialog bind:this={dialog} class:wide onclose={onClose} oncancel={cancel} aria-labelledby={id}>
   <header>
     <h2 {id}>{title}</h2>
-    <button class="x" type="button" aria-label="Close" onclick={close}><Icon name="x" /></button>
+    <button class="x" type="button" aria-label="Close" onclick={() => close()}><Icon name="x" /></button>
   </header>
   <div class="body">{@render children(close)}</div>
   {#if footer}<footer>{@render footer(close)}</footer>{/if}

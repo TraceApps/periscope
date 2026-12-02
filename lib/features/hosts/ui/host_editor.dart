@@ -1,4 +1,6 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -16,10 +18,12 @@ import '../model/desktop_effects.dart';
 import '../data/tags.dart';
 import '../model/host.dart';
 import 'host_card.dart';
+import 'host_delete.dart';
 import '../../session/keyboard_layouts.dart';
 import '../../session/layout_names.dart';
 import '../model/host_os.dart';
 import 'os_badge.dart';
+import 'quick_connect.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/ps_select.dart';
@@ -183,6 +187,122 @@ class _HostEditorState extends State<_HostEditor> {
     _gatewayUser = TextEditingController(text: h?.gatewayUsername ?? '');
     _gatewayPassword = TextEditingController();
     _portTouched = h != null && h.port != h.protocol.defaultPort;
+    _addressWas = _address.text;
+    _addressFocus.addListener(() {
+      if (!_addressFocus.hasFocus) _splitAddress();
+    });
+    _opened = _snapshot();
+    // Whether there's a saved password to forget.
+    final existing = widget.existing;
+    if (existing != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        final saved = await AppScope.of(context).vault.password(existing.id);
+        if (mounted && saved != null && saved.isNotEmpty) {
+          setState(() => _hasSavedPassword = true);
+        }
+      });
+    }
+  }
+
+  /// This host has a password in the keychain.
+  bool _hasSavedPassword = false;
+
+  final FocusNode _addressFocus = FocusNode();
+  String _addressWas = '';
+
+  /// An address that carries its user, port or kind ("jay@desk.lan:2222",
+  /// "ssh://desk.lan"), as Quick Connect reads one: each part to its own
+  /// field, so what's saved as the address is only the address.
+  void _splitAddress() {
+    final got = QuickTarget.pasted(_address.text);
+    if (got == null) return;
+    final t = got.target;
+    setState(() {
+      // The kind only when it was spelled out; a port alone doesn't pick it.
+      if (got.named && t.protocol != null && t.protocol != _protocol) {
+        _onProtocolChanged(t.protocol!);
+      }
+      _address.text = t.address;
+      _addressWas = t.address;
+      if (t.port != null) {
+        _port.text = '${t.port}';
+        _portTouched = true;
+      }
+      if (t.username != null) _username.text = t.username!;
+    });
+  }
+
+  /// Everything the form holds, as it opened: what closing would lose.
+  late final String _opened;
+
+  String _snapshot() => <Object?>[
+    _label.text,
+    _address.text,
+    _port.text,
+    _username.text,
+    _notes.text,
+    _group.text,
+    _password.text,
+    _mac.text,
+    _gateway.text,
+    _gatewayUser.text,
+    _gatewayPassword.text,
+    _protocol,
+    _authMode,
+    _tags.join(','),
+    _sshKeyId,
+    _resolution == null ? null : '${_resolution!.width}x${_resolution!.height}',
+    _jumpHostId,
+    _wakeViaId,
+    _quality,
+    _playAudio,
+    for (final e in DesktopEffect.values) _effects[e],
+    _keyboardLayout,
+    _shareClipboard,
+    _shareFolder,
+    _microphone,
+    _forwardAgent,
+    _viewOnly,
+    _webPrivate,
+    _allMonitors,
+    _forgetPassword,
+  ].join('\u0001');
+
+  /// Something was changed since the editor opened.
+  bool get _dirty => _snapshot() != _opened;
+
+  /// Forget Saved Password was chosen: the stored one goes when saved.
+  bool _forgetPassword = false;
+
+  /// Closes without saving: at once when nothing was changed; otherwise
+  /// only after "Discard Changes?" (a click beside the dialog, Escape, the
+  /// back gesture and the X all come here).
+  Future<void> _close() async {
+    if (_saving) return;
+    if (_dirty) {
+      final l = context.l10n;
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(l.editorDiscardTitle),
+          content: Text(l.editorDiscardBody),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l.editorKeepEditing),
+            ),
+            FilledButton(
+              style: dangerButtonStyle(ctx),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(l.commonDiscard),
+            ),
+          ],
+        ),
+      );
+      if (discard != true || !mounted) return;
+    }
+    Navigator.of(context).pop(false);
   }
 
   @override
@@ -202,6 +322,7 @@ class _HostEditorState extends State<_HostEditor> {
     ]) {
       c.dispose();
     }
+    _addressFocus.dispose();
     super.dispose();
   }
 
@@ -217,6 +338,7 @@ class _HostEditorState extends State<_HostEditor> {
   }
 
   Future<void> _save() async {
+    _splitAddress();
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
 
@@ -358,6 +480,9 @@ class _HostEditorState extends State<_HostEditor> {
     // so editing a host without retyping the password does not wipe it.
     if (_password.text.isNotEmpty) {
       await scope.vault.setPassword(id, _password.text);
+    } else if (_forgetPassword) {
+      // Forget Saved Password: the one way an empty field clears it.
+      await scope.vault.setPassword(id, null);
     }
     if (gateway == null) {
       await scope.vault.setGatewayPassword(id, null);
@@ -375,39 +500,27 @@ class _HostEditorState extends State<_HostEditor> {
       ? null
       : _resolution;
 
+  /// Delete, as the card's menu has it: the same question (naming the
+  /// hosts that connect or wake through this one) and the same deletion.
   Future<void> _delete() async {
     final host = widget.existing;
     if (host == null) return;
-    final l = context.l10n;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l.editorDeleteTitle),
-        content: Text(l.editorDeleteBody(host.label)),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l.commonCancel),
-          ),
-          FilledButton(
-            style: dangerButtonStyle(ctx),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l.commonDelete),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    final scope = AppScope.of(context);
-    await scope.vault.forget(host.id);
-    await scope.previews.forget(host.id);
-    await scope.hosts.remove(host.id);
-    if (mounted) Navigator.of(context).pop(true);
+    if (!await deleteHostAsking(context, host) || !mounted) return;
+    Navigator.of(context).pop(true);
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+    // Never popped from under an edit: a click beside the dialog, Escape
+    // and the back gesture ask first when something was changed.
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) unawaited(_close());
+    },
+    child: _content(context),
+  );
+
+  Widget _content(BuildContext context) {
     final l = context.l10n;
     final title = _isEdit ? l.editorEditTitle : l.editorAddTitle;
     final padding = EdgeInsets.fromLTRB(
@@ -460,7 +573,7 @@ class _HostEditorState extends State<_HostEditor> {
           leading: IconButton(
             tooltip: l.commonClose,
             icon: const Icon(PsIcons.x),
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => unawaited(_close()),
           ),
           title: Text(title),
           actions: <Widget>[
@@ -495,7 +608,7 @@ class _HostEditorState extends State<_HostEditor> {
               IconButton(
                 tooltip: l.commonClose,
                 icon: const Icon(PsIcons.x),
-                onPressed: () => Navigator.of(context).pop(false),
+                onPressed: () => unawaited(_close()),
               ),
             ],
           ),
@@ -598,6 +711,14 @@ class _HostEditorState extends State<_HostEditor> {
             flex: 3,
             child: TextFormField(
               controller: _address,
+              focusNode: _addressFocus,
+              // Pasted whole ("jay@desk.lan:2222", "ssh://desk.lan"): into
+              // its fields at once; typed, when the field is left.
+              onChanged: (v) {
+                final pasted = v.length - _addressWas.length > 1;
+                _addressWas = v;
+                if (pasted) _splitAddress();
+              },
               style: mono,
               keyboardType: TextInputType.url,
               autocorrect: false,
@@ -658,6 +779,36 @@ class _HostEditorState extends State<_HostEditor> {
               ? l.editorVncPasswordHelper
               : l.editorPasswordHelper,
         ),
+        // An empty field leaves the saved password as it is, so clearing
+        // it is its own choice (and undone until Save).
+        if (_isEdit && _hasSavedPassword)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _forgetPassword
+                ? Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: Tk.s2,
+                    children: <Widget>[
+                      Text(
+                        l.editorPasswordWillForget,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => _forgetPassword = false),
+                        child: Text(l.editorKeepPassword),
+                      ),
+                    ],
+                  )
+                : TextButton.icon(
+                    onPressed: () => setState(() {
+                      _forgetPassword = true;
+                      _password.clear();
+                    }),
+                    icon: const Icon(PsIcons.trash, size: 16),
+                    label: Text(l.editorForgetPassword),
+                  ),
+          ),
       ],
       if (ssh) ...<Widget>[
         const SizedBox(height: Tk.s4),
