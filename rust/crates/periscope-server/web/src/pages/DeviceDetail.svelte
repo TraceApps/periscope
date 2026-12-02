@@ -24,7 +24,7 @@
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { deviceUp } from '../lib/wake.js';
   import { openSession, sessionTarget } from '../lib/pwa.js';
-  import { aboutSections } from '../lib/facts.js';
+  import { aboutSections, computerWakeBy } from '../lib/facts.js';
   import { computerPowerHost } from '../lib/power.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
   import PingDialog from '../lib/PingDialog.svelte';
@@ -262,6 +262,8 @@
   // Power, as its card's menu has it: through the computer's own agent, or
   // over a saved SSH login at its address while that can't be asked.
   let powering = $state(null);
+  // Who can wake it, named when its owner's name is known.
+  const wakeBy = $derived(computerWakeBy(d?.owner));
   function power() {
     powering = computerPowerHost(d, d);
   }
@@ -362,8 +364,8 @@
     {:else}
       <!-- Asleep, but not this person's to wake (only its owner or an admin
            may): said, rather than a Connect that's off for no reason. -->
-      <button class="button primary" type="button" disabled title={asleep ? t('computerWakeByOwner', { owner: d.owner }) : t('statusOffline')}><Icon name="plugs-connected" size={18} />{t('commonConnect')}</button>
-      {#if asleep && !d.manage}<span class="muted wake-by">{t('computerWakeByOwner', { owner: d.owner })}</span>{/if}
+      <button class="button primary" type="button" disabled title={asleep ? wakeBy : t('statusOffline')}><Icon name="plugs-connected" size={18} />{t('commonConnect')}</button>
+      {#if asleep && !d.manage}<span class="muted wake-by">{wakeBy}</span>{/if}
     {/if}
     {#if d.online && d.about?.files && d.access === 'unattended' && !d.temporary}
       <button class="button" type="button" onclick={onOpenFiles}><Icon name="folder-open" size={18} />{t('navFiles')}</button>

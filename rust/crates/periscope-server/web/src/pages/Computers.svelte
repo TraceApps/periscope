@@ -13,6 +13,7 @@
   import { wakingThrough } from '../lib/host-delete.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
   import { agentPowerFor, computerPowerHost } from '../lib/power.js';
+  import { addHostWords } from '../lib/hosts-gateway.js';
   import { api } from '../lib/api.js';
   import { ago } from '../lib/time.js';
   import Icon from '../lib/Icon.svelte';
@@ -1010,7 +1011,7 @@
     </button>
     <button type="button" class="choice" disabled={!gateway} onclick={() => choose('host')}>
       <span class="ic"><Icon name="plus" size={22} /></span>
-      <span class="ct"><b>{t('hostsAdd')}</b><span>{gateway !== false ? t('hostsAddHostBody') : admin ? t('computersHostsOffAdmin') : t('computersHostsOff')}</span></span>
+      <span class="ct"><b>{t('hostsAdd')}</b><span>{addHostWords(gateway, gatewayError, admin)}</span></span>
     </button>
     {#if gateway}
       <button type="button" class="choice" onclick={() => choose('import')}>

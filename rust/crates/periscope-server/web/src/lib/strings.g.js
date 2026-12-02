@@ -386,6 +386,7 @@ export const STRINGS = {
   "computerSectionStreaming": "Streaming",
   "computerStatusSeen": "{status}, last seen {when}",
   "computerWakeByOwner": "Asleep. {owner} or an admin can wake it.",
+  "computerWakeByOwnerNoName": "Asleep. Its owner or an admin can wake it.",
   "computersAdd": "Add Computer",
   "computersAdminCanUpdate": "An admin can update it.",
   "computersClearSelection": "Clear Selection",

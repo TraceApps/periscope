@@ -4172,6 +4172,7 @@
   "editorKeepPassword": "Keep It",
   "computerWakeByOwner": "Asleep. {owner} or an admin can wake it.",
   "@computerWakeByOwner": {"placeholders": {"owner": {"type": "String"}}},
+  "computerWakeByOwnerNoName": "Asleep. Its owner or an admin can wake it.",
   "bulkWakeAwake": "{count, plural, =1{It's awake.} other{All {count} are awake.}}",
   "@bulkWakeAwake": {"placeholders": {"count": {"type": "int"}}},
   "bulkWakeLate": "{names} {count, plural, =1{hasn't} other{haven't}} answered yet.",

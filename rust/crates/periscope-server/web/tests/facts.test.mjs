@@ -2,7 +2,7 @@
 // test/about_facts_test.dart, expects the same).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aboutSections, computerWakeTarget, diskName, encoderText, isPublic, momentText, msNumber, msText, pingSummary, uptimeText } from '../src/lib/facts.js';
+import { aboutSections, computerWakeBy, computerWakeTarget, diskName, encoderText, isPublic, momentText, msNumber, msText, pingSummary, uptimeText } from '../src/lib/facts.js';
 
 // Noon on October 11, 2026, here (the app's test uses the same moment).
 const noon = new Date(2026, 9, 11, 12);
@@ -155,4 +155,11 @@ test('a computer is woken where the server says, else as reported', () => {
   assert.deepEqual(computerWakeTarget({ machine }), { address: '198.51.100.202', mac: '22:22:22:22:22:22' });
   assert.deepEqual(computerWakeTarget({ machine, wake: { address: null, mac: null } }), { address: '198.51.100.202', mac: '22:22:22:22:22:22' });
   assert.deepEqual(computerWakeTarget(null), { address: null, mac: null });
+});
+
+// The app's computer page says the same (manage_screens_test.dart).
+test('who can wake an asleep computer, with or without its owner\'s name', () => {
+  assert.equal(computerWakeBy('Jay'), 'Asleep. Jay or an admin can wake it.');
+  assert.equal(computerWakeBy(''), 'Asleep. Its owner or an admin can wake it.');
+  assert.equal(computerWakeBy(null), 'Asleep. Its owner or an admin can wake it.');
 });

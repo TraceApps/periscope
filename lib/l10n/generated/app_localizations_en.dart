@@ -10930,6 +10930,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get computerWakeByOwnerNoName =>
+      'Asleep. Its owner or an admin can wake it.';
+
+  @override
   String bulkWakeAwake(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

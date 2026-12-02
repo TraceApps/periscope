@@ -17434,6 +17434,12 @@ abstract class AppLocalizations {
   /// **'Asleep. {owner} or an admin can wake it.'**
   String computerWakeByOwner(String owner);
 
+  /// No description provided for @computerWakeByOwnerNoName.
+  ///
+  /// In en, this message translates to:
+  /// **'Asleep. Its owner or an admin can wake it.'**
+  String get computerWakeByOwnerNoName;
+
   /// No description provided for @bulkWakeAwake.
   ///
   /// In en, this message translates to:

@@ -694,7 +694,10 @@ class _ComputerScreenState extends State<ComputerScreen>
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: Tk.s2),
                   child: Text(
-                    l.computerWakeByOwner(d['owner'] as String? ?? ''),
+                    switch ('${d['owner'] ?? ''}'.trim()) {
+                      '' => l.computerWakeByOwnerNoName,
+                      final owner => l.computerWakeByOwner(owner),
+                    },
                     style: t.bodySmall?.copyWith(color: colors.textSecondary),
                   ),
                 ),

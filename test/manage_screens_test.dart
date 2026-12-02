@@ -80,6 +80,9 @@ class _Fake {
   /// manage) when false.
   bool laptopManage = true;
 
+  /// Laptop's owner's name on its page, when not Jay's.
+  String? laptopOwner;
+
   /// Desk's agent against the server's build on Deploy.
   String deskBuild = 'behind';
 
@@ -571,6 +574,7 @@ class _Fake {
         return ok({
           ...laptop,
           'manage': laptopManage,
+          'owner': ?laptopOwner,
           'machine': {
             'addresses': [
               {
@@ -2184,6 +2188,23 @@ void main() {
     );
     expect(find.text('Asleep. Jay or an admin can wake it.'), findsOneWidget);
     expect(find.text('Wake and Connect'), findsNothing);
+  });
+
+  testWidgets('without its owner\'s name, the line still reads', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      const ComputerScreen(2),
+      role: 'member',
+      before: (f) => f
+        ..laptopManage = false
+        ..laptopOwner = '',
+    );
+    expect(
+      find.text('Asleep. Its owner or an admin can wake it.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('its owner gets Wake and Connect, and no such line', (

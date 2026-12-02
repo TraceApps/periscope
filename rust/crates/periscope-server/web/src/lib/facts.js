@@ -230,3 +230,11 @@ export function aboutSections(d, now = new Date()) {
     { key: 'streaming', title: t('computerSectionStreaming'), facts: streaming },
   ].filter((s) => s.facts.length > 0);
 }
+
+/** Who can wake an asleep computer that isn't [d]'s viewer's to wake: its
+ *  owner by name, or "its owner" when the name isn't known (the app's
+ *  computer page says the same). */
+export function computerWakeBy(owner) {
+  const name = (owner ?? '').trim();
+  return name ? t('computerWakeByOwner', { owner: name }) : t('computerWakeByOwnerNoName');
+}

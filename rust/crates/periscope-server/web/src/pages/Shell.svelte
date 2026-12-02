@@ -11,6 +11,7 @@
   import { t } from '../lib/i18n.js';
   import { mayLeave } from '../lib/uploads.js';
   import { leave, holding } from '../lib/leave-guard.js';
+  import { gatewayRetryIn } from '../lib/hosts-gateway.js';
   import { menuKeys } from '../lib/menu-keys.js';
   import { clearPreviews } from '../lib/term-preview-store.js';
   import { api, session } from '../lib/api.js';
@@ -65,8 +66,9 @@
   // Hosts (a terminal from the browser) when the server has it on, and always
   // for an admin, who can turn it on.
   // null until the server says (Computers waits for it). A failed ask isn't
-  // "turned off": it's asked again, sooner then less often, and Computers
-  // says it couldn't load them (gatewayError) with Try Again meanwhile.
+  // "turned off": it's asked again, sooner then less often (not when signed
+  // out or not allowed: signing in takes over), and Computers says it
+  // couldn't load them (gatewayError) with Try Again meanwhile.
   let gateway = $state(null);
   let gatewayError = $state('');
   let gatewayTry;
@@ -75,7 +77,8 @@
     api('GET', '/hosts').then((r) => { gateway = r.enabled; gatewayError = ''; })
       .catch((e) => {
         gatewayError = e.message;
-        gatewayTry = setTimeout(() => checkGateway(again + 1), Math.min(30000, 2000 * 2 ** again));
+        const wait = gatewayRetryIn(e, again);
+        if (wait !== null) gatewayTry = setTimeout(() => checkGateway(again + 1), wait);
       });
   }
   $effect(() => {

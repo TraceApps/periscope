@@ -1864,6 +1864,7 @@
   "bulkWakeAwake",
   "bulkWakeLate",
   "computerWakeByOwner",
+  "computerWakeByOwnerNoName",
   "powerAgentOffline",
   "powerAgentOld",
   "powerAgentOldRestart",
