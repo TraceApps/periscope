@@ -89,7 +89,9 @@ void main() {
     expect(_body(files, 'Future<void> _reconnect('), contains('_connect(reopen:'));
     final hostFiles = File('$web/pages/HostFiles.svelte').readAsStringSync();
     expect(hostFiles, contains("t('sessionConnectionLost')"));
-    expect(hostFiles, contains("t('sessionReconnect')"));
+    // Its Reconnect is the ended page's (SessionState, as the terminal's).
+    expect(hostFiles, contains("onRetry={stage === 'failed' ? () => connect(null) : again}"));
+    expect(File('$web/lib/SessionState.svelte').readAsStringSync(), contains("t('sessionReconnect')"));
   });
 
   test('the viewer writes a download to disk as it comes, and asks before one too big for memory', () {
