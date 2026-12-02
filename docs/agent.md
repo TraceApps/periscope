@@ -428,6 +428,14 @@ says so ("Keyboard and Mouse Blocked") and the tray icon's tip says it too.
 **Ctrl+Alt+Del** always gives them back, and another notification says when
 they work again.
 
+When its owner or an admin uses **Power** on the computer (Sleep, Restart or
+Shut Down, from its card or its page), a notice at the computer says what's
+happening first ("Periscope is restarting this computer now."). The agent
+installed as the service can always do it; installed for one person, it asks
+the system as that person would, and the system may say no (someone else is
+signed in, or it would ask for a password), which Periscope then says. See
+[Sleep, restart and shut down](wake.md#sleep-restart-and-shut-down).
+
 ## In a browser
 
 No app needed: open your server's web page, find the computer in
