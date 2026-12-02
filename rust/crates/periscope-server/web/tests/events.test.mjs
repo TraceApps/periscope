@@ -49,6 +49,7 @@ test('a reset link or two-step turned off on the server itself says so', () => {
   assert.equal(line('reset_link_made', { person: 'Sam' }), 'Jay made a password reset link for Sam');
   assert.equal(line('reset_link_made', { person: 'Sam', on_server: true }), 'A password reset link for Sam was made on the server itself');
   assert.equal(line('two_step_reset', { for: 'Sam', on_server: true }), 'Two-step verification for Sam was turned off on the server itself');
+  assert.equal(line('password_login_on', { on_server: true }), 'Password sign-in was turned on again on the server itself');
   assert.equal(line('password_set', {}), 'Jay set a password');
 });
 

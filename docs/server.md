@@ -326,7 +326,13 @@ when it knows it: `PERISCOPE_PUBLIC_URL`, or the address an admin last
 opened Server at), and records it in Activity as made on the server itself.
 Add `--two-step-off` to turn off two-step verification for that account as
 well. The server can keep running meanwhile. A username nobody has lists the
-admins' usernames instead.
+admins' usernames instead. Run from somewhere with no Periscope database
+(the wrong folder, or `PERISCOPE_DATA` not set as the server has it), it
+says where it looked and makes nothing. With password sign-in turned off,
+a reset link is refused when it's opened: the command says so, and
+`--passwords-on` turns password sign-in back on (recorded in Activity);
+when `PERISCOPE_PASSWORD_LOGIN=off` turns it off, that has to be removed
+and the server restarted.
 
 Everyone adds their address under Account (Email). **Send Test** tries the
 form as it's typed, without saving it, so you can try a server before you

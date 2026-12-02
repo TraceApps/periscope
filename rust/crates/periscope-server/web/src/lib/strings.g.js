@@ -781,6 +781,7 @@ export const STRINGS = {
   "evPasswordChanged": "{who} changed their password",
   "evPasswordLoginOff": "{who} turned off password sign-in",
   "evPasswordLoginOn": "{who} turned password sign-in back on",
+  "evPasswordLoginOnServer": "Password sign-in was turned on again on the server itself",
   "evPasswordReset": "{who} set a new password with a reset link",
   "evPasswordSet": "{who} set a password",
   "evPersonRemoved": "{who} removed {person}{extra}",

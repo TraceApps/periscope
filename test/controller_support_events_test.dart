@@ -76,6 +76,7 @@ void main() {
     expect(line('reset_link_made', {'person': 'Sam'}), 'Jay made a password reset link for Sam');
     expect(line('reset_link_made', {'person': 'Sam', 'on_server': true}), 'A password reset link for Sam was made on the server itself');
     expect(line('two_step_reset', {'for': 'Sam', 'on_server': true}), 'Two-step verification for Sam was turned off on the server itself');
+    expect(line('password_login_on', {'on_server': true}), 'Password sign-in was turned on again on the server itself');
     expect(line('password_set', <String, Object?>{}), 'Jay set a password');
   });
 

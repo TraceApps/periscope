@@ -4951,6 +4951,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get evPasswordLoginOnServer =>
+      'Password sign-in was turned on again on the server itself';
+
+  @override
   String get serverForgotNoEmail =>
       'This server can\'t send email, so ask an admin for a reset link: they make one from your page in People.';
 

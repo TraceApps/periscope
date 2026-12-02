@@ -2168,6 +2168,7 @@
   "@evResetLinkOnServer": {"placeholders": {"person": {"type": "String"}}},
   "evTwoStepResetOnServer": "Two-step verification for {person} was turned off on the server itself",
   "@evTwoStepResetOnServer": {"placeholders": {"person": {"type": "String"}}},
+  "evPasswordLoginOnServer": "Password sign-in was turned on again on the server itself",
   "serverForgotNoEmail": "This server can't send email, so ask an admin for a reset link: they make one from your page in People.",
   "serverForgotOwner": "The only admin? Whoever runs the server can make one on it with: periscope-server reset-password <username>",
   "accountSignIn": "Sign-In Methods",

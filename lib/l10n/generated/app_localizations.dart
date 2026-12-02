@@ -8260,6 +8260,12 @@ abstract class AppLocalizations {
   /// **'Two-step verification for {person} was turned off on the server itself'**
   String evTwoStepResetOnServer(String person);
 
+  /// No description provided for @evPasswordLoginOnServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Password sign-in was turned on again on the server itself'**
+  String get evPasswordLoginOnServer;
+
   /// No description provided for @serverForgotNoEmail.
   ///
   /// In en, this message translates to:

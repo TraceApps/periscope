@@ -157,6 +157,7 @@ export function describe(e) {
     case 'password_login_off':
       return { icon: 'asterisk', text: t('evPasswordLoginOff', { who }) };
     case 'password_login_on':
+      if (d.on_server === true) return { icon: 'asterisk', warn: true, text: t('evPasswordLoginOnServer') };
       return { icon: 'asterisk', text: t('evPasswordLoginOn', { who }) };
     case 'email_settings_changed':
       return { icon: 'envelope-simple', text: t('evEmailChanged', { who }) };

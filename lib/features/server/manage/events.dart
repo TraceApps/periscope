@@ -356,6 +356,13 @@ EventLine describeEvent(
     case 'password_login_off':
       return EventLine(PsIcons.asterisk, l.evPasswordLoginOff(who));
     case 'password_login_on':
+      if (d['on_server'] == true) {
+        return EventLine(
+          PsIcons.asterisk,
+          l.evPasswordLoginOnServer,
+          warn: true,
+        );
+      }
       return EventLine(PsIcons.asterisk, l.evPasswordLoginOn(who));
     case 'email_settings_changed':
       return EventLine(PsIcons.envelopeSimple, l.evEmailChanged(who));

@@ -1899,6 +1899,7 @@
   "accountSsoConfirmTitle",
   "accountTwoStepNoPassword",
   "accountTwoStepOffNoPassword",
+  "evPasswordLoginOnServer",
   "evPasswordSet",
   "evResetLinkOnServer",
   "evTwoStepResetOnServer",

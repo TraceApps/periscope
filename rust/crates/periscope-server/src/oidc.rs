@@ -333,7 +333,7 @@ fn admin_only(user: &User) -> ApiResult<()> {
 
 /// What PERISCOPE_PASSWORD_LOGIN says: Some(true) for on, Some(false) for
 /// off, None when it doesn't.
-fn password_env() -> Option<bool> {
+pub(crate) fn password_env() -> Option<bool> {
     match std::env::var("PERISCOPE_PASSWORD_LOGIN").ok()?.trim().to_lowercase().as_str() {
         "on" | "true" | "1" | "yes" => Some(true),
         "off" | "false" | "0" | "no" => Some(false),
@@ -346,7 +346,11 @@ fn password_env() -> Option<bool> {
 /// "off" only counts once an admin has linked a provider to sign in by: it
 /// can't lock everyone out.
 pub fn password_login(app: &App) -> bool {
-    let db = app.db.lock().unwrap();
+    password_login_in(&app.db.lock().unwrap())
+}
+
+/// [password_login], with the database at hand.
+pub(crate) fn password_login_in(db: &rusqlite::Connection) -> bool {
     let providers: i64 = db
         .query_row("SELECT COUNT(*) FROM oidc_providers WHERE enabled = 1", [], |r| r.get(0))
         .unwrap_or(0);
