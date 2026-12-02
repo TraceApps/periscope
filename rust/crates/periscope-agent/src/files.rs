@@ -434,6 +434,10 @@ fn work(
                     "home" => Ok(json!({
                         "path": home().display().to_string(),
                         "downloads": downloads().display().to_string(),
+                        // A read can be held back and let go on again
+                        // ("pause", "resume"), for a viewer that can't
+                        // save a file as fast as it arrives.
+                        "pause": true,
                     })),
                     "list" => need(&r.path).and_then(list),
                     "mkdir" => need(&r.path).and_then(|p| std::fs::create_dir(p).map_err(|e| said(&e))).map(ok),
@@ -501,6 +505,14 @@ fn work(
                         (None, _) => Err("This computer's clipboard can't be reached".into()),
                         _ => Err("Those files aren't there".into()),
                     },
+                    // Nothing is answered: the read just waits, or goes on.
+                    "pause" | "resume" => {
+                        if let Some(read) = reading.get(&id) {
+                            let (from, to) = if r.op == "pause" { (Reading::GOING, Reading::PAUSED) } else { (Reading::PAUSED, Reading::GOING) };
+                            let _ = read.compare_exchange(from, to, Ordering::Relaxed, Ordering::Relaxed);
+                        }
+                        continue;
+                    }
                     "cancel" => {
                         if let Some(read) = reading.remove(&id) {
                             read.store(Reading::CANCELED, Ordering::Relaxed);
@@ -624,6 +636,12 @@ fn send_file(id: u32, mut file: File, out: SyncSender<Out>, stop: &AtomicU8, lis
                 let _ = give(&out, Out::Text(stopped(id).to_string()));
                 return;
             }
+            // Held back by the viewer: nothing read or sent until it says
+            // go on (or cancels, or goes).
+            Reading::PAUSED => {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                continue;
+            }
             _ => {}
         }
         match file.read(&mut buf) {
@@ -657,6 +675,8 @@ impl Reading {
     const CANCELED: u8 = 1;
     /// The person at the computer stopped it: the viewer is told.
     const STOPPED: u8 = 2;
+    /// The viewer asked it to wait (it can't save as fast as this sends).
+    const PAUSED: u8 = 3;
 }
 
 /// A new folder for files sent to paste, in the agent's cache; ones from
@@ -856,6 +876,66 @@ mod tests {
             while files.next().is_some() {}
             going(&from).is_none()
         });
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_read_held_back_sends_nothing_until_it_goes_on() {
+        let dir = std::env::temp_dir().join(format!("periscope-files-pause-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let from = dir.join("big.bin");
+        let size = CHUNK * 100 + 5;
+        std::fs::write(&from, vec![7u8; size]).unwrap();
+        let files = Files::start(None);
+        // It says it can, so a viewer knows to ask.
+        files.text(r#"{"op":"home","id":1}"#);
+        assert_eq!(answer(&files)["pause"], true);
+        files.text(&json!({"op":"read","id":2,"path":from}).to_string());
+        assert_eq!(answer(&files), json!({"id":2,"size":size}));
+        files.text(r#"{"op":"pause","id":2}"#);
+        // What was already queued drains; then nothing more comes.
+        let mut got = 0;
+        let quiet = loop {
+            let at = Instant::now();
+            let mut seen = false;
+            while at.elapsed() < Duration::from_millis(300) {
+                if let Some(o) = files.next() {
+                    match o {
+                        Out::Binary(b) => got += b.len() - 4,
+                        Out::Text(t) => panic!("ended while held: {t}"),
+                    }
+                    seen = true;
+                }
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            if !seen {
+                break got;
+            }
+        };
+        assert!(quiet < size, "held back part way ({quiet} of {size})");
+        files.text(r#"{"op":"resume","id":2}"#);
+        loop {
+            match wait(&files) {
+                Out::Binary(b) => got += b.len() - 4,
+                Out::Text(t) => {
+                    assert_eq!(serde_json::from_str::<Value>(&t).unwrap(), json!({"id":2,"done":true}));
+                    break;
+                }
+            }
+        }
+        assert_eq!(got, size, "all of it, once");
+        // Held back and then canceled: it ends there, nothing more sent.
+        files.text(&json!({"op":"read","id":3,"path":from}).to_string());
+        answer(&files);
+        files.text(r#"{"op":"pause","id":3}"#);
+        files.text(r#"{"op":"cancel","id":3}"#);
+        std::thread::sleep(Duration::from_millis(300));
+        while let Some(o) = files.next() {
+            assert!(matches!(o, Out::Binary(_)), "no answer after a cancel");
+        }
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(files.next().is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

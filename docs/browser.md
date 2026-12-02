@@ -175,7 +175,12 @@ computer's own monitors are all you need.
   until it's whole, then handed to your downloads. Where the browser offers
   neither (a page on a plain `http://` address, some older browsers), a
   file over 200 MB asks first (**Large Download**), since it has to fit in
-  memory.
+  memory. A disk slower than the connection holds the computer back rather
+  than piling the file up in memory, and a write that fails (the disk or
+  the browser's storage full) ends the download at once, saying why. Each
+  viewer tab keeps what it stores to itself: another tab of the viewer never
+  clears a file one is still saving, and what a closed tab left is cleared
+  by the next one opened.
 - **A file that's already there** is never replaced without asking: see
   [Sending a file that's already there](files.md#sending-a-file-thats-already-there).
 - **Transfers** lists each file on its way with how far it's come, and
