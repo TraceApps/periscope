@@ -37,6 +37,8 @@
     // Land on the first field (or first footer button for a plain confirm),
     // not the X in the header that showModal() would otherwise focus.
     requestAnimationFrame(() => {
+      // Closed again within the frame (a quick Escape): nothing to focus.
+      if (!dialog) return;
       const pick =
         dialog.querySelector('.body [autofocus], .body input, .body select, .body textarea, .body [contenteditable="true"], .body button') ??
         dialog.querySelector('footer button');
