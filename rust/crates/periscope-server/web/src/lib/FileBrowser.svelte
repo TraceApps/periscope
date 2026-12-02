@@ -136,10 +136,14 @@
     const leaf = madeName.trim();
     if (!leaf) return;
     if (hasSeparator(leaf)) { error = t('filesNameNoSlash'); return; }
+    if (shownNames().has(leaf)) { error = t('filesNameTaken'); return; }
     await change({ op: 'mkdir', path: join(path, leaf) });
     making = false;
     madeName = '';
   }
+
+  // The names listed now (Windows folders ignore capitals).
+  const shownNames = () => folderNames(entries, windows);
 
   async function change(body) {
     busy = true;
@@ -161,6 +165,10 @@
       return;
     }
     if (hasSeparator(leaf)) { error = t('filesNameNoSlash'); return; }
+    // Onto a name that's there: refused here, in the words the computer's
+    // agent uses (over SFTP the server would replace a file, or fail with
+    // a bare "Failure").
+    if (shownNames().has(leaf)) { error = t('filesNameTaken'); return; }
     await change({ op: 'rename', from: join(path, renaming.name), to: join(path, leaf) });
     renaming = null;
   }

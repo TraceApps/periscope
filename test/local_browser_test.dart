@@ -20,6 +20,22 @@ void main() {
     expect(entries.first.isDirectory, isTrue);
   });
 
+  test('a rename never lands on something already there', () async {
+    final a = File(p.join(dir.path, 'a.txt'))..writeAsStringSync('A');
+    final other = File(p.join(dir.path, 'b.txt'))..writeAsStringSync('B');
+    Directory(p.join(dir.path, 'folder')).createSync();
+    final b = LocalBrowser(start: dir.path, root: dir.path);
+    // A plain rename would have replaced b.txt with a.txt, silently.
+    await expectLater(b.rename(a.path, other.path), throwsA(isA<NameTaken>()));
+    await expectLater(b.rename(a.path, p.join(dir.path, 'folder')), throwsA(isA<NameTaken>()));
+    expect(a.readAsStringSync(), 'A');
+    expect(other.readAsStringSync(), 'B');
+    // A free name, and a change of capitals only, go through.
+    await b.rename(a.path, p.join(dir.path, 'c.txt'));
+    await b.rename(p.join(dir.path, 'c.txt'), p.join(dir.path, 'C.txt'));
+    expect(File(p.join(dir.path, 'C.txt')).readAsStringSync(), 'A');
+  });
+
   test('stays inside its root', () {
     final b = LocalBrowser(start: dir.path, root: dir.path);
     expect(b.isRoot(dir.path), isTrue);

@@ -111,6 +111,14 @@ void main() {
     expect(viewer, contains('download(full, e.name, e.size)'));
   });
 
+  test('a new name that\'s taken is refused on every side, in the same words', () {
+    expect(files, contains('_problem = context.l10n.filesNameTaken'));
+    expect(files, contains('on NameTaken {'));
+    expect(RegExp(r"error = t\('filesNameTaken'\)").allMatches(browser), hasLength(2), reason: 'rename and new folder');
+    expect(viewer, contains("check: n => (n === e.name ? null : taken(n))"));
+    expect(viewer, contains("confirm: 'Create', check: taken"));
+  });
+
   test('leaving mid-transfer is asked about, and what goes stops', () {
     expect(files, contains('_askToLeave()'));
     expect(_body(files, 'void dispose() {'), contains('t.cancel.cancel();'));
@@ -129,7 +137,7 @@ void main() {
     for (final page in <String>['HostFiles', 'ComputerFiles']) {
       expect(File('$web/pages/$page.svelte').readAsStringSync(), contains("t('filesTitle', { host:"));
     }
-    expect(files, contains('ctx.l10n.filesNameNoSlash'));
+    expect(files, contains('context.l10n.filesNameNoSlash'));
     expect(browser, contains("t('filesNameNoSlash')"));
     expect(files, contains('tr.filesSentTo(first, widget.host.label)'));
     expect(browser, contains("t('filesSentTo', { file: first, host: name })"));

@@ -49,6 +49,8 @@ const List<String> sharedWords = <String>[
   'filesReplace',
   'filesKeepBoth',
   'filesSkip',
+  // A new name that's taken.
+  'filesNameTaken',
 ];
 
 /// Strings with a name in them: the viewer writes its own (`${COMPUTER}`

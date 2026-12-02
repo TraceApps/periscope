@@ -81,6 +81,7 @@
 - **The web terminal's key row: Ctrl works with arrows, and Alt leaves a paste alone:** Ctrl then an arrow sent a plain arrow (and used up the Ctrl), and Alt put Esc in front of a whole pasted block. Ctrl or Alt with an arrow, Home, End, Page Up or Page Down sends the modified key now (Ctrl with the left arrow goes back a word), and a paste goes as it is with the modifier still waiting for a key, as in the app.
 - **The app's terminal doesn't ask for a typed password again when it reconnects:** with a password that wasn't saved, each automatic try after a drop put a password dialog over the reconnecting note. The one that signed in is kept in memory until the terminal closes (never saved) and used for the reconnect, as the web terminal does.
 - **Deleting a snippet can be undone:** it went at once, with no question and no way back. The snippets list now says "Logs deleted." with Undo for a few seconds, which puts it back where it was, in the app and the web console.
+- **Renaming onto a name that's taken is refused, in words:** on this device the app silently replaced the other file; over SFTP the host's own "Failure" was shown. The file browser now says "Something by that name is already there." before anything is asked of the host, for a rename and for a new folder, in the app, the web console and the browser viewer. The app's name dialog also no longer trips over its own text field as it closes.
 
 ## [1.0.0-dev15] - 2026-10-28
 

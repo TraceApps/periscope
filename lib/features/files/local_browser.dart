@@ -57,7 +57,15 @@ class LocalBrowser {
 
   Future<void> mkdir(String path) => Directory(path).create();
 
+  /// Renames [from] to [to], never onto something already there (a plain
+  /// rename would silently replace a file): [NameTaken] then. A change of
+  /// capitals only is a rename of the same thing.
   Future<void> rename(String from, String to) async {
+    if (from.toLowerCase() != to.toLowerCase() &&
+        await FileSystemEntity.type(to, followLinks: false) !=
+            FileSystemEntityType.notFound) {
+      throw const NameTaken();
+    }
     final type = await FileSystemEntity.type(from, followLinks: false);
     if (type == FileSystemEntityType.directory) {
       await Directory(from).rename(to);
@@ -96,4 +104,9 @@ class LocalBrowser {
     }
     return candidate;
   }
+}
+
+/// A rename onto a name something in the folder already has.
+class NameTaken implements Exception {
+  const NameTaken();
 }

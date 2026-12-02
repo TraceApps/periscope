@@ -235,8 +235,31 @@ void main() {
     await tester.tap(find.text('Reconnect'));
     expect(await until(find.text('here.txt')), isTrue, reason: 'back in the folder that was open');
     expect(find.text('The connection was lost.'), findsNothing);
+    // A rename onto a name that's there is refused in the dialog; nothing
+    // is replaced.
+    await remote(tester, 'echo other > ~/up/inner/other.txt');
+    await tester.tap(find.byTooltip('Refresh').last);
+    expect(await until(find.text('other.txt')), isTrue);
+    await tester.tap(find.byTooltip('Actions').last);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Rename').last);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byType(TextField), 'here.txt');
+    await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
+    await tester.pump();
+    expect(find.text('Something by that name is already there.'), findsOneWidget);
+    expect(await remote(tester, 'cat ~/up/inner/here.txt ~/up/inner/other.txt'), 'x\nother');
+    await tester.enterText(find.byType(TextField), 'renamed.txt');
+    await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
+    await tester.pump();
+    expect(await until(find.text('renamed.txt')), isTrue);
+    expect(await remote(tester, 'cat ~/up/inner/here.txt ~/up/inner/renamed.txt'), 'x\nother');
+
     // And it works: a new folder shows.
     await remote(tester, 'mkdir ~/up/inner/made-later');
+    await settle(tester, 800);
     await tester.tap(find.byTooltip('Refresh').last);
     expect(await until(find.text('made-later')), isTrue);
   }, skip: !live);

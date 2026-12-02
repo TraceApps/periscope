@@ -969,64 +969,40 @@ class _FilesScreenState extends State<FilesScreen> {
 
   // Dialogs and actions --------------------------------------------------------
 
+  /// [taken]: the names already in the folder; one of them is refused in
+  /// the dialog (a rename onto it would replace that file, or fail in the
+  /// server's own words), as the web console and the viewer refuse it.
   Future<String?> _askName({
     required String title,
     required String initial,
     required String confirm,
-  }) async {
-    final controller = TextEditingController(text: initial);
-    String? problem;
-    try {
-      return await showDialog<String>(
-        context: context,
-        builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setInner) {
-            // A path separator: said, as the web console says it.
-            void submit() {
-              final v = controller.text.trim();
-              if (v.isEmpty) return;
-              if (nameHasSeparator(v)) {
-                setInner(() => problem = ctx.l10n.filesNameNoSlash);
-                return;
-              }
-              Navigator.of(ctx).pop(v);
-            }
+    required FolderNames taken,
+  }) => showDialog<String>(
+    context: context,
+    builder: (_) => _NameDialog(
+      title: title,
+      initial: initial,
+      confirm: confirm,
+      taken: taken,
+    ),
+  );
 
-            return AlertDialog(
-              title: Text(title),
-              content: TextField(
-                controller: controller,
-                autofocus: true,
-                decoration: InputDecoration(
-                  labelText: context.l10n.filesName,
-                  errorText: problem,
-                ),
-                onChanged: (_) {
-                  if (problem != null) setInner(() => problem = null);
-                },
-                onSubmitted: (_) => submit(),
-              ),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: Text(context.l10n.commonCancel),
-                ),
-                FilledButton(onPressed: submit, child: Text(confirm)),
-              ],
-            );
-          },
-        ),
-      );
-    } finally {
-      controller.dispose();
-    }
-  }
+  /// The names listed on [side] now.
+  FolderNames _shownNames(_Side side) => FolderNames(
+    (side == _Side.remote ? _entries : _localEntries).map(
+      (e) => (e.name, e.isDirectory),
+    ),
+    caseless: side == _Side.remote
+        ? SftpBrowser.isWindowsPath(_path)
+        : Platform.isWindows || Platform.isMacOS,
+  );
 
   Future<void> _newFolder(_Side side) async {
     final name = await _askName(
       title: context.l10n.filesNewFolder,
       initial: '',
       confirm: context.l10n.filesCreate,
+      taken: _shownNames(side),
     );
     if (name == null) return;
     try {
@@ -1095,6 +1071,7 @@ class _FilesScreenState extends State<FilesScreen> {
           title: context.l10n.filesRename,
           initial: entry.name,
           confirm: context.l10n.filesRename,
+          taken: _shownNames(side),
         );
         if (name == null || name == entry.name) return;
         try {
@@ -1105,6 +1082,8 @@ class _FilesScreenState extends State<FilesScreen> {
             await local.rename(entry.path, local.join(_localPath, name));
             await _openLocal(_localPath);
           }
+        } on NameTaken {
+          _toast(tr.filesNameTaken);
         } catch (e) {
           _toast(tr.filesRenameFailed('$e'));
         }
@@ -1443,6 +1422,81 @@ class _FilesScreenState extends State<FilesScreen> {
       ),
     ],
   );
+}
+
+/// Asks for a name (a new folder's, or a new one for a file): one with a
+/// path separator, or that something there already has, is said in place.
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({
+    required this.title,
+    required this.initial,
+    required this.confirm,
+    required this.taken,
+  });
+
+  final String title;
+  final String initial;
+  final String confirm;
+  final FolderNames taken;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  // Its own, let go of with the dialog: one disposed as the dialog closed
+  // was still in use while it faded out.
+  late final TextEditingController _name = TextEditingController(
+    text: widget.initial,
+  );
+  String? _problem;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final v = _name.text.trim();
+    if (v.isEmpty) return;
+    // A path separator: said, as the web console says it.
+    if (nameHasSeparator(v)) {
+      setState(() => _problem = context.l10n.filesNameNoSlash);
+      return;
+    }
+    if (v != widget.initial && widget.taken.has(v)) {
+      setState(() => _problem = context.l10n.filesNameTaken);
+      return;
+    }
+    Navigator.of(context).pop(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _name,
+        autofocus: true,
+        decoration: InputDecoration(
+          labelText: context.l10n.filesName,
+          errorText: _problem,
+        ),
+        onChanged: (_) {
+          if (_problem != null) setState(() => _problem = null);
+        },
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.l10n.commonCancel),
+        ),
+        FilledButton(onPressed: _submit, child: Text(widget.confirm)),
+      ],
+    );
+  }
 }
 
 /// One side's list: a header naming it (two-pane only), Up, then its
