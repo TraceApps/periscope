@@ -27,8 +27,38 @@
     const q = new URLSearchParams(location.search);
     if (q.has('sso_error')) error = q.get('sso_error');
     if (q.has('linked')) toast(t('accountSignInAddedPlain'));
-    if (q.has('sso_error') || q.has('linked')) history.replaceState(null, '', location.pathname);
+    // The provider's account comes back held for a yes: asked here, by
+    // name, so a start link someone else sent can't add theirs unseen.
+    if (q.has('sso_confirm')) ask(q.get('sso_confirm'));
+    if (q.has('sso_error') || q.has('linked') || q.has('sso_confirm')) history.replaceState(null, '', location.pathname);
   });
+
+  let confirming = $state(null);
+  async function ask(code) {
+    try {
+      confirming = { code, ...(await api('GET', `/me/sso/confirm/${encodeURIComponent(code)}`)) };
+    } catch (e) {
+      error = e.message;
+    }
+  }
+  async function answer(yes, close) {
+    const code = confirming?.code;
+    confirming = null;
+    close?.();
+    if (!code) return;
+    error = '';
+    try {
+      if (yes) {
+        await api('POST', `/me/sso/confirm/${encodeURIComponent(code)}`, {});
+        toast(t('accountSignInAddedPlain'));
+        await load();
+      } else {
+        await api('DELETE', `/me/sso/confirm/${encodeURIComponent(code)}`);
+      }
+    } catch (e) {
+      error = e.message;
+    }
+  }
 
   async function saveEmail(e) {
     e.preventDefault();
@@ -98,6 +128,16 @@
   <section class="card panel"><Spinner /></section>
 {/if}
 
+
+{#if confirming}
+  <Modal title={t('accountSsoConfirmTitle', { provider: confirming.provider })} onClose={() => answer(false)}>
+    {#snippet children()}<p>{t('accountSsoConfirmBody', { provider: confirming.provider, account: confirming.account, name: confirming.name, username: confirming.username })}</p>{/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={() => answer(false, close)}>{t('commonCancel')}</button>
+      <button class="button primary" type="button" onclick={() => answer(true, close)}>{t('accountSsoConfirmAdd')}</button>
+    {/snippet}
+  </Modal>
+{/if}
 
 {#if removing}
   <Modal title={t('accountSignInRemoveTitle', { provider: removing.name })} onClose={() => (removing = null)}>

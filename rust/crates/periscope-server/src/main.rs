@@ -199,6 +199,7 @@ async fn main() -> Result<()> {
         .route("/me/sessions/{id}", axum::routing::delete(signed_in::end))
         .route("/me/sso", get(oidc::mine))
         .route("/me/sso/link-ticket", post(oidc::link_ticket))
+        .route("/me/sso/confirm/{code}", get(oidc::link_question).post(oidc::confirm_link).delete(oidc::decline_link))
         .route("/me/sso/{provider}", axum::routing::delete(oidc::unlink))
         .route("/me/email", axum::routing::put(oidc::set_email))
         .route("/me/sync", get(sync::status).put(sync::put).delete(sync::delete).layer(axum::extract::DefaultBodyLimit::max(sync::max_bytes().max(1_000_000) + 1_000)))

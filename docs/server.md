@@ -354,10 +354,21 @@ How someone is found when they come back from the provider, in order:
    the provider lets in gets a member account with no password (and their
    address, if the provider says it's verified).
 
-Nobody else gets in, and the page says why. Under **More**, a provider can
+Nobody else gets in, and the page says why.
+
+Adding a provider from **Account > Sign-In Methods** (in the app or the web
+console) asks before anything is added: after signing in at the provider,
+"Add the Example ID account alice@example.com to the Periscope account Bob
+(bob)?" with **Cancel** and **Add Account**. Only the person it's being added
+to can answer, in their own sign-in (the app with a secret only it holds), so
+a start link sent to someone else can't put their provider account on the
+sender's.
+
+Under **More**, a provider can
 make people admins by a claim (`groups` contains `periscope-admins`, say).
 It only ever promotes: the provider changing its mind can't lock the last
-admin out.
+admin out. Someone made an admin by the claim, and someone the provider
+added, are in Activity naming the provider.
 
 Two-step verification here is for passwords; with a provider, it's the
 provider's to ask for. Once an admin has signed in by a provider, turning

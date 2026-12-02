@@ -9757,6 +9757,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountSignInAddedPlain => 'Added.';
 
   @override
+  String accountSsoConfirmTitle(String provider) {
+    return 'Add $provider Account?';
+  }
+
+  @override
+  String accountSsoConfirmBody(
+    String provider,
+    String account,
+    String name,
+    String username,
+  ) {
+    return 'Add the $provider account $account to the Periscope account $name ($username)? Whoever signs in to $account can then sign in here as $name. If you didn\'t just ask to add it, choose Cancel.';
+  }
+
+  @override
+  String get accountSsoConfirmAdd => 'Add Account';
+
+  @override
   String get accountSyncBody =>
       'The Periscope apps can keep your saved connections here, encrypted with a sync passphrase only you know, to restore on a new device or keep your devices in step. This server can\'t read them. Turn it on in the app, under Account.';
 

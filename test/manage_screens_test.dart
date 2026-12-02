@@ -25,6 +25,7 @@ import 'package:periscope/features/power/power_sheet.dart';
 import 'package:periscope/features/previews/preview_store.dart';
 import 'package:periscope/features/server/manage/backups_screen.dart';
 import 'package:periscope/features/server/manage/account_screen.dart';
+import 'package:periscope/features/server/sso_flow.dart';
 import 'package:periscope/features/server/manage/admin_screen.dart';
 import 'package:periscope/features/server/manage/computer_screen.dart';
 import 'package:periscope/features/hosts/ui/hosts_screen.dart';
@@ -59,6 +60,9 @@ class _Fake {
 
   /// The server no longer knows this device's session.
   bool unauthorized = false;
+
+  /// A provider the person could add (Account > Sign-In Methods).
+  bool ssoToAdd = false;
   final List<(String, String, String)> changes = <(String, String, String)>[];
 
   /// Every request, to see what was asked for.
@@ -193,8 +197,22 @@ class _Fake {
           'links': [
             {'id': 1, 'name': 'Dex', 'email': 'jay@example.com'},
           ],
-          'available': <Object>[],
+          'available': <Object>[
+            if (ssoToAdd) {'id': 2, 'name': 'Example ID'},
+          ],
         });
+      case ('POST', '/api/me/sso/link-ticket'):
+        return ok({'ticket': 'tk'});
+      case ('GET', '/api/me/sso/confirm/held'):
+        return ok({
+          'provider': 'Example ID',
+          'account': 'alice@example.com',
+          'name': 'Jay',
+          'username': 'jay',
+        });
+      case ('POST', '/api/me/sso/confirm/held'):
+      case ('DELETE', '/api/me/sso/confirm/held'):
+        return ok({'ok': true});
       case ('GET', '/api/me/sessions'):
         return ok({
           'sessions': [
@@ -2408,6 +2426,59 @@ void main() {
     await settle(tester);
     expect(fake.changes.last, ('DELETE', '/api/me/sessions', ''));
   });
+
+  for (final yes in <bool>[true, false]) {
+    testWidgets('adding a sign-in method asks, naming both accounts, before '
+        'it is added (${yes ? 'Add Account' : 'Cancel'})', (tester) async {
+      final fake = await open(tester, const _Launcher());
+      fake.ssoToAdd = true;
+      final flow = SsoFlow.instance
+        ..forceLink = true
+        ..open = (uri) async {
+          expect(uri.queryParameters['ticket'], 'tk');
+          Future<void>.delayed(Duration.zero, () {
+            SsoFlow.instance.deliver(
+              Uri.parse('periscope://oidc-callback/?confirm=held'),
+            );
+          });
+          return true;
+        };
+      addTearDown(() => flow.forceLink = null);
+      await tester.tap(find.text('Account'));
+      await settle(tester);
+      await tester.scrollUntilVisible(
+        find.text('Add Example ID'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Add Example ID'));
+      await settle(tester);
+      expect(find.text('Add Example ID Account?'), findsOneWidget);
+      expect(
+        find.text(
+          'Add the Example ID account alice@example.com to the Periscope '
+          'account Jay (jay)? Whoever signs in to alice@example.com can then '
+          "sign in here as Jay. If you didn't just ask to add it, choose "
+          'Cancel.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(yes ? 'Add Account' : 'Cancel'));
+      await settle(tester);
+      final answer = fake.changes.last;
+      expect((answer.$1, answer.$2), (
+        yes ? 'POST' : 'DELETE',
+        '/api/me/sso/confirm/held',
+      ));
+      if (yes) {
+        // With the secret the app started with.
+        expect(jsonDecode(answer.$3)['verifier'], hasLength(43));
+        expect(find.text('Example ID added.'), findsOneWidget);
+      } else {
+        expect(find.text('Example ID added.'), findsNothing);
+      }
+    });
+  }
 
   testWidgets('account on a server from before Signed-In Devices leaves it out', (
     tester,

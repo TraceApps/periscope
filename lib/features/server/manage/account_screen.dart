@@ -452,11 +452,68 @@ class _AccountScreenState extends State<AccountScreen>
     final l = context.l10n;
     final name = provider['name'] as String;
     final id = (provider['id'] as num).toInt();
-    final ok = await attempt(context, () async {
+    ({String code, String verifier})? held;
+    Map<String, Object?>? question;
+    var added = false;
+    if (!await attempt(context, () async {
       final ticket = await _server.ssoLinkTicket();
-      await SsoFlow.instance.link(_server.url!, SsoProvider(id, name), ticket);
-    }, done: l.accountSignInAdded(name));
-    if (ok) await reload();
+      held = await SsoFlow.instance.link(
+        _server.url!,
+        SsoProvider(id, name),
+        ticket,
+      );
+      final code = held?.code;
+      if (code == null) {
+        // A server from before the question added it at once.
+        added = true;
+        return;
+      }
+      question = (await _server.api(
+        'GET',
+        '/me/sso/confirm/${Uri.encodeComponent(code)}',
+      ) as Map).cast<String, Object?>();
+    })) {
+      return;
+    }
+    if (!mounted) return;
+    final q = question;
+    final h = held;
+    if (q != null && h != null) {
+      // The provider's account, held by the server until it's asked here
+      // by name: a start link someone else sent can't add theirs unseen.
+      final provider = q['provider'] as String? ?? name;
+      final yes = await confirmAction(
+        context,
+        title: l.accountSsoConfirmTitle(provider),
+        body: l.accountSsoConfirmBody(
+          provider,
+          q['account'] as String? ?? '',
+          q['name'] as String? ?? '',
+          q['username'] as String? ?? '',
+        ),
+        action: l.accountSsoConfirmAdd,
+        danger: false,
+      );
+      if (!mounted) return;
+      final path = '/me/sso/confirm/${Uri.encodeComponent(h.code)}';
+      if (!yes) {
+        unawaited(_server.api('DELETE', path).then((_) {}, onError: (_) {}));
+        return;
+      }
+      added = await attempt(
+        context,
+        () => _server.api(
+          'POST',
+          path,
+          body: <String, Object?>{'verifier': h.verifier},
+        ),
+      );
+    }
+    if (!added || !mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(l.accountSignInAdded(name))));
+    await reload();
   }
 
   Future<void> _removeSignIn(Map<String, Object?> link) async {

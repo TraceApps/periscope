@@ -603,9 +603,9 @@ pub async fn callback(
         }
     };
 
-    // Adding it to someone signed in already.
+    // Adding it to someone signed in already: asked first, by them.
     if let Some(uid) = wait.link {
-        return link_to(&app, &p, uid, &who, &ip, for_app.then(|| ret.unwrap_or(APP_RETURN)));
+        return ask_link(&app, &p, uid, &who, for_app.then(|| ret.unwrap_or(APP_RETURN)), wait.challenge.clone());
     }
     let (uid, name, how) = match resolve(&app, &p, &who, &ip) {
         Ok(found) => found,
@@ -914,41 +914,184 @@ fn resolve_in(db: &rusqlite::Connection, p: &Provider, who: &Who, ip: &ClientIp)
     ))
 }
 
-/// Adds the provider's account to someone signed in.
+/// A provider's account that came back for someone adding it, waiting for
+/// them to say yes ([confirm_link]): nothing is linked on the way back
+/// alone. A ticket's start link can be sent to someone else, whose browser,
+/// signed in at the provider already, would come straight back; their
+/// account must never end up on the sender's without a question, asked of
+/// the person it's added to, in their own session (and, for the app, with
+/// the secret it started with).
+#[derive(Clone)]
+struct LinkWait {
+    uid: i64,
+    provider: i64,
+    subject: String,
+    email: Option<String>,
+    email_verified: bool,
+    /// How the provider's account is named in the question: its email,
+    /// username or name.
+    account: String,
+    /// The app's challenge (see [Pending::challenge]): the yes must come
+    /// with its secret.
+    challenge: Option<String>,
+    at: Instant,
+}
+
+const LINK_WAIT_FOR: Duration = Duration::from_secs(300);
+
+fn link_waits() -> &'static Mutex<HashMap<String, LinkWait>> {
+    static WAITS: OnceLock<Mutex<HashMap<String, LinkWait>>> = OnceLock::new();
+    WAITS.get_or_init(Mutex::default)
+}
+
+fn back_with(back: &str, query: &str) -> Response {
+    Redirect::to(&format!("{back}{}{query}", if back.contains('?') { '&' } else { '?' })).into_response()
+}
+
+/// The provider came back for someone adding it: held for their yes.
 /// [back] is where an app is sent (its own address), if it asked.
-fn link_to(app: &App, p: &Provider, uid: i64, who: &Who, ip: &ClientIp, back: Option<&str>) -> Response {
-    let db = app.db.lock().unwrap();
-    let owner: Option<i64> = db
-        .query_row(
-            "SELECT user_id FROM oidc_links WHERE provider_id = ?1 AND subject = ?2",
-            params![p.id, who.subject],
-            |r| r.get(0),
-        )
-        .optional()
-        .ok()
-        .flatten();
-    if owner.is_some_and(|o| o != uid) {
-        let message = "That account is linked to someone else here.";
-        if let Some(back) = back {
-            return Redirect::to(&format!("{back}{}error={}", if back.contains('?') { '&' } else { '?' }, encode(message))).into_response();
-        }
-        return Redirect::to(&format!("/account?sso_error={}", encode(message))).into_response();
+fn ask_link(app: &App, p: &Provider, uid: i64, who: &Who, back: Option<&str>, challenge: Option<String>) -> Response {
+    let refuse = |message: &str| match back {
+        Some(back) => back_with(back, &format!("error={}", encode(message))),
+        None => Redirect::to(&format!("/account?sso_error={}", encode(message))).into_response(),
+    };
+    if linked_elsewhere(&app.db.lock().unwrap(), p.id, &who.subject, uid) {
+        return refuse("That account is linked to someone else here.");
     }
-    let _ = db.execute(
+    // An app from before the question can't answer it.
+    if back.is_some() && challenge.is_none() {
+        return refuse("Update the Periscope app to add a sign-in method.");
+    }
+    let account = [&who.email, &who.username, &who.name]
+        .into_iter()
+        .flatten()
+        .find(|v| !v.trim().is_empty())
+        .cloned()
+        .unwrap_or_else(|| who.subject.chars().take(40).collect());
+    let code = random_token(24);
+    {
+        let mut waits = link_waits().lock().unwrap();
+        waits.retain(|_, w| w.at.elapsed() < LINK_WAIT_FOR);
+        waits.insert(
+            code.clone(),
+            LinkWait {
+                uid,
+                provider: p.id,
+                subject: who.subject.clone(),
+                email: who.email.clone(),
+                email_verified: who.email_verified,
+                account: account.chars().take(120).collect(),
+                challenge,
+                at: Instant::now(),
+            },
+        );
+    }
+    match back {
+        Some(back) => back_with(back, &format!("confirm={code}")),
+        None => Redirect::to(&format!("/account?sso_confirm={code}")).into_response(),
+    }
+}
+
+fn linked_elsewhere(db: &rusqlite::Connection, provider: i64, subject: &str, uid: i64) -> bool {
+    db.query_row(
+        "SELECT user_id FROM oidc_links WHERE provider_id = ?1 AND subject = ?2",
+        params![provider, subject],
+        |r| r.get::<_, i64>(0),
+    )
+    .optional()
+    .ok()
+    .flatten()
+    .is_some_and(|o| o != uid)
+}
+
+/// The waiting account for [code], if it's [user]'s to answer: anyone
+/// else, or a code that ran out, is told the same.
+fn waiting_for(code: &str, user: &User, take: bool) -> ApiResult<LinkWait> {
+    let gone = || ApiError::new(StatusCode::NOT_FOUND, "That ran out. Try adding it again.");
+    let mut waits = link_waits().lock().unwrap();
+    waits.retain(|_, w| w.at.elapsed() < LINK_WAIT_FOR);
+    if waits.get(code).is_none_or(|w| w.uid != user.id) {
+        return Err(gone());
+    }
+    let w = if take { waits.remove(code) } else { waits.get(code).cloned() };
+    w.ok_or_else(gone)
+}
+
+/// What the question says: the provider, its account, and the Periscope
+/// account it would be added to.
+pub async fn link_question(State(app): State<Arc<App>>, user: User, Path(code): Path<String>) -> ApiResult<Json<Value>> {
+    let w = waiting_for(&code, &user, false)?;
+    let p = load(&app, w.provider).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That sign-in isn't set up."))?;
+    Ok(Json(json!({
+        "provider": p.name,
+        "logo": logo_for(&p.name, &p.issuer),
+        "account": w.account,
+        "name": user.name,
+        "username": user.username,
+    })))
+}
+
+#[derive(Deserialize, Default)]
+pub struct LinkYes {
+    #[serde(default)]
+    verifier: Option<String>,
+}
+
+/// Yes: the provider's account is added to the person asking (the one it
+/// was started for, in their own session; the app with its secret too).
+pub async fn confirm_link(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Path(code): Path<String>,
+    body: Option<Json<LinkYes>>,
+) -> ApiResult<Json<Value>> {
+    let w = waiting_for(&code, &user, true)?;
+    if !answered_by(&w, body.as_ref().and_then(|b| b.verifier.as_deref())) {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That ran out. Try adding it again."));
+    }
+    let p = load(&app, w.provider).filter(|p| p.enabled).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That sign-in isn't set up."))?;
+    let db = app.db.lock().unwrap();
+    link_now(&db, &p, &w, &ip).map_err(|m| ApiError::new(StatusCode::CONFLICT, m))?;
+    Ok(Json(json!({ "ok": true, "provider": p.name })))
+}
+
+/// Whether a yes to [w] comes from where it was started: an app's carries
+/// the secret it started with.
+fn answered_by(w: &LinkWait, verifier: Option<&str>) -> bool {
+    match &w.challenge {
+        Some(challenge) => verifier.is_some_and(|v| &challenge_of(v) == challenge),
+        None => true,
+    }
+}
+
+/// No: nothing is added, and the code is gone.
+pub async fn decline_link(user: User, Path(code): Path<String>) -> ApiResult<Json<Value>> {
+    let _ = waiting_for(&code, &user, true);
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// The provider's account added to [w]'s person.
+fn link_now(db: &rusqlite::Connection, p: &Provider, w: &LinkWait, ip: &ClientIp) -> Result<(), &'static str> {
+    if linked_elsewhere(db, p.id, &w.subject, w.uid) {
+        return Err("That account is linked to someone else here.");
+    }
+    db.execute(
         "INSERT OR REPLACE INTO oidc_links (provider_id, subject, user_id, email) VALUES (?1, ?2, ?3, ?4)",
-        params![p.id, who.subject, uid, who.email],
-    );
+        params![p.id, w.subject, w.uid, w.email],
+    )
+    .map_err(|e| {
+        crate::log_line!("sso: link: {e}");
+        "Couldn't add it."
+    })?;
     // Added by the person themselves, signed in: an address this provider
     // vouches for that's the one on their account is now proven theirs.
-    if who.email_verified && let Some(email) = &who.email {
-        let _ = db.execute("UPDATE users SET email_proven = 1 WHERE id = ?1 AND email = ?2 COLLATE NOCASE", params![uid, email]);
+    if w.email_verified && let Some(email) = &w.email {
+        let _ = db.execute("UPDATE users SET email_proven = 1 WHERE id = ?1 AND email = ?2 COLLATE NOCASE", params![w.uid, email]);
     }
-    let name: String = db.query_row("SELECT name FROM users WHERE id = ?1", params![uid], |r| r.get(0)).unwrap_or_default();
-    activity::record(&db, Actor::Named(uid, &name), "sso_linked", None, json!({ "sso": p.name }), ip);
-    if let Some(back) = back {
-        return Redirect::to(&format!("{back}{}linked=1", if back.contains('?') { '&' } else { '?' })).into_response();
-    }
-    Redirect::to("/account?linked=1").into_response()
+    let name: String = db.query_row("SELECT name FROM users WHERE id = ?1", params![w.uid], |r| r.get(0)).unwrap_or_default();
+    activity::record(db, Actor::Named(w.uid, &name), "sso_linked", None, json!({ "sso": p.name }), ip);
+    Ok(())
 }
 
 // What an admin sets up, in Settings.
@@ -1306,6 +1449,50 @@ mod tests {
         db.execute("UPDATE users SET email = NULL WHERE id = 2", []).unwrap();
         db.execute("UPDATE users SET email = 'alex@example.com', email_proven = 1 WHERE id = 1", []).unwrap();
         assert_eq!(resolve_in(&db, &p, &alex, &ClientIp::default()).unwrap().0, 1);
+        drop(db);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_added_account_waits_for_a_yes_from_the_one_it_is_for() {
+        let dir = std::env::temp_dir().join(format!("periscope-oidc-confirm-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Bob', 'bob', 'x', 'member', 0)", []).unwrap();
+        db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (2, 'Alice', 'alice', 'x', 'member', 0)", []).unwrap();
+        db.execute("INSERT INTO oidc_providers (id, name, issuer, client_id, client_secret, created) VALUES (1, 'Example ID', 'https://id.example', 'c', 's', 0)", []).unwrap();
+        let p = Provider {
+            id: 1, name: "Example ID".into(), issuer: String::new(), client_id: String::new(), client_secret: String::new(),
+            scopes: String::new(), link_by_email: true, auto_register: false, admin_claim: String::new(), admin_value: String::new(),
+            enabled: true, from_env: false,
+        };
+        let person = |id: i64, name: &str| User { id, name: name.into(), username: name.to_lowercase(), role: "member".into(), two_step: false };
+        let verifier = "the-apps-own-secret-the-apps-own-secret-abc";
+        // Bob's ticket link, opened by Alice: her provider account came
+        // back, held for Bob's yes.
+        let w = LinkWait {
+            uid: 1, provider: 1, subject: "alice-at-idp".into(), email: Some("alice@example.com".into()), email_verified: true,
+            account: "alice@example.com".into(), challenge: Some(challenge_of(verifier)), at: Instant::now(),
+        };
+        link_waits().lock().unwrap().insert("code-1".into(), w.clone());
+        // Nothing is linked yet, and Alice can't see or answer it.
+        assert_eq!(db.query_row("SELECT COUNT(*) FROM oidc_links", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+        assert!(waiting_for("code-1", &person(2, "Alice"), true).is_err());
+        assert!(waiting_for("code-1", &person(1, "Bob"), false).is_ok(), "someone else's try leaves it be");
+        assert!(waiting_for("made-up", &person(1, "Bob"), false).is_err());
+        // Bob's app answers only with its secret.
+        let taken = waiting_for("code-1", &person(1, "Bob"), true).unwrap();
+        assert!(!answered_by(&taken, None));
+        assert!(!answered_by(&taken, Some("not-the-secret")));
+        assert!(answered_by(&taken, Some(verifier)));
+        assert!(waiting_for("code-1", &person(1, "Bob"), true).is_err(), "used once");
+        // A browser's own session (no app secret) answers by being Bob.
+        assert!(answered_by(&LinkWait { challenge: None, ..w.clone() }, None));
+        // Yes: linked, proven, recorded; a second person can't take it.
+        link_now(&db, &p, &taken, &ClientIp::default()).unwrap();
+        assert_eq!(db.query_row("SELECT user_id FROM oidc_links WHERE subject = 'alice-at-idp'", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+        assert_eq!(db.query_row("SELECT COUNT(*) FROM events WHERE kind = 'sso_linked'", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+        assert!(link_now(&db, &p, &LinkWait { uid: 2, ..w }, &ClientIp::default()).is_err());
         drop(db);
         std::fs::remove_dir_all(&dir).unwrap();
     }

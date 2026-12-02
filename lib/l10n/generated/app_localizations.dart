@@ -15664,6 +15664,29 @@ abstract class AppLocalizations {
   /// **'Added.'**
   String get accountSignInAddedPlain;
 
+  /// No description provided for @accountSsoConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {provider} Account?'**
+  String accountSsoConfirmTitle(String provider);
+
+  /// No description provided for @accountSsoConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the {provider} account {account} to the Periscope account {name} ({username})? Whoever signs in to {account} can then sign in here as {name}. If you didn\'t just ask to add it, choose Cancel.'**
+  String accountSsoConfirmBody(
+    String provider,
+    String account,
+    String name,
+    String username,
+  );
+
+  /// No description provided for @accountSsoConfirmAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Account'**
+  String get accountSsoConfirmAdd;
+
   /// No description provided for @accountSyncBody.
   ///
   /// In en, this message translates to:

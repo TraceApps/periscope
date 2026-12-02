@@ -118,6 +118,32 @@ void main() {
     expect(await flow.run('periscope.example.com', provider), 'from-code');
   });
 
+  test('adding a sign-in method comes back held for a yes, which only '
+      'this app can give', () async {
+    String? challenge;
+    flow.open = (uri) async {
+      expect(uri.queryParameters['link'], '1');
+      expect(uri.queryParameters['ticket'], 't1');
+      challenge = uri.queryParameters['challenge'];
+      final back = Uri.parse(uri.queryParameters['return']!);
+      await _get(back.replace(queryParameters: {'confirm': 'held'}));
+      return true;
+    };
+    final held = await flow.link('periscope.example.com', provider, 't1');
+    expect(held!.code, 'held');
+    final hashed = base64Url
+        .encode(sha256.convert(utf8.encode(held.verifier)).bytes)
+        .replaceAll('=', '');
+    expect(hashed, challenge);
+    // A server from before the question added it at once.
+    flow.open = (uri) async {
+      final back = Uri.parse(uri.queryParameters['return']!);
+      await _get(back.replace(queryParameters: {'linked': '1'}));
+      return true;
+    };
+    expect(await flow.link('periscope.example.com', provider, 't2'), isNull);
+  });
+
   test('the callback link is recognized', () {
     expect(SsoFlow.isCallback('periscope://oidc-callback/?token=a'), isTrue);
     expect(SsoFlow.isCallback('ssh://host'), isFalse);

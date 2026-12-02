@@ -125,16 +125,31 @@ class SsoFlow {
     return token;
   }
 
-  /// Adds [provider]'s account to the person signed in ([ticket] is the
-  /// server's one-time permission for it, see [PeriscopeServer.ssoLinkTicket]).
-  Future<void> link(String address, SsoProvider provider, String ticket) async {
+  /// Signs in at [provider] to add its account to the person signed in
+  /// ([ticket] is the server's one-time permission for it, see
+  /// [PeriscopeServer.ssoLinkTicket]). The server holds the account it
+  /// came back with for a yes: the code to ask about it by, and the secret
+  /// the yes must carry (null from a server from before the question,
+  /// which added it at once).
+  Future<({String code, String verifier})?> link(
+    String address,
+    SsoProvider provider,
+    String ticket,
+  ) async {
+    final secret = _secret();
     final done = await _go(address, provider, <String, String>{
       'link': '1',
       'ticket': ticket,
+      'challenge': secret.challenge,
     });
+    final code = done.queryParameters['confirm'];
+    if (code != null && code.isNotEmpty) {
+      return (code: code, verifier: secret.verifier);
+    }
     if (done.queryParameters['linked'] != '1') {
       throw ServerException(tr.serverSsoFailed);
     }
+    return null;
   }
 
   Future<Uri> _go(
@@ -205,6 +220,7 @@ class SsoFlow {
           (uri.queryParameters.containsKey('code') ||
               uri.queryParameters.containsKey('token') ||
               uri.queryParameters.containsKey('linked') ||
+              uri.queryParameters.containsKey('confirm') ||
               uri.queryParameters.containsKey('error'));
       request.response.headers
         ..contentType = ContentType.html
