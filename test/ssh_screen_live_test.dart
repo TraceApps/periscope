@@ -48,7 +48,7 @@ void main() {
 
   // The SSH screen on a host at the test server, and a way to wait for
   // what it shows while real sockets work.
-  Future<Future<bool> Function(Finder, {int seconds})> open(WidgetTester tester) async {
+  Future<Future<bool> Function(Finder, {int seconds})> open(WidgetTester tester, {bool saved = true}) async {
     final dir = Directory.systemTemp.createTempSync('periscope-ssh-live');
     addTearDown(() => dir.deleteSync(recursive: true));
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -56,7 +56,7 @@ void main() {
       (call) async => dir.path,
     );
     final host = Host(id: 'live', label: 'Live SSH', address: '127.0.0.1', protocol: Protocol.ssh, port: port, username: user);
-    FlutterSecureStorage.setMockInitialValues(<String, String>{'host.live.password': box[3]});
+    FlutterSecureStorage.setMockInitialValues(<String, String>{if (saved) 'host.live.password': box[3]});
     final settings = SettingsStore(directoryOverride: dir);
     final hosts = HostStore(directoryOverride: dir);
     await tester.runAsync(() async {
@@ -156,6 +156,51 @@ void main() {
     expect(held(), allOf(contains('MARK-42'), contains('AGAIN-43')));
 
     // Out again, so nothing of the connection is left running.
+    terminal.textInput('exit\r');
+    expect(await until(find.text('The session ended.')), isTrue);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 30));
+  }, skip: !live);
+
+  testWidgets('a typed password is not asked for again when it reconnects', (tester) async {
+    final until = await open(tester, saved: false);
+    // The key to trust, then the password, typed once.
+    expect(await until(find.byType(AlertDialog)), isTrue);
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton)).last);
+    expect(await until(find.byType(TextField)), isTrue, reason: 'asked for the password');
+    await tester.enterText(find.byType(TextField), box[3]);
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton)).last);
+    expect(await until(find.text(at)), isTrue, reason: 'connected');
+    expect(find.byType(TextField), findsNothing);
+
+    await tester.runAsync(() => Process.run('docker', <String>['stop', '-t', '0', name]));
+    expect(await until(find.textContaining('Reconnecting in')), isTrue);
+    await tester.runAsync(() async {
+      await Process.run('docker', <String>['start', name]);
+      await Future<void>.delayed(const Duration(seconds: 3));
+    });
+    // Back in by itself: at no point a password dialog over the note.
+    var asked = false;
+    for (var i = 0; i < 400 && find.textContaining('Reconnecting').evaluate().isNotEmpty; i++) {
+      asked = asked || find.byType(TextField).evaluate().isNotEmpty;
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    for (var i = 0; i < 100 && find.text(at).evaluate().isEmpty; i++) {
+      asked = asked || find.byType(TextField).evaluate().isNotEmpty;
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    asked = asked || find.byType(TextField).evaluate().isNotEmpty;
+    expect(asked, isFalse, reason: 'the password was asked for again');
+    expect(find.text(at), findsOneWidget);
+    final terminal = tester.widget<TerminalView>(find.byType(TerminalView)).terminal;
+    terminal.textInput('echo BACK-\$((40+2))\r');
+    for (var i = 0; i < 50 && !terminal.buffer.getText().contains('BACK-42'); i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(terminal.buffer.getText(), contains('BACK-42'), reason: 'signed in again');
     terminal.textInput('exit\r');
     expect(await until(find.text('The session ended.')), isTrue);
     await tester.pumpWidget(const SizedBox());

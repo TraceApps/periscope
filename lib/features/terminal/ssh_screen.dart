@@ -84,6 +84,11 @@ class _SshScreenState extends State<SshScreen> {
   /// retries (a trusted key, a typed password) until the terminal closes.
   SSHClient? _jump;
   SSHSession? _shell;
+
+  /// A password typed here that signed in, kept in memory until this
+  /// terminal closes (never saved): reconnecting after a drop uses it
+  /// rather than asking again on every try, as the web terminal does.
+  String? _typedPassword;
   StreamSubscription<void>? _stdoutSub;
   StreamSubscription<void>? _stderrSub;
 
@@ -297,7 +302,10 @@ class _SshScreenState extends State<SshScreen> {
 
     if (mounted) setState(() => _failure = null);
     _status(tr.sshConnecting);
-    final password = passwordOverride ?? await scope.vault.password(host.id);
+    final password =
+        passwordOverride ??
+        _typedPassword ??
+        await scope.vault.password(host.id);
     final identities = await scope.keys.identities(host.sshKeyId);
     final agent = host.forwardAgent
         ? PeriscopeAgent(await scope.keys.agentKeys(), onSigned: _agentSigned)
@@ -355,6 +363,7 @@ class _SshScreenState extends State<SshScreen> {
       case SshConnected(client: final client, shell: final shell):
         _client = client;
         _shell = shell;
+        if (passwordOverride != null) _typedPassword = passwordOverride;
         _attach(shell);
         await scope.hosts.markConnected(host.id);
         unawaited(_learnMac(client));
@@ -413,6 +422,8 @@ class _SshScreenState extends State<SshScreen> {
           ScaffoldMessenger.of(context)
               .showSnackBar(SnackBar(content: Text(tr.sshKeyNotAccepted)));
         }
+        // The one kept didn't work (changed on the host since): asked again.
+        _typedPassword = null;
         final entered = await _promptPassword();
         if (entered == null) {
           _fail(tr.sshCanceled);
