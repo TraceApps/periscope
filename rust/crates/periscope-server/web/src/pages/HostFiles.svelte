@@ -1,7 +1,9 @@
 <!-- A saved SSH host's files with no terminal (or a remote desktop host's,
      over SSH on the same machine), as the app's Browse Files:
      signs in the way the terminal does (the same card, host key and sign-in
-     questions), then browses, downloads and sends files over SFTP. The server
+     questions, the same connecting page with Cancel, the same words when
+     the host can't be reached or the session ends), then browses, downloads
+     and sends files over SFTP. The server
      holds the connection only while this page is open (and ends it after half
      an hour with nothing asked of it). -->
 <script>
@@ -9,6 +11,8 @@
   import { t } from '../lib/i18n.js';
   import Icon from '../lib/Icon.svelte';
   import Spinner from '../lib/Spinner.svelte';
+  import SessionState from '../lib/SessionState.svelte';
+  import { describeNetworkError } from '../lib/net-errors.js';
   import FileBrowser from '../lib/FileBrowser.svelte';
   import SshSignIn from '../lib/SshSignIn.svelte';
   import SshPrompts from '../lib/SshPrompts.svelte';
@@ -16,8 +20,11 @@
 
   let { id, onBack, onTerminal, backLabel = t('navHosts') } = $props();
   let host = $state(null);
-  // form, connecting, prompts, files or ended.
+  // form, connecting, prompts, files, failed (never reached it) or ended.
   let stage = $state('form');
+  // A failure's own words (the server's), behind Details.
+  let technical = $state('');
+  const endpoint = $derived(host ? `${host.username ? `${host.username}@` : ''}${host.address}${host.protocol === 'ssh' && host.port !== 22 ? `:${host.port}` : ''}` : '');
   let username = $state('');
   let method = $state('password');
   let password = $state('');
@@ -56,6 +63,7 @@
   function connect(trust) {
     close();
     error = '';
+    technical = '';
     ask = null;
     prompts = null;
     stage = 'connecting';
@@ -87,8 +95,13 @@
         ask = m;
         stage = 'form';
       } else if (m.type === 'error') {
-        error = m.error;
-        stage = 'form';
+        // Not reached: in plain words with the server's own behind Details,
+        // on the page that says so, as the terminal's. Refused: the
+        // sign-in, to change what was typed.
+        const plain = m.network ? describeNetworkError(m.error, host?.address ?? '', host?.protocol === 'ssh' ? host.port : 22) : null;
+        error = plain ?? m.error;
+        technical = plain ? m.error : '';
+        stage = m.network ? 'failed' : 'form';
       } else if (m.type === 'closed') {
         error = m.error ?? '';
         session = '';
@@ -100,7 +113,7 @@
       socket = null;
       session = '';
       if (stage === 'files') { stage = 'ended'; error ||= t('sessionConnectionLost'); }
-      else if (stage === 'connecting' || stage === 'prompts') { prompts = null; stage = 'form'; error ||= t('sessionClosedByServer'); }
+      else if (stage === 'connecting' || stage === 'prompts') { prompts = null; stage = 'failed'; error ||= t('sessionClosedByServer'); }
     };
   }
 
@@ -111,6 +124,7 @@
     stage = 'connecting';
   }
 
+  // Cancel, while it connects or asks: back to the sign-in.
   function cancelPrompts() {
     try { socket?.send(JSON.stringify({ type: 'answers', answers: null })); } catch {}
     prompts = null;
@@ -139,7 +153,7 @@
   {/if}
 </header>
 
-{#if host && stage !== 'files'}
+{#if host && (stage === 'form' || stage === 'prompts')}
   <!-- A remote desktop host's files come over SSH on port 22 of the same machine. -->
   <p class="where muted">{host.username ? `${host.username}@` : ''}{host.address}{host.protocol === 'ssh' && host.port !== 22 ? `:${host.port}` : ''}{host.protocol !== 'ssh' ? ' · SSH' : ''}</p>
 {/if}
@@ -156,14 +170,20 @@
 {:else if stage === 'prompts' && prompts}
   <SshPrompts {prompts} bind:answers title={t('sshSignInTo', { host: host.label })} idPrefix="f-q-{id}" onAnswer={answer} onCancel={cancelPrompts} />
 {:else if stage === 'connecting'}
-  <Spinner label={t('filesConnecting')} />
+  <SessionState inline kind="connecting" name={host.label} {endpoint} status={t('filesConnecting')} onCancel={cancelPrompts} />
 {:else if stage === 'files' && session}
   {#key session}
     <FileBrowser id={0} name={host.label} base={`/terminal/${session}/files`} openNow />
   {/key}
-{:else if stage === 'ended'}
-  <p class:error={!!error} role={error ? 'alert' : undefined}>{error || t('filesDisconnected')}</p>
-  <div class="row"><button class="button primary" type="button" onclick={again}>{t('sessionReconnect')}</button></div>
+{:else if stage === 'ended' || stage === 'failed'}
+  <!-- The terminal's page for the same moments: what happened (Details
+       behind it), the way back first, Try Again or Reconnect, Wake and
+       Connect when it can be woken, and Change Sign-In. -->
+  <SessionState inline kind={stage} name={host.label} detail={error || t('filesDisconnected')} {technical}
+    onRetry={stage === 'failed' ? () => connect(null) : again}
+    onWake={stage === 'failed' && host.mine && host.options?.mac ? () => { stage = 'form'; waking = true; } : null}
+    {onBack} {backLabel}
+    onEdit={() => { error = ''; stage = 'form'; }} editLabel={t('sessionChangeSignIn')} />
 {/if}
 
 {#if waking}
@@ -176,5 +196,4 @@
   .link { background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; padding: 0; }
   .end { display: flex; gap: var(--s2); flex-wrap: wrap; margin-left: auto; }
   .where { margin: 0 0 var(--s3); font-size: var(--fs-body); }
-  .row { display: flex; gap: var(--s2); flex-wrap: wrap; }
 </style>
