@@ -13,6 +13,7 @@
   import Spinner from '../lib/Spinner.svelte';
   import SessionState from '../lib/SessionState.svelte';
   import { describeNetworkError } from '../lib/net-errors.js';
+  import { secondPassword } from '../lib/second-password.js';
   import FileBrowser from '../lib/FileBrowser.svelte';
   import SshSignIn from '../lib/SshSignIn.svelte';
   import SshPrompts from '../lib/SshPrompts.svelte';
@@ -39,6 +40,7 @@
   let socket = null;
   // What signed in, in this page's memory only, for Reconnect.
   let kept = null;
+  const second = secondPassword();
 
   $effect(() => {
     let gone = false;
@@ -68,6 +70,7 @@
     prompts = null;
     stage = 'connecting';
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    second.start();
     const mine = new WebSocket(`${proto}://${location.host}/api/hosts/${id}/files`);
     socket = mine;
     mine.onopen = () => {
@@ -81,6 +84,7 @@
       const m = JSON.parse(e.data);
       if (m.type === 'ready') {
         kept = { username, method, password, key, passphrase };
+        second.signedIn();
         // Signed in: what was typed is gone from the page's fields.
         password = '';
         key = '';
@@ -88,6 +92,10 @@
         session = m.session;
         stage = 'files';
       } else if (m.type === 'prompts') {
+        // The password a key-then-password host wants, typed once in this
+        // tab: given again without asking (second-password.js).
+        const again = second.answerFor(m);
+        if (again) { mine.send(JSON.stringify({ type: 'answers', answers: again })); return; }
         prompts = m;
         answers = m.prompts.map(() => '');
         stage = 'prompts';
@@ -119,6 +127,7 @@
 
   function answer() {
     if (socket?.readyState !== 1) return;
+    second.typed(prompts, answers);
     socket.send(JSON.stringify({ type: 'answers', answers }));
     prompts = null;
     stage = 'connecting';
@@ -162,7 +171,7 @@
 {:else if stage === 'form'}
   <SshSignIn bind:username bind:method bind:password bind:key bind:passphrase {ask} {error} idPrefix="f-{id}"
     note={t('filesSignInNote')}
-    onSubmit={() => connect(null)} onTrust={(fp) => connect(fp)} onDistrust={() => (ask = null)}>
+    onSubmit={() => { second.forget(); connect(null); }} onTrust={(fp) => connect(fp)} onDistrust={() => (ask = null)}>
     {#snippet extra()}
       {#if error && host.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="lightning" size={16} />{t('hostsWakeAndConnect')}</button>{/if}
     {/snippet}

@@ -21,6 +21,7 @@
   import { describeNetworkError } from '../lib/net-errors.js';
   import { folderFromOsc7 } from '../lib/terminal-folder.js';
   import { withModifiers, terminalShortcut } from '../lib/term-keys.js';
+  import { secondPassword } from '../lib/second-password.js';
   import { menuKeys } from '../lib/menu-keys.js';
   import SnippetsDialog from '../lib/SnippetsDialog.svelte';
   import LoadError from '../lib/LoadError.svelte';
@@ -49,6 +50,7 @@
   let readyAt = 0;
   // The sign-in that worked, kept in this tab's memory for reconnecting.
   let kept = null;
+  const second = secondPassword();
   $effect(() => { onState(reconnecting ? 'connecting' : stage); });
   let method = $state('password');
   let username = $state('');
@@ -268,6 +270,7 @@
       stage = 'connecting';
     }
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    second.start();
     const mine = new WebSocket(`${proto}://${location.host}/api/hosts/${id}/terminal`);
     socket = mine;
     socket.binaryType = 'arraybuffer';
@@ -287,6 +290,7 @@
           session = m.session ?? '';
           actions = m.power ?? [];
           kept = { username, method, password, key, passphrase };
+          second.signedIn();
           onSignedIn(kept);
           prompts = null;
           readyAt = Date.now();
@@ -298,6 +302,10 @@
           if (term) { password = ''; key = ''; passphrase = ''; queueMicrotask(() => { fit?.fit(); sendSize(); if (active) term?.focus(); }); }
           else queueMicrotask(startTerminal);
         } else if (m.type === 'prompts') {
+          // The password a key-then-password host wants, typed once in this
+          // tab: given again without asking (second-password.js).
+          const again = second.answerFor(m);
+          if (again) { socket.send(JSON.stringify({ type: 'answers', answers: again })); return; }
           prompts = m;
           answers = m.prompts.map(() => '');
           stage = 'prompts';
@@ -403,6 +411,7 @@
 
   function answer() {
     if (socket?.readyState !== 1) return;
+    second.typed(prompts, answers);
     socket.send(JSON.stringify({ type: 'answers', answers }));
     prompts = null;
     stage = 'connecting';
@@ -623,7 +632,7 @@
 {#if stage === 'form' && host}
   <SshSignIn bind:username bind:method bind:password bind:key bind:passphrase {ask} {endpoint} {error} idPrefix="t-{id}"
     note={t('terminalNothingKept')}
-    onSubmit={() => connect(null)} onTrust={(fp) => connect(fp)} onDistrust={() => (ask = null)}>
+    onSubmit={() => { second.forget(); connect(null); }} onTrust={(fp) => connect(fp)} onDistrust={() => (ask = null)}>
     {#snippet extra()}
       {#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="lightning" size={16} />{t('hostsWakeAndConnect')}</button>{/if}
     {/snippet}
