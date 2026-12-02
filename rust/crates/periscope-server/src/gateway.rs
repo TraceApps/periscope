@@ -1022,6 +1022,8 @@ pub(crate) async fn open_ssh<A: Asker>(address: &str, port: i64, known: Option<S
         Err(_) => return Err(refused()),
     };
     let offers = |m: &MethodSet, k: MethodKind| m.contains(&k);
+    // What was tried and how it went, for saying why when it's refused.
+    let mut tried = Tried::Nothing;
     if !c.key.trim().is_empty() {
         let key = match russh::keys::decode_secret_key(&c.key, if c.passphrase.is_empty() { None } else { Some(c.passphrase.as_str()) }) {
             Ok(key) => key,
@@ -1030,20 +1032,47 @@ pub(crate) async fn open_ssh<A: Asker>(address: &str, port: i64, known: Option<S
         let hash = session.best_supported_rsa_hash().await.ok().flatten().flatten();
         match session.authenticate_publickey(&c.username, PrivateKeyWithHashAlg::new(Arc::new(key), hash)).await {
             Ok(AuthResult::Success) => return Ok((session, fingerprint)),
-            Ok(AuthResult::Failure { remaining_methods, .. }) => methods = remaining_methods,
+            Ok(AuthResult::Failure { remaining_methods, partial_success }) => {
+                methods = remaining_methods;
+                tried = if partial_success { Tried::KeyTakenWantsMore } else { Tried::KeyRefused };
+            }
             Err(_) => return Err(refused()),
         }
-    } else if !c.password.is_empty() && offers(&methods, MethodKind::Password) {
-        match session.authenticate_password(&c.username, &c.password).await {
-            Ok(AuthResult::Success) => return Ok((session, fingerprint)),
-            Ok(AuthResult::Failure { remaining_methods, .. }) => methods = remaining_methods,
-            Err(_) => return Err(refused()),
+        // The key was right and the host wants a password too (sshd's
+        // AuthenticationMethods publickey,password): asked for as one of the
+        // host's own questions would be, since the form takes one or the other.
+        if tried == Tried::KeyTakenWantsMore && offers(&methods, MethodKind::Password) && !offers(&methods, MethodKind::KeyboardInteractive) && asker.interactive() {
+            for _ in 0..3 {
+                let questions = Questions { name: String::new(), instructions: String::new(), prompts: vec![(format!("{}'s password: ", c.username), false)] };
+                let password = match asker.ask(&questions).await {
+                    Ok(mut a) if a.len() == 1 => a.remove(0),
+                    Ok(_) => return Err(refused()),
+                    Err(message) => return Err(failed(message, Some(fingerprint))),
+                };
+                match session.authenticate_password(&c.username, &password).await {
+                    Ok(AuthResult::Success) => return Ok((session, fingerprint)),
+                    Ok(AuthResult::Failure { remaining_methods, .. }) if offers(&remaining_methods, MethodKind::Password) => {}
+                    _ => break,
+                }
+            }
+            return Err(refused());
+        }
+    } else if !c.password.is_empty() {
+        if offers(&methods, MethodKind::Password) {
+            match session.authenticate_password(&c.username, &c.password).await {
+                Ok(AuthResult::Success) => return Ok((session, fingerprint)),
+                Ok(AuthResult::Failure { remaining_methods, .. }) => methods = remaining_methods,
+                Err(_) => return Err(refused()),
+            }
+            tried = Tried::Password;
+        } else {
+            tried = Tried::PasswordNotTaken;
         }
     }
     // Keyboard-interactive: the host's own questions (a verification code,
     // Duo, or its way of asking for the password, as PAM-only hosts do).
     if !offers(&methods, MethodKind::KeyboardInteractive) {
-        return Err(refused());
+        return Err(failed(refusal(tried, &methods).into(), Some(fingerprint)));
     }
     // The typed password answers a lone password prompt once, as the app does;
     // asked again, it was wrong, and the person is asked instead.
@@ -1055,12 +1084,20 @@ pub(crate) async fn open_ssh<A: Asker>(address: &str, port: i64, known: Option<S
     // Whether the person answered anything this round: if not, a refusal was
     // the typed password's, and it isn't offered again.
     let mut asked_person = false;
+    // Whether they were asked anything at all in this sign-in.
+    let mut ever_asked = false;
     // A host can ask any number of times; not forever.
     for _ in 0..30 {
         let (name, instructions, prompts) = match reply {
             Ok(KeyboardInteractiveAuthResponse::Success) => return Ok((session, fingerprint)),
             Ok(KeyboardInteractiveAuthResponse::Failure { remaining_methods, .. }) => {
                 if rounds >= 3 || !asker.interactive() || !offers(&remaining_methods, MethodKind::KeyboardInteractive) {
+                    // A key that got nowhere, and no question the person
+                    // answered since: said as the key's refusal, with what
+                    // else the host takes.
+                    if !ever_asked && matches!(tried, Tried::KeyRefused | Tried::KeyTakenWantsMore) {
+                        return Err(failed(refusal(tried, &remaining_methods).into(), Some(fingerprint.clone())));
+                    }
                     return Err(refused());
                 }
                 if asked_person {
@@ -1081,6 +1118,7 @@ pub(crate) async fn open_ssh<A: Asker>(address: &str, port: i64, known: Option<S
             answer
         } else {
             asked_person = true;
+            ever_asked = true;
             let questions = Questions { name, instructions, prompts: prompts.iter().map(|p| (p.prompt.clone(), p.echo)).collect() };
             match asker.ask(&questions).await {
                 Ok(a) if a.len() == prompts.len() => a,
@@ -1091,6 +1129,37 @@ pub(crate) async fn open_ssh<A: Asker>(address: &str, port: i64, known: Option<S
         reply = session.authenticate_keyboard_interactive_respond(answers).await;
     }
     Err(refused())
+}
+
+/// What was offered to the host before it said no.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Tried {
+    /// Nothing typed that the host would take.
+    Nothing,
+    /// A password, tried and refused.
+    Password,
+    /// A password, never tried: the host doesn't sign in with one.
+    PasswordNotTaken,
+    /// A key the host refused.
+    KeyRefused,
+    /// A key the host accepted, wanting something more after it.
+    KeyTakenWantsMore,
+}
+
+/// Why a sign-in was refused, in words that say what to do next when the
+/// host takes something other than what was typed ([methods]: what it
+/// still offers). A plain wrong password or key gets the plain sentence.
+fn refusal(tried: Tried, methods: &MethodSet) -> &'static str {
+    let key = methods.contains(&MethodKind::PublicKey);
+    let password = methods.contains(&MethodKind::Password) || methods.contains(&MethodKind::KeyboardInteractive);
+    match tried {
+        Tried::PasswordNotTaken if key => "This host signs in with a key only, not a password. Choose Private Key and try again.",
+        Tried::PasswordNotTaken => "This host doesn't sign in with a password.",
+        Tried::KeyRefused if password => "The host refused that key. It takes a password too: choose Password to sign in with one.",
+        Tried::KeyRefused => "The host refused that key.",
+        Tried::KeyTakenWantsMore => "The host took that key and wants a password as well, which couldn't be given here.",
+        Tried::Password | Tried::Nothing => "The host refused that sign-in.",
+    }
 }
 
 /// What a host asks during a keyboard-interactive sign-in: its name for the
@@ -1945,6 +2014,25 @@ pub async fn forget_host_key(State(app): State<Arc<App>>, user: User, Path(id): 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refused_sign_in_says_what_the_host_takes() {
+        let set = |kinds: &[MethodKind]| MethodSet::from(kinds);
+        let key_only = set(&[MethodKind::PublicKey]);
+        let both = set(&[MethodKind::PublicKey, MethodKind::Password]);
+        let questions = set(&[MethodKind::PublicKey, MethodKind::KeyboardInteractive]);
+        // A password typed for a host that takes keys only: said, with what to do.
+        assert_eq!(refusal(Tried::PasswordNotTaken, &key_only), "This host signs in with a key only, not a password. Choose Private Key and try again.");
+        assert_eq!(refusal(Tried::PasswordNotTaken, &MethodSet::empty()), "This host doesn't sign in with a password.");
+        // A key the host refused, where a password would do.
+        assert_eq!(refusal(Tried::KeyRefused, &both), "The host refused that key. It takes a password too: choose Password to sign in with one.");
+        assert_eq!(refusal(Tried::KeyRefused, &questions), "The host refused that key. It takes a password too: choose Password to sign in with one.");
+        assert_eq!(refusal(Tried::KeyRefused, &key_only), "The host refused that key.");
+        // A wrong password stays the plain sentence (never "takes a key only").
+        assert_eq!(refusal(Tried::Password, &both), "The host refused that sign-in.");
+        assert_eq!(refusal(Tried::Nothing, &key_only), "The host refused that sign-in.");
+        assert!(refusal(Tried::KeyTakenWantsMore, &set(&[MethodKind::Password])).contains("wants a password as well"));
+    }
 
     #[test]
     fn the_same_machine_as_the_app_tells_it() {
