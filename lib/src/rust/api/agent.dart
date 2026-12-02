@@ -190,6 +190,17 @@ void agentBlockInput({
   blocked: blocked,
 );
 
+/// Lock on Disconnect for this session: the computer locks when it leaves
+/// (only its owner or an admin may; answered with a fresh
+/// BridgeEvent::AgentAbout saying it).
+void agentLockOnLeave({
+  required PlatformInt64 textureId,
+  required bool locks,
+}) => RustLib.instance.api.crateApiAgentAgentLockOnLeave(
+  textureId: textureId,
+  locks: locks,
+);
+
 /// A chat message to whoever's at the agent's computer, with an [id] made
 /// here (unique): it's sent again after a reconnect until it's
 /// acknowledged (BridgeEvent::AgentChatAck), and taken there once.

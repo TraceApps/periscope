@@ -344,6 +344,47 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   bool _agentBlockInput = false;
   bool _inputBlocked = false;
 
+  /// Lock on Disconnect for this session, as the agent says it (only to its
+  /// owner or an admin with control; null otherwise), and as chosen here
+  /// from the menu (null: the computer's default). The choice is kept
+  /// across a reconnect, where the agent starts at the default again.
+  bool? _agentLockOnLeave;
+  bool? _lockChoice;
+
+  void _lockOnLeave(bool on) {
+    final id = _textureId;
+    if (id == null) return;
+    _lockChoice = on;
+    try {
+      agent.agentLockOnLeave(textureId: id, locks: on);
+    } catch (_) {
+      // The session's over: nothing to change.
+    }
+  }
+
+  /// What the agent says of Lock on Disconnect, kept and said here.
+  void _lockOnLeaveSaid(bool? now) {
+    final was = _agentLockOnLeave;
+    setState(() => _agentLockOnLeave = now);
+    if (now == null) return;
+    final choice = _lockChoice;
+    if (choice != null && choice != now) {
+      // A reconnect started at the computer's default: as chosen again.
+      _lockOnLeave(choice);
+    } else if (was != null && was != now && mounted) {
+      final l = context.l10n;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              now ? l.sessionLockOnLeaveOn : l.sessionLockOnLeaveOff,
+            ),
+          ),
+        );
+    }
+  }
+
   void _blockInput(bool on) {
     final id = _textureId;
     if (id == null) return;
@@ -2076,6 +2117,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         :final chat,
         :final gameMode,
         :final blockInput,
+        :final lockOnDisconnect,
         :final limits,
         :final points,
       ):
@@ -2093,6 +2135,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _agentOsId = osId;
           _aboutHeard = true;
         });
+        _lockOnLeaveSaid(lockOnDisconnect);
         // Controllers touched before it said whether it takes them.
         if (_padsToSay.isNotEmpty) {
           final waiting = List<String>.of(_padsToSay);
@@ -3505,6 +3548,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _setGameMode(!_gameMode);
       case _SessionAction.blockInput:
         _blockInput(!_inputBlocked);
+      case _SessionAction.lockOnLeave:
+        _lockOnLeave(!(_agentLockOnLeave ?? false));
       case _SessionAction.captureMouse:
         await _captureMouse(!_mouseCaptured);
       case _SessionAction.sound:
@@ -4686,6 +4731,23 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 PsIcons.handPalm,
                 _inputBlocked ? l.sessionUnblockInput : l.sessionBlockInput,
               ),
+            // Only the computer's owner or an admin with control (the agent
+            // says it to them alone): the computer locks when this leaves.
+            if (_isAgent && _agentLockOnLeave != null)
+              PopupMenuItem<_SessionAction>(
+                value: _SessionAction.lockOnLeave,
+                child: Row(
+                  children: <Widget>[
+                    const Icon(PsIcons.lockKey, size: 18),
+                    const SizedBox(width: Tk.s3),
+                    Expanded(child: Text(l.sessionLockOnLeave)),
+                    if (_agentLockOnLeave == true) ...<Widget>[
+                      const SizedBox(width: Tk.s3),
+                      const Icon(PsIcons.check, size: 18),
+                    ],
+                  ],
+                ),
+              ),
             // While only watching too: it's a copy here, not input there.
             if (_remoteClipboard?.isNotEmpty ?? false)
               item(
@@ -5618,6 +5680,7 @@ enum _SessionAction {
   captureMouse,
   gameMode,
   blockInput,
+  lockOnLeave,
   sound,
   ctrlAltDel,
   typeClipboard,

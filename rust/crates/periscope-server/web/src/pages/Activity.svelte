@@ -18,14 +18,14 @@
     {
       key: 'connections',
       label: t('activityConnections'),
-      kinds: ['connect', 'connect_failed', 'session_start', 'session_end', 'session_ended', 'help_link_made', 'help_started', 'help_ended', 'input_blocked', 'input_unblocked'],
+      kinds: ['connect', 'connect_failed', 'session_start', 'session_end', 'session_ended', 'help_link_made', 'help_started', 'help_ended', 'input_blocked', 'input_unblocked', 'computer_locked'],
     },
     { key: 'sign-ins', label: t('activitySignIns'), kinds: ['sign_in', 'sign_in_failed', 'sign_out', 'device_signed_out', 'devices_signed_out', 'password_changed', 'password_set', 'password_reset',
       'email_changed', 'two_step_on', 'two_step_off', 'two_step_reset', 'recovery_codes', 'sso_provider_added', 'sso_provider_changed', 'sso_provider_removed', 'sso_linked', 'sso_unlinked', 'password_login_on', 'password_login_off', 'reset_link_emailed'] },
     {
       key: 'computers',
       label: t('activityComputers'),
-      kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_left', 'device_shared', 'device_changed', 'wake_sent', 'host_wake_sent', 'host_power', 'computer_power', 'computer_power_failed', 'diagnostics_on', 'diagnostics_off', 'connection_notices', 'logs_fetched', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update', 'agent_updated', 'agent_update_failed', 'controller_support', 'controller_support_done', 'controller_support_failed', 'display_support', 'display_support_done', 'display_support_failed', 'share_link_made', 'share_link_revoked', 'file_downloaded', 'file_uploaded', 'folder_made', 'file_renamed', 'file_deleted'],
+      kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_left', 'device_shared', 'device_changed', 'wake_sent', 'host_wake_sent', 'host_power', 'computer_power', 'computer_power_failed', 'diagnostics_on', 'diagnostics_off', 'connection_notices', 'lock_on_disconnect', 'logs_fetched', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update', 'agent_updated', 'agent_update_failed', 'controller_support', 'controller_support_done', 'controller_support_failed', 'display_support', 'display_support_done', 'display_support_failed', 'share_link_made', 'share_link_revoked', 'file_downloaded', 'file_uploaded', 'folder_made', 'file_renamed', 'file_deleted'],
     },
     {
       key: 'people',

@@ -400,6 +400,11 @@ sealed class BridgeEvent with _$BridgeEvent {
     /// Blocking the keyboard and mouse there, for this viewer.
     required bool blockInput,
 
+    /// Lock on Disconnect for this session, said only to a viewer who
+    /// may change it (its owner or an admin, with control); None
+    /// otherwise, or from an agent from before it.
+    bool? lockOnDisconnect,
+
     /// What this viewer may not do there ("control": only watch), as
     /// the browser viewer reads it.
     required List<String> limits,

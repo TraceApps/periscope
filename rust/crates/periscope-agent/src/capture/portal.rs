@@ -422,6 +422,7 @@ pub fn start_remote() -> Result<Capture> {
                 | InputEvent::DisplaySize { .. }
                 | InputEvent::VirtualDisplay(_)
                 | InputEvent::Leaving
+                | InputEvent::LockOnLeave(_)
                 | InputEvent::Chat { .. }
                 | InputEvent::GameMode(_)
                 | InputEvent::CodecPref(_)

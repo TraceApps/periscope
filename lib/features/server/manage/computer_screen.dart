@@ -399,6 +399,25 @@ class _ComputerScreenState extends State<ComputerScreen>
     if (mounted) setState(() => _busy = false);
   }
 
+  /// Lock on Disconnect, as this computer's default (its agent keeps it;
+  /// the web page has the same); each session can change it.
+  Future<void> _lockOnLeave(bool on) async {
+    setState(() => _busy = true);
+    final ok = await attempt(
+      context,
+      () => _server.api(
+        'POST',
+        '/devices/${widget.id}/lock-on-disconnect',
+        body: <String, Object>{'on': on},
+      ),
+    );
+    if (ok) {
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      await reload();
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
   /// Detailed logging: 'off', for an 'hour', or kept on ('keep').
   Future<void> _diagnostics(String choice) async {
     setState(() => _busy = true);
@@ -834,6 +853,20 @@ class _ComputerScreenState extends State<ComputerScreen>
                   value: about['connection_notices'] == true,
                   onChanged: online && !_busy
                       ? (v) => unawaited(_connectionNotices(v))
+                      : null,
+                ),
+              ),
+            if (manage && about['lock_on_disconnect'] is bool)
+              SettingsRow(
+                icon: PsIcons.lockKey,
+                title: l.sessionLockOnLeave,
+                subtitle: online
+                    ? l.computerLockOnLeaveBody
+                    : l.deviceConnectionNoticesOffline,
+                trailing: Switch(
+                  value: about['lock_on_disconnect'] == true,
+                  onChanged: online && !_busy
+                      ? (v) => unawaited(_lockOnLeave(v))
                       : null,
                 ),
               ),

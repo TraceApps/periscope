@@ -222,6 +222,14 @@ pub fn agent_block_input(texture_id: i64, blocked: bool) -> Result<(), String> {
     control(texture_id, Control::BlockInput(blocked))
 }
 
+/// Lock on Disconnect for this session: the computer locks when it leaves
+/// (only its owner or an admin may; answered with a fresh
+/// BridgeEvent::AgentAbout saying it).
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_lock_on_leave(texture_id: i64, locks: bool) -> Result<(), String> {
+    control(texture_id, Control::LockOnLeave(locks))
+}
+
 /// A chat message to whoever's at the agent's computer, with an [id] made
 /// here (unique): it's sent again after a reconnect until it's
 /// acknowledged (BridgeEvent::AgentChatAck), and taken there once.
@@ -490,6 +498,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             chat: a.chat,
             game_mode: a.game_mode,
             block_input: a.block_input,
+            lock_on_disconnect: a.lock_on_disconnect,
             limits: a.limits,
             points: a.points,
         },

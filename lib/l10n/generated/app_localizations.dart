@@ -6958,6 +6958,72 @@ abstract class AppLocalizations {
   /// **'Block Keyboard and Mouse'**
   String get sessionBlockInput;
 
+  /// No description provided for @sessionLockOnLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock on Disconnect'**
+  String get sessionLockOnLeave;
+
+  /// No description provided for @sessionLockOnLeaveOn.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer locks when you disconnect.'**
+  String get sessionLockOnLeaveOn;
+
+  /// No description provided for @sessionLockOnLeaveOff.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer won\'t lock when you disconnect.'**
+  String get sessionLockOnLeaveOff;
+
+  /// No description provided for @computerLockOnLeaveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Locks the computer when the last person controlling it disconnects, so nobody at it finds their session open. Each session can change it from its menu.'**
+  String get computerLockOnLeaveBody;
+
+  /// No description provided for @evLockOnDisconnectOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned on Lock on Disconnect for {pc}'**
+  String evLockOnDisconnectOn(String who, String pc);
+
+  /// No description provided for @evLockOnDisconnectOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned off Lock on Disconnect for {pc}'**
+  String evLockOnDisconnectOff(String who, String pc);
+
+  /// No description provided for @evComputerLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{pc} was locked as {viewer} disconnected'**
+  String evComputerLocked(String pc, String viewer);
+
+  /// No description provided for @evComputerLockedDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'{pc} was locked: {viewer}\'s connection dropped and didn\'t come back'**
+  String evComputerLockedDropped(String pc, String viewer);
+
+  /// No description provided for @evComputerLockedEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'{pc} was locked as {viewer}\'s session was ended'**
+  String evComputerLockedEnded(String pc, String viewer);
+
+  /// No description provided for @evComputerLockFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{pc} couldn\'t be locked as {viewer} disconnected: {why}'**
+  String evComputerLockFailed(String pc, String viewer, String why);
+
+  /// No description provided for @evDryRun.
+  ///
+  /// In en, this message translates to:
+  /// **' (a trial: nothing was locked)'**
+  String get evDryRun;
+
   /// No description provided for @sessionUnblockInput.
   ///
   /// In en, this message translates to:

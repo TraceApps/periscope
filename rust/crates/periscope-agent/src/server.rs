@@ -308,6 +308,10 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         for t in crate::block::for_server() {
             ws.send(Message::text(json!({ "type": "input_block", "on": t.on, "by": t.by, "how": t.how }).to_string()))?;
         }
+        // Locked as the viewer left (Lock on Disconnect), for Activity.
+        for t in crate::lock_leave::for_server() {
+            ws.send(Message::text(json!({ "type": "locked", "by": t.by, "how": t.how, "dry_run": t.dry_run, "error": t.error }).to_string()))?;
+        }
         // Who's watching, whenever that changes.
         let viewer = status.lock().unwrap().viewer.clone();
         if told.as_ref() != Some(&viewer) {
@@ -599,6 +603,12 @@ fn handle(
         // said again, with the setting as it is now.
         // Never in a help session, which writes nothing here and always
         // says who's connected.
+        // Lock on Disconnect as this computer's default (its page on the
+        // server); what it can do is said again, with it.
+        "lock_on_disconnect" if !help => {
+            crate::lock_leave::set_default(m["on"].as_bool() == Some(true), m["by"].as_str().unwrap_or("The server"));
+            Some(json!({ "type": "about", "about": fresh(about, help) }))
+        }
         "connection_notices" if !help => {
             let mut access = crate::access::Access::load();
             access.quiet_connections = m["on"].as_bool() == Some(false);
@@ -675,6 +685,7 @@ fn fresh(about: &About, help: bool) -> About {
     about.display_driver = crate::display_support::installed();
     about.display_driver_action = crate::display_support::action().filter(|_| !help).map(str::to_owned);
     about.connection_notices = (!help).then(|| !crate::access::Access::load().quiet_connections);
+    about.lock_on_disconnect = (!help && crate::lock_leave::possible()).then(crate::lock_leave::default_on);
     about.virtual_display = crate::virtual_display::available();
     about.video_encoder = crate::encode::used();
     about

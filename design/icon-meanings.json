@@ -1224,6 +1224,10 @@
   {
    "meaning": "Block the keyboard and mouse at the computer",
    "glyph": "hand-palm"
+  },
+  {
+   "meaning": "Lock on Disconnect (the computer locks when the viewer leaves)",
+   "glyph": "lock-key"
   }
  ]
 }

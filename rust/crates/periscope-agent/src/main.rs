@@ -22,6 +22,7 @@ mod help_link;
 #[cfg(target_os = "linux")]
 mod hostd;
 mod joining;
+mod lock_leave;
 mod os;
 mod probe;
 mod serve;

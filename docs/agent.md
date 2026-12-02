@@ -372,6 +372,22 @@ In a session:
   computer always takes them back, it ends when you disconnect, and it's
   in the server's Activity. An admin can turn it off for everyone in
   **Server > Features**.
+- **Lock on Disconnect** (the session menu, app and browser viewer) locks
+  the computer when you disconnect, so whoever comes to it next doesn't
+  find your session open. Each computer has a default for it on its page in
+  the app and the web console (off unless turned on); the menu changes it
+  for your session only, and a reconnect keeps your choice. Disconnecting,
+  or **End Session** from Sessions, locks it at once; a connection that
+  drops locks it once it's gone for 30 seconds without coming back (the
+  agent notices a drop within about 20 seconds). The menu item is offered
+  only to the computer's owner and admins, but the computer's default
+  locks it after anyone who can control it; never after someone who may
+  only watch, and never in a help session. It locks the session in front:
+  on Linux `loginctl lock-session` for seat0's active session, on Windows
+  LockWorkStation in the signed-in person's session. Each lock (and the
+  default changing) is in the server's Activity. For trying it on a
+  computer that mustn't lock, start the agent with `PERISCOPE_DRY_LOCK=1`:
+  it logs and reports what it would lock instead.
 - **Game Mode** (the session menu) puts smooth motion and the least delay
   first, for games; see [In a Browser](browser.md#games). It's
   remembered for each computer.
@@ -422,6 +438,10 @@ on Linux with **Stop**, which stops them all; on Windows it says to use the
 tray icon, whose menu has a **Stop** for each (see
 [The tray icon and settings](#the-tray-icon-and-settings)). A help session's
 window says so too: type `/stop` there and press Enter.
+
+When the computer will lock as someone leaves (Lock on Disconnect), the
+notice that they connected says so ("It locks when they disconnect."), and
+turning it on or off during their session is said too.
 
 If the person connected blocks the keyboard and mouse here, a notification
 says so ("Keyboard and Mouse Blocked") and the tray icon's tip says it too.

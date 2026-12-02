@@ -78,4 +78,14 @@ void main() {
     expect(line('two_step_reset', {'for': 'Sam', 'on_server': true}), 'Two-step verification for Sam was turned off on the server itself');
     expect(line('password_set', <String, Object?>{}), 'Jay set a password');
   });
+
+  test('Lock on Disconnect: the default changed, and the computer locked as its viewer left', () {
+    expect(line('lock_on_disconnect', {'on': true}), 'Jay turned on Lock on Disconnect for WIN-DESKTOP');
+    expect(line('lock_on_disconnect', {'on': false}), 'Jay turned off Lock on Disconnect for WIN-DESKTOP');
+    expect(line('computer_locked', {'viewer': 'Sam', 'how': 'left'}), 'WIN-DESKTOP was locked as Sam disconnected');
+    expect(line('computer_locked', {'viewer': 'Sam', 'how': 'dropped'}), "WIN-DESKTOP was locked: Sam's connection dropped and didn't come back");
+    expect(line('computer_locked', {'viewer': 'Sam', 'how': 'ended'}), "WIN-DESKTOP was locked as Sam's session was ended");
+    expect(line('computer_locked', {'viewer': 'Sam', 'how': 'left', 'dry_run': true}), 'WIN-DESKTOP was locked as Sam disconnected (a trial: nothing was locked)');
+    expect(line('computer_locked', {'viewer': 'Sam', 'how': 'left', 'error': 'no session is active on seat0'}), "WIN-DESKTOP couldn't be locked as Sam disconnected: no session is active on seat0");
+  });
 }

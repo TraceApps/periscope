@@ -402,6 +402,27 @@ EventLine describeEvent(
         has('why') ? l.evPowerFailed(pc, s('why')) : l.evPowerFailedPlain(pc),
         warn: true,
       );
+    case 'lock_on_disconnect':
+      return EventLine(
+        PsIcons.lockKey,
+        d['on'] == true
+            ? l.evLockOnDisconnectOn(who, pc)
+            : l.evLockOnDisconnectOff(who, pc),
+      );
+    case 'computer_locked':
+      final viewer = s('viewer');
+      final text = has('error')
+          ? l.evComputerLockFailed(pc, viewer, s('error'))
+          : switch (d['how']) {
+              'dropped' => l.evComputerLockedDropped(pc, viewer),
+              'ended' => l.evComputerLockedEnded(pc, viewer),
+              _ => l.evComputerLocked(pc, viewer),
+            };
+      return EventLine(
+        PsIcons.lockKey,
+        d['dry_run'] == true ? '$text${l.evDryRun}' : text,
+        warn: has('error'),
+      );
     case 'connection_notices':
       return EventLine(
         PsIcons.bell,

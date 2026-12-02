@@ -42,6 +42,10 @@ pub struct Access {
     /// Whoever's at the computer isn't told when a viewer connects and
     /// leaves (they are, by default; the tray icon shows it either way).
     pub quiet_connections: bool,
+    /// Lock on Disconnect, as this computer's default (its page on the
+    /// server): its session locks when the last viewer controlling it
+    /// leaves (see crate::lock_leave). Off unless turned on.
+    pub lock_on_disconnect: bool,
     /// The password, hashed (Argon2), when one is set.
     pub password: Option<String>,
     /// A one-time code and when it stops working.

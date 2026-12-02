@@ -51,3 +51,13 @@ test('a reset link or two-step turned off on the server itself says so', () => {
   assert.equal(line('two_step_reset', { for: 'Sam', on_server: true }), 'Two-step verification for Sam was turned off on the server itself');
   assert.equal(line('password_set', {}), 'Jay set a password');
 });
+
+test('Lock on Disconnect: the default changed, and the computer locked as its viewer left', () => {
+  assert.equal(line('lock_on_disconnect', { on: true }), 'Jay turned on Lock on Disconnect for WIN-DESKTOP');
+  assert.equal(line('lock_on_disconnect', { on: false }), 'Jay turned off Lock on Disconnect for WIN-DESKTOP');
+  assert.equal(line('computer_locked', { viewer: 'Sam', how: 'left' }), 'WIN-DESKTOP was locked as Sam disconnected');
+  assert.equal(line('computer_locked', { viewer: 'Sam', how: 'dropped' }), "WIN-DESKTOP was locked: Sam's connection dropped and didn't come back");
+  assert.equal(line('computer_locked', { viewer: 'Sam', how: 'ended' }), "WIN-DESKTOP was locked as Sam's session was ended");
+  assert.equal(line('computer_locked', { viewer: 'Sam', how: 'left', dry_run: true }), 'WIN-DESKTOP was locked as Sam disconnected (a trial: nothing was locked)');
+  assert.equal(line('computer_locked', { viewer: 'Sam', how: 'left', error: 'no session is active on seat0' }), "WIN-DESKTOP couldn't be locked as Sam disconnected: no session is active on seat0");
+});

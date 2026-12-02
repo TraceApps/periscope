@@ -182,6 +182,8 @@ pub enum Control {
     /// The keyboard and mouse at the computer blocked, or not (see
     /// wire::InputEvent::BlockInput).
     BlockInput(bool),
+    /// Lock on Disconnect for this session ("X 1", "X 0").
+    LockOnLeave(bool),
     /// A chat message to whoever's at the computer: its id (the app's,
     /// unique) and text. Sent again after a reconnect until it's
     /// acknowledged ([StreamUpdate::ChatAck]).
@@ -1135,6 +1137,7 @@ fn session(
                 }
                 Control::Leave => "L 1".to_owned(),
                 Control::BlockInput(on) => format!("B {}", u8::from(on)),
+                Control::LockOnLeave(on) => format!("X {}", u8::from(on)),
                 Control::GameMode(on) => {
                     game = on;
                     told_game = true;

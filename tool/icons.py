@@ -65,6 +65,7 @@ def dart_file():
 
 
 VIEWER_NAMES = [
+    "lock-key",
     "arrow-clockwise",
     "arrow-counter-clockwise",
     "arrow-elbow-left-up",

@@ -195,6 +195,7 @@ abstract final class PsIcons {
   static const IconData listDashes = IconData(0xe2f4, fontFamily: 'PhosphorRegular');
   static const IconData listNumbers = IconData(0xe2f6, fontFamily: 'PhosphorRegular');
   static const IconData lock = IconData(0xe2fa, fontFamily: 'PhosphorRegular');
+  static const IconData lockKey = IconData(0xe2fe, fontFamily: 'PhosphorRegular');
   static const IconData lockOpen = IconData(0xe306, fontFamily: 'PhosphorRegular');
   static const IconData magicWand = IconData(0xe6b6, fontFamily: 'PhosphorRegular');
   static const IconData magnet = IconData(0xe680, fontFamily: 'PhosphorRegular');

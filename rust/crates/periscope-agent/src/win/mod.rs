@@ -15,6 +15,7 @@ pub mod display_driver;
 pub mod gamepad;
 pub mod gpu;
 pub mod input;
+pub mod lock;
 pub mod machine;
 pub mod paths;
 pub mod service;

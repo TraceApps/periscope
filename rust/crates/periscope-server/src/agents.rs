@@ -27,6 +27,10 @@
 //! * server → agent, from its page: `{"type":"connection_notices","on":true,
 //!   "by":"Jay"}`, whether whoever's at the computer is told who connects
 //!   and leaves, answered with a fresh `{"type":"about",…}`;
+//! * server → agent, from its page: `{"type":"lock_on_disconnect","on":true,
+//!   "by":"Jay"}`, the computer's default for Lock on Disconnect (see
+//!   lock_leave.rs), answered with a fresh `{"type":"about",…}`; agent →
+//!   server `{"type":"locked","by":"Jay","how":"left"}` once it locked;
 //! * server → agent, from its page: `{"type":"display_support","by":"Jay"}`,
 //!   install or update the virtual display driver (Windows), followed in
 //!   the same way by `{"type":"display_support_status",…}` and `about`.
@@ -954,6 +958,26 @@ fn handle(app: &App, id: i64, text: &str) {
             let db = app.db.lock().unwrap();
             let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
             activity::record(&db, Actor::Nobody, kind, Some((id, &name)), serde_json::json!({ "viewer": by, "how": how }), &ClientIp::default());
+        }
+        // Lock on Disconnect locked the computer as its viewer left ("how":
+        // "left", "dropped" past the wait to come back, "ended" by End
+        // Session), or couldn't ("error").
+        Some("locked") => {
+            let by = message["by"].as_str().unwrap_or("A viewer");
+            let how = match message["how"].as_str() {
+                Some(how @ ("left" | "dropped" | "ended")) => how,
+                _ => "left",
+            };
+            let db = app.db.lock().unwrap();
+            let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
+            let mut detail = serde_json::json!({ "viewer": by, "how": how });
+            if message["dry_run"].as_bool() == Some(true) {
+                detail["dry_run"] = true.into();
+            }
+            if let Some(e) = message["error"].as_str() {
+                detail["error"] = e.chars().take(200).collect::<String>().into();
+            }
+            activity::record(&db, Actor::Nobody, "computer_locked", Some((id, &name)), detail, &ClientIp::default());
         }
         Some("status") => {
             let viewer = message["viewer"].as_str().map(str::to_owned);

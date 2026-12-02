@@ -212,6 +212,22 @@
     noticing = false;
   }
 
+  // Lock on Disconnect, as this computer's default: its agent keeps it (the
+  // app's computer page has the same); each session can change it.
+  let locking = $state(false);
+  async function setLockOnLeave(on, el = null) {
+    locking = true;
+    try {
+      await api('POST', `/devices/${id}/lock-on-disconnect`, { on });
+      d.about.lock_on_disconnect = on;
+      setTimeout(load, 1500);
+    } catch (e) {
+      toast(e.message, { error: true });
+      undo(el, !on);
+    }
+    locking = false;
+  }
+
   async function setDiagnostics(choice, el = null) {
     diagnosing = true;
     try {
@@ -468,6 +484,14 @@
               : d.about.connection_notices
                 ? t('deviceConnectionNoticesOn')
                 : t('deviceConnectionNoticesOff')}</span>
+          </div>
+        {/if}
+        {#if d.manage && d.about?.lock_on_disconnect != null}
+          <div class="row">
+            <span class="label">{t('sessionLockOnLeave')}</span>
+            <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={d.about.lock_on_disconnect} disabled={locking || !d.online}
+              onchange={(e) => setLockOnLeave(e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">{t('sessionLockOnLeave')}</span></label></span>
+            <span class="hint">{!d.online ? t('deviceConnectionNoticesOffline') : t('computerLockOnLeaveBody')}</span>
           </div>
         {/if}
         {#if canPickVia}

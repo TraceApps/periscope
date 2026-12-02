@@ -12,6 +12,7 @@ import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/core/widgets/settings_widgets.dart' show SettingsRow;
 import 'package:periscope/features/backup/backup_settings.dart'
     show offerWebHosts;
 import 'package:periscope/features/files/files_home.dart';
@@ -119,6 +120,7 @@ class _Fake {
       'files': true,
       'gamepads': false,
       'virtual_display': true,
+      'lock_on_disconnect': false,
     },
     'fingerprint': 'AB:CD',
     'mine': true,
@@ -207,6 +209,8 @@ class _Fake {
             if (ssoToAdd) {'id': 2, 'name': 'Example ID'},
           ],
         });
+      case ('POST', '/api/devices/1/lock-on-disconnect'):
+        return ok({'ok': true});
       case ('POST', '/api/me/password/first'):
         noPassword = false;
         return ok({'ok': true, 'signed_out': 0});
@@ -1464,6 +1468,37 @@ void main() {
     expect(fake.changes.last.$1, 'DELETE');
     expect(fake.changes.last.$2, '/api/devices/1');
     server.markUpdating(1, on: false);
+  });
+
+  testWidgets("a computer's page turns Lock on Disconnect on for it", (
+    tester,
+  ) async {
+    final fake = await open(tester, const _Launcher());
+    await tester.tap(find.text('Desk Page'));
+    await settle(tester);
+    final row = find.ancestor(
+      of: find.text('Lock on Disconnect'),
+      matching: find.byType(SettingsRow),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Lock on Disconnect'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      find.textContaining('Locks the computer when the last person'),
+      findsOneWidget,
+    );
+    await tester.tap(find.descendant(of: row, matching: find.byType(Switch)));
+    await tester.pump();
+    await settle(tester);
+    // Its agent answers with what it can do; the page reads it again.
+    await tester.pump(const Duration(seconds: 2));
+    await settle(tester);
+    expect(
+      fake.changes,
+      contains(('POST', '/api/devices/1/lock-on-disconnect', '{"on":true}')),
+    );
   });
 
   testWidgets('a computer\'s page: what it is, a tag, its history', (

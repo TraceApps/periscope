@@ -192,6 +192,16 @@ export function describe(e) {
     }
     case 'computer_power_failed':
       return { icon: 'plug-charging', text: has('why') ? t('evPowerFailed', { pc, why: s('why') }) : t('evPowerFailedPlain', { pc }), warn: true };
+    case 'lock_on_disconnect':
+      return { icon: 'lock-key', text: d.on === true ? t('evLockOnDisconnectOn', { who, pc }) : t('evLockOnDisconnectOff', { who, pc }) };
+    case 'computer_locked': {
+      const viewer = s('viewer');
+      const text = d.error ? t('evComputerLockFailed', { pc, viewer, why: s('error') })
+        : d.how === 'dropped' ? t('evComputerLockedDropped', { pc, viewer })
+        : d.how === 'ended' ? t('evComputerLockedEnded', { pc, viewer })
+        : t('evComputerLocked', { pc, viewer });
+      return { icon: 'lock-key', warn: !!d.error, text: d.dry_run === true ? text + t('evDryRun') : text };
+    }
     case 'connection_notices':
       return { icon: 'bell', text: d.on === true ? t('evConnectionNoticesOn', { who, pc }) : t('evConnectionNoticesOff', { who, pc }) };
     case 'diagnostics_on':

@@ -44,6 +44,7 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'help_ended',
     'input_blocked',
     'input_unblocked',
+    'computer_locked',
   ],
   'sign-ins': <String>[
     'sign_in',
@@ -82,6 +83,7 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'computer_power_failed',
     'diagnostics_on',
     'connection_notices',
+    'lock_on_disconnect',
     'diagnostics_off',
     'logs_fetched',
     'install_link_made',

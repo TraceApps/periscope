@@ -4170,6 +4170,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionBlockInput => 'Block Keyboard and Mouse';
 
   @override
+  String get sessionLockOnLeave => 'Lock on Disconnect';
+
+  @override
+  String get sessionLockOnLeaveOn => 'This computer locks when you disconnect.';
+
+  @override
+  String get sessionLockOnLeaveOff =>
+      'This computer won\'t lock when you disconnect.';
+
+  @override
+  String get computerLockOnLeaveBody =>
+      'Locks the computer when the last person controlling it disconnects, so nobody at it finds their session open. Each session can change it from its menu.';
+
+  @override
+  String evLockOnDisconnectOn(String who, String pc) {
+    return '$who turned on Lock on Disconnect for $pc';
+  }
+
+  @override
+  String evLockOnDisconnectOff(String who, String pc) {
+    return '$who turned off Lock on Disconnect for $pc';
+  }
+
+  @override
+  String evComputerLocked(String pc, String viewer) {
+    return '$pc was locked as $viewer disconnected';
+  }
+
+  @override
+  String evComputerLockedDropped(String pc, String viewer) {
+    return '$pc was locked: $viewer\'s connection dropped and didn\'t come back';
+  }
+
+  @override
+  String evComputerLockedEnded(String pc, String viewer) {
+    return '$pc was locked as $viewer\'s session was ended';
+  }
+
+  @override
+  String evComputerLockFailed(String pc, String viewer, String why) {
+    return '$pc couldn\'t be locked as $viewer disconnected: $why';
+  }
+
+  @override
+  String get evDryRun => ' (a trial: nothing was locked)';
+
+  @override
   String get sessionUnblockInput => 'Unblock Keyboard and Mouse';
 
   @override

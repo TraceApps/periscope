@@ -126,6 +126,8 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
             logln!("settings: {}", settings.url());
         }
         Mode::Help { enrollment, helper, .. } => {
+            // The person being helped is at the computer: never locked.
+            crate::lock_leave::HELP.store(true, std::sync::atomic::Ordering::Relaxed);
             if approvals.is_none() {
                 anyhow::bail!("this desktop can't show a question, so nobody could be let in");
             }
@@ -421,6 +423,7 @@ impl Viewer {
             game: false,
             blocked: false,
             block_say: None,
+            lock_on_leave: None,
             serial: {
                 static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
                 SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
@@ -572,6 +575,9 @@ pub(crate) struct Viewer {
     /// the connection's that asked, and ends with it.
     pub(crate) serial: u64,
     pub(crate) block_say: Option<String>,
+    /// Lock on Disconnect as this session chose it ("X"), or None: the
+    /// computer's default (see crate::lock_leave).
+    pub(crate) lock_on_leave: Option<bool>,
     /// Its virtual display being made or reshaped (see [virtual_job]).
     pub(crate) virtual_job: Option<Receiver<Result<(crate::virtual_display::VirtualDisplay, bool)>>>,
 }
@@ -1051,7 +1057,9 @@ struct ConnectionNotices {
 }
 
 impl ConnectionNotices {
-    fn follow(&mut self, now: Option<&str>, approvals: Option<&approve::Approvals>) {
+    /// [locks]: the computer locks when this viewer leaves (see
+    /// crate::lock_leave), said with who connected.
+    fn follow(&mut self, now: Option<&str>, locks: bool, approvals: Option<&approve::Approvals>) {
         let on = || approvals.is_some() && !crate::access::Access::load().quiet_connections;
         match now {
             Some(name) => {
@@ -1059,8 +1067,9 @@ impl ConnectionNotices {
                 if self.told.as_deref() != Some(name) {
                     self.told = Some(name.to_owned());
                     if on() && let Some(a) = approvals {
-                        logln!("told the computer: {name} connected");
-                        a.note("Connected".to_owned(), format!("{name} is connected to this computer."));
+                        let then = if locks { " It locks when they disconnect." } else { "" };
+                        logln!("told the computer: {name} connected{}", if locks { " (it locks when they disconnect)" } else { "" });
+                        a.note("Connected".to_owned(), format!("{name} is connected to this computer.{then}"));
                     }
                 }
             }
@@ -1616,6 +1625,8 @@ fn stream(
     let mut noted = Instant::now();
     let mut notices = ConnectionNotices::default();
     let mut file_notices = FileNotices::default();
+    crate::lock_leave::load();
+    let mut lock_watch = crate::lock_leave::Watch::default();
     // The keyboard and mouse at the computer are blocked (see crate::block):
     // by whom, and for which connection.
     let mut blocking: Option<(String, u64)> = None;
@@ -1629,7 +1640,18 @@ fn stream(
             s.asking = asking;
             s.viewer.clone()
         };
-        notices.follow(now.as_deref(), approvals.as_ref());
+        // Lock on Disconnect: whether this viewer's leaving locks the
+        // computer, and locked once it has (see crate::lock_leave).
+        let locks = viewer.as_ref().is_some_and(|v| crate::lock_leave::locks_for(v.rights, v.lock_on_leave));
+        let present = viewer.as_ref().map(|v| crate::lock_leave::Present { who: now.as_deref().unwrap_or("A viewer"), locks, left: v.left });
+        if let Some((who, how)) = lock_watch.follow(present, Instant::now()) {
+            crate::lock_leave::lock(who, how);
+        }
+        // Not in the moment a viewer is named before it's taken in below:
+        // the notice says whether it locks, which goes by that viewer.
+        if now.is_none() || viewer.is_some() {
+            notices.follow(now.as_deref(), locks, approvals.as_ref());
+        }
         file_notices.follow(&status, approvals.as_ref(), talk.terminal);
         // The keyboard and mouse at the computer, as the platform says:
         // told to the viewer, whoever's here, and the server.
@@ -1940,6 +1962,8 @@ fn stream(
             let here = crate::help_link::STOPPED_HERE.load(std::sync::atomic::Ordering::SeqCst);
             logln!("{}", if here { "stopped at the computer" } else { "the server ended this session" });
             crate::joining::forget_all();
+            // Ended on purpose: Lock on Disconnect locks at once.
+            crate::lock_leave::ended_by_server();
             // Told, so it doesn't connect again by itself and undo it.
             if let Some(old) = viewer.as_mut()
                 && let Some(id) = old.channel
@@ -2148,6 +2172,27 @@ fn stream(
                                     v.block_say = Some(input::input_block_message(&input::InputBlock::Refused(crate::block::NOT_HERE.to_owned())));
                                 }
                             }
+                        } else if let InputEvent::LockOnLeave(on) = ev {
+                            // Only its owner or an admin, with control (it's
+                            // only offered to them); said again in About.
+                            if crate::lock_leave::may_change(v.rights) {
+                                let who = status.lock().unwrap().viewer.clone().unwrap_or_else(|| "A viewer".to_owned());
+                                logln!("{who} turned lock on disconnect {} for this session", if on { "on" } else { "off" });
+                                v.lock_on_leave = Some(on);
+                                v.about_sent = false;
+                                if let Some(a) = &approvals {
+                                    a.tell(
+                                        "Lock on Disconnect".to_owned(),
+                                        if on {
+                                            format!("This computer locks when {who} disconnects.")
+                                        } else {
+                                            format!("This computer won't lock when {who} disconnects.")
+                                        },
+                                    );
+                                }
+                            } else {
+                                logln!("lock on disconnect asked by a viewer that may not change it");
+                            }
                         } else if let InputEvent::GameMode(on) = ev {
                             if on != v.game {
                                 logln!("game mode {}", if on { "on" } else { "off" });
@@ -2290,6 +2335,9 @@ fn stream(
             mine.block_input = crate::block::possible()
                 && v.rights & crate::joining::rights::BLOCK != 0
                 && v.rights & crate::joining::rights::CONTROL != 0;
+            // Lock on Disconnect, as this session has it, to one who may
+            // change it (see crate::lock_leave).
+            mine.lock_on_disconnect = crate::lock_leave::may_change(v.rights).then(|| crate::lock_leave::locks_for(v.rights, v.lock_on_leave));
             if ch.write(false, input::about_message(&mine).as_bytes()).is_ok() {
                 v.about_sent = true;
             }

@@ -84,6 +84,11 @@ pub enum InputEvent {
     /// only where the computer can (About::block_input). Answered with
     /// [AgentMessage::InputBlock].
     BlockInput(bool),
+    /// Lock on Disconnect for this session ("X 1", "X 0"): the computer locks
+    /// when this viewer leaves. Only one it's owned by or an admin's may
+    /// change it (About::lock_on_disconnect is said to them); the agent says
+    /// what it is now by sending About again.
+    LockOnLeave(bool),
     /// The viewer is disconnecting on purpose ("L 1"), not dropping: what
     /// was kept for it to come back to (its virtual display) can go now.
     Leaving,
@@ -266,6 +271,9 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     }
     if kind == "B" {
         return Some(InputEvent::BlockInput(a == "1"));
+    }
+    if kind == "X" {
+        return Some(InputEvent::LockOnLeave(a == "1"));
     }
     if kind == "n" {
         return Some(InputEvent::Nav(Nav::from_word(a)?));
@@ -607,6 +615,13 @@ pub struct About {
     /// Blocking the keyboard and mouse at the computer ("B"), for this
     /// viewer: the computer can, and they're its owner or an admin.
     pub block_input: bool,
+    /// Lock on Disconnect: the computer locks its session when the last
+    /// viewer controlling it leaves. On the computer's page (from its agent):
+    /// the computer's own default. To a viewer: this session's choice, said
+    /// only to one who may change it ("X"), its owner or an admin with
+    /// control, where the computer can lock. None: an agent from before
+    /// this, or not for this viewer.
+    pub lock_on_disconnect: Option<bool>,
     /// What this viewer isn't allowed (it's been shared this computer with
     /// less than everything): "control" (pointer, keyboard, controllers),
     /// "files" or "clipboard". Empty: no limits. An agent from before says
@@ -924,6 +939,8 @@ mod tests {
         assert_eq!(parse("R 0"), Some(InputEvent::Recording(false)));
         assert_eq!(parse("B 1"), Some(InputEvent::BlockInput(true)));
         assert_eq!(parse("B 0"), Some(InputEvent::BlockInput(false)));
+        assert_eq!(parse("X 1"), Some(InputEvent::LockOnLeave(true)));
+        assert_eq!(parse("X 0"), Some(InputEvent::LockOnLeave(false)));
         assert_eq!(parse("f 1"), Some(InputEvent::GameMode(true)));
         assert_eq!(parse("f 0"), Some(InputEvent::GameMode(false)));
         assert_eq!(
