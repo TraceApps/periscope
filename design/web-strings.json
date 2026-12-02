@@ -1856,7 +1856,6 @@
   "bulkWakeAwake",
   "bulkWakeLate",
   "computerWakeByOwner",
-  "editorDeleteHost",
   "powerAgentOffline",
   "powerAgentOld",
   "powerAgentOldRestart",
@@ -1864,5 +1863,5 @@
   "powerThroughAgent",
   "snippetsDeleted",
   "wakeTimedOutArpComputer",
-  "wakeTimedOutFirmwareComputer",
+  "wakeTimedOutFirmwareComputer"
 ]

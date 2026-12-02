@@ -4112,7 +4112,7 @@
   "filesNameTaken": "Something by that name is already there.",
   "snippetsDeleted": "{name} deleted.",
   "@snippetsDeleted": {"placeholders":{"name":{"type":"String"}}},
-  "commonUndo": "Undo"
+  "commonUndo": "Undo",
   "powerThroughAgent": "Through Periscope Agent",
   "powerAgentPerson": "Its agent runs as the person signed in there, not as the service, so its system may refuse.",
   "powerAgentOld": "{host}'s agent is too old for Power. Update the agent, then try again.",
