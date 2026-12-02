@@ -118,9 +118,9 @@ struct Pending {
     app: bool,
     ret: Option<String>,
     /// The app's SHA-256 (base64url) of a secret only it holds: the session
-    /// then comes back as a one-time code that only the secret redeems (see
-    /// [redeem]), not as the session itself. Apps from before this send
-    /// none and still get the session in the link.
+    /// comes back as a one-time code that only the secret redeems (see
+    /// [redeem]), never as the session itself (any app can claim the
+    /// periscope:// link). An app sign-in without one is refused.
     challenge: Option<String>,
     /// Adding this provider to someone already signed in.
     link: Option<i64>,
@@ -525,6 +525,11 @@ pub async fn start(
     };
     let to_account = q.next.as_deref() == Some("account");
     let challenge = q.challenge.clone().filter(|c| for_app && challenge_ok(c));
+    // The app's own sign-in comes back as a code only its secret redeems;
+    // without one the session would go back in the link itself.
+    if for_app && link.is_none() && again.is_none() && challenge.is_none() {
+        return failed(for_app, ret.as_deref(), "Update the Periscope app to sign in this way.");
+    }
     let redirect = redirect_url(&app, &headers);
     match begin(&p, &redirect, for_app, ret.clone(), challenge, link, again, to_account).await {
         Ok(url) => Redirect::to(&url).into_response(),
@@ -694,6 +699,11 @@ pub async fn callback(
             return failed(for_app, ret, &message);
         }
     };
+    // Only with the app's challenge (start refuses one without): never a
+    // session in the link itself.
+    if for_app && wait.challenge.is_none() {
+        return failed(for_app, ret, "Update the Periscope app to sign in this way.");
+    }
     let token = match start_session(&app, uid, &crate::signed_in::From::of(&headers, &ip)) {
         Ok(t) => t,
         Err(e) => {
@@ -712,12 +722,12 @@ pub async fn callback(
     if for_app {
         let back = ret.unwrap_or(APP_RETURN);
         let join = if back.contains('?') { '&' } else { '?' };
-        if let Some(challenge) = wait.challenge.clone() {
-            let code = random_token(32);
-            handoffs().lock().unwrap().insert(code.clone(), (token, challenge, Instant::now()));
-            return Redirect::to(&format!("{back}{join}code={code}")).into_response();
-        }
-        return Redirect::to(&format!("{back}{join}token={token}")).into_response();
+        let Some(challenge) = wait.challenge.clone() else {
+            return failed(for_app, ret, "Update the Periscope app to sign in this way.");
+        };
+        let code = random_token(32);
+        handoffs().lock().unwrap().insert(code.clone(), (token, challenge, Instant::now()));
+        return Redirect::to(&format!("{back}{join}code={code}")).into_response();
     }
     let mut response = Redirect::to(if wait.to_account { "/account" } else { "/" }).into_response();
     response
