@@ -1439,6 +1439,7 @@ export const STRINGS = {
   "sessionMuteMicrophone": "Mute Microphone",
   "sessionNoClipboardText": "The clipboard has no text to type.",
   "sessionNothingKept": "Nothing you type here is kept. It goes to the server only to sign in, and stays in this tab only to sign in again if the connection drops.",
+  "sessionPasteNotShared": "This browser didn't share what you copied, so {host} pastes what it had. Type Clipboard Text (in More) types it instead.",
   "sessionPictureInPicture": "Picture-in-Picture",
   "sessionPipFailed": "Couldn't start picture-in-picture ({error}).",
   "sessionReconnect": "Reconnect",

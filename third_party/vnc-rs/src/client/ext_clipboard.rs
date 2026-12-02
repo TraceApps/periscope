@@ -125,7 +125,13 @@ fn pack(items: &[(u32, Vec<u8>)]) -> Result<Vec<u8>, VncError> {
         writer.write_all(&(data.len() as u32).to_be_bytes())?;
         writer.write_all(data)?;
     }
-    Ok(writer.finish()?)
+    // Periscope: flushed, not finished, as TigerVNC writes it. libvncserver
+    // up to 0.9.14 (x11vnc, KRFB) reads the data with an inflate that must
+    // not reach the stream's end, and hangs up on a client whose stream
+    // ends there ("zlib inflation error"): copying anything to such a
+    // computer ended the session.
+    writer.flush()?;
+    Ok(writer.get_ref().clone())
 }
 
 /// Clipboard text as the extension carries it: UTF-8 with CRLF line ends
@@ -173,6 +179,27 @@ mod tests {
         assert_eq!(wire, b"a\r\nb\r\nc\0");
         assert_eq!(text_from_wire(&wire), "a\nb\nc");
         assert_eq!(text_from_wire("\u{e9}\u{2713}".as_bytes()), "\u{e9}\u{2713}");
+    }
+
+    /// libvncserver 0.9.14's reader (rfbProcessExtendedServerCutTextData):
+    /// the size, then the data, each with an inflate that has to say there
+    /// is more to come (Z_OK), never that the stream ended.
+    #[test]
+    fn provided_text_is_read_by_an_old_libvncserver() {
+        let wire = text_to_wire("pasted-from-here");
+        let message = ExtendedClipboard::Provide(vec![(TEXT, wire.clone())]).encode().unwrap();
+        let mut z = flate2::Decompress::new(true);
+        let mut size = [0u8; 4];
+        let status = z.decompress(&message[4..], &mut size, flate2::FlushDecompress::None).unwrap();
+        assert_eq!(status, flate2::Status::Ok);
+        assert_eq!(u32::from_be_bytes(size) as usize, wire.len());
+        let mut data = vec![0u8; wire.len()];
+        let fed = z.total_in() as usize;
+        let status = z.decompress(&message[4 + fed..], &mut data, flate2::FlushDecompress::None).unwrap();
+        assert_eq!(status, flate2::Status::Ok, "the stream must not end with the data");
+        assert_eq!(data, wire);
+        // And by this client's own reader.
+        assert_eq!(ExtendedClipboard::parse(&message).unwrap(), ExtendedClipboard::Provide(vec![(TEXT, wire)]));
     }
 
     #[test]

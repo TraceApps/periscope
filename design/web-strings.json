@@ -1827,5 +1827,6 @@
   "hostShared",
   "computersNone",
   "peopleInviteEmailHint",
-  "sessionEndedRemotely"
+  "sessionEndedRemotely",
+  "sessionPasteNotShared"
 ]

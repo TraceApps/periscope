@@ -27,6 +27,7 @@
   import { keyPacer } from '../lib/key-pacer.js';
   import { wheelNotches } from '../lib/wheel.js';
   import { heldKeys } from '../lib/held-keys.js';
+  import { pasteKeys } from '../lib/paste-keys.js';
   import { desktopSize } from '../lib/desktop-size.js';
   import { afterEnd, endedOnPurpose, retryDelay, MAX_RETRIES } from '../lib/session-end.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
@@ -480,7 +481,7 @@
         } else if (m.type === 'pong') pageRtt = performance.now() - m.at;
         else if (m.type === 'link') computerRtt = m.rtt;
         else if (m.type === 'size') resizeTo(m.width, m.height);
-        else if (m.type === 'clipboard') clipboardText = m.text;
+        else if (m.type === 'clipboard') fromComputer(m.text);
         else if (m.type === 'drive') { drive = m.token; loadFiles(); }
         else if (m.type === 'mic') { if (m.rate > 0) micStart(m.rate); else micStop(false); }
         else if (m.type === 'hostkey') { over = true; finish('form'); ask = m; }
@@ -1102,20 +1103,81 @@
   });
   function key(e, down) {
     // The page's own shortcuts stay with the page only when it isn't focused.
+    if (viewOnly) { e.preventDefault(); return; }
+    const k = { id: e.code || e.key, sym: keysym(e), code: scancode(e) };
+    // Ctrl+V pastes what's copied here (see paste-keys.js): V's keydown is
+    // the browser's, for its paste; the keys after it wait their turn.
+    const pasting = paster.key(k, down, { isV: e.code === 'KeyV', chord: (e.ctrlKey || e.metaKey) && !e.altKey });
+    if (pasting === 'browser') return;
     e.preventDefault();
-    if (viewOnly) return;
-    const id = e.code || e.key, sym = keysym(e), code = scancode(e);
+    if (pasting === 'held') return;
     // A modifier whose release went to another window is let go first.
     held.reconcile(e);
-    if (down) held.press(id, sym, code);
-    else held.released(id);
-    send({ t: 'k', sym, code, down });
+    sendTracked(k, down);
   }
+  // A key sent, and kept track of while it's down.
+  function sendTracked(k, down) {
+    if (down) held.press(k.id, k.sym, k.code);
+    else held.released(k.id);
+    send({ t: 'k', sym: k.sym, code: k.code, down });
+  }
+  const paster = pasteKeys({
+    send: sendTracked,
+    toClipboard: (text) => toComputer(text),
+    missed: () => say(t('sessionPasteNotShared', { host: host?.label ?? '' })),
+  });
+
+  // The clipboard, in step with the computer's, as the agent viewer's:
+  // what's copied there comes here at once where the browser lets the page
+  // write (a secure page, in front), and is owed until it does; what's
+  // copied here goes there when Ctrl+V pastes it, or whenever the page
+  // comes to the front once the browser has let it read. More has both
+  // by hand for a browser that allows neither.
+  let clipLast = null, clipOwed = null, clipReadable = null;
+  async function putLocal(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      clipOwed = null;
+    } catch { clipOwed = text; }
+  }
+  function fromComputer(text) {
+    clipboardText = text;
+    clipLast = text;
+    putLocal(text);
+  }
+  function toComputer(text) {
+    if (!text || viewOnly) return;
+    clipLast = text;
+    send({ t: 'c', text });
+  }
+  $effect(() => {
+    let status = null;
+    navigator.permissions?.query({ name: 'clipboard-read' }).then((s) => {
+      status = s;
+      clipReadable = s.state;
+      s.onchange = () => { clipReadable = s.state; };
+    }).catch(() => {});
+    const front = async () => {
+      if (stage !== 'screen') return;
+      if (clipOwed != null) { putLocal(clipOwed); return; }
+      if (clipReadable !== 'granted') return;
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text && text !== clipLast) toComputer(text);
+      } catch {}
+    };
+    // Owed since the page couldn't write: a click is when it can.
+    const click = () => { if (clipOwed != null) putLocal(clipOwed); };
+    addEventListener('focus', front);
+    addEventListener('pointerdown', click, true);
+    return () => { removeEventListener('focus', front); removeEventListener('pointerdown', click, true); if (status) status.onchange = null; };
+  });
   // The keys down on the computer (see held-keys.js), let go when the page
   // loses focus or is hidden, or stops controlling: their releases would
   // never come, and a held Alt or Win makes every key after it a shortcut.
   const held = heldKeys((sym, code) => send({ t: 'k', sym, code, down: false }));
   function letGo() {
+    paster.cancel();
     held.letGo();
     kbHeld.clear();
   }
@@ -1240,10 +1302,21 @@
       resizeTimer = setTimeout(requestSize, 500);
     }
   }
+  // The browser's paste: Ctrl+V's (the text goes to the computer's
+  // clipboard, then V is pressed there), or one made another way (the
+  // browser's menu, a phone's keyboard), which only puts it there.
   function paste(e) {
-    const t = e.clipboardData?.getData('text');
-    if (t && !viewOnly) { e.preventDefault(); send({ t: 'c', text: t }); }
+    const text = e.clipboardData?.getData('text') ?? '';
+    if (viewOnly) return;
+    e.preventDefault();
+    if (!paster.pasted(text)) toComputer(text);
   }
+  // Wherever the browser sends Ctrl+V's paste while the desktop has the keys.
+  $effect(() => {
+    const onPaste = (e) => { if (paster.busy && !e.defaultPrevented) paste(e); };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  });
   function say(text) {
     notice = text;
     clearTimeout(noticeTimer);
@@ -1314,7 +1387,7 @@
   async function sendMyClipboard() {
     try {
       const text = await navigator.clipboard.readText();
-      if (text) { send({ t: 'c', text }); say(t('sessionClipboardSent')); }
+      if (text) { toComputer(text); say(t('sessionClipboardSent')); }
       else say(t('sessionClipboardEmpty'));
     } catch { say(t('sessionClipboardBlocked')); }
   }
@@ -1368,7 +1441,7 @@
     sendFile([file], (ok) => sendNext(done + (ok ? 1 : 0)));
   }
   async function copyRemote() {
-    try { await navigator.clipboard.writeText(clipboardText); say(t('sessionCopied')); } catch { say(t('sessionBrowserRefused')); }
+    try { await navigator.clipboard.writeText(clipboardText); clipOwed = null; say(t('sessionCopied')); } catch { say(t('sessionBrowserRefused')); }
   }
   function startRecording() {
     if (!canvas || typeof MediaRecorder === 'undefined') { say(t('sessionCantRecord')); return; }

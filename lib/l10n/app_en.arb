@@ -3535,6 +3535,8 @@
   "sessionReconnected": "Reconnected.",
   "sessionScreenshotDownloaded": "Screenshot saved.",
   "sessionSendMyClipboard": "Send My Clipboard",
+  "sessionPasteNotShared": "This browser didn't share what you copied, so {host} pastes what it had. Type Clipboard Text (in More) types it instead.",
+  "@sessionPasteNotShared": {"placeholders": {"host": {"type": "String"}}},
   "sessionSendingFile": "Sending {name}: {done} of {total}",
   "@sessionSendingFile": {"placeholders": {"name": {"type": "String"}, "done": {"type": "String"}, "total": {"type": "String"}}},
   "sessionSharedFilesBody": "On the computer this is the drive \"Periscope\". It's deleted when you disconnect.",

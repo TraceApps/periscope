@@ -668,6 +668,13 @@ impl Session {
                 X11Event::ExtendedClipboard(vnc::ExtendedClipboard::Notify(TEXT))
             }
             Some(flags) if flags & PROVIDE != 0 => {
+                // A server that takes the text outright but can't be told
+                // of it first is libvncserver's (x11vnc, KRFB). Older ones
+                // read the extended text and then drop it (x11vnc never set
+                // the handler for it), so the plain Latin-1 cut text goes
+                // first: where the extended one is taken it replaces that,
+                // and where it isn't, the plain one is what's pasted.
+                self.client.input(X11Event::CopyText(text.clone())).await?;
                 X11Event::ExtendedClipboard(provide_text(&text))
             }
             _ => X11Event::CopyText(text.clone()),
