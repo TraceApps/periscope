@@ -248,6 +248,18 @@ void main() {
     }
     expect(find.text('Laptop Did Not Answer'), findsOneWidget);
     expect(find.textContaining('forgotten its address'), findsOneWidget);
+    // Worded for a computer, with the check its page has beside it.
+    expect(
+      find.textContaining('If the computer is on another network'),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('Check From the Network'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Keep Trying'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pump();

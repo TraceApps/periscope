@@ -29,6 +29,12 @@ abstract class WakeJob {
   /// The body while waiting: [count] wakes sent, [elapsed] so far.
   String waiting(AppLocalizations l, int count, String elapsed);
 
+  /// The body once it didn't answer in time: [arpCaveat] when a wake went
+  /// straight to its address, which only works while the router remembers
+  /// it.
+  String timedOut(AppLocalizations l, {required bool arpCaveat}) =>
+      arpCaveat ? l.wakeTimedOutArp : l.wakeTimedOutFirmware;
+
   /// Lets go of anything kept for the resends (a router's SSH connection).
   void close() {}
 }
@@ -302,6 +308,16 @@ class ServerWakeJob extends WakeJob {
   @override
   String waiting(AppLocalizations l, int count, String elapsed) =>
       l.wakeWaitingComputer(label, count, elapsed);
+
+  /// Worded for a computer (not "the host"), pointing at Check From the
+  /// Network, which the dialog offers beside it.
+  @override
+  String timedOut(AppLocalizations l, {required bool arpCaveat}) => arpCaveat
+      ? l.wakeTimedOutArpComputer
+      : l.wakeTimedOutFirmwareComputer;
+
+  /// The address it's woken at (for Check From the Network), or null.
+  Future<String?> wakeAddress() async => (await _wakeAddress()).$1;
 
   @override
   void close() => _closeSenders?.call();

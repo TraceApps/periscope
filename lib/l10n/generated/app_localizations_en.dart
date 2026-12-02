@@ -10846,4 +10846,12 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$names $_temp0 answered yet.';
   }
+
+  @override
+  String get wakeTimedOutArpComputer =>
+      'The wake went out, but nothing answered in time. If the computer is on another network, the router may have forgotten its address while it slept. Waking it through a router on its network makes it reliable.';
+
+  @override
+  String get wakeTimedOutFirmwareComputer =>
+      'The wake went out, but nothing answered in time. Check that Wake-on-LAN is enabled in the computer\'s firmware and network settings. Check From the Network tells asleep or off from on with its agent not connected.';
 }

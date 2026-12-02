@@ -1863,4 +1863,6 @@
   "powerAgentPerson",
   "powerThroughAgent",
   "snippetsDeleted",
+  "wakeTimedOutArpComputer",
+  "wakeTimedOutFirmwareComputer",
 ]

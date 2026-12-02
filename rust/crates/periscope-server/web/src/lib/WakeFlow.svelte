@@ -19,6 +19,7 @@
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
   import SshSignIn from './SshSignIn.svelte';
+  import ProbeDialog from './ProbeDialog.svelte';
   import { toast } from './toast.svelte.js';
   import { appearance } from './appearance.svelte.js';
   import { typed, wakeVia, sendWake, isUp, deviceUp, routerOf, wakeAnswer } from './wake.js';
@@ -235,6 +236,20 @@
     }
   }
 
+  // Check From the Network, for a computer that didn't answer.
+  let probing = $state(null);
+  async function checkFromNetwork() {
+    try {
+      const device = await api('GET', `/devices/${host.id}`);
+      // One with no IPv4 address reported has nothing to check (the app's
+      // dialog does the same).
+      const address = device.wake?.address;
+      if (address) probing = { device, address };
+    } catch (e) {
+      toast(e.message, { error: true });
+    }
+  }
+
   // It's up: a beat so "awake" registers before the session replaces it.
   function awake() {
     const mine = run;
@@ -292,9 +307,9 @@
         : t('wakeWaiting', { protocol: protocols[host.protocol] ?? host.protocol, port: host.port, count: sent, elapsed: clock(elapsed) })
     : phase === 'up' ? (mode === 'connect' ? t('wakeAwakeBody') : t('wakeReadyBody'))
     : phase === 'timedout'
-      ? caveat
-        ? t('wakeTimedOutArp')
-        : t('wakeTimedOutFirmware')
+      ? path
+        ? caveat ? t('wakeTimedOutArpComputer') : t('wakeTimedOutFirmwareComputer')
+        : caveat ? t('wakeTimedOutArp') : t('wakeTimedOutFirmware')
       : failure,
   );
 </script>
@@ -349,6 +364,13 @@
         <h3>{title}</h3>
         <p class="muted" aria-live="polite">{body}</p>
         {#if phase === 'waiting' && where}<p class="where">{where}</p>{/if}
+        <!-- A computer that didn't answer: something on its network can tell
+             asleep or off from on with its agent not connected, at the
+             address it's woken at (its page has the same check). -->
+        {#if phase === 'timedout' && path}
+          <button class="button text check" type="button" onclick={checkFromNetwork}><Icon name="speedometer" size={16} />{t('probeAction')}</button>
+        {/if}
+        {#if probing}<ProbeDialog device={probing.device} address={probing.address} onClose={() => (probing = null)} />{/if}
         {#if details.length}{@render detailsBlock()}{/if}
       </div>
     {/snippet}
@@ -407,4 +429,5 @@
     font-family: var(--mono); font-size: var(--fs-caption); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
   .details:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .copy { height: 32px; font-size: var(--fs-meta); }
+  .check { margin-top: var(--s3); height: 36px; font-size: var(--fs-meta); }
 </style>

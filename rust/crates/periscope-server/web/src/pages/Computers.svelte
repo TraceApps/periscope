@@ -897,14 +897,18 @@
           '-',
           { label: t('settingsPreviews'), checked: showPreviews, multi: true, run: () => { showPreviews = !showPreviews; remember('periscope-previews', showPreviews ? '1' : '0'); } },
           { label: t('settingsShowGroups'), checked: showGroups, multi: true, run: () => { showGroups = !showGroups; remember('periscope-groups', showGroups ? '1' : '0'); } }]} />
-      {#if gateway}
+      <!-- On a phone, Recheck All is here (an installed app has no reload,
+           and the app's phone list is pulled down for it). -->
+      {#if gateway || (narrow && (devices?.length || hosts?.length))}
         <MenuButton label={t('commonMore')} icon="dots-three-vertical" align="start" items={[
-          { label: t('hostsEmptyImport'), icon: 'tray-arrow-down', run: () => (importing = true) },
-          { label: t('exportHosts'), icon: 'tray-arrow-up', run: exportAll },
+          ...(gateway ? [
+            { label: t('hostsEmptyImport'), icon: 'tray-arrow-down', run: () => (importing = true) },
+            { label: t('exportHosts'), icon: 'tray-arrow-up', run: exportAll },
+          ] : []),
+          ...(narrow && (devices?.length || hosts?.length) ? [...(gateway ? ['-'] : []), { label: t('hostsRecheckAll'), icon: 'arrow-clockwise', run: recheckAll }] : []),
         ]} />
       {/if}
-      <!-- A wide window rechecks with a button, as the app's (a phone
-           reloads the page). -->
+      <!-- A wide window rechecks with a button, as the app's. -->
       {#if !narrow && (devices?.length || hosts?.length)}
         <button type="button" class="icon recheck" title={t('hostsRecheckAll')} aria-label={t('hostsRecheckAll')} disabled={rechecking} onclick={recheckAll}>
           {#if rechecking}<span class="spinner small" aria-hidden="true"></span>{:else}<Icon name="arrow-clockwise" size={18} />{/if}

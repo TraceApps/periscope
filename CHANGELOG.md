@@ -107,6 +107,8 @@
 - **Deploy says "Every computer is up to date" only when it's true:** with no agent builds on the server it said so beside "0 of 1 computer is on this server's build." Now it shows only when every computer is on the server's build, in the app and the web console.
 - **The web console's empty Sessions puts "Nothing Open" on its own line,** as the app does; it ran straight into its sentence.
 - **Sign-in forms say "saved" everywhere:** the desktop host's said "Nothing you type here is kept" where the terminal's and files' said "saved".
+- **A computer's wake that didn't answer is worded for a computer** ("the computer's firmware", not the host's) and offers Check From the Network beside it, to tell asleep or off from on with its agent not connected, in the app and the web console.
+- **Recheck All Hosts on a phone in the web console,** under More; it was only on a wide window, and an installed web app has no reload.
 
 ## [1.0.0-dev15] - 2026-10-28
 

@@ -10,6 +10,7 @@ import '../../app/app_scope.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../hosts/model/host.dart';
+import '../server/manage/ping_view.dart';
 import 'wake_and_wait.dart';
 import 'wake_job.dart';
 import '../../l10n/l10n.dart';
@@ -199,6 +200,24 @@ class _WakeDialogState extends State<WakeDialog> with TickerProviderStateMixin {
     });
   }
 
+  /// Check From the Network for the computer [job] wakes, at the address
+  /// it's woken at, as its page offers it.
+  Future<void> _checkFromNetwork(ServerWakeJob job) async {
+    final scope = AppScope.of(context);
+    final server = scope.server;
+    if (server == null) return;
+    final address = await job.wakeAddress();
+    if (!mounted || address == null) return;
+    await showProbe(
+      context,
+      server,
+      job.id,
+      job.label,
+      address,
+      () => scope.hosts.hosts,
+    );
+  }
+
   /// Closing: while it still waits, the caller watches on in the background.
   void _close() => Navigator.of(context).pop(switch (_progress) {
     null || WakeWaiting() => WakeOutcome.waiting,
@@ -233,7 +252,8 @@ class _WakeDialogState extends State<WakeDialog> with TickerProviderStateMixin {
       ),
       WakeTimedOut(:final arpCaveat) => (
         l.wakeTimedOutTitle(label),
-        arpCaveat ? l.wakeTimedOutArp : l.wakeTimedOutFirmware,
+        job?.timedOut(l, arpCaveat: arpCaveat) ??
+            (arpCaveat ? l.wakeTimedOutArp : l.wakeTimedOutFirmware),
       ),
       WakeFailed(:final error) => (l.wakeFailedTitle, '$error'),
     };
@@ -313,6 +333,17 @@ class _WakeDialogState extends State<WakeDialog> with TickerProviderStateMixin {
                   textAlign: TextAlign.center,
                 ),
               ],
+              // A computer that didn't answer: something on its network
+              // can tell asleep or off from on with its agent not connected.
+              if (p is WakeTimedOut && job is ServerWakeJob)
+                Padding(
+                  padding: const EdgeInsets.only(top: Tk.s2),
+                  child: TextButton.icon(
+                    onPressed: () => unawaited(_checkFromNetwork(job)),
+                    icon: const Icon(PsIcons.speedometer, size: 16),
+                    label: Text(l.probeAction),
+                  ),
+                ),
               if (job != null) _details(context, job),
             ],
           ),
