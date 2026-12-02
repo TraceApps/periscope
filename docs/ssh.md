@@ -61,11 +61,14 @@ arrow goes back a word); a paste or a snippet goes as it is.
 
 ## Copy and paste
 
-With a keyboard, **Ctrl+Shift+C** copies what's selected and **Ctrl+Shift+V**
-(or **Shift+Insert**) pastes, as in desktop terminals; on a Mac or iPad
-keyboard it's **Command+C** and **Command+V**. Every other key goes to the
+With a keyboard, **Ctrl+Shift+C** (or **Ctrl+Insert**) copies what's
+selected, **Ctrl+Shift+V** (or **Shift+Insert**) pastes and **Ctrl+Shift+A**
+selects everything, as in desktop terminals; on a Mac or iPad keyboard it's
+**Command+C**, **Command+V** and **Command+A**. Every other key goes to the
 host: Ctrl+C interrupts, Ctrl+A is the start of the line (and tmux or
-screen's prefix), Ctrl+V is the shell's own. **Copy Selection** and **Paste**
+screen's prefix), Ctrl+V is the shell's own. On Windows too, Ctrl+C
+interrupts even with text selected, as in Linux terminals: copy with
+Ctrl+Shift+C or Ctrl+Insert. **Copy Selection** and **Paste**
 are on the terminal's toolbar too. The web console's terminal has the same
 keys (a browser may ask before it lets a page read the clipboard).
 

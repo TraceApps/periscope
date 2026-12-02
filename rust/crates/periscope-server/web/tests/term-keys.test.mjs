@@ -49,5 +49,8 @@ test('the terminal keeps Ctrl+Shift+F, C and V; plain Ctrl keys are the shell\'s
   assert.equal(terminalShortcut(key('KeyF', { ctrlKey: true, shiftKey: true })), 'find');
   for (const code of ['KeyC', 'KeyV', 'KeyA', 'KeyF']) assert.equal(terminalShortcut(key(code, { ctrlKey: true })), null, code);
   assert.equal(terminalShortcut(key('KeyC', { ctrlKey: true, shiftKey: true, altKey: true })), null);
-  assert.equal(terminalShortcut(key('KeyA', { ctrlKey: true, shiftKey: true })), null);
+  assert.equal(terminalShortcut(key('KeyA', { ctrlKey: true, shiftKey: true })), 'selectAll');
+  assert.equal(terminalShortcut(key('Insert', { ctrlKey: true })), 'copy');
+  assert.equal(terminalShortcut(key('Insert', { shiftKey: true })), null, 'the browser pastes on Shift+Insert itself');
+  assert.equal(terminalShortcut(key('KeyB', { ctrlKey: true, shiftKey: true })), null);
 });

@@ -16,10 +16,12 @@ const double terminalFontMin = 8;
 const double terminalFontMax = 28;
 
 /// The keys the terminal keeps for itself; every other key goes to the shell.
-/// Copy and paste are Ctrl+Shift+C and Ctrl+Shift+V, as in desktop terminals
-/// (and Shift+Insert pastes), so Ctrl+A (start of line, the tmux and screen
+/// Copy, paste and Select All are Ctrl+Shift+C, Ctrl+Shift+V and
+/// Ctrl+Shift+A, as in desktop terminals (Ctrl+Insert copies and
+/// Shift+Insert pastes too), so Ctrl+A (start of line, the tmux and screen
 /// prefix), Ctrl+C and Ctrl+V (quoted insert, vim's block select) reach the
-/// host. On Apple keyboards they are on Command, which the shell never uses.
+/// host. On Apple keyboards they are on Command, which the shell never
+/// uses. The web terminal keeps the same keys (term-keys.js).
 Map<ShortcutActivator, Intent> terminalShortcuts([TargetPlatform? platform]) {
   const paste = PasteTextIntent(SelectionChangedCause.keyboard);
   switch (platform ?? defaultTargetPlatform) {
@@ -48,6 +50,13 @@ Map<ShortcutActivator, Intent> terminalShortcuts([TargetPlatform? platform]) {
           shift: true,
         ): paste,
         const SingleActivator(LogicalKeyboardKey.insert, shift: true): paste,
+        const SingleActivator(LogicalKeyboardKey.insert, control: true):
+            CopySelectionTextIntent.copy,
+        const SingleActivator(
+          LogicalKeyboardKey.keyA,
+          control: true,
+          shift: true,
+        ): const SelectAllTextIntent(SelectionChangedCause.keyboard),
       };
   }
 }

@@ -437,14 +437,15 @@
   }
   // The terminal's own keys, kept from the shell (term-keys.js): find is
   // the page's (findKey); Ctrl+Shift+C copies what's selected, where the
-  // browser would open its developer tools; Ctrl+Shift+V is left to the
-  // browser, whose paste the terminal takes as any other.
+  // browser would open its developer tools (Ctrl+Insert too); Ctrl+Shift+A
+  // selects everything; Ctrl+Shift+V is left to the browser, whose paste
+  // the terminal takes as any other.
   function ownKey(e) {
     const which = terminalShortcut(e);
     if (!which) return true;
-    if (which === 'copy') {
+    if (which === 'copy' || which === 'selectAll') {
       e.preventDefault();
-      if (e.type === 'keydown') copy();
+      if (e.type === 'keydown') which === 'copy' ? copy() : term?.selectAll();
     }
     return false;
   }

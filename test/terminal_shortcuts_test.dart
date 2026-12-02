@@ -100,6 +100,36 @@ void main() {
     expect(sent, <String>['uptime']);
   });
 
+  testWidgets('Ctrl+Shift+A selects everything (Ctrl+A is the shell\'s); Ctrl+Insert and Ctrl+Shift+C copy it', (tester) async {
+    final held = <String, String?>{'text': 'before'};
+    clipboard(tester, held);
+    final terminal = Terminal();
+    final controller = TerminalController();
+    final sent = <String>[];
+    terminal.onOutput = sent.add;
+    terminal.write('uptime output');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TerminalView(terminal, controller: controller, autofocus: true, shortcuts: terminalShortcuts(TargetPlatform.linux)),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(controller.selection, isNull);
+    await chord(tester, [LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.shiftLeft], LogicalKeyboardKey.keyA);
+    expect(controller.selection, isNotNull, reason: 'selected');
+    expect(sent, isEmpty, reason: 'nothing typed into the shell');
+    await chord(tester, [LogicalKeyboardKey.controlLeft], LogicalKeyboardKey.insert);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(held['text'], contains('uptime output'));
+    held['text'] = 'before';
+    await chord(tester, [LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.shiftLeft], LogicalKeyboardKey.keyC);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(held['text'], contains('uptime output'));
+    expect(sent, isEmpty);
+  });
+
   test('the terminal screen uses these shortcuts', () {
     // The screen itself needs a live SSH server to show its terminal.
     final source = File('lib/features/terminal/ssh_screen.dart').readAsStringSync();

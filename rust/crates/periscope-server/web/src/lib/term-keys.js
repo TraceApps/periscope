@@ -42,9 +42,12 @@ export function withModifiers(data, { ctrl = false, alt = false } = {}) {
 
 /** A terminal's own keys, kept from the shell: what [e] (a keydown or
  *  keyup) is, or null for the shell's. Ctrl+Shift+F finds, Ctrl+Shift+C
- *  copies the selection and Ctrl+Shift+V pastes, as in the app and desktop
- *  terminals (plain Ctrl+F, Ctrl+C and Ctrl+V are the shell's). */
+ *  (and Ctrl+Insert) copies the selection, Ctrl+Shift+V pastes and
+ *  Ctrl+Shift+A selects everything, as in the app (terminalShortcuts in
+ *  terminal_tool_bar.dart) and desktop terminals. Plain Ctrl+F, Ctrl+C,
+ *  Ctrl+V and Ctrl+A are the shell's. */
 export function terminalShortcut(e) {
-  if (!e.ctrlKey || !e.shiftKey || e.altKey || e.metaKey) return null;
-  return { KeyF: 'find', KeyC: 'copy', KeyV: 'paste' }[e.code] ?? null;
+  if (!e.ctrlKey || e.altKey || e.metaKey) return null;
+  if (!e.shiftKey) return e.code === 'Insert' ? 'copy' : null;
+  return { KeyF: 'find', KeyC: 'copy', KeyV: 'paste', KeyA: 'selectAll' }[e.code] ?? null;
 }
