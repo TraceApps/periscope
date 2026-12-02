@@ -130,6 +130,8 @@ pub struct Adapt {
     cap: Option<i64>,
     /// The limit before a drop for delay alone, to get back to quickly.
     back_to: Option<Option<i64>>,
+    /// Never back up quickly ([set_careful]).
+    careful: bool,
     /// Drops for delay in a row, and how much was queued at the latest.
     delay_drops: u32,
     queued_at_drop: Duration,
@@ -160,6 +162,7 @@ impl Adapt {
             tunneled: false,
             cap: None,
             back_to: None,
+            careful: false,
             delay_drops: 0,
             queued_at_drop: Duration::ZERO,
             growth: 0.0,
@@ -172,6 +175,14 @@ impl Adapt {
     /// round trips wobble far more than over UDP.
     pub fn set_tunneled(&mut self, tunneled: bool) {
         self.tunneled = tunneled;
+    }
+
+    /// Back up in small steps after every drop, a drop for delay alone
+    /// too: for a path where delay is all a full link ever shows (TCP all
+    /// the way, as the server's bridge to a browser), so a drop for it is
+    /// no false alarm to be made good quickly.
+    pub fn set_careful(&mut self, careful: bool) {
+        self.careful = careful;
     }
 
     /// The most the far side can take, when it says so itself: a server
@@ -402,7 +413,7 @@ impl Adapt {
             if to >= now_rate {
                 return false;
             }
-            if !losing && self.back_to.is_none() {
+            if !losing && !self.careful && self.back_to.is_none() {
                 self.back_to = Some(self.limit);
             }
             self.limit = Some(to);

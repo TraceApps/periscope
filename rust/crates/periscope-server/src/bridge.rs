@@ -98,6 +98,7 @@ impl Link {
         let mut adapt = periscope_stream::adapt::Adapt::new(now);
         // TCP inside TLS, as the relay's tunnel: its round trips wobble.
         adapt.set_tunneled(true);
+        adapt.set_careful(true);
         Self { adapt, told: 0, taken: None, taking: 0.0 }
     }
 
