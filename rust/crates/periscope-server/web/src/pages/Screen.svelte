@@ -352,6 +352,8 @@
     clearTimeout(mapTimer);
     clearTimeout(barTimer);
     releaseMouse();
+    // Anything still held is let go while the computer can still be told.
+    letGo();
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     try { socket?.close(); } catch {}
     socket = null;

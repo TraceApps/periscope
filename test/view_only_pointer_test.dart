@@ -40,6 +40,7 @@ void main() {
   test('the web console\'s RDP and VNC page: an arrow, no trackpad pointer', () {
     expect(web, contains('canvas.view-only { cursor: default !important; }'));
     expect(web, contains("touchMode === 'trackpad' && !viewOnly"));
-    expect(web, contains('if (viewOnly) releaseMouse();'));
+    // Going View Only lets go of a captured mouse, and of any key held.
+    expect(web, contains('if (on) { letGo(); releaseMouse(); }'));
   });
 }
