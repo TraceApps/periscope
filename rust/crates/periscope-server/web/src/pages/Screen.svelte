@@ -36,6 +36,7 @@
   import { sendPicture, smallPicture } from '../lib/picture.js';
   import { toast } from '../lib/toast.svelte.js';
   import { menuKeys } from '../lib/menu-keys.js';
+  import { toolbarChord, barStep } from '../lib/bar-keys.js';
   import { throughServer, rttText, rttLevel } from '../lib/round-trip.js';
   import * as sessionPrefs from '../lib/session-prefs.js';
   import DisconnectConfirm from '../lib/DisconnectConfirm.svelte';
@@ -975,7 +976,17 @@
   }
   function barLater() {
     clearTimeout(barTimer);
-    barTimer = setTimeout(() => { if (!menuOpen && !overBar) barOpen = false; }, 3000);
+    // Not while the keyboard is on it.
+    barTimer = setTimeout(() => { if (!menuOpen && !overBar && !barEl?.contains(document.activeElement)) barOpen = false; }, 3000);
+  }
+  // Ctrl+Alt+Home (bar-keys.js): the toolbar, with focus on its first
+  // button, as the viewer's and the app's. The keys held for it are let go
+  // on the computer as the picture loses focus.
+  let barEl = $state(null);
+  async function barFromKeys() {
+    openBar();
+    await tick();
+    barEl?.querySelector('button')?.focus();
   }
   // The menu closed with the pointer elsewhere: the bar's 3 s start then.
   $effect(() => {
@@ -999,9 +1010,20 @@
   function barEvents(node) {
     const enter = () => { overBar = true; clearTimeout(barTimer); };
     const leave = () => { overBar = false; barLater(); };
+    // Left and Right (Home and End) along it, as a toolbar's; Escape puts
+    // it away, typing going back to the computer.
+    const keys = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); closeBar(); refocus(); return; }
+      const all = [...node.querySelectorAll('button')];
+      const next = barStep(e.key, all.indexOf(document.activeElement), all.length);
+      if (next === null) return;
+      e.preventDefault();
+      all[next].focus();
+    };
     node.addEventListener('pointerenter', enter);
     node.addEventListener('pointerleave', leave);
-    return { destroy: () => { node.removeEventListener('pointerenter', enter); node.removeEventListener('pointerleave', leave); overBar = false; } };
+    node.addEventListener('keydown', keys);
+    return { destroy: () => { node.removeEventListener('pointerenter', enter); node.removeEventListener('pointerleave', leave); node.removeEventListener('keydown', keys); overBar = false; } };
   }
   function pointerDown(e) {
     if (barOpen && pictured) closeBar();
@@ -1249,6 +1271,7 @@
     return () => document.removeEventListener('pointerlockchange', changed);
   });
   function key(e, down) {
+    if (down && toolbarChord(e) && pictured) { e.preventDefault(); barFromKeys(); return; }
     // The page's own shortcuts stay with the page only when it isn't focused.
     if (viewOnly) { e.preventDefault(); return; }
     const k = { id: e.code || e.key, sym: keysym(e), code: scancode(e) };
@@ -1265,6 +1288,9 @@
     if (pasting === 'browser') return;
     e.preventDefault();
     if (pasting === 'held') return;
+    // A release whose key went down in the page (Escape on the toolbar or
+    // a menu) isn't the computer's, as in the viewer.
+    if (!down && !held.has(k.id)) return;
     // A modifier whose release went to another window is let go first.
     held.reconcile(e);
     sendTracked(k, down);
@@ -1419,6 +1445,7 @@
     }
     // The keyboard's own Shift: the characters already carry their case.
     if (e.key === 'Shift' || e.key === 'CapsLock') return;
+    if (toolbarChord(e) && pictured) { e.preventDefault(); barFromKeys(); return; }
     // AltGr's characters (Ctrl+Alt to Windows) are text, taken from the
     // field; so are Option's on a Mac or an iPad's keyboard (@, the euro
     // sign and brackets on German and French layouts), where Option is that
@@ -1799,7 +1826,7 @@
       onpointerleave={() => { if (barOpen && !menuOpen) barLater(); }}
       onclick={() => { if (barOpen) closeBar(); else openBar(); backToDesktop(); }}></button>
     {#if barOpen}
-      <div class="bar" role="toolbar" aria-label={t('settingsRemoteDesktop')} use:barEvents use:afterPress>
+      <div class="bar" role="toolbar" aria-label={t('settingsRemoteDesktop')} bind:this={barEl} use:barEvents use:afterPress>
         <!-- One order across the app, the viewer and the web console: the
              computer's name, then the view (View Only, Actual Size, Full
              Screen), then input (Touch Mode, the keyboard, Special Keys),

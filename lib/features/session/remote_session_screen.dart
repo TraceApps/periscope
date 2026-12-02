@@ -128,6 +128,10 @@ class RemoteSessionScreen extends StatefulWidget {
 class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     implements TouchActions {
   final FocusNode _focus = FocusNode(debugLabel: 'session');
+
+  /// The toolbar's, for the keyboard: Ctrl+Alt+Home puts focus on its first
+  /// button, Escape gives it back to the desktop (see [_barFromKeys]).
+  final FocusScopeNode _barScope = FocusScopeNode(debugLabel: 'session bar');
   final FocusNode _imeFocus = FocusNode(debugLabel: 'soft keyboard');
 
   /// The last few inputs this screen received, for the input log overlay
@@ -1326,6 +1330,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _recordingTick?.cancel();
     _recordedFor.dispose();
     _focus.dispose();
+    _barScope.dispose();
     _imeFocus.dispose();
     _inputLog.dispose();
     for (final dir in _fileStaging) {
@@ -2981,21 +2986,29 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (_imeFocus.hasFocus) return _onSoftKey(input, event);
     // Computer shortcuts of Periscope's own, as Microsoft's Remote Desktop
     // has them: Ctrl+Alt+End for the Ctrl+Alt+Del no app can take from
-    // Windows, and Ctrl+Alt+Home to give the system keys back.
-    if (event is KeyDownEvent && !_isTouchPlatform) {
+    // Windows, and Ctrl+Alt+Home for the toolbar (its connection bar), with
+    // the keyboard on it and the system keys given back. The same chord
+    // opens the browser viewer's and the web console's (bar-keys.js).
+    if (event is KeyDownEvent) {
       final keys = HardwareKeyboard.instance;
       final chord =
-          keys.isControlPressed && keys.isAltPressed && !keys.isShiftPressed;
-      if (chord && event.logicalKey == LogicalKeyboardKey.end) {
+          keys.isControlPressed &&
+          keys.isAltPressed &&
+          !keys.isShiftPressed &&
+          !keys.isMetaPressed;
+      if (chord &&
+          event.logicalKey == LogicalKeyboardKey.end &&
+          !_isTouchPlatform) {
         _swallowUp.add(event.physicalKey);
         unawaited(_onAction(_SessionAction.ctrlAltDel));
         return KeyEventResult.handled;
       }
-      if (chord &&
-          event.logicalKey == LogicalKeyboardKey.home &&
-          SystemKeyCapture.supported) {
+      if (chord && event.logicalKey == LogicalKeyboardKey.home) {
         _swallowUp.add(event.physicalKey);
-        _giveKeysBack();
+        if (SystemKeyCapture.supported && !_isTouchPlatform) {
+          _giveKeysBack();
+        }
+        _barFromKeys();
         return KeyEventResult.handled;
       }
     }
@@ -4271,15 +4284,47 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   }
 
   /// Shows the toolbar, and hides it again after a few idle seconds once
-  /// there is a picture to give the room back to.
+  /// there is a picture to give the room back to. Not while the keyboard
+  /// is on it.
   void _pokeChrome() {
     if (!mounted) return;
     if (!_chromeVisible) setState(() => _chromeVisible = true);
     _chromeTimer?.cancel();
     _chromeTimer = Timer(const Duration(seconds: 3), () {
-      if (!mounted || _toolbarHovered || !_hasFrame) return;
+      if (!mounted || _toolbarHovered || !_hasFrame || _barScope.hasFocus) {
+        return;
+      }
       setState(() => _chromeVisible = false);
     });
+  }
+
+  /// Ctrl+Alt+Home: the toolbar, with focus on its first button; Tab and
+  /// the arrows move along it, Escape ([_barAway]) puts it away.
+  void _barFromKeys() {
+    if (!mounted || _stage != SessionStage.live) return;
+    _chromeTimer?.cancel();
+    setState(() => _chromeVisible = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final first = _barScope.traversalDescendants.firstOrNull;
+      if (first != null) {
+        first.requestFocus();
+      } else {
+        _barScope.requestFocus();
+      }
+    });
+  }
+
+  /// Escape on the toolbar: it folds away and typing goes back to the
+  /// computer (and with it the system keys, as a click on it does).
+  void _barAway() {
+    _chromeTimer?.cancel();
+    setState(() => _chromeVisible = false);
+    _focus.requestFocus();
+    if (_keysGivenBack) {
+      _keysGivenBack = false;
+      _updateKeyCapture();
+    }
   }
 
   Future<void> _saveScreenshot() async {
@@ -5173,6 +5218,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                                 child: SessionToolbar(
                                   hostLabel: _host.label,
                                   live: _hasFrame,
+                                  focus: _barScope,
+                                  onEscape: _barAway,
                                   actions: _toolbarActions(context, touchMode),
                                 ),
                               ),

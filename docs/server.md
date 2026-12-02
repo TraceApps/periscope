@@ -924,8 +924,9 @@ that slept or lost its network) is ended after 30 seconds.
 The desktop is asked for in your screen's own pixels, so it's sharp on a dense
 screen, and an RDP computer draws at your screen's scale unless the host has a
 **Text Size** of its own. Its toolbar opens when the mouse reaches the tab at
-the top edge (or with a click or tap) and folds away 3 seconds after the
-pointer leaves it. **Full Screen** in Chrome and Edge also sends your
+the top edge (or with a click or tap, or **Ctrl+Alt+Home** from the keyboard,
+which also focuses its first button; **Esc** closes it) and folds away 3
+seconds after the pointer leaves it. **Full Screen** in Chrome and Edge also sends your
 shortcuts (Alt+Tab, the Windows key) to the computer; hold **Esc** to leave.
 
 **Clipboard:** text copied on the computer lands on your clipboard where the

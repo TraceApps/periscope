@@ -1,0 +1,72 @@
+// The session toolbar from the keyboard, as the browser viewer's and the web
+// console's (bar-keys.js): its buttons are a focus scope of their own, so
+// Tab stays on them, and Escape puts the bar away (the session gives the
+// keyboard back to the computer). Ctrl+Alt+Home opens it in all three; read
+// from the sources below, as the bar order test does.
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/features/session/widgets/session_overlay.dart';
+
+void main() {
+  testWidgets('Tab stays on the bar and Escape puts it away', (tester) async {
+    final scope = FocusScopeNode(debugLabel: 'bar');
+    addTearDown(scope.dispose);
+    final outside = FocusNode(debugLabel: 'desktop');
+    addTearDown(outside.dispose);
+    var escaped = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        home: Scaffold(
+          body: Column(
+            children: <Widget>[
+              Focus(focusNode: outside, child: const SizedBox(width: 10, height: 10)),
+              SessionToolbar(
+                hostLabel: 'WINVM',
+                live: true,
+                focus: scope,
+                onEscape: () => escaped++,
+                actions: <Widget>[
+                  IconButton(onPressed: () {}, icon: const Icon(Icons.fullscreen), tooltip: 'Full Screen'),
+                  IconButton(onPressed: () {}, icon: const Icon(Icons.more_vert), tooltip: 'More'),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final buttons = scope.traversalDescendants.toList();
+    expect(buttons, hasLength(2));
+    buttons.first.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(buttons[1].hasFocus, isTrue);
+    // Round the end, not off the bar to the desktop.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(buttons.first.hasFocus, isTrue);
+    expect(outside.hasFocus, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(escaped, 1);
+  });
+
+  test('Ctrl+Alt+Home opens the bar with the keyboard on it, on every side', () {
+    final app = File('lib/features/session/remote_session_screen.dart').readAsStringSync();
+    final web = File('rust/crates/periscope-server/web/src/pages/Screen.svelte').readAsStringSync();
+    final viewer = File('rust/crates/periscope-agent/src/viewer.html').readAsStringSync();
+    expect(app, contains('LogicalKeyboardKey.home) {\n        _swallowUp.add(event.physicalKey);'));
+    expect(app, contains('_barFromKeys();'));
+    expect(app, contains('focus: _barScope,\n                                  onEscape: _barAway,'));
+    expect(web, contains('if (down && toolbarChord(e) && pictured) { e.preventDefault(); barFromKeys(); return; }'));
+    expect(web, contains("if (e.key === 'Escape') { e.preventDefault(); closeBar(); refocus(); return; }"));
+    expect(viewer, contains('if (down && toolbarChord(e) && !document.body.classList.contains(\'stated\')) {'));
+    // The docs say so.
+    expect(File('docs/input.md').readAsStringSync(), contains('Ctrl+Alt+Home'));
+  });
+}

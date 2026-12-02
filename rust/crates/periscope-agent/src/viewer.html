@@ -750,34 +750,149 @@ function svg(name) {
 // leaves it (or with Escape), so it never sits over the remote screen.
 let closing;
 const menus = () => ['monitorsMenu', 'moreMenu', 'filesOptionsMenu'].map(id => document.getElementById(id));
-function openBar() {
+// The toolbar from the keyboard, as the web console's and the app's: a
+// copy of the web console's bar-keys.js (kept the same by its test).
+// <bar-keys>
+/** Whether a keydown is the chord that opens the toolbar: Ctrl+Alt+Home
+ *  (Ctrl+Option+Home on a Mac), not with Shift or the system key too. */
+function toolbarChord(e) {
+  return !!e.ctrlKey && !!e.altKey && !e.shiftKey && !e.metaKey && (e.key === 'Home' || e.code === 'Home');
+}
+
+/** Where focus goes along a row of [count] buttons from [at] (-1: none)
+ *  for [key]: the next or the one before (round the ends), the first, the
+ *  last, or null for a key that doesn't move it. */
+function barStep(key, at, count) {
+  if (!count) return null;
+  if (key === 'ArrowRight') return at < 0 ? 0 : (at + 1) % count;
+  if (key === 'ArrowLeft') return at < 0 ? count - 1 : (at - 1 + count) % count;
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  return null;
+}
+// </bar-keys>
+// The bar's buttons that are showing, in order.
+const barButtons = () => [...bar.querySelectorAll('button')].filter(b => !b.hidden && b.offsetParent);
+// Focus is on the toolbar, its tab or one of its menus.
+const onBar = () => { const a = document.activeElement; return !!a && a !== document.body && (a === tab || bar.contains(a) || menus().some(m => m.contains(a))); };
+// Opened from the keyboard (Ctrl+Alt+Home, or Enter on its tab): focus
+// goes to its first button.
+function openBar(focus) {
   clearTimeout(closing);
   refreshBar();
   bar.hidden = false;
   tab.hidden = true;
   tab.setAttribute('aria-expanded', 'true');
+  if (focus === true) barButtons()[0]?.focus();
 }
 function closeMenus() {
   for (const m of menus()) m.hidden = true;
   for (const b of document.querySelectorAll('#bar [aria-haspopup], #filesOptions')) b.setAttribute('aria-expanded', 'false');
 }
+// Typing goes back to the computer when it closes: focus leaves the bar
+// for the picture.
 function closeBar() {
+  const back = onBar();
   closeMenus();
   bar.hidden = true;
   tab.hidden = false;
   tab.setAttribute('aria-expanded', 'false');
+  if (back) document.activeElement.blur();
 }
-// Gone 3 s after the pointer leaves, as the app's and the web console's.
-const later = () => { closing = setTimeout(() => { if (menus().every(m => m.hidden)) closeBar(); }, 3000); };
-tab.addEventListener('click', openBar);
+// Gone 3 s after the pointer leaves, as the app's and the web console's;
+// not while it has the keyboard's focus.
+const later = () => { closing = setTimeout(() => { if (menus().every(m => m.hidden) && !onBar()) closeBar(); }, 3000); };
+tab.addEventListener('click', e => openBar(e.detail === 0));
 tab.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') openBar(); });
 bar.addEventListener('pointerleave', later);
 bar.addEventListener('pointerenter', () => clearTimeout(closing));
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !bar.hidden) { closeBar(); tab.focus(); }
+  if (e.key === 'Escape' && !bar.hidden) { closeBar(); }
+});
+// Left and Right (Home and End) along the bar, as a toolbar's.
+bar.addEventListener('keydown', e => {
+  const all = barButtons();
+  const next = barStep(e.key, all.indexOf(document.activeElement), all.length);
+  if (next === null) return;
+  e.preventDefault();
+  all[next].focus();
 });
 // A click on the picture closes the toolbar and its menus.
 video.addEventListener('pointerdown', () => { if (!bar.hidden) closeBar(); });
+
+// A card is up (below): keys stay in the page, wherever focus is.
+let cardUp = () => false;
+// The cards over the session (Session Info, Disconnect?, a file's question,
+// the sign-in) are modal, as the web console's dialogs: while one is up the
+// rest of the page is inert (Tab stays in the card, a screen reader reads
+// only it) and Escape closes it (Session Info here, the others their own
+// way, as Stay or Cancel). Focus goes back where it was when it closes, or
+// to the picture.
+{
+  const modals = ['info', 'leaveAsk', 'fileAsk', 'auth'].map(id => document.getElementById(id));
+  const madeInert = new Set();
+  const from = new Map();
+  // What had focus outside the cards (nothing: the picture), as of the card
+  // showing; it's seen only after the code that showed it ran.
+  let outside = null;
+  document.addEventListener('focusin', e => { if (!modals.some(m => m.contains(e.target))) outside = e.target; });
+  document.addEventListener('focusout', e => { if (!e.relatedTarget) outside = null; });
+  const settle = () => {
+    const up = modals.filter(m => !m.hidden);
+    // The rest of the page first, so focus can go back into it below.
+    for (const el of document.body.children) {
+      const inert = up.length > 0 && !up.includes(el) && el.tagName !== 'SCRIPT';
+      if (inert && !el.inert) { el.inert = true; madeInert.add(el); }
+      else if (!inert && madeInert.has(el)) { el.inert = false; madeInert.delete(el); }
+    }
+    for (const m of modals) {
+      const card = m.querySelector('[role=dialog], [role=alertdialog], .card');
+      card?.setAttribute('aria-modal', 'true');
+      if (!card?.getAttribute('role')) card?.setAttribute('role', 'dialog');
+      if (!m.hidden && !from.has(m)) {
+        from.set(m, outside);
+        // Into the card, if what showed it didn't put focus there itself.
+        requestAnimationFrame(() => { if (!m.hidden && !m.contains(document.activeElement)) m.querySelector('input:not([hidden]), button:not([hidden])')?.focus(); });
+      }
+      if (m.hidden && from.has(m)) {
+        const back = from.get(m);
+        from.delete(m);
+        if (m.contains(document.activeElement) || document.activeElement === document.body) {
+          if (back && back !== document.body && back.isConnected && back.offsetParent && !back.closest('[inert]')) back.focus();
+          else document.activeElement?.blur();
+        }
+      }
+    }
+  };
+  const watch = new MutationObserver(settle);
+  for (const m of modals) watch.observe(m, { attributes: true, attributeFilter: ['hidden'] });
+  settle();
+  cardUp = () => modals.some(m => !m.hidden);
+  // Tab and Shift+Tab go round the card's own controls, never out of the
+  // page (where the next key would go to the computer).
+  document.addEventListener('keydown', e => {
+    const m = modals.filter(x => !x.hidden).pop();
+    if (!m) return;
+    // Escape with focus outside the card (it was never put in): as from
+    // inside it, Session Info closes, Disconnect? stays, a question cancels.
+    if (e.key === 'Escape' && !m.contains(document.activeElement)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (m.id === 'info') m.hidden = true;
+      else (m.querySelector('#leaveStay') || (m.id === 'fileAsk' && m.querySelector('.actions button')))?.click();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const all = [...m.querySelectorAll('button, input, select, textarea, [href], summary')].filter(el => !el.disabled && el.offsetParent);
+    if (!all.length) return;
+    e.preventDefault();
+    const at = all.indexOf(document.activeElement);
+    all[at < 0 ? 0 : (at + (e.shiftKey ? all.length - 1 : 1)) % all.length].focus();
+  }, true);
+  document.getElementById('info').addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); document.getElementById('info').hidden = true; }
+  });
+}
 
 // A menu under its button: rows of the app's icons and names, '-' between
 // groups, as the app's.
@@ -796,7 +911,9 @@ function openMenu(menu, button, rows) {
     b.innerHTML = svg(row.icon) + '<span></span>';
     b.querySelector('span').textContent = row.label;
     if (row.checked) b.insertAdjacentHTML('beforeend', `<span class="check">${svg('check')}</span>`);
-    b.addEventListener('click', () => { closeMenus(); row.act(); });
+    // Chosen from the keyboard, focus goes back to the menu's button first,
+    // as a menu's does, so a card it opens gives it back there.
+    b.addEventListener('click', e => { closeMenus(); if (e.detail === 0) button.focus(); row.act(); });
     menu.append(b);
   }
   const r = button.getBoundingClientRect();
@@ -808,11 +925,26 @@ function openMenu(menu, button, rows) {
   const floor = keys && !keys.hidden ? keys.getBoundingClientRect().top : innerHeight;
   menu.style.maxHeight = `${Math.max(120, floor - menu.getBoundingClientRect().top - 8)}px`;
   button.setAttribute('aria-expanded', 'true');
+  menu.opener = button;
   menu.querySelector('.item')?.focus();
 }
 for (const m of menus()) {
   m.addEventListener('pointerenter', () => clearTimeout(closing));
   m.addEventListener('pointerleave', later);
+  // As the web console's menus (menu-keys.js): Up and Down (Home and End)
+  // move between the rows, Escape closes the menu alone and goes back to
+  // its button, Tab closes it.
+  m.addEventListener('keydown', e => {
+    const all = [...m.querySelectorAll('.item')];
+    const at = all.indexOf(document.activeElement);
+    const go = i => { e.preventDefault(); all[(i + all.length) % all.length]?.focus(); };
+    if (e.key === 'ArrowDown') go(at + 1);
+    else if (e.key === 'ArrowUp') go(at < 0 ? all.length - 1 : at - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(all.length - 1);
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenus(); m.opener?.focus(); }
+    else if (e.key === 'Tab') { e.preventDefault(); closeMenus(); m.opener?.focus(); }
+  });
 }
 
 full.innerHTML = svg('corners-out');
@@ -2245,7 +2377,7 @@ function wireInput(send, backlog, files) {
   // Keys go to the computer, except those typed into this page's own
   // fields (its sign-in) or its toolbar.
   const ours = e => e.target instanceof Element && e.target !== softkb &&
-    !!e.target.closest('input, textarea, select, #auth, #bar, #files, #fileAsk, #leaveAsk, #rowMenu, #filesOptionsMenu, #copied, #handoff, #chatPanel');
+    !!e.target.closest('input, textarea, select, #auth, #tab, #bar, #monitorsMenu, #moreMenu, #info, #retry, #ended, #files, #fileAsk, #leaveAsk, #rowMenu, #filesOptionsMenu, #copied, #handoff, #chatPanel');
   // Ctrl+V (Cmd+V on a Mac) pastes what's copied here: the key is let
   // through for the browser's paste, which brings this device's clipboard;
   // that goes to the computer's, and then V goes down there. Keys pressed
@@ -2294,8 +2426,24 @@ function wireInput(send, backlog, files) {
       if (text) { clip.text(text); settleThenV(); } else pressV();
     }
   });
+  // Keys pressed down in the page (on its toolbar, a card) aren't the
+  // computer's: their releases stay here too, wherever focus is by then.
+  const pageKeys = new Set();
+  // Seen first, before a card's or a menu's own handler stops the key.
+  window.addEventListener('keydown', e => { if (e.code && (ours(e) || cardUp())) pageKeys.add(e.code); }, true);
   const key = down => e => {
-    if (!e.code || ours(e)) return;
+    if (!down && pageKeys.delete(e.code)) return;
+    if (!e.code || ours(e) || cardUp()) { if (down && e.code) pageKeys.add(e.code); return; }
+    // Ctrl+Alt+Home: the toolbar, with the keyboard on it. What's down
+    // on the computer (Ctrl and Alt) is let go there first: their
+    // releases now go to the bar.
+    if (down && toolbarChord(e) && !document.body.classList.contains('stated')) {
+      e.preventDefault();
+      pageKeys.add(e.code);
+      letGo();
+      openBar(true);
+      return;
+    }
     // Typed into the soft keyboard's field: characters go as they're
     // typed there (softkb's input); other keys (arrows, Escape) as keys.
     // A hardware keyboard's shortcut there (Ctrl+C, Alt+F on a tablet's

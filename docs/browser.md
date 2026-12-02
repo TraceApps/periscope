@@ -37,7 +37,16 @@ phone the bar keeps the name, the connection, one button for the moment
 (View Only, else Chat while it has unread messages or is open), Special Keys and **More**, which has the rest,
 first what the bar left out, in the bar's own order (Monitors, Fit, Full
 Screen, Touch Mode, Keyboard, Picture-in-Picture, Chat), as in the app and
-the web console:
+the web console.
+
+From the keyboard, **Ctrl+Alt+Home** opens the toolbar with its first button
+focused, as in the app and on the web console's desktop page: Tab or the
+arrow keys move along it, Up and Down move through an open menu, and
+**Esc** closes the menu, then the toolbar, and your typing goes back to the
+computer. Keys pressed on the toolbar, its menus and its cards stay in the
+page. Session Info, Disconnect and the Files questions keep the keyboard
+inside them while they're open, and **Esc** closes them.
+
 
 - **The signal icon:** the connection's quality, as bars, **green**, **gold**
   or **red**; tap it to show **Performance**, the same card as the app's:

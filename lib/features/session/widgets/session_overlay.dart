@@ -1,10 +1,10 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
 
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/theme/theme.dart';
@@ -564,20 +564,43 @@ class _OffTheCrease extends StatelessWidget {
 }
 
 /// A frosted pill floating over the desktop, holding the session's controls.
+/// Its buttons are a focus scope of their own ([focus]): Tab and the arrows
+/// stay on them, and Escape calls [onEscape] (the session puts the bar away
+/// and gives the keyboard back to the computer).
 class SessionToolbar extends StatelessWidget {
   const SessionToolbar({
     required this.hostLabel,
     required this.live,
     required this.actions,
+    this.focus,
+    this.onEscape,
     super.key,
   });
 
   final String hostLabel;
   final bool live;
   final List<Widget> actions;
+  final FocusScopeNode? focus;
+  final VoidCallback? onEscape;
 
   @override
   Widget build(BuildContext context) {
+    return FocusScope(
+      node: focus,
+      onKeyEvent: (_, event) {
+        if (onEscape != null &&
+            event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.escape) {
+          onEscape!();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: _pill(context),
+    );
+  }
+
+  Widget _pill(BuildContext context) {
     final c = PsColors.of(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(Tk.radiusLg),

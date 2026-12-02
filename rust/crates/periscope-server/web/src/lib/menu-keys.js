@@ -13,9 +13,12 @@ export function menuKeys(node, options) {
   let opts = options;
   const items = () => [...node.querySelectorAll(ITEMS)];
 
+  // Opened from the keyboard (its button shows a focus ring), Escape goes
+  // back to its button, as a menu's does; opened by a click, to [back]
+  // (the session's screen).
   function close(refocus) {
     opts.onClose?.();
-    if (refocus) (opts.back ?? opts.trigger)?.focus?.();
+    if (refocus) (byKeys ? opts.trigger : (opts.back ?? opts.trigger))?.focus?.();
   }
 
   function key(e) {
@@ -38,9 +41,10 @@ export function menuKeys(node, options) {
     close(false);
   }
 
+  const fromKeys = !!opts.trigger && opts.trigger.contains(document.activeElement);
+  const byKeys = fromKeys && !!document.activeElement?.matches?.(':focus-visible');
   node.addEventListener('keydown', key);
   document.addEventListener('pointerdown', away, true);
-  const fromKeys = !!opts.trigger && opts.trigger.contains(document.activeElement);
   requestAnimationFrame(() => { if (fromKeys) items()[0]?.focus({ preventScroll: true }); });
 
   return {

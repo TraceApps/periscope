@@ -66,13 +66,23 @@ remote desktop:
 
 They only go to the remote while its session has the keyboard: clicking
 another window or switching tabs gives them straight back. **Ctrl+Alt+Home**
-gives them back until you click the remote desktop again, and
+gives them back until you click the remote desktop again (it also opens the
+session's toolbar with the keyboard on it; **Esc** puts it away), and
 **Ctrl+Alt+End** sends Ctrl+Alt+Del, which no app can take from Windows. On
 Linux with Wayland, KDE or GNOME may ask once whether Periscope may take
 them.
 
 A session takes the keyboard as soon as it shows the desktop, so you can
 type straight away.
+
+## The toolbar from the keyboard
+
+**Ctrl+Alt+Home** opens a session's toolbar and puts the keyboard on its
+first button, in the app, in the browser viewer and on the web console's
+desktop page, as Microsoft's Remote Desktop brings up its connection bar.
+Tab or the arrow keys move along it, Enter or Space presses a button, and
+**Esc** puts it away, your typing going back to the computer. The toolbar
+stays open while the keyboard is on it.
 
 If a key misbehaves, **Show Input Log** (Settings > About > Diagnostics)
 lists every key Periscope sends, which is useful in a bug report.
