@@ -10,6 +10,7 @@ import 'package:xterm/xterm.dart';
 import '../../app/app_scope.dart';
 import '../../core/widgets/sign_in_prompt.dart';
 import '../../core/platform/full_screen_button.dart';
+import '../../core/settings/settings_store.dart' show SettingsStore;
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_prompt.dart';
@@ -29,6 +30,7 @@ import '../hosts/model/host_os.dart';
 import '../hosts/os_detection.dart';
 import '../wake/mac_lookup.dart';
 import 'snippets_sheet.dart';
+import 'terminal_ended_bar.dart';
 import 'terminal_key_bar.dart';
 import 'terminal_search.dart';
 import 'terminal_search_bar.dart';
@@ -471,9 +473,24 @@ class _SshScreenState extends State<SshScreen> {
 
   void _attach(SSHSession shell) {
     // Typed characters pick up a Ctrl or Alt held on the key bar.
+    // Only while this shell is the live one: the terminal stays on screen
+    // after it ends (and while it reconnects), and a key or a new size sent
+    // to a closed channel throws.
+    var open = true;
+    void whileOpen(void Function() send) {
+      if (!open || !identical(shell, _shell)) return;
+      try {
+        send();
+      } on SSHStateError {
+        // Closed a moment ago; its end is on its way here.
+        open = false;
+      }
+    }
+
     _terminal.onOutput = (data) =>
-        shell.write(utf8.encode(_modifiers.apply(data)));
-    _terminal.onResize = (w, h, _, _) => shell.resizeTerminal(w, h);
+        whileOpen(() => shell.write(utf8.encode(_modifiers.apply(data))));
+    _terminal.onResize = (w, h, _, _) =>
+        whileOpen(() => shell.resizeTerminal(w, h));
     _terminal.onPrivateOSC = (code, args) {
       if (code == '7') _folder = folderFromOsc7(args) ?? _folder;
     };
@@ -492,11 +509,16 @@ class _SshScreenState extends State<SshScreen> {
     );
 
     shell.done.then((_) {
+      open = false;
       if (!mounted || !identical(shell, _shell)) return;
       _connected = false;
       // An exit (the shell said how it ended): ended, with Reconnect. A
       // drop: signed in again by itself, a few times.
       if (shell.exitCode != null || shell.exitSignal != null) {
+        // Its connection is done with too: Reconnect makes its own, and
+        // one left open would stay signed in on the host behind it.
+        _client?.close();
+        _client = null;
         _fail(tr.sessionEndedDetail);
         return;
       }
@@ -789,7 +811,8 @@ class _SshScreenState extends State<SshScreen> {
         ],
         // The terminal's own tools, as the web terminal's: text size,
         // colors, copy, paste and clear.
-        bottom: _failure != null || !_everConnected
+        // Kept once it has ended too: what's on screen can still be copied.
+        bottom: !_everConnected
             ? null
             : PreferredSize(
                 preferredSize: const Size.fromHeight(44),
@@ -821,8 +844,11 @@ class _SshScreenState extends State<SshScreen> {
               unawaited(settings.setTerminalFontSize(size));
             }
           },
-          // The same page as a remote desktop that couldn't connect.
-          child: _failure != null
+          // The same page as a remote desktop that couldn't connect. Once
+          // it has been in, an end leaves the terminal in sight instead,
+          // under a bar saying so (below): what it last printed is often
+          // why it ended.
+          child: _failure != null && !_everConnected
               ? SessionStateOverlay(
                   stage: SessionStage.ended,
                   hostLabel: _host.label,
@@ -854,7 +880,47 @@ class _SshScreenState extends State<SshScreen> {
                   onReconnect: _reconnectNow,
                   onClose: () => closeSession(context),
                 )
-              : Stack(
+              : Column(
+                  children: <Widget>[
+                    if (_failure != null)
+                      TerminalEndedBar(
+                        detail: _failure!,
+                        technical: _technical,
+                        onReconnect: _reconnectNow,
+                        onWakeAndConnect: _unreachable && _host.canWake
+                            ? _wakeAndConnect
+                            : null,
+                        onClose: () => closeSession(context),
+                        onEdit:
+                            widget.host.id.isEmpty ||
+                                widget.host.id.startsWith('quick:')
+                            ? null
+                            : () => showHostEditor(context, existing: _host),
+                      ),
+                    Expanded(child: _terminalStack(settings, colors)),
+                  ],
+                ),
+        ),
+      ),
+      // A phone keyboard has no Esc, Ctrl or arrows; a hardware one does.
+      bottomNavigationBar:
+          _everConnected &&
+              _failure == null &&
+              _touch &&
+              settings.showKeyBar &&
+              !HardwareKeyboardState.instance.value
+          ? TerminalKeyBar(
+              terminal: _terminal,
+              modifiers: _modifiers,
+              onSnippets: _openSnippets,
+            )
+          : null,
+    );
+  }
+
+  /// The terminal, the find bar over it, and the note while it reconnects.
+  Widget _terminalStack(SettingsStore settings, TerminalTheme colors) =>
+      Stack(
                   children: <Widget>[
                     Positioned.fill(
                       child: TerminalView(
@@ -864,6 +930,9 @@ class _SshScreenState extends State<SshScreen> {
                         scrollController: _scroll,
                         focusNode: _terminalFocus,
                         autofocus: true,
+                        // Ended: read, scrolled and copied from, not typed
+                        // into.
+                        readOnly: _failure != null,
                         onKeyEvent: _terminalKeys,
                         shortcuts: terminalShortcuts(),
                         theme: colors,
@@ -925,24 +994,7 @@ class _SshScreenState extends State<SshScreen> {
                         ),
                       ),
                   ],
-                ),
-        ),
-      ),
-      // A phone keyboard has no Esc, Ctrl or arrows; a hardware one does.
-      bottomNavigationBar:
-          _everConnected &&
-              _failure == null &&
-              _touch &&
-              settings.showKeyBar &&
-              !HardwareKeyboardState.instance.value
-          ? TerminalKeyBar(
-              terminal: _terminal,
-              modifiers: _modifiers,
-              onSnippets: _openSnippets,
-            )
-          : null,
-    );
-  }
+                );
 }
 
 /// Room at the top of the terminal for the find bar: its height and the

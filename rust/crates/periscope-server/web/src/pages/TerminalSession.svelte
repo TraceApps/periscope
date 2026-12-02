@@ -71,6 +71,11 @@
   let screen;
   let socket = null;
   let term = null;
+  // The terminal is there (made once in, kept until this tab closes): an
+  // ended session stays on screen with its output, under a bar saying so.
+  let hasTerm = $state(false);
+  const endedInView = $derived(stage === 'ended' && hasTerm);
+  let endedDetails = $state(false);
   let fit = null;
   let search = null;
   let wrap;
@@ -215,21 +220,37 @@
     if (text) savePreview(id, text);
   }
 
-  function close() {
+  // The connection let go of, the terminal and what it shows kept: an
+  // ended session can still be read, scrolled and copied from, and
+  // Reconnect carries on in the same terminal.
+  function drop() {
     keepPreview();
     folder = null;
     clearTimeout(retryTimer);
     reconnecting = false;
-    if (onResize) window.removeEventListener('resize', onResize);
-    onResize = null;
     session = '';
     filesOpen = false;
     filesKept = false;
     try { socket?.close(); } catch {}
     socket = null;
+  }
+  // The tab closing (or leaving for Computers): the terminal goes too.
+  function close() {
+    drop();
+    if (onResize) window.removeEventListener('resize', onResize);
+    onResize = null;
     term?.dispose();
     term = null;
+    hasTerm = false;
   }
+  // An ended terminal takes no typing and its cursor rests.
+  $effect(() => {
+    const live = stage === 'terminal';
+    if (!hasTerm || !term) return;
+    term.options.disableStdin = !live;
+    term.options.cursorBlink = live;
+    if (!live) endedDetails = false;
+  });
 
   // [retry]: signing in again after the connection dropped; the terminal stays
   // up, with a note, until it's back.
@@ -269,6 +290,7 @@
           prompts = null;
           readyAt = Date.now();
           lastTry = '';
+          if (asked) { asked = false; attempts = 0; }
           if (reconnecting) { reconnecting = false; say(t('sessionReconnected')); }
           stage = 'terminal';
           // Back after a drop: the same terminal, its scrollback kept.
@@ -311,6 +333,8 @@
       if (stage === 'terminal' && !exited) reconnect();
       else if (stage === 'terminal') stage = 'ended';
       else if (stage === 'connecting' || stage === 'prompts') { prompts = null; stage = 'failed'; error ||= t('sessionClosedByServer'); }
+      // Ended, the terminal kept in view: its files and power went with the session.
+      if (stage === 'ended') { session = ''; filesOpen = false; filesKept = false; }
     };
   }
 
@@ -350,19 +374,30 @@
     clearTimeout(retryTimer);
     retryAt = 0;
     reconnecting = false;
-    close();
+    drop();
     stage = 'ended';
     error ||= t('sessionConnectionLost');
   }
 
+  // Reconnect was pressed: once in, a later drop gets its three tries anew.
+  let asked = false;
   // Reconnect, from the ended session: with what was typed, else the form.
+  // The terminal stays as it was, in sight under the reconnecting note, and
+  // the new shell carries on below what's there; a fresh count of tries.
   function again() {
-    close();
+    drop();
     const c = kept ?? creds;
-    if (c) {
-      ({ username, method, password, key, passphrase } = { passphrase: '', key: '', password: '', ...c });
-      connect(null);
-    } else stage = 'form';
+    if (!c) { stage = 'form'; return; }
+    ({ username, method, password, key, passphrase } = { passphrase: '', key: '', password: '', ...c });
+    if (!hasTerm) { connect(null); return; }
+    technical = '';
+    lastTry = '';
+    attempts = 1;
+    asked = true;
+    retryAt = 0;
+    reconnecting = true;
+    stage = 'terminal';
+    connect(null, true);
   }
 
   function answer() {
@@ -535,6 +570,7 @@
     term.loadAddon(fit);
     term.loadAddon(search);
     term.open(screen);
+    hasTerm = true;
     fit.fit();
     // Two fingers pinch the text size, as the app's terminal (and the
     // choice sticks, as Settings' Font Size).
@@ -585,17 +621,17 @@
   <SshPrompts {prompts} bind:answers title={host?.label ? t('sshSignInTo', { host: host.label }) : t('sshSignIn')} idPrefix="t-q-{id}" onAnswer={answer} onCancel={cancelPrompts} />
 {:else if stage === 'connecting' && host}
   <SessionState inline kind="connecting" name={host.label} {endpoint} status={t('sessionStageConnecting')} onCancel={cancelPrompts} />
-{:else if (stage === 'ended' || stage === 'failed') && host}
+{:else if (stage === 'ended' || stage === 'failed') && host && !endedInView}
   <SessionState inline kind={stage} name={host.label} detail={error || (stage === 'ended' ? t('sessionEndedDetail') : '')} {technical}
     onRetry={stage === 'failed' ? () => connect(null) : again}
     onWake={stage === 'failed' && host.mine && host.options?.mac ? () => { stage = 'form'; waking = true; } : null}
     onBack={onBack ? () => { close(); onBack(); } : null} backLabel={t('sessionBackToComputers')}
-    onEdit={() => { close(); stage = 'form'; }} editLabel={t('sessionChangeSignIn')} />
+    onEdit={() => { drop(); stage = 'form'; }} editLabel={t('sessionChangeSignIn')} />
 {:else if error}
   <p class="error" role="alert">{error}</p>
 {/if}
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="wrap" class:hidden={stage !== 'terminal'} class:stale={reconnecting} style:--vh={viewHeight ? `${viewHeight}px` : null} bind:this={wrap} style="--term-bg: {THEMES[themeKey].theme.background}" onkeydown={findKey}>
+<div class="wrap" class:hidden={stage !== 'terminal' && !endedInView} class:stale={reconnecting} style:--vh={viewHeight ? `${viewHeight}px` : null} bind:this={wrap} style="--term-bg: {THEMES[themeKey].theme.background}" onkeydown={findKey}>
   <div class="tools" role="toolbar" aria-label={t('settingsTerminal')}>
     <!-- The browser's own: text size and colors (the app's are a pinch and its
          settings), copy, paste and clear. -->
@@ -652,6 +688,21 @@
       </span>
     </span>
   </div>
+  {#if endedInView}
+    <!-- Ended, the terminal still there to read, scroll and copy from (as a
+         desktop terminal keeps a closed session's output): what happened,
+         then the ended page's own ways on, Reconnect last. -->
+    <div class="ended-bar" role="alert">
+      <span class="ended-what"><Icon name="link-break" size={18} /><span>{error || t('sessionEndedDetail')}</span></span>
+      <span class="ended-acts">
+        {#if technical}<button class="button text small" type="button" aria-expanded={endedDetails} onclick={() => (endedDetails = !endedDetails)}>{endedDetails ? t('sessionHideDetails') : t('sessionDetails')}</button>{/if}
+        {#if onBack}<button class="button text small" type="button" onclick={() => { close(); onBack(); }}>{t('sessionBackToComputers')}</button>{/if}
+        <button class="button text small" type="button" onclick={() => { drop(); stage = 'form'; }}>{t('sessionChangeSignIn')}</button>
+        <button class="button primary small" type="button" onclick={again}>{t('sessionReconnect')}</button>
+      </span>
+      {#if technical && endedDetails}<pre class="ended-technical">{technical}</pre>{/if}
+    </div>
+  {/if}
   {#if reconnecting}<Reconnecting attempt={attempts} at={retryAt} onCancel={stopRetrying} onNow={retryNow} />{/if}
   {#if finding}
     <div class="find">
@@ -785,6 +836,14 @@
   .key { flex: none; min-width: 44px; height: 40px; padding: 0 var(--s3); border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--raised); color: var(--text); font: inherit; font-size: var(--fs-body); font-weight: 600; cursor: pointer; touch-action: manipulation; }
   .key.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); }
   .key.locked { background: var(--accent-fill); color: var(--on-accent); }
+  .ended-bar { display: flex; align-items: center; gap: var(--s2) var(--s3); flex-wrap: wrap; padding: var(--s2) var(--s2) var(--s2) var(--s3); border-radius: var(--r-md);
+    border: 1px solid var(--border-strong); background: var(--raised); }
+  .ended-what { display: inline-flex; align-items: center; gap: var(--s2); flex: 1 1 200px; min-width: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text); }
+  .ended-what :global(svg) { flex: none; color: var(--danger); }
+  .ended-acts { display: inline-flex; align-items: center; gap: var(--s1); flex-wrap: wrap; margin-left: auto; }
+  .ended-technical { flex: 1 1 100%; margin: 0; padding: var(--s2) var(--s3); border-radius: var(--r-sm); background: var(--surface); color: var(--text-2);
+    font-family: var(--mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  .button.small { height: 30px; padding: 0 var(--s3); font-size: var(--fs-meta); white-space: nowrap; }
   /* The terminal as it was while it reconnects: grayed under the note. */
   .wrap.stale .screen { filter: grayscale(1); opacity: 0.45; transition: opacity var(--move); }
 </style>

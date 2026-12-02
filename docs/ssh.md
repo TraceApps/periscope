@@ -7,8 +7,11 @@ While it connects, the connecting page shows each step, a hint if it's slow,
 and **Cancel**. If the connection drops (not when you `exit`), it signs in
 again by itself, up to three times, 2, 4 then 8 seconds apart, with the
 terminal and its scrollback kept and a note counting down (**Reconnect Now**,
-or **Cancel** to stop). After the third try, or after an exit, the page says
-so with **Reconnect**. The web console's terminal does the same.
+or **Cancel** to stop). After the third try, or after an exit, a bar over the
+terminal says so with **Reconnect**. The terminal stays on screen under it,
+so what it last printed can still be read, scrolled and copied, and
+Reconnect carries on in the same terminal with the scrollback above the new
+shell. The web console's terminal does the same.
 
 ## Signing in with a key
 
