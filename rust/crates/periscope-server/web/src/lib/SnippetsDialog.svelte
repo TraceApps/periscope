@@ -6,7 +6,8 @@
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
   import MenuButton from './MenuButton.svelte';
-  import { snippets, addSnippet, updateSnippet, removeSnippet, payload } from './snippets.svelte.js';
+  import { onDestroy } from 'svelte';
+  import { snippets, addSnippet, updateSnippet, removeSnippet, putBackSnippet, payload } from './snippets.svelte.js';
 
   let { onSend = null, onClose } = $props();
 
@@ -33,6 +34,26 @@
     close();
     onSend?.(payload(s));
   }
+
+  // The one just deleted and where it was: said here for a while with Undo
+  // (the page's toast would sit behind this dialog), as the app's sheet.
+  let deleted = $state(null);
+  let forget;
+  function remove(s) {
+    const at = snippets.list.findIndex((x) => x.id === s.id);
+    if (at < 0) return;
+    removeSnippet(s.id);
+    clearTimeout(forget);
+    deleted = { snippet: $state.snapshot(s), at };
+    forget = setTimeout(() => (deleted = null), 8000);
+  }
+  function undo() {
+    if (!deleted) return;
+    clearTimeout(forget);
+    putBackSnippet(deleted.snippet, deleted.at);
+    deleted = null;
+  }
+  onDestroy(() => clearTimeout(forget));
 
   const ready = $derived(name.trim() !== '' && command.trim() !== '');
 </script>
@@ -65,6 +86,9 @@
         <p class="muted">{onSend ? t('snippetsSendBody') : t('snippetsManageBody')}</p>
         <button class="button small" type="button" onclick={() => edit(null)}><Icon name="plus" size={16} />{t('snippetsNew')}</button>
       </div>
+      {#if deleted}
+        <p class="deleted" role="status"><span>{t('snippetsDeleted', { name: deleted.snippet.name })}</span><button class="button text small" type="button" onclick={undo}>{t('commonUndo')}</button></p>
+      {/if}
       {#if snippets.list.length}
         <ul class="list">
           {#each snippets.list as s (s.id)}
@@ -75,7 +99,7 @@
               </button>
               <MenuButton label={t('commonMore')} items={[
                 { label: t('commonEdit'), icon: 'pencil-simple', run: () => edit(s) },
-                { label: t('commonDelete'), icon: 'trash', danger: true, run: () => removeSnippet(s.id) },
+                { label: t('commonDelete'), icon: 'trash', danger: true, run: () => remove(s) },
               ]} />
             </li>
           {/each}
@@ -90,6 +114,9 @@
 <style>
   .head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; }
   .head p { margin: 0; flex: 1 1 220px; }
+  .deleted { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin: var(--s3) 0 0; padding: var(--s1) var(--s1) var(--s1) var(--s3);
+    border-radius: var(--r-sm); background: var(--high); font-size: var(--fs-body); }
+  .deleted span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .field { display: flex; flex-direction: column; gap: var(--s2); font-size: var(--fs-meta); font-weight: 600; }
   textarea { resize: vertical; min-height: 96px; font-family: var(--mono); font-size: var(--fs-meta); }
   .switch { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: var(--s3); align-items: flex-start; cursor: pointer; }

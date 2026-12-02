@@ -119,6 +119,15 @@ class SnippetStore extends ChangeNotifier {
     await _persist();
   }
 
+  /// Puts [snippet] back where it was ([index]) after a delete: Undo.
+  Future<void> putBack(Snippet snippet, int index) async {
+    if (_snippets.any((s) => s.id == snippet.id)) return;
+    _snippets = List<Snippet>.of(_snippets)
+      ..insert(index.clamp(0, _snippets.length), snippet);
+    notifyListeners();
+    await _persist();
+  }
+
   /// Brings in snippets from a backup, replacing any with the same id.
   Future<void> restore(List<Snippet> incoming, {bool replace = false}) async {
     final byId = <String, Snippet>{for (final s in incoming) s.id: s};

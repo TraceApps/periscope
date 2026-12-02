@@ -1,5 +1,7 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:periscope/core/widgets/adaptive.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
@@ -22,10 +24,49 @@ Future<void> showSnippets(
   builder: (_) => _Snippets(onSend: onSend),
 );
 
-class _Snippets extends StatelessWidget {
+class _Snippets extends StatefulWidget {
   const _Snippets({this.onSend});
 
   final ValueChanged<Snippet>? onSend;
+
+  @override
+  State<_Snippets> createState() => _SnippetsState();
+}
+
+class _SnippetsState extends State<_Snippets> {
+  ValueChanged<Snippet>? get onSend => widget.onSend;
+
+  /// The one just deleted and where it was: said in the sheet for a while
+  /// with Undo (a snackbar would sit behind the sheet), since a snippet of
+  /// several lines is real work to lose to a slip. The web console's
+  /// dialog does the same.
+  (Snippet, int)? _deleted;
+  Timer? _forget;
+
+  @override
+  void dispose() {
+    _forget?.cancel();
+    super.dispose();
+  }
+
+  void _delete(SnippetStore store, Snippet s) {
+    final at = store.snippets.indexWhere((x) => x.id == s.id);
+    if (at < 0) return;
+    unawaited(store.remove(s.id));
+    _forget?.cancel();
+    _forget = Timer(const Duration(seconds: 8), () {
+      if (mounted) setState(() => _deleted = null);
+    });
+    setState(() => _deleted = (s, at));
+  }
+
+  void _undo(SnippetStore store) {
+    final deleted = _deleted;
+    if (deleted == null) return;
+    _forget?.cancel();
+    unawaited(store.putBack(deleted.$1, deleted.$2));
+    setState(() => _deleted = null);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,6 +103,37 @@ class _Snippets extends StatelessWidget {
                   onSend == null ? l.snippetsManageBody : l.snippetsSendBody,
                   style: t.bodyMedium,
                 ),
+                if (_deleted case (final gone, _))
+                  Padding(
+                    padding: const EdgeInsets.only(top: Tk.s2),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: c.surfaceHigh,
+                          borderRadius: BorderRadius.circular(Tk.radius),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: Tk.s3),
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Text(
+                                  l.snippetsDeleted(gone.name),
+                                  overflow: TextOverflow.ellipsis,
+                                  style: t.bodyMedium,
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => _undo(store),
+                                child: Text(l.commonUndo),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: Tk.s3),
                 Expanded(
                   child: snippets.isEmpty
@@ -109,7 +181,7 @@ class _Snippets extends StatelessWidget {
                                 tooltip: l.commonMore,
                                 onSelected: (v) {
                                   if (v == 'edit') _edit(context, store, s);
-                                  if (v == 'delete') store.remove(s.id);
+                                  if (v == 'delete') _delete(store, s);
                                 },
                                 itemBuilder: (_) => <PopupMenuEntry<String>>[
                                   PopupMenuItem<String>(

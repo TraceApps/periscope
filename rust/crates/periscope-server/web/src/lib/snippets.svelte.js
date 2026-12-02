@@ -34,4 +34,13 @@ export function removeSnippet(id) {
   save();
 }
 
+// Puts [snippet] back where it was ([index]) after a delete: Undo.
+export function putBackSnippet(snippet, index) {
+  if (snippets.list.some((s) => s.id === snippet.id)) return;
+  const list = [...snippets.list];
+  list.splice(Math.max(0, Math.min(index, list.length)), 0, snippet);
+  snippets.list = list;
+  save();
+}
+
 export { payload } from './snippet.js';
