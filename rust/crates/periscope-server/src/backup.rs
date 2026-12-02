@@ -719,12 +719,13 @@ pub async fn set_schedule(State(app): State<Arc<App>>, user: User, ip: ClientIp,
     Ok(Json(json!({ "ok": true })))
 }
 
-pub async fn download(State(app): State<Arc<App>>, user: User, Path(name): Path<String>) -> ApiResult<Response> {
+pub async fn download(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(name): Path<String>) -> ApiResult<Response> {
     admin_only(&user)?;
     let name = clean(&name)?;
     let path = folder(&app).join(name);
     let file = tokio::fs::File::open(&path).await.map_err(|_| ApiError::new(StatusCode::NOT_FOUND, "That backup is gone."))?;
     let size = file.metadata().await.map(|m| m.len()).unwrap_or(0);
+    downloaded(&app, &user, &ip, name, size, false);
     let mut headers = HeaderMap::new();
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/gzip"));
     headers.insert(header::CONTENT_LENGTH, HeaderValue::from(size));
@@ -913,9 +914,16 @@ pub struct Lock {
     passphrase: String,
 }
 
+/// A backup leaving the server is the whole database leaving it (every
+/// password hash, two-step secret and device secret): who took which, in
+/// Activity, as a fetch with the token is.
+fn downloaded(app: &App, user: &User, ip: &ClientIp, name: &str, size: u64, locked: bool) {
+    activity::record(&app.db.lock().unwrap(), Actor::User(user), "backup_downloaded", None, json!({ "name": name, "size": size, "locked": locked }), ip);
+}
+
 /// A kept backup locked with a passphrase on the way (age, scrypt): safe to
 /// keep anywhere, and opened by Restore from File (or `age -d`) with it.
-pub async fn download_locked(State(app): State<Arc<App>>, user: User, Path(name): Path<String>, Json(l): Json<Lock>) -> ApiResult<Response> {
+pub async fn download_locked(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(name): Path<String>, Json(l): Json<Lock>) -> ApiResult<Response> {
     admin_only(&user)?;
     let name = clean(&name)?.to_owned();
     if l.passphrase.is_empty() {
@@ -938,6 +946,7 @@ pub async fn download_locked(State(app): State<Arc<App>>, user: User, Path(name)
     let size = file.metadata().await.map(|m| m.len()).unwrap_or(0);
     // As a fetch's: gone from the folder at once where the system allows it.
     let _ = std::fs::remove_file(&path);
+    downloaded(&app, &user, &ip, &name, size, true);
     let mut headers = HeaderMap::new();
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/octet-stream"));
     headers.insert(header::CONTENT_LENGTH, HeaderValue::from(size));

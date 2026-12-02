@@ -29,3 +29,18 @@ test('Power through a computer\'s agent reads as Power over SSH does, and a late
   assert.equal(line('computer_power_failed', { action: 'sleep', why: 'Access denied' }), "WIN-DESKTOP said yes to a power request, then couldn't carry it out: Access denied");
   assert.equal(line('computer_power_failed', { action: 'sleep', why: '' }), "WIN-DESKTOP said yes to a power request, then couldn't carry it out");
 });
+
+// Who has power, and where the database went (the app's
+// controller_support_events_test.dart expects the same lines).
+test('sign-ins ended, provider joins, claim promotions and backup downloads are worded', () => {
+  assert.equal(line('device_signed_out', { client: 'Firefox', system: 'Windows', address: '203.0.113.7' }), 'Jay signed out Firefox on Windows (203.0.113.7)');
+  assert.equal(line('device_signed_out', { client: null, system: null, address: null }), 'Jay signed out Unknown device');
+  assert.equal(line('devices_signed_out', { count: 1 }), 'Jay signed out 1 other device');
+  assert.equal(line('devices_signed_out', { count: 3 }), 'Jay signed out 3 other devices');
+  assert.equal(line('person_joined', { role: 'member' }), 'Jay joined, as a member');
+  assert.equal(line('person_joined', { role: 'member', sso: 'Example ID' }), 'Jay joined, as a member, added by Example ID');
+  assert.equal(line('role_changed', { person: 'Sam', role: 'admin', from: 'member' }), 'Jay made Sam an admin');
+  assert.equal(line('role_changed', { person: 'Jay', role: 'admin', from: 'member', sso: 'Example ID' }), 'Jay was made an admin by a claim from Example ID');
+  assert.equal(line('backup_downloaded', { name: 'periscope-2026-12-02.tar.gz', locked: false }), 'Jay downloaded a backup (periscope-2026-12-02.tar.gz)');
+  assert.equal(line('backup_downloaded', { name: 'periscope-2026-12-02.tar.gz', locked: true }), 'Jay downloaded a backup, locked with a passphrase (periscope-2026-12-02.tar.gz)');
+});

@@ -453,6 +453,14 @@ EventLine describeEvent(
       );
     case 'backup_token_off':
       return EventLine(PsIcons.archive, l.evBackupTokenOff(who));
+    case 'backup_downloaded':
+      return EventLine(
+        PsIcons.archive,
+        d['locked'] == true
+            ? l.evBackupDownloadedLocked(who, s('name'))
+            : l.evBackupDownloaded(who, s('name')),
+        warn: true,
+      );
     case 'backup_pulled':
       return EventLine(PsIcons.archive, l.evBackupPulled);
     case 'backup_restored':
@@ -489,7 +497,12 @@ EventLine describeEvent(
     case 'invite_canceled':
       return EventLine(PsIcons.userMinus, l.evInviteCanceled(who));
     case 'person_joined':
-      return EventLine(PsIcons.userPlus, l.evJoined(who, _role(l, d['role'])));
+      return EventLine(
+        PsIcons.userPlus,
+        has('sso')
+            ? l.evJoinedSso(who, _role(l, d['role']), s('sso'))
+            : l.evJoined(who, _role(l, d['role'])),
+      );
     case 'person_removed':
       final moved = (d['moved'] as num?)?.toInt() ?? 0;
       return EventLine(
@@ -505,6 +518,14 @@ EventLine describeEvent(
         ),
       );
     case 'role_changed':
+      // By a sign-in provider's claim: nobody here chose it.
+      if (has('sso')) {
+        return EventLine(
+          PsIcons.userGear,
+          l.evRoleBySso(s('person'), _role(l, d['role']), s('sso')),
+          warn: true,
+        );
+      }
       return EventLine(
         PsIcons.userGear,
         l.evRoleChanged(who, s('person'), _role(l, d['role'])),

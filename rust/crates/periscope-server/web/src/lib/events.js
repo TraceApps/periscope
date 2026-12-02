@@ -272,6 +272,8 @@ export function describe(e) {
       return { icon: 'archive', text: d.replaced === true ? t('evBackupTokenReplaced', { who }) : t('evBackupTokenMade', { who }), warn: true };
     case 'backup_token_off':
       return { icon: 'archive', text: t('evBackupTokenOff', { who }) };
+    case 'backup_downloaded':
+      return { icon: 'archive', warn: true, text: d.locked === true ? t('evBackupDownloadedLocked', { who, name: s('name') }) : t('evBackupDownloaded', { who, name: s('name') }) };
     case 'backup_pulled':
       return { icon: 'archive', text: t('evBackupPulled') };
     case 'server_renamed':
@@ -289,7 +291,7 @@ export function describe(e) {
     case 'invite_canceled':
       return { icon: 'user-minus', text: t('evInviteCanceled', { who }) };
     case 'person_joined':
-      return { icon: 'user-plus', text: t('evJoined', { who, role: role(d.role) }) };
+      return { icon: 'user-plus', text: has('sso') ? t('evJoinedSso', { who, role: role(d.role), sso: s('sso') }) : t('evJoined', { who, role: role(d.role) }) };
     case 'person_removed': {
       const moved = Number(d.moved ?? 0) || 0;
       return {
@@ -302,6 +304,8 @@ export function describe(e) {
       };
     }
     case 'role_changed':
+      // By a sign-in provider's claim: nobody here chose it.
+      if (has('sso')) return { icon: 'user-gear', warn: true, text: t('evRoleBySso', { person: s('person'), role: role(d.role), sso: s('sso') }) };
       return { icon: 'user-gear', text: t('evRoleChanged', { who, person: s('person'), role: role(d.role) }) };
     case 'renamed':
       return { icon: 'pencil-simple', text: t('evRenamed', { who, name: s('to') }) };

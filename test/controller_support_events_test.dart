@@ -56,4 +56,19 @@ void main() {
     expect(line('computer_power', {'action': 'shutdown', 'answered': false}),
         'Jay asked WIN-DESKTOP to shut down; it went offline before answering');
   });
+
+  // Who has power, and where the database went (events.test.mjs expects the
+  // same lines).
+  test('sign-ins ended, provider joins, claim promotions and backup downloads are worded', () {
+    expect(line('device_signed_out', {'client': 'Firefox', 'system': 'Windows', 'address': '203.0.113.7'}), 'Jay signed out Firefox on Windows (203.0.113.7)');
+    expect(line('device_signed_out', {'client': null, 'system': null, 'address': null}), 'Jay signed out Unknown device');
+    expect(line('devices_signed_out', {'count': 1}), 'Jay signed out 1 other device');
+    expect(line('devices_signed_out', {'count': 3}), 'Jay signed out 3 other devices');
+    expect(line('person_joined', {'role': 'member'}), 'Jay joined, as a member');
+    expect(line('person_joined', {'role': 'member', 'sso': 'Example ID'}), 'Jay joined, as a member, added by Example ID');
+    expect(line('role_changed', {'person': 'Sam', 'role': 'admin', 'from': 'member'}), 'Jay made Sam an admin');
+    expect(line('role_changed', {'person': 'Jay', 'role': 'admin', 'from': 'member', 'sso': 'Example ID'}), 'Jay was made an admin by a claim from Example ID');
+    expect(line('backup_downloaded', {'name': 'periscope-2026-12-02.tar.gz', 'locked': false}), 'Jay downloaded a backup (periscope-2026-12-02.tar.gz)');
+    expect(line('backup_downloaded', {'name': 'periscope-2026-12-02.tar.gz', 'locked': true}), 'Jay downloaded a backup, locked with a passphrase (periscope-2026-12-02.tar.gz)');
+  });
 }

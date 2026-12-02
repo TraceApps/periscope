@@ -13132,6 +13132,30 @@ abstract class AppLocalizations {
   /// **'A backup was fetched with the token for copies elsewhere'**
   String get evBackupPulled;
 
+  /// No description provided for @evBackupDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} downloaded a backup ({name})'**
+  String evBackupDownloaded(String who, String name);
+
+  /// No description provided for @evBackupDownloadedLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} downloaded a backup, locked with a passphrase ({name})'**
+  String evBackupDownloadedLocked(String who, String name);
+
+  /// No description provided for @evJoinedSso.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} joined, as {role}, added by {sso}'**
+  String evJoinedSso(String who, String role, String sso);
+
+  /// No description provided for @evRoleBySso.
+  ///
+  /// In en, this message translates to:
+  /// **'{person} was made {role} by a claim from {sso}'**
+  String evRoleBySso(String person, String role, String sso);
+
   /// No description provided for @mhTitle.
   ///
   /// In en, this message translates to:

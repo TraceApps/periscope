@@ -8076,6 +8076,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'A backup was fetched with the token for copies elsewhere';
 
   @override
+  String evBackupDownloaded(String who, String name) {
+    return '$who downloaded a backup ($name)';
+  }
+
+  @override
+  String evBackupDownloadedLocked(String who, String name) {
+    return '$who downloaded a backup, locked with a passphrase ($name)';
+  }
+
+  @override
+  String evJoinedSso(String who, String role, String sso) {
+    return '$who joined, as $role, added by $sso';
+  }
+
+  @override
+  String evRoleBySso(String person, String role, String sso) {
+    return '$person was made $role by a claim from $sso';
+  }
+
+  @override
   String get mhTitle => 'Host Sync History';
 
   @override

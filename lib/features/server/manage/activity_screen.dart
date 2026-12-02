@@ -112,6 +112,7 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'backup_made',
     'backup_schedule',
     'backup_deleted',
+    'backup_downloaded',
     'backup_restored',
     'backup_token_made',
     'backup_token_off',

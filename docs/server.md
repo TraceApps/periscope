@@ -1053,7 +1053,11 @@ connected to which computer and for how long, help sessions, a computer's
 keyboard and mouse blocked and given back (and how: by the viewer, with
 Ctrl+Alt+Del at the computer, or as the viewer left), computers added and
 removed, people invited, and settings changed, each with the address it came
-from.
+from. Who gains power is always there, however it happened: someone a sign-in
+provider added ("joined, as a member, added by Example ID"), someone a
+provider's admin claim made an admin, and every backup downloaded (a backup is
+the whole database, password hashes and secrets included), as well as one
+fetched with the token for copies elsewhere.
 Filter it by kind, or search it. It's grouped by day (Today, Yesterday, then
 the date), and the same thing several times in a row is one line with a count
 ("Wrong password for root · 6 times") and the times from first to last, the

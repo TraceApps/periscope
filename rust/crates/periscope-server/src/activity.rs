@@ -105,6 +105,7 @@ pub const KINDS: &[&str] = &[
     "alert_settings_changed",
     "alert_test_sent",
     "backup_deleted",
+    "backup_downloaded",
     "backup_made",
     "backup_pulled",
     "backup_restored",

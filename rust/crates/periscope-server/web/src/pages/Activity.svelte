@@ -30,7 +30,7 @@
     {
       key: 'people',
       label: t('activityPeople'),
-      kinds: ['setup', 'server_renamed', 'password_policy', 'pictures_on', 'pictures_off', 'backup_made', 'backup_schedule', 'backup_deleted', 'backup_restored', 'backup_token_made', 'backup_token_off', 'backup_pulled', 'web_terminal_on', 'web_terminal_off', 'block_input_on', 'block_input_off', 'terminal_opened', 'files_opened', 'remote_desktop_opened', 'email_settings_changed', 'email_test_sent', 'invite_made', 'invite_canceled', 'person_joined', 'person_removed', 'role_changed', 'reset_link_made', 'renamed'],
+      kinds: ['setup', 'server_renamed', 'password_policy', 'pictures_on', 'pictures_off', 'backup_made', 'backup_schedule', 'backup_deleted', 'backup_downloaded', 'backup_restored', 'backup_token_made', 'backup_token_off', 'backup_pulled', 'web_terminal_on', 'web_terminal_off', 'block_input_on', 'block_input_off', 'terminal_opened', 'files_opened', 'remote_desktop_opened', 'email_settings_changed', 'email_test_sent', 'invite_made', 'invite_canceled', 'person_joined', 'person_removed', 'role_changed', 'reset_link_made', 'renamed'],
     },
   ];
 

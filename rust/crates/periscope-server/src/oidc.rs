@@ -607,7 +607,7 @@ pub async fn callback(
     if let Some(uid) = wait.link {
         return link_to(&app, &p, uid, &who, &ip, for_app.then(|| ret.unwrap_or(APP_RETURN)));
     }
-    let (uid, name, how) = match resolve(&app, &p, &who) {
+    let (uid, name, how) = match resolve(&app, &p, &who, &ip) {
         Ok(found) => found,
         Err(message) => {
             activity::record(
@@ -773,19 +773,31 @@ fn username_from(who: &Who) -> String {
 }
 
 /// Who signed in here: the person, their name, and how they were found.
-fn resolve(app: &App, p: &Provider, who: &Who) -> Result<(i64, String, &'static str), String> {
-    resolve_in(&app.db.lock().unwrap(), p, who)
+fn resolve(app: &App, p: &Provider, who: &Who, ip: &ClientIp) -> Result<(i64, String, &'static str), String> {
+    resolve_in(&app.db.lock().unwrap(), p, who, ip)
 }
 
-fn resolve_in(db: &rusqlite::Connection, p: &Provider, who: &Who) -> Result<(i64, String, &'static str), String> {
+fn resolve_in(db: &rusqlite::Connection, p: &Provider, who: &Who, ip: &ClientIp) -> Result<(i64, String, &'static str), String> {
     let sql_err = |e: rusqlite::Error| {
         crate::log_line!("sso: {e}");
         "Couldn't sign you in.".to_owned()
     };
     // Promote by a claim, never demote.
-    let promote = |id: i64| {
-        if !p.admin_claim.is_empty() && has_claim(&who.claims, &p.admin_claim, &p.admin_value) {
-            let _ = db.execute("UPDATE users SET role = 'admin' WHERE id = ?1", params![id]);
+    // Someone becoming an admin on a provider's word is in Activity like
+    // any other change of role, naming the provider.
+    let promote = |id: i64, name: &str| {
+        if !p.admin_claim.is_empty()
+            && has_claim(&who.claims, &p.admin_claim, &p.admin_value)
+            && db.execute("UPDATE users SET role = 'admin' WHERE id = ?1 AND role != 'admin'", params![id]).unwrap_or(0) > 0
+        {
+            activity::record(
+                db,
+                Actor::Named(id, name),
+                "role_changed",
+                None,
+                json!({ "person": name, "person_id": id, "role": "admin", "from": "member", "sso": p.name }),
+                ip,
+            );
         }
     };
     // 1. Linked before.
@@ -798,7 +810,7 @@ fn resolve_in(db: &rusqlite::Connection, p: &Provider, who: &Who) -> Result<(i64
         .optional()
         .map_err(sql_err)?;
     if let Some((id, name)) = linked {
-        promote(id);
+        promote(id, &name);
         return Ok((id, name, "linked"));
     }
     // 2. A verified address that's one person's here, and proven theirs (a
@@ -821,7 +833,7 @@ fn resolve_in(db: &rusqlite::Connection, p: &Provider, who: &Who) -> Result<(i64
                 params![p.id, who.subject, id, email],
             )
             .map_err(sql_err)?;
-            promote(*id);
+            promote(*id, name);
             return Ok((*id, name.clone(), "email"));
         }
     }
@@ -885,6 +897,15 @@ fn resolve_in(db: &rusqlite::Connection, p: &Provider, who: &Who) -> Result<(i64
             params![p.id, who.subject, id, who.email],
         )
         .map_err(sql_err)?;
+        // A new person here, as one who took up an invite is.
+        activity::record(
+            db,
+            Actor::Named(id, &name),
+            "person_joined",
+            None,
+            json!({ "role": if admin { "admin" } else { "member" }, "sso": p.name }),
+            ip,
+        );
         return Ok((id, name, "new"));
     }
     Err(format!(
@@ -1276,7 +1297,7 @@ mod tests {
         };
         // The real Alex signs in with the provider: not as Mallory, and
         // Mallory's account is not made an admin.
-        assert!(resolve_in(&db, &p, &alex).is_err());
+        assert!(resolve_in(&db, &p, &alex, &ClientIp::default()).is_err());
         let role: String = db.query_row("SELECT role FROM users WHERE id = 2", [], |r| r.get(0)).unwrap();
         assert_eq!(role, "member");
         assert_eq!(db.query_row("SELECT COUNT(*) FROM oidc_links", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
@@ -1284,7 +1305,49 @@ mod tests {
         // account, or the person added it from Account) is linked to.
         db.execute("UPDATE users SET email = NULL WHERE id = 2", []).unwrap();
         db.execute("UPDATE users SET email = 'alex@example.com', email_proven = 1 WHERE id = 1", []).unwrap();
-        assert_eq!(resolve_in(&db, &p, &alex).unwrap().0, 1);
+        assert_eq!(resolve_in(&db, &p, &alex, &ClientIp::default()).unwrap().0, 1);
+        drop(db);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_provider_making_someone_an_admin_or_adding_them_is_in_activity() {
+        let dir = std::env::temp_dir().join(format!("periscope-oidc-activity-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Alex', 'alex', 'x', 'admin', 0)", []).unwrap();
+        db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (2, 'Sam', 'sam', 'x', 'member', 0)", []).unwrap();
+        db.execute("INSERT INTO oidc_providers (id, name, issuer, client_id, client_secret, created) VALUES (1, 'Example ID', 'https://id.example', 'c', 's', 0)", []).unwrap();
+        db.execute("INSERT INTO oidc_links (provider_id, subject, user_id) VALUES (1, 'sam-at-idp', 2)", []).unwrap();
+        let p = Provider {
+            id: 1, name: "Example ID".into(), issuer: String::new(), client_id: String::new(), client_secret: String::new(),
+            scopes: String::new(), link_by_email: true, auto_register: true, admin_claim: "groups".into(), admin_value: "admins".into(),
+            enabled: true, from_env: false,
+        };
+        let events = |kind: &str| -> Vec<(String, String)> {
+            db.prepare("SELECT actor_name, detail FROM events WHERE kind = ?1 ORDER BY id").unwrap()
+                .query_map([kind], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap()
+        };
+        let sam = |groups: Value| Who { subject: "sam-at-idp".into(), email: None, email_verified: false, name: None, username: None, claims: json!({ "groups": groups }) };
+        let ip = ClientIp(Some("203.0.113.7".into()));
+        // No claim: no change, nothing recorded.
+        resolve_in(&db, &p, &sam(json!([])), &ip).unwrap();
+        assert!(events("role_changed").is_empty());
+        // The claim makes Sam an admin: recorded once, with the provider.
+        resolve_in(&db, &p, &sam(json!(["admins"])), &ip).unwrap();
+        resolve_in(&db, &p, &sam(json!(["admins"])), &ip).unwrap();
+        let changed = events("role_changed");
+        assert_eq!(changed.len(), 1, "{changed:?}");
+        let detail: Value = serde_json::from_str(&changed[0].1).unwrap();
+        assert_eq!((changed[0].0.as_str(), &detail["person"], &detail["role"], &detail["from"], &detail["sso"]), ("Sam", &json!("Sam"), &json!("admin"), &json!("member"), &json!("Example ID")));
+        assert_eq!(detail["person_id"], 2);
+        // Someone the provider adds: joined, by the provider.
+        let new = Who { subject: "kim-at-idp".into(), email: Some("kim@example.com".into()), email_verified: true, name: Some("Kim".into()), username: None, claims: json!({}) };
+        assert_eq!(resolve_in(&db, &p, &new, &ip).unwrap().2, "new");
+        let joined = events("person_joined");
+        assert_eq!(joined.len(), 1);
+        let detail: Value = serde_json::from_str(&joined[0].1).unwrap();
+        assert_eq!((joined[0].0.as_str(), &detail["role"], &detail["sso"]), ("Kim", &json!("member"), &json!("Example ID")));
         drop(db);
         std::fs::remove_dir_all(&dir).unwrap();
     }

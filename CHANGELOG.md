@@ -15,6 +15,7 @@
 - **A computer's notes, and who else it's shared with, are for those who manage it:** anyone it was shared with, watch-only included, could read both.
 - **Sign-in limits can't be used to keep someone out:** five wrong tries a minute for a username held it for everyone, its owner with the right password included. They hold only the address they came from now (thirty a minute from everywhere together still holds the name), and a wrong current password under Account counts as a wrong sign-in.
 - **A share link's guest can't put chat notifications on the computer,** and a link can't be made for a help session.
+- **Activity records who gains power or takes the database away:** someone added by a sign-in provider ("joined, as a member, added by Example ID"), someone a provider's admin claim made an admin, and every backup downloaded from Server > Backups (locked with a passphrase or not) are recorded now, in the People filter, on both faces. None of them were before.
 
 ### Added
 
