@@ -8230,6 +8230,12 @@ abstract class AppLocalizations {
   /// **'Password set.'**
   String get accountPasswordSetDone;
 
+  /// No description provided for @accountPasswordSetOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Password sign-in is turned off on this server, so a password can\'t be used to sign in. An admin can turn it on in Server > Sign-In.'**
+  String get accountPasswordSetOff;
+
   /// No description provided for @accountTwoStepNoPassword.
   ///
   /// In en, this message translates to:

@@ -321,6 +321,8 @@ fn run(args: &[String]) -> Result<()> {
         Some("get-help") => {
             let link = args.get(2).context("get-help needs the help link")?;
             let identity = periscope_stream::identity::Identity::generate()?;
+            // A help session never locks the computer: said from the first About.
+            crate::lock_leave::HELP.store(true, std::sync::atomic::Ordering::Relaxed);
             let about = about::about();
             let joined = server::enroll(link, &identity, &about)?;
             let helper = joined.helper.clone().unwrap_or_else(|| "Your helper".to_owned());

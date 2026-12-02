@@ -1546,7 +1546,9 @@ pub async fn mine(State(app): State<Arc<App>>, user: User, headers: HeaderMap) -
     // An account with no password may set one while its sign-in is fresh
     // (see [fresh]); otherwise it signs in again at its provider first.
     let fresh = !has_password && fresh(&db, &here);
-    Ok(Json(json!({ "email": email, "has_password": has_password, "fresh": fresh, "links": links, "available": available })))
+    // Off, a password couldn't be used: Account says so instead of offering one.
+    let password_login = password_login_in(&db);
+    Ok(Json(json!({ "email": email, "has_password": has_password, "fresh": fresh, "password_login": password_login, "links": links, "available": available })))
 }
 
 #[derive(Deserialize)]

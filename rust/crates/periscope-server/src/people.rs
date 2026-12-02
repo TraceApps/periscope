@@ -617,6 +617,9 @@ pub async fn change_password(
     Ok(Json(json!({ "ok": true, "signed_out": ended })))
 }
 
+/// Why a password can't be set while password sign-in is off.
+const PASSWORDS_OFF: &str = "Password sign-in is turned off on this server, so a password can't be used to sign in. An admin can turn it on in Server > Sign-In.";
+
 #[derive(Deserialize)]
 pub struct FirstPassword {
     password: String,
@@ -638,6 +641,10 @@ pub async fn set_first_password(
     let stored: String = db.query_row("SELECT password FROM users WHERE id = ?1", params![user.id], |r| r.get(0))?;
     if !stored.is_empty() {
         return Err(ApiError::new(StatusCode::CONFLICT, "You have a password already: change it instead."));
+    }
+    // It couldn't be signed in with: a reset link isn't taken then either.
+    if !crate::oidc::password_login_in(&db) {
+        return Err(ApiError::new(StatusCode::CONFLICT, PASSWORDS_OFF));
     }
     let here = crate::auth::stored(&cookie_token(&headers).unwrap_or_default());
     if !crate::oidc::fresh(&db, &here) {
@@ -714,5 +721,41 @@ mod tests {
         assert_eq!(joins, [("J2".to_string(), 1)], "an unused Add Computer link of theirs stops working");
         drop(db);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_first_password_needs_a_fresh_sign_in_and_passwords_on() {
+        let app = crate::test_app(&std::env::temp_dir().join(format!("periscope-people-first-{}", std::process::id())));
+        {
+            let db = app.db.lock().unwrap();
+            db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Kim', 'kim', '', 'member', 0)", []).unwrap();
+            db.execute("INSERT INTO sessions (token, user_id, expires, created) VALUES (?1, 1, 9999999999, ?2)", params![crate::auth::stored("stale"), now() - 3600]).unwrap();
+            db.execute("INSERT INTO sessions (token, user_id, expires, created) VALUES (?1, 1, 9999999999, ?2)", params![crate::auth::stored("new"), now() - 60]).unwrap();
+        }
+        let kim = User { id: 1, name: "Kim".into(), username: "kim".into(), role: "member".into(), two_step: false };
+        let set = |token: &str| {
+            let mut h = HeaderMap::new();
+            h.insert(header::AUTHORIZATION, format!("Bearer {token}").parse().unwrap());
+            set_first_password(State(app.clone()), kim.clone(), h, ClientIp::default(), Json(FirstPassword { password: "a-long-enough-password-77".into() }))
+        };
+        let password = |app: &App| app.db.lock().unwrap().query_row("SELECT password FROM users WHERE id = 1", [], |r| r.get::<_, String>(0)).unwrap();
+        // A session signed in an hour ago (one left open somewhere): no.
+        assert_eq!(set("stale").await.err().map(|e| e.0), Some(StatusCode::FORBIDDEN));
+        assert_eq!(password(&app), "");
+        // Fresh, but password sign-in is off (an admin signs in by a provider).
+        app.db.lock().unwrap().execute_batch(
+            "INSERT INTO users (id, name, username, password, role, created) VALUES (2, 'Alex', 'alex', 'x', 'admin', 0);
+             INSERT INTO oidc_providers (id, name, issuer, client_id, client_secret, created) VALUES (1, 'Idp', 'http://192.0.2.7', 'c', 's', 0);
+             INSERT INTO oidc_links (provider_id, subject, user_id) VALUES (1, 'alex-sub', 2);
+             INSERT INTO settings (key, value) VALUES ('password_login', 'off');",
+        ).unwrap();
+        let refused = set("new").await.err().unwrap();
+        assert_eq!((refused.0, refused.1.as_str()), (StatusCode::CONFLICT, PASSWORDS_OFF));
+        assert_eq!(password(&app), "");
+        // On again: set, and the stale session is signed out.
+        app.db.lock().unwrap().execute("DELETE FROM settings WHERE key = 'password_login'", []).unwrap();
+        let ok = set("new").await.unwrap();
+        assert_eq!(ok.0["signed_out"], 1);
+        assert!(!password(&app).is_empty());
     }
 }

@@ -27,11 +27,14 @@
   // Without one, it can be set while this sign-in is fresh (signed in, or
   // in again at the provider, in the last 10 minutes): the server says.
   let fresh = $state(false);
+  // Password sign-in on at this server (a password is no use while it's off).
+  let passwordLogin = $state(true);
   let providers = $state([]);
   function loadSso() {
     api('GET', '/me/sso').then((info) => {
       hasPassword = info?.has_password !== false;
       fresh = info?.fresh === true;
+      passwordLogin = info?.password_login !== false;
       providers = info?.links ?? [];
     }).catch(() => {});
   }
@@ -268,8 +271,11 @@
   {#if !hasPassword}
   <form class="card panel" onsubmit={setFirstPassword}>
     <h2>{t('accountPassword')}</h2>
-    <p class="muted">{t('accountPasswordNone')} {t('accountPasswordSetBody')}</p>
-    {#if fresh}
+    {#if !passwordLogin}
+      <!-- Off on this server: a password couldn't be signed in with. -->
+      <p class="muted">{t('accountPasswordNone')} {t('accountPasswordSetOff')}</p>
+    {:else if fresh}
+      <p class="muted">{t('accountPasswordNone')} {t('accountPasswordSetBody')}</p>
       <div class="field">
         <label for="new">{t('accountPasswordNew')}</label>
         <PasswordInput id="new" bind:value={password} autocomplete="new-password" minlength="10" required />
@@ -285,6 +291,7 @@
         <button class="button primary" disabled={busy || !strongEnough}>{t('accountPasswordSetSave')}</button>
       </div>
     {:else}
+      <p class="muted">{t('accountPasswordNone')} {t('accountPasswordSetBody')}</p>
       <div class="end wrap">
         {#each providers as p (p.id)}
           <a class="button" href="/auth/oidc/{p.id}/start?reauth=1&next=account">{#if p.logo}<img class="logo" src="/sso/{p.logo}.svg" alt="" width="18" height="18" />{/if}{t('accountPasswordSetAgain', { provider: p.name })}</a>

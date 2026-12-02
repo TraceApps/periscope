@@ -69,6 +69,9 @@ class _Fake {
   /// fresh enough to set one.
   bool noPassword = false;
   bool fresh = false;
+
+  /// Password sign-in turned off at the server.
+  bool passwordsOff = false;
   final List<(String, String, String)> changes = <(String, String, String)>[];
 
   /// Every request, to see what was asked for.
@@ -202,6 +205,7 @@ class _Fake {
           'email': 'jay@example.com',
           'has_password': !noPassword,
           'fresh': fresh,
+          'password_login': !passwordsOff,
           'links': [
             {'id': 1, 'name': 'Dex', 'email': 'jay@example.com'},
           ],
@@ -2575,13 +2579,18 @@ void main() {
       ..open = (uri) async {
         expect(uri.queryParameters['reauth'], '1');
         expect(uri.queryParameters['ticket'], 'tk');
-        fake.fresh = true;
+        expect(uri.queryParameters['challenge'], hasLength(43));
         Future<void>.delayed(Duration.zero, () {
           SsoFlow.instance.deliver(
-            Uri.parse('periscope://oidc-callback/?confirmed=1'),
+            Uri.parse('periscope://oidc-callback/?code=again'),
           );
         });
         return true;
+      }
+      // Fresh only once the code is redeemed with the app's secret.
+      ..confirm = (base, code, verifier) async {
+        expect(code, 'again');
+        fake.fresh = true;
       };
     addTearDown(() => flow.forceLink = null);
     await tester.tap(find.text('Account'));
@@ -2610,6 +2619,24 @@ void main() {
       )),
     );
     expect(find.text('Password set.'), findsOneWidget);
+  });
+
+  testWidgets('with password sign-in off, no password is offered', (
+    tester,
+  ) async {
+    final fake = await open(tester, const _Launcher());
+    fake
+      ..noPassword = true
+      ..passwordsOff = true;
+    await tester.tap(find.text('Account'));
+    await settle(tester);
+    await tester.scrollUntilVisible(
+      find.textContaining('Password sign-in is turned off on this server'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Sign In Again with Dex'), findsNothing);
+    expect(find.text('Set a Password'), findsNothing);
   });
 
   testWidgets('two-step with no password: off without one, never on', (

@@ -257,7 +257,9 @@ after **Sign In Again with** the provider there, which has to be the
 provider account that signs in to it. Sign In Again asks the provider for a
 real sign-in (not one it remembers), and only counts in the browser or app
 that started it: a start link sent to someone else makes nothing fresh.
-Setting it signs every other device out and is recorded in Activity.
+Setting it signs every other device out and is recorded in Activity. While
+**Password Sign-In** is off, no password can be set (it couldn't be signed
+in with): Account says so instead.
 
 ### Two-step verification
 

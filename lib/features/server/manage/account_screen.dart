@@ -696,6 +696,13 @@ class _AccountScreenState extends State<AccountScreen>
               subtitle: l.accountPasswordBody,
               onTap: () => unawaited(_password()),
             )
+          // Off on this server: a password couldn't be signed in with.
+          else if (a.sso['password_login'] == false)
+            SettingsRow(
+              icon: PsIcons.password,
+              title: l.accountPassword,
+              subtitle: '${l.accountPasswordNone} ${l.accountPasswordSetOff}',
+            )
           else ...<Widget>[
             SettingsRow(
               icon: PsIcons.password,

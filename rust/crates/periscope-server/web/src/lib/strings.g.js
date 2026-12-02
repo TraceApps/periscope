@@ -42,6 +42,7 @@ export const STRINGS = {
   "accountPasswordSetAgain": "Sign In Again with {provider}",
   "accountPasswordSetBody": "A password lets you sign in here without your provider too. To keep it yours, it can be set within 10 minutes of signing in with your provider.",
   "accountPasswordSetDone": "Password set.",
+  "accountPasswordSetOff": "Password sign-in is turned off on this server, so a password can't be used to sign in. An admin can turn it on in Server > Sign-In.",
   "accountPasswordSetSave": "Set Password",
   "accountPhoto": "Photo",
   "accountPhotoBody": "Shown beside your name to everyone here, in the app and the web console.",

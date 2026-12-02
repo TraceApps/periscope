@@ -24,8 +24,9 @@ pub fn about() -> About {
     about.display_driver = crate::display_support::installed();
     about.display_driver_action = crate::display_support::action().map(str::to_owned);
     about.connection_notices = Some(!crate::access::Access::load().quiet_connections);
-    let access = crate::access::Access::load();
-    about.lock_on_disconnect = cfg!(any(windows, target_os = "linux")).then_some(access.lock_on_disconnect);
+    // None for a help session (never locked), as the server's later
+    // About says (server.rs fresh).
+    about.lock_on_disconnect = crate::lock_leave::possible().then(|| crate::access::Access::load().lock_on_disconnect);
     about.virtual_display = crate::virtual_display::available();
     // Said where there's someone to chat with (see serve.rs).
     about.chat = false;

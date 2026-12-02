@@ -378,8 +378,8 @@ In a session:
   the app and the web console (off unless turned on); the menu changes it
   for your session only, and a reconnect keeps your choice. Disconnecting,
   or **End Session** from Sessions, locks it at once; a connection that
-  drops locks it once it's gone for 30 seconds without coming back (the
-  agent notices a drop within about 20 seconds). The menu item is offered
+  drops locks it about 50 seconds after it goes (the agent notices a drop
+  after about 20 seconds, then gives the viewer 30 more to come back). The menu item is offered
   only to the computer's owner and admins, but the computer's default
   locks it after anyone who can control it; never after someone who may
   only watch, and never in a help session. It locks the session in front:

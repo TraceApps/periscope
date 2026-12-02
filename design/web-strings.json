@@ -1900,6 +1900,7 @@
   "accountTwoStepNoPassword",
   "accountTwoStepOffNoPassword",
   "evPasswordLoginOnServer",
+  "accountPasswordSetOff",
   "evPasswordSet",
   "evResetLinkOnServer",
   "evTwoStepResetOnServer",

@@ -4928,6 +4928,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountPasswordSetDone => 'Password set.';
 
   @override
+  String get accountPasswordSetOff =>
+      'Password sign-in is turned off on this server, so a password can\'t be used to sign in. An admin can turn it on in Server > Sign-In.';
+
+  @override
   String get accountTwoStepNoPassword =>
       'Asked for at password sign-in. You sign in with a provider, which asks for its own: set a password to turn this on.';
 
