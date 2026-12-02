@@ -1637,23 +1637,40 @@ class _TagEditorState extends State<_TagEditor> {
     super.dispose();
   }
 
+  /// Set when a tag was refused: it has as many as it can have.
+  bool _full = false;
+
   void _add(String raw) {
     final next = <String>[...widget.tags];
+    final left = <String>[];
     for (final part in raw.split(',')) {
       // As a computer's tags are kept (tags.dart): "Home Lab" is home-lab
       // here, on the web console and on the server alike.
       final tag = cleanTag(part);
       if (tag.isEmpty || next.contains(tag)) continue;
-      // As many as it can have: the rest stay in the field, not dropped.
-      if (next.length >= maxTags) break;
+      // As many as it can have: the rest stay in the field, said why.
+      if (next.length >= maxTags) {
+        left.add(part.trim());
+        continue;
+      }
       next.add(tag);
     }
-    _input.clear();
+    setState(() => _full = left.isNotEmpty);
+    if (left.isEmpty) {
+      _input.clear();
+    } else {
+      _input.value = TextEditingValue(
+        text: left.join(', '),
+        selection: TextSelection.collapsed(offset: left.join(', ').length),
+      );
+    }
     if (next.length != widget.tags.length) widget.onChanged(next..sort());
   }
 
-  void _remove(String tag) =>
-      widget.onChanged(<String>[...widget.tags]..remove(tag));
+  void _remove(String tag) {
+    setState(() => _full = false);
+    widget.onChanged(<String>[...widget.tags]..remove(tag));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1675,6 +1692,7 @@ class _TagEditorState extends State<_TagEditor> {
             labelText: l.editorTags,
             hintText: l.editorTagsHint,
             prefixIcon: const Icon(PsIcons.tag, size: 20),
+            errorText: _full ? l.hostTagsTooMany(maxTags) : null,
           ),
           onChanged: (v) {
             if (v.contains(',')) _add(v);

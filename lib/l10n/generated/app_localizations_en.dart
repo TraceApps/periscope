@@ -1367,6 +1367,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorTagsHint => 'Type a tag and press Enter';
 
   @override
+  String hostTagsTooMany(int count) {
+    return 'A host can have up to $count tags.';
+  }
+
+  @override
   String editorRemoveTag(String name) {
     return 'Remove $name';
   }

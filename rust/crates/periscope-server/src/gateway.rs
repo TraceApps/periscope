@@ -837,6 +837,13 @@ fn check(h: &Host) -> ApiResult<()> {
     if h.group.chars().count() > 60 || h.group.chars().any(char::is_control) {
         return bad("A group name up to 60 characters.");
     }
+    // More tags than a host can have: refused, not cut short without a word.
+    if let Some(tags) = h.options.get("tags").and_then(Value::as_array) {
+        let typed: Vec<String> = tags.iter().filter_map(|t| t.as_str().map(str::to_owned)).collect();
+        if crate::devices::clean_tags_all(&typed).len() > crate::devices::MAX_TAGS {
+            return bad(&format!("A host can have up to {} tags.", crate::devices::MAX_TAGS));
+        }
+    }
     if !valid_options(&h.options) {
         return bad("Those display options aren't ones this server knows.");
     }
@@ -2591,8 +2598,26 @@ mod hosts_bulk_tests {
         assert_eq!(one("  v1.2_beta "), "v1.2-beta");
         assert_eq!(one("--edge--"), "edge");
         assert_eq!(one("Café"), "café");
-        assert_eq!(one(&"a".repeat(30)), "a".repeat(24));
+        assert_eq!(one(&"a".repeat(30)), "a".repeat(30));
+        assert_eq!(one(&"a".repeat(50)), "a".repeat(40));
+        // Two long tags alike in their first 24 stay two.
+        assert_eq!(crate::devices::clean_tags(&["kitchen-and-living-room-left".to_owned(), "kitchen-and-living-room-right".to_owned()]).len(), 2);
+        // Letters keep their combining marks: Devanagari, Thai.
+        assert_eq!(one("हिन्दी"), "हिन्दी");
+        assert_eq!(one("ภาษาไทย"), "ภาษาไทย");
+        assert_eq!(one("ห้องนั่งเล่น"), "ห้องนั่งเล่น");
         assert_eq!(one("!!!"), "");
+    }
+
+    #[test]
+    fn more_tags_than_a_host_can_have_are_refused_with_words() {
+        let host = |n: usize| -> Host { serde_json::from_value(json!({ "label": "Desk", "address": "192.0.2.4", "protocol": "ssh", "options": { "tags": (0..n).map(|i| format!("t{i:02}")).collect::<Vec<_>>() } })).unwrap() };
+        assert!(check(&host(crate::devices::MAX_TAGS)).is_ok());
+        let no = check(&host(crate::devices::MAX_TAGS + 1)).unwrap_err();
+        assert_eq!((no.0, no.1.as_str()), (StatusCode::BAD_REQUEST, "A host can have up to 20 tags."));
+        // Typed twice (or twice once cleaned) is one tag.
+        let twice: Host = serde_json::from_value(json!({ "label": "Desk", "address": "192.0.2.4", "protocol": "ssh", "options": { "tags": (0..30).map(|i| if i % 2 == 0 { format!("t{:02}", i / 2) } else { format!("T{:02}", i / 2) }).collect::<Vec<_>>() } })).unwrap();
+        assert!(check(&twice).is_ok());
     }
 
     #[test]

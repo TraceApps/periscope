@@ -634,6 +634,8 @@
   "editorSectionTags": "Group and Tags",
   "editorTags": "Add a Tag",
   "editorTagsHint": "Type a tag and press Enter",
+  "hostTagsTooMany": "A host can have up to {count} tags.",
+  "@hostTagsTooMany": {"placeholders": {"count": {"type": "int"}}},
   "editorRemoveTag": "Remove {name}",
   "@editorRemoveTag": {
     "placeholders": {

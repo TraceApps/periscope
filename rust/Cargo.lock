@@ -5109,6 +5109,7 @@ dependencies = [
  "periscope-vnc",
  "qrcode",
  "rand_core 0.6.4",
+ "regex",
  "rusqlite",
  "russh",
  "russh-sftp",

@@ -13,6 +13,7 @@ import 'package:periscope/core/theme/theme.dart';
 import 'package:periscope/features/discovery/network_scan.dart';
 import 'package:periscope/features/hosts/data/host_store.dart';
 import 'package:periscope/features/hosts/data/reachability_probe.dart';
+import 'package:periscope/features/hosts/data/tags.dart';
 import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/hosts/ui/host_delete.dart';
 import 'package:periscope/features/hosts/ui/host_editor.dart';
@@ -201,6 +202,52 @@ void main() {
     expect(f('Username').controller!.text, 'jay');
   });
 
+  testWidgets('tags past the limit stay in the field, said why, not dropped', (
+    tester,
+  ) async {
+    await open(tester, _nas);
+    final tagField = find.widgetWithText(TextField, 'Add a Tag');
+    final list = tester.widget(
+      find
+          .ancestor(
+            of: find.widgetWithText(TextFormField, 'Address'),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.scrollUntilVisible(
+      tagField,
+      300,
+      scrollable: find.byWidget(list),
+    );
+    await tester.enterText(
+      tagField,
+      '${[for (var i = 0; i < maxTags; i++) 't${i.toString().padLeft(2, '0')}'].join(', ')}, one-more, and-another',
+    );
+    // Pasted with commas: each goes in as it's read.
+    await tester.pumpAndSettle();
+    expect(
+      find.byType(InputChip, skipOffstage: false),
+      findsNWidgets(maxTags),
+    );
+    expect(
+      tester.widget<TextField>(tagField).controller!.text,
+      'one-more, and-another',
+    );
+    expect(find.text('A host can have up to 20 tags.'), findsOneWidget);
+    // Enter on what's left: still refused, still there.
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(
+      find.byType(InputChip, skipOffstage: false),
+      findsNWidgets(maxTags),
+    );
+    expect(
+      tester.widget<TextField>(tagField).controller!.text,
+      'one-more, and-another',
+    );
+  });
+
   test('what counts as a pasted address with more than an address in it', () {
     final a = QuickTarget.pasted('jay@desk.lan:2222')!;
     expect((a.target.address, a.target.port, a.target.username, a.named), (
@@ -217,6 +264,8 @@ void main() {
     ));
     // A port says where, not what kind: the editor's own choice stays.
     expect(QuickTarget.pasted('192.0.2.5:3389')!.named, isFalse);
+    expect(QuickTarget.pasted('[fe80::1]:22')!.target.address, 'fe80::1');
+    expect(QuickTarget.pasted('desk:notaport'), isNull);
     // A plain address is left alone, an IPv6 one too.
     expect(QuickTarget.pasted('192.0.2.5'), isNull);
     expect(QuickTarget.pasted('desk.lan'), isNull);

@@ -11,7 +11,20 @@ void main() {
     expect(cleanTag('  v1.2_beta '), 'v1.2-beta');
     expect(cleanTag('--edge--'), 'edge');
     expect(cleanTag('Café'), 'café');
-    expect(cleanTag('a' * 30), 'a' * 24);
+    expect(cleanTag('a' * 30), 'a' * 30);
+    expect(cleanTag('a' * 50), 'a' * 40);
+    // Two long tags alike in their first 24 stay two.
+    expect(
+      cleanTags(<String>[
+        'kitchen-and-living-room-left',
+        'kitchen-and-living-room-right',
+      ]).length,
+      2,
+    );
+    // Letters keep their combining marks: Devanagari, Thai.
+    expect(cleanTag('हिन्दी'), 'हिन्दी');
+    expect(cleanTag('ภาษาไทย'), 'ภาษาไทย');
+    expect(cleanTag('ห้องนั่งเล่น'), 'ห้องนั่งเล่น');
     expect(cleanTag('!!!'), '');
   });
 

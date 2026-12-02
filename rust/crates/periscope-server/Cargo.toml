@@ -19,6 +19,9 @@ libc = "0.2"
 rusqlite = { version = "0.40", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Tags keep letters with their combining marks (devices.rs clean_tags_all):
+# Unicode general categories, which the standard library lacks.
+regex = { version = "1", default-features = false, features = ["std", "unicode-gencat"] }
 argon2 = "0.5"
 # Salts for argon2, from the system.
 rand_core = { version = "0.6", features = ["getrandom"] }

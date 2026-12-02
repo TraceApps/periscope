@@ -469,9 +469,10 @@ releases instead.
 
 Give a computer **tags** on its page (office, laptop, kiosk) and they show
 as chips above the Computers list (a **Tags** menu once there are more than
-eight): tap one to narrow the list to it. A tag is lower-case letters,
-digits, dashes and dots (up to 24 characters, 20 tags each), for computers
-and saved hosts alike. **Add Tag** and **Remove Tag** on a selection say
+eight): tap one to narrow the list to it. A tag is lower-case letters
+(with their marks), digits, dashes and dots (up to 40 characters, 20 tags
+each, and more are refused with why rather than dropped), for computers and
+saved hosts alike. **Add Tag** and **Remove Tag** on a selection say
 what they did: how many it changed, and when the rest had the tag already
 or never had it. The
 search box takes more than words:

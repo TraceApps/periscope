@@ -1053,6 +1053,7 @@ export const STRINGS = {
   "hostShared": "Shared",
   "hostSharedBy": "Shared by {owner}",
   "hostSyncedTip": "Kept in step with the Periscope app",
+  "hostTagsTooMany": "A host can have up to {count} tags.",
   "hostUnfavorite": "Remove from Favorites",
   "hostsAdd": "Add Host",
   "hostsAddChoose": "Add",

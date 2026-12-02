@@ -2464,6 +2464,12 @@ abstract class AppLocalizations {
   /// **'Type a tag and press Enter'**
   String get editorTagsHint;
 
+  /// No description provided for @hostTagsTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'A host can have up to {count} tags.'**
+  String hostTagsTooMany(int count);
+
   /// No description provided for @editorRemoveTag.
   ///
   /// In en, this message translates to:

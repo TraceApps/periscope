@@ -7,10 +7,18 @@ library;
 /// How many tags a computer or a saved host can have (devices.rs MAX_TAGS).
 const int maxTags = 20;
 
+/// How long a tag can be, in characters (code points; devices.rs TAG_LEN).
+const int maxTagLength = 40;
+
+/// A letter, a combining mark (Devanagari and Thai write vowels and tones
+/// with them), or a digit.
+final RegExp _kept = RegExp(r'^[\p{L}\p{M}\p{N}]$', unicode: true);
+
 /// [typed] as a tag is kept, a computer's and a saved host's alike, as the
 /// server keeps a computer's (devices.rs clean_tags): lowercase, without a
-/// leading #, anything but letters, digits, dashes and dots made a dash, at
-/// most 24, no dash at either end. Empty if nothing's left.
+/// leading #, anything but letters (with their marks), digits, dashes and
+/// dots made a dash, at most [maxTagLength], no dash at either end. Empty
+/// if nothing's left.
 String cleanTag(String typed) {
   var t = typed.trim();
   while (t.startsWith('#')) {
@@ -21,24 +29,25 @@ String cleanTag(String typed) {
       .runes
       .map((r) {
         final c = String.fromCharCode(r);
-        final letterOrDigit = RegExp(
-          r'^[\p{L}\p{N}]$',
-          unicode: true,
-        ).hasMatch(c);
-        return letterOrDigit || c == '-' || c == '.' ? c : '-';
+        return _kept.hasMatch(c) || c == '-' || c == '.' ? c : '-';
       })
-      .take(24)
+      .take(maxTagLength)
       .join();
   return kept.replaceAll(RegExp(r'^-+|-+$'), '');
 }
 
-/// [tags] as they're kept: each clean ([cleanTag]), once, sorted, at most
-/// [maxTags].
+/// [tags] as they're kept: each clean ([cleanTag]), once, sorted, however
+/// many there are (what a person typed is refused past [maxTags], never cut
+/// short: see [cleanTags]).
+List<String> cleanTagsAll(Iterable<String> tags) => <String>{
+  for (final t in tags)
+    if (cleanTag(t).isNotEmpty) cleanTag(t),
+}.toList()..sort();
+
+/// [cleanTagsAll], at most [maxTags]: for tags from before the one rule
+/// (or an older app's), which nobody is there to ask about.
 List<String> cleanTags(Iterable<String> tags) {
-  final out = <String>{
-    for (final t in tags)
-      if (cleanTag(t).isNotEmpty) cleanTag(t),
-  }.toList()..sort();
+  final out = cleanTagsAll(tags);
   return out.length > maxTags ? out.sublist(0, maxTags) : out;
 }
 

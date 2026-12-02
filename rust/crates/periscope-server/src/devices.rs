@@ -2221,23 +2221,27 @@ pub struct Change {
 
 /// How many tags a computer or a saved host can have.
 pub(crate) const MAX_TAGS: usize = 20;
+/// How long a tag can be, in characters (code points).
+pub(crate) const TAG_LEN: usize = 40;
+
+/// Whether [c] stays in a tag as it is: a letter, a combining mark (which
+/// Devanagari and Thai write vowels and tones with, so "हिन्दी" keeps its
+/// marks rather than becoming dashes), a digit, a dash or a dot.
+fn tag_char(c: char) -> bool {
+    static KEPT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"^[\p{L}\p{M}\p{N}]$").unwrap());
+    c == '-' || c == '.' || c.is_alphanumeric() || KEPT.is_match(c.encode_utf8(&mut [0; 4]))
+}
 
 /// The one rule for a tag, a computer's and a saved host's alike, wherever
 /// it's typed (the app's cleanTag and the web's, which hold the same cases):
-/// lowercase letters, digits, dashes and dots, up to 24 characters, no "#"
-/// in front, no dash at either end. [tags] as that rule keeps them, each
-/// once, sorted; however many there are (see [clean_tags]).
+/// lowercase letters with their marks, digits, dashes and dots, up to
+/// [TAG_LEN] characters, no "#" in front, no dash at either end. [tags] as
+/// that rule keeps them, each once, sorted; however many there are (see
+/// [clean_tags]).
 pub(crate) fn clean_tags_all(tags: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for t in tags {
-        let t: String = t
-            .trim()
-            .trim_start_matches('#')
-            .to_lowercase()
-            .chars()
-            .map(|c| if c.is_alphanumeric() || c == '-' || c == '.' { c } else { '-' })
-            .take(24)
-            .collect();
+        let t: String = t.trim().trim_start_matches('#').to_lowercase().chars().map(|c| if tag_char(c) { c } else { '-' }).take(TAG_LEN).collect();
         let t = t.trim_matches('-').to_owned();
         if !t.is_empty() && !out.contains(&t) {
             out.push(t);
@@ -2248,8 +2252,9 @@ pub(crate) fn clean_tags_all(tags: &[String]) -> Vec<String> {
 }
 
 /// Tags as stored: [clean_tags_all], at most [MAX_TAGS]; the rest dropped
-/// (what asks on a person's behalf refuses first, see [change] and the bulk
-/// actions, so nothing typed is dropped without a word).
+/// (what asks on a person's behalf refuses first, see [change], the bulk
+/// actions and a saved host's save, so nothing typed is dropped without a
+/// word; only an older app's sync or tags from before the one rule are cut).
 pub(crate) fn clean_tags(tags: &[String]) -> Vec<String> {
     let mut out = clean_tags_all(tags);
     out.truncate(MAX_TAGS);

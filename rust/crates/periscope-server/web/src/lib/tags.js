@@ -6,19 +6,28 @@
 
 /** How many tags a computer or a saved host can have (devices.rs MAX_TAGS). */
 export const MAX_TAGS = 20;
+/** How long a tag can be, in characters (code points; devices.rs TAG_LEN). */
+export const TAG_LEN = 40;
 
 /** [typed] as a tag is kept: lowercase, without a leading #, anything but
- *  letters, digits, dashes and dots made a dash, at most 24, no dash at
- *  either end. Empty if nothing's left. */
+ *  letters (with their combining marks, as Devanagari and Thai write vowels
+ *  and tones), digits, dashes and dots made a dash, at most [TAG_LEN], no
+ *  dash at either end. Empty if nothing's left. */
 export function cleanTag(typed) {
   const t = String(typed ?? '').trim().replace(/^#+/, '').toLowerCase();
-  const kept = [...t].map((c) => (/^[\p{L}\p{N}.-]$/u.test(c) ? c : '-')).slice(0, 24).join('');
+  const kept = [...t].map((c) => (/^[\p{L}\p{M}\p{N}.-]$/u.test(c) ? c : '-')).slice(0, TAG_LEN).join('');
   return kept.replace(/^-+|-+$/g, '');
 }
 
-/** [tags] as they're kept: each clean, once, sorted, at most [MAX_TAGS]. */
+/** [tags] as they're kept: each clean, once, sorted, however many (what a
+ *  person typed is refused past [MAX_TAGS], never cut short). */
+export function cleanTagsAll(tags) {
+  return [...new Set((tags ?? []).map(cleanTag).filter(Boolean))].sort();
+}
+
+/** [cleanTagsAll], at most [MAX_TAGS]. */
 export function cleanTags(tags) {
-  return [...new Set((tags ?? []).map(cleanTag).filter(Boolean))].sort().slice(0, MAX_TAGS);
+  return cleanTagsAll(tags).slice(0, MAX_TAGS);
 }
 
 /** What to say after a bulk Add Tag or Remove Tag that didn't fail anywhere,
