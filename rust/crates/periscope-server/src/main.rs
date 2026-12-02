@@ -346,9 +346,7 @@ async fn main() -> Result<()> {
     });
     // The address each request comes from, for the activity log.
     axum::serve(listener, router.into_make_service_with_connect_info::<std::net::SocketAddr>())
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
-        })
+        .with_graceful_shutdown(asked_to_stop())
         .await?;
     Ok(())
 }
@@ -424,4 +422,31 @@ mod first_run_tests {
         assert!(lines.contains("http://localhost:28740/setup#K7Q2M-X9PDA-3RT8C"));
         assert!(!lines.contains('\u{2580}') && !lines.contains('\u{2584}') && !lines.contains('\u{2588}'));
     }
+}
+
+/// Done when the server is asked to stop: Ctrl+C in a terminal, or SIGTERM,
+/// which is what `docker stop`, a compose update and systemd send. In a
+/// container the server is process 1, which gets no signal it hasn't asked
+/// for: unasked, every stop waited out Docker's ten seconds and was killed.
+async fn asked_to_stop() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        match signal(SignalKind::terminate()) {
+            Ok(mut term) => {
+                tokio::select! {
+                    _ = tokio::signal::ctrl_c() => {}
+                    _ = term.recv() => {}
+                }
+            }
+            Err(_) => {
+                let _ = tokio::signal::ctrl_c().await;
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = tokio::signal::ctrl_c().await;
+    }
+    log_line!("stopping");
 }
