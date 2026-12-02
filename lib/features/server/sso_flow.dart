@@ -43,7 +43,37 @@ class SsoFlow {
   Future<String> Function(String base, String code, String verifier) redeem =
       _redeem;
 
+  /// Swaps the one-time code from signing in again for this app's session
+  /// being fresh at the server at [base]; replaced in tests.
+  @visibleForTesting
+  Future<void> Function(String base, String code, String verifier) confirm =
+      _confirm;
+
   static Future<String> _redeem(
+    String base,
+    String code,
+    String verifier,
+  ) async {
+    final body = await _swap(base, code, verifier);
+    final token = body?['token'];
+    if (token is! String || token.isEmpty) {
+      throw ServerException(tr.serverSsoFailed);
+    }
+    return token;
+  }
+
+  static Future<void> _confirm(
+    String base,
+    String code,
+    String verifier,
+  ) async {
+    final body = await _swap(base, code, verifier);
+    if (body?['confirmed'] != true) throw ServerException(tr.serverSsoFailed);
+  }
+
+  /// The server's answer to a one-time code and the secret it was started
+  /// with (null when it said no).
+  static Future<Map<String, Object?>?> _swap(
     String base,
     String code,
     String verifier,
@@ -68,11 +98,7 @@ class SsoFlow {
       throw ServerException(tr.serverSsoFailed);
     }
     final body = r.statusCode == 200 ? jsonDecode(r.body) : null;
-    final token = body is Map ? body['token'] : null;
-    if (token is! String || token.isEmpty) {
-      throw ServerException(tr.serverSsoFailed);
-    }
-    return token;
+    return body is Map<String, Object?> ? body : null;
   }
 
   /// A random secret, and its SHA-256 for the server (both base64url).
@@ -113,16 +139,14 @@ class SsoFlow {
     final done = await _go(address, provider, <String, String>{
       'challenge': secret.challenge,
     });
+    // Only ever a code this app's secret redeems: a session in the link
+    // itself is never taken (anything can open periscope:// links, so one
+    // could sign the app in to someone else's account).
     final code = done.queryParameters['code'];
-    if (code != null && code.isNotEmpty) {
-      return redeem(PeriscopeServer.normalize(address), code, secret.verifier);
-    }
-    // A server from before the one-time code sends the session itself.
-    final token = done.queryParameters['token'];
-    if (token == null || token.isEmpty) {
+    if (code == null || code.isEmpty) {
       throw ServerException(tr.serverSsoFailed);
     }
-    return token;
+    return redeem(PeriscopeServer.normalize(address), code, secret.verifier);
   }
 
   /// Signs in at [provider] to add its account to the person signed in
@@ -154,19 +178,25 @@ class SsoFlow {
 
   /// Signs in again at [provider] as the person signed in ([ticket] as for
   /// [link]), to prove it's them: the server then lets this sign-in do
-  /// what needs a fresh one (set a first password) for a while.
+  /// what needs a fresh one (set a first password) for a while. It comes
+  /// back with a one-time code that only this app's secret redeems, so a
+  /// start link that reached someone else's browser makes nothing fresh.
   Future<void> signInAgain(
     String address,
     SsoProvider provider,
     String ticket,
   ) async {
+    final secret = _secret();
     final done = await _go(address, provider, <String, String>{
       'reauth': '1',
       'ticket': ticket,
+      'challenge': secret.challenge,
     });
-    if (done.queryParameters['confirmed'] != '1') {
+    final code = done.queryParameters['code'];
+    if (code == null || code.isEmpty) {
       throw ServerException(tr.serverSsoFailed);
     }
+    await confirm(PeriscopeServer.normalize(address), code, secret.verifier);
   }
 
   Future<Uri> _go(
@@ -235,10 +265,8 @@ class SsoFlow {
           request.method == 'GET' &&
           uri.path == '/done' &&
           (uri.queryParameters.containsKey('code') ||
-              uri.queryParameters.containsKey('token') ||
               uri.queryParameters.containsKey('linked') ||
               uri.queryParameters.containsKey('confirm') ||
-              uri.queryParameters.containsKey('confirmed') ||
               uri.queryParameters.containsKey('error'));
       request.response.headers
         ..contentType = ContentType.html

@@ -254,8 +254,10 @@ console) lets it set one, so it can sign in without the provider too (or
 when the provider is down). With no current password to ask for, it needs a
 fresh sign-in instead: within 10 minutes of signing in with the provider, or
 after **Sign In Again with** the provider there, which has to be the
-provider account that signs in to it. Setting it signs every other device
-out and is recorded in Activity.
+provider account that signs in to it. Sign In Again asks the provider for a
+real sign-in (not one it remembers), and only counts in the browser or app
+that started it: a start link sent to someone else makes nothing fresh.
+Setting it signs every other device out and is recorded in Activity.
 
 ### Two-step verification
 

@@ -126,6 +126,36 @@ fn env(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.trim().is_empty())
 }
 
+/// A server for a handler's test: a fresh database in [dir], nothing else
+/// running (no relay, no STUN, no computers).
+#[cfg(test)]
+pub(crate) fn test_app(dir: &std::path::Path) -> Arc<App> {
+    let _ = std::fs::remove_dir_all(dir);
+    Arc::new(App {
+        db: Mutex::new(db::open(dir).unwrap()),
+        secure: false,
+        failures: Mutex::default(),
+        public_url: Some("http://192.0.2.1:28740".into()),
+        data_dir: dir.to_path_buf(),
+        agents_dir: dir.join("agents"),
+        agents: Mutex::default(),
+        waiting: Mutex::default(),
+        relay: None,
+        relay_address: None,
+        relay_only: false,
+        stun: Vec::new(),
+        builds: deploy::Builds::default(),
+        limits: guard::Limits::default(),
+        setup_code: Mutex::default(),
+        two_step: two_step::Pending::default(),
+        files: Default::default(),
+        drives: Default::default(),
+        terminals: Default::default(),
+        diagnostics_pending: Default::default(),
+        upgrades: Default::default(),
+    })
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let data = PathBuf::from(env("PERISCOPE_DATA").unwrap_or_else(|| "data".into()));

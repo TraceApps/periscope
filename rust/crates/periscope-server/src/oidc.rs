@@ -33,7 +33,7 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use openidconnect::core::{CoreClient, CoreProviderMetadata, CoreResponseType};
+use openidconnect::core::{CoreAuthPrompt, CoreClient, CoreProviderMetadata, CoreResponseType};
 use openidconnect::{
     AuthenticationFlow, AuthorizationCode, ClientId, ClientSecret, CsrfToken, IssuerUrl, Nonce,
     PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope, TokenResponse,
@@ -130,7 +130,33 @@ struct Pending {
     reauth: Option<(i64, String)>,
     /// A browser sign-in that goes back to Account, not the start page.
     to_account: bool,
+    /// For a browser: the value of the [BROWSER_COOKIE] set when it started.
+    /// The callback only counts in the browser that started it, so a start
+    /// link sent to someone else (whose browser, signed in at the provider,
+    /// comes straight back) signs nobody in, adds nothing and makes no
+    /// session fresh.
+    browser: Option<String>,
     at: Instant,
+}
+
+/// The cookie that ties a browser's sign-in at a provider to that browser
+/// (see [Pending::browser]). Lax, so it comes back with the provider's
+/// redirect (the session's own cookie is Strict and doesn't).
+const BROWSER_COOKIE: &str = "periscope_sso";
+
+fn browser_cookie(app: &App, value: &str, max_age: u64) -> axum::http::HeaderValue {
+    let secure = if app.secure { "; Secure" } else { "" };
+    axum::http::HeaderValue::from_str(&format!("{BROWSER_COOKIE}={value}; Path=/auth/oidc; HttpOnly; SameSite=Lax; Max-Age={max_age}{secure}"))
+        .expect("a valid cookie")
+}
+
+fn browser_of(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(';'))
+        .find_map(|c| c.trim().strip_prefix(&format!("{BROWSER_COOKIE}=")).map(str::to_owned))
 }
 
 /// How long after signing in (or in again) a session may do what needs a
@@ -173,9 +199,19 @@ fn tickets() -> &'static Tickets {
     TICKETS.get_or_init(Mutex::default)
 }
 
-/// Sessions waiting for the app that started the sign-in to collect them:
-/// one-time code -> (session token, the app's challenge, when).
-type Handoffs = Mutex<HashMap<String, (String, String, Instant)>>;
+/// What an app's one-time code stands for.
+#[derive(Clone, Debug, PartialEq)]
+enum Handoff {
+    /// A new session (its token), from signing in.
+    Session(String),
+    /// Signing in again (Sign In Again with): the stored hash of the app's
+    /// session, made [fresh] when the app redeems the code.
+    Fresh(String),
+}
+
+/// Sign-ins waiting for the app that started them to collect them:
+/// one-time code -> (what it stands for, the app's challenge, when).
+type Handoffs = Mutex<HashMap<String, (Handoff, String, Instant)>>;
 
 fn handoffs() -> &'static Handoffs {
     static HANDOFFS: OnceLock<Handoffs> = OnceLock::new();
@@ -203,24 +239,34 @@ pub struct Redeem {
 /// SHA-256 it sent when it started, for its session. The link can reach
 /// another app on the phone (anything can claim periscope://); the secret
 /// can't.
+/// The same for signing in again: the code makes the app's session fresh,
+/// only for the app holding the secret (a reauth start link sent to
+/// someone else comes back to their device, without it).
 pub async fn redeem(State(app): State<Arc<App>>, headers: HeaderMap, ip: ClientIp, Json(r): Json<Redeem>) -> ApiResult<Json<Value>> {
-    let token = redeemed(&r)?;
-    // Made in the system browser, the app's from here: Signed-In Devices
-    // names the app, not the browser it went through.
-    crate::signed_in::taken_by(&app, &token, &crate::signed_in::From::of(&headers, &ip));
-    Ok(Json(json!({ "token": token })))
+    match redeemed(&r)? {
+        Handoff::Session(token) => {
+            // Made in the system browser, the app's from here: Signed-In
+            // Devices names the app, not the browser it went through.
+            crate::signed_in::taken_by(&app, &token, &crate::signed_in::From::of(&headers, &ip));
+            Ok(Json(json!({ "token": token })))
+        }
+        Handoff::Fresh(session) => {
+            confirmed().lock().unwrap().insert(session, Instant::now());
+            Ok(Json(json!({ "confirmed": true })))
+        }
+    }
 }
 
-/// The session a one-time code stands for, given to whoever holds the
-/// secret it was started with; the code is used up either way.
-fn redeemed(r: &Redeem) -> ApiResult<String> {
+/// What a one-time code stands for, given to whoever holds the secret it
+/// was started with; the code is used up either way.
+fn redeemed(r: &Redeem) -> ApiResult<Handoff> {
     let found = {
         let mut all = handoffs().lock().unwrap();
         all.retain(|_, (_, _, at)| at.elapsed() < HANDOFF_FOR);
         all.remove(&r.code)
     };
     match found {
-        Some((token, challenge, _)) if challenge_of(&r.verifier) == challenge => Ok(token),
+        Some((handoff, challenge, _)) if challenge_of(&r.verifier) == challenge => Ok(handoff),
         _ => Err(ApiError::new(StatusCode::BAD_REQUEST, "That sign-in ran out. Try again.")),
     }
 }
@@ -525,14 +571,24 @@ pub async fn start(
     };
     let to_account = q.next.as_deref() == Some("account");
     let challenge = q.challenge.clone().filter(|c| for_app && challenge_ok(c));
-    // The app's own sign-in comes back as a code only its secret redeems;
-    // without one the session would go back in the link itself.
-    if for_app && link.is_none() && again.is_none() && challenge.is_none() {
+    // The app's sign-in, and its signing in again, come back as a code only
+    // its secret redeems; without one the session would go back in the link
+    // itself, or a session be made fresh by whoever's device the link
+    // reached. (Adding a method has a challenge too: [ask_link] wants it.)
+    if for_app && link.is_none() && challenge.is_none() {
         return failed(for_app, ret.as_deref(), "Update the Periscope app to sign in this way.");
     }
+    // A browser's is tied to that browser.
+    let browser = (!for_app).then(|| random_token(24));
     let redirect = redirect_url(&app, &headers);
-    match begin(&p, &redirect, for_app, ret.clone(), challenge, link, again, to_account).await {
-        Ok(url) => Redirect::to(&url).into_response(),
+    match begin(&p, &redirect, for_app, ret.clone(), challenge, link, again, to_account, browser.clone()).await {
+        Ok(url) => {
+            let mut response = Redirect::to(&url).into_response();
+            if let Some(b) = &browser {
+                response.headers_mut().append(header::SET_COOKIE, browser_cookie(&app, b, PENDING_FOR.as_secs()));
+            }
+            response
+        }
         Err(e) => {
             crate::log_line!("sso: couldn't start {}: {e:#}", p.name);
             failed(for_app, ret.as_deref(), &format!("{} didn't answer. Check its address in Settings.", p.name))
@@ -564,6 +620,7 @@ async fn begin(
     link: Option<i64>,
     reauth: Option<(i64, String)>,
     to_account: bool,
+    browser: Option<String>,
 ) -> anyhow::Result<String> {
     let http = http()?;
     let client = client!(p, redirect, &http);
@@ -573,6 +630,11 @@ async fn begin(
         .set_pkce_challenge(challenge);
     for scope in p.scopes.split_whitespace().filter(|s| *s != "openid") {
         request = request.add_scope(Scope::new(scope.to_owned()));
+    }
+    // Signing in again means signing in, not the provider waving its own
+    // session through.
+    if reauth.is_some() {
+        request = request.add_prompt(CoreAuthPrompt::Login);
     }
     let (url, state, nonce) = request.url();
     let mut waiting = pending().lock().unwrap();
@@ -590,6 +652,7 @@ async fn begin(
             link,
             reauth,
             to_account,
+            browser,
             at: Instant::now(),
         },
     );
@@ -626,6 +689,16 @@ pub async fn callback(
     headers: HeaderMap,
     ip: ClientIp,
 ) -> Response {
+    let mut response = came_back(&app, q, &headers, &ip).await;
+    // The browser's tie to this sign-in is used up, whatever happened.
+    if browser_of(&headers).is_some() {
+        response.headers_mut().append(header::SET_COOKIE, browser_cookie(&app, "", 0));
+    }
+    response
+}
+
+async fn came_back(app: &Arc<App>, q: CallbackQuery, headers: &HeaderMap, ip: &ClientIp) -> Response {
+    let (app, headers, ip) = (app.as_ref(), headers, ip);
     let Some(state) = q.state.clone() else {
         return failed(false, None, "That sign-in didn't come from here.");
     };
@@ -635,6 +708,18 @@ pub async fn callback(
     };
     let for_app = wait.app;
     let ret = wait.ret.as_deref();
+    // A browser's must come back to the browser it started in.
+    if let Some(started) = &wait.browser
+        && browser_of(headers).as_deref() != Some(started.as_str())
+    {
+        crate::log_line!("sso: a sign-in came back to a browser that didn't start it");
+        let message = "That sign-in was started in another browser. Start it again here.";
+        return if wait.reauth.is_some() || wait.link.is_some() {
+            Redirect::to(&format!("/account?sso_error={}", encode(message))).into_response()
+        } else {
+            failed(false, None, message)
+        };
+    }
     if app.limits.check(&ip, Guess::SignIn).is_err() {
         return failed(for_app, ret, "Too many tries. Wait a minute, then try again.");
     }
@@ -659,33 +744,35 @@ pub async fn callback(
     // theirs here; their session is then fresh for a while.
     if let Some((uid, session)) = &wait.reauth {
         let back = for_app.then(|| ret.unwrap_or(APP_RETURN));
-        let theirs = app
-            .db
-            .lock()
-            .unwrap()
-            .query_row("SELECT user_id FROM oidc_links WHERE provider_id = ?1 AND subject = ?2", params![p.id, who.subject], |r| r.get::<_, i64>(0))
-            .optional()
-            .ok()
-            .flatten()
-            == Some(*uid);
-        if !theirs {
+        if !signs_in_as(&app.db.lock().unwrap(), p.id, &who.subject, *uid) {
             let message = format!("That {} account isn't the one you sign in with here.", p.name);
             return match back {
                 Some(back) => back_with(back, &format!("error={}", encode(&message))),
                 None => Redirect::to(&format!("/account?sso_error={}", encode(&message))).into_response(),
             };
         }
-        confirmed().lock().unwrap().insert(session.clone(), Instant::now());
-        return match back {
-            Some(back) => back_with(back, "confirmed=1"),
-            None => Redirect::to("/account?confirmed=1").into_response(),
+        return match (back, &wait.challenge) {
+            // The app's: fresh only once it redeems the code with its
+            // secret (start refuses an app's without a challenge).
+            (Some(back), Some(challenge)) => {
+                let code = random_token(32);
+                handoffs().lock().unwrap().insert(code.clone(), (Handoff::Fresh(session.clone()), challenge.clone(), Instant::now()));
+                back_with(back, &format!("code={code}"))
+            }
+            (Some(back), None) => back_with(back, &format!("error={}", encode("Update the Periscope app to sign in this way."))),
+            // A browser's came back to the browser that started it (checked
+            // above), the one with this session.
+            (None, _) => {
+                confirmed().lock().unwrap().insert(session.clone(), Instant::now());
+                Redirect::to("/account?confirmed=1").into_response()
+            }
         };
     }
     // Adding it to someone signed in already: asked first, by them.
     if let Some(uid) = wait.link {
-        return ask_link(&app, &p, uid, &who, for_app.then(|| ret.unwrap_or(APP_RETURN)), wait.challenge.clone());
+        return ask_link(app, &p, uid, &who, for_app.then(|| ret.unwrap_or(APP_RETURN)), wait.challenge.clone());
     }
-    let (uid, name, how) = match resolve(&app, &p, &who, &ip) {
+    let (uid, name, how) = match resolve(app, &p, &who, ip) {
         Ok(found) => found,
         Err(message) => {
             activity::record(
@@ -704,7 +791,7 @@ pub async fn callback(
     if for_app && wait.challenge.is_none() {
         return failed(for_app, ret, "Update the Periscope app to sign in this way.");
     }
-    let token = match start_session(&app, uid, &crate::signed_in::From::of(&headers, &ip)) {
+    let token = match start_session(app, uid, &crate::signed_in::From::of(headers, ip)) {
         Ok(t) => t,
         Err(e) => {
             crate::log_line!("sso: no session: {e:#}");
@@ -726,14 +813,24 @@ pub async fn callback(
             return failed(for_app, ret, "Update the Periscope app to sign in this way.");
         };
         let code = random_token(32);
-        handoffs().lock().unwrap().insert(code.clone(), (token, challenge, Instant::now()));
+        handoffs().lock().unwrap().insert(code.clone(), (Handoff::Session(token), challenge, Instant::now()));
         return Redirect::to(&format!("{back}{join}code={code}")).into_response();
     }
     let mut response = Redirect::to(if wait.to_account { "/account" } else { "/" }).into_response();
     response
         .headers_mut()
-        .insert(header::SET_COOKIE, session_cookie(&app, &token, SESSION_DAYS * 86_400));
+        .insert(header::SET_COOKIE, session_cookie(app, &token, SESSION_DAYS * 86_400));
     response
+}
+
+/// Whether [subject] at [provider] is how [uid] signs in here (signing in
+/// again must be as the same person, not any account at the provider).
+fn signs_in_as(db: &rusqlite::Connection, provider: i64, subject: &str, uid: i64) -> bool {
+    db.query_row("SELECT user_id FROM oidc_links WHERE provider_id = ?1 AND subject = ?2", params![provider, subject], |r| r.get::<_, i64>(0))
+        .optional()
+        .ok()
+        .flatten()
+        == Some(uid)
 }
 
 /// The code traded for a signed ID token, which the library checks (its
@@ -1662,7 +1759,7 @@ mod tests {
     async fn a_code_works_once_and_only_with_its_secret() {
         let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
         let put = |code: &str| {
-            handoffs().lock().unwrap().insert(code.to_owned(), ("session".to_owned(), challenge_of(verifier), Instant::now()));
+            handoffs().lock().unwrap().insert(code.to_owned(), (Handoff::Session("session".to_owned()), challenge_of(verifier), Instant::now()));
         };
         let ask = |code: &str, v: &str| redeemed(&Redeem { code: code.to_owned(), verifier: v.to_owned() });
         put("c1");
@@ -1670,7 +1767,7 @@ mod tests {
         assert!(ask("c1", verifier).is_err(), "a wrong try uses the code up");
         put("c2");
         match ask("c2", verifier) {
-            Ok(token) => assert_eq!(token, "session"),
+            Ok(token) => assert_eq!(token, Handoff::Session("session".to_owned())),
             Err(_) => panic!("the right secret should redeem it"),
         }
         assert!(ask("c2", verifier).is_err(), "and so does a right one");
@@ -1731,5 +1828,113 @@ mod tests {
     fn messages_are_encoded_for_a_query() {
         assert_eq!(encode("a b&c"), "a%20b%26c");
         assert_eq!(encode("Fine-1.x"), "Fine-1.x");
+    }
+
+    fn pending_reauth(state: &str, app: bool, challenge: Option<String>, browser: Option<&str>, session: &str) {
+        pending().lock().unwrap().insert(
+            state.to_owned(),
+            Pending {
+                provider: 1,
+                verifier: "v".into(),
+                nonce: "n".into(),
+                app,
+                ret: None,
+                challenge,
+                link: None,
+                reauth: Some((1, session.to_owned())),
+                to_account: true,
+                browser: browser.map(str::to_owned),
+                at: Instant::now(),
+            },
+        );
+    }
+
+    fn location(r: &Response) -> String {
+        r.headers().get(header::LOCATION).and_then(|v| v.to_str().ok()).unwrap_or_default().to_owned()
+    }
+
+    fn with_cookie(c: &str) -> HeaderMap {
+        let mut h = HeaderMap::new();
+        h.insert(header::COOKIE, c.parse().unwrap());
+        h
+    }
+
+    #[tokio::test]
+    async fn signing_in_again_counts_only_in_the_browser_that_started_it() {
+        let app = crate::test_app(&std::env::temp_dir().join(format!("periscope-oidc-bound-{}", std::process::id())));
+        let ip = ClientIp(Some("192.0.2.9".into()));
+        // Started in browser A (its cookie "a-browser"), the provider's
+        // page sent to someone else, whose browser B comes back with it.
+        for (state, cookie) in [("st-none", None), ("st-other", Some("periscope_sso=b-browser")), ("st-session-only", Some("periscope_session=x"))] {
+            pending_reauth(state, false, None, Some("a-browser"), "stolen-session");
+            let q = CallbackQuery { code: Some("c".into()), state: Some(state.into()), error: None, error_description: None };
+            let r = callback(State(app.clone()), Query(q), cookie.map(with_cookie).unwrap_or_default(), ip.clone()).await;
+            assert!(location(&r).starts_with("/account?sso_error="), "{state}: {}", location(&r));
+            assert!(!confirmed().lock().unwrap().contains_key("stolen-session"), "{state} made the session fresh");
+            // Used up: the state can't be tried again from browser A.
+            assert!(pending().lock().unwrap().get(state).is_none());
+        }
+        // An ordinary sign-in brought to another browser signs nobody in.
+        pending().lock().unwrap().insert(
+            "st-login".into(),
+            Pending { provider: 1, verifier: "v".into(), nonce: "n".into(), app: false, ret: None, challenge: None, link: None, reauth: None, to_account: false, browser: Some("a-browser".into()), at: Instant::now() },
+        );
+        let q = CallbackQuery { code: Some("c".into()), state: Some("st-login".into()), error: None, error_description: None };
+        let r = callback(State(app.clone()), Query(q), HeaderMap::new(), ip.clone()).await;
+        assert!(location(&r).starts_with("/?sso_error="), "{}", location(&r));
+        assert!(r.headers().get(header::SET_COOKIE).is_none(), "no session cookie");
+    }
+
+    #[tokio::test]
+    async fn an_app_signs_in_or_in_again_only_with_its_challenge() {
+        let app = crate::test_app(&std::env::temp_dir().join(format!("periscope-oidc-challenge-{}", std::process::id())));
+        app.db.lock().unwrap().execute_batch(
+            "INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Kim', 'kim', '', 'member', 0);
+             INSERT INTO oidc_providers (id, name, issuer, client_id, client_secret, created) VALUES (1, 'Idp', 'http://192.0.2.7', 'c', 's', 0);",
+        ).unwrap();
+        let ip = ClientIp(Some("192.0.2.9".into()));
+        let start_with = |q: &str| {
+            let q: Query<StartQuery> = Query::try_from_uri(&format!("/s?{q}").parse().unwrap()).unwrap();
+            start(State(app.clone()), Path(1), q, Err(ApiError::new(StatusCode::UNAUTHORIZED, "")), HeaderMap::new(), ip.clone())
+        };
+        let r = start_with("app=1").await;
+        assert!(location(&r).starts_with("periscope://oidc-callback/?error=Update"), "{}", location(&r));
+        tickets().lock().unwrap().insert("t1".into(), (1, "app-session".into(), Instant::now()));
+        let r = start_with("app=1&reauth=1&ticket=t1").await;
+        assert!(location(&r).starts_with("periscope://oidc-callback/?error=Update"), "{}", location(&r));
+        // At the callback too, for one waiting from before (no challenge).
+        pending_reauth("st-app", true, None, None, "app-session");
+        let q = CallbackQuery { code: None, state: Some("st-app".into()), error: Some("access_denied".into()), error_description: None };
+        let r = callback(State(app.clone()), Query(q), HeaderMap::new(), ip.clone()).await;
+        assert!(location(&r).starts_with("periscope://oidc-callback/?error="));
+        assert!(!confirmed().lock().unwrap().contains_key("app-session"));
+    }
+
+    #[test]
+    fn an_apps_signing_in_again_is_fresh_only_once_redeemed_with_its_secret() {
+        let verifier = "the-apps-own-secret-the-apps-own-secret-xyz";
+        handoffs().lock().unwrap().insert("f1".into(), (Handoff::Fresh("app-fresh".into()), challenge_of(verifier), Instant::now()));
+        assert!(redeemed(&Redeem { code: "f1".into(), verifier: "someone-elses-secret-someone-elses-secret-00".into() }).is_err());
+        assert!(!confirmed().lock().unwrap().contains_key("app-fresh"));
+        handoffs().lock().unwrap().insert("f2".into(), (Handoff::Fresh("app-fresh".into()), challenge_of(verifier), Instant::now()));
+        assert_eq!(redeemed(&Redeem { code: "f2".into(), verifier: verifier.into() }).unwrap(), Handoff::Fresh("app-fresh".into()));
+    }
+
+    #[test]
+    fn signing_in_again_must_be_as_the_same_person() {
+        let dir = std::env::temp_dir().join(format!("periscope-oidc-same-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        db.execute_batch(
+            "INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Kim', 'kim', '', 'member', 0), (2, 'Lee', 'lee', '', 'member', 0);
+             INSERT INTO oidc_providers (id, name, issuer, client_id, client_secret, created) VALUES (1, 'Idp', 'http://192.0.2.7', 'c', 's', 0), (2, 'Other', 'http://192.0.2.8', 'c', 's', 0);
+             INSERT INTO oidc_links (provider_id, subject, user_id) VALUES (1, 'kim-sub', 1), (1, 'lee-sub', 2);",
+        ).unwrap();
+        assert!(signs_in_as(&db, 1, "kim-sub", 1));
+        assert!(!signs_in_as(&db, 1, "lee-sub", 1), "another person's account at the provider");
+        assert!(!signs_in_as(&db, 1, "nobody", 1), "an account not linked here");
+        assert!(!signs_in_as(&db, 2, "kim-sub", 1), "the same subject at another provider");
+        drop(db);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

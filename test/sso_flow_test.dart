@@ -19,18 +19,21 @@ Future<void> _get(Uri uri) async {
 void main() {
   const provider = SsoProvider(3, 'Dex');
   final flow = SsoFlow.instance;
-  setUp(() => flow.forceLink = false);
+  setUp(() {
+    flow.forceLink = false;
+    flow.redeem = (base, code, verifier) async => 'session-for-$code';
+  });
 
-  test('the token comes back on this computer\'s own loopback', () async {
+  test('the code comes back on this computer\'s own loopback', () async {
     Uri? asked;
     flow.open = (uri) async {
       asked = uri;
       final back = Uri.parse(uri.queryParameters['return']!);
-      await _get(back.replace(queryParameters: {'token': 'abc123'}));
+      await _get(back.replace(queryParameters: {'code': 'abc123'}));
       return true;
     };
     final token = await flow.run('periscope.example.com', provider);
-    expect(token, 'abc123');
+    expect(token, 'session-for-abc123');
     expect(asked!.path, '/auth/oidc/3/start');
     expect(asked!.queryParameters['app'], '1');
     expect(asked!.queryParameters['return'], startsWith('http://127.0.0.1:'));
@@ -58,12 +61,15 @@ void main() {
     flow.open = (uri) async {
       final back = Uri.parse(uri.queryParameters['return']!);
       await _get(
-        back.replace(path: '/other', queryParameters: {'token': 'nope'}),
+        back.replace(path: '/other', queryParameters: {'code': 'nope'}),
       );
-      await _get(back.replace(queryParameters: {'token': 'real'}));
+      await _get(back.replace(queryParameters: {'code': 'real'}));
       return true;
     };
-    expect(await flow.run('periscope.example.com', provider), 'real');
+    expect(
+      await flow.run('periscope.example.com', provider),
+      'session-for-real',
+    );
   });
 
   test('on Android it waits for the link the app is opened with', () async {
@@ -71,11 +77,64 @@ void main() {
     flow.open = (uri) async {
       expect(uri.queryParameters.containsKey('return'), isFalse);
       Future<void>.delayed(Duration.zero, () {
-        flow.deliver(Uri.parse('periscope://oidc-callback/?token=xyz'));
+        flow.deliver(Uri.parse('periscope://oidc-callback/?code=xyz'));
       });
       return true;
     };
-    expect(await flow.run('periscope.example.com', provider), 'xyz');
+    expect(
+      await flow.run('periscope.example.com', provider),
+      'session-for-xyz',
+    );
+  });
+
+  test('a session in the link itself is never taken', () async {
+    // Anything can open periscope:// links: one carrying a session would
+    // sign the app in to whoever made it.
+    flow.forceLink = true;
+    flow.open = (uri) async {
+      Future<void>.delayed(Duration.zero, () {
+        flow.deliver(Uri.parse('periscope://oidc-callback/?token=theirs'));
+      });
+      return true;
+    };
+    await expectLater(
+      flow.run('periscope.example.com', provider),
+      throwsA(isA<ServerException>()),
+    );
+  });
+
+  test('signing in again is fresh only through this app\'s secret', () async {
+    String? challenge;
+    flow.open = (uri) async {
+      expect(uri.queryParameters['reauth'], '1');
+      expect(uri.queryParameters['ticket'], 't9');
+      challenge = uri.queryParameters['challenge'];
+      final back = Uri.parse(uri.queryParameters['return']!);
+      await _get(back.replace(queryParameters: {'code': 'again'}));
+      return true;
+    };
+    String? confirmed;
+    flow.confirm = (base, code, verifier) async {
+      expect(code, 'again');
+      final hashed = base64Url
+          .encode(sha256.convert(utf8.encode(verifier)).bytes)
+          .replaceAll('=', '');
+      expect(hashed, challenge);
+      confirmed = base;
+    };
+    await flow.signInAgain('periscope.example.com', provider, 't9');
+    expect(confirmed, 'https://periscope.example.com');
+    expect(challenge, hasLength(43));
+    // The old answer, a bare "confirmed" with no code, isn't believed.
+    flow.open = (uri) async {
+      final back = Uri.parse(uri.queryParameters['return']!);
+      await _get(back.replace(queryParameters: {'confirmed': '1', 'code': ''}));
+      return true;
+    };
+    await expectLater(
+      flow.signInAgain('periscope.example.com', provider, 't10'),
+      throwsA(isA<ServerException>()),
+    );
   });
 
   test(
