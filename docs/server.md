@@ -494,10 +494,16 @@ the bar takes every one shown) and a bar comes up with what you can do to all of
 **Move** to a group, **Add Tag**, **Remove Tag**, **Update Agent**
 (admins) and **Remove**. Each computer is tried on its own, and the answer
 lists every one with what happened ("Wake sent over its network", "It's
-offline, so it can't be told"), so nothing half-fails without a word.
+offline, so it can't be told"), so nothing half-fails without a word. After
+a bulk **Wake**, the cards it went for say Waking until they're online, and
+one notice says how it ended: all awake, or which haven't answered, with
+**Wake Again**.
 
 When a computer is off, its page offers **Wake** (for one that reported a
-network address and was left set to wake from the network). The server asks
+network address and was left set to wake from the network) to its owner and
+admins; someone it's shared with sees who can wake it instead. A wake that
+couldn't be sent says why, with **Try Again**, and a computer that came
+online by itself just then counts as awake. The server asks
 an online computer on the same network to send the wake, since the
 server itself usually can't reach that network; it also sends one straight
 out when it's on the network itself. So one always-on computer per site is

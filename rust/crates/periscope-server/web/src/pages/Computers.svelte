@@ -50,8 +50,9 @@
   // onOpen(id): a computer's page; onOpenHost(host, view): a saved host's
   // terminal or desktop ('files' for its files); onOpenFiles(id): a
   // computer's files. gateway: the server opens saved hosts (the web terminal
-  // is on).
-  let { user, onOpen, onOpenHost, onOpenFiles, gateway = false } = $props();
+  // is on); null while that isn't known, with gatewayError when asking failed
+  // (onRetryGateway asks again; Shell also does by itself).
+  let { user, onOpen, onOpenHost, onOpenFiles, gateway = false, gatewayError = '', onRetryGateway = () => {} } = $props();
   const admin = $derived(user.role === 'admin');
 
   // ---- What's listed ----
@@ -89,8 +90,12 @@
     }
   }
   async function loadHosts() {
-    // Not known yet (Shell is asking): nothing decided on an empty list.
-    if (gateway === null) return;
+    // Not known yet (Shell is asking): nothing decided on an empty list. If
+    // asking failed, the computers show meanwhile, with the error.
+    if (gateway === null) {
+      if (gatewayError) hosts = hosts ?? [];
+      return;
+    }
     if (!gateway) {
       hosts = [];
       return;
@@ -365,6 +370,25 @@
     loadDevices();
     if (up) toast(t('hostsAwake', { host: d.name }), { action: { label: t('commonConnect'), run: () => openSession(`/connect/${d.id}`) } });
     else toast(t('hostsNotAwake', { host: d.name }), { ms: 10000, action: { label: t('hostsWakeAgain'), run: () => wakeDevice(d) } });
+  }
+  // After a bulk Wake: the computers it went for say Waking on their cards
+  // until they're online (the list is fetched every 5 s anyway), and one
+  // notice says how it ended, as the app's. One alone, as a single wake.
+  async function watchWoken(ids) {
+    const ds = (devices ?? []).filter((d) => ids.includes(d.id));
+    if (ds.length === 1) return watchDevice(ds[0]);
+    if (!ds.length) return;
+    const since = Date.now();
+    woke = { ...woke, ...Object.fromEntries(ds.map((d) => [d.id, since])) };
+    const isOn = (d) => (devices ?? []).some((x) => x.id === d.id && x.online);
+    while (Date.now() - since < 90_000 && !ds.every(isOn)) await new Promise((ok) => setTimeout(ok, 2000));
+    // Those woken again since are watched by that wake.
+    const mine = ds.filter((d) => woke[d.id] === since);
+    if (!mine.length) return;
+    woke = { ...woke, ...Object.fromEntries(mine.map((d) => [d.id, 0])) };
+    const late = mine.filter((d) => !isOn(d));
+    if (!late.length) toast(t('bulkWakeAwake', { count: mine.length }));
+    else toast(t('bulkWakeLate', { names: andList(late.map((d) => d.name)), count: late.length }), { ms: 10000, action: { label: t('hostsWakeAgain'), run: () => { bulkFor = { devices: late, hosts: [] }; bulk = 'wake'; } } });
   }
   async function watchHost(h) {
     if (watching[h.id]) return;
@@ -825,7 +849,8 @@
 </div>
 
 {#if error && devices}<LoadError {error} onRetry={loadDevices} />{/if}
-{#if hostError}<LoadError error={hostError} onRetry={loadHosts} />{/if}
+{#if hostError}<LoadError error={hostError} onRetry={loadHosts} />
+{:else if gateway === null && gatewayError}<LoadError error={gatewayError} onRetry={onRetryGateway} />{/if}
 
 {#if !devices || !hosts}
   {#if error}<LoadError {error} onRetry={loadDevices} />{:else}<Spinner />{/if}
@@ -983,7 +1008,7 @@
     </button>
     <button type="button" class="choice" disabled={!gateway} onclick={() => choose('host')}>
       <span class="ic"><Icon name="plus" size={22} /></span>
-      <span class="ct"><b>{t('hostsAdd')}</b><span>{gateway ? t('hostsAddHostBody') : admin ? t('computersHostsOffAdmin') : t('computersHostsOff')}</span></span>
+      <span class="ct"><b>{t('hostsAdd')}</b><span>{gateway !== false ? t('hostsAddHostBody') : admin ? t('computersHostsOffAdmin') : t('computersHostsOff')}</span></span>
     </button>
     {#if gateway}
       <button type="button" class="choice" onclick={() => choose('import')}>
@@ -1004,7 +1029,7 @@
   <BulkDialog action={bulk} devices={bulkFor?.devices ?? chosen} hosts={bulkFor?.hosts ?? chosenHosts} groups={allGroups} current={bulkFor?.current}
     synced={!!synced}
     tags={bulk === 'tag_remove' ? [...new Set([...chosen.flatMap((d) => d.tags ?? []), ...chosenHosts.flatMap((h) => h.options?.tags ?? [])])].sort() : allTags}
-    onClose={(done) => { const one = !!bulkFor; bulk = null; bulkFor = null; if (done) { if (!one) clearPicks(); loadDevices(); loadHosts(); } }} />
+    onClose={(done, woken = []) => { const one = !!bulkFor; bulk = null; bulkFor = null; if (done) { if (!one) clearPicks(); loadDevices(); loadHosts(); } if (woken.length) watchWoken(woken); }} />
 {/if}
 
 {#if flow}

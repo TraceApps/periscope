@@ -192,6 +192,8 @@ class HostStore extends ChangeNotifier {
       ...host.toJson(),
       'id': _uuid.v4(),
       'label': '${host.label} Copy',
+      // As the web console's Duplicate: the copy isn't a favorite.
+      'favorite': false,
       'lastConnected': null,
       'modified': DateTime.now().toUtc().toIso8601String(),
     };

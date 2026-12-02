@@ -99,6 +99,22 @@ void main() {
       );
     });
 
+    test('a duplicate is "{name} Copy", not a favorite, next to it', () async {
+      final store = HostStore(directoryOverride: tmp);
+      await store.load();
+      final h = await store.add(
+        label: 'Desk',
+        address: '192.0.2.10',
+        protocol: Protocol.rdp,
+      );
+      await store.update(h.copyWith(favorite: true));
+      final copy = await store.duplicate(store.hosts.single);
+      expect(copy.label, 'Desk Copy');
+      expect(copy.favorite, isFalse);
+      expect(store.hosts.first.favorite, isTrue);
+      expect(store.hosts.map((x) => x.label), <String>['Desk', 'Desk Copy']);
+    });
+
     test('removing a host persists the removal', () async {
       final store = HostStore(directoryOverride: tmp);
       await store.load();

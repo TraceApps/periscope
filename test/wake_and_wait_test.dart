@@ -61,11 +61,30 @@ void main() {
           arpCaveat: false,
           error: 'no route',
         ),
-        isUp: () async => polled = true,
+        isUp: () async {
+          polled = true;
+          return false;
+        },
       );
       final events = collect(async, w);
       expect(events.single, isA<WakeFailed>());
-      expect(polled, isFalse);
+      // Asked once whether it's up anyway, and it isn't.
+      expect(polled, isTrue);
+    });
+  });
+
+  test('a packet that cannot be sent to one already up is awake', () {
+    fakeAsync((async) {
+      final w = WakeAndWait(
+        sendPacket: () async => const WakeResult(
+          targets: <String>[],
+          arpCaveat: false,
+          error: 'Desk is already on.',
+        ),
+        isUp: () async => true,
+      );
+      final events = collect(async, w);
+      expect(events.single, isA<WakeUp>());
     });
   });
 

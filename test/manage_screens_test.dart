@@ -75,6 +75,10 @@ class _Fake {
   /// Desk's detailed logging is kept on (turned on from its page).
   bool diagnosticsKeep = false;
 
+  /// Laptop's page, as someone it's shared with sees it (not theirs to
+  /// manage) when false.
+  bool laptopManage = true;
+
   static const Map<String, Object?> desk = <String, Object?>{
     'id': 1,
     'name': 'Desk',
@@ -419,11 +423,20 @@ class _Fake {
           ],
         });
       case ('POST', '/api/devices/bulk'):
+        // Each computer asked for, answered as done.
+        final ids = ((jsonDecode(r.body) as Map)['ids'] as List).cast<int>();
+        final all = devices ?? <Map<String, Object?>>[desk, laptop];
         return ok({
           'results': [
-            {'id': 2, 'name': 'Laptop', 'ok': true, 'message': 'Wake sent.'},
+            for (final id in ids)
+              {
+                'id': id,
+                'name': all.firstWhere((d) => d['id'] == id)['name'],
+                'ok': true,
+                'message': 'Wake sent.',
+              },
           ],
-          'ok': 1,
+          'ok': ids.length,
           'failed': 0,
         });
       case ('POST', '/api/deploy/update'):
@@ -544,6 +557,7 @@ class _Fake {
       case ('GET', '/api/devices/2'):
         return ok({
           ...laptop,
+          'manage': laptopManage,
           'machine': {
             'addresses': [
               {
@@ -1044,6 +1058,43 @@ void main() {
       '/api/devices/bulk',
       '{"ids":[1],"action":"wake"}',
     ));
+  });
+
+  testWidgets('Computers: a bulk Wake says Waking on each card, then how it '
+      'ended in one notice', (tester) async {
+    final fake = await open(
+      tester,
+      const HostsScreen(),
+      before: (f) => f.devices = <Map<String, Object?>>[
+        {..._Fake.desk, 'online': false, 'can_wake': true},
+        _Fake.laptop,
+      ],
+    );
+    final server = AppScope.of(tester.element(find.byType(HostsScreen))).server!;
+    await tester.runAsync(server.refresh);
+    await settle(tester);
+    await tester.longPress(find.text('Laptop'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select All'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(TextButton, 'Wake'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+    await tester.pump();
+    expect(fake.changes.last.$3, '{"ids":[1,2],"action":"wake"}');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Waking…'), findsNWidgets(2));
+    // Neither comes up: after a minute and a half, one notice for both.
+    for (var i = 0; i < 50; i++) {
+      await tester.pump(const Duration(seconds: 2));
+    }
+    expect(find.text("Desk and Laptop haven't answered yet."), findsOneWidget);
+    expect(find.text('Wake Again'), findsOneWidget);
+    expect(find.text('Waking…'), findsNothing);
+    await tester.pump(const Duration(seconds: 12));
   });
 
   testWidgets('Computers: a card says whose it is, its tags narrow the '
@@ -1882,6 +1933,26 @@ void main() {
       find.text('Lowest 1.0 ms, average 1.1 ms, highest 1.2 ms, 1 of 4 lost'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('an asleep computer shared with you says who can wake it, '
+      'instead of a Connect that is off for no reason', (tester) async {
+    await open(
+      tester,
+      const ComputerScreen(2),
+      role: 'member',
+      before: (f) => f.laptopManage = false,
+    );
+    expect(find.text('Asleep. Jay or an admin can wake it.'), findsOneWidget);
+    expect(find.text('Wake and Connect'), findsNothing);
+  });
+
+  testWidgets('its owner gets Wake and Connect, and no such line', (
+    tester,
+  ) async {
+    await open(tester, const ComputerScreen(2));
+    expect(find.text('Asleep. Jay or an admin can wake it.'), findsNothing);
+    expect(find.text('Wake and Connect'), findsOneWidget);
   });
 
   testWidgets("a health check that fails doesn't keep Server shut", (

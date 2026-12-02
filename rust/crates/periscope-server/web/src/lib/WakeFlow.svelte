@@ -174,6 +174,16 @@
         } catch (e) {
           if (!live()) return;
           note(`wake 1 not sent: ${e.message}`, e.data?.log);
+          // It may have come on by itself meanwhile (a computer whose agent
+          // connected a moment ago is "already on"): then it's awake, not a
+          // wake that failed.
+          if (await answers(host)) {
+            if (!live()) return;
+            note('it is already up');
+            awake();
+            return;
+          }
+          if (!live()) return;
           phase = 'failed';
           failure = e.message;
           return;
@@ -195,9 +205,7 @@
         if (await answers(host)) {
           if (!live()) return;
           note(`up after ${Math.round((Date.now() - start) / 1000)} s`);
-          phase = 'up';
-          // A beat so "awake" registers before the session replaces it.
-          if (mode === 'connect') setTimeout(() => { if (live()) done('up'); }, 450);
+          awake();
           return;
         }
         if (Date.now() - lastSend >= RESEND) {
@@ -225,6 +233,13 @@
       clearInterval(tick);
       if (live()) elapsed = Date.now() - start;
     }
+  }
+
+  // It's up: a beat so "awake" registers before the session replaces it.
+  function awake() {
+    const mine = run;
+    phase = 'up';
+    if (mode === 'connect') setTimeout(() => { if (mine === run) done('up'); }, 450);
   }
 
   // A line for Details, with the time into the wait, then the server's own
@@ -342,11 +357,13 @@
         {#if mode === 'connect'}
           <button class="button text" type="button" onclick={() => done('cancel')}>{t('commonCancel')}</button>
           {#if phase === 'timedout'}<button class="button" type="button" onclick={() => wait(false)}>{t('wakeKeepTrying')}</button>{/if}
+          {#if phase === 'failed'}<button class="button" type="button" onclick={() => wait(false)}>{t('commonTryAgain')}</button>{/if}
           {#if phase !== 'up'}<button class="button primary" type="button" onclick={() => done('anyway')}>{t('wakeConnectAnyway')}</button>{/if}
         {:else}
           <button class="button text" type="button" onclick={close}>{t('commonClose')}</button>
           {#if phase === 'up'}<button class="button primary" type="button" onclick={() => done('connect')}>{t('commonConnect')}</button>{/if}
           {#if phase === 'timedout'}<button class="button primary" type="button" onclick={() => wait(false)}>{t('wakeKeepTrying')}</button>{/if}
+          {#if phase === 'failed'}<button class="button primary" type="button" onclick={() => wait(false)}>{t('commonTryAgain')}</button>{/if}
         {/if}
       </div>
     {/snippet}

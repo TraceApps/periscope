@@ -48,7 +48,14 @@ class _Fake {
   String? wakeVia;
   final List<Object?> wakeViaPuts = <Object?>[];
 
-  bool get online => wakes.isNotEmpty && checks >= upAfter;
+  /// The next wake is refused with this (status, sentence), once.
+  (int, String)? refuseWake;
+
+  /// It came online by itself just as it was woken (the server's 409
+  /// "already on").
+  bool cameUp = false;
+
+  bool get online => cameUp || (wakes.isNotEmpty && checks >= upAfter);
 
   Map<String, Object?> get laptop => <String, Object?>{
     'id': 2,
@@ -105,6 +112,15 @@ class _Fake {
         });
       case ('POST', '/api/devices/2/wake'):
         wakes.add(r.body);
+        if (refuseWake case (final status, final error)) {
+          refuseWake = null;
+          if (status == 409) cameUp = true;
+          return http.Response(
+            jsonEncode({'error': error}),
+            status,
+            headers: json,
+          );
+        }
         return ok({'ok': true, 'unicast': true});
       case ('DELETE', '/api/devices/2'):
         deletes.add(r.url);
@@ -235,6 +251,43 @@ void main() {
     expect(find.text('Keep Trying'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets("a wake the server couldn't send says why, and Try Again "
+      'sends it again', (tester) async {
+    final fake = _Fake()..refuseWake = (502, "Couldn't sign in to Router.");
+    await open(tester, fake);
+    await wake(tester, fake);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text("Couldn't Send the Wake"), findsOneWidget);
+    expect(find.text("Couldn't sign in to Router."), findsOneWidget);
+    expect(fake.wakes, hasLength(1));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('Try Again'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(fake.wakes, hasLength(2));
+    expect(find.text('Waking Laptop'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(seconds: 2));
+    }
+  });
+
+  testWidgets('a computer that came on just as it was woken is awake, not '
+      'a failed wake', (tester) async {
+    final fake = _Fake()..refuseWake = (409, 'Laptop is already on.');
+    await open(tester, fake);
+    await wake(tester, fake);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text("Couldn't Send the Wake"), findsNothing);
+    expect(find.text('Laptop Is Awake'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
   });
 

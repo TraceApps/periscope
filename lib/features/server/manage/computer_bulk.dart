@@ -23,7 +23,8 @@ Future<void> showAddComputer(BuildContext context, PeriscopeServer server) =>
 /// [also]: what the same action already did to saved hosts on this device,
 /// listed and counted with the computers' (with no [ids], [server] isn't
 /// asked at all). [summary]: the notice when nothing failed, from how many
-/// of them changed (a tag some already had); otherwise [done].
+/// of them changed (a tag some already had); otherwise [done]. [wentFor]:
+/// told the ids of the computers it went for (a bulk Wake watches them).
 Future<bool> runBulk(
   BuildContext context,
   PeriscopeServer? server,
@@ -35,6 +36,7 @@ Future<bool> runBulk(
   String? done,
   List<BulkResult> also = const <BulkResult>[],
   String Function(int changed, int total)? summary,
+  void Function(List<int> ids)? wentFor,
 }) async {
   final l = context.l10n;
   final results = <BulkResult>[...also];
@@ -54,6 +56,11 @@ Future<bool> runBulk(
       ) as Map;
     });
     if (!ok || result == null || !context.mounted) return false;
+    // The computers it went for, by id (a bulk Wake watches them).
+    wentFor?.call(<int>[
+      for (final r in (result!['results'] as List).cast<Map>())
+        if (r['ok'] == true && r['id'] is int) r['id'] as int,
+    ]);
     results.addAll(<BulkResult>[
       for (final r in (result!['results'] as List).cast<Map>())
         BulkResult(

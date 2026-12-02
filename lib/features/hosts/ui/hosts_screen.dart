@@ -471,8 +471,8 @@ class _HostsScreenState extends State<HostsScreen>
     final messenger = ScaffoldMessenger.of(context);
     final l = context.l10n;
     var state = Reachability.unknown;
-    final until = DateTime.now().add(const Duration(seconds: 90));
-    while (mounted && DateTime.now().isBefore(until)) {
+    final until = clock.now().add(const Duration(seconds: 90));
+    while (mounted && clock.now().isBefore(until)) {
       await Future<void>.delayed(const Duration(seconds: 2));
       if (!mounted) return;
       final server = scope.server;
@@ -504,6 +504,72 @@ class _HostsScreenState extends State<HostsScreen>
               action: SnackBarAction(
                 label: l.hostsWakeAgain,
                 onPressed: () => _wakeAny(host),
+              ),
+            ),
+    );
+  }
+
+  /// After a bulk Wake: the server's computers it went for ([ids]) say
+  /// Waking on their cards until they're online, and one notice says how it
+  /// ended (all awake, or which haven't answered, with Wake Again), as the
+  /// web console's. One alone is watched as a single wake is.
+  Future<void> _watchWakeMany(List<int> ids) async {
+    final scope = AppScope.of(context);
+    final server = scope.server;
+    if (server == null) return;
+    final ids0 = ids.map((id) => '${PeriscopeServer.hostPrefix}$id').toSet();
+    final hosts = server.hosts.where((h) => ids0.contains(h.id)).toList();
+    if (hosts.isEmpty) return;
+    if (hosts.length == 1) return _watchWake(hosts.single);
+    final mine = hosts.where((h) => _waking.add(h.id)).toList();
+    if (mine.isEmpty) return;
+    setState(() {});
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    final up = <String>{};
+    final until = clock.now().add(const Duration(seconds: 90));
+    while (mounted && clock.now().isBefore(until) && up.length < mine.length) {
+      await Future<void>.delayed(const Duration(seconds: 2));
+      if (!mounted) return;
+      await server.refresh();
+      if (!mounted) return;
+      setState(() {
+        for (final h in mine) {
+          final state = server.statusOf(h);
+          _status[h.id] = state;
+          if (state == Reachability.reachable) up.add(h.id);
+        }
+      });
+    }
+    if (!mounted) return;
+    setState(() => _waking.removeAll(mine.map((h) => h.id)));
+    final late = mine.where((h) => !up.contains(h.id)).toList();
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      late.isEmpty
+          ? SnackBar(content: Text(l.bulkWakeAwake(mine.length)))
+          : SnackBar(
+              duration: const Duration(seconds: 10),
+              content: Text(
+                l.bulkWakeLate(
+                  andList(late.map((h) => h.label).toList()),
+                  late.length,
+                ),
+              ),
+              action: SnackBarAction(
+                label: l.hostsWakeAgain,
+                onPressed: () => unawaited(
+                  runBulk(
+                    context,
+                    server,
+                    <int>[
+                      for (final h in late)
+                        int.parse(h.id.substring(PeriscopeServer.hostPrefix.length)),
+                    ],
+                    'wake',
+                    wentFor: (ids) => unawaited(_watchWakeMany(ids)),
+                  ),
+                ),
               ),
             ),
     );
@@ -1532,7 +1598,15 @@ class _HostsScreenState extends State<HostsScreen>
               // What only computers do shows when computers are picked.
               if (ids.isNotEmpty && server != null)
                 TextButton.icon(
-                  onPressed: () => after(runBulk(context, server, ids, 'wake')),
+                  onPressed: () => after(
+                    runBulk(
+                      context,
+                      server,
+                      ids,
+                      'wake',
+                      wentFor: (ids) => unawaited(_watchWakeMany(ids)),
+                    ),
+                  ),
                   icon: const Icon(PsIcons.lightning, size: 18),
                   label: Text(l.bulkWake),
                 ),
@@ -1691,6 +1765,20 @@ class _HostsScreenState extends State<HostsScreen>
           setState(
             () => _status[copy.id] = _status[host.id] ?? Reachability.unknown,
           );
+          // Said, with Edit for the copy, as the web console says it.
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(context.l10n.computersDuplicated(copy.label)),
+                action: SnackBarAction(
+                  label: context.l10n.commonEdit,
+                  onPressed: () => unawaited(
+                    _act(copy, HostAction.edit),
+                  ),
+                ),
+              ),
+            );
         }
       case HostAction.power:
         // A server's computer: its own address on its network (as wake

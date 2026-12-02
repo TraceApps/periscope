@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/core/settings/settings_store.dart';
@@ -175,5 +176,28 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump(const Duration(minutes: 1));
     expect(probe.rounds, 0);
+  });
+
+  // Not a recheck, but the same list: Duplicate says what it made, with
+  // Edit, as the web console's does.
+  testWidgets('Duplicate says what it made, with Edit for the copy', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
+    await open(tester, automatic: false);
+    await tester.tap(find.byTooltip('More').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Duplicate'));
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Duplicated as Desk Copy.'), findsOneWidget);
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Host'), findsOneWidget);
+    expect(find.text('Desk Copy'), findsWidgets);
   });
 }

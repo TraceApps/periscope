@@ -95,6 +95,14 @@ class WakeAndWait {
 
     var last = await send();
     if (!last.sent) {
+      // It may have come on by itself meanwhile (a server's computer whose
+      // agent connected a moment ago is "already on"): then it's awake,
+      // not a wake that failed.
+      if (await isUp()) {
+        log?.call('not sent, but it is already up');
+        yield WakeUp(watch.elapsed);
+        return;
+      }
       log?.call('failed: ${last.error ?? noRoute}');
       yield WakeFailed(
         watch.elapsed,

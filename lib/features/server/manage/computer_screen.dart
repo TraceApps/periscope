@@ -682,12 +682,23 @@ class _ComputerScreenState extends State<ComputerScreen>
                 icon: const Icon(PsIcons.lightning, size: 18),
                 label: Text(l.hostsWakeAndConnect),
               )
-            else
+            else ...<Widget>[
               FilledButton.icon(
                 onPressed: null,
                 icon: const Icon(PsIcons.plugsConnected, size: 18),
                 label: Text(l.commonConnect),
               ),
+              // Asleep, but not this person's to wake (only its owner or an
+              // admin may): said, as the web's page says it.
+              if (d['can_wake'] == true && !manage)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Tk.s2),
+                  child: Text(
+                    l.computerWakeByOwner(d['owner'] as String? ?? ''),
+                    style: t.bodySmall?.copyWith(color: colors.textSecondary),
+                  ),
+                ),
+            ],
             if (files)
               OutlinedButton.icon(
                 onPressed: () => unawaited(_openFiles()),

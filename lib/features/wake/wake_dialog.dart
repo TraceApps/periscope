@@ -395,8 +395,8 @@ class _WakeDialogState extends State<WakeDialog> with TickerProviderStateMixin {
     );
   }
 
-  /// Wake and Connect: Cancel, Keep Trying once it timed out, and Connect
-  /// Anyway until it's up.
+  /// Wake and Connect: Cancel, Keep Trying once it timed out (Try Again
+  /// when it couldn't be sent), and Connect Anyway until it's up.
   List<Widget> _connectActions(
     BuildContext context,
     WakeProgress? p,
@@ -412,6 +412,11 @@ class _WakeDialogState extends State<WakeDialog> with TickerProviderStateMixin {
         onPressed: _start,
         child: Text(context.l10n.wakeKeepTrying),
       ),
+    if (p is WakeFailed)
+      FilledButton.tonal(
+        onPressed: _start,
+        child: Text(context.l10n.commonTryAgain),
+      ),
     if (!done)
       FilledButton(
         onPressed: () => Navigator.of(context).pop(WakeOutcome.connect),
@@ -420,7 +425,7 @@ class _WakeDialogState extends State<WakeDialog> with TickerProviderStateMixin {
   ];
 
   /// A plain Wake: Close throughout; Connect once it's up; Keep Trying once
-  /// it timed out.
+  /// it timed out; Try Again when it couldn't be sent.
   List<Widget> _wakeActions(BuildContext context, WakeProgress? p) => <Widget>[
     TextButton(onPressed: _close, child: Text(context.l10n.commonClose)),
     if (p is WakeUp)
@@ -430,6 +435,8 @@ class _WakeDialogState extends State<WakeDialog> with TickerProviderStateMixin {
       ),
     if (p is WakeTimedOut)
       FilledButton(onPressed: _start, child: Text(context.l10n.wakeKeepTrying)),
+    if (p is WakeFailed)
+      FilledButton(onPressed: _start, child: Text(context.l10n.commonTryAgain)),
   ];
 }
 

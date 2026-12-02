@@ -63,10 +63,23 @@
   ];
   // Hosts (a terminal from the browser) when the server has it on, and always
   // for an admin, who can turn it on.
-  // null until the server says (Computers waits for it).
+  // null until the server says (Computers waits for it). A failed ask isn't
+  // "turned off": it's asked again, sooner then less often, and Computers
+  // says it couldn't load them (gatewayError) with Try Again meanwhile.
   let gateway = $state(null);
+  let gatewayError = $state('');
+  let gatewayTry;
+  function checkGateway(again = 0) {
+    clearTimeout(gatewayTry);
+    api('GET', '/hosts').then((r) => { gateway = r.enabled; gatewayError = ''; })
+      .catch((e) => {
+        gatewayError = e.message;
+        gatewayTry = setTimeout(() => checkGateway(again + 1), Math.min(30000, 2000 * 2 ** again));
+      });
+  }
   $effect(() => {
-    api('GET', '/hosts').then((r) => (gateway = r.enabled)).catch(() => (gateway = false));
+    checkGateway();
+    return () => clearTimeout(gatewayTry);
   });
   const shown = $derived(pages.filter((p) => !p.admin || user.role === 'admin'));
 
@@ -349,7 +362,7 @@
       <Files onOpenComputer={(id) => go(null, `/devices/${id}/files`, '/files')}
         onOpenHost={(h) => go(null, `/hosts/${h.id}/files`, '/files')} />
     {:else if current.path === '/devices'}
-      <Computers {user} {gateway} onOpen={(id) => go(null, `/devices/${id}`)} onOpenFiles={(id) => go(null, `/devices/${id}/files`, '/devices')}
+      <Computers {user} {gateway} {gatewayError} onRetryGateway={() => checkGateway()} onOpen={(id) => go(null, `/devices/${id}`)} onOpenFiles={(id) => go(null, `/devices/${id}/files`, '/devices')}
         onOpenHost={(h, view) => go(null, `/hosts/${h.id}/${view ?? (h.protocol === 'ssh' ? 'terminal' : 'screen')}`, '/devices')} />
     {:else if current.path === '/sessions'}
       <Sessions {user} />

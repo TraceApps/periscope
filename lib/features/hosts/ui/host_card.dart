@@ -1156,11 +1156,15 @@ List<PopupMenuEntry<HostAction>> _menuItems(
                   : null,
             ),
             const SizedBox(width: Tk.s3),
-            Text(
-              label,
-              style: a == HostAction.delete || a == HostAction.remove
-                  ? TextStyle(color: danger)
-                  : null,
+            // A long label (another language, a large text size) wraps
+            // rather than running off the menu.
+            Flexible(
+              child: Text(
+                label,
+                style: a == HostAction.delete || a == HostAction.remove
+                    ? TextStyle(color: danger)
+                    : null,
+              ),
             ),
           ],
         ),

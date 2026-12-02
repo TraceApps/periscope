@@ -2,7 +2,8 @@
      hosts, or both), or on one card from its menu: asks for what it needs (a
      group, a tag, a yes), does it, and says so. When everything went, a
      notice and it's gone, as the app's; when anything didn't, each one is
-     listed with why. onClose(true) if anything was done. -->
+     listed with why. onClose(true) if anything was done, and for a Wake the
+     ids of the computers it went for, for the page to watch. -->
 <script>
   import { untrack } from 'svelte';
   import { api } from './api.js';
@@ -86,12 +87,15 @@
     changed = results.some((r) => r.ok && r.changed !== false);
     if (!failed && results.every((r) => r.ok)) {
       toast(action === 'move' ? (g ? t('bulkMovedTo', { group: g }) : t('bulkMovedOut')) : tagged() ?? t('bulkAllDone', { count: results.length }));
-      onClose(true);
+      onClose(true, woken());
       return;
     }
     if (failed) error = failed.reason?.message ?? String(failed.reason);
     phase = results.length || !asks ? 'done' : 'ask';
   }
+
+  // The computers a Wake went for.
+  const woken = () => (action === 'wake' ? results.filter((r) => r.ok && r.key.startsWith('d')).map((r) => r.id) : []);
 
   // After Add Tag or Remove Tag: what's true of all of them (a tag some had
   // already, or none had), as the app's notice; null for the plain "Done".
@@ -131,7 +135,7 @@
   };
 </script>
 
-<Modal {title} onClose={() => onClose(changed)}>
+<Modal {title} onClose={() => onClose(changed, woken())}>
   {#snippet children()}
     {#if phase === 'ask'}
       {#if action === 'move'}

@@ -361,7 +361,10 @@
     {:else if canWake}
       <button class="button primary" type="button" disabled={waking || wakeFlow} onclick={wake}><Icon name="lightning" size={18} />{t('hostsWakeAndConnect')}</button>
     {:else}
-      <button class="button primary" type="button" disabled title={t('statusOffline')}><Icon name="plugs-connected" size={18} />{t('commonConnect')}</button>
+      <!-- Asleep, but not this person's to wake (only its owner or an admin
+           may): said, rather than a Connect that's off for no reason. -->
+      <button class="button primary" type="button" disabled title={asleep ? t('computerWakeByOwner', { owner: d.owner }) : t('statusOffline')}><Icon name="plugs-connected" size={18} />{t('commonConnect')}</button>
+      {#if asleep && !d.manage}<span class="muted wake-by">{t('computerWakeByOwner', { owner: d.owner })}</span>{/if}
     {/if}
     {#if d.online && d.about?.files && d.access === 'unattended' && !d.temporary}
       <button class="button" type="button" onclick={onOpenFiles}><Icon name="folder-open" size={18} />{t('navFiles')}</button>
@@ -693,6 +696,7 @@
   .status .online { color: var(--online); }
   .status .asleep { color: var(--asleep); }
   .doors { display: flex; gap: 10px; flex-wrap: wrap; padding-bottom: var(--s5); margin-bottom: var(--s2); border-bottom: 1px solid var(--border); }
+  .wake-by { align-self: center; font-size: var(--fs-meta); }
   section { max-width: 980px; margin-top: 28px; }
   h2 { font-size: var(--fs-name); font-weight: 700; margin: 0 0 var(--s3); }
   /* The fact sheet: label above value, two columns where there's room. */

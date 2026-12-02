@@ -10819,4 +10819,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editorKeepPassword => 'Keep It';
+
+  @override
+  String computerWakeByOwner(String owner) {
+    return 'Asleep. $owner or an admin can wake it.';
+  }
+
+  @override
+  String bulkWakeAwake(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'All $count are awake.',
+      one: 'It\'s awake.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String bulkWakeLate(String names, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'haven\'t',
+      one: 'hasn\'t',
+    );
+    return '$names $_temp0 answered yet.';
+  }
 }

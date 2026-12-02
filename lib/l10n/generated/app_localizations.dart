@@ -17295,6 +17295,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keep It'**
   String get editorKeepPassword;
+
+  /// No description provided for @computerWakeByOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Asleep. {owner} or an admin can wake it.'**
+  String computerWakeByOwner(String owner);
+
+  /// No description provided for @bulkWakeAwake.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{It\'s awake.} other{All {count} are awake.}}'**
+  String bulkWakeAwake(int count);
+
+  /// No description provided for @bulkWakeLate.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} {count, plural, =1{hasn\'t} other{haven\'t}} answered yet.'**
+  String bulkWakeLate(String names, int count);
 }
 
 class _AppLocalizationsDelegate
