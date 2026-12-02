@@ -2179,9 +2179,15 @@ pub struct Change {
     watch: Option<bool>,
 }
 
-/// Tags as stored: lowercase letters, digits, dashes and dots, each up to 24
-/// characters, at most 12 a computer; the rest dropped.
-pub(crate) fn clean_tags(tags: &[String]) -> Vec<String> {
+/// How many tags a computer or a saved host can have.
+pub(crate) const MAX_TAGS: usize = 20;
+
+/// The one rule for a tag, a computer's and a saved host's alike, wherever
+/// it's typed (the app's cleanTag and the web's, which hold the same cases):
+/// lowercase letters, digits, dashes and dots, up to 24 characters, no "#"
+/// in front, no dash at either end. [tags] as that rule keeps them, each
+/// once, sorted; however many there are (see [clean_tags]).
+pub(crate) fn clean_tags_all(tags: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for t in tags {
         let t: String = t
@@ -2193,12 +2199,41 @@ pub(crate) fn clean_tags(tags: &[String]) -> Vec<String> {
             .take(24)
             .collect();
         let t = t.trim_matches('-').to_owned();
-        if !t.is_empty() && !out.contains(&t) && out.len() < 12 {
+        if !t.is_empty() && !out.contains(&t) {
             out.push(t);
         }
     }
     out.sort();
     out
+}
+
+/// Tags as stored: [clean_tags_all], at most [MAX_TAGS]; the rest dropped
+/// (what asks on a person's behalf refuses first, see [change] and the bulk
+/// actions, so nothing typed is dropped without a word).
+pub(crate) fn clean_tags(tags: &[String]) -> Vec<String> {
+    let mut out = clean_tags_all(tags);
+    out.truncate(MAX_TAGS);
+    out
+}
+
+/// What a bulk Add Tag or Remove Tag did to one thing that had [tags]
+/// (clean already): its tags afterwards and the sentence, with whether
+/// anything changed; or why it couldn't. Never "added" or "removed" of
+/// something that wasn't.
+pub(crate) fn retag(tags: &[String], tag: &str, add: bool) -> Result<(Vec<String>, String, bool), String> {
+    let had = tags.iter().any(|t| t == tag);
+    match (add, had) {
+        (true, true) => Ok((tags.to_vec(), format!("Already tagged {tag}."), false)),
+        (false, false) => Ok((tags.to_vec(), format!("Didn't have the tag {tag}."), false)),
+        (true, false) if tags.len() >= MAX_TAGS => Err(format!("It has {MAX_TAGS} tags already, as many as it can have.")),
+        (true, false) => {
+            let mut next = tags.to_vec();
+            next.push(tag.to_owned());
+            next.sort();
+            Ok((next, format!("Tag {tag} added."), true))
+        }
+        (false, true) => Ok((tags.iter().filter(|t| *t != tag).cloned().collect(), format!("Tag {tag} removed."), true)),
+    }
 }
 
 fn split_tags(stored: &str) -> Vec<String> {
@@ -2249,6 +2284,10 @@ pub async fn change(
         from.insert("access".into(), json!(before.2));
     }
     if let Some(tags) = &c.tags {
+        // More than it can have: refused, not cut short without a word.
+        if clean_tags_all(tags).len() > MAX_TAGS {
+            return Err(ApiError::new(StatusCode::BAD_REQUEST, format!("A computer can have up to {MAX_TAGS} tags.")));
+        }
         let tags = clean_tags(tags);
         tx.execute("UPDATE devices SET tags = ?1 WHERE id = ?2", params![tags.join(","), id])?;
         changed.insert("tags".into(), json!(tags));
@@ -2414,6 +2453,9 @@ pub async fn bulk(
             results.push(json!({ "id": id, "name": "", "ok": false, "message": "That computer isn't there." }));
             continue;
         };
+        // Asked for what it already was (a tag it had, or didn't): fine,
+        // and said so, but not counted as changed.
+        let mut unchanged = false;
         let outcome: ApiResult<String> = match b.action.as_str() {
             "wake" => bulk_wake(&app, &user, &ip, id, &name).await.and_then(|j| {
                 if let Some(via) = j.0["ask"].as_str().and(j.0["via"].as_str()) {
@@ -2446,26 +2488,27 @@ pub async fn bulk(
                         Ok(db.query_row("SELECT tags FROM devices WHERE id = ?1", params![id], |r| r.get(0))?)
                     })?
                 };
-                let mut tags = split_tags(&current);
+                let tags = split_tags(&current);
                 let tag = clean_tags(&[b.tag.clone()]).pop();
                 match tag {
                     None => Err(ApiError::new(StatusCode::BAD_REQUEST, "That tag has no letters or digits.")),
-                    Some(tag) => {
-                        if b.action == "tag_add" {
-                            tags.push(tag.clone());
-                        } else {
-                            tags.retain(|t| *t != tag);
+                    Some(tag) => match retag(&tags, &tag, b.action == "tag_add") {
+                        Err(why) => Err(ApiError::new(StatusCode::CONFLICT, why)),
+                        // Nothing to change: said, and not written.
+                        Ok((_, message, false)) => {
+                            unchanged = true;
+                            Ok(message)
                         }
-                        change(
+                        Ok((next, message, true)) => change(
                             State(app.clone()),
                             user.clone(),
                             ip.clone(),
                             Path(id),
-                            Json(Change { name: None, group: None, notes: None, access: None, tags: Some(tags), watch: None }),
+                            Json(Change { name: None, group: None, notes: None, access: None, tags: Some(next), watch: None }),
                         )
                         .await
-                        .map(|_| if b.action == "tag_add" { format!("Tag {tag} added.") } else { format!("Tag {tag} removed.") })
-                    }
+                        .map(|_| message),
+                    },
                 }
             }
             "update" => crate::deploy::update_one(&app, &user, &ip, id).await,
@@ -2480,12 +2523,13 @@ pub async fn bulk(
             .map(|_| "Removed.".to_owned()),
         };
         results.push(match outcome {
-            Ok(message) => json!({ "id": id, "name": name, "ok": true, "message": message }),
+            Ok(message) => json!({ "id": id, "name": name, "ok": true, "changed": !unchanged, "message": message }),
             Err(ApiError(_, message)) => json!({ "id": id, "name": name, "ok": false, "message": message }),
         });
     }
     let ok = results.iter().filter(|r| r["ok"].as_bool().unwrap_or(false)).count();
-    Ok(Json(json!({ "results": results, "ok": ok, "failed": results.len() - ok })))
+    let changed = results.iter().filter(|r| r["ok"] == true && r["changed"] != false).count();
+    Ok(Json(json!({ "results": results, "ok": ok, "changed": changed, "failed": results.len() - ok })))
 }
 
 /// Who a computer is shared with.

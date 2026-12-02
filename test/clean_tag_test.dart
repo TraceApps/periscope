@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:periscope/features/server/manage/computer_bulk.dart';
+import 'package:periscope/features/hosts/data/tags.dart';
 
 /// A tag as the server keeps a computer's (devices.rs clean_tags, whose test
 /// hosts_bulk_tests uses the same cases): a saved host tagged with
@@ -13,5 +13,40 @@ void main() {
     expect(cleanTag('Café'), 'café');
     expect(cleanTag('a' * 30), 'a' * 24);
     expect(cleanTag('!!!'), '');
+  });
+
+  test('a host keeps each tag once, sorted, as many as a computer can have '
+      '(the web\'s tests/tags.test.mjs)', () {
+    expect(cleanTags(<String>['Home Lab', '#NAS', 'home lab', '!!!', ' ']), <
+      String
+    >['home-lab', 'nas']);
+    expect(
+      cleanTags(<String>[for (var i = 0; i < 30; i++) 't$i']).length,
+      maxTags,
+    );
+  });
+
+  test('retagging says what happened, as the server\'s retag does', () {
+    const tags = <String>['lab'];
+    final added = retag(tags, 'work', add: true);
+    expect(added.tags, <String>['lab', 'work']);
+    expect(added.what, Retagged.added);
+    expect(retag(tags, 'lab', add: true).what, Retagged.alreadyHad);
+    final removed = retag(tags, 'lab', add: false);
+    expect(removed.tags, isEmpty);
+    expect(removed.what, Retagged.removed);
+    // Never "removed" of a tag it didn't have.
+    expect(retag(tags, 'work', add: false).what, Retagged.didNotHave);
+    final full = <String>[for (var i = 0; i < maxTags; i++) 't$i'];
+    expect(retag(full, 'one-more', add: true).what, Retagged.full);
+    expect(Retagged.alreadyHad.changed, isFalse);
+    expect(Retagged.didNotHave.changed, isFalse);
+    expect(Retagged.full.changed, isFalse);
+  });
+
+  test('a bulk tag summary says what is true of all of them', () {
+    expect(tagSummary(3, 3), TagSummary.all);
+    expect(tagSummary(1, 3), TagSummary.some);
+    expect(tagSummary(0, 3), TagSummary.none);
   });
 }

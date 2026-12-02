@@ -13,6 +13,7 @@ import '../../keys/keys_screen.dart';
 import '../../wake/wake_via_picker.dart';
 import '../../../core/platform/monitor_span.dart';
 import '../model/desktop_effects.dart';
+import '../data/tags.dart';
 import '../model/host.dart';
 import 'host_card.dart';
 import '../../session/keyboard_layouts.dart';
@@ -1488,13 +1489,16 @@ class _TagEditorState extends State<_TagEditor> {
   void _add(String raw) {
     final next = <String>[...widget.tags];
     for (final part in raw.split(',')) {
-      final tag = part.trim();
-      if (tag.isEmpty) continue;
-      if (next.any((t) => t.toLowerCase() == tag.toLowerCase())) continue;
+      // As a computer's tags are kept (tags.dart): "Home Lab" is home-lab
+      // here, on the web console and on the server alike.
+      final tag = cleanTag(part);
+      if (tag.isEmpty || next.contains(tag)) continue;
+      // As many as it can have: the rest stay in the field, not dropped.
+      if (next.length >= maxTags) break;
       next.add(tag);
     }
     _input.clear();
-    if (next.length != widget.tags.length) widget.onChanged(next);
+    if (next.length != widget.tags.length) widget.onChanged(next..sort());
   }
 
   void _remove(String tag) =>

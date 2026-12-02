@@ -26,6 +26,7 @@ import '../../../core/widgets/settings_widgets.dart' show sectionHeadingStyle;
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../data/host_query.dart';
+import '../data/tags.dart';
 import '../data/owner_line.dart';
 import '../../command/command_bar.dart';
 import '../../command/command_query.dart';
@@ -1352,35 +1353,52 @@ class _HostsScreenState extends State<HostsScreen>
     if (typed == null || !mounted) return false;
     final tag = cleanTag(typed);
     if (tag.isEmpty) return false;
+    // Each host on this device, answered as the server answers a
+    // computer's (devices.rs retag): never "removed" of a tag it didn't
+    // have, or "added" where it couldn't be.
+    final local = <BulkResult>[];
     for (final h in own) {
       final latest = hosts.hosts.where((x) => x.id == h.id).firstOrNull;
       if (latest == null) continue;
-      final has = latest.tags.any((x) => x.toLowerCase() == tag);
-      // A host holds up to 20 (what the web console keeps).
-      if (add == has || (add && latest.tags.length >= 20)) continue;
-      await hosts.update(
-        latest.copyWith(
-          tags: add
-              ? <String>[...latest.tags, tag]
-              : latest.tags.where((x) => x.toLowerCase() != tag).toList(),
+      final did = retag(cleanTags(latest.tags), tag, add: add);
+      if (did.what.changed) {
+        await hosts.update(latest.copyWith(tags: did.tags));
+      }
+      local.add(
+        BulkResult(
+          latest.label,
+          switch (did.what) {
+            Retagged.added => l.bulkTagAdded(tag),
+            Retagged.removed => l.bulkTagRemoved(tag),
+            Retagged.alreadyHad => l.bulkTagAlready(tag),
+            Retagged.didNotHave => l.bulkTagDidNotHave(tag),
+            Retagged.full => l.bulkTagFull(maxTags),
+          },
+          ok: did.what != Retagged.full,
+          changed: did.what.changed,
         ),
       );
     }
     if (!mounted) return true;
-    final done = l.bulkAllDone(ids.length + own.length);
-    if (ids.isNotEmpty && server != null) {
-      await runBulk(
-        context,
-        server,
-        ids,
-        add ? 'tag_add' : 'tag_remove',
-        tag: tag,
-        done: done,
-      );
-      unawaited(server.refresh());
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
-    }
+    await runBulk(
+      context,
+      server,
+      server == null ? const <int>[] : ids,
+      add ? 'tag_add' : 'tag_remove',
+      tag: tag,
+      also: local,
+      // What's true of all of them: how many it changed anything for.
+      summary: (changed, total) => switch (tagSummary(changed, total)) {
+        TagSummary.all => l.bulkAllDone(total),
+        TagSummary.none =>
+          add ? l.bulkTagAllHad(total, tag) : l.bulkTagNoneHad(total, tag),
+        TagSummary.some =>
+          add
+              ? l.bulkTagAddedSome(tag, changed, total)
+              : l.bulkTagRemovedSome(tag, changed, total),
+      },
+    );
+    if (ids.isNotEmpty) unawaited(server?.refresh());
     return true;
   }
 

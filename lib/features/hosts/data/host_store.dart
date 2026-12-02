@@ -10,6 +10,7 @@ import '../../../core/settings/settings_store.dart';
 import '../../../core/storage/json_file.dart';
 import '../../session/keyboard_layouts.dart';
 import '../model/host.dart';
+import 'tags.dart';
 
 /// Persists the host list as a single JSON file.
 ///
@@ -46,13 +47,23 @@ class HostStore extends ChangeNotifier {
     try {
       final raw = await _json.read();
       // No file is no hosts: a fresh install, or after everything was erased.
-      _hosts = raw is List
+      final read = raw is List
           ? raw
                 .whereType<Map<String, Object?>>()
                 .map(Host.fromJson)
                 .toList(growable: false)
           : const <Host>[];
+      // Tags from before the one tag rule ("Home Lab", kept as typed) made
+      // what a computer's are ("home-lab"), once: the Tags filter then has
+      // one chip for both. Not an edit of the person's: its time stays.
+      _hosts = read.map(_tidy).toList(growable: false);
       _loadError = null;
+      if (!listEquals(
+        <List<String>>[for (final h in read) h.tags].expand((t) => t).toList(),
+        <List<String>>[for (final h in _hosts) h.tags].expand((t) => t).toList(),
+      )) {
+        await _persist();
+      }
     } catch (e) {
       // A corrupt file must not brick the app. Surface it and start empty
       // rather than throwing on launch, and move the file aside first: the
@@ -64,6 +75,13 @@ class HostStore extends ChangeNotifier {
       _loaded = true;
       notifyListeners();
     }
+  }
+
+  /// [h] with its tags as they're kept (tags.dart), whoever wrote them: the
+  /// editor, an import, a backup, the server's copy.
+  static Host _tidy(Host h) {
+    final tags = cleanTags(h.tags);
+    return listEquals(tags, h.tags) ? h : h.copyWith(tags: tags);
   }
 
   Future<void> _persist() =>
@@ -96,7 +114,7 @@ class HostStore extends ChangeNotifier {
       username: (username ?? '').trim().isEmpty ? null : username!.trim(),
       macAddress: macAddress == null ? null : normalizeMac(macAddress),
       authMode: authMode,
-      tags: tags,
+      tags: cleanTags(tags),
       sshKeyId: sshKeyId,
       resolution: resolution,
       jumpHostId: jumpHostId,
@@ -120,6 +138,7 @@ class HostStore extends ChangeNotifier {
   Future<void> update(Host host, {bool stamp = true}) async {
     final i = _hosts.indexWhere((h) => h.id == host.id);
     if (i < 0) return;
+    host = _tidy(host);
     if (stamp && _editKey(_hosts[i]) != _editKey(host)) {
       host = host.copyWith(modified: DateTime.now());
     }
@@ -202,6 +221,7 @@ class HostStore extends ChangeNotifier {
   /// Brings in hosts from a backup: [incoming] replaces a host with the same
   /// id and adds the rest, or with [replace] becomes the whole list.
   Future<void> restore(List<Host> incoming, {bool replace = false}) async {
+    incoming = incoming.map(_tidy).toList(growable: false);
     if (replace) {
       _hosts = List<Host>.unmodifiable(incoming);
     } else {

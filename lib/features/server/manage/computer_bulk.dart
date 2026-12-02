@@ -16,65 +16,64 @@ import 'manage_common.dart';
 Future<void> showAddComputer(BuildContext context, PeriscopeServer server) =>
     showDialog<void>(context: context, builder: (_) => _AddComputer(server));
 
-/// [typed] as a tag is kept, a computer's and a saved host's alike, as the
-/// server keeps a computer's (devices.rs clean_tags): lowercase, without a
-/// leading #, anything but letters, digits, dashes and dots made a dash, at
-/// most 24, no dash at either end. Empty if nothing's left.
-String cleanTag(String typed) {
-  var t = typed.trim();
-  while (t.startsWith('#')) {
-    t = t.substring(1);
-  }
-  final kept = t
-      .toLowerCase()
-      .runes
-      .map((r) {
-        final c = String.fromCharCode(r);
-        final letterOrDigit = RegExp(
-          r'^[\p{L}\p{N}]$',
-          unicode: true,
-        ).hasMatch(c);
-        return letterOrDigit || c == '-' || c == '.' ? c : '-';
-      })
-      .take(24)
-      .join();
-  return kept.replaceAll(RegExp(r'^-+|-+$'), '');
-}
-
 /// One action for several computers ([ids]); each is answered on its own,
 /// and anything that didn't work is listed with why. Resolves to whether it
 /// was sent.
+///
+/// [also]: what the same action already did to saved hosts on this device,
+/// listed and counted with the computers' (with no [ids], [server] isn't
+/// asked at all). [summary]: the notice when nothing failed, from how many
+/// of them changed (a tag some already had); otherwise [done].
 Future<bool> runBulk(
   BuildContext context,
-  PeriscopeServer server,
+  PeriscopeServer? server,
   List<int> ids,
   String action, {
   String? group,
   String? tag,
   bool uninstall = false,
   String? done,
+  List<BulkResult> also = const <BulkResult>[],
+  String Function(int changed, int total)? summary,
 }) async {
   final l = context.l10n;
-  Map? result;
-  final ok = await attempt(context, () async {
-    result = await server.api(
-      'POST',
-      '/devices/bulk',
-      body: <String, Object>{
-        'ids': ids,
-        'action': action,
-        'group': ?group,
-        'tag': ?tag,
-        if (action == 'remove') 'uninstall': uninstall,
-      },
-    ) as Map;
-  });
-  if (!ok || result == null || !context.mounted) return false;
-  final failed = (result!['failed'] as num?)?.toInt() ?? 0;
+  final results = <BulkResult>[...also];
+  if (ids.isNotEmpty) {
+    Map? result;
+    final ok = await attempt(context, () async {
+      result = await server!.api(
+        'POST',
+        '/devices/bulk',
+        body: <String, Object>{
+          'ids': ids,
+          'action': action,
+          'group': ?group,
+          'tag': ?tag,
+          if (action == 'remove') 'uninstall': uninstall,
+        },
+      ) as Map;
+    });
+    if (!ok || result == null || !context.mounted) return false;
+    results.addAll(<BulkResult>[
+      for (final r in (result!['results'] as List).cast<Map>())
+        BulkResult(
+          '${r['name']}',
+          '${r['message']}',
+          ok: r['ok'] == true,
+          // A server from before it said: whatever went, changed.
+          changed: r['ok'] == true && r['changed'] != false,
+        ),
+    ]);
+  }
+  final went = results.where((r) => r.ok).length;
+  final failed = results.length - went;
   if (failed == 0) {
+    final changed = results.where((r) => r.changed).length;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(done ?? l.bulkAllDone((result!['ok'] as num).toInt())),
+        content: Text(
+          summary?.call(changed, went) ?? done ?? l.bulkAllDone(went),
+        ),
       ),
     );
     return true;
@@ -82,25 +81,19 @@ Future<bool> runBulk(
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(
-        l.bulkResultTitle(
-          (result!['ok'] as num).toInt(),
-          (result!['ok'] as num).toInt() + failed,
-          failed,
-        ),
-      ),
+      title: Text(l.bulkResultTitle(went, went + failed, failed)),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              for (final r in result!['results'] as List)
+              for (final r in results)
                 Padding(
                   padding: const EdgeInsets.only(bottom: Tk.s2),
                   child: Text(
-                    '${(r as Map)['name']}: ${r['message']}',
-                    style: r['ok'] == true
+                    '${r.name}: ${r.message}',
+                    style: r.ok
                         ? null
                         : TextStyle(color: Theme.of(ctx).colorScheme.error),
                   ),
@@ -415,4 +408,21 @@ class _AddComputerState extends State<_AddComputer> {
       ],
     );
   }
+}
+
+/// How a bulk action went for one computer or host.
+@immutable
+class BulkResult {
+  const BulkResult(
+    this.name,
+    this.message, {
+    required this.ok,
+    required this.changed,
+  });
+  final String name;
+  final String message;
+  final bool ok;
+
+  /// It went, and something is different for it (not a tag it had already).
+  final bool changed;
 }

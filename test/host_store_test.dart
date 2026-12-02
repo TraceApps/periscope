@@ -37,6 +37,41 @@ void main() {
       expect(host.macAddress, '00:00:5e:00:53:11');
     });
 
+    test('tags from before the one tag rule are cleaned as the list loads, '
+        'once, and whoever writes them after', () async {
+      // As an older app kept them: free text.
+      File('${tmp.path}/hosts.json').writeAsStringSync(
+        '[{"id":"h1","label":"Desk","address":"192.0.2.10","protocol":"ssh",'
+        '"port":22,"tags":["Home Lab","NAS","home lab"],'
+        '"modified":"2026-10-01T00:00:00.000Z"}]',
+      );
+      final a = HostStore(directoryOverride: tmp);
+      await a.load();
+      expect(a.hosts.single.tags, <String>['home-lab', 'nas']);
+      // Not an edit of the person's: its time stays, so sync doesn't see
+      // a change that would win over a real one.
+      expect(a.hosts.single.modified?.toUtc(), DateTime.utc(2026, 10));
+      // Written back, so it's done once.
+      expect(
+        File('${tmp.path}/hosts.json').readAsStringSync(),
+        contains('"home-lab"'),
+      );
+      // An edit, a backup brought in: the same rule.
+      await a.update(a.hosts.single.copyWith(tags: <String>['Web Server']));
+      expect(a.hosts.single.tags, <String>['web-server']);
+      await a.restore(<Host>[
+        const Host(
+          id: 'h2',
+          label: 'Pi',
+          address: '192.0.2.11',
+          protocol: Protocol.ssh,
+          port: 22,
+          tags: <String>['#Lab'],
+        ),
+      ]);
+      expect(a.hosts.last.tags, <String>['lab']);
+    });
+
     test('defaults the port to the protocol default when omitted', () async {
       final store = HostStore(directoryOverride: tmp);
       await store.load();

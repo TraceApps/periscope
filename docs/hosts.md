@@ -57,7 +57,10 @@ them. **Add Host** asks for:
   computer you can drag a host onto a group's heading. Remmina's groups
   come across as groups when you import.
 - **Tags**: labels to filter by, from the **Tags** menu above the list. A
-  host has one group but any number of tags.
+  host has one group and up to 20 tags. A tag is kept the same way
+  everywhere (hosts and computers, the app and the web console): lower-case
+  letters, digits, dashes and dots, up to 24 characters, so "Home Lab"
+  becomes `home-lab` as you add it and the one filter chip finds both.
 - **Notes**: anything that helps tell your machines apart ("Living room PC,
   BIOS is F2"). The first line shows on the card, and search finds it. Notes
   aren't kept in the keychain, so they're no place for passwords.

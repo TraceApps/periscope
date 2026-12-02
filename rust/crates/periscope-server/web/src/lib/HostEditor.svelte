@@ -6,6 +6,7 @@
   import { fingerprint } from './fingerprint.js';
   import Select from './Select.svelte';
   import { t } from './i18n.js';
+  import { cleanTags } from './tags.js';
   import { untrack } from 'svelte';
   import { api } from './api.js';
   import Modal from './Modal.svelte';
@@ -59,7 +60,9 @@
     if (mac) o.mac = mac; else { delete o.mac; delete o.wake_via; }
     if (o.favorite !== true) delete o.favorite;
     if (!(o.notes ?? '').trim()) delete o.notes; else o.notes = o.notes.trim().slice(0, 1000);
-    const tags = [...new Set((editing.tagText ?? '').split(',').map((t) => t.trim().slice(0, 40)).filter(Boolean))].slice(0, 20);
+    // As a computer's tags are kept (tags.js): "Home Lab" is home-lab here,
+    // in the app and on the server alike.
+    const tags = cleanTags((editing.tagText ?? '').split(','));
     if (tags.length) o.tags = tags; else delete o.tags;
     return o;
   }
@@ -245,7 +248,9 @@
         <datalist id="h-groups">{#each [...new Set((hosts ?? []).filter((x) => x.mine && x.group).map((x) => x.group))] as g (g)}<option value={g}></option>{/each}</datalist></div>
       {#if editing.mine}
         <div class="field"><label for="h-tags">{t('hostsTags')}</label>
-          <input id="h-tags" bind:value={editing.tagText} placeholder={t('hostEditorTagsHint')} autocapitalize="off"></div>
+          <!-- Shown as they'll be kept once the field is left. -->
+          <input id="h-tags" bind:value={editing.tagText} placeholder={t('hostEditorTagsHint')} autocapitalize="off"
+            onblur={() => (editing.tagText = cleanTags((editing.tagText ?? '').split(',')).join(', '))}></div>
         <label class="check"><input type="checkbox" checked={editing.options.favorite === true} onchange={(e) => (editing.options = { ...editing.options, favorite: e.currentTarget.checked })}> {t('hostEditorFavorite')}</label>
         <h3>{t('editorSectionNotes')}</h3>
         <div class="field"><label for="h-notes">{t('editorSectionNotes')}</label>

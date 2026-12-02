@@ -671,8 +671,10 @@ pub(crate) fn valid_options(v: &Value) -> bool {
         "mac" => val.as_str().is_some_and(|m| m.is_empty() || crate::devices::parse_mac(m).is_ok()),
         // The person's own description, and tags (both private to them).
         "notes" => val.as_str().is_some_and(|n| n.chars().count() <= 1000 && !n.chars().any(|c| c.is_control() && c != '\n' && c != '\t')),
+        // As typed or as an app from before the one tag rule keeps them:
+        // stored clean (see [clean_host_tags]).
         "tags" => val.as_array().is_some_and(|t| {
-            t.len() <= 20 && t.iter().all(|x| x.as_str().is_some_and(|x| (1..=40).contains(&x.chars().count()) && !x.chars().any(char::is_control)))
+            t.len() <= 100 && t.iter().all(|x| x.as_str().is_some_and(|x| (1..=100).contains(&x.chars().count()) && !x.chars().any(char::is_control)))
         }),
         // What the machine runs, as the app found out: a logo id and a name.
         "os" => val.as_object().is_some_and(|o| {
@@ -727,13 +729,55 @@ fn merge_app_options(old: &Value, new: &Value, rev: u32) -> Value {
             }
         }
     }
+    clean_host_tags(&mut out);
     Value::Object(out)
+}
+
+/// A host's tags as a computer's are kept (devices.rs clean_tags: the one
+/// rule for a tag), whoever wrote them: the web editor, the app's sync, an
+/// import. None left: no `tags` at all. True if that changed anything.
+pub(crate) fn clean_host_tags(o: &mut serde_json::Map<String, Value>) -> bool {
+    let Some(was) = o.get("tags") else { return false };
+    let typed: Vec<String> = was.as_array().map(|t| t.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_default();
+    let clean = crate::devices::clean_tags(&typed);
+    let now = json!(clean);
+    if *was == now {
+        return false;
+    }
+    if clean.is_empty() {
+        o.remove("tags");
+    } else {
+        o.insert("tags".into(), now);
+    }
+    true
+}
+
+/// Saved hosts' tags from before the one tag rule ("Home Lab", kept as
+/// typed) made what a computer's are ("home-lab"), once, as the server
+/// starts: the Tags filter then lists one chip for both, and bulk Remove Tag
+/// finds them. A host that changes is marked edited, so the app takes the
+/// clean tags at its next sync (it cleans its own copy the same way).
+pub(crate) fn clean_saved_tags(db: &rusqlite::Connection) -> rusqlite::Result<usize> {
+    let rows: Vec<(i64, String)> = db
+        .prepare("SELECT id, options FROM saved_hosts WHERE options LIKE '%\"tags\"%'")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    let mut changed = 0;
+    for (id, options) in rows {
+        let Ok(Value::Object(mut o)) = serde_json::from_str::<Value>(&options) else { continue };
+        if clean_host_tags(&mut o) {
+            db.execute("UPDATE saved_hosts SET options = ?1, updated = ?2 WHERE id = ?3", params![Value::Object(o).to_string(), now(), id])?;
+            changed += 1;
+        }
+    }
+    Ok(changed)
 }
 
 /// The stored form of options: an object, `{}` for none.
 fn options_of(v: &Value) -> String {
     let Some(o) = v.as_object() else { return "{}".to_owned() };
     let mut o = o.clone();
+    clean_host_tags(&mut o);
     // One spelling of an address, as the app keeps it, so the two never differ in form alone.
     if let Some(mac) = o.get("mac").and_then(Value::as_str).map(str::to_owned) {
         match crate::devices::parse_mac(&mac) {
@@ -877,7 +921,8 @@ pub async fn bulk(State(app): State<Arc<App>>, user: User, Json(b): Json<HostsBu
     let results = hosts_bulk(&tx, user.id, &b.action, group, tag, &b.ids)?;
     tx.commit()?;
     let ok = results.iter().filter(|r| r["ok"] == true).count();
-    Ok(Json(json!({ "ok": ok, "failed": results.len() - ok, "results": results })))
+    let changed = results.iter().filter(|r| r["ok"] == true && r["changed"] != false).count();
+    Ok(Json(json!({ "ok": ok, "changed": changed, "failed": results.len() - ok, "results": results })))
 }
 
 /// [bulk]'s work on [user]'s hosts [ids], checked already: what happened to each.
@@ -891,6 +936,7 @@ fn hosts_bulk(db: &rusqlite::Connection, user: i64, action: &str, group: &str, t
             results.push(json!({ "id": id, "name": "", "ok": false, "message": "That host isn't there." }));
             continue;
         };
+        let mut unchanged = false;
         let outcome: Result<String, String> = match action {
             "move" => {
                 // Already there: not written, so it doesn't look like an edit
@@ -907,32 +953,33 @@ fn hosts_bulk(db: &rusqlite::Connection, user: i64, action: &str, group: &str, t
             add_or_remove => {
                 let mut options: Value = serde_json::from_str(&options).unwrap_or_else(|_| json!({}));
                 let mut tags: Vec<String> = options["tags"].as_array().map(|t| t.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_default();
-                let had = tags.iter().any(|t| t.eq_ignore_ascii_case(tag));
-                // Worded as a computer's are.
-                if (add_or_remove == "tag_add") == had {
-                    Ok(if add_or_remove == "tag_add" { format!("Tag {tag} added.") } else { format!("Tag {tag} removed.") })
-                } else if add_or_remove == "tag_add" && tags.len() >= 20 {
-                    Err("It has as many tags as a host can have.".to_owned())
-                } else {
-                    if add_or_remove == "tag_add" {
-                        tags.push(tag.to_owned());
-                    } else {
-                        tags.retain(|t| !t.eq_ignore_ascii_case(tag));
+                // Its tags as they're kept (any from before the one rule,
+                // clean), then worded as a computer's are: never "removed"
+                // of a tag it didn't have.
+                tags = crate::devices::clean_tags(&tags);
+                match crate::devices::retag(&tags, tag, add_or_remove == "tag_add") {
+                    Err(why) => Err(why),
+                    Ok((_, message, false)) => {
+                        unchanged = true;
+                        Ok(message)
                     }
-                    if let Some(o) = options.as_object_mut() {
-                        if tags.is_empty() {
-                            o.remove("tags");
-                        } else {
-                            o.insert("tags".into(), json!(tags));
+                    Ok((next, message, true)) => {
+                        tags = next;
+                        if let Some(o) = options.as_object_mut() {
+                            if tags.is_empty() {
+                                o.remove("tags");
+                            } else {
+                                o.insert("tags".into(), json!(tags));
+                            }
                         }
+                        db.execute("UPDATE saved_hosts SET options = ?1, updated = ?2 WHERE id = ?3", params![options.to_string(), now(), id])?;
+                        Ok(message)
                     }
-                    db.execute("UPDATE saved_hosts SET options = ?1, updated = ?2 WHERE id = ?3", params![options.to_string(), now(), id])?;
-                    Ok(if add_or_remove == "tag_add" { format!("Tag {tag} added.") } else { format!("Tag {tag} removed.") })
                 }
             }
         };
         results.push(match outcome {
-            Ok(message) => json!({ "id": id, "name": label, "ok": true, "message": message }),
+            Ok(message) => json!({ "id": id, "name": label, "ok": true, "changed": !unchanged, "message": message }),
             Err(message) => json!({ "id": id, "name": label, "ok": false, "message": message }),
         });
     }
@@ -2545,6 +2592,50 @@ mod hosts_bulk_tests {
     }
 
     #[test]
+    fn host_tags_are_stored_as_a_computers_are_whoever_writes_them() {
+        // The web editor's save and the app's sync both go through these.
+        let stored: Value = serde_json::from_str(&options_of(&json!({ "tags": ["Home Lab", "#NAS", "home lab", "!!!"], "notes": "x" }))).unwrap();
+        assert_eq!(stored, json!({ "tags": ["home-lab", "nas"], "notes": "x" }));
+        assert_eq!(serde_json::from_str::<Value>(&options_of(&json!({ "tags": ["!!!"] }))).unwrap(), json!({}));
+        let merged = merge_app_options(&json!({}), &json!({ "tags": ["Home Lab", "Office"] }), 3);
+        assert_eq!(merged, json!({ "tags": ["home-lab", "office"] }));
+        // As many as a computer can have, no more.
+        let many: Vec<String> = (0..30).map(|i| format!("t{i:02}")).collect();
+        let kept: Value = serde_json::from_str(&options_of(&json!({ "tags": many }))).unwrap();
+        assert_eq!(kept["tags"].as_array().unwrap().len(), crate::devices::MAX_TAGS);
+    }
+
+    #[test]
+    fn tags_from_before_the_one_rule_are_cleaned_once_as_the_server_starts() {
+        let (dir, db) = db();
+        db.execute(r#"UPDATE saved_hosts SET updated = 7, options = '{"tags":["Home Lab","NAS"],"notes":"kept"}' WHERE id = 1"#, []).unwrap();
+        db.execute(r#"UPDATE saved_hosts SET updated = 7, options = '{"tags":["lab"]}' WHERE id = 2"#, []).unwrap();
+        assert_eq!(clean_saved_tags(&db).unwrap(), 1);
+        let (options, at): (String, i64) = db.query_row("SELECT options, updated FROM saved_hosts WHERE id = 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&options).unwrap(), json!({ "tags": ["home-lab", "nas"], "notes": "kept" }));
+        // Marked edited, so the app takes it at its next sync.
+        assert!(at > 7);
+        // One that was clean already isn't touched; nor is anything a second time.
+        let at2: i64 = db.query_row("SELECT updated FROM saved_hosts WHERE id = 2", [], |r| r.get(0)).unwrap();
+        assert_eq!(at2, 7);
+        assert_eq!(clean_saved_tags(&db).unwrap(), 0);
+        drop(db);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn retagging_says_what_happened() {
+        use crate::devices::{MAX_TAGS, retag};
+        let tags = vec!["lab".to_owned()];
+        assert_eq!(retag(&tags, "work", true), Ok((vec!["lab".into(), "work".into()], "Tag work added.".into(), true)));
+        assert_eq!(retag(&tags, "lab", true), Ok((tags.clone(), "Already tagged lab.".into(), false)));
+        assert_eq!(retag(&tags, "lab", false), Ok((vec![], "Tag lab removed.".into(), true)));
+        assert_eq!(retag(&tags, "work", false), Ok((tags.clone(), "Didn't have the tag work.".into(), false)));
+        let full: Vec<String> = (0..MAX_TAGS).map(|i| format!("t{i:02}")).collect();
+        assert_eq!(retag(&full, "one-more", true), Err("It has 20 tags already, as many as it can have.".into()));
+    }
+
+    #[test]
     fn several_of_your_own_hosts_move_tag_and_go_together() {
         let (dir, db) = db();
         let r = hosts_bulk(&db, 1, "move", "Office", "", &[1, 2, 3]).unwrap();
@@ -2564,9 +2655,20 @@ mod hosts_bulk_tests {
         assert_eq!(r[0]["message"], "Tag work added.");
         let tags: String = db.query_row("SELECT options FROM saved_hosts WHERE id = 1", [], |r| r.get(0)).unwrap();
         assert_eq!(serde_json::from_str::<Value>(&tags).unwrap()["tags"], json!(["lab", "work"]));
-        // Already: said as a computer's, and not doubled.
-        assert_eq!(hosts_bulk(&db, 1, "tag_add", "", "lab", &[1]).unwrap()[0]["message"], "Tag lab added.");
-        hosts_bulk(&db, 1, "tag_remove", "", "lab", &[1]).unwrap();
+        // Already: said so, not "added" again, and not doubled or written.
+        let again = hosts_bulk(&db, 1, "tag_add", "", "lab", &[1]).unwrap();
+        assert_eq!((again[0]["message"].as_str(), again[0]["ok"].as_bool(), again[0]["changed"].as_bool()), (Some("Already tagged lab."), Some(true), Some(false)));
+        // A tag it never had isn't "removed".
+        let never = hosts_bulk(&db, 1, "tag_remove", "", "attic", &[1]).unwrap();
+        assert_eq!((never[0]["message"].as_str(), never[0]["changed"].as_bool()), (Some("Didn't have the tag attic."), Some(false)));
+        // One kept as typed before the one tag rule is found by its clean form.
+        db.execute(r#"UPDATE saved_hosts SET options = '{"tags":["Home Lab","work"]}' WHERE id = 2"#, []).unwrap();
+        let old = hosts_bulk(&db, 1, "tag_remove", "", "home-lab", &[2]).unwrap();
+        assert_eq!((old[0]["message"].as_str(), old[0]["changed"].as_bool()), (Some("Tag home-lab removed."), Some(true)));
+        let tags: String = db.query_row("SELECT options FROM saved_hosts WHERE id = 2", [], |r| r.get(0)).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&tags).unwrap()["tags"], json!(["work"]));
+        let gone = hosts_bulk(&db, 1, "tag_remove", "", "lab", &[1]).unwrap();
+        assert_eq!((gone[0]["message"].as_str(), gone[0]["changed"].as_bool()), (Some("Tag lab removed."), Some(true)));
         hosts_bulk(&db, 1, "tag_remove", "", "work", &[1]).unwrap();
         let tags: String = db.query_row("SELECT options FROM saved_hosts WHERE id = 1", [], |r| r.get(0)).unwrap();
         assert_eq!(serde_json::from_str::<Value>(&tags).unwrap().get("tags"), None);

@@ -10726,4 +10726,61 @@ class AppLocalizationsEn extends AppLocalizations {
   String evPowerFailedPlain(String pc) {
     return '$pc said yes to a power request, then couldn\'t carry it out';
   }
+
+  @override
+  String bulkTagAdded(String tag) {
+    return 'Tag $tag added.';
+  }
+
+  @override
+  String bulkTagRemoved(String tag) {
+    return 'Tag $tag removed.';
+  }
+
+  @override
+  String bulkTagAlready(String tag) {
+    return 'Already tagged $tag.';
+  }
+
+  @override
+  String bulkTagDidNotHave(String tag) {
+    return 'Didn\'t have the tag $tag.';
+  }
+
+  @override
+  String bulkTagFull(int count) {
+    return 'It has $count tags already, as many as it can have.';
+  }
+
+  @override
+  String bulkTagAddedSome(String tag, int changed, int total) {
+    return 'Tag $tag added to $changed of $total. The rest had it already.';
+  }
+
+  @override
+  String bulkTagRemovedSome(String tag, int changed, int total) {
+    return 'Tag $tag removed from $changed of $total. The rest didn\'t have it.';
+  }
+
+  @override
+  String bulkTagAllHad(int count, String tag) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'All $count already have the tag $tag.',
+      one: 'It already has the tag $tag.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String bulkTagNoneHad(int count, String tag) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'None of the $count has the tag $tag.',
+      one: 'It doesn\'t have the tag $tag.',
+    );
+    return '$_temp0';
+  }
 }

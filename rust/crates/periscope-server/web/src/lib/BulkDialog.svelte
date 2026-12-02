@@ -11,6 +11,7 @@
   import Modal from './Modal.svelte';
   import Spinner from './Spinner.svelte';
   import { toast } from './toast.svelte.js';
+  import { cleanTag, tagSummary } from './tags.js';
 
   // synced: the person's saved hosts are kept in step with the app (a
   // deletion goes there too). current: the group the one thing moved is in.
@@ -82,14 +83,30 @@
     const settled = await Promise.allSettled(asked);
     results = settled.filter((x) => x.status === 'fulfilled').flatMap((x) => x.value);
     const failed = settled.find((x) => x.status === 'rejected');
-    changed = results.some((r) => r.ok);
+    changed = results.some((r) => r.ok && r.changed !== false);
     if (!failed && results.every((r) => r.ok)) {
-      toast(action === 'move' ? (g ? t('bulkMovedTo', { group: g }) : t('bulkMovedOut')) : t('bulkAllDone', { count: results.length }));
+      toast(action === 'move' ? (g ? t('bulkMovedTo', { group: g }) : t('bulkMovedOut')) : tagged() ?? t('bulkAllDone', { count: results.length }));
       onClose(true);
       return;
     }
     if (failed) error = failed.reason?.message ?? String(failed.reason);
     phase = results.length || !asks ? 'done' : 'ask';
+  }
+
+  // After Add Tag or Remove Tag: what's true of all of them (a tag some had
+  // already, or none had), as the app's notice; null for the plain "Done".
+  function tagged() {
+    if (action !== 'tag_add' && action !== 'tag_remove') return null;
+    const add = action === 'tag_add';
+    const total = results.length;
+    // A server from before it said: whatever went, changed.
+    const n = results.filter((r) => r.changed !== false).length;
+    const name = cleanTag(tag);
+    switch (tagSummary(n, total)) {
+      case 'none': return add ? t('bulkTagAllHad', { count: total, tag: name }) : t('bulkTagNoneHad', { count: total, tag: name });
+      case 'some': return add ? t('bulkTagAddedSome', { tag: name, changed: n, total }) : t('bulkTagRemovedSome', { tag: name, changed: n, total });
+      default: return null;
+    }
   }
 
   function pickGroup(g) {

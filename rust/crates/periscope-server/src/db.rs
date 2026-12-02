@@ -356,6 +356,9 @@ pub fn open(dir: &Path) -> Result<Connection> {
         tx.pragma_update(None, "user_version", i as i64 + 1)?;
         tx.commit()?;
     }
+    // Saved hosts' tags from before the one tag rule, cleaned (idempotent:
+    // nothing to do from the second start on).
+    crate::gateway::clean_saved_tags(&conn)?;
     // Writable, or say so now: not first when someone signs in.
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     conn.pragma_update(None, "user_version", version).with_context(|| {

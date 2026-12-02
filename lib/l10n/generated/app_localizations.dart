@@ -17199,6 +17199,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{pc} said yes to a power request, then couldn\'t carry it out'**
   String evPowerFailedPlain(String pc);
+
+  /// No description provided for @bulkTagAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag {tag} added.'**
+  String bulkTagAdded(String tag);
+
+  /// No description provided for @bulkTagRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag {tag} removed.'**
+  String bulkTagRemoved(String tag);
+
+  /// No description provided for @bulkTagAlready.
+  ///
+  /// In en, this message translates to:
+  /// **'Already tagged {tag}.'**
+  String bulkTagAlready(String tag);
+
+  /// No description provided for @bulkTagDidNotHave.
+  ///
+  /// In en, this message translates to:
+  /// **'Didn\'t have the tag {tag}.'**
+  String bulkTagDidNotHave(String tag);
+
+  /// No description provided for @bulkTagFull.
+  ///
+  /// In en, this message translates to:
+  /// **'It has {count} tags already, as many as it can have.'**
+  String bulkTagFull(int count);
+
+  /// No description provided for @bulkTagAddedSome.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag {tag} added to {changed} of {total}. The rest had it already.'**
+  String bulkTagAddedSome(String tag, int changed, int total);
+
+  /// No description provided for @bulkTagRemovedSome.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag {tag} removed from {changed} of {total}. The rest didn\'t have it.'**
+  String bulkTagRemovedSome(String tag, int changed, int total);
+
+  /// No description provided for @bulkTagAllHad.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{It already has the tag {tag}.} other{All {count} already have the tag {tag}.}}'**
+  String bulkTagAllHad(int count, String tag);
+
+  /// No description provided for @bulkTagNoneHad.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{It doesn\'t have the tag {tag}.} other{None of the {count} has the tag {tag}.}}'**
+  String bulkTagNoneHad(int count, String tag);
 }
 
 class _AppLocalizationsDelegate
