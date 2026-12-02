@@ -206,40 +206,52 @@ fn offer_body(from: impl std::io::Read) -> Option<String> {
 fn http(port: u16, door: &Door, settings: &settings::Settings) -> Result<()> {
     let server = tiny_http::Server::http(("0.0.0.0", port))
         .map_err(|e| anyhow::anyhow!("can't listen on port {port}: {e}"))?;
-    for mut req in server.incoming_requests() {
-        // The settings page, for this computer only.
-        if let Some(response) = settings.handle(&mut req) {
-            let _ = req.respond(response);
-            continue;
+    // Each request on a thread of its own. Anything on the network can send
+    // one, and a body that's declared huge or fed a byte at a time holds
+    // whoever reads it (the web server itself reads to the end of what was
+    // declared before it lets a connection go): that is then one thread's
+    // wait, as it already is one of the web server's own, and the settings
+    // page and other viewers are answered meanwhile.
+    std::thread::scope(|threads| {
+        for req in server.incoming_requests() {
+            let started = std::thread::Builder::new().name("web".into()).spawn_scoped(threads, move || answer(req, door, settings));
+            if let Err(e) = started {
+                logln!("web server: couldn't start a thread for a request: {e}");
+            }
         }
-        let response = match (req.method(), req.url()) {
-            (tiny_http::Method::Get, "/") => tiny_http::Response::from_string(PAGE)
-                .with_header(
-                    "Content-Type: text/html; charset=utf-8"
-                        .parse::<tiny_http::Header>()
-                        .unwrap(),
-                ),
-            (tiny_http::Method::Post, "/offer") => {
-                // Anything on the network can post here: a body that isn't
-                // text, breaks off or never ends is that request's trouble,
-                // not the end of this web server.
-                let Some(sdp) = offer_body(req.as_reader()) else {
-                    let _ = req.respond(tiny_http::Response::from_string("That isn't a connection offer.").with_status_code(400));
-                    continue;
-                };
-                match door.open(&sdp, None, None, None, &[]) {
+    });
+    Ok(())
+}
+
+/// One request to the agent's own web server, answered.
+fn answer(mut req: tiny_http::Request, door: &Door, settings: &settings::Settings) {
+    // The settings page, for this computer only.
+    if let Some(response) = settings.handle(&mut req) {
+        let _ = req.respond(response);
+        return;
+    }
+    let response = match (req.method(), req.url()) {
+        (tiny_http::Method::Get, "/") => {
+            tiny_http::Response::from_string(PAGE).with_header("Content-Type: text/html; charset=utf-8".parse::<tiny_http::Header>().unwrap())
+        }
+        (tiny_http::Method::Post, "/offer") => {
+            // A body that says it's too big isn't read at all; one that
+            // isn't text or breaks off is that request's trouble.
+            let too_big = req.body_length().is_some_and(|n| n as u64 > OFFER_MOST);
+            match (!too_big).then(|| offer_body(req.as_reader())).flatten() {
+                None => tiny_http::Response::from_string("That isn't a connection offer.").with_status_code(if too_big { 413 } else { 400 }),
+                Some(sdp) => match door.open(&sdp, None, None, None, &[]) {
                     Ok(answer) => tiny_http::Response::from_string(answer),
                     Err(e) => {
                         logln!("viewer refused: {e:#}");
                         tiny_http::Response::from_string(format!("{e:#}")).with_status_code(400)
                     }
-                }
+                },
             }
-            _ => tiny_http::Response::from_string("Not found").with_status_code(404),
-        };
-        let _ = req.respond(response);
-    }
-    Ok(())
+        }
+        _ => tiny_http::Response::from_string("Not found").with_status_code(404),
+    };
+    let _ = req.respond(response);
 }
 
 /// A new viewer: its end of the link, its certificate's fingerprint, and
