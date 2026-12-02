@@ -88,7 +88,17 @@ struct Link {
     /// has been taking them, in bits a second.
     taken: Option<(u64, Instant)>,
     taking: f64,
+    /// When the browser last sent a round trip, and when anything was last
+    /// reckoned.
+    measured: Option<Instant>,
+    reckoned: Option<Instant>,
 }
+
+/// With no round trip from the browser for this long (a viewer page from
+/// before it sent them, or pings held up), the reckoning goes on without:
+/// once a second, so a limit set when frames had no room comes off again
+/// when they have.
+const NO_ROUND_TRIP_FOR: Duration = Duration::from_secs(3);
 
 /// More than any picture is sent at: no limit.
 const NO_LIMIT: i64 = 100_000_000;
@@ -99,13 +109,25 @@ impl Link {
         // TCP inside TLS, as the relay's tunnel: its round trips wobble.
         adapt.set_tunneled(true);
         adapt.set_careful(true);
-        Self { adapt, told: 0, taken: None, taking: 0.0 }
+        Self { adapt, told: 0, taken: None, taking: 0.0, measured: None, reckoned: None }
+    }
+
+    /// Called often: reckons without a round trip when none has come for a
+    /// while. The new limit to tell, when it changed.
+    fn tick(&mut self, offered: u64, written: u64, now: Instant) -> Option<u32> {
+        if self.measured.is_some_and(|at| now.duration_since(at) < NO_ROUND_TRIP_FOR)
+            || self.reckoned.is_some_and(|at| now.duration_since(at) < Duration::from_secs(1))
+        {
+            return None;
+        }
+        self.report(None, 0.0, offered, written, now)
     }
 
     /// A ping's round trip, with [offered] bytes come from the computer for
     /// the browser so far and [written] of them gone into its WebSocket.
     /// The new limit to tell (kbit/s, 0 for none), when it changed.
     fn round_trip(&mut self, rtt: Duration, offered: u64, written: u64, now: Instant) -> Option<u32> {
+        self.measured = Some(now);
         self.report(Some(rtt), 0.0, offered, written, now)
     }
 
@@ -115,6 +137,7 @@ impl Link {
     }
 
     fn report(&mut self, rtt: Option<Duration>, loss: f32, offered: u64, written: u64, now: Instant) -> Option<u32> {
+        self.reckoned = Some(now);
         match self.taken {
             Some((was, at)) if now.duration_since(at) >= Duration::from_millis(500) => {
                 let rate = written.saturating_sub(was) as f64 * 8.0 / now.duration_since(at).as_secs_f64();
@@ -482,12 +505,13 @@ impl Session {
                 match from_ws.try_recv() {
                     Ok(In::Data { id, binary, data }) => {
                         let Some(&cid) = self.channels.get(&id) else { continue };
-                        // The frame rate the browser wants, held to what its link takes.
-                        let data = match (binary, std::str::from_utf8(&data).ok().and_then(|t| t.strip_prefix("r ")).and_then(|r| r.trim().parse::<u32>().ok())) {
-                            (false, Some(rate)) => {
-                                wanted = Some(rate);
-                                format!("r {}", cap.map_or(rate, |c| c.min(rate))).into_bytes()
-                            }
+                        // The frame rate the browser wants, held to what its
+                        // link takes; and no limit of its own making.
+                        let data = match (binary, std::str::from_utf8(&data)) {
+                            (false, Ok(said)) if input.is_none_or(|i| i == cid) => match from_browser(said, &mut wanted, cap) {
+                                Some(kept) => kept.into_bytes(),
+                                None => continue,
+                            },
                             _ => data,
                         };
                         if let Some(mut ch) = peer.rtc.channel(cid) {
@@ -544,6 +568,10 @@ impl Session {
                     Event::ChannelOpen(cid, label) => {
                         if label.starts_with("input") {
                             input = Some(cid);
+                            // A limit reckoned before there was a way to say it.
+                            if link.told != 0 {
+                                send_bitrate(&mut peer, input, link.told);
+                            }
                         }
                         if let Some(id) = by_cid.get(&cid) {
                             text(json!({ "t": "open", "id": id }));
@@ -617,6 +645,9 @@ impl Session {
                     _ => {}
                 }
             }
+            if let Some(kbit) = link.tick(offered, written(), Instant::now()) {
+                send_bitrate(&mut peer, input, kbit);
+            }
             // Room again for a while: back up toward what the browser wants.
             if let (Some(c), Some(w)) = (cap, wanted)
                 && c < w
@@ -648,6 +679,25 @@ fn send_rate(peer: &mut periscope_stream::peer::Peer, input: Option<ChannelId>, 
     {
         let _ = ch.write(false, format!("r {rate}").as_bytes());
     }
+}
+
+/// A text message from the browser for the computer's input channel, as
+/// it's passed on: the frame rate it wants ("r") held to [cap] and noted in
+/// [wanted]; and without any limit on the bitrate ("Q"), which is this
+/// server's to say, not a page's. None when nothing is left to pass on.
+fn from_browser(said: &str, wanted: &mut Option<u32>, cap: Option<u32>) -> Option<String> {
+    let kept: Vec<String> = said
+        .split('\n')
+        .filter(|line| line.split_ascii_whitespace().next() != Some("Q"))
+        .map(|line| match line.strip_prefix("r ").and_then(|r| r.trim().parse::<u32>().ok()) {
+            Some(rate) => {
+                *wanted = Some(rate);
+                format!("r {}", cap.map_or(rate, |c| c.min(rate)))
+            }
+            None => line.to_owned(),
+        })
+        .collect();
+    (!kept.is_empty()).then(|| kept.join("\n"))
 }
 
 /// Tells the computer the most the browser's link takes ([kbit], 0 for no
@@ -766,17 +816,68 @@ mod tests {
         }
         assert_eq!((link.told, rate), (0, 10_000_000.0));
 
-        // A browser that sends no round trips (an older page): frames with
-        // no room still bring the limit down, to what its WebSocket took.
+        // A browser that sends no round trips (a page from before it did):
+        // frames with no room still bring the limit down, to what its
+        // WebSocket took.
         let mut link = Link::new(now);
         let mut at = now;
         let mut kbit = None;
-        for s in 1..=4u64 {
+        let (mut offered, mut written) = (0u64, 0u64);
+        for _ in 0..4 {
             at += Duration::from_secs(1);
-            kbit = link.dropped(s * 8_000_000 / 8, s * 2_000_000 / 8, at).or(kbit);
+            offered += 8_000_000 / 8;
+            written += 2_000_000 / 8;
+            kbit = link.dropped(offered, written, at).or(kbit);
         }
-        let kbit = kbit.expect("a limit");
-        assert!((1_000..=2_000).contains(&kbit), "{kbit}");
+        let low = kbit.expect("a limit");
+        assert!((1_000..=2_000).contains(&low), "{low}");
+        // And with room again (the session loop looks in many times a
+        // second), it comes off by itself, step by step.
+        let mut rate = f64::from(low) * 1000.0;
+        let mut told = vec![low];
+        for _ in 0..(240 * 20) {
+            at += Duration::from_millis(50);
+            offered += (rate / 20.0) as u64 / 8;
+            written = offered;
+            if let Some(kbit) = link.tick(offered, written, at) {
+                told.push(kbit);
+                rate = if kbit == 0 { 8_000_000.0 } else { f64::from(kbit) * 1000.0 };
+            }
+        }
+        assert!(told.windows(2).all(|w| w[1] == 0 || w[1] > w[0]), "{told:?}");
+        assert!(rate >= 8_000_000.0, "{told:?}");
+    }
+
+    #[test]
+    fn a_slow_uplink_at_the_browser_is_told_too() {
+        // 900 kbit/s of picture for a browser on a 600 kbit/s link: under
+        // a megabit, and still more than it takes.
+        const LINK: f64 = 600_000.0;
+        let mut now = Instant::now();
+        let mut link = Link::new(now);
+        let (mut offered, mut rate, mut queue) = (0u64, 900_000.0f64, 0.0f64);
+        for s in 0..45 {
+            now += Duration::from_secs(1);
+            offered += rate as u64 / 8;
+            let link_rate = if s < 3 { 100_000_000.0 } else { LINK };
+            queue = (queue + rate - link_rate).max(0.0);
+            let written = offered - (queue as u64 / 8).min(offered);
+            let rtt = 40 + (queue / LINK * 1000.0) as u64;
+            if let Some(kbit) = link.round_trip(Duration::from_millis(rtt), offered, written, now) {
+                rate = if kbit == 0 { 900_000.0 } else { (f64::from(kbit) * 1000.0).min(900_000.0) };
+            }
+        }
+        assert!((300..=650).contains(&link.told), "{}", link.told);
+        assert!(queue < 400_000.0, "{queue}");
+    }
+
+    #[test]
+    fn a_page_cant_set_the_limit_itself() {
+        let mut wanted = None;
+        assert_eq!(from_browser("Q 50", &mut wanted, None), None);
+        assert_eq!(from_browser("m 0.5 0.5\nQ 300\nr 60", &mut wanted, Some(30)).as_deref(), Some("m 0.5 0.5\nr 30"));
+        assert_eq!(wanted, Some(60));
+        assert_eq!(from_browser("k 81 1", &mut wanted, None).as_deref(), Some("k 81 1"));
     }
 
     #[test]

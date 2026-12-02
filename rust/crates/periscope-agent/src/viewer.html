@@ -4022,6 +4022,10 @@ class BridgePeer extends EventTarget {
     this.rtt = null;
     // When the server last heard anything from the computer (its pongs say).
     this.agentHeard = 0;
+    // Pings not yet answered (when each was sent), and whether the last
+    // round trip has been told to the server yet.
+    this.unanswered = [];
+    this.rttNew = false;
   }
   createDataChannel(label, opts = {}) {
     const ch = new BridgeChannel(this, this.next++, label, opts);
@@ -4066,6 +4070,8 @@ class BridgePeer extends EventTarget {
           this.state(m.state);
         } else if (m.t === 'pong') {
           this.rtt = Date.now() - m.at;
+          this.rttNew = true;
+          this.unanswered = this.unanswered.filter(at => at > m.at);
           if (typeof m.quiet === 'number') this.agentHeard = Math.max(this.agentHeard, Date.now() - m.quiet);
         }
       };
@@ -4078,13 +4084,20 @@ class BridgePeer extends EventTarget {
     });
   }
   tick() {
-    // Round trip to the server, every couple of seconds.
-    // With the last one's, for the server: its pongs wait behind the picture,
-    // so a round trip that grows says this link is slower than the picture,
-    // and the computer is told to send less.
+    // Round trip to the server, every second. With the last one measured,
+    // for the server: its pongs wait behind the picture, so a round trip
+    // that grows says this link is slower than the picture, and the computer
+    // is told to send less. Each measurement is sent once; while a pong is
+    // overdue, how long it has been is sent (the round trip is at least
+    // that), so a link far behind says so without waiting for the pong.
     if (!this.pinged || Date.now() - this.pinged > 1000) {
       this.pinged = Date.now();
-      this.say({ t: 'ping', at: this.pinged, ...(this.rtt == null ? {} : { rtt: Math.round(this.rtt) }) });
+      const overdue = this.unanswered.length ? this.pinged - this.unanswered[0] : 0;
+      const rtt = overdue > 1500 ? overdue : this.rttNew ? this.rtt : null;
+      this.rttNew = false;
+      this.unanswered.push(this.pinged);
+      if (this.unanswered.length > 120) this.unanswered.shift();
+      this.say({ t: 'ping', at: this.pinged, ...(rtt == null ? {} : { rtt: Math.round(rtt) }) });
     }
     // An upload waiting for room: told when there is.
     const now = this.bufferedAmount;

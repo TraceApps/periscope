@@ -516,6 +516,11 @@ impl Joining {
     fn heard(&mut self, ev: InputEvent, approvals: Option<&Approvals>) -> Option<Step> {
         match ev {
             InputEvent::MaxRate(r) => self.viewer.max_rate = r,
+            // What the way to it takes (a server passing the picture on to a
+            // browser may know before it's let in): kept for when it is.
+            InputEvent::MaxBitrate(kbit) => {
+                self.viewer.adapt.set_cap((kbit > 0).then(|| i64::from(kbit) * 1000), i64::MAX);
+            }
             InputEvent::Sound(on) => self.viewer.sound_on = on,
             InputEvent::Paused(p) => self.viewer.paused = p,
             InputEvent::DisplaySize { width, height } => self.viewer.display = Some((width, height)),
@@ -815,10 +820,12 @@ mod before_in_tests {
     fn how_it_wants_its_session_is_kept_while_it_signs_in() {
         let mut j = joining();
         // What the viewer sends as its channel opens, before it's let in.
-        for line in ["r 30", "a 0", "C h265", "f 1", "V 1920 1080 1.5", "o 1"] {
+        for line in ["r 30", "a 0", "C h265", "f 1", "V 1920 1080 1.5", "o 1", "Q 800"] {
             assert!(j.heard(wire::parse(line).unwrap(), None).is_none(), "{line}");
         }
         assert_eq!(j.viewer.max_rate, 30);
+        // What the way to it takes, said by a server before it was in.
+        assert_eq!(j.viewer.adapt.bitrate(15_000_000), 800_000);
         assert!(!j.viewer.sound_on);
         assert_eq!(j.viewer.codec_pref, "h265");
         assert!(j.viewer.game);
