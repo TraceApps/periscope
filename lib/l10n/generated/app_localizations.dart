@@ -10663,14 +10663,20 @@ abstract class AppLocalizations {
   /// No description provided for @peopleRemoveKeys.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Their deploy key becomes yours, so install links made with it keep working.} other{Their {count} deploy keys become yours, so install links made with them keep working.}}'**
+  /// **'{count, plural, =1{Their deploy key is revoked, so install links made with it stop working.} other{Their {count} deploy keys are revoked, so install links made with them stop working.}}'**
   String peopleRemoveKeys(int count);
 
   /// No description provided for @peopleRemoveInvites.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{The invite they sent that hasn\'t been taken up becomes yours.} other{The {count} invites they sent that haven\'t been taken up become yours.}}'**
+  /// **'{count, plural, =1{The invite they sent that hasn\'t been taken up stops working.} other{The {count} invites they sent that haven\'t been taken up stop working.}}'**
   String peopleRemoveInvites(int count);
+
+  /// No description provided for @peopleRemoveResets.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The reset link they made for someone else stops working.} other{The {count} reset links they made for others stop working.}}'**
+  String peopleRemoveResets(int count);
 
   /// No description provided for @peopleRemoveLinks.
   ///

@@ -1904,6 +1904,7 @@
   "evTwoStepResetOnServer",
   "peopleRemoveKeys",
   "peopleRemoveLinks",
+  "peopleRemoveResets",
   "peopleRemoveSignedOut",
   "powerAgentOffline",
   "powerAgentOld",

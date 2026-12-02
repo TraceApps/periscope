@@ -6563,8 +6563,8 @@ class AppLocalizationsEn extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          'Their $count deploy keys become yours, so install links made with them keep working.',
-      one: 'Their deploy key becomes yours, so install links made with it keep working.',
+          'Their $count deploy keys are revoked, so install links made with them stop working.',
+      one: 'Their deploy key is revoked, so install links made with it stop working.',
     );
     return '$_temp0';
   }
@@ -6575,8 +6575,19 @@ class AppLocalizationsEn extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          'The $count invites they sent that haven\'t been taken up become yours.',
-      one: 'The invite they sent that hasn\'t been taken up becomes yours.',
+          'The $count invites they sent that haven\'t been taken up stop working.',
+      one: 'The invite they sent that hasn\'t been taken up stops working.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String peopleRemoveResets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The $count reset links they made for others stop working.',
+      one: 'The reset link they made for someone else stops working.',
     );
     return '$_temp0';
   }

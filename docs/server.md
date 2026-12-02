@@ -194,11 +194,13 @@ Undo.
   and settings. The last admin can't step down, so there's always one.
 - **Make Reset Link** makes a link, good for 24 hours, for someone who has
   forgotten theirs; using it signs them out everywhere else.
-- **Remove** signs someone out for good. Their computers, their deploy keys
-  (so a fleet's install script made with one keeps working) and the invites
-  they sent that haven't been taken up move to you; their share links stop
-  working, and whoever is connected through one is disconnected. The question
-  before it says how many of each.
+- **Remove** signs someone out for good. Their computers move to you. Their
+  deploy keys are revoked (an install script made with one stops working:
+  make a new key for it), and the invites, reset links and Add Computer
+  links they made stop working, so nothing they saw can be used to come
+  back, take someone's account or add computers. Their share links stop
+  working too, and whoever is connected through one is disconnected. The
+  question before it says how many of each.
 
 **Password policy** (Server): **Standard** needs at least 10 characters;
 **Strong** also turns down passwords that are easy to guess (common words,
