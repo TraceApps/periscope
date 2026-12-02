@@ -107,6 +107,13 @@ pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, d
     let _ = std::thread::Builder::new().name("server".into()).spawn(move || {
         let mut retry = Retry::default();
         loop {
+            // AGENT_TEST_PANIC=1, for testing what a panic here leads to
+            // (test builds only).
+            #[cfg(debug_assertions)]
+            if std::env::var_os("AGENT_TEST_PANIC").is_some() {
+                std::thread::sleep(Duration::from_secs(2));
+                panic!("AGENT_TEST_PANIC");
+            }
             let began = awake_time();
             let result = run(&enrollment, &about, &status, &door, help);
             // A connection that held a good while (awake), or that the

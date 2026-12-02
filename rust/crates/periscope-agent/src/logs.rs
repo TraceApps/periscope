@@ -170,7 +170,32 @@ fn start_in(dir: PathBuf) {
             }
         }
         before(info);
+        // Looked after (a service): ended, to be started again. A thread
+        // gone leaves a program that looks alive and does nothing (never
+        // back at its server, or a black picture), and whatever looks
+        // after it only starts again one that has ended.
+        if looked_after() {
+            std::process::exit(PANICKED);
+        }
     }));
+}
+
+/// What the process ends with after a panic: a failure, so systemd
+/// (Restart=on-failure) and the Windows service start it again.
+const PANICKED: i32 = 101;
+
+/// Whether something starts this program again when it ends with a
+/// failure: systemd (which names every start of a unit) or the Windows
+/// service. Run by hand, in a terminal, it's left for whoever is watching.
+fn looked_after() -> bool {
+    #[cfg(windows)]
+    {
+        crate::win::paths::service_mode()
+    }
+    #[cfg(not(windows))]
+    {
+        std::env::var_os("INVOCATION_ID").is_some()
+    }
 }
 
 /// A session starts (a viewer's offer, or the server saying one is
