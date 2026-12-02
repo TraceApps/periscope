@@ -68,6 +68,8 @@
 - **An agent that runs as a service starts again after an internal failure:** a failure in one part of it (its connection to the server, its encoder) left a program that looked alive but was offline or showed a black picture until someone restarted it.
 - **A session on Windows isn't ended by one unreachable address:** while connecting, an address of the other end's that answered "port unreachable" ended the whole attempt.
 - **A server started on a newer server's data says so and stops,** naming both versions and what to do (run the newer version again, or put a backup from before in place by hand), rather than running on a database layout it doesn't know.
+- **Ctrl+A and Ctrl+V reach the shell in the app's terminal:** the terminal kept them for Select All and Paste, so tmux and screen's Ctrl+A prefix and the shell's "start of line" did nothing, and Ctrl+V pasted the clipboard into the shell. Copy and paste are Ctrl+Shift+C and Ctrl+Shift+V (Command+C and Command+V on Apple keyboards), and Shift+Insert pastes too.
+- **Accented letters, box drawing and emoji no longer turn into question marks in the app's terminal:** a character whose bytes arrived in two packets was decoded half at a time. Each stream is decoded as one now, as the web terminal always did.
 
 ## [1.0.0-dev15] - 2026-10-28
 

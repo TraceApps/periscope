@@ -1,5 +1,7 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart' hide TerminalTheme;
 
 import '../../core/settings/settings_store.dart';
@@ -12,6 +14,43 @@ import 'terminal_themes.dart';
 /// terminal's A− and A+ allow.
 const double terminalFontMin = 8;
 const double terminalFontMax = 28;
+
+/// The keys the terminal keeps for itself; every other key goes to the shell.
+/// Copy and paste are Ctrl+Shift+C and Ctrl+Shift+V, as in desktop terminals
+/// (and Shift+Insert pastes), so Ctrl+A (start of line, the tmux and screen
+/// prefix), Ctrl+C and Ctrl+V (quoted insert, vim's block select) reach the
+/// host. On Apple keyboards they are on Command, which the shell never uses.
+Map<ShortcutActivator, Intent> terminalShortcuts([TargetPlatform? platform]) {
+  const paste = PasteTextIntent(SelectionChangedCause.keyboard);
+  switch (platform ?? defaultTargetPlatform) {
+    case TargetPlatform.iOS:
+    case TargetPlatform.macOS:
+      return <ShortcutActivator, Intent>{
+        const SingleActivator(LogicalKeyboardKey.keyC, meta: true):
+            CopySelectionTextIntent.copy,
+        const SingleActivator(LogicalKeyboardKey.keyV, meta: true): paste,
+        const SingleActivator(LogicalKeyboardKey.keyA, meta: true):
+            const SelectAllTextIntent(SelectionChangedCause.keyboard),
+      };
+    case TargetPlatform.android:
+    case TargetPlatform.fuchsia:
+    case TargetPlatform.linux:
+    case TargetPlatform.windows:
+      return <ShortcutActivator, Intent>{
+        const SingleActivator(
+          LogicalKeyboardKey.keyC,
+          control: true,
+          shift: true,
+        ): CopySelectionTextIntent.copy,
+        const SingleActivator(
+          LogicalKeyboardKey.keyV,
+          control: true,
+          shift: true,
+        ): paste,
+        const SingleActivator(LogicalKeyboardKey.insert, shift: true): paste,
+      };
+  }
+}
 
 /// Clears the screen and what scrolled off it, keeping the line the cursor
 /// is on (the prompt) as the new first line, as the web terminal's Clear

@@ -478,13 +478,17 @@ class _SshScreenState extends State<SshScreen> {
       if (code == '7') _folder = folderFromOsc7(args) ?? _folder;
     };
 
+    // A decoder per stream and per shell: a character split across two
+    // packets is put back together, and never with another stream's bytes.
+    final out = TerminalStreamDecoder();
+    final err = TerminalStreamDecoder();
     _stdoutSub = shell.stdout.listen((data) {
-      _terminal.write(terminalDecoder.convert(data));
+      _terminal.write(out.convert(data));
       _schedulePreview();
       _scheduleSearchRefresh();
     });
     _stderrSub = shell.stderr.listen(
-      (data) => _terminal.write(terminalDecoder.convert(data)),
+      (data) => _terminal.write(err.convert(data)),
     );
 
     shell.done.then((_) {
@@ -861,6 +865,7 @@ class _SshScreenState extends State<SshScreen> {
                         focusNode: _terminalFocus,
                         autofocus: true,
                         onKeyEvent: _terminalKeys,
+                        shortcuts: terminalShortcuts(),
                         theme: colors,
                         textStyle: TerminalStyle(
                           fontSize: settings.terminalFontSize,

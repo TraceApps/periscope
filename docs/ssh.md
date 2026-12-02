@@ -54,6 +54,15 @@ you turn it on.
 A bar above the keyboard has Esc, Tab, sticky **Ctrl** and **Alt**, arrows
 and common symbols. It hides itself when a hardware keyboard is connected.
 
+## Copy and paste
+
+With a keyboard, **Ctrl+Shift+C** copies what's selected and **Ctrl+Shift+V**
+(or **Shift+Insert**) pastes, as in desktop terminals; on a Mac or iPad
+keyboard it's **Command+C** and **Command+V**. Every other key goes to the
+host: Ctrl+C interrupts, Ctrl+A is the start of the line (and tmux or
+screen's prefix), Ctrl+V is the shell's own. **Copy Selection** and **Paste**
+are on the terminal's toolbar too.
+
 ## Finding text
 
 The search button (in the **...** menu on a phone), or **Ctrl+Shift+F** with a

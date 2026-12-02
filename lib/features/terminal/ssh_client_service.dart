@@ -315,3 +315,24 @@ List<String>? answerWithPassword(SSHUserInfoRequest request, String? password) {
 /// Decodes shell output without throwing on partial sequences, which happen
 /// routinely when a multi-byte character straddles a packet boundary.
 const Utf8Decoder terminalDecoder = Utf8Decoder(allowMalformed: true);
+
+/// Decodes one stream of shell output as it arrives: a character whose bytes
+/// are split across packets comes out whole with the packet that completes
+/// it, where decoding each packet alone turned both halves into U+FFFD. One
+/// per stream (standard output and standard error each have their own) and
+/// a new one for each shell.
+class TerminalStreamDecoder {
+  final StringBuffer _decoded = StringBuffer();
+  late final ByteConversionSink _sink = terminalDecoder.startChunkedConversion(
+    StringConversionSink.fromStringSink(_decoded),
+  );
+
+  /// What [data] completes, as text; the bytes of a character still to be
+  /// finished are held for the next call.
+  String convert(List<int> data) {
+    _sink.add(data);
+    final text = _decoded.toString();
+    _decoded.clear();
+    return text;
+  }
+}
