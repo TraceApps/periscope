@@ -5,6 +5,7 @@
   import { sixDigits } from '../lib/codes.js';
   import AuthCard from './AuthCard.svelte';
   import PasswordInput from '../lib/PasswordInput.svelte';
+  import PlainHttpNote from '../lib/PlainHttpNote.svelte';
 
   let { onDone } = $props();
   let username = $state('');
@@ -180,6 +181,7 @@
         <label for="password">{t('serverPasswordLabel')}</label>
         <PasswordInput id="password" bind:value={password} autocomplete="current-password" required />
       </div>
+      <PlainHttpNote />
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <button class="button primary" disabled={busy}>{t('serverSignIn')}</button>
       {#if loaded}<div class="links"><button type="button" class="link" onclick={() => { forgetting = true; error = ''; who = username.trim(); }}>{t('serverForgotPassword')}</button></div>{/if}

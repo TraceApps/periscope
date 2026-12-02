@@ -2473,7 +2473,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsLockAfterBody =>
-      'How long Periscope can be in the background before it asks again.';
+      'How long Periscope can be in the background, or a computer\'s window go untouched, before it asks again.';
 
   @override
   String get lockAfterImmediately => 'Immediately';
@@ -4441,6 +4441,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverBadAddress => 'That isn\'t a server address.';
+
+  @override
+  String get serverPlainHttp =>
+      'Not encrypted: your password and everything after it can be read on the way to this server. Use https:// unless it\'s on your own network.';
+
+  @override
+  String get serverCertUntrusted =>
+      'This device doesn\'t trust the server\'s certificate (it\'s self-signed, expired, or for another name). Give the server a certificate from a public authority (Caddy and most reverse proxies get one from Let\'s Encrypt by themselves), or use its http:// address on your own network.';
+
+  @override
+  String get serverNotHttps =>
+      'The server didn\'t answer over HTTPS. If it isn\'t set up for HTTPS, start its address with http://.';
 
   @override
   String get serverNotPeriscope =>

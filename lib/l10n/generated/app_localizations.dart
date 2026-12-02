@@ -4249,7 +4249,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLockAfterBody.
   ///
   /// In en, this message translates to:
-  /// **'How long Periscope can be in the background before it asks again.'**
+  /// **'How long Periscope can be in the background, or a computer\'s window go untouched, before it asks again.'**
   String get settingsLockAfterBody;
 
   /// No description provided for @lockAfterImmediately.
@@ -7407,6 +7407,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That isn\'t a server address.'**
   String get serverBadAddress;
+
+  /// No description provided for @serverPlainHttp.
+  ///
+  /// In en, this message translates to:
+  /// **'Not encrypted: your password and everything after it can be read on the way to this server. Use https:// unless it\'s on your own network.'**
+  String get serverPlainHttp;
+
+  /// No description provided for @serverCertUntrusted.
+  ///
+  /// In en, this message translates to:
+  /// **'This device doesn\'t trust the server\'s certificate (it\'s self-signed, expired, or for another name). Give the server a certificate from a public authority (Caddy and most reverse proxies get one from Let\'s Encrypt by themselves), or use its http:// address on your own network.'**
+  String get serverCertUntrusted;
+
+  /// No description provided for @serverNotHttps.
+  ///
+  /// In en, this message translates to:
+  /// **'The server didn\'t answer over HTTPS. If it isn\'t set up for HTTPS, start its address with http://.'**
+  String get serverNotHttps;
 
   /// No description provided for @serverNotPeriscope.
   ///

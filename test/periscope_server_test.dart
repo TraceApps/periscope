@@ -384,6 +384,38 @@ void main() {
     expect(find.text('Sign In to a Server'), findsOneWidget);
   });
 
+  testWidgets('signing in over http:// to the internet says it is not '
+      'encrypted, and still signs in', (tester) async {
+    final (server, _, settings) = await tester.runAsync(make) ?? (throw 'no');
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: buildTheme(Brightness.dark),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showServerSignIn(context, server),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final note = find.textContaining('Not encrypted:');
+    final address = find.byType(TextField).at(0);
+    await tester.enterText(address, 'http://203.0.113.5:28740');
+    await tester.pump();
+    expect(note, findsOneWidget);
+    await tester.enterText(address, 'http://192.168.1.5:28740');
+    await tester.pump();
+    expect(note, findsNothing);
+    await tester.enterText(address, '203.0.113.5:28740');
+    await tester.pump();
+    expect(note, findsNothing, reason: 'no scheme is https://');
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('Help Someone shows the code and the link as a QR code', (
     tester,
   ) async {

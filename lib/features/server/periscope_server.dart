@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show CertificateException, TlsException;
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
@@ -570,9 +571,23 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       return await request().timeout(timeout);
     } on TimeoutException {
       throw ServerException(tr.serverNoAnswer);
+    } on TlsException catch (e) {
+      throw ServerException(tlsProblem(e));
     } on Exception catch (e) {
       throw ServerException(tr.serverUnreachable('$e'));
     }
+  }
+
+  /// A failed HTTPS handshake in words, with what to do: a certificate this
+  /// device doesn't trust (self-signed, expired, for another name), or a
+  /// server that doesn't speak HTTPS at all.
+  @visibleForTesting
+  static String tlsProblem(TlsException e) {
+    final what = '${e.message} ${e.osError?.message ?? ''}'.toUpperCase();
+    if (what.contains('CERTIFICATE') || e is CertificateException) {
+      return tr.serverCertUntrusted;
+    }
+    return tr.serverNotHttps;
   }
 
   /// Signs in to the server at [address], with the authenticator app's

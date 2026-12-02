@@ -6,6 +6,7 @@
   import { api } from '../lib/api.js';
   import { until } from '../lib/time.js';
   import PasswordInput from '../lib/PasswordInput.svelte';
+  import PlainHttpNote from '../lib/PlainHttpNote.svelte';
   import StrengthMeter from '../lib/StrengthMeter.svelte';
   import { server } from '../lib/server.svelte.js';
   import AuthCard from './AuthCard.svelte';
@@ -87,6 +88,7 @@
         <span class="hint">{server.strongPasswords ? t('accountPasswordHintStrong') : t('serverPasswordHint')}</span>
         <StrengthMeter {password} mine={[name, username, info.person]} strong={server.strongPasswords} bind:ok={strongEnough} />
       </div>
+      <PlainHttpNote />
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <button class="button primary" disabled={busy || !strongEnough}>{reset ? t('serverLinkSetPassword') : t('serverLinkCreateAccount')}</button>
       <p class="hint">{t('joinWorksOnce', { expires: until(info.expires) })}</p>

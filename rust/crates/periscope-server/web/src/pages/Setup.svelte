@@ -7,6 +7,7 @@
   import PassphrasePrompt from '../lib/PassphrasePrompt.svelte';
   import { setupCodeFrom } from '../lib/codes.js';
   import PasswordInput from '../lib/PasswordInput.svelte';
+  import PlainHttpNote from '../lib/PlainHttpNote.svelte';
   import StrengthMeter from '../lib/StrengthMeter.svelte';
   import AuthCard from './AuthCard.svelte';
 
@@ -107,6 +108,7 @@
       <StrengthMeter {password} mine={[name, username]} />
       <span class="hint">{t('serverPasswordHint')}</span>
     </div>
+    <PlainHttpNote />
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if restoring}<p class="hint" role="status">{restoring}</p>{/if}
     <button class="button primary" disabled={busy}>{t('serverLinkCreateAccount')}</button>

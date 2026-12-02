@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:local_auth/local_auth.dart';
@@ -75,9 +76,13 @@ enum PinResult { ok, wrong, waiting }
 /// locks and unlocks.
 ///
 /// It locks at launch and when the app comes back after [LockAfter] in the
-/// background. Wrong PINs earn a wait that doubles from the fifth on, kept
-/// in settings so restarting the app does not clear it. Open sessions keep
-/// running behind the lock; it hides them, it does not end them.
+/// background. On a computer, where the window can stay open all day, it
+/// also locks after [LockAfter] with no key or pointer input (a minute at
+/// least, for Immediately). Wrong PINs earn a wait that doubles from the
+/// fifth on, kept in settings so restarting the app does not clear it, and
+/// counted on a clock that setting the system's time doesn't move. Open
+/// sessions keep running behind the lock; it hides them, it does not end
+/// them.
 class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   AppLock({
     required this.settings,
@@ -85,10 +90,17 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     PinHasher? hasher,
     Biometrics? biometrics,
     DateTime Function()? now,
+    @visibleForTesting Duration Function()? uptime,
+    @visibleForTesting bool? watchIdle,
     @visibleForTesting MethodChannel? privacyChannel,
   }) : hasher = hasher ?? const Argon2PinHasher(),
        biometrics = biometrics ?? PlatformBiometrics(),
        _now = now ?? DateTime.now,
+       _uptime = uptime ?? _monotonic,
+       _watchIdle =
+           watchIdle ??
+           (!kIsWeb &&
+               (Platform.isLinux || Platform.isWindows || Platform.isMacOS)),
        _privacy =
            privacyChannel ?? const MethodChannel('app.periscope/privacy');
 
@@ -98,6 +110,23 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   final Biometrics biometrics;
   final DateTime Function() _now;
   final MethodChannel _privacy;
+
+  /// Time that only moves forward (not the wall clock): for idle time and
+  /// for a wrong-PIN wait while the app runs.
+  final Duration Function() _uptime;
+  static final Stopwatch _since = Stopwatch()..start();
+  static Duration _monotonic() => _since.elapsed;
+
+  /// A computer: lock after time with no input, not only time away.
+  final bool _watchIdle;
+  Duration _lastInput = Duration.zero;
+  Timer? _idleTimer;
+
+  /// The shortest idle time that locks, whatever Lock After says.
+  static const minIdle = Duration(minutes: 1);
+
+  /// A wrong-PIN wait set while running: until when, on [_uptime].
+  Duration? _waitEnds;
 
   static const _pinSecret = 'lockPin';
 
@@ -133,13 +162,62 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     _locked = settings.appLock && await _pinHash() != null;
     if (_locked) biometricPrompt++;
     WidgetsBinding.instance.addObserver(this);
+    if (_watchIdle) {
+      _lastInput = _uptime();
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_pointer);
+      HardwareKeyboard.instance.addHandler(_key);
+      _idleTimer = Timer.periodic(
+        const Duration(seconds: 10),
+        (_) => checkIdle(),
+      );
+    }
     unawaited(_applyPrivacy());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (_watchIdle) {
+      _idleTimer?.cancel();
+      GestureBinding.instance.pointerRouter.removeGlobalRoute(_pointer);
+      HardwareKeyboard.instance.removeHandler(_key);
+    }
     super.dispose();
+  }
+
+  void _pointer(PointerEvent event) {
+    // A mouse moving over the window counts, as a touch or a click does.
+    if (event is PointerDownEvent ||
+        event is PointerMoveEvent ||
+        event is PointerHoverEvent ||
+        event is PointerScrollEvent ||
+        event is PointerPanZoomUpdateEvent) {
+      noteInput();
+    }
+  }
+
+  bool _key(KeyEvent event) {
+    noteInput();
+    return false;
+  }
+
+  /// A key or the pointer was used: the idle time starts again.
+  @visibleForTesting
+  void noteInput() => _lastInput = _uptime();
+
+  /// How long with no input locks: Lock After, a minute at least.
+  Duration get idleLimit {
+    final after = settings.lockAfter.delay;
+    return after < minIdle ? minIdle : after;
+  }
+
+  /// Locks when the window has been left alone for [idleLimit] (run every
+  /// few seconds on a computer). Not while a system prompt or picker is up
+  /// ([hold]), which isn't the window being left.
+  @visibleForTesting
+  void checkIdle() {
+    if (_locked || !settings.appLock || _holds > 0) return;
+    if (_uptime() - _lastInput >= idleLimit) lock();
   }
 
   /// Runs [action], which takes the user out of the app for a moment (a file
@@ -181,6 +259,8 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   void lock() {
     if (_locked || !settings.appLock) return;
     _locked = true;
+    // Unlocking is input; the idle time starts from there.
+    _lastInput = _uptime();
     biometricPrompt++;
     notifyListeners();
   }
@@ -188,7 +268,13 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   /// How long until another PIN may be tried; zero when one may now.
   Duration get wait {
     final until = DateTime.fromMillisecondsSinceEpoch(settings.lockWaitUntil);
-    final left = until.difference(_now());
+    var left = until.difference(_now());
+    // While running, the system's clock set forward doesn't end it.
+    final ends = _waitEnds;
+    if (ends != null && settings.lockWaitUntil != 0) {
+      final counted = ends - _uptime();
+      if (counted > left) left = counted;
+    }
     return left.isNegative ? Duration.zero : left;
   }
 
@@ -221,6 +307,7 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
       failures,
       waitFor == Duration.zero ? 0 : _now().add(waitFor).millisecondsSinceEpoch,
     );
+    _waitEnds = waitFor == Duration.zero ? null : _uptime() + waitFor;
     return PinResult.wrong;
   }
 

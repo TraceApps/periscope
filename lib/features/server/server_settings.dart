@@ -19,6 +19,7 @@ import 'strength_meter.dart';
 import 'server_addresses.dart';
 import 'provider_logo.dart';
 import '../backup/backup_settings.dart';
+import 'plain_http.dart';
 import 'sso_flow.dart';
 
 /// Account, signed out: signing in to a Periscope Server.
@@ -492,6 +493,7 @@ class _SignInDialogState extends State<_SignInDialog> {
                     _askOptions();
                   },
                 ),
+                PlainHttpNote(_split(_address.text).address),
                 if (_options case final options?
                     when options.providers.isNotEmpty) ...<Widget>[
                   const SizedBox(height: Tk.s4),
@@ -865,6 +867,7 @@ class _JoinDialogState extends State<_JoinDialog> {
                   ),
                   _field(_username, l.serverUsername),
                 ],
+                PlainHttpNote(_link.text),
                 _field(
                   _password,
                   _reset ? l.serverNewPassword : l.serverPasswordLabel,

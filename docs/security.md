@@ -22,6 +22,17 @@
   can't see or change them. A few kinds of session do go through the server
   in the clear to it: see [What the server can and can't see](#what-the-server-can-and-cant-see).
 - **Your server account** can have [two-step verification](server.md#two-step-verification).
+- **Signing in to your server** should be over `https://` from anywhere but
+  your own network. An address typed with `http://` to anything but this
+  computer or a private network (home ranges, Tailscale, single names and
+  `.local`) gets a line under it, in the app and on the web console's sign-in,
+  setup and invite pages: "Not encrypted: your password and everything after
+  it can be read on the way to this server." Signing in still works. A server
+  whose HTTPS certificate this device doesn't trust (self-signed, expired, or
+  for another name) is said in those words, with what to do: give it a
+  certificate from a public authority (Caddy and most reverse proxies get one
+  from Let's Encrypt by themselves), or use its `http://` address on your own
+  network. The app doesn't offer to trust a certificate by hand.
 - **The agent's settings page** answers only on the computer itself, and
   only to its own tray icon's link.
 - **Help codes** (Help Someone) work once and for an hour, and guessing is
@@ -76,9 +87,14 @@ Your server is yours, but it helps to know what passes through it.
 
 **Settings > Security > Lock Periscope** asks for a PIN (and, if you like,
 your fingerprint or face) to open the app. **Lock After** chooses how long it
-can be in the background first: immediately, 1, 5 or 15 minutes. Open
-sessions keep running while it's locked, and on Android 13 and later Recent
-Apps shows no picture of it.
+can be in the background first: immediately, 1, 5 or 15 minutes. On a
+computer (Linux, Windows, macOS), where the window can stay open all day, it
+also locks after that long with no key or mouse input in Periscope's window
+(a minute at least, for Immediately); using a remote computer through the
+app counts as input. Open sessions keep running while it's locked, and on
+Android 13 and later Recent Apps shows no picture of it. The wait after five
+wrong PINs counts on a clock that setting the system's time forward doesn't
+move.
 
 A forgotten PIN can't be recovered. The only way back in is **Erase
 Everything**, which removes all of Periscope's data from the device.

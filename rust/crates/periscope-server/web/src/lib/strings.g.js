@@ -1433,6 +1433,7 @@ export const STRINGS = {
   "serverNewPassword": "New Password",
   "serverPasswordHint": "At least 10 characters.",
   "serverPasswordLabel": "Password",
+  "serverPlainHttp": "Not encrypted: your password and everything after it can be read on the way to this server. Use https:// unless it's on your own network.",
   "serverRecoveryCode": "Recovery Code",
   "serverRelayBody": "For computers and viewers that can't reach each other directly. UDP port {port} has to be open to it.",
   "serverRelayOffBody": "Off. Connections only work where the two ends can reach each other directly. To turn it on, forward a UDP port to this server and set PERISCOPE_RELAY_ADDRESS.",

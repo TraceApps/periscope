@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart';
@@ -52,15 +53,19 @@ void main() {
   late _MemoryVault vault;
   late _FakeBiometrics bio;
   late DateTime now;
+  // Time that only moves forward, for idle time and waits.
+  late Duration up;
   late AppLock lock;
 
-  Future<AppLock> make() async {
+  Future<AppLock> make({bool idle = false}) async {
     final l = AppLock(
       settings: settings,
       vault: vault,
       hasher: const _PlainHasher(),
       biometrics: bio,
       now: () => now,
+      uptime: () => up,
+      watchIdle: idle,
       privacyChannel: const MethodChannel('test/privacy'),
     );
     await l.start();
@@ -74,6 +79,7 @@ void main() {
     vault = _MemoryVault();
     bio = _FakeBiometrics();
     now = DateTime(2026, 9, 24, 12);
+    up = const Duration(hours: 1);
     lock = await make();
   });
 
@@ -131,12 +137,111 @@ void main() {
       expect(lock.wait, const Duration(seconds: 30));
 
       now = now.add(const Duration(seconds: 31));
+      up += const Duration(seconds: 31);
       await lock.unlockWithPin('0000');
       expect(lock.wait, const Duration(seconds: 60));
       now = now.add(const Duration(seconds: 61));
+      up += const Duration(seconds: 61);
       expect(await lock.unlockWithPin('1234'), PinResult.ok);
     },
   );
+
+  test('setting the system clock forward does not end a wait', () async {
+    await lock.setPin('1234');
+    lock.lock();
+    for (var i = 0; i < AppLock.freeTries; i++) {
+      await lock.unlockWithPin('0000');
+    }
+    expect(lock.wait, const Duration(seconds: 30));
+    // The wall clock jumps a day; only 5 seconds really passed.
+    now = now.add(const Duration(days: 1));
+    up += const Duration(seconds: 5);
+    expect(lock.wait, const Duration(seconds: 25));
+    expect(await lock.unlockWithPin('1234'), PinResult.waiting);
+    up += const Duration(seconds: 25);
+    expect(await lock.unlockWithPin('1234'), PinResult.ok);
+  });
+
+  group('a computer left alone', () {
+    setUp(() async {
+      lock.dispose();
+      lock = await make(idle: true);
+      await lock.setPin('1234');
+      await settings.setLockAfter(LockAfter.fiveMinutes);
+    });
+
+    test('locks after Lock After with no input', () {
+      up += const Duration(minutes: 4);
+      lock.checkIdle();
+      expect(lock.locked, isFalse);
+      up += const Duration(minutes: 1);
+      lock.checkIdle();
+      expect(lock.locked, isTrue);
+    });
+
+    test('a key or the pointer starts the time again', () {
+      up += const Duration(minutes: 4);
+      lock.noteInput();
+      up += const Duration(minutes: 4);
+      lock.checkIdle();
+      expect(lock.locked, isFalse);
+    });
+
+    test('Immediately waits a minute of no input, not none', () async {
+      await settings.setLockAfter(LockAfter.immediately);
+      up += const Duration(seconds: 50);
+      lock.checkIdle();
+      expect(lock.locked, isFalse);
+      up += const Duration(seconds: 10);
+      lock.checkIdle();
+      expect(lock.locked, isTrue);
+    });
+
+    test('a system prompt up is not the window left alone', () async {
+      await lock.hold(() async {
+        up += const Duration(minutes: 10);
+        lock.checkIdle();
+      });
+      expect(lock.locked, isFalse);
+    });
+
+    test('nothing locks with the lock off', () async {
+      await lock.turnOff();
+      up += const Duration(hours: 1);
+      lock.checkIdle();
+      expect(lock.locked, isFalse);
+    });
+  });
+
+  testWidgets('a key press or a mouse move is input', (tester) async {
+    // Files and the vault are real work: outside the test's own clock.
+    await tester.runAsync(() async {
+      lock.dispose();
+      lock = await make(idle: true);
+      await lock.setPin('1234');
+      await settings.setLockAfter(LockAfter.oneMinute);
+    });
+    await tester.pumpWidget(const SizedBox());
+    up += const Duration(seconds: 50);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    up += const Duration(seconds: 50);
+    lock.checkIdle();
+    expect(lock.locked, isFalse, reason: 'the key was 50 s ago');
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(10, 10));
+    await mouse.moveTo(const Offset(20, 20));
+    up += const Duration(seconds: 50);
+    lock.checkIdle();
+    expect(lock.locked, isFalse, reason: 'the mouse moved 50 s ago');
+    up += const Duration(seconds: 15);
+    lock.checkIdle();
+    expect(lock.locked, isTrue);
+    await mouse.removePointer();
+    await tester.runAsync(() async {
+      lock.dispose();
+      lock = await make();
+    });
+  });
 
   group('time away', () {
     setUp(() async {
