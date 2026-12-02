@@ -2321,7 +2321,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _reconnect();
           return;
         }
-        if (message != 'certificate not trusted' && _maybeReconnect(message)) {
+        // A sign-in the computer turned down is final, as a certificate
+        // refused is: trying a changed password three times a drop can
+        // lock the account.
+        if (message != 'certificate not trusted' &&
+            !signInRefused(message) &&
+            _maybeReconnect(message)) {
           return;
         }
         final network = describeNetworkError(
@@ -3267,10 +3272,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       );
   }
 
-  /// Stops a recording and saves the file, as a screenshot is saved: a save
-  /// dialog on a computer, Downloads on a phone. Nothing when not
-  /// recording.
-  Future<void> _finishRecording() async {
+  /// Stops a recording and keeps the file where Settings says (the Files
+  /// Folder, or a place asked for with Choose Where to Save), as a
+  /// screenshot is kept. [asked]: Stop Recording was pressed; otherwise it
+  /// ended by itself (a drop, the screen closing) and nothing is asked. The
+  /// recording is never deleted. Nothing when not recording.
+  Future<void> _finishRecording({bool asked = false}) async {
     final id = _recordingTexture;
     final path = _recordingPath;
     final started = _recordingSince;
@@ -3284,29 +3291,44 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final messenger = _recordingMessenger;
     final l = _recordingWords ?? tr;
     final temp = File(path);
+    var kept = false;
     try {
       await recording.stopSessionRecording(textureId: id);
       final settings = _recordingSettings;
       final name = recordingName(_recordingHost, started);
-      // Kept without asking (see keepRecording): this also runs when the
-      // connection drops or the screen closes, when a dialog would come up
-      // unasked, and dismissing it used to delete the recording.
+      // See keepRecording: asked where only when Stop Recording was
+      // pressed and Choose Where to Save is on, and kept in the Files
+      // Folder if that's dismissed.
       final where = settings == null
           ? await saveDownload(temp, name)
-          : await keepRecording(temp, name, settings: settings);
+          : await keepRecording(
+              temp,
+              name,
+              settings: settings,
+              asked: asked,
+            );
       if (where != null) {
+        kept = true;
         messenger?.showSnackBar(
           SnackBar(content: Text(l.sessionRecordingSaved(where))),
         );
       }
     } catch (e) {
+      // Not moved to where it belongs: left where it was made, and said,
+      // never deleted.
       messenger?.showSnackBar(
-        SnackBar(content: Text(l.sessionRecordingNotSaved('$e'))),
+        SnackBar(
+          content: Text(
+            l.sessionRecordingNotSaved(
+              temp.existsSync() ? '$e (${temp.path})' : '$e',
+            ),
+          ),
+        ),
       );
     } finally {
-      // Canceled, failed, or copied rather than moved: the temporary copy
-      // goes.
-      if (temp.existsSync()) {
+      // Kept by copying rather than moving: the temporary copy goes. One
+      // that wasn't kept anywhere stays.
+      if (kept && temp.existsSync()) {
         unawaited(temp.delete().catchError((Object _) => temp));
       }
     }
@@ -3500,7 +3522,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       case _SessionAction.screenshot:
         await _saveScreenshot();
       case _SessionAction.record:
-        await (_recording ? _finishRecording() : _startRecording());
+        await (_recording
+            ? _finishRecording(asked: true)
+            : _startRecording());
       case _SessionAction.copyRemoteClipboard:
         await _copyRemoteClipboard();
       case _SessionAction.framePacing:
@@ -4199,7 +4223,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           .toIso8601String()
           .substring(0, 19)
           .replaceAll(':', '-');
-      final where = await saveDownload(temp, '${_host.label} $stamp.png');
+      if (!mounted) return;
+      // Where Settings says, as a recording and saved files: the Files
+      // Folder, or a place asked for (Choose Where to Save).
+      final where = await keepDownload(
+        temp,
+        '${_host.label} $stamp.png',
+        settings: AppScope.of(context).settings,
+      );
       if (where != null) {
         messenger.showSnackBar(
           SnackBar(

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/features/files/downloads.dart';
 
 void main() {
@@ -26,5 +27,61 @@ void main() {
       expect(where, '${dir.path}/$expected');
     }
     expect(File('${dir.path}/a.mp4').readAsStringSync(), 'a.mp4');
+  });
+
+  group('keepRecording', () {
+    late SettingsStore settings;
+    late Directory folder;
+    File recording() =>
+        File('${root.path}/rec-tmp.mp4')..writeAsStringSync('video');
+
+    setUp(() async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      settings = SettingsStore(
+        directoryOverride: Directory('${root.path}/settings')..createSync(),
+      );
+      await settings.load();
+      folder = Directory('${root.path}/Files Folder')..createSync();
+      await settings.setSharedFolderPath(folder.path);
+    });
+
+    test('one that ended by itself goes to the Files Folder without a '
+        'question, even with Choose Where to Save on', () async {
+      await settings.setChooseSaveFolder(true);
+      final temp = recording();
+      final where = await keepRecording(
+        temp,
+        'PC.mp4',
+        settings: settings,
+        asked: false,
+      );
+      expect(where, '${folder.path}/PC.mp4');
+      expect(File(where!).readAsStringSync(), 'video');
+    });
+
+    test('Stop Recording with Choose Where to Save off: the Files Folder',
+        () async {
+      final where = await keepRecording(
+        recording(),
+        'PC.mp4',
+        settings: settings,
+        asked: true,
+      );
+      expect(where, '${folder.path}/PC.mp4');
+    });
+
+    test('asked where, and no place given (no dialog can be shown here): '
+        'kept in the Files Folder, never lost', () async {
+      await settings.setChooseSaveFolder(true);
+      final temp = recording();
+      final where = await keepRecording(
+        temp,
+        'PC.mp4',
+        settings: settings,
+        asked: true,
+      );
+      expect(where, '${folder.path}/PC.mp4');
+      expect(File(where!).existsSync(), isTrue);
+    });
   });
 }

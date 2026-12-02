@@ -74,6 +74,11 @@ exactly what Periscope changed:
 - **The Extended Clipboard** (`client/ext_clipboard.rs`): its messages parsed
   and built, carried as cut text with a negative length
   (`VncEvent`/`X11Event::ExtendedClipboard`); the client decides what to say.
+  Provided text is zlib-compressed with a **flush, not a finished stream**
+  (`pack`), as TigerVNC writes it: libvncserver up to 0.9.14 (x11vnc, KRFB)
+  reads it with an inflate that must not reach the end of the stream, and
+  hangs up on a client whose stream ends with the data ("zlib inflation
+  error"), so copying anything to such a computer ended the session.
 - **QEMU key events and extended mouse buttons:** `X11Event::QemuKeyEvent`
   and `ExtendedPointerEvent`, for once the server confirms each with an empty
   pseudo-rectangle (`VncEvent::Supports`).

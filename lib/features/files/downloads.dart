@@ -49,8 +49,10 @@ Future<String?> keepDownload(
   String name, {
   required SettingsStore settings,
   String? folder,
+  bool? choose,
 }) async {
-  final choose = settings.chooseSaveFolder;
+  // [choose] over the setting: false keeps it without asking.
+  choose ??= settings.chooseSaveFolder;
   if (Platform.isAndroid) {
     if (choose) {
       return leavingBriefly(
@@ -111,41 +113,28 @@ Future<String> moveInto(File temp, String name, Directory dir) async {
   return target.path;
 }
 
-/// Keeps a finished session recording. A recording ends on its own when the
-/// connection drops or the screen closes, so on a computer nothing is asked
-/// (a save dialog dismissed there used to delete the recording): it goes to
-/// the Files Folder and the caller says where. On a phone, Downloads, as
-/// before.
+/// Keeps a finished session recording where the settings say, and never
+/// loses it. [asked]: the person pressed Stop Recording, so with Choose
+/// Where to Save on they're asked where; if they dismiss that, the
+/// recording is kept in the Files Folder all the same (a dismissed dialog
+/// used to delete it). Not [asked]: the recording ended by itself (the
+/// connection dropped, the session closed), when a dialog would come up
+/// unbidden, so it goes to the Files Folder without a question. Resolves to
+/// where it went, for the caller to say.
 Future<String?> keepRecording(
   File temp,
   String name, {
   required SettingsStore settings,
+  required bool asked,
 }) async {
-  if (Platform.isAndroid) return saveDownload(temp, name);
-  return moveInto(temp, name, await transferFolder(settings));
-}
-
-/// Asks for a folder on a phone for saved files (Settings, Files Folder),
-/// which Android then lets the app keep saving into.
-Future<void> pickPhoneFilesFolder(SettingsStore settings) async {
-  final picked = await leavingBriefly(
-    () =>
-        const MethodChannel('app.periscope/documents')
-            .invokeMapMethod<String, String>('pickFolder'),
-  );
-  final uri = picked?['uri'];
-  if (uri != null) await settings.setPhoneFilesFolder(uri, picked?['name']);
-}
-
-/// "1.4 MB" and the like, for sizes and progress.
-String formatBytes(int bytes) {
-  const units = <String>['B', 'KB', 'MB', 'GB', 'TB'];
-  var value = bytes.toDouble();
-  var unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit++;
+  if (asked && settings.chooseSaveFolder) {
+    try {
+      final where = await keepDownload(temp, name, settings: settings);
+      if (where != null || !temp.existsSync()) return where;
+    } catch (_) {
+      // The place picked couldn't be written, or no dialog could be shown:
+      // the Files Folder, below.
+    }
   }
-  final digits = unit == 0 || value >= 100 ? 0 : 1;
-  return '${value.toStringAsFixed(digits)} ${units[unit]}';
+  return keepDownload(temp, name, settings: settings, choose: false);
 }

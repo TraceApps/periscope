@@ -5,6 +5,21 @@
 // order. If the browser never hands the text over, V goes anyway after a
 // moment (the computer pastes what it had) and [missed] says so.
 
+/** Whether this device is a Mac (or an iPad or iPhone with a keyboard),
+ *  where Cmd, not Ctrl, is the key that pastes. */
+export function applePlatform(nav = typeof navigator === 'undefined' ? null : navigator) {
+  return /mac|iphone|ipad|ipod/i.test(nav?.userAgentData?.platform || nav?.platform || '');
+}
+
+/** Whether a key event's modifiers are this device's paste chord: Cmd alone
+ *  on a Mac, Ctrl alone elsewhere. Ctrl+V on a Mac is not: the browser
+ *  pastes nothing for it, so it goes to the computer as the keys it is
+ *  (with the computer's own clipboard), with no wait and no notice. */
+export function pasteChord(e, apple) {
+  if (e.altKey) return false;
+  return apple ? !!e.metaKey && !e.ctrlKey : !!e.ctrlKey && !e.metaKey;
+}
+
 /**
  * send(key, down): a key to the computer ([key] is whatever the page passes
  * in); toClipboard(text): text to the computer's clipboard; missed(): the

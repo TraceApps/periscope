@@ -1639,6 +1639,11 @@ function typeText(text) {
 // provisional and waited for. The field is refilled only when nearly empty
 // or very long: a keyboard learns of a refill a round trip later, and an
 // edit made in between builds on the text from before it.
+// (The code below is soft-keyboard.js's own, renamed: a test keeps the two
+// in step, test/soft_keyboard_copy_test.dart.)
+/** What an edit amounts to: how many characters were deleted from the end
+ *  of [before], then what was typed. Counted in characters, not UTF-16
+ *  units, so deleting an emoji is one Backspace. */
 function softDiff(before, after) {
   let prefix = 0;
   const max = Math.min(before.length, after.length);
@@ -1647,15 +1652,28 @@ function softDiff(before, after) {
   if (prefix > 0 && prefix < before.length && /[\uD800-\uDBFF]/.test(before[prefix - 1])) prefix--;
   return { backspaces: [...before.slice(prefix)].length, inserted: after.slice(prefix) };
 }
+
+/**
+ * Watches [el] (a textarea) and calls onText(string), onBackspace() and
+ * onEnter() for what was typed into it. Returns a function that stops.
+ */
 function captureKeyboard(el, { onText, onBackspace, onEnter }) {
-  let last = SENTINEL, beforeReset = null, composing = false;
+  let last = SENTINEL;
+  // The text a reset replaced, until the next edit: an edit that still builds
+  // on it was made before the keyboard saw the reset.
+  let beforeReset = null;
+  let composing = false;
+
   const reset = () => {
     if (last !== SENTINEL) beforeReset = last;
     last = SENTINEL;
     el.value = SENTINEL;
     try { el.setSelectionRange(SENTINEL.length, SENTINEL.length); } catch {}
   };
+
   const changed = () => {
+    // Mid-composition (a word being built by an input method) the text is
+    // provisional; wait until the keyboard commits it.
     if (composing) return;
     const value = el.value;
     const stale = beforeReset != null && value.startsWith(beforeReset);
@@ -1663,20 +1681,40 @@ function captureKeyboard(el, { onText, onBackspace, onEnter }) {
     beforeReset = null;
     const edit = softDiff(base, value);
     for (let i = 0; i < edit.backspaces; i++) onBackspace();
-    edit.inserted.replace(/\r\n?/g, '\n').split('\n').forEach((part, i) => {
+    const parts = edit.inserted.replace(/\r\n?/g, '\n').split('\n');
+    parts.forEach((part, i) => {
       if (i > 0) onEnter();
       if (part) onText(part);
     });
     last = value;
+    // Nearly out of text to delete: refill now, or the next backspace would
+    // have nothing to act on and never reach the remote. A stale edit means
+    // the keyboard has yet to apply the reset: reset again so both settle.
     if (stale || value.length < 2 || value.length > 2000) reset();
   };
-  el.addEventListener('input', e => { if (e.isComposing) { composing = true; return; } changed(); });
-  el.addEventListener('compositionstart', () => { composing = true; });
-  // Chrome sends the last input before compositionend, Firefox after it;
-  // a comparison that finds nothing new sends nothing, so both are safe.
-  el.addEventListener('compositionend', () => { composing = false; changed(); });
-  el.addEventListener('focus', () => { reset(); beforeReset = null; });
+
+  const onInput = (e) => {
+    if (e.isComposing) { composing = true; return; }
+    changed();
+  };
+  const onStart = () => { composing = true; };
+  // Chrome sends the last input before compositionend, Firefox after it; a
+  // diff that finds nothing new sends nothing, so both are safe.
+  const onEnd = () => { composing = false; changed(); };
+  // The caret stays at the end, so a Backspace always has something to take.
+  const onFocus = () => { reset(); beforeReset = null; };
+
   reset();
+  el.addEventListener('input', onInput);
+  el.addEventListener('compositionstart', onStart);
+  el.addEventListener('compositionend', onEnd);
+  el.addEventListener('focus', onFocus);
+  return () => {
+    el.removeEventListener('input', onInput);
+    el.removeEventListener('compositionstart', onStart);
+    el.removeEventListener('compositionend', onEnd);
+    el.removeEventListener('focus', onFocus);
+  };
 }
 captureKeyboard(softkb, {
   onText: typeText,
@@ -1882,6 +1920,17 @@ new ResizeObserver(() => placeKeyBar()).observe(document.getElementById('keybar'
 // Disconnecting, Pointer Speed, Magnifier and Natural Scrolling, with the
 // app's defaults.
 function sessionPref(key) { try { return localStorage.getItem(key); } catch { return null; } }
+// Share Clipboard (Settings > Remote Desktop in the web console, this
+// browser's choice, on unless turned off, as the app's): off, a session
+// neither reads nor writes this device's clipboard by itself; the menu's
+// own items still do.
+const clipShared = sessionPref('periscope-share-clipboard') !== '0';
+// A Mac (or an iPad or iPhone with a keyboard): Cmd, not Ctrl, pastes, and
+// Option types characters, as AltGr does elsewhere.
+const apple = /mac|iphone|ipad|ipod/i.test(navigator.userAgentData?.platform || navigator.platform || '');
+// This device's paste chord: Cmd alone on a Mac, Ctrl alone elsewhere. Ctrl+V
+// on a Mac pastes nothing in the browser, so it goes as the keys it is.
+const pasteChord = e => !e.altKey && (apple ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey);
 const askBeforeLeaving = sessionPref('periscope-confirm-disconnect') === '1';
 const pointerSpeed = (() => { const n = Number.parseFloat(sessionPref('periscope-pointer-speed') ?? ''); return Number.isFinite(n) ? Math.min(2, Math.max(0.5, n)) : 1; })();
 const magnifierOn = sessionPref('periscope-magnifier') !== '0';
@@ -2132,7 +2181,7 @@ function wireInput(send, backlog, files) {
     // A right click (which pastes in Windows Terminal, and opens the menu
     // with Paste elsewhere) sends what's copied here first, as Ctrl+V
     // does, where the browser lets the page read it; the first one asks.
-    if (button === 2 && clip.readable === 'granted') {
+    if (button === 2 && clipShared && clip.readable === 'granted') {
       clicking = { later: [] };
       clip.fresh().then(sent => setTimeout(() => {
         press();
@@ -2143,7 +2192,7 @@ function wireInput(send, backlog, files) {
     }
     // Otherwise it pastes what the computer had: said once, with how to
     // change it.
-    if (button === 2 && !viewOnly && !clip.toldRightClick) {
+    if (button === 2 && clipShared && !viewOnly && !clip.toldRightClick) {
       clip.toldRightClick = true;
       if (clip.readable === 'prompt') {
         clip.fresh();
@@ -2207,6 +2256,12 @@ function wireInput(send, backlog, files) {
     // The browser never handed over what's copied here: said, rather than
     // the computer quietly pasting what it had.
     if (!pasting.heard) notice(`This browser didn't share what you copied, so ${COMPUTER} pastes what it had. Type Clipboard Text (in the menu) types it instead.`);
+    // From a Mac to a computer that isn't one, Cmd+V is pressed there as
+    // Ctrl+V: Cmd is let go there first (held, it would be Win+V).
+    if (pasting.asCtrl) {
+      for (const meta of ['MetaLeft', 'MetaRight']) if (keysDown.has(meta)) sendKey(meta, false);
+      sendKey('ControlLeft', true);
+    }
     sendKey('KeyV', true);
     for (const [code, down] of pasting.later) sendKey(code, down);
     if (pasting.up) pasting = null;
@@ -2240,18 +2295,22 @@ function wireInput(send, backlog, files) {
     // A hardware keyboard's shortcut there (Ctrl+C, Alt+F on a tablet's
     // keyboard) types nothing, so it goes as its keys; AltGr's characters
     // are text.
-    const shortcut = (e.ctrlKey || e.altKey || e.metaKey) && e.keyCode !== 229 && !e.getModifierState?.('AltGraph');
+    // So are Option's on a Mac or an iPad's keyboard (@, the euro sign and
+    // brackets on German and French layouts).
+    const option = apple && e.altKey && !e.ctrlKey && !e.metaKey;
+    const shortcut = (e.ctrlKey || e.altKey || e.metaKey) && e.keyCode !== 229 && !e.getModifierState?.('AltGraph') && !option;
     if (e.target === softkb && (e.key.length === 1 || e.keyCode === 229) && !shortcut) return;
     unmute();
-    if (e.code === 'KeyV' && down && (e.ctrlKey || e.metaKey) && !e.altKey) {
-      if (!pasting) pasting = { sent: false, up: false, later: [], timer: setTimeout(pressV, 300) };
+    if (e.code === 'KeyV' && down && clipShared && pasteChord(e)) {
+      if (!pasting) pasting = { sent: false, up: false, later: [], asCtrl: apple && about.id !== 'macos', timer: setTimeout(pressV, 300) };
       return;
     }
     if (e.code === 'KeyV' && !down && pasting) {
       e.preventDefault();
       pasting.up = true;
-      if (!pasting.sent) { pasting.later.push(['KeyV', false]); return; }
-      sendKey('KeyV', false);
+      const ups = pasting.asCtrl ? ['KeyV', 'ControlLeft'] : ['KeyV'];
+      if (!pasting.sent) { for (const code of ups) pasting.later.push([code, false]); return; }
+      for (const code of ups) sendKey(code, false);
       pasting = null;
       return;
     }
@@ -2773,14 +2832,20 @@ function wireMore(send, pcNow, files) {
   document.getElementById('infoClose').addEventListener('click', () => { document.getElementById('info').hidden = true; });
 }
 
-// The clipboard, in step with the computer's: what's copied there comes
-// here, where the browser lets the page write (a secure page, in front);
-// what's copied here goes there when Ctrl+V pastes it there, or whenever
-// the page comes to the front once the browser has let it read.
+// The clipboard, in step with the computer's (Share Clipboard, see
+// clipShared): what's copied there comes here, where the browser lets the
+// page write (a secure page, in front); what's copied here goes there when
+// the paste chord pastes it there, or whenever the page comes to the front
+// once the browser has let it read. The same rules as the web console's
+// clipboard-step.js.
+const sameText = (a, b) => typeof a === 'string' && typeof b === 'string' && a.replace(/\r\n/g, '\n') === b.replace(/\r\n/g, '\n');
 const clip = {
   // The text last seen either way, so it isn't sent back.
   last: null,
-  // Copied there while this page couldn't write: written when it can.
+  // Copied there while this page, in front, couldn't write: written at the
+  // next click. Dropped when the page loses focus, since something newer
+  // may be copied here before it's back, and the older text written over
+  // that would lose it (Copy the Computer's Clipboard still has it).
   owed: null,
   send: () => {},
   async put(item) {
@@ -2789,22 +2854,29 @@ const clip = {
       if (item.text !== undefined) await navigator.clipboard.writeText(item.text);
       else await navigator.clipboard.write([new ClipboardItem({ [item.blob.type]: item.blob })]);
       clip.owed = null;
-    } catch { clip.owed = item; }
+    } catch { clip.owed = document.hasFocus() ? item : null; }
   },
   // The computer's last copied text, for Copy the Computer's Clipboard.
   there: '',
   fromComputer(item) {
-    if (item.text !== undefined) { clip.last = item.text; clip.there = item.text; }
-    clip.put(item);
+    if (item.text !== undefined) {
+      clip.there = item.text;
+      // An echo of what was just sent there isn't written back: it would
+      // turn a rich copy here (formatting, a picture) into plain text.
+      if (sameText(item.text, clip.last)) return;
+      clip.last = item.text;
+    }
+    if (clipShared) clip.put(item);
   },
   // To the computer's clipboard ('X', then the text).
   text(text) {
     if (!text) return;
     clip.last = text;
+    clip.owed = null;
     const bytes = new TextEncoder().encode(text);
     // Too much for the computer's clipboard to be sent: said, since a paste
     // there then gives what it had.
-    if (bytes.length > 200000) { notice(`That's too much text to send to ${COMPUTER}'s clipboard (about 200,000 characters at most), so it keeps what it had.`); return; }
+    if (bytes.length > 200000) { notice(`That's too much text to send to ${COMPUTER}'s clipboard (200 KB at most), so it keeps what it had.`); return; }
     const msg = new Uint8Array(bytes.length + 1);
     msg[0] = 88;
     msg.set(bytes, 1);
@@ -2822,8 +2894,7 @@ const clip = {
     return false;
   },
   async sync() {
-    if (clip.owed) { clip.put(clip.owed); return; }
-    if (clip.readable === 'granted') clip.fresh();
+    if (clipShared && clip.readable === 'granted') clip.fresh();
   },
 };
 navigator.permissions?.query({ name: 'clipboard-read' }).then(s => {
@@ -2831,6 +2902,7 @@ navigator.permissions?.query({ name: 'clipboard-read' }).then(s => {
   s.onchange = () => { clip.readable = s.state; };
 }).catch(() => {});
 addEventListener('focus', () => clip.sync());
+addEventListener('blur', () => { clip.owed = null; });
 addEventListener('pointerdown', () => { if (clip.owed) clip.put(clip.owed); }, true);
 
 // Files on the computer, as the app's Files screen: its folders browsed,
@@ -4706,6 +4778,10 @@ function hideState() {
   clearTimeout(stateSlow);
   document.body.classList.remove('stated');
   stateEl.hidden = true;
+  // Back in (a Reconnect) while still in full screen: the system keys go
+  // to the computer again. The ended page gave them back, and the lock is
+  // otherwise only taken as full screen starts.
+  if (document.fullscreenElement && navigator.keyboard?.lock) navigator.keyboard.lock().catch(() => {});
 }
 
 // Couldn't connect (it never got in) or disconnected (it was in): what

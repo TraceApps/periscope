@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { KEYS, confirmDisconnect, pointerSpeed, magnifier, naturalScroll } from '../src/lib/session-prefs.js';
+import { KEYS, confirmDisconnect, pointerSpeed, magnifier, naturalScroll, shareClipboard } from '../src/lib/session-prefs.js';
 
 test('the app\'s defaults when nothing is kept', () => {
   assert.equal(confirmDisconnect(null), false);
@@ -35,4 +35,11 @@ test('read without storage (a private window) as the defaults', () => {
 test('the agent\'s viewer reads the same keys', () => {
   const viewer = readFileSync(new URL('../../../periscope-agent/src/viewer.html', import.meta.url), 'utf8');
   for (const key of Object.values(KEYS)) assert.ok(viewer.includes(`sessionPref('${key}')`), key);
+});
+
+test('Share Clipboard is on unless turned off, as the app\'s (settings_store.dart shareClipboard true)', () => {
+  assert.equal(shareClipboard(null), true);
+  assert.equal(shareClipboard('1'), true);
+  assert.equal(shareClipboard('0'), false);
+  assert.equal(KEYS.shareClipboard, 'periscope-share-clipboard');
 });

@@ -75,6 +75,25 @@ bool mayBeAsleep(Object error) {
 }
 
 /// A VNC server's refusal in plain words, or null for anything else.
+/// Whether [message] (the protocol's own words) is the computer turning the
+/// sign-in down: a wrong or changed password, a missing username, an
+/// account that may not sign in. Never retried by itself. The same signs
+/// as the server's `sign_in_refused` (screen.rs), for the web desktop page.
+bool signInRefused(String message) {
+  final lower = message.toLowerCase();
+  return const <String>[
+    'wrong password',
+    'password check failed',
+    'authentication failed',
+    'no password provided',
+    'needs a username',
+    'credssp',
+    'logon',
+    'access denied',
+    'sspi',
+  ].any(lower.contains);
+}
+
 String? describeVncError(String message, AppLocalizations l) {
   final lower = message.toLowerCase();
   if (lower.contains('wrong password') ||

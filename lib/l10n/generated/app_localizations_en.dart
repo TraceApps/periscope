@@ -8961,6 +8961,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionSendMyClipboard => 'Send My Clipboard';
 
   @override
+  String sessionClipboardTooLarge(String host) {
+    return 'That\'s too much text to send to $host\'s clipboard (100,000 characters at most), so it keeps what it had.';
+  }
+
+  @override
   String sessionFullScreenKeys(String host) {
     return 'Your shortcuts (Alt+Tab, the Windows key) now go to $host. Hold Esc to leave full screen.';
   }

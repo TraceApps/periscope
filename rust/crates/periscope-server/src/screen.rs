@@ -23,13 +23,15 @@
 //! of a typed key, see `RdpInput::ReleaseAgain`), {"t":"c","text"}
 //! (clipboard), {"t":"r","w","h","s"} (resize the desktop: the
 //! window in the screen's own pixels, and its scale in percent), {"t":"ping","at"}
-//! (answered at once, for the page's half of the round trip).
+//! (answered at once, for the page's half of the round trip), {"t":"a","n"}
+//! (the page has drawn n pictures since it connected; from a page that
+//! connected with "acks": true).
 //!
 //! The session's desktop size "server" (VNC) leaves the desktop as the server
 //! has it; any other size, or the window's, is asked for with the first picture.
 
 use std::io::Write as _;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -42,6 +44,7 @@ use flate2::write::DeflateEncoder;
 use periscope_core::{AuthMode, ConnectionConfig, CursorUpdate, Credentials, Effects, FrameSink, Quality};
 use rusqlite::params;
 use serde::Deserialize;
+use futures_util::{SinkExt as _, StreamExt as _};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
@@ -57,12 +60,12 @@ struct WebAudio {
     out: mpsc::UnboundedSender<Out>,
     /// Pictures still waiting for the page (see `MOST_WAITING`): sound for
     /// a page that far behind would only play late, so it's dropped.
-    waiting: Arc<AtomicUsize>,
+    waiting: Arc<Backlog>,
     formats: Vec<periscope_rdp::ironrdp_rdpsnd::pdu::AudioFormat>,
 }
 
 impl WebAudio {
-    fn new(out: mpsc::UnboundedSender<Out>, waiting: Arc<AtomicUsize>) -> Self {
+    fn new(out: mpsc::UnboundedSender<Out>, waiting: Arc<Backlog>) -> Self {
         use periscope_rdp::ironrdp_rdpsnd::pdu::{AudioFormat, WaveFormat};
         let pcm = |rate: u32| AudioFormat {
             format: WaveFormat::PCM,
@@ -90,7 +93,7 @@ impl periscope_rdp::ironrdp_rdpsnd::client::RdpsndClientHandler for WebAudio {
         if format.format != periscope_rdp::ironrdp_rdpsnd::pdu::WaveFormat::PCM || format.bits_per_sample != 16 {
             return;
         }
-        if self.waiting.load(Ordering::Relaxed) >= MOST_WAITING {
+        if self.waiting.behind() {
             return;
         }
         let mut m = Vec::with_capacity(6 + data.len());
@@ -112,6 +115,9 @@ impl periscope_rdp::ironrdp_rdpsnd::client::RdpsndClientHandler for WebAudio {
 enum Out {
     Text(String),
     Bin(Vec<u8>),
+    /// The session's last word (an error the server itself decided on):
+    /// written, and then the page's connection is closed.
+    Last(String),
 }
 
 /// The remote desktop's picture as the server holds it, and what changed
@@ -131,14 +137,61 @@ struct WebSink {
     out: mpsc::UnboundedSender<Out>,
     stop: AtomicBool,
     /// Pictures queued for the page and not yet written to it.
-    waiting: Arc<AtomicUsize>,
+    waiting: Arc<Backlog>,
 }
 
-/// The most pictures that may wait for a slow page. Past it the flusher
-/// skips its turn: what changes meanwhile adds to the one dirty box, so a
-/// page on a slow link gets fewer, newer pictures, not an ever longer queue
-/// (minutes behind, in the server's memory) of old ones.
-const MOST_WAITING: usize = 2;
+/// The pictures sent toward the page and not yet shown there, so a slow
+/// page gets fewer, newer pictures, not an ever longer line of old ones:
+/// while it's behind the flusher skips its turn, and what changes meanwhile
+/// adds to the one dirty box.
+///
+/// A page that says so ("acks" as it connects) tells the server how many
+/// pictures it has drawn ({"t":"a","n"}), so this counts everything on the
+/// way: the server's queue, the network's own buffers (megabytes, which on
+/// a slow link is a minute of old pictures) and the page's drawing. For an
+/// older page it's only what the server hasn't yet written.
+#[derive(Default, Debug)]
+struct Backlog {
+    acks: AtomicBool,
+    /// The sizes of the pictures on the way, oldest first, and how many the
+    /// page has said it drew.
+    sent: Mutex<(std::collections::VecDeque<usize>, u64)>,
+}
+
+/// Behind is this many pictures on the way, or more than `MOST_WAITING_BYTES`
+/// of them once there are two: a fast, far link keeps a few small pictures
+/// in flight without being held back, and a slow one never has more than
+/// about a second or two of pictures ahead of it.
+const MOST_WAITING: usize = 8;
+const MOST_WAITING_BYTES: usize = 256 * 1024;
+
+impl Backlog {
+    fn behind(&self) -> bool {
+        let sent = self.sent.lock().unwrap();
+        sent.0.len() >= MOST_WAITING || (sent.0.len() >= 2 && sent.0.iter().sum::<usize>() > MOST_WAITING_BYTES)
+    }
+
+    /// A picture of [bytes] was queued for the page.
+    fn queued(&self, bytes: usize) {
+        self.sent.lock().unwrap().0.push_back(bytes);
+    }
+
+    /// A picture was written to the page's connection: all that's known of
+    /// a page that doesn't say what it drew.
+    fn written(&self) {
+        if !self.acks.load(Ordering::Relaxed) {
+            self.sent.lock().unwrap().0.pop_front();
+        }
+    }
+
+    /// The page has drawn [total] pictures since it connected.
+    fn drawn(&self, total: u64) {
+        let mut sent = self.sent.lock().unwrap();
+        while sent.1 < total && sent.0.pop_front().is_some() {
+            sent.1 += 1;
+        }
+    }
+}
 
 /// Whether a message to the page is a picture (kinds 1 and 2).
 fn is_picture(message: &[u8]) -> bool {
@@ -147,9 +200,12 @@ fn is_picture(message: &[u8]) -> bool {
 
 /// How long a page may say nothing before it's taken for gone. It's pinged
 /// at the WebSocket's own level every `PING_EVERY`, which a browser answers
-/// by itself (a background tab's slowed timers don't matter), so silence
-/// this long is a phone that slept or lost its network without closing:
-/// the session ends, the computer is let go and the slot is free again.
+/// by itself (a background tab's slowed timers don't matter), and the page
+/// sends its own ping every 2 s while it's in front, so silence this long
+/// is a phone that slept or lost its network without closing: the session
+/// ends, the computer is let go and the slot is free again. What the page
+/// sends is read all the while, whatever is being written to it, and no
+/// write is timed: a slow link that still answers is never taken for gone.
 const BROWSER_SILENT: Duration = Duration::from_secs(30);
 const PING_EVERY: Duration = Duration::from_secs(10);
 
@@ -223,18 +279,45 @@ impl FrameSink for WebSink {
     fn commit(&self) {}
 }
 
-/// A rectangle's message: lossless when it's small or things are quiet, JPEG
-/// when pictures keep arriving big (video, scrolling a photo).
-fn encode(c: &mut Canvas, (x0, y0, x1, y1): (usize, usize, usize, usize)) -> Option<Vec<u8>> {
+/// A box this big is a "big" change: many of them a second (or as many
+/// turns skipped for a page that's behind) make the picture busy.
+const BIG: usize = 60_000;
+
+/// The most pixels in one message. A bigger change goes as bands this size,
+/// one message each, so no single write is long on a slow link (a whole 4K
+/// frame, lossless, could take longer than the page is given to answer in)
+/// and the server's pings to the page get out between them.
+const MOST_PIXELS: usize = 512 * 1024;
+
+/// [area] as the boxes to send: itself, or bands of at most `MOST_PIXELS`.
+fn bands((x0, y0, x1, y1): (usize, usize, usize, usize)) -> Vec<(usize, usize, usize, usize)> {
+    let w = x1 - x0;
+    let rows = (MOST_PIXELS / w.max(1)).max(1);
+    (y0..y1).step_by(rows).map(|y| (x0, y, x1, (y + rows).min(y1))).collect()
+}
+
+impl Canvas {
+    /// Notes a big change now (sent, or held back for a page that's behind)
+    /// and says whether the picture is busy: more than ten in the last
+    /// second. A busy picture's big boxes go as JPEG.
+    fn busy_with(&mut self, area: (usize, usize, usize, usize), now: Instant) -> bool {
+        while self.busy.front().is_some_and(|t| now.duration_since(*t) > Duration::from_secs(1)) {
+            self.busy.pop_front();
+        }
+        let big = (area.2 - area.0) * (area.3 - area.1) > BIG;
+        if big {
+            self.busy.push_back(now);
+        }
+        big && self.busy.len() > 10
+    }
+}
+
+/// A rectangle's message: lossless when it's small or things are quiet,
+/// [jpeg] when pictures keep arriving big (video, scrolling a photo) or the
+/// page is behind (see `Canvas::busy_with`).
+fn encode(c: &Canvas, (x0, y0, x1, y1): (usize, usize, usize, usize), jpeg: bool) -> Option<Vec<u8>> {
     let (w, h) = (x1 - x0, y1 - y0);
     let area = w * h;
-    let now = Instant::now();
-    while c.busy.front().is_some_and(|t| now.duration_since(*t) > Duration::from_secs(1)) {
-        c.busy.pop_front();
-    }
-    if area > 60_000 {
-        c.busy.push_back(now);
-    }
     let mut message = Vec::with_capacity(9 + area / 2);
     let mut put = |kind: u8| {
         message.push(kind);
@@ -249,7 +332,7 @@ fn encode(c: &mut Canvas, (x0, y0, x1, y1): (usize, usize, usize, usize)) -> Opt
         }
         out
     };
-    if area > 60_000 && c.busy.len() > 10 {
+    if jpeg {
         put(2);
         let rgb: Vec<u8> = rgba(c).chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
         let encoder = jpeg_encoder::Encoder::new(&mut message, 78);
@@ -271,17 +354,25 @@ async fn flusher(sink: Arc<WebSink>) {
         if sink.stop.load(Ordering::Relaxed) || sink.out.is_closed() {
             return;
         }
-        // The page is behind: not another picture on the pile.
-        if sink.waiting.load(Ordering::Relaxed) >= MOST_WAITING {
+        // The page is behind: not another picture on the pile. A big change
+        // held back counts as a busy moment all the same, so a slow page
+        // watching video or scrolling gets JPEG (a fraction of the size),
+        // not the lossless pictures an idle desktop gets.
+        if sink.waiting.behind() {
+            let mut c = sink.canvas.lock().unwrap();
+            if let Some(area) = c.dirty {
+                c.busy_with(area, Instant::now());
+            }
             continue;
         }
-        let message = {
+        let messages: Vec<Vec<u8>> = {
             let mut c = sink.canvas.lock().unwrap();
             let Some(area) = c.dirty.take() else { continue };
-            encode(&mut c, area)
+            let jpeg = c.busy_with(area, Instant::now());
+            bands(area).into_iter().filter_map(|band| encode(&c, band, jpeg)).collect()
         };
-        if let Some(m) = message {
-            sink.waiting.fetch_add(1, Ordering::Relaxed);
+        for m in messages {
+            sink.waiting.queued(m.len());
             if sink.out.send(Out::Bin(m)).is_err() {
                 return;
             }
@@ -389,6 +480,10 @@ struct Start {
     /// RDP: send the browser's microphone, when the remote computer asks for one.
     #[serde(default)]
     microphone: bool,
+    /// The page will say how many pictures it has drawn ({"t":"a","n"}), so
+    /// the server can tell how far behind it is (see `Backlog`).
+    #[serde(default)]
+    acks: bool,
 }
 
 /// What the page asks of the session.
@@ -467,7 +562,10 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
     let (w, h) = fixed.unwrap_or_else(|| window_size(i64::from(start.width.unwrap_or(1280)), i64::from(start.height.unwrap_or(720))));
     // The host's Text Size, when it has one, over the page's screen scale.
     let text_size = opts.get("scale").and_then(Value::as_u64).map(|n| n as u32);
-    let page_scale = start.scale.filter(|s| (100..=500).contains(s));
+    // Not for a Desktop Size chosen for the host: its pixels aren't the
+    // screen's, so the screen's scale says nothing about them (the app sends
+    // none there either).
+    let page_scale = page_scale(start.scale, fixed.is_some());
     let flag = |k: &str| opts.get(k).and_then(Value::as_bool);
     let seen: Arc<Mutex<Option<String>>> = Arc::default();
     // A folder for this session, if asked for (RDP): a drive on the remote and
@@ -516,7 +614,7 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
         effects: Effects { wallpaper: flag("wallpaper"), animations: flag("animations"), visual_styles: flag("visual_styles"), font_smoothing: flag("font_smoothing") },
         monitors: Vec::new(),
     };
-    let (out_tx, mut out_rx) = mpsc::unbounded_channel::<Out>();
+    let (out_tx, out_rx) = mpsc::unbounded_channel::<Out>();
     // The browser's microphone, for the remote when it asks for one: it says
     // when to start sending (and at what rate) and when to stop.
     let mic_feed = (rdp && start.microphone).then(|| {
@@ -529,7 +627,8 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
     if let Some(d) = &drive {
         let _ = out_tx.send(Out::Text(json!({ "type": "drive", "token": d.token }).to_string()));
     }
-    let waiting: Arc<AtomicUsize> = Arc::default();
+    let waiting: Arc<Backlog> = Arc::default();
+    waiting.acks.store(start.acks, Ordering::Relaxed);
     let sink = Arc::new(WebSink {
         canvas: Mutex::new(Canvas { width: 0, height: 0, rgba: Vec::new(), dirty: None, busy: Default::default() }),
         out: out_tx.clone(),
@@ -596,7 +695,11 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                         *first_error.lock().unwrap() = Some(r.clone());
                         // The protocol's own words behind Details, as the
                         // app has them, when they were put another way.
-                        text(json!({ "type": "error", "error": r, "technical": (r != raw).then_some(raw) }));
+                        // A sign-in the computer turned down is final: the
+                        // page must not try it again by itself (three bad
+                        // sign-ins a drop can lock an account).
+                        let refused = sign_in_refused(&raw);
+                        text(json!({ "type": "error", "error": r, "technical": (r != raw).then_some(raw), "final": refused }));
                     } else {
                         text(json!({ "type": "closed" }));
                     }
@@ -707,40 +810,31 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
     let mut buttons = 0u64;
     let mut size = (u32::from(w), u32::from(h), text_size.or(page_scale).unwrap_or(0));
     let mut quota = tokio::time::interval(std::time::Duration::from_secs(3));
-    // When the page was last heard from (see `BROWSER_SILENT`).
+    // Writing to the page is its own task, so reading from it never waits
+    // on a slow write (see `BROWSER_SILENT`).
+    let (to_page, mut from_page) = socket.split();
+    let mut writing = tokio::spawn(writer(to_page, out_rx, waiting.clone()));
+    // When the page was last heard from.
     let mut heard = Instant::now();
-    let mut alive = tokio::time::interval(PING_EVERY);
-    alive.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut alive = tokio::time::interval(Duration::from_secs(5));
     loop {
         tokio::select! {
-            _ = alive.tick() => {
-                if browser_gone(heard, Instant::now()) {
-                    crate::log_line!("web screen: the page went quiet; the session to {} is closed", saved.label);
-                    break;
-                }
-                // A write that can't finish is a page that's gone, too.
-                if !matches!(tokio::time::timeout(BROWSER_SILENT, socket.send(Message::Ping(Default::default()))).await, Ok(Ok(()))) {
-                    break;
-                }
-            }
-            _ = quota.tick(), if drive_path.is_some() => {
-                if drive_path.as_deref().is_some_and(crate::drive::over_quota) {
-                    // "final": the server's own decision, not a drop to come back from.
-                    let full = json!({ "type": "error", "final": true, "error": "The remote computer filled Shared Files, so the session ended." });
-                    let _ = socket.send(Message::Text(full.to_string().into())).await;
-                    break;
-                }
-            }
-            incoming = socket.recv() => {
+            // What the page sent first: a page that's there is heard before
+            // it's judged.
+            biased;
+            incoming = from_page.next() => {
                 let Some(Ok(message)) = incoming else { break };
                 heard = Instant::now();
                 match message {
                     Message::Text(t) => {
                         let Ok(v) = serde_json::from_str::<Value>(t.as_str()) else { continue };
                         if let Some(pong) = pong(&v) {
-                            if socket.send(Message::Text(pong.into())).await.is_err() {
-                                break;
-                            }
+                            let _ = out_tx.send(Out::Text(pong));
+                            continue;
+                        }
+                        // How many pictures the page has drawn.
+                        if v["t"].as_str() == Some("a") {
+                            waiting.drawn(v["n"].as_u64().unwrap_or(0));
                             continue;
                         }
                         for i in translate(&v, rdp, &mut buttons, &mut size, fixed.is_some() || server_size, text_size) {
@@ -760,33 +854,63 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                     _ => {}
                 }
             }
-            outgoing = out_rx.recv() => {
-                let Some(out) = outgoing else { break };
-                let picture = matches!(&out, Out::Bin(b) if is_picture(b));
-                let message = match out {
-                    Out::Text(t) => Message::Text(t.into()),
-                    Out::Bin(b) => Message::Binary(b.into()),
-                };
-                // Written, or given up on: a page whose connection takes
-                // nothing for this long is gone (a phone that lost its
-                // network holds the write, and one of the server's desktops,
-                // for as long as TCP keeps trying).
-                let sent = tokio::time::timeout(BROWSER_SILENT, socket.send(message)).await;
-                if picture {
-                    waiting.fetch_sub(1, Ordering::Relaxed);
+            // The page's connection is gone (a write failed), or the last word was written.
+            _ = &mut writing => break,
+            _ = alive.tick() => {
+                if browser_gone(heard, Instant::now()) {
+                    crate::log_line!("web screen: the page went quiet; the session to {} is closed", saved.label);
+                    break;
                 }
-                if sent.is_err() {
-                    crate::log_line!("web screen: the page took nothing for {} s; the session to {} is closed", BROWSER_SILENT.as_secs(), saved.label);
-                }
-                if !matches!(sent, Ok(Ok(()))) {
+            }
+            _ = quota.tick(), if drive_path.is_some() => {
+                if drive_path.as_deref().is_some_and(crate::drive::over_quota) {
+                    // "final": the server's own decision, not a drop to come back from.
+                    let full = json!({ "type": "error", "final": true, "error": "The remote computer filled Shared Files, so the session ended." });
+                    let _ = out_tx.send(Out::Last(full.to_string()));
+                    let _ = tokio::time::timeout(Duration::from_secs(10), &mut writing).await;
                     break;
                 }
             }
         }
     }
+    writing.abort();
     sink.stop.store(true, Ordering::Relaxed);
     drop(input);
     Ok(())
+}
+
+/// Writes what's queued for the page, in order, and pings it at the
+/// WebSocket's own level between messages. Ends when the page's connection
+/// fails, the session's last word is written, or nothing more will come.
+async fn writer(mut to_page: futures_util::stream::SplitSink<WebSocket, Message>, mut out: mpsc::UnboundedReceiver<Out>, waiting: Arc<Backlog>) {
+    let mut ping = tokio::time::interval(PING_EVERY);
+    ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tokio::select! {
+            _ = ping.tick() => {
+                if to_page.send(Message::Ping(Default::default())).await.is_err() {
+                    return;
+                }
+            }
+            next = out.recv() => {
+                let Some(next) = next else { return };
+                let picture = matches!(&next, Out::Bin(b) if is_picture(b));
+                let (message, last) = match next {
+                    Out::Text(t) => (Message::Text(t.into()), false),
+                    Out::Bin(b) => (Message::Binary(b.into()), false),
+                    Out::Last(t) => (Message::Text(t.into()), true),
+                };
+                let sent = to_page.send(message).await;
+                if picture {
+                    waiting.written();
+                }
+                if sent.is_err() || last {
+                    let _ = to_page.close().await;
+                    return;
+                }
+            }
+        }
+    }
 }
 
 /// A session's news, whichever protocol it came from.
@@ -918,6 +1042,23 @@ fn translate(v: &Value, rdp: bool, buttons: &mut u64, size: &mut (u32, u32, u32)
         _ => {}
     }
     out
+}
+
+/// Whether [reason] (the protocol's own words) is the computer turning the
+/// sign-in down: a wrong or changed password, a missing username, an
+/// account that may not sign in. VNC's are vnc-rs's errors; RDP's come from
+/// CredSSP and the server's logon answer.
+fn sign_in_refused(reason: &str) -> bool {
+    let lower = reason.to_lowercase();
+    ["wrong password", "password check failed", "authentication failed", "no password provided", "needs a username", "credssp", "logon", "access denied", "sspi"]
+        .iter()
+        .any(|sign| lower.contains(sign))
+}
+
+/// The page's screen scale as the session's, or none: out of range, or the
+/// host has a fixed Desktop Size.
+fn page_scale(asked: Option<u32>, fixed_size: bool) -> Option<u32> {
+    asked.filter(|s| (100..=500).contains(s) && !fixed_size)
 }
 
 /// The window's size as a desktop size the server will run: the page sends
@@ -1159,7 +1300,7 @@ mod slow_page_tests {
             canvas: Mutex::new(Canvas { width: 0, height: 0, rgba: Vec::new(), dirty: None, busy: Default::default() }),
             out,
             stop: AtomicBool::new(false),
-            waiting: Arc::default(),
+            waiting: Arc::new(Backlog { acks: AtomicBool::new(true), ..Default::default() }),
         });
         sink.resize(64, 64);
         (sink, rx)
@@ -1188,14 +1329,132 @@ mod slow_page_tests {
         }
         assert_eq!(pictures(&mut rx), MOST_WAITING);
         // What changed meanwhile is still owed, as one box: once the page
-        // has taken what waited, the next picture is the newest.
+        // has drawn what was sent, the next picture is the newest.
         assert!(sink.canvas.lock().unwrap().dirty.is_some());
-        sink.waiting.store(0, Ordering::Relaxed);
+        sink.waiting.drawn(MOST_WAITING as u64);
         tokio::time::sleep(Duration::from_millis(120)).await;
         assert_eq!(pictures(&mut rx), 1);
         assert!(sink.canvas.lock().unwrap().dirty.is_none());
         sink.stop.store(true, Ordering::Relaxed);
         let _ = flushing.await;
+    }
+
+    /// A page that's behind while the desktop keeps changing big (video on
+    /// a slow link): few pictures are encoded, and they must still turn to
+    /// JPEG, as they would for a page that keeps up.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_page_that_is_behind_gets_jpeg_for_a_busy_picture() {
+        let (out, mut rx) = mpsc::unbounded_channel();
+        let sink = Arc::new(WebSink {
+            canvas: Mutex::new(Canvas { width: 0, height: 0, rgba: Vec::new(), dirty: None, busy: Default::default() }),
+            out,
+            stop: AtomicBool::new(false),
+            waiting: Arc::new(Backlog { acks: AtomicBool::new(true), ..Default::default() }),
+        });
+        sink.resize(400, 300);
+        let flushing = tokio::spawn(flusher(sink.clone()));
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let kinds = |rx: &mut mpsc::UnboundedReceiver<Out>| {
+            let mut kinds = Vec::new();
+            while let Ok(out) = rx.try_recv() {
+                if let Out::Bin(b) = out {
+                    kinds.push(b[0]);
+                }
+            }
+            kinds
+        };
+        // The first picture of a quiet desktop is lossless.
+        assert_eq!(kinds(&mut rx), vec![1]);
+        // The page stops taking pictures while the whole desktop keeps changing.
+        for _ in 0..MOST_WAITING {
+            sink.waiting.queued(1000);
+        }
+        let pixels = vec![9u8; 400 * 300 * 4];
+        for _ in 0..15 {
+            sink.blit(0, 0, 400, 300, &pixels);
+            tokio::time::sleep(Duration::from_millis(40)).await;
+        }
+        assert!(kinds(&mut rx).is_empty());
+        // It takes them again: the next one is a JPEG.
+        sink.waiting.drawn(MOST_WAITING as u64 + 1);
+        tokio::time::sleep(Duration::from_millis(120)).await;
+        assert_eq!(kinds(&mut rx), vec![2]);
+        sink.stop.store(true, Ordering::Relaxed);
+        let _ = flushing.await;
+    }
+
+    #[test]
+    fn the_backlog_counts_what_the_page_has_not_drawn() {
+        // A page that says what it drew: written is not yet seen.
+        let b = Backlog { acks: AtomicBool::new(true), ..Default::default() };
+        b.queued(300_000);
+        assert!(!b.behind());
+        b.queued(300_000);
+        assert!(b.behind(), "two big pictures on the way is behind");
+        b.written();
+        b.written();
+        assert!(b.behind(), "in the network's buffers still");
+        b.drawn(1);
+        assert!(!b.behind());
+        b.drawn(2);
+        // Small pictures: a few may be on the way, not many.
+        for _ in 0..MOST_WAITING - 1 {
+            b.queued(2_000);
+        }
+        assert!(!b.behind());
+        b.queued(2_000);
+        assert!(b.behind());
+        // The same count again, or an older one, changes nothing; one past
+        // what was sent empties it and no more.
+        b.drawn(2);
+        assert!(b.behind());
+        b.drawn(999);
+        assert!(!b.behind());
+        // An older page: written is all that's known.
+        let old = Backlog::default();
+        old.queued(300_000);
+        old.queued(300_000);
+        assert!(old.behind());
+        old.written();
+        assert!(!old.behind());
+    }
+
+    #[test]
+    fn a_big_change_goes_as_bands_no_message_over_the_limit() {
+        // Small: as it is.
+        assert_eq!(bands((10, 20, 110, 220)), vec![(10, 20, 110, 220)]);
+        // A whole 4K desktop: bands that cover it exactly, in order.
+        let all = bands((0, 0, 3840, 2160));
+        assert!(all.len() > 1);
+        assert_eq!(all.first().unwrap().1, 0);
+        assert_eq!(all.last().unwrap().3, 2160);
+        for pair in all.windows(2) {
+            assert_eq!(pair[0].3, pair[1].1);
+        }
+        for (x0, y0, x1, y1) in &all {
+            assert_eq!((*x0, *x1), (0, 3840));
+            assert!((x1 - x0) * (y1 - y0) <= MOST_PIXELS);
+        }
+        // Nothing to send is nothing sent.
+        assert!(bands((5, 7, 5, 7)).is_empty());
+    }
+
+    #[test]
+    fn a_refused_sign_in_is_final_and_a_lost_link_is_not() {
+        for refused in ["Wrong password", "authentication failed: bad login", "Auth is required but no password provided", "needs a username: this server signs in with an account", "CredSSP: the server refused the credentials", "STATUS_LOGON_FAILURE"] {
+            assert!(sign_in_refused(refused), "{refused}");
+        }
+        for dropped in ["connection timed out", "Connection refused (os error 111)", "input failed: Broken pipe", "could not connect to 192.0.2.5:5900: timed out", "session error: bad data"] {
+            assert!(!sign_in_refused(dropped), "{dropped}");
+        }
+    }
+
+    #[test]
+    fn a_fixed_desktop_size_takes_no_scale_from_the_screen() {
+        assert_eq!(page_scale(Some(200), false), Some(200));
+        assert_eq!(page_scale(Some(200), true), None);
+        assert_eq!(page_scale(Some(900), false), None);
+        assert_eq!(page_scale(None, false), None);
     }
 
     #[test]

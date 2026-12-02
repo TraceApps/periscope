@@ -9,6 +9,7 @@ export const KEYS = {
   pointerSpeed: 'periscope-pointer-speed',
   magnifier: 'periscope-magnifier',
   naturalScroll: 'periscope-natural-scroll',
+  shareClipboard: 'periscope-share-clipboard',
 };
 
 function read(key) {
@@ -28,3 +29,7 @@ export function pointerSpeed(v = read(KEYS.pointerSpeed)) {
 // On unless turned off, as the app's.
 export const magnifier = (v = read(KEYS.magnifier)) => v !== '0';
 export const naturalScroll = (v = read(KEYS.naturalScroll)) => v !== '0';
+// Share Clipboard, on unless turned off, as the app's: off, nothing is read
+// from or written to this device's clipboard by a session itself (More's
+// own items still do, when pressed).
+export const shareClipboard = (v = read(KEYS.shareClipboard)) => v !== '0';

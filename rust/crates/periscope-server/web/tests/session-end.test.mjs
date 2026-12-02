@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { endedOnPurpose, afterEnd, retryDelay, MAX_RETRIES } from '../src/lib/session-end.js';
+import { endedOnPurpose, afterEnd, afterSocketClose, retryDelay, MAX_RETRIES } from '../src/lib/session-end.js';
 
 const live = { hadPicture: true, haveSignIn: true, attempts: 0 };
 
@@ -33,4 +33,23 @@ test('never before a picture, never without the sign-in, never when the server s
   assert.equal(afterEnd({ type: 'error', error: 'Bad password' }, { ...live, hadPicture: false }), 'end');
   assert.equal(afterEnd({ type: 'closed' }, { ...live, haveSignIn: false }), 'end');
   assert.equal(afterEnd({ type: 'error', error: 'The remote computer filled Shared Files, so the session ended.', final: true }, live), 'end');
+});
+
+test('a sign-in the computer turns down is final, on the first drop and on a retry', () => {
+  // What the server sends for a changed password (screen.rs sign_in_refused marks it final).
+  assert.equal(afterEnd({ type: 'error', error: 'Wrong password', final: true }, live), 'end');
+  assert.equal(afterEnd({ type: 'error', error: 'authentication failed: bad login', final: true }, { ...live, attempts: 1 }), 'end');
+  // Signed in on a retry, then closed before any picture (KDE's way of saying no).
+  assert.equal(afterEnd({ type: 'closed' }, { ...live, attempts: 1, refusedOnRetry: true }), 'end');
+  assert.equal(afterEnd({ type: 'error', error: 'server closed early' }, { ...live, attempts: 2, refusedOnRetry: true }), 'end');
+  // The same end with a picture shown since is a drop like any other.
+  assert.equal(afterEnd({ type: 'closed' }, { ...live, attempts: 1, refusedOnRetry: false }), 'retry');
+});
+
+test('back from another app to a session the server closed: at once, not a counted try', () => {
+  assert.equal(afterSocketClose({ hidden: true, sinceVisible: Infinity }), 'when-visible');
+  assert.equal(afterSocketClose({ hidden: false, sinceVisible: 400 }), 'now');
+  // In front all along: the network dropped.
+  assert.equal(afterSocketClose({ hidden: false, sinceVisible: Infinity }), 'retry');
+  assert.equal(afterSocketClose({ hidden: false, sinceVisible: 60000 }), 'retry');
 });

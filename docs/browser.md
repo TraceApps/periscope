@@ -188,8 +188,14 @@ as browsers allow clipboard access only there.
 - **Copied here:** press **Ctrl+V** (or Cmd+V) in the viewer, and what you
   copied (text, a picture, or files where the browser passes them on) goes
   to the computer and is pasted there.
-  More than about 200,000 characters of text is too much to send, and the
-  viewer says so.
+  More than 200 KB of text is too much to send, and the viewer says so. On
+  a Mac the paste is **Cmd+V** (pressed on the computer as Ctrl+V, unless
+  it's a Mac too); Ctrl+V there goes to the computer as the keys it is.
+- **Share Clipboard** (the web console's Settings > Remote Desktop, on
+  unless you turn it off) is this browser's choice for all of the above:
+  off, nothing is read from or written to your clipboard by itself, and
+  **Copy the Computer's Clipboard** and **Type Clipboard Text** in More
+  still work.
 
 ## Recording
 

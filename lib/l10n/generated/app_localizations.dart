@@ -14536,6 +14536,12 @@ abstract class AppLocalizations {
   /// **'Send My Clipboard'**
   String get sessionSendMyClipboard;
 
+  /// No description provided for @sessionClipboardTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s too much text to send to {host}\'s clipboard (100,000 characters at most), so it keeps what it had.'**
+  String sessionClipboardTooLarge(String host);
+
   /// No description provided for @sessionFullScreenKeys.
   ///
   /// In en, this message translates to:

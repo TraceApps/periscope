@@ -380,6 +380,14 @@ const FENCE_KINDS: u32 = 0b111;
 /// The most clipboard text taken from or offered to a server.
 const CLIPBOARD_TEXT_MAX: u32 = 10 * 1024 * 1024;
 
+/// Whether plain RFB cut text, which is Latin-1, carries [text] whole. Text
+/// it can't (any other script, an emoji) is never sent in that form beside
+/// the extended one: the computer's clipboard would hold it with "?" for
+/// what was lost, and its echo could come back here that way.
+fn plain_form_carries(text: &str) -> bool {
+    text.chars().all(|c| (c as u32) < 0x100)
+}
+
 fn provide_text(text: &str) -> vnc::ExtendedClipboard {
     vnc::ExtendedClipboard::Provide(vec![(
         vnc::ext_clipboard::TEXT,
@@ -671,10 +679,13 @@ impl Session {
                 // A server that takes the text outright but can't be told
                 // of it first is libvncserver's (x11vnc, KRFB). Older ones
                 // read the extended text and then drop it (x11vnc never set
-                // the handler for it), so the plain Latin-1 cut text goes
-                // first: where the extended one is taken it replaces that,
-                // and where it isn't, the plain one is what's pasted.
-                self.client.input(X11Event::CopyText(text.clone())).await?;
+                // the handler for it), so the plain cut text goes first:
+                // where the extended one is taken it replaces that, and
+                // where it isn't, the plain one is what's pasted. Only for
+                // text the plain form can carry (see `plain_form_carries`).
+                if plain_form_carries(&text) {
+                    self.client.input(X11Event::CopyText(text.clone())).await?;
+                }
                 X11Event::ExtendedClipboard(provide_text(&text))
             }
             _ => X11Event::CopyText(text.clone()),
@@ -854,6 +865,19 @@ pub fn decode_jpeg(data: &[u8], width: u16, height: u16) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn plain_cut_text_goes_beside_the_extended_form_only_when_it_carries_the_text() {
+        // Latin-1 whole: ASCII, accents, the pound and section signs.
+        assert!(super::plain_form_carries("pasted-from-here"));
+        assert!(super::plain_form_carries("caf\u{e9} \u{a3}5 \u{a7}2\r\nline"));
+        assert!(super::plain_form_carries(""));
+        // Anything else would reach the computer with "?" in it: not sent that way.
+        assert!(!super::plain_form_carries("price: 5 \u{20ac}"));
+        assert!(!super::plain_form_carries("\u{2713} done"));
+        assert!(!super::plain_form_carries("\u{65e5}\u{672c}\u{8a9e}"));
+        assert!(!super::plain_form_carries("ok \u{1f600}"));
+    }
+
     #[tokio::test]
     async fn the_version_tap_keeps_the_first_line() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};

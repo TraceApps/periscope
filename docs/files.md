@@ -75,6 +75,13 @@ remote computer go, from RDP or Periscope Agent alike:
 Where to Send** does the same for files sent to a computer with Periscope
 Agent.
 
+Screenshots and recordings from a session go the same way: the Files Folder,
+with a notice saying where, or a place you're asked for with **Choose Where
+to Save** on. A recording that ends by itself (the connection dropped) is
+never asked about: it goes to the Files Folder. Dismissing the question
+after **Stop Recording** keeps the recording there too; a recording is never
+deleted.
+
 ## File browser
 
 The **Files** tab lists every machine you can browse, once each, with the

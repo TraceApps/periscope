@@ -29,6 +29,8 @@ export function heldKeys(release) {
     /** Its own release was sent: no longer held. */
     released(id) { return down.delete(id); },
     has: (id) => down.has(id),
+    /** Lets go of one key, if it's down. */
+    letGoOf: (id) => up(id),
     get size() { return down.size; },
     /** Before a key event [e] is sent: a modifier that's down there but not
      *  here (its release went to another window: the desktop's launcher on

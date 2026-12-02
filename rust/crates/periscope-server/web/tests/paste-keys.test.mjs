@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pasteKeys } from '../src/lib/paste-keys.js';
+import { pasteKeys, pasteChord, applePlatform } from '../src/lib/paste-keys.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const make = () => {
@@ -61,4 +61,20 @@ test('cancel drops a paste under way', async () => {
   paste.cancel();
   await sleep(60);
   assert.deepEqual(log, []);
+});
+
+test('the paste chord is Cmd on a Mac and Ctrl elsewhere', () => {
+  const ctrl = { ctrlKey: true, metaKey: false, altKey: false }, cmd = { ctrlKey: false, metaKey: true, altKey: false };
+  assert.equal(pasteChord(ctrl, false), true);
+  assert.equal(pasteChord(cmd, false), false);
+  // On a Mac, Ctrl+V pastes nothing in the browser: straight through as keys.
+  assert.equal(pasteChord(ctrl, true), false);
+  assert.equal(pasteChord(cmd, true), true);
+  assert.equal(pasteChord({ ctrlKey: true, altKey: true }, false), false);
+  assert.equal(pasteChord({ metaKey: true, ctrlKey: true }, true), false);
+  assert.equal(applePlatform({ platform: 'MacIntel' }), true);
+  assert.equal(applePlatform({ userAgentData: { platform: 'macOS' } }), true);
+  assert.equal(applePlatform({ platform: 'iPad' }), true);
+  assert.equal(applePlatform({ platform: 'Win32' }), false);
+  assert.equal(applePlatform({ platform: 'Linux x86_64' }), false);
 });

@@ -104,4 +104,35 @@ void main() {
     expect(mayBeAsleep('Connection refused (os error 111)'), isFalse);
     expect(mayBeAsleep('Failed host lookup: nas.lan'), isFalse);
   });
+
+  test('a sign-in turned down is told from a lost connection, with the '
+      'same signs as the server', () {
+    for (final refused in <String>[
+      'Wrong password',
+      'authentication failed: bad login',
+      'Auth is required but no password provided',
+      'needs a username: this server signs in with an account',
+      'CredSSP: the server refused the credentials',
+      'STATUS_LOGON_FAILURE',
+    ]) {
+      expect(signInRefused(refused), isTrue, reason: refused);
+    }
+    for (final dropped in <String>[
+      'connection timed out',
+      'Connection refused (os error 111)',
+      'input failed: Broken pipe',
+      'session error: bad data',
+    ]) {
+      expect(signInRefused(dropped), isFalse, reason: dropped);
+    }
+    // The server's list (the web desktop page's sessions), sign for sign.
+    final server = File(
+      'rust/crates/periscope-server/src/screen.rs',
+    ).readAsStringSync();
+    final app = File('lib/core/net_errors.dart').readAsStringSync();
+    final signs = RegExp(r'\["wrong password"[^\]]*\]').firstMatch(server)![0]!;
+    for (final sign in RegExp('"([^"]+)"').allMatches(signs)) {
+      expect(app, contains("'${sign[1]}'"), reason: sign[1]);
+    }
+  });
 }

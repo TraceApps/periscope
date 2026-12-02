@@ -27,9 +27,10 @@
   import { keyPacer } from '../lib/key-pacer.js';
   import { wheelNotches } from '../lib/wheel.js';
   import { heldKeys } from '../lib/held-keys.js';
-  import { pasteKeys } from '../lib/paste-keys.js';
+  import { pasteKeys, pasteChord, applePlatform } from '../lib/paste-keys.js';
+  import { clipboardStep } from '../lib/clipboard-step.js';
   import { desktopSize } from '../lib/desktop-size.js';
-  import { afterEnd, endedOnPurpose, retryDelay, MAX_RETRIES } from '../lib/session-end.js';
+  import { afterEnd, afterSocketClose, endedOnPurpose, retryDelay, MAX_RETRIES } from '../lib/session-end.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
   import { filesHostFor } from '../lib/power.js';
   import { sendPicture, smallPicture } from '../lib/picture.js';
@@ -88,6 +89,10 @@
   let reconnecting = $state(false);
   let retryTimer = null;
   let stableTimer = null;
+  // Pictures drawn on the connection now open.
+  let drawnThisTime = 0;
+  // Pictures received and dealt with on it, as the server is told.
+  let takenThisTime = 0;
   // Recording and picture-in-picture, from the canvas.
   let recorder = null, recDest = null, recTick = null, recStart = 0, pipVideo = null;
   let recording = $state(false);
@@ -345,6 +350,7 @@
     clearTimeout(retryTimer);
     clearTimeout(stableTimer);
     reconnecting = false;
+    awaitingVisible = false;
     stopRecording();
     try { pipVideo?.srcObject && document.pictureInPictureElement === pipVideo && document.exitPictureInPicture(); } catch {}
     clearInterval(statTimer);
@@ -403,7 +409,7 @@
     connect(null);
   }
 
-  function connect(trust, retry = false) {
+  function connect(trust, retry = false, counted = true) {
     signingIn = false;
     error = '';
     technical = '';
@@ -434,6 +440,10 @@
     // socket closing after that isn't a second drop).
     const mine = socket;
     let over = false;
+    // Whether this connection signed in, and has shown a picture since.
+    let signedIn = false;
+    drawnThisTime = 0;
+    takenThisTime = 0;
     socket.binaryType = 'arraybuffer';
     queue = Promise.resolve();
     socket.onopen = () => {
@@ -441,17 +451,22 @@
       // The window in the screen's own pixels, and its scale (see
       // desktop-size.js), so a dense screen gets a sharp desktop.
       const box = viewerEl?.getBoundingClientRect();
-      const want = desktopSize(box?.width || 1280, box?.height || 720, window.devicePixelRatio || 1);
+      askedDpr = window.devicePixelRatio || 1;
+      const want = desktopSize(box?.width || 1280, box?.height || 720, askedDpr);
       socket.send(JSON.stringify({
         username: c.username, password: c.password, domain: c.domain, auth: c.auth, options: c.options, gateway_password: c.gatewayPassword,
         trust: trust ?? null, drive: host?.protocol === 'rdp' && c.useDrive, microphone: host?.protocol === 'rdp' && c.options?.microphone === true,
         width: want.w, height: want.h, scale: want.s,
+        // The server is told how many pictures have been drawn (below), so
+        // it sends no more than this page and its link keep up with.
+        acks: true,
       }));
     };
     socket.onmessage = (e) => {
       if (typeof e.data === 'string') {
         const m = JSON.parse(e.data);
         if (m.type === 'ready') {
+          signedIn = true;
           if (reconnecting) {
             reconnecting = false;
             error = '';
@@ -499,28 +514,48 @@
           // The link from the server to the computer dropped (or a retry
           // found it still down): signed in again, as the app does. Not an
           // end made on purpose at the computer.
-          if (afterEnd(m, { hadPicture, haveSignIn: !!creds, attempts }) === 'retry') {
+          // A retry that signed in and was closed before a picture: the
+          // sign-in was turned down (a password changed since), which is
+          // final, as is one the server says was refused.
+          const refusedOnRetry = retry && signedIn && drawnThisTime === 0;
+          if (afterEnd(m, { hadPicture, haveSignIn: !!creds, attempts, refusedOnRetry }) === 'retry') {
             error = m.error ?? '';
             technical = m.technical ?? '';
             reconnect();
             return;
           }
           const onPurpose = endedOnPurpose(m.technical ?? m.error ?? null);
-          error = onPurpose && hadPicture ? t('sessionEndedRemotely', { host: host?.label ?? '' }) : m.error ?? (hadPicture && attempts >= MAX_RETRIES ? t('sessionConnectionLost') : '');
+          error = onPurpose && hadPicture ? t('sessionEndedRemotely', { host: host?.label ?? '' })
+            : refusedOnRetry && !m.final ? t('sessionSignInRefused', { detail: m.error ?? t('sessionClosedByServer') })
+            : m.error ?? (hadPicture && attempts >= MAX_RETRIES ? t('sessionConnectionLost') : '');
           technical = m.technical ?? (onPurpose && hadPicture ? m.error ?? '' : '');
           finish(m.type === 'closed' || hadPicture ? 'ended' : 'failed');
         }
       } else {
         const data = e.data;
         received += data.byteLength;
-        queue = queue.then(() => draw(data)).catch(() => {});
+        const picture = [1, 2].includes(new Uint8Array(data, 0, 1)[0]);
+        // Each picture, once it's been dealt with (drawn, or not: one that
+        // couldn't be still counts, or the server would wait on it for
+        // good), is said to the server, which holds the next ones back
+        // while this page or the link to it is behind.
+        queue = queue.then(() => draw(data, mine)).catch(() => {}).then(() => {
+          if (picture && mine === socket) send({ t: 'a', n: ++takenThisTime });
+        });
       }
     };
     socket.onclose = () => {
       if (mine !== socket || leaving || over) return;
       // Gone before the first picture: it never got in.
-      if (stage === 'screen' && pictured) reconnect();
-      else if (stage === 'connecting' || stage === 'screen') { error ||= t('sessionClosedByServer'); finish('failed'); }
+      if (stage === 'screen' && pictured) {
+        // Back from another app to a session the server closed for
+        // silence (a phone): signed in again at once, when the page shows,
+        // and not counted as one of the three tries. Once: if that fails,
+        // it's a drop like any other.
+        const how = retry && !counted ? 'retry' : afterSocketClose({ hidden: document.hidden, sinceVisible: performance.now() - visibleAt });
+        if (how === 'retry') reconnect();
+        else comeBack(how === 'when-visible');
+      } else if (stage === 'connecting' || stage === 'screen') { error ||= t('sessionClosedByServer'); finish('failed'); }
     };
   }
 
@@ -534,6 +569,7 @@
     clearTimeout(stableTimer);
     retryAt = 0;
     reconnecting = false;
+    awaitingVisible = false;
     stopRecording();
     releaseMouse();
     letGo();
@@ -567,6 +603,34 @@
     retryAt = Date.now() + retryDelay(attempts);
     retryTimer = setTimeout(retryNow, retryAt - Date.now());
   }
+  // Signs in again without a wait or a count (see afterSocketClose):
+  // [wait] until the page is showing.
+  let awaitingVisible = false;
+  function comeBack(wait) {
+    reconnecting = true;
+    retryAt = 0;
+    micStop(false);
+    clearInterval(driveTimer);
+    drive = null; filesOpen = false;
+    stopRecording();
+    releaseMouse();
+    letGo();
+    pacer.cancel();
+    if (wait) { awaitingVisible = true; return; }
+    connect(null, true, false);
+  }
+  // When the page last came to the front.
+  let visibleAt = -Infinity;
+  $effect(() => {
+    const shown = () => {
+      if (document.hidden) return;
+      visibleAt = performance.now();
+      if (awaitingVisible) { awaitingVisible = false; if (reconnecting && !leaving) connect(null, true, false); }
+    };
+    document.addEventListener('visibilitychange', shown);
+    addEventListener('pageshow', shown);
+    return () => { document.removeEventListener('visibilitychange', shown); removeEventListener('pageshow', shown); };
+  });
   // When the next try starts (0 once it has).
   let retryAt = $state(0);
   function retryNow() {
@@ -607,10 +671,38 @@
     });
     observer.observe(viewerEl);
   }
+  // The window moved to a screen of another density (or the browser was
+  // zoomed) with its size in CSS pixels unchanged: asked again in the new
+  // screen's pixels. A resolution query matches one value, so it's made
+  // again after each change; the window's own resize and its coming to the
+  // front are looked at too, for a browser that doesn't say.
+  let askedDpr = 0;
+  $effect(() => {
+    if (typeof matchMedia !== 'function') return;
+    let query = null;
+    const look = () => {
+      const now = window.devicePixelRatio || 1;
+      if (!askedDpr || now === askedDpr) return;
+      arm();
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(requestSize, 500);
+    };
+    const arm = () => {
+      query?.removeEventListener('change', look);
+      query = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+      query.addEventListener('change', look);
+    };
+    arm();
+    addEventListener('resize', look);
+    addEventListener('focus', look);
+    return () => { query?.removeEventListener('change', look); removeEventListener('resize', look); removeEventListener('focus', look); };
+  });
   function requestSize() {
-    if (kbFocused || !viewerEl) return;
+    if (kbFocused || !viewerEl || stage !== 'screen') return;
     const b = viewerEl.getBoundingClientRect();
-    send({ t: 'r', ...desktopSize(b.width, b.height, window.devicePixelRatio || 1) });
+    if (!b.width || !b.height) return;
+    askedDpr = window.devicePixelRatio || 1;
+    send({ t: 'r', ...desktopSize(b.width, b.height, askedDpr) });
   }
 
   // Shows the view as the model has it.
@@ -746,8 +838,10 @@
       driveError = e.message;
     }
   }
+  let filesTouched = 0;
   function toggleFiles() {
     filesOpen = !filesOpen;
+    filesTouched = Date.now();
     clearInterval(driveTimer);
     if (filesOpen) { loadFiles(); driveTimer = setInterval(loadFiles, 3000); }
   }
@@ -779,7 +873,7 @@
     loadFiles();
   }
 
-  async function draw(buffer) {
+  async function draw(buffer, from) {
     const v = new DataView(buffer);
     const kind = v.getUint8(0);
     if (kind === 4) { play(buffer); return; }
@@ -799,6 +893,8 @@
     if (!ctx) return;
     if (kind === 1 || kind === 2) {
       frames++;
+      // Pictures of a connection since replaced aren't this one's.
+      if (from === socket) drawnThisTime++;
       if (!pictured) {
         pictured = true;
         barOpen = true;
@@ -890,7 +986,11 @@
   // Space or Enter would press a second time. Not when it opened something
   // of the page's own to type or choose in.
   function backToDesktop() {
-    setTimeout(() => { if (stage === 'screen' && !menuOpen && !info && !powerOpen && !confirming) refocus(); }, 0);
+    // Nor from the Shared Files panel, just opened or being used.
+    setTimeout(() => {
+      const inFiles = filesOpen && (Date.now() - filesTouched < 300 || !!document.activeElement?.closest?.('.files'));
+      if (stage === 'screen' && !menuOpen && !info && !powerOpen && !confirming && !inFiles) refocus();
+    }, 0);
   }
   function afterPress(node) {
     node.addEventListener('click', backToDesktop);
@@ -1152,9 +1252,16 @@
     // The page's own shortcuts stay with the page only when it isn't focused.
     if (viewOnly) { e.preventDefault(); return; }
     const k = { id: e.code || e.key, sym: keysym(e), code: scancode(e) };
-    // Ctrl+V pastes what's copied here (see paste-keys.js): V's keydown is
-    // the browser's, for its paste; the keys after it wait their turn.
-    const pasting = paster.key(k, down, { isV: e.code === 'KeyV', chord: (e.ctrlKey || e.metaKey) && !e.altKey });
+    // The paste chord (Ctrl+V; Cmd+V on a Mac) pastes what's copied here
+    // (see paste-keys.js): V's keydown is the browser's, for its paste; the
+    // keys after it wait their turn. Not with Share Clipboard off, when
+    // it's a key like any other.
+    const isV = e.code === 'KeyV';
+    const chord = clipShared && isV && pasteChord(e, apple);
+    // On a Mac, to a computer that isn't one, Cmd+V is pressed there as
+    // Ctrl+V (Cmd held there would be Win+V).
+    if (chord && apple && !remoteApple) k.asCtrl = true;
+    const pasting = paster.key(k, down, { isV, chord });
     if (pasting === 'browser') return;
     e.preventDefault();
     if (pasting === 'held') return;
@@ -1162,42 +1269,62 @@
     held.reconcile(e);
     sendTracked(k, down);
   }
+  const apple = applePlatform();
+  const remoteApple = $derived(host?.options?.os?.id === 'macos');
   // A key sent, and kept track of while it's down.
   function sendTracked(k, down) {
+    if (k.asCtrl) {
+      // Cmd is let go there first; Ctrl goes down around V.
+      if (down) {
+        held.letGoOf('MetaLeft');
+        held.letGoOf('MetaRight');
+        sendTracked(CTRL, true);
+      }
+      sendTracked({ id: k.id, sym: k.sym, code: k.code }, down);
+      if (!down) sendTracked(CTRL, false);
+      return;
+    }
     if (down) held.press(k.id, k.sym, k.code);
     else held.released(k.id);
     send({ t: 'k', sym: k.sym, code: k.code, down });
   }
+  const CTRL = { id: 'ControlLeft', sym: 0xffe3, code: 0x1d };
   const paster = pasteKeys({
     send: sendTracked,
     toClipboard: (text) => toComputer(text),
     missed: () => say(t('sessionPasteNotShared', { host: host?.label ?? '' })),
   });
 
-  // The clipboard, in step with the computer's, as the agent viewer's:
-  // what's copied there comes here at once where the browser lets the page
-  // write (a secure page, in front), and is owed until it does; what's
-  // copied here goes there when Ctrl+V pastes it, or whenever the page
-  // comes to the front once the browser has let it read. More has both
-  // by hand for a browser that allows neither.
-  let clipLast = null, clipOwed = null, clipReadable = null;
-  async function putLocal(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-      clipOwed = null;
-    } catch { clipOwed = text; }
-  }
+  // The clipboard, in step with the computer's, as the agent viewer's and
+  // the app's Share Clipboard (this browser's choice in Settings > Remote
+  // Desktop, on unless turned off): what's copied there comes here at once
+  // where the browser lets the page write (a secure page, in front), and is
+  // owed until a click where it doesn't (see clipboard-step.js); what's
+  // copied here goes there when the paste chord pastes it, or whenever the
+  // page comes to the front once the browser has let it read. More has both
+  // by hand, for a browser that allows neither and with Share Clipboard off.
+  const clipShared = sessionPrefs.shareClipboard();
+  const clip = clipboardStep({ write: (text) => navigator.clipboard.writeText(text), focused: () => document.hasFocus() });
+  let clipReadable = null;
   function fromComputer(text) {
     clipboardText = text;
-    clipLast = text;
-    putLocal(text);
+    if (clipShared) clip.fromComputer(text);
   }
+  // The most text the server passes on (screen.rs): more is said, not cut
+  // short without a word.
+  const CLIPBOARD_MOST = 100000;
   function toComputer(text) {
-    if (!text || viewOnly) return;
-    clipLast = text;
+    if (!text || viewOnly) return false;
+    if (text.length > CLIPBOARD_MOST && [...text].length > CLIPBOARD_MOST) {
+      say(t('sessionClipboardTooLarge', { host: host?.label ?? '' }), 6000);
+      return false;
+    }
+    clip.sent(text);
     send({ t: 'c', text });
+    return true;
   }
   $effect(() => {
+    if (!clipShared) return;
     let status = null;
     navigator.permissions?.query({ name: 'clipboard-read' }).then((s) => {
       status = s;
@@ -1205,19 +1332,19 @@
       s.onchange = () => { clipReadable = s.state; };
     }).catch(() => {});
     const front = async () => {
-      if (stage !== 'screen') return;
-      if (clipOwed != null) { putLocal(clipOwed); return; }
-      if (clipReadable !== 'granted') return;
+      if (stage !== 'screen' || clipReadable !== 'granted') return;
       try {
         const text = await navigator.clipboard.readText();
-        if (text && text !== clipLast) toComputer(text);
+        if (text && text !== clip.last) toComputer(text);
       } catch {}
     };
+    const away = () => clip.blurred();
     // Owed since the page couldn't write: a click is when it can.
-    const click = () => { if (clipOwed != null) putLocal(clipOwed); };
+    const click = () => { clip.pressed(); };
     addEventListener('focus', front);
+    addEventListener('blur', away);
     addEventListener('pointerdown', click, true);
-    return () => { removeEventListener('focus', front); removeEventListener('pointerdown', click, true); if (status) status.onchange = null; };
+    return () => { removeEventListener('focus', front); removeEventListener('blur', away); removeEventListener('pointerdown', click, true); if (status) status.onchange = null; };
   });
   // The keys down on the computer (see held-keys.js), let go when the page
   // loses focus or is hidden, or stops controlling: their releases would
@@ -1292,8 +1419,11 @@
     }
     // The keyboard's own Shift: the characters already carry their case.
     if (e.key === 'Shift' || e.key === 'CapsLock') return;
-    // AltGr's characters (Ctrl+Alt to Windows) are text, taken from the field.
-    if (e.getModifierState?.('AltGraph') && [...e.key].length === 1) return;
+    // AltGr's characters (Ctrl+Alt to Windows) are text, taken from the
+    // field; so are Option's on a Mac or an iPad's keyboard (@, the euro
+    // sign and brackets on German and French layouts), where Option is that
+    // key and not an Alt shortcut.
+    if ([...e.key].length === 1 && (e.getModifierState?.('AltGraph') || (apple && e.altKey && !e.ctrlKey && !e.metaKey))) return;
     if (e.ctrlKey || e.altKey || e.metaKey || ['Control', 'Alt', 'Meta', 'AltGraph', 'OS'].includes(e.key)) {
       kbHeld.add(id);
       key(e, true);
@@ -1439,7 +1569,7 @@
   async function sendMyClipboard() {
     try {
       const text = await navigator.clipboard.readText();
-      if (text) { toComputer(text); say(t('sessionClipboardSent')); }
+      if (text) { if (toComputer(text)) say(t('sessionClipboardSent')); }
       else say(t('sessionClipboardEmpty'));
     } catch { say(t('sessionClipboardBlocked')); }
   }
@@ -1493,7 +1623,7 @@
     sendFile([file], (ok) => sendNext(done + (ok ? 1 : 0)));
   }
   async function copyRemote() {
-    try { await navigator.clipboard.writeText(clipboardText); clipOwed = null; say(t('sessionCopied')); } catch { say(t('sessionBrowserRefused')); }
+    try { await navigator.clipboard.writeText(clipboardText); clip.blurred(); say(t('sessionCopied')); } catch { say(t('sessionBrowserRefused')); }
   }
   function startRecording() {
     if (!canvas || typeof MediaRecorder === 'undefined') { say(t('sessionCantRecord')); return; }
@@ -1666,6 +1796,7 @@
   {#if stage === 'screen' && pictured}
     <button class="tab" type="button" aria-label={barOpen ? t('sessionHideToolbar') : t('sessionShowToolbar')} aria-expanded={barOpen}
       onpointerenter={(e) => { if (e.pointerType === 'mouse') openBar(); }}
+      onpointerleave={() => { if (barOpen && !menuOpen) barLater(); }}
       onclick={() => { if (barOpen) closeBar(); else openBar(); backToDesktop(); }}></button>
     {#if barOpen}
       <div class="bar" role="toolbar" aria-label={t('settingsRemoteDesktop')} use:barEvents use:afterPress>
@@ -1815,7 +1946,7 @@
         <span class="k">{size.width}×{size.height}</span>
       </div>
     {/if}
-    {#if reconnecting}<Reconnecting attempt={attempts} at={retryAt} onCancel={stopRetrying} onNow={retryNow} />{/if}
+    {#if reconnecting}<Reconnecting attempt={Math.max(1, attempts)} at={retryAt} onCancel={stopRetrying} onNow={retryNow} />{/if}
     {#if notice}<div class="notice" role="status">{notice}</div>{/if}
     {#if keysOpen}
       <!-- Pressing a key here keeps the phone's keyboard where it is. -->

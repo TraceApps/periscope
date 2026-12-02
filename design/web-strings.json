@@ -1829,5 +1829,9 @@
   "peopleInviteEmailHint",
   "sessionEndedRemotely",
   "sessionPasteNotShared",
-  "sessionFullScreenKeys"
+  "sessionFullScreenKeys",
+  "sessionClipboardTooLarge",
+  "sessionSignInRefused",
+  "settingsShareClipboard",
+  "settingsShareClipboardBody"
 ]
