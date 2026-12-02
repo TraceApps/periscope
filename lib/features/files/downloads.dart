@@ -138,3 +138,28 @@ Future<String?> keepRecording(
   }
   return keepDownload(temp, name, settings: settings, choose: false);
 }
+
+/// Asks for a folder on a phone for saved files (Settings, Files Folder),
+/// which Android then lets the app keep saving into.
+Future<void> pickPhoneFilesFolder(SettingsStore settings) async {
+  final picked = await leavingBriefly(
+    () =>
+        const MethodChannel('app.periscope/documents')
+            .invokeMapMethod<String, String>('pickFolder'),
+  );
+  final uri = picked?['uri'];
+  if (uri != null) await settings.setPhoneFilesFolder(uri, picked?['name']);
+}
+
+/// "1.4 MB" and the like, for sizes and progress.
+String formatBytes(int bytes) {
+  const units = <String>['B', 'KB', 'MB', 'GB', 'TB'];
+  var value = bytes.toDouble();
+  var unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  final digits = unit == 0 || value >= 100 ? 0 : 1;
+  return '${value.toStringAsFixed(digits)} ${units[unit]}';
+}
