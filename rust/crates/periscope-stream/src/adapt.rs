@@ -70,12 +70,23 @@ const TUNNEL_JITTER: Duration = Duration::from_millis(150);
 const TUNNEL_REPORTS_QUEUED: u32 = 3;
 
 /// Sending less than this, or than half of what's allowed, a long round
-/// trip isn't this end's doing: a still screen can't fill a queue.
+/// trip is less likely this end's doing, and has to say so more plainly.
 const TOO_LITTLE_TO_QUEUE: f64 = 1_000_000.0;
 
-/// Each step back up after a drop for delay alone (nothing was lost, so
-/// there's less to fear), until it's back where it was.
-const STEP_BACK: f64 = 2.0;
+/// Sending little, on a slow link, still fills its queue: taken for one
+/// when more than a still screen's worth is going out, the round trip is
+/// this much longer than the shortest, and it has grown in this many of
+/// the viewer's reports in a row (jitter goes up and down; a queue only
+/// up).
+const STILL_SCREEN: f64 = 150_000.0;
+const PLAINLY_QUEUED: Duration = Duration::from_millis(300);
+const REPORTS_GROWING: u32 = 3;
+
+/// The steps back up after a drop for delay alone (nothing was lost, so
+/// there's less to fear), until it's back where it was: a small one first,
+/// which hardly overshoots a link that really got slower, then bigger ones
+/// as each holds.
+const STEPS_BACK: [f64; 3] = [1.25, 1.5, 2.0];
 
 /// Drops for delay in a row, the round trip no shorter for them, after
 /// which the path itself is taken to have got longer (another route, a
@@ -128,8 +139,13 @@ pub struct Adapt {
     tunneled: bool,
     /// The most the far side says it can take ([set_cap]).
     cap: Option<i64>,
-    /// The limit before a drop for delay alone, to get back to quickly.
+    /// The limit before a drop for delay alone, to get back to quickly,
+    /// and how many steps back have been taken.
     back_to: Option<Option<i64>>,
+    steps_back: usize,
+    /// The viewer's reports in a row whose round trip was longer than the
+    /// one before.
+    growing: u32,
     /// Never back up quickly ([set_careful]).
     careful: bool,
     /// Drops for delay in a row, and how much was queued at the latest.
@@ -162,6 +178,8 @@ impl Adapt {
             tunneled: false,
             cap: None,
             back_to: None,
+            steps_back: 0,
+            growing: 0,
             careful: false,
             delay_drops: 0,
             queued_at_drop: Duration::ZERO,
@@ -314,10 +332,8 @@ impl Adapt {
         // How much longer a round trip takes than with nothing queued. The
         // viewer measures one about once a second, and the reports between
         // (several a second) repeat it: only a new one says anything.
-        let new_round_trip = r.loss.is_some() || r.rtt != last.rtt;
-        if let Some(rtt) = r.rtt
-            && new_round_trip
-        {
+        let measured = r.rtt.filter(|rtt| r.loss.is_some() || Some(*rtt) != last.rtt);
+        if let Some(rtt) = measured {
             let window = if self.queued.is_zero() { RTT_WINDOW } else { RTT_WINDOW_QUEUED };
             while self.rtts.front().is_some_and(|(t, _)| now.duration_since(*t) > window) {
                 self.rtts.pop_front();
@@ -330,6 +346,7 @@ impl Adapt {
                 ),
                 _ => (0.0, false),
             };
+            self.growing = if self.growth > 0.005 { self.growing + 1 } else { 0 };
             let base = self.rtts.iter().map(|(_, d)| *d).min().unwrap_or(rtt);
             let jitter = if self.tunneled { TUNNEL_JITTER + base / 2 } else { JITTER + base / 4 };
             self.queued = rtt.saturating_sub(base);
@@ -342,10 +359,16 @@ impl Adapt {
         let now_rate = self.bitrate(wanted);
         // Only a queue of this end's making counts: with little going out
         // (a still screen), a long round trip is the path's own business.
-        let could_queue = self.steady > (now_rate as f64 * 0.5).min(TOO_LITTLE_TO_QUEUE);
+        // On a slow link little is enough to fill one, and it shows plainly.
+        let could_queue = self.steady > (now_rate as f64 * 0.5).min(TOO_LITTLE_TO_QUEUE)
+            || (self.steady > STILL_SCREEN && self.queued >= PLAINLY_QUEUED && self.growing >= REPORTS_GROWING);
         let queued = if could_queue { self.queued } else { Duration::ZERO };
-        let queue_filling =
-            !queued.is_zero() && self.queued_streak >= if self.tunneled { TUNNEL_REPORTS_QUEUED } else { REPORTS_QUEUED };
+        // Acted on only in the report that brought a new round trip: the
+        // ones between repeat the last, and when the viewer's reports stall
+        // (its end of a tunnel held up), so would every report for seconds.
+        let queue_filling = measured.is_some()
+            && !queued.is_zero()
+            && self.queued_streak >= if self.tunneled { TUNNEL_REPORTS_QUEUED } else { REPORTS_QUEUED };
         let losing = lost > TOO_MUCH_LOSS || resent > TOO_MANY_RESENT;
 
         if losing || queue_filling {
@@ -388,6 +411,7 @@ impl Adapt {
                 self.limit = from.map(|f| f.min(now_rate));
                 // Near what the network carries: small steps from here.
                 self.back_to = None;
+                self.steps_back = 0;
                 return true;
             }
             let to = if losing {
@@ -415,6 +439,7 @@ impl Adapt {
             }
             if !losing && !self.careful && self.back_to.is_none() {
                 self.back_to = Some(self.limit);
+                self.steps_back = 0;
             }
             self.limit = Some(to);
             return true;
@@ -427,6 +452,12 @@ impl Adapt {
             self.back_to = None;
             return false;
         };
+        // A round trip longer in each of the last reports, though not yet
+        // by much: maybe the last step's doing. Not the moment for another.
+        if self.growing >= 2 {
+            self.unsettled = now;
+            return false;
+        }
         // Up after a calm spell while using most of what's allowed; while
         // sending little (a still screen), after a longer one. After a drop
         // for delay alone, as soon as it's calm either way: nothing was
@@ -442,9 +473,10 @@ impl Adapt {
         self.unsettled = now;
         self.stepped_from = Some((self.limit, now));
         let up = match self.back_to {
-            // Back to where it was in a few big steps, then as ever.
+            // Back to where it was in a few growing steps, then as ever.
             Some(to) => {
-                let up = (limit as f64 * STEP_BACK) as i64;
+                let up = (limit as f64 * STEPS_BACK[self.steps_back.min(STEPS_BACK.len() - 1)]) as i64;
+                self.steps_back += 1;
                 if up >= to.unwrap_or(wanted) {
                     self.back_to = None;
                     to.unwrap_or(wanted)
@@ -762,5 +794,83 @@ mod tests {
         assert_eq!(a.bitrate(15_000_000), FLOOR);
         assert!(a.set_cap(None, 15_000_000));
         assert_eq!(a.bitrate(15_000_000), 15_000_000);
+    }
+    #[test]
+    fn reports_that_stall_cut_once_at_most() {
+        // A queue seen in two reports running, then the viewer's reports
+        // stop coming (its end of the tunnel held up): the same round trip
+        // again and again for five seconds says nothing new.
+        let (mut a, mut r, mut now) = started();
+        run(&mut a, &mut r, &mut now, 3, None, 0.0, |_| 20);
+        run(&mut a, &mut r, &mut now, 2, None, 0.0, |s| 200 + s as u64);
+        let after_queue = a.bitrate(15_000_000);
+        let mut cuts = 0;
+        for _ in 0..20 {
+            now += Duration::from_millis(250);
+            r.bytes += after_queue as u64 / 4 / 8;
+            r.packets += 300;
+            r.loss = None;
+            let before = a.bitrate(15_000_000);
+            a.report(r, now, 15_000_000);
+            cuts += u32::from(a.bitrate(15_000_000) < before);
+        }
+        assert!(cuts <= 1, "{cuts}");
+        assert!(a.bitrate(15_000_000) >= after_queue * 8 / 10, "{} -> {}", after_queue, a.bitrate(15_000_000));
+    }
+
+    #[test]
+    fn a_slow_uplink_backs_off_though_little_is_sent() {
+        // 900 kbit/s of motion into a 600 kbit/s uplink, 15 Mbit/s wanted:
+        // far under a megabit and under half of what's allowed, but the
+        // round trip only ever grows.
+        for tunneled in [false, true] {
+            let (mut a, mut r, mut now) = started();
+            a.set_tunneled(tunneled);
+            run(&mut a, &mut r, &mut now, 3, Some(900_000), 0.0, |_| 30);
+            let (mut queue, mut worst) = (0.0f64, 0u64);
+            for s in 0..40 {
+                let b = (a.bitrate(15_000_000) as f64).min(900_000.0);
+                queue = (queue + b - 600_000.0).max(0.0);
+                let rtt = 30 + (queue / 600_000.0 * 1000.0) as u64;
+                run(&mut a, &mut r, &mut now, 1, Some(b as u64), 0.0, |_| rtt);
+                if s >= 20 {
+                    worst = worst.max(rtt);
+                }
+            }
+            let b = a.bitrate(15_000_000);
+            assert!((FLOOR..=700_000).contains(&b), "{tunneled}: {b}");
+            assert!(worst < 800, "{tunneled}: {worst}");
+        }
+    }
+
+    #[test]
+    fn a_link_that_got_slower_isnt_overshot_on_the_way_back() {
+        // 15 Mbit/s drops to 5 with nothing lost (a deep queue), stays
+        // there a minute, then opens up again.
+        let (mut a, mut r, mut now) = started();
+        run(&mut a, &mut r, &mut now, 3, None, 0.0, |_| 20);
+        let mut queue = 0.0f64;
+        let mut lag = Vec::new();
+        for s in 0..150 {
+            let link = if s < 60 { 5_000_000.0 } else { 15_000_000.0 };
+            let b = a.bitrate(15_000_000) as f64;
+            queue = (queue + b - link).max(0.0);
+            let rtt = 20 + (queue / link * 1000.0) as u64;
+            run(&mut a, &mut r, &mut now, 1, None, 0.0, |_| rtt);
+            lag.push((rtt, a.bitrate(15_000_000)));
+        }
+        // Down to what the slower link carries at the first sign.
+        assert!(lag[2].1 < 5_000_000, "{:?}", &lag[..5]);
+        // Once the queue that built up meanwhile has drained, trying for
+        // more never adds much lag.
+        let drained = lag.iter().position(|(rtt, _)| *rtt <= 20).unwrap();
+        assert!(drained < 40, "{drained}");
+        let worst = lag[drained..60].iter().map(|(rtt, _)| *rtt).max().unwrap();
+        assert!(worst <= 200, "{worst}: {:?}", &lag[..60]);
+        let mean = lag[drained..60].iter().map(|(_, b)| *b).sum::<i64>() / (60 - drained) as i64;
+        assert!((3_800_000..=5_100_000).contains(&mean), "{mean}");
+        // And all of it is back within a minute and a half of the link's
+        // opening up.
+        assert_eq!(a.bitrate(15_000_000), 15_000_000, "{:?}", &lag[60..]);
     }
 }
