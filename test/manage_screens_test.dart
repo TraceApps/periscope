@@ -404,6 +404,7 @@ class _Fake {
           'computers': 0,
           'deploy_keys': 2,
           'invites': 1,
+          'reset_links': 1,
           'share_links': 0,
         });
       case ('DELETE', '/api/people/2'):
@@ -1901,9 +1902,10 @@ void main() {
     expect(
       find.text(
         "They're signed out and their account is deleted.\n\n"
-        'Their 2 deploy keys become yours, so install links made with them '
-        "keep working.\n\nThe invite they sent that hasn't been taken up "
-        'becomes yours.',
+        'Their 2 deploy keys are revoked, so install links made with them '
+        "stop working.\n\nThe invite they sent that hasn't been taken up "
+        'stops working.\n\nThe reset link they made for someone else stops '
+        'working.',
       ),
       findsOneWidget,
     );
