@@ -449,4 +449,19 @@ async fn asked_to_stop() {
         let _ = tokio::signal::ctrl_c().await;
     }
     log_line!("stopping");
+    // What's under way gets a moment to finish, not for ever: a download to
+    // someone who stopped reading, an upload that stalled or a session that
+    // stays open would hold the process until whatever looks after it runs
+    // out of patience and kills it (ten seconds, for Docker). Backups are
+    // written beside their name and renamed when whole, so one cut short
+    // leaves nothing half made.
+    std::thread::spawn(|| {
+        std::thread::sleep(STOP_WITHIN);
+        log_line!("stopped with requests still open, after {} s", STOP_WITHIN.as_secs());
+        std::process::exit(0);
+    });
 }
+
+/// How long requests under way get to finish once the server is asked to
+/// stop.
+const STOP_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
