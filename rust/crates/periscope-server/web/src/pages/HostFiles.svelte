@@ -151,7 +151,7 @@
 </script>
 
 <header class="head">
-  <button class="link" type="button" onclick={onBack}>&larr; {backLabel}</button>
+  <button class="link tall-hit" type="button" onclick={onBack}>&larr; {backLabel}</button>
   <!-- The app's title: "Files on {host}". -->
   <h1>{host ? t('filesTitle', { host: host.label }) : t('navFiles')}</h1>
   {#if host && stage === 'files'}

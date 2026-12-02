@@ -78,7 +78,7 @@
 </script>
 
 <header class="head">
-  <button class="link" type="button" onclick={onBack}>&larr; {t('navHosts')}</button>
+  <button class="link tall-hit" type="button" onclick={onBack}>&larr; {t('navHosts')}</button>
   <h1>{t('settingsTerminal')}</h1>
 </header>
 

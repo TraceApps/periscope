@@ -1148,6 +1148,7 @@
   .folder h2 { margin: 0; font-size: var(--fs-body); min-width: 0; max-width: 60%; }
   .fold { display: flex; align-items: center; gap: var(--s2); max-width: 100%; padding: var(--s1) var(--s2) var(--s1) 2px; border: 0; border-radius: var(--r-md); background: none;
     color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+  @media (pointer: coarse) { .fold { min-height: var(--min-tap); } }
   .fold:hover:not(:disabled) { background: var(--raised); }
   .fold:disabled { cursor: default; }
   .fold .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

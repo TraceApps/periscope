@@ -331,7 +331,7 @@
     new Date(t * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 </script>
 
-<a class="back" href="/devices" onclick={(e) => { e.preventDefault(); onBack(); }}><Icon name="arrow-left" size={18} />{t('navHosts')}</a>
+<a class="back tall-hit" href="/devices" onclick={(e) => { e.preventDefault(); onBack(); }}><Icon name="arrow-left" size={18} />{t('navHosts')}</a>
 
 {#if loadError}<LoadError error={loadError} onRetry={load} />{/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -771,8 +771,10 @@
   .tag button:hover { background: var(--border-strong); color: var(--text); }
   .tag-add input { height: 30px; width: 190px; max-width: 100%; padding: 0 10px; border-radius: var(--r-sm); border: 1px dashed var(--border-strong);
     background: var(--field); color: var(--text); font: inherit; font-size: var(--fs-meta); }
+  @media (pointer: coarse) { .tag-add input { height: var(--min-tap); } }
   .tag-add input:focus { border-style: solid; outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
   .switch { display: inline-flex; }
+  @media (pointer: coarse) { .switch { min-height: var(--min-tap); align-items: center; } }
   .inline { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
   .inline input { height: 36px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--field);
     color: var(--text); font: inherit; min-width: 0; }

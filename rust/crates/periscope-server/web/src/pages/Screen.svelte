@@ -1716,7 +1716,7 @@
 
 {#if stage === 'form'}
   <header class="head">
-    <button class="link" type="button" onclick={() => { close(); onBack(); }}>&larr; {t('navHosts')}</button>
+    <button class="link tall-hit" type="button" onclick={() => { close(); onBack(); }}>&larr; {t('navHosts')}</button>
     <h1>{host?.label ?? t('settingsRemoteDesktop')}</h1>
     {#if host}<span class="muted">{endpoint}</span>{/if}
   </header>

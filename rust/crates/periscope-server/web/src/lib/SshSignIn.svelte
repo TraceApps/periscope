@@ -69,6 +69,7 @@
   .field textarea { font-family: var(--mono); font-size: var(--fs-meta); }
   .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--r-md); overflow: hidden; align-self: flex-start; }
   .seg button { padding: var(--s2) 14px; border: 0; background: transparent; color: var(--text-2); font: inherit; cursor: pointer; }
+  @media (pointer: coarse) { .seg button { min-height: var(--min-tap); } }
   .seg button.on { background: var(--accent-soft, var(--high)); color: var(--accent); font-weight: 600; }
   .row { display: flex; gap: var(--s2); flex-wrap: wrap; }
   .row.end { justify-content: flex-end; }

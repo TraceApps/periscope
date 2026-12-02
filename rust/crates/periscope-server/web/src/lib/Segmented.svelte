@@ -80,6 +80,8 @@
     font-size: var(--fs-body); font-weight: 500; line-height: 1.2; text-align: center; cursor: pointer; transition: color var(--quick); }
   .fill button { min-height: 40px; padding: 0 var(--s2); }
   .small button { min-height: 32px; padding: 0 var(--s3); font-size: var(--fs-meta); }
+  /* A finger's height on a touch screen, whatever the size. */
+  @media (pointer: coarse) { button, .fill button, .small button { min-height: var(--min-tap); } }
   button:hover:not(:disabled):not(.on) { color: var(--text); }
   button.on { color: var(--accent); font-weight: 600; }
   button:disabled { cursor: default; }

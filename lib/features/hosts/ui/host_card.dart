@@ -729,9 +729,10 @@ class _HostCardState extends State<HostCard>
           ],
         ),
         // The status as wide as its words (at most most of the line), the
-        // address in what's left, at the far end.
-        SizedBox(
-          height: 20,
+        // address in what's left, at the far end. At least a line's height,
+        // and taller with larger text rather than cut off.
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 20),
           child: LayoutBuilder(
             builder: (context, box) => Row(
               children: <Widget>[
@@ -1368,11 +1369,19 @@ class _WakeWord extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
+    // On a touch screen, a finger's worth (44 by 44, as the web console's
+    // on a coarse pointer); the asleep card's one action.
+    final touch =
+        Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(Tk.radiusSm),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Container(
+        constraints: touch
+            ? const BoxConstraints(minHeight: Tk.minTap, minWidth: Tk.minTap)
+            : null,
+        alignment: touch ? Alignment.center : null,
+        padding: EdgeInsets.symmetric(horizontal: touch ? Tk.s2 : 4),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[

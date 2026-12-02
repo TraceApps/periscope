@@ -117,7 +117,7 @@
   });
 </script>
 
-<button class="back" type="button" onclick={onBack}><Icon name="arrow-left" size={18} />{t('managePeople')}</button>
+<button class="back tall-hit" type="button" onclick={onBack}><Icon name="arrow-left" size={18} />{t('managePeople')}</button>
 
 {#if loadError}
   <LoadError error={loadError} onRetry={load} />

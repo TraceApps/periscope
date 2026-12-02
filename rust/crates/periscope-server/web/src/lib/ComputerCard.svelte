@@ -5,6 +5,7 @@
      is the app's phone row; Compact is one line. The card itself connects
      (wakes first, asleep); everything else is in its menu. -->
 <script>
+  import { KIND_ICONS } from './kinds.js';
   import { t } from './i18n.js';
   import Icon from './Icon.svelte';
   import OsBadge from './OsBadge.svelte';
@@ -28,7 +29,6 @@
   let { item, view = 'grid', previews = true, menu = [], picked = false, selecting = false, slot = false, onPick = null, onConnect, onWake = null, onTag, tagOn, onPage = null, extra = null, fresh = false, drag = null } = $props();
 
   const KINDS = { agent: 'Agent', ssh: 'SSH', sftp: 'SFTP', rdp: 'RDP', vnc: 'VNC' };
-  const KIND_ICONS = { agent: 'periscope-mark', ssh: 'terminal-window', sftp: 'folders', rdp: 'desktop-tower', vnc: 'monitor-play' };
   const asleep = $derived(item.status === 'asleep');
   // An SSH host's last terminal screen, where it has no picture (the app's).
   // Previews off (the View menu): the system's mark in place of either, as
@@ -116,7 +116,8 @@
 
 {#snippet pick()}
   {#if onPick}
-    <input class="pick" type="checkbox" aria-label={t('computersSelectOne', { name: item.name })} checked={picked} onchange={(e) => onPick(e.currentTarget.checked)}>
+    <!-- The label is the box's tap area on a touch screen (44 px). -->
+    <label class="pickhit"><input class="pick" type="checkbox" aria-label={t('computersSelectOne', { name: item.name })} checked={picked} onchange={(e) => onPick(e.currentTarget.checked)}></label>
   {:else if slot && view !== 'grid'}
     <span class="pick" aria-hidden="true"></span>
   {/if}
@@ -242,9 +243,12 @@
   }
   @media (prefers-reduced-motion: reduce) { .hint { transition: none; } .lens.ping, .thumb.ping { animation: none; } }
   /* Ticked from a corner: there on hover or focus, and while choosing. */
-  .card .pick { position: absolute; top: 8px; left: 8px; opacity: 0; }
+  .card .pickhit { position: absolute; top: 8px; left: 8px; z-index: 1; }
+  .card .pick { opacity: 0; }
   .card:hover .pick, .card:focus-within .pick, .card.selecting .pick, .card.picked .pick { opacity: 1; }
   @media (hover: none) { .card .pick { opacity: 1; } }
+  .pickhit { position: relative; display: inline-flex; flex: none; cursor: pointer; }
+  @media (pointer: coarse) { .pickhit::after { content: ''; position: absolute; inset: -13px; } }
   .card.picked .lens { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-muted); }
   .nm { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .nmrow { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
@@ -269,6 +273,9 @@
   .wake { margin-left: auto; display: inline-flex; align-items: center; gap: var(--s1); padding: 0 var(--s1); border: 0; border-radius: var(--r-sm);
     background: none; color: var(--accent); font: inherit; font-size: var(--fs-meta); font-weight: 600; cursor: pointer; }
   .wake:hover { text-decoration: underline; }
+  /* The asleep card's one action: a finger's worth on a touch screen, the
+     line itself no taller (as the app's). */
+  @media (pointer: coarse) { .wake { min-height: var(--min-tap); min-width: var(--min-tap); margin-block: -12px; padding-inline: var(--s2); justify-content: center; } }
   .owner { font-size: var(--fs-meta); color: var(--text-2); overflow-wrap: anywhere; }
   .tags { display: flex; flex-wrap: wrap; gap: var(--s1); }
   .tag { padding: 1px 7px; border: 0; border-radius: var(--r-sm); background: var(--high); color: var(--text-2); font: inherit; font-size: var(--fs-caption); cursor: pointer; }

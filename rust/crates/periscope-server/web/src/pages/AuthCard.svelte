@@ -20,7 +20,7 @@
     {@render children?.()}
   </main>
   <!-- Who makes it, quietly under the card, as in About. -->
-  <a class="maker" href={TRACEAPPS} target="_blank" rel="noopener">{t('settingsFromTraceApps')}</a>
+  <a class="maker tall-hit" href={TRACEAPPS} target="_blank" rel="noopener">{t('settingsFromTraceApps')}</a>
 </div>
 
 <style>

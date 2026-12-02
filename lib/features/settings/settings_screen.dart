@@ -880,7 +880,7 @@ class _SectionBody extends StatelessWidget {
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.all(Tk.s4),
-          child: _AccentPicker(settings: s),
+          child: AccentPicker(settings: s),
         ),
       ],
     ),
@@ -1835,8 +1835,9 @@ String accentName(AppLocalizations l, String name) => switch (name) {
   _ => name,
 };
 
-class _AccentPicker extends StatelessWidget {
-  const _AccentPicker({required this.settings});
+/// The accent colors, one swatch each, then Custom Accent.
+class AccentPicker extends StatelessWidget {
+  const AccentPicker({required this.settings, super.key});
 
   final SettingsStore settings;
 
@@ -1885,7 +1886,7 @@ class _AccentPicker extends StatelessWidget {
   }
 }
 
-class _Swatch extends StatelessWidget {
+class _Swatch extends StatefulWidget {
   const _Swatch({
     required this.color,
     required this.selected,
@@ -1900,14 +1901,32 @@ class _Swatch extends StatelessWidget {
   final String? tooltip;
 
   @override
+  State<_Swatch> createState() => _SwatchState();
+}
+
+class _SwatchState extends State<_Swatch> {
+  bool _focused = false;
+
+  @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
-    final fill = color;
-    final swatch = GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
+    final fill = widget.color;
+    final selected = widget.selected;
+    // Reached with Tab and chosen with Enter or Space, an accent ring round
+    // it while it has the keyboard, as the web console's swatches.
+    final swatch = InkWell(
+      onTap: widget.onTap,
+      onFocusChange: (f) => setState(() => _focused = f),
+      customBorder: const CircleBorder(),
+      focusColor: Colors.transparent,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: _focused ? c.accent : Colors.transparent,
+            width: 2,
+          ),
+        ),
         // A 44px hit target around the 38px swatch (the design system's minTap).
         child: SizedBox(
           width: Tk.minTap,
@@ -1966,6 +1985,7 @@ class _Swatch extends StatelessWidget {
     );
     // A screen reader hears the color's name (the tooltip), that it is a
     // button, and which one is chosen.
+    final tooltip = widget.tooltip;
     return Semantics(
       button: true,
       selected: selected,

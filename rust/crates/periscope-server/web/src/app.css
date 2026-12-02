@@ -148,6 +148,11 @@ input.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 /* Touch: nothing to tap is smaller than a fingertip. */
 @media (pointer: coarse) {
   .button { min-height: var(--min-tap); }
+  /* A one-line text link (a page's way back) or a small box: a finger's
+     worth to tap, without moving anything around it. */
+  .tall-hit { position: relative; }
+  input[type='range'] { min-height: var(--min-tap); }
+  .tall-hit::after { content: ''; position: absolute; inset: -11px -4px; }
   :is(button, a):has(> svg:only-child):not(.button) { min-width: var(--min-tap); min-height: var(--min-tap);
     justify-content: center; align-items: center; }
   input[type='checkbox']:not(.toggle), input[type='radio'] { min-width: 20px; min-height: 20px; }

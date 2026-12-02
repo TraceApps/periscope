@@ -74,7 +74,7 @@
       <Logo size={64} />
       <div class="what">
         <span class="name">Periscope</span>
-        <a class="maker" href={TRACEAPPS} target="_blank" rel="noopener">{t('settingsFromTraceApps')}</a>
+        <a class="maker tall-hit" href={TRACEAPPS} target="_blank" rel="noopener">{t('settingsFromTraceApps')}</a>
         {#if user?.server_version}<span class="version">{t('settingsVersion', { version: user.server_version })}</span>{/if}
         <span class="hint">{t('settingsAboutTagline')}</span>
       </div>

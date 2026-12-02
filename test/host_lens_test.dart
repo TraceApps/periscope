@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/core/theme/tokens.dart';
 import 'package:periscope/core/widgets/launch_reveal.dart';
 import 'package:periscope/features/hosts/data/host_store.dart';
 import 'package:periscope/features/hosts/data/reachability_probe.dart';
@@ -133,6 +134,42 @@ void main() {
     expect(find.text('192.0.2.15'), findsNothing);
     await tester.tap(find.text('Wake'));
     expect(acted, <HostAction>[HostAction.wake]);
+  });
+
+  testWidgets('Wake on an asleep card is a finger\'s worth on a touch screen', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      HostCard(
+        host: host(mac: '02:00:00:00:00:01'),
+        status: Reachability.sleeping,
+        preview: _picture,
+        onConnect: () {},
+        onAction: (_) {},
+      ),
+    );
+    final target = tester.getSize(
+      find.ancestor(of: find.text('Wake'), matching: find.byType(InkWell)).first,
+    );
+    expect(target.height, greaterThanOrEqualTo(Tk.minTap));
+    expect(target.width, greaterThanOrEqualTo(Tk.minTap));
+  });
+
+  testWidgets('the status line grows with larger text, not cut off', (
+    tester,
+  ) async {
+    await pump(tester, card(host(), Reachability.reachable), textScale: 2);
+    // 13 px at twice the size: more than the line's old fixed 20.
+    expect(tester.getSize(find.text('Online')).height, greaterThan(20));
+    final line = find
+        .ancestor(of: find.text('Online'), matching: find.byType(LayoutBuilder))
+        .first;
+    expect(
+      tester.getSize(line).height,
+      greaterThanOrEqualTo(tester.getSize(find.text('Online')).height),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('asleep with no way to wake it: the address stays', (

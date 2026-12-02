@@ -86,6 +86,7 @@
   .f input:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
   .f input { height: 40px; padding: 0 10px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--field); color: var(--text); font-size: var(--fs-body); font-weight: 400; }
   .check { display: flex; gap: var(--s2); align-items: center; font-size: var(--fs-body); font-weight: 400; }
+  @media (pointer: coarse) { .check { min-height: var(--min-tap); } }
   .check .sub, .f .sub { color: var(--text-3); font-size: var(--fs-meta); font-weight: 400; }
   .opts + .opts { margin-top: 10px; }
   .hint { display: block; margin-top: 10px; font-size: var(--fs-meta); font-weight: 400; color: var(--text-3); }

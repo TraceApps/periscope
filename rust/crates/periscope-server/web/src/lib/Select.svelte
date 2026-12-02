@@ -116,6 +116,7 @@
   /* In a setting's row: the value in the accent and a caret, as the app shows it. */
   .trigger.as-inline { height: 36px; padding: 0 var(--s2) 0 10px; border: 1px solid transparent; border-radius: var(--r-sm); background: transparent;
     color: var(--accent); font-weight: 600; }
+  @media (pointer: coarse) { .trigger.as-inline { height: var(--min-tap); } }
   .trigger.as-inline :global(svg) { color: var(--accent); }
   .trigger.as-inline:hover:not(:disabled) { background: var(--high); }
   .trigger[aria-expanded='true'].as-field { border-color: var(--accent); }

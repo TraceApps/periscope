@@ -126,11 +126,12 @@
   .label { font-weight: 600; }
   .hint { font-size: var(--fs-meta); color: var(--text-3); }
   .swatches { display: flex; flex-wrap: wrap; gap: var(--s3); }
-  /* Full height where it's tapped, as the app's swatches. */
-  @media (pointer: coarse) { .swatch { width: var(--min-tap); height: var(--min-tap); padding: 6px; } }
   .swatch { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 3px;
     border-radius: 50%; border: 2px solid transparent; background: var(--swatch) content-box; color: var(--mark);
     cursor: pointer; transition: border-color var(--quick); }
+  /* Full height where it's tapped, as the app's swatches (after the rule
+     above, or it's undone). */
+  @media (pointer: coarse) { .swatch { width: var(--min-tap); height: var(--min-tap); padding: 6px; } }
   .swatch.on { border-color: var(--text); }
   .swatch :global(svg) { stroke-width: 2.4; }
   .rainbow { color: #fff; background: conic-gradient(from 90deg, #ff5e5e, #ffd447, #5ee07a, #45d6c6, #5a8cff, #d55eff, #ff5e5e) content-box; }
