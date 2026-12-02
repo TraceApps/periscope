@@ -83,7 +83,10 @@ console's editor has the same, per browser. It never shows in a session.
 
 Closing the editor with something changed (the X, Escape, a click beside it,
 or the back gesture) asks **Discard Changes?** first, in the app and the web
-console. **Delete Host** in the editor asks the same question as the card's
+console; in the web console, so do the browser's Back and Forward, going to
+another page, and closing or reloading the tab. An address pasted with its
+user, port or kind (`jay@desk.lan:2222`, `ssh://desk.lan`) goes into those
+fields. **Delete Host** in the editor asks the same question as the card's
 menu: its saved password, preview and port forwards go with it, and the
 question names any hosts that connect through it (a jump host) and any
 hosts and computers that wake through it (Wake Through), which stop working

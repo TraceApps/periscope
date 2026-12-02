@@ -6,7 +6,9 @@
   import { fingerprint } from './fingerprint.js';
   import Select from './Select.svelte';
   import { t } from './i18n.js';
-  import { cleanTags } from './tags.js';
+  import { cleanTagsAll, MAX_TAGS } from './tags.js';
+  import { guardLeaving } from './leave-guard.js';
+  import { pastedAddress } from './pasted-address.js';
   import { untrack } from 'svelte';
   import { api } from './api.js';
   import Modal from './Modal.svelte';
@@ -42,12 +44,51 @@
   let forgetting = $state(false);
 
   // What the form held as it opened: closing with anything else asks first
-  // (the X, Escape and Cancel; the app's editor does the same).
-  const snapshot = () => JSON.stringify({ ...editing, tagText: cleanTags((editing.tagText ?? '').split(',')).join(', ') });
+  // (the X, Escape, Cancel, Back and going to another page; the app's
+  // editor does the same). The form's own fields only: what a save or
+  // Forget Key changes behind them (its edit time, the trusted key) is
+  // nothing unsaved.
+  const snapshot = () => JSON.stringify([editing.label ?? '', editing.protocol, editing.address ?? '', String(editing.port ?? ''), editing.username ?? '',
+    editing.group ?? '', editing.auth ?? '', editing.options ?? {}, cleanTagsAll((editing.tagText ?? '').split(',')).join(', ')]);
   const opened = snapshot();
   let leaving = false;
   let discarding = $state(false);
   const held = () => !leaving && snapshot() !== opened;
+  // Going elsewhere in the console meanwhile (Back, the command bar, the
+  // menu): asked here first, and gone on with once discarded.
+  let thenGo = null;
+  $effect(() => guardLeaving({ held, ask: (go) => { thenGo = go; discarding = true; } }));
+
+  // Pasted whole ("jay@desk.lan:2222", "ssh://desk.lan"): into its fields
+  // at once; typed, when the field is left (the app's editor does the same).
+  let addressWas = untrack(() => editing.address ?? '');
+  function splitAddress() {
+    const got = pastedAddress(editing.address);
+    if (!got) return;
+    const { target } = got;
+    // The kind only when it was spelled out; a port alone doesn't pick it.
+    if (got.named && target.protocol && target.protocol !== editing.protocol) {
+      editing.protocol = target.protocol;
+      protocolChanged();
+    }
+    editing.address = target.address;
+    addressWas = target.address;
+    if (target.port !== null) editing.port = target.port;
+    if (target.username !== null) editing.username = target.username;
+  }
+  function addressInput() {
+    const now = editing.address ?? '';
+    const pasted = now.length - addressWas.length > 1;
+    addressWas = now;
+    if (pasted) splitAddress();
+  }
+
+  // More tags than a host can have: said, not cut short.
+  function tooManyTags() {
+    if (cleanTagsAll((editing.tagText ?? '').split(',')).length <= MAX_TAGS) return false;
+    error = t('hostTagsTooMany', { count: MAX_TAGS });
+    return true;
+  }
 
   function protocolChanged() {
     // The port follows the protocol while it's still one of the usual ones.
@@ -72,7 +113,7 @@
     if (!(o.notes ?? '').trim()) delete o.notes; else o.notes = o.notes.trim().slice(0, 1000);
     // As a computer's tags are kept (tags.js): "Home Lab" is home-lab here,
     // in the app and on the server alike.
-    const tags = cleanTags((editing.tagText ?? '').split(','));
+    const tags = cleanTagsAll((editing.tagText ?? '').split(','));
     if (tags.length) o.tags = tags; else delete o.tags;
     return o;
   }
@@ -80,6 +121,8 @@
   // Quick Connect opens a machine without keeping it: the server holds it for an hour (out of
   // the lists and the app's hosts), enough to open it, reconnect, and trust its key.
   async function quickConnect(close) {
+    splitAddress();
+    if (tooManyTags()) return;
     const address = (editing.address ?? '').trim();
     if (!address) {
       error = t('hostEditorAddressNeeded');
@@ -104,6 +147,8 @@
   }
 
   async function save() {
+    splitAddress();
+    if (tooManyTags()) return;
     if (editing.options?.mac && !macOf(editing.options.mac)) {
       error = t('editorMacInvalid');
       return;
@@ -203,7 +248,7 @@
       {/if}
       <h3>{t('editorSectionConnection')}</h3>
       <div class="field"><label for="h-label">{t('editorName')}</label><input id="h-label" bind:value={editing.label} maxlength="60" required>{#if !editing.id && !router}<span class="field-hint">{t('hostEditorNameHint')}</span>{/if}</div>
-      <div class="field"><label for="h-address">{t('editorAddress')}</label><input id="h-address" bind:value={editing.address} placeholder={t('hostEditorAddressPlaceholder')} autocapitalize="off" required>
+      <div class="field"><label for="h-address">{t('editorAddress')}</label><input id="h-address" bind:value={editing.address} oninput={addressInput} onblur={splitAddress} placeholder={t('hostEditorAddressPlaceholder')} autocapitalize="off" required>
         <span class="field-hint">{t('hostEditorAddressHint')}</span></div>
       <div class="two">
         <div class="field"><label for="h-port">{t('editorPort')}</label><input id="h-port" type="number" min="1" max="65535" bind:value={editing.port}></div>
@@ -262,7 +307,7 @@
         <div class="field"><label for="h-tags">{t('hostsTags')}</label>
           <!-- Shown as they'll be kept once the field is left. -->
           <input id="h-tags" bind:value={editing.tagText} placeholder={t('hostEditorTagsHint')} autocapitalize="off"
-            onblur={() => (editing.tagText = cleanTags((editing.tagText ?? '').split(',')).join(', '))}></div>
+            onblur={() => (editing.tagText = cleanTagsAll((editing.tagText ?? '').split(',')).join(', '))}></div>
         <label class="check"><input type="checkbox" checked={editing.options.favorite === true} onchange={(e) => (editing.options = { ...editing.options, favorite: e.currentTarget.checked })}> {t('hostEditorFavorite')}</label>
         <h3>{t('editorSectionNotes')}</h3>
         <div class="field"><label for="h-notes">{t('editorSectionNotes')}</label>
@@ -281,11 +326,11 @@
       </div>
     </form>
     {#if discarding}
-      <Modal title={t('editorDiscardTitle')} onClose={() => (discarding = false)}>
+      <Modal title={t('editorDiscardTitle')} onClose={() => { discarding = false; thenGo = null; }}>
         {#snippet children()}<p class="muted">{t('editorDiscardBody')}</p>{/snippet}
         {#snippet footer(keep)}
-          <button class="button text" type="button" onclick={keep}>{t('editorKeepEditing')}</button>
-          <button class="button danger" type="button" onclick={() => { leaving = true; discarding = false; close(true); }}>{t('commonDiscard')}</button>
+          <button class="button text" type="button" onclick={() => { thenGo = null; keep(); }}>{t('editorKeepEditing')}</button>
+          <button class="button danger" type="button" onclick={() => { const go = thenGo; thenGo = null; leaving = true; discarding = false; close(true); go?.(); }}>{t('commonDiscard')}</button>
         {/snippet}
       </Modal>
     {/if}

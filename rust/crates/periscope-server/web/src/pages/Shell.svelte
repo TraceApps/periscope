@@ -10,6 +10,7 @@
   import { untrack } from 'svelte';
   import { t } from '../lib/i18n.js';
   import { mayLeave } from '../lib/uploads.js';
+  import { leave, holding } from '../lib/leave-guard.js';
   import { menuKeys } from '../lib/menu-keys.js';
   import { clearPreviews } from '../lib/term-preview-store.js';
   import { api, session } from '../lib/api.js';
@@ -197,6 +198,12 @@
     e?.preventDefault();
     // Files still on their way: asked first (leaving stops them).
     if (!mayLeave(t('filesLeaveBody'))) return;
+    // An edited form open (a host's): it asks, and this goes on once its
+    // edits are let go.
+    leave(() => goNow(to, from));
+  }
+
+  function goNow(to, from) {
     menuOpen = false;
     const change = () => {
       navigated = true;
@@ -213,6 +220,14 @@
 
   $effect(() => {
     const back = () => {
+      // Back or Forward (or a page's own move) with an edited form open:
+      // the move is undone, the form asks, and it's made again once the
+      // edits are let go.
+      if (location.pathname !== path && holding()) {
+        history.pushState(null, '', path);
+        leave(() => history.back());
+        return;
+      }
       navigated = true;
       path = location.pathname;
       filesFrom = history.state?.from ?? '/devices';

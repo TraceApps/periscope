@@ -14,7 +14,18 @@
     if (anyway !== true && held?.()) onHeld();
     else dialog.close();
   };
-  // Escape: held, it stays open and asks.
+  // Escape: held, it stays open and asks. Handled on the key itself: a
+  // browser lets a dialog refuse its cancel event only once per click or
+  // key the person gives it (Chrome's rule), so Escape, Escape on the
+  // question, then Escape again would have closed it and lost the edits.
+  // Not a key meant for a dialog opened over this one (its question).
+  function keydown(e) {
+    if (e.key !== 'Escape' || e.target?.closest?.('dialog') !== dialog || !held?.()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onHeld();
+  }
+  // Any other way of asking to close it (a phone's back gesture).
   function cancel(e) {
     if (!held?.()) return;
     e.preventDefault();
@@ -34,7 +45,7 @@
   });
 </script>
 
-<dialog bind:this={dialog} class:wide onclose={onClose} oncancel={cancel} aria-labelledby={id}>
+<dialog bind:this={dialog} class:wide onclose={onClose} oncancel={cancel} onkeydown={keydown} aria-labelledby={id}>
   <header>
     <h2 {id}>{title}</h2>
     <button class="x" type="button" aria-label="Close" onclick={() => close()}><Icon name="x" /></button>
