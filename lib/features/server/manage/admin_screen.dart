@@ -765,12 +765,16 @@ class _EmailDialogState extends State<_EmailDialog> {
 
   bool get _locked => widget.email['locked'] == true;
 
-  /// A saved password only goes to the server and username it was saved
-  /// for (the server holds to it): another typed in asks for it again.
+  /// A saved password only goes to the server it was saved for, as it was
+  /// saved (the server holds to it): another server, port, username, or
+  /// TLS changed, asks for it again.
   bool get _elsewhere =>
       (widget.email['pass'] as String? ?? '').isNotEmpty &&
       (_host.text.trim().toLowerCase() !=
               (widget.email['host'] as String? ?? '').trim().toLowerCase() ||
+          (int.tryParse(_port.text.trim()) ?? 587) !=
+              ((widget.email['port'] as num?)?.toInt() ?? 587) ||
+          _secure != (widget.email['secure'] == true) ||
           _user.text.trim() != (widget.email['user'] as String? ?? '').trim());
 
   /// Asked for by that alone: kept again when the server and username go
@@ -793,6 +797,7 @@ class _EmailDialogState extends State<_EmailDialog> {
   void initState() {
     super.initState();
     _host.addListener(_edited);
+    _port.addListener(_edited);
     _user.addListener(_edited);
   }
 
@@ -908,7 +913,12 @@ class _EmailDialogState extends State<_EmailDialog> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _secure,
-                onChanged: _locked ? null : (v) => setState(() => _secure = v),
+                onChanged: _locked
+                    ? null
+                    : (v) {
+                        _secure = v;
+                        _edited();
+                      },
                 title: Text(l.adminEmailSecure),
               ),
               TextField(

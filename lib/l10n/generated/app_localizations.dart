@@ -11167,7 +11167,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminEmailPassAgain.
   ///
   /// In en, this message translates to:
-  /// **'The server or username changed, so type its password: a saved one only goes to the server it was saved for.'**
+  /// **'The server, port, TLS or username changed, so type its password: a saved one only goes to the server it was saved for.'**
   String get adminEmailPassAgain;
 
   /// No description provided for @adminEmailFrom.

@@ -235,21 +235,26 @@ pub struct Set {
     from: String,
 }
 
-/// A saved password only goes to the server and username it was saved for:
-/// a form that keeps it ([Set::pass] empty or the placeholder) while
-/// naming another server or username is refused, or one admin could have
-/// another's saved password sent to a server of their own.
+/// A saved password only goes to the server it was saved for, as it was
+/// saved: a form that keeps it ([Set::pass] empty or the placeholder) while
+/// naming another server, port or username, or changing whether TLS starts
+/// at once, is refused, or one admin could have another's saved password
+/// sent to a server of their own (another port on the same host is another
+/// server; TLS turned off could send it in the clear).
 fn keeps_password_elsewhere(saved: &Config, s: &Set) -> bool {
     let keeping = s.pass.as_deref().is_none_or(|p| p == REDACTED);
     keeping
         && !saved.pass.is_empty()
-        && (!s.host.trim().eq_ignore_ascii_case(saved.host.trim()) || s.user.trim() != saved.user.trim())
+        && (!s.host.trim().eq_ignore_ascii_case(saved.host.trim())
+            || s.port.unwrap_or(587) != saved.port
+            || s.secure != saved.secure
+            || s.user.trim() != saved.user.trim())
 }
 
 fn password_again() -> ApiError {
     ApiError::new(
         StatusCode::BAD_REQUEST,
-        "The server or username changed, so type its password: a saved password only goes to the server it was saved for.",
+        "The server, port, TLS or username changed, so type its password: a saved password only goes to the server it was saved for.",
     )
 }
 
@@ -422,6 +427,10 @@ mod tests {
         // Kept, to another server or as another username: refused.
         assert!(keeps_password_elsewhere(&saved, &form("mail.attacker.example", "mailer", Some(REDACTED))));
         assert!(keeps_password_elsewhere(&saved, &form("smtp.example.com", "someone-else", None)));
+        // Another port, or TLS changed: asked again too.
+        assert!(keeps_password_elsewhere(&saved, &Set { port: Some(25), ..form("smtp.example.com", "mailer", None) }));
+        assert!(keeps_password_elsewhere(&saved, &Set { secure: true, ..form("smtp.example.com", "mailer", Some(REDACTED)) }));
+        assert!(!keeps_password_elsewhere(&saved, &Set { port: None, ..form("smtp.example.com", "mailer", None) }), "no port is 587");
         // Typed again: it's theirs to send.
         assert!(!keeps_password_elsewhere(&saved, &form("mail.attacker.example", "mailer", Some("typed"))));
         // Nothing saved: nothing to leak.

@@ -2287,6 +2287,20 @@ void main() {
     await tester.enterText(hostField, 'smtp.example.com');
     await tester.pump();
     expect(find.text('Password: ••••••••'), findsOneWidget);
+    // Another port, or TLS turned on or off: asked again too.
+    final portField = find.widgetWithText(TextField, 'Port');
+    await tester.enterText(portField, '25');
+    await tester.pump();
+    expect(find.text('Password: ••••••••'), findsNothing);
+    await tester.enterText(portField, '587');
+    await tester.pump();
+    expect(find.text('Password: ••••••••'), findsOneWidget);
+    await tester.tap(find.text('Use TLS from the start (port 465)'));
+    await tester.pump();
+    expect(find.text('Password: ••••••••'), findsNothing);
+    await tester.tap(find.text('Use TLS from the start (port 465)'));
+    await tester.pump();
+    expect(find.text('Password: ••••••••'), findsOneWidget);
     await tester.enterText(hostField, 'mail.elsewhere.example');
     await tester.pump();
     await tester.enterText(find.widgetWithText(TextField, 'Password'), 'typed-again');

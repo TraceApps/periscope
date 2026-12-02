@@ -35,7 +35,7 @@
       username = c.user;
       pass = c.pass;
       from = c.from;
-      saved = { host: c.host, user: c.user, kept: c.pass === KEPT };
+      saved = { host: c.host, port: c.port, secure: c.secure, user: c.user, kept: c.pass === KEPT };
       locked = c.locked;
       loaded = true;
       loadError = '';
@@ -50,10 +50,12 @@
 
   const body = () => ({ host, port: Number(port) || 587, secure, user: username, pass, from });
   const holding = $derived(pass === KEPT);
-  // A saved password only goes to the server and username it was saved
-  // for (the server holds to it): another typed in asks for it again.
-  let saved = $state({ host: '', user: '', kept: false });
-  const elsewhere = $derived(saved.kept && (host.trim().toLowerCase() !== saved.host.trim().toLowerCase() || username.trim() !== saved.user.trim()));
+  // A saved password only goes to the server it was saved for, as it was
+  // saved (the server holds to it): another server, port, username, or TLS
+  // changed, asks for it again.
+  let saved = $state({ host: '', port: 587, secure: false, user: '', kept: false });
+  const elsewhere = $derived(saved.kept && (host.trim().toLowerCase() !== saved.host.trim().toLowerCase()
+    || (Number(port) || 587) !== (Number(saved.port) || 587) || secure !== saved.secure || username.trim() !== saved.user.trim()));
   // Asked for by that alone, it's kept again when the server and username
   // go back to the saved ones with nothing typed.
   let askedAgain = false;

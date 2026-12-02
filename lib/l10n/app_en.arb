@@ -2836,7 +2836,7 @@
   "adminEmailUser": "Username",
   "adminEmailPass": "Password",
   "adminEmailPassChange": "Change",
-  "adminEmailPassAgain": "The server or username changed, so type its password: a saved one only goes to the server it was saved for.",
+  "adminEmailPassAgain": "The server, port, TLS or username changed, so type its password: a saved one only goes to the server it was saved for.",
   "adminEmailFrom": "From Address",
   "adminEmailFromHint": "Periscope <noreply@example.com>",
   "adminEmailTest": "Send Test",

@@ -338,9 +338,10 @@ Everyone adds their address under Account (Email). **Send Test** tries the
 form as it's typed, without saving it, so you can try a server before you
 commit to it. The password is never sent back out of the server: the form
 shows it hidden, with a **Change** button. It only ever goes to the server
-and username it was saved for: change either and the form asks for the
-password again (for Send Test as well as Save), so nobody can have a saved
-password sent to a server of their own.
+it was saved for, as it was saved: change the server, port, TLS or username
+and the form asks for the password again (for Send Test as well as Save),
+so nobody can have a saved password sent to a server of their own, or in
+the clear.
 
 Asking for a reset link says the same thing whether or not there's an
 account with that name or address (and sends nothing if there isn't), so it
