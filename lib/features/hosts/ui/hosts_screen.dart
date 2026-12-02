@@ -1953,6 +1953,11 @@ class _HostsScreenState extends State<HostsScreen> {
 
                 final nothing =
                     all.isEmpty && serverAll.isEmpty && sharedAll.isEmpty;
+                final signedIn = server?.signedIn ?? false;
+                final serverLoading = signedIn && !server!.loaded;
+                final serverError = signedIn && server!.loaded
+                    ? server.error
+                    : null;
                 return RefreshIndicator(
                   onRefresh: _refresh,
                   child: Center(
@@ -1988,7 +1993,34 @@ class _HostsScreenState extends State<HostsScreen> {
                               ),
                             ),
                           ),
-                          if (nothing)
+                          // Signed in and the server's list isn't in yet:
+                          // not "No computers yet", which may be untrue.
+                          if (nothing && serverLoading)
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: LoadState(
+                                error: null,
+                                onRetry: () => unawaited(server.refresh()),
+                              ),
+                            )
+                          else if (nothing) ...<Widget>[
+                            // The server's list couldn't be read: why, and
+                            // Try Again, above what can still be added here.
+                            if (serverError != null)
+                              SliverPadding(
+                                padding: EdgeInsets.fromLTRB(
+                                  pad,
+                                  Tk.s4,
+                                  pad,
+                                  0,
+                                ),
+                                sliver: SliverToBoxAdapter(
+                                  child: LoadErrorBanner(
+                                    error: serverError,
+                                    onRetry: () => unawaited(server!.refresh()),
+                                  ),
+                                ),
+                              ),
                             SliverFillRemaining(
                               hasScrollBody: false,
                               // First launch, with no server: a welcome
@@ -2006,8 +2038,8 @@ class _HostsScreenState extends State<HostsScreen> {
                                       choices: _addChoices(),
                                       onQuick: () => showQuickConnect(context),
                                     ),
-                            )
-                          else ...<Widget>[
+                            ),
+                          ] else ...<Widget>[
                             SliverPadding(
                               padding: EdgeInsets.fromLTRB(
                                 pad,
@@ -2046,6 +2078,7 @@ class _HostsScreenState extends State<HostsScreen> {
                             if (hosts.isEmpty &&
                                 help.isEmpty &&
                                 shared.isEmpty &&
+                                others.isEmpty &&
                                 QuickTarget.parse(_search.text) == null)
                               SliverFillRemaining(
                                 hasScrollBody: false,

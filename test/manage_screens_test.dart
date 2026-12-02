@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -45,8 +46,8 @@ class _Fake {
   _Fake({
     this.role = 'admin',
     this.missing = const <String>{},
-    this.failing = const <String>{},
-  });
+    Set<String>? failing,
+  }) : failing = failing ?? <String>{};
   final String role;
 
   /// Paths an older server doesn't have: answered 404.
@@ -61,6 +62,12 @@ class _Fake {
 
   /// Every request, to see what was asked for.
   final List<http.BaseRequest> requests = <http.BaseRequest>[];
+
+  /// The computers the server lists, when not Desk and Laptop.
+  List<Map<String, Object?>>? devices;
+
+  /// The computer list isn't answered until this completes.
+  Completer<void>? holdDevices;
 
   /// Desk's detailed logging is kept on (turned on from its page).
   bool diagnosticsKeep = false;
@@ -166,9 +173,8 @@ class _Fake {
           'available': <Object>[],
         });
       case ('GET', '/api/devices'):
-        return ok({
-          'devices': [desk, laptop],
-        });
+        if (holdDevices case final hold?) await hold.future;
+        return ok({'devices': devices ?? <Object?>[desk, laptop]});
       case ('GET', '/api/devices/1'):
         return ok({
           ...desk,
@@ -659,12 +665,18 @@ void main() {
     Widget screen, {
     String role = 'admin',
     Set<String> missing = const <String>{},
-    Set<String> failing = const <String>{},
+    Set<String>? failing,
+    void Function(_Fake fake)? before,
   }) async {
     tester.view.physicalSize = const Size(900, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final fake = _Fake(role: role, missing: missing, failing: failing);
+    final fake = _Fake(
+      role: role,
+      missing: missing,
+      failing: failing,
+    );
+    before?.call(fake);
     final server = await tester.runAsync(() async {
       final settings = SettingsStore(directoryOverride: dir);
       await settings.load();
@@ -679,7 +691,13 @@ void main() {
         client: fake.client,
       );
       await s.load();
-      await s.signInWithToken('http://srv', 't0k3n');
+      // Held back (a test of the loading page): signed in, list not in.
+      final signing = s.signInWithToken('http://srv', 't0k3n');
+      if (fake.holdDevices == null) {
+        await signing;
+      } else {
+        unawaited(signing);
+      }
       await Future<void>.delayed(const Duration(milliseconds: 100));
       return s;
     });
@@ -706,7 +724,12 @@ void main() {
         ),
       ),
     );
-    await settle(tester);
+    // A held list keeps its spinner turning: nothing to settle.
+    if (fake.holdDevices == null) {
+      await settle(tester);
+    } else {
+      await tester.pump();
+    }
     return fake;
   }
 
@@ -752,6 +775,96 @@ void main() {
       '/api/devices/bulk',
       '{"ids":[2],"action":"wake"}',
     ));
+  });
+
+  testWidgets('Computers: a spinner while the server\'s list loads, never '
+      '"No computers yet"', (tester) async {
+    final fake = await open(
+      tester,
+      const HostsScreen(),
+      before: (f) => f.holdDevices = Completer<void>(),
+    );
+    expect(find.text('Nothing Here Yet'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    // The list arrives: its computers, and no spinner.
+    fake.holdDevices!.complete();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Desk'), findsOneWidget);
+  });
+
+  testWidgets('Computers: a list that couldn\'t load says why, with Try '
+      'Again, above the ways to add', (tester) async {
+    final fake = await open(
+      tester,
+      const HostsScreen(),
+      before: (f) => f.failing.add('/api/devices'),
+    );
+    final server = AppScope.of(tester.element(find.byType(HostsScreen)))
+        .server!;
+    await tester.runAsync(server.refresh);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Couldn\'t load this: database is locked'),
+      findsOneWidget,
+    );
+    expect(find.text('Try Again'), findsOneWidget);
+    // What doesn't need the server can still be added.
+    expect(find.text('Nothing Here Yet'), findsOneWidget);
+    // The server is back: Try Again brings its computers.
+    fake.failing.clear();
+    await tester.tap(find.text('Try Again'));
+    await settle(tester);
+    await tester.runAsync(server.refresh);
+    await tester.pumpAndSettle();
+    expect(find.text('Desk'), findsOneWidget);
+    expect(find.textContaining('Couldn\'t load this'), findsNothing);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('Computers: a server with none, and none saved here, is the '
+      'empty page', (tester) async {
+    await open(
+      tester,
+      const HostsScreen(),
+      before: (f) => f.devices = <Map<String, Object?>>[],
+    );
+    final server = AppScope.of(tester.element(find.byType(HostsScreen)))
+        .server!;
+    await tester.runAsync(server.refresh);
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing Here Yet'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.textContaining('Couldn\'t load this'), findsNothing);
+  });
+
+  testWidgets('Computers: an admin whose only computers are other '
+      'people\'s sees them, not No Matches', (tester) async {
+    await open(
+      tester,
+      const HostsScreen(),
+      before: (f) => f.devices = <Map<String, Object?>>[
+        <String, Object?>{
+          ..._Fake.desk,
+          'owner': 'Ann',
+          'owner_id': 2,
+          'mine': false,
+          'manage': true,
+        },
+      ],
+    );
+    final server = AppScope.of(tester.element(find.byType(HostsScreen)))
+        .server!;
+    await tester.runAsync(server.refresh);
+    await tester.pumpAndSettle();
+    expect(find.text('Desk'), findsOneWidget);
+    expect(find.text('No matches'), findsNothing);
+    expect(find.text('Clear Filters'), findsNothing);
   });
 
   testWidgets('Computers: tapping an asleep computer wakes it, then connects', (
