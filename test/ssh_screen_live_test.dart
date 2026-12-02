@@ -29,6 +29,7 @@ import 'package:periscope/features/hosts/data/host_store.dart';
 import 'package:periscope/features/hosts/data/reachability_probe.dart';
 import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/keys/key_store.dart';
+import 'package:periscope/features/lock/app_lock.dart';
 import 'package:periscope/features/previews/preview_store.dart';
 import 'package:periscope/features/sessions/session_manager.dart';
 import 'package:periscope/features/terminal/ssh_screen.dart';
@@ -48,7 +49,7 @@ void main() {
 
   // The SSH screen on a host at the test server, and a way to wait for
   // what it shows while real sockets work.
-  Future<Future<bool> Function(Finder, {int seconds})> open(WidgetTester tester, {bool saved = true}) async {
+  Future<Future<bool> Function(Finder, {int seconds})> open(WidgetTester tester, {bool saved = true, AppLock? lock}) async {
     final dir = Directory.systemTemp.createTempSync('periscope-ssh-live');
     addTearDown(() => dir.deleteSync(recursive: true));
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -75,6 +76,7 @@ void main() {
         tunnels: TunnelManager(),
         sessions: SessionManager(),
         previews: PreviewStore(directoryOverride: dir),
+        lock: lock,
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -138,8 +140,13 @@ void main() {
     String held() => terminal.buffer.getText();
     expect(held(), contains('MARK-42'));
 
-    // Reconnect: the same terminal, a new shell under what was there.
+    // Reconnect: the same terminal, a new shell under what was there, and
+    // while it tries the reconnecting note is over it (never a terminal
+    // that looks live while keys go nowhere).
     await tester.tap(find.text('Reconnect'));
+    await tester.pump();
+    expect(find.textContaining('Reconnecting (1 of 3)'), findsWidgets);
+    expect(find.text('The session ended.'), findsNothing);
     // In again once the bar has gone and the new shell has greeted.
     for (var i = 0; i < 200 && (find.text('The session ended.').evaluate().isNotEmpty || 'Welcome'.allMatches(held()).length < 3); i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
@@ -163,7 +170,8 @@ void main() {
   }, skip: !live);
 
   testWidgets('a typed password is not asked for again when it reconnects', (tester) async {
-    final until = await open(tester, saved: false);
+    final lock = _Lock();
+    final until = await open(tester, saved: false, lock: lock);
     // The key to trust, then the password, typed once.
     expect(await until(find.byType(AlertDialog)), isTrue);
     await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton)).last);
@@ -201,8 +209,33 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(terminal.buffer.getText(), contains('BACK-42'), reason: 'signed in again');
-    terminal.textInput('exit\r');
-    expect(await until(find.text('The session ended.')), isTrue);
+
+    // The app locks (and is unlocked): the typed password isn't kept past
+    // that, so the next reconnect asks for it again.
+    lock.set(true);
+    lock.set(false);
+    await tester.runAsync(() => Process.run('docker', <String>['stop', '-t', '0', name]));
+    expect(await until(find.textContaining('Reconnecting in')), isTrue);
+    await tester.runAsync(() async {
+      await Process.run('docker', <String>['start', name]);
+      await Future<void>.delayed(const Duration(seconds: 3));
+    });
+    expect(await until(find.byType(TextField), seconds: 40), isTrue, reason: 'asked again after the lock');
+    await tester.enterText(find.byType(TextField), box[3]);
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton)).last);
+    expect(await until(find.text(at), seconds: 30), isTrue, reason: 'in again');
+
+    // A password saved for the host since (Edit Host) is the newer word:
+    // it is tried on the next reconnect, not the one typed before. Here a
+    // wrong one is saved, so it shows by being refused.
+    await tester.runAsync(() => Vault().setPassword('live', 'not-the-password'));
+    await tester.runAsync(() => Process.run('docker', <String>['stop', '-t', '0', name]));
+    expect(await until(find.textContaining('Reconnecting in')), isTrue);
+    await tester.runAsync(() async {
+      await Process.run('docker', <String>['start', name]);
+      await Future<void>.delayed(const Duration(seconds: 3));
+    });
+    expect(await until(find.text('The host refused that sign-in.'), seconds: 40), isTrue, reason: 'the saved one was tried (and refused), not the typed one');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
   }, skip: !live);
@@ -217,4 +250,18 @@ void main() {
     expect(find.text('Reconnect'), findsOneWidget);
     await tester.runAsync(() => Process.run('docker', <String>['start', name]));
   }, skip: !live);
+}
+
+/// A lock the test turns on and off (the app's own needs a PIN set).
+class _Lock extends AppLock {
+  _Lock() : super(settings: SettingsStore(directoryOverride: Directory.systemTemp), vault: Vault());
+  bool _on = false;
+
+  @override
+  bool get locked => _on;
+
+  void set(bool on) {
+    _on = on;
+    notifyListeners();
+  }
 }

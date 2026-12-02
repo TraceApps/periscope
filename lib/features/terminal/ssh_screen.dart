@@ -16,6 +16,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_prompt.dart';
 import '../../core/widgets/trust_dialog.dart';
 import '../hosts/model/host.dart';
+import '../lock/app_lock.dart';
 import '../files/files_screen.dart';
 import '../sessions/session_manager.dart';
 import 'known_hosts.dart';
@@ -89,6 +90,20 @@ class _SshScreenState extends State<SshScreen> {
   /// terminal closes (never saved): reconnecting after a drop uses it
   /// rather than asking again on every try, as the web terminal does.
   String? _typedPassword;
+
+  /// What was saved for the host when [_typedPassword] was typed: a
+  /// different one saved since (Edit Host, from the ended bar) is the
+  /// newer word and takes its place.
+  String? _savedWhenTyped;
+
+  /// Each call of [_connect] has its number; one overtaken by a later call
+  /// (Reconnect pressed during Wake and Connect, Cancel while it tries)
+  /// lets go of whatever it opened instead of leaving it signed in.
+  int _connectCall = 0;
+
+  /// Reconnect was pressed: once in, a later drop gets its tries anew.
+  bool _askedToReconnect = false;
+  AppLock? _lock;
   StreamSubscription<void>? _stdoutSub;
   StreamSubscription<void>? _stderrSub;
 
@@ -157,6 +172,34 @@ class _SshScreenState extends State<SshScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _previews = AppScope.of(context).previews;
+    final lock = AppScope.of(context).lock;
+    if (!identical(lock, _lock)) {
+      _lock?.removeListener(_onLock);
+      _lock = lock?..addListener(_onLock);
+    }
+  }
+
+  /// The app locked: a typed password isn't kept past that.
+  void _onLock() {
+    if (_lock?.locked ?? false) _typedPassword = null;
+  }
+
+  /// The connection and the host it goes through, let go of once a
+  /// session is over for good (an exit, the tries used up, Cancel, the tab
+  /// closed): Reconnect makes its own, and one left open would stay signed
+  /// in.
+  void _letGo() {
+    final client = _client;
+    final jump = _jump;
+    _client = null;
+    _jump = null;
+    if (client == null) {
+      jump?.close();
+    } else {
+      client.close();
+      // After the connection through it has closed, not under it.
+      if (jump != null) unawaited(client.done.whenComplete(jump.close));
+    }
   }
 
   /// Keeps the terminal's screen for the host card: a few seconds after
@@ -188,19 +231,11 @@ class _SshScreenState extends State<SshScreen> {
     _stdoutSub?.cancel();
     _stderrSub?.cancel();
     _shell?.close();
-    // The jump host goes once the connection through it has closed: closed
-    // first, it would cut that one off mid-goodbye.
-    final jump = _jump;
-    final client = _client;
-    if (client == null) {
-      jump?.close();
-    } else {
-      client.close();
-      if (jump != null) unawaited(client.done.whenComplete(jump.close));
-    }
+    _letGo();
     _controller.dispose();
     _modifiers.dispose();
     HardwareKeyboardState.instance.removeListener(_rebuild);
+    _lock?.removeListener(_onLock);
     super.dispose();
   }
 
@@ -266,6 +301,9 @@ class _SshScreenState extends State<SshScreen> {
       s = tr.sessionConnectionLost;
     }
     _retrying = false;
+    // Ended: the connection and the host it went through are let go of
+    // (Reconnect and Try Again make their own).
+    _letGo();
     if (mounted) {
       setState(() {
         _state = s;
@@ -291,6 +329,8 @@ class _SshScreenState extends State<SshScreen> {
       widget.host;
 
   Future<void> _connect({String? passwordOverride}) async {
+    final call = ++_connectCall;
+    bool overtaken() => call != _connectCall;
     final scope = AppScope.of(context);
     final host = _host;
 
@@ -301,16 +341,19 @@ class _SshScreenState extends State<SshScreen> {
     }
 
     if (mounted) setState(() => _failure = null);
-    _status(tr.sshConnecting);
-    final password =
-        passwordOverride ??
-        _typedPassword ??
-        await scope.vault.password(host.id);
+    // While it reconnects, the note keeps its own words.
+    if (!_retrying) _status(tr.sshConnecting);
+    final saved = await scope.vault.password(host.id);
+    // The typed one, unless a different one has been saved since.
+    if (_typedPassword != null && saved != _savedWhenTyped) {
+      _typedPassword = null;
+    }
+    final password = passwordOverride ?? _typedPassword ?? saved;
     final identities = await scope.keys.identities(host.sshKeyId);
     final agent = host.forwardAgent
         ? PeriscopeAgent(await scope.keys.agentKeys(), onSigned: _agentSigned)
         : null;
-    if (!mounted) return;
+    if (!mounted || overtaken()) return;
     if (host.sshKeyId != null && identities == null) {
       // Deleted, or the keychain would not give it up. Say so rather than
       // failing over to a password prompt that looks unexplained.
@@ -322,7 +365,7 @@ class _SshScreenState extends State<SshScreen> {
     var jump = _jump;
     if (host.jumpHostId != null && (jump == null || jump.isClosed)) {
       final (reached, opened) = await openJumpFor(context, host);
-      if (!mounted) {
+      if (!mounted || overtaken()) {
         opened?.close();
         return;
       }
@@ -349,9 +392,9 @@ class _SshScreenState extends State<SshScreen> {
       rows: _terminal.viewHeight,
     );
 
-    if (!mounted) {
-      // Closed while connecting: a session opened for nobody must not stay
-      // signed in on the server.
+    if (!mounted || overtaken()) {
+      // Closed while connecting, or overtaken by a later try: a session
+      // opened for nobody must not stay signed in on the server.
       if (result is SshConnected) {
         result.shell.close();
         result.client.close();
@@ -363,7 +406,14 @@ class _SshScreenState extends State<SshScreen> {
       case SshConnected(client: final client, shell: final shell):
         _client = client;
         _shell = shell;
-        if (passwordOverride != null) _typedPassword = passwordOverride;
+        if (passwordOverride != null) {
+          _typedPassword = passwordOverride;
+          _savedWhenTyped = saved;
+        }
+        if (_askedToReconnect) {
+          _askedToReconnect = false;
+          _reconnectAttempts = 0;
+        }
         _attach(shell);
         await scope.hosts.markConnected(host.id);
         unawaited(_learnMac(client));
@@ -387,9 +437,10 @@ class _SshScreenState extends State<SshScreen> {
           details: <(String, String)>[(context.l10n.sshFingerprint, formatFingerprint(fp))],
           acceptLabel: context.l10n.sshAccept,
         );
+        if (!mounted || overtaken()) return;
         if (accept) {
           await _knownHosts.trust(ep, fp);
-          if (mounted) await _connect(passwordOverride: passwordOverride);
+          if (mounted && !overtaken()) await _connect(passwordOverride: passwordOverride);
         } else {
           _fail(tr.sshKeyRejected);
         }
@@ -410,9 +461,10 @@ class _SshScreenState extends State<SshScreen> {
           acceptLabel: context.l10n.sshAcceptNew,
           danger: true,
         );
+        if (!mounted || overtaken()) return;
         if (accept) {
           await _knownHosts.trust(ep, now);
-          if (mounted) await _connect(passwordOverride: passwordOverride);
+          if (mounted && !overtaken()) await _connect(passwordOverride: passwordOverride);
         } else {
           _fail(tr.sshKeyRejected);
         }
@@ -425,6 +477,7 @@ class _SshScreenState extends State<SshScreen> {
         // The one kept didn't work (changed on the host since): asked again.
         _typedPassword = null;
         final entered = await _promptPassword();
+        if (!mounted || overtaken()) return;
         if (entered == null) {
           _fail(tr.sshCanceled);
           return;
@@ -526,10 +579,8 @@ class _SshScreenState extends State<SshScreen> {
       // An exit (the shell said how it ended): ended, with Reconnect. A
       // drop: signed in again by itself, a few times.
       if (shell.exitCode != null || shell.exitSignal != null) {
-        // Its connection is done with too: Reconnect makes its own, and
-        // one left open would stay signed in on the host behind it.
-        _client?.close();
-        _client = null;
+        // Its connection is done with too, and the host it went through
+        // (_fail lets go of both): one left open would stay signed in.
         _fail(tr.sessionEndedDetail);
         return;
       }
@@ -577,14 +628,29 @@ class _SshScreenState extends State<SshScreen> {
   void _stopRetrying() {
     _reconnectTimer?.cancel();
     _retrying = false;
+    // A try under way is overtaken: what it opens is closed, not kept.
+    _connectCall++;
     _fail(tr.sessionConnectionLost);
   }
 
-  /// Reconnect from the ended page: a fresh count of tries.
+  /// Reconnect from the ended page or bar: a fresh count of tries. Once it
+  /// has been in, the terminal stays in sight under the reconnecting note
+  /// while it tries (as the web terminal's), so it never looks live while
+  /// keys go nowhere.
   void _reconnectNow() {
     _reconnectTimer?.cancel();
-    _reconnectAttempts = 0;
-    _retrying = false;
+    if (_everConnected) {
+      _reconnectAttempts = 1;
+      _askedToReconnect = true;
+      setState(() {
+        _retrying = true;
+        _failure = null;
+        _state = tr.sessionReconnectingNow(1, _maxReconnects);
+      });
+    } else {
+      _reconnectAttempts = 0;
+      _retrying = false;
+    }
     unawaited(_connect());
   }
 
