@@ -994,7 +994,7 @@ class _FilesScreenState extends State<FilesScreen> {
     ),
     caseless: side == _Side.remote
         ? SftpBrowser.isWindowsPath(_path)
-        : Platform.isWindows || Platform.isMacOS,
+        : LocalBrowser.caseless,
   );
 
   Future<void> _newFolder(_Side side) async {
@@ -1465,7 +1465,10 @@ class _NameDialogState extends State<_NameDialog> {
       setState(() => _problem = context.l10n.filesNameNoSlash);
       return;
     }
-    if (v != widget.initial && widget.taken.has(v)) {
+    if (widget.taken.takenBy(
+      v,
+      renaming: widget.initial.isEmpty ? null : widget.initial,
+    )) {
       setState(() => _problem = context.l10n.filesNameTaken);
       return;
     }

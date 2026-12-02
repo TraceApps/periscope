@@ -11,7 +11,7 @@
   import MenuButton from './MenuButton.svelte';
   import Spinner from './Spinner.svelte';
   import { toast } from './toast.svelte.js';
-  import { hasSeparator, overLimit, watchTransfers, folderNames, uploadConflicts } from './uploads.js';
+  import { hasSeparator, overLimit, watchTransfers, folderNames, uploadConflicts, isWindowsPath } from './uploads.js';
   import { onDestroy, untrack } from 'svelte';
 
   // [base] is where its calls go (under /api): a computer's by default, or a
@@ -34,6 +34,9 @@
   let confirming = $state(null);
   let fileInput = $state(null);
 
+  // A path written the Windows way (C:\Users): joined with backslashes.
+  // Whether names ignore capitals is isWindowsPath's (uploads.js), which
+  // also knows /C:/Users, as Windows OpenSSH's SFTP gives it.
   const windows = $derived(/^[A-Za-z]:|\\/.test(path));
   const sep = $derived(windows ? '\\' : '/');
   const join = (dir, leaf) => (dir.endsWith(sep) ? dir + leaf : dir + sep + leaf);
@@ -143,7 +146,7 @@
   }
 
   // The names listed now (Windows folders ignore capitals).
-  const shownNames = () => folderNames(entries, windows);
+  const shownNames = () => folderNames(entries, isWindowsPath(path));
 
   async function change(body) {
     busy = true;
@@ -168,7 +171,7 @@
     // Onto a name that's there: refused here, in the words the computer's
     // agent uses (over SFTP the server would replace a file, or fail with
     // a bare "Failure").
-    if (shownNames().has(leaf)) { error = t('filesNameTaken'); return; }
+    if (shownNames().takenBy(leaf, renaming.name)) { error = t('filesNameTaken'); return; }
     await change({ op: 'rename', from: join(path, renaming.name), to: join(path, leaf) });
     renaming = null;
   }

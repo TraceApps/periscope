@@ -27,6 +27,15 @@ class FolderNames {
 
   bool isFolder(String name) => _names[_key(name)] ?? false;
 
+  /// Whether the new name [name] is someone else's. [renaming]: the thing
+  /// being renamed, whose own name (in other capitals too, where capitals
+  /// don't tell names apart) is free to it.
+  bool takenBy(String name, {String? renaming}) =>
+      has(name) &&
+      !(renaming != null &&
+          (name == renaming ||
+              (caseless && name.toLowerCase() == renaming.toLowerCase())));
+
   /// A file by [name] is on its way there now.
   void add(String name) => _names.putIfAbsent(_key(name), () => false);
 

@@ -3,6 +3,7 @@
 // tests/uploads.test.mjs.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:periscope/features/files/sftp_browser.dart';
 import 'package:periscope/features/files/upload_conflicts.dart';
 import 'package:periscope/core/theme/theme.dart';
 import 'package:periscope/l10n/l10n.dart';
@@ -27,6 +28,32 @@ void main() {
     final windows = FolderNames(<(String, bool)>[('Report.pdf', false)], caseless: true);
     expect(windows.has('report.PDF'), isTrue);
     expect(windows.free('report.pdf'), 'report (2).pdf');
+  });
+
+  test('a Windows computer\'s folder, however its path is spelled, ignores capitals', () {
+    // /C:/Users/jo is how Windows OpenSSH's SFTP gives it.
+    for (final p in <String>[r'C:\Users\jo', 'C:/Users/jo', '/C:/Users/jo', '/c:/', r'\\nas\share']) {
+      expect(SftpBrowser.isWindowsPath(p), isTrue, reason: p);
+    }
+    for (final p in <String>['/home/jo', '/', '/Cellar/x', '', '/mnt/c:/x']) {
+      expect(SftpBrowser.isWindowsPath(p), isFalse, reason: p);
+    }
+    final taken = FolderNames(<(String, bool)>[('Report.pdf', false)], caseless: SftpBrowser.isWindowsPath('/C:/Users/jo'));
+    expect(taken.has('report.pdf'), isTrue);
+    expect(taken.free('report.pdf'), 'report (2).pdf');
+  });
+
+  test('a rename onto its own name in other capitals is its own; onto another\'s is not', () {
+    final windows = FolderNames(<(String, bool)>[('report.pdf', false), ('Notes.txt', false)], caseless: true);
+    expect(windows.takenBy('Report.pdf', renaming: 'report.pdf'), isFalse);
+    expect(windows.takenBy('notes.txt', renaming: 'report.pdf'), isTrue);
+    expect(windows.takenBy('notes.txt'), isTrue);
+    expect(windows.takenBy('new.txt', renaming: 'report.pdf'), isFalse);
+    // Where capitals tell names apart, A.txt is another file.
+    final linux = FolderNames(<(String, bool)>[('a.txt', false), ('A.txt', false)]);
+    expect(linux.takenBy('A.txt', renaming: 'a.txt'), isTrue);
+    expect(linux.takenBy('a.txt', renaming: 'a.txt'), isFalse);
+    expect(linux.takenBy('b.txt', renaming: 'a.txt'), isFalse);
   });
 
   test('a taken name is asked about; nothing is replaced unasked', () async {

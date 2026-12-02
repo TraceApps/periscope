@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { hasSeparator, overLimit, watchTransfers, transfersGoing, mayLeave, folderNames, uploadConflicts } from '../src/lib/uploads.js';
+import { hasSeparator, overLimit, watchTransfers, transfersGoing, mayLeave, folderNames, uploadConflicts, isWindowsPath } from '../src/lib/uploads.js';
 
 // The same cases as the app's test/file_names_test.dart (nameHasSeparator).
 test('a name with a path separator is refused, as in the app', () => {
@@ -35,11 +35,33 @@ test('leaving asks only while something is on its way', () => {
 // cases.
 const viewerSource = readFileSync(new URL('../../../periscope-agent/src/viewer.html', import.meta.url), 'utf8');
 const viewerBlock = viewerSource.slice(viewerSource.indexOf('// <upload-conflicts>'), viewerSource.indexOf('// </upload-conflicts>'));
-const viewer = new Function(`${viewerBlock}\nreturn { folderNames, uploadConflicts };`)();
-const both = [['the web console', { folderNames, uploadConflicts }], ['the viewer', viewer]];
+const viewer = new Function(`${viewerBlock}\nreturn { folderNames, uploadConflicts, isWindowsPath };`)();
+const both = [['the web console', { folderNames, uploadConflicts, isWindowsPath }], ['the viewer', viewer]];
 
 // The same cases as the app's test/upload_conflicts_test.dart.
-for (const [side, { folderNames, uploadConflicts }] of both) {
+for (const [side, { folderNames, uploadConflicts, isWindowsPath }] of both) {
+test(`${side}: a Windows computer's folder, however its path is spelled, ignores capitals`, () => {
+  // /C:/Users/jo is how Windows OpenSSH's SFTP gives it.
+  for (const p of ['C:\\Users\\jo', 'C:/Users/jo', '/C:/Users/jo', '/c:/', '\\\\nas\\share']) assert.equal(isWindowsPath(p), true, p);
+  for (const p of ['/home/jo', '/', '/Cellar/x', '', null, '/mnt/c:/x']) assert.equal(isWindowsPath(p), false, String(p));
+  const taken = folderNames([{ name: 'Report.pdf' }], isWindowsPath('/C:/Users/jo'));
+  assert.equal(taken.has('report.pdf'), true);
+  assert.equal(taken.free('report.pdf'), 'report (2).pdf');
+});
+
+test(`${side}: a rename onto its own name in other capitals is its own; onto another's is not`, () => {
+  const windows = folderNames([{ name: 'report.pdf' }, { name: 'Notes.txt' }], true);
+  assert.equal(windows.takenBy('Report.pdf', 'report.pdf'), false);
+  assert.equal(windows.takenBy('notes.txt', 'report.pdf'), true);
+  assert.equal(windows.takenBy('notes.txt'), true);
+  assert.equal(windows.takenBy('new.txt', 'report.pdf'), false);
+  // Where capitals tell names apart, A.txt is another file.
+  const linux = folderNames([{ name: 'a.txt' }, { name: 'A.txt' }], false);
+  assert.equal(linux.takenBy('A.txt', 'a.txt'), true);
+  assert.equal(linux.takenBy('a.txt', 'a.txt'), false);
+  assert.equal(linux.takenBy('b.txt', 'a.txt'), false);
+});
+
 test(`${side}: a name nothing in the folder has, as the app picks it`, () => {
   const taken = folderNames([{ name: 'report.pdf' }, { name: 'report (2).pdf' }, { name: 'notes' }, { name: '.bashrc' }, { name: 'a.tar.gz' }, { name: 'Photos', dir: true }]);
   assert.equal(taken.free('new.txt'), 'new.txt');

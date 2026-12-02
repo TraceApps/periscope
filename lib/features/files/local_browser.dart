@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'sftp_browser.dart';
@@ -57,11 +58,23 @@ class LocalBrowser {
 
   Future<void> mkdir(String path) => Directory(path).create();
 
+  /// Whether this device's files are one whatever their capitals (Windows
+  /// and macOS); on Linux and Android `a.txt` and `A.txt` are two files.
+  static bool get caseless => Platform.isWindows || Platform.isMacOS;
+
   /// Renames [from] to [to], never onto something already there (a plain
-  /// rename would silently replace a file): [NameTaken] then. A change of
-  /// capitals only is a rename of the same thing.
-  Future<void> rename(String from, String to) async {
-    if (from.toLowerCase() != to.toLowerCase() &&
+  /// rename would silently replace a file): [NameTaken] then. Where
+  /// capitals don't tell names apart, a change of capitals only is a
+  /// rename of the same thing.
+  Future<void> rename(
+    String from,
+    String to, {
+    @visibleForTesting bool? caseless,
+  }) async {
+    final same =
+        (caseless ?? LocalBrowser.caseless) &&
+        from.toLowerCase() == to.toLowerCase();
+    if (!same &&
         await FileSystemEntity.type(to, followLinks: false) !=
             FileSystemEntityType.notFound) {
       throw const NameTaken();

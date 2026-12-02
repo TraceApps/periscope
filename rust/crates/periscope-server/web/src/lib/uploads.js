@@ -12,6 +12,12 @@ export const hasSeparator = (name) => /[\\/]/.test(name);
 // with each folder; none told, none checked here).
 export const overLimit = (size, most) => most != null && most > 0 && size > most;
 
+// Whether [path] is a Windows computer's: a drive (C:\Users, C:/Users, or
+// /C:/Users as Windows OpenSSH's SFTP spells it) or a network share. Names
+// there are one whatever their capitals (the app's SftpBrowser.isWindowsPath;
+// the same cases in both tests).
+export const isWindowsPath = (path) => /^\/?[A-Za-z]:|\\/.test(path ?? '');
+
 // The names in a folder a file is about to be sent to, and whether each is
 // a folder (the app's FolderNames, lib/features/files/upload_conflicts.dart;
 // the same cases in both tests). [caseless]: a Windows computer's folder,
@@ -25,6 +31,10 @@ export function folderNames(entries, caseless = false) {
     has,
     isFolder: (name) => names.get(key(name)) ?? false,
     add: (name) => { if (!has(name)) names.set(key(name), false); },
+    // Whether a new name is someone else's: [old] is the thing being
+    // renamed, whose own name (in other capitals too, where capitals don't
+    // tell names apart) is free to it.
+    takenBy: (name, old = null) => has(name) && !(old != null && (name === old || (caseless && name.toLowerCase() === old.toLowerCase()))),
     // "report (2).pdf", then "report (3).pdf": a name nothing there has.
     free(name) {
       const dot = name.lastIndexOf('.');

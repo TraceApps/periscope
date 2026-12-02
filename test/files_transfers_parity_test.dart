@@ -117,7 +117,7 @@ void main() {
     expect(files, contains('_problem = context.l10n.filesNameTaken'));
     expect(files, contains('on NameTaken {'));
     expect(RegExp(r"error = t\('filesNameTaken'\)").allMatches(browser), hasLength(2), reason: 'rename and new folder');
-    expect(viewer, contains("check: n => (n === e.name ? null : taken(n))"));
+    expect(viewer, contains("check: n => taken(n, e.name)"));
     expect(viewer, contains("confirm: 'Create', check: taken"));
   });
 

@@ -3384,7 +3384,7 @@ function wireFiles() {
   // A name something in the folder shown already has: refused before the
   // computer is asked, in its own words for it.
   let shown = [];
-  const taken = name => (folderNames(shown, /^\/?[A-Za-z]:|\\/.test(path || '')).has(name) ? 'Something by that name is already there.' : null);
+  const taken = (name, old = null) => (folderNames(shown, isWindowsPath(path)).takenBy(name, old) ? 'Something by that name is already there.' : null);
   async function failed(message) {
     await question({ title: 'Something Went Wrong', body: message, confirm: 'OK' });
   }
@@ -3395,7 +3395,7 @@ function wireFiles() {
     open(path);
   }
   async function rename(e, full) {
-    const name = await question({ title: 'Rename', value: e.name, confirm: 'Rename', check: n => (n === e.name ? null : taken(n)) });
+    const name = await question({ title: 'Rename', value: e.name, confirm: 'Rename', check: n => taken(n, e.name) });
     if (!name || name === e.name) return;
     try { await link.ask('rename', { from: full, to: joinPath(parentPath(full), name) }); } catch (err) { await failed(`Could not rename: ${err.message}`); }
     open(path);
@@ -3672,6 +3672,7 @@ function wireFiles() {
   // <upload-conflicts> The web console's folderNames and uploadConflicts
   // (web/src/lib/uploads.js), word for word in what they decide: its test
   // runs these too.
+  const isWindowsPath = path => /^\/?[A-Za-z]:|\\/.test(path ?? '');
   function folderNames(entries, caseless = false) {
     const key = name => (caseless ? name.toLowerCase() : name);
     const names = new Map();
@@ -3681,6 +3682,7 @@ function wireFiles() {
       has,
       isFolder: name => names.get(key(name)) ?? false,
       add: name => { if (!has(name)) names.set(key(name), false); },
+      takenBy: (name, old = null) => has(name) && !(old != null && (name === old || (caseless && name.toLowerCase() === old.toLowerCase()))),
       free(name) {
         const dot = name.lastIndexOf('.');
         const stem = dot > 0 ? name.slice(0, dot) : name;

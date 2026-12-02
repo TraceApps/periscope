@@ -30,9 +30,20 @@ void main() {
     await expectLater(b.rename(a.path, p.join(dir.path, 'folder')), throwsA(isA<NameTaken>()));
     expect(a.readAsStringSync(), 'A');
     expect(other.readAsStringSync(), 'B');
-    // A free name, and a change of capitals only, go through.
+    // A free name goes through.
     await b.rename(a.path, p.join(dir.path, 'c.txt'));
-    await b.rename(p.join(dir.path, 'c.txt'), p.join(dir.path, 'C.txt'));
+    expect(File(p.join(dir.path, 'c.txt')).readAsStringSync(), 'A');
+    // Where capitals tell names apart (Linux, Android), another file whose
+    // name differs only by them is still another file: never replaced.
+    final upper = File(p.join(dir.path, 'C.txt'))..writeAsStringSync('OTHER');
+    if (upper.readAsStringSync() == 'OTHER' && File(p.join(dir.path, 'c.txt')).readAsStringSync() == 'A') {
+      await expectLater(b.rename(p.join(dir.path, 'c.txt'), upper.path, caseless: false), throwsA(isA<NameTaken>()));
+      expect(upper.readAsStringSync(), 'OTHER');
+      upper.deleteSync();
+    }
+    // Where they don't (Windows, macOS), a change of capitals only is a
+    // rename of the same thing: not refused.
+    await b.rename(p.join(dir.path, 'c.txt'), p.join(dir.path, 'C.txt'), caseless: true);
     expect(File(p.join(dir.path, 'C.txt')).readAsStringSync(), 'A');
   });
 
