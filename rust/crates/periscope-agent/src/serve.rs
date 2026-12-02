@@ -254,6 +254,56 @@ fn answer(mut req: tiny_http::Request, door: &Door, settings: &settings::Setting
     let _ = req.respond(response);
 }
 
+/// A viewer let go with a word of why, its connection kept a few seconds
+/// so the word gets there: sent again if it's lost on the way (the channel
+/// sees to that while the connection is looked after), and said as soon as
+/// its channel opens if it hadn't yet. Then dropped; the viewer closes its
+/// end when it has heard.
+struct Farewell {
+    peer: Peer,
+    channel: Option<str0m::channel::ChannelId>,
+    /// Not yet handed to the channel.
+    word: Option<String>,
+    until: Instant,
+}
+
+const FAREWELL_FOR: Duration = Duration::from_secs(3);
+
+impl Farewell {
+    fn new(peer: Peer, channel: Option<str0m::channel::ChannelId>, word: String) -> Self {
+        let mut it = Self { peer, channel, word: Some(word), until: Instant::now() + FAREWELL_FOR };
+        it.say();
+        it
+    }
+
+    fn say(&mut self) {
+        if let (Some(id), Some(word)) = (self.channel, self.word.as_ref())
+            && let Some(mut ch) = self.peer.rtc.channel(id)
+            && matches!(ch.write(false, word.as_bytes()), Ok(true))
+        {
+            self.word = None;
+        }
+    }
+
+    /// Looks after the connection for a moment; false once it's over.
+    fn step(&mut self) -> bool {
+        if Instant::now() >= self.until {
+            return false;
+        }
+        let Ok(events) = self.peer.run_until(Instant::now()) else { return false };
+        for e in events {
+            match e {
+                Event::ChannelOpen(id, label) if label.starts_with("input") => self.channel = Some(id),
+                // It heard, and closed its end.
+                Event::ChannelClose(id) if Some(id) == self.channel && self.word.is_none() => return false,
+                _ => {}
+            }
+        }
+        self.say();
+        true
+    }
+}
+
 /// A new viewer: its end of the link, its certificate's fingerprint, and
 /// the server's word for it, when the server sent it.
 struct Arrival {
@@ -1535,6 +1585,8 @@ fn stream(
     // more than one at a time, so another device connecting (or a browser
     // trying again) doesn't drop one that's halfway in.
     let mut joining: Vec<Joining> = Vec::new();
+    // Viewers let go with a word, kept until it has got there.
+    let mut farewells: Vec<Farewell> = Vec::new();
     let mut tally = Tally::default();
     // The screen, taken only while someone's watching (and a minute after).
     let mut slot: Option<capture::Capture> = None;
@@ -1666,7 +1718,8 @@ fn stream(
                 }
             }
         }
-        if let Some(mut admitted) = admitted {
+        farewells.retain_mut(Farewell::step);
+        if let Some(admitted) = admitted {
             // The screen, taken now if it isn't (or was taken over
             // since, by krdp say), with the permission given before.
             if slot.as_ref().is_none_or(|c| !c.alive()) {
@@ -1684,13 +1737,11 @@ fn stream(
                         // Told why, so its page says so and stops, rather
                         // than a bare drop it would try again for a minute
                         // and a half (each try asking at the computer).
-                        let gone = &mut admitted.viewer;
-                        if let Some(id) = gone.channel
-                            && let Some(mut ch) = gone.peer.rtc.channel(id)
-                            && ch.write(false, input::no_screen_message(&format!("{e:#}")).as_bytes()).is_ok()
-                        {
-                            let _ = gone.peer.run_until(Instant::now() + Duration::from_millis(50));
-                        }
+                        // Its connection is kept a few seconds for that: over
+                        // a relay one sending may not get there, and its
+                        // channel may not be open yet.
+                        let gone = admitted.viewer;
+                        farewells.push(Farewell::new(gone.peer, gone.channel, input::no_screen_message(&format!("{e:#}"))));
                         continue;
                     }
                 }
@@ -2741,6 +2792,52 @@ fn viewer_silent(quiet: Duration) -> bool {
 #[cfg(test)]
 mod silence_tests {
     use super::*;
+
+    #[test]
+    fn a_farewell_gets_there_even_when_its_first_sending_is_lost() {
+        // An agent's end and a viewer's, joined over loopback with a data
+        // channel; then the agent's end is let go with a word, the first
+        // sendings of which never arrive (as over a relay that dropped
+        // them).
+        let mut agent = Peer::new("127.0.0.1", None).unwrap();
+        let mut viewer = Peer::new("127.0.0.1", None).unwrap();
+        let mut api = viewer.rtc.sdp_api();
+        api.add_channel("input".to_owned());
+        let (offer, pending) = api.apply().unwrap();
+        let answer = agent.rtc.sdp_api().accept_offer(offer).unwrap();
+        viewer.rtc.sdp_api().accept_answer(pending, answer).unwrap();
+        let mut channel = None;
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while channel.is_none() && Instant::now() < deadline {
+            let _ = viewer.run_until(Instant::now() + Duration::from_millis(5));
+            for e in agent.run_until(Instant::now() + Duration::from_millis(5)).unwrap() {
+                if let Event::ChannelOpen(id, _) = e {
+                    channel = Some(id);
+                }
+            }
+        }
+        assert!(channel.is_some(), "the two ends never joined");
+        let _ = viewer.run_until(Instant::now() + Duration::from_millis(50));
+        let mut farewell = Farewell::new(agent, channel, input::no_screen_message("no monitor"));
+        // Lost: what comes in the first 300 ms is thrown away unread.
+        let lost_until = Instant::now() + Duration::from_millis(300);
+        while Instant::now() < lost_until {
+            assert!(farewell.step());
+            std::thread::sleep(Duration::from_millis(10));
+            viewer.lose_what_arrived();
+        }
+        let mut heard = None;
+        let deadline = Instant::now() + FAREWELL_FOR + Duration::from_secs(2);
+        while heard.is_none() && Instant::now() < deadline {
+            farewell.step();
+            for e in viewer.run_until(Instant::now() + Duration::from_millis(10)).unwrap() {
+                if let Event::ChannelData(d) = e {
+                    heard = Some(String::from_utf8_lossy(&d.data).into_owned());
+                }
+            }
+        }
+        assert_eq!(heard.as_deref(), Some("e screen no monitor"));
+    }
 
     #[test]
     fn a_bad_offer_is_only_a_bad_offer() {

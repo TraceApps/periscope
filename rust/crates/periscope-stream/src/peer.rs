@@ -246,6 +246,17 @@ impl Peer {
         true
     }
 
+    /// Throws away what has arrived and not been taken in yet, as if lost
+    /// on the way: for tests of what a lost packet does.
+    #[doc(hidden)]
+    pub fn lose_what_arrived(&mut self) {
+        let mut buf = [0u8; 2000];
+        if self.socket.set_nonblocking(true).is_ok() {
+            while self.socket.recv_from(&mut buf).is_ok() {}
+            let _ = self.socket.set_nonblocking(false);
+        }
+    }
+
     /// How long nothing at all has come from the other end. A live viewer
     /// is never quiet for long (it reports on the picture and checks the
     /// connection every few seconds), so a long silence is one that went

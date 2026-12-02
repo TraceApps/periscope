@@ -41,6 +41,8 @@ const List<String> sharedWords = <String>[
   'filesStopped',
   'filesStoppedThere',
   'filesFailed',
+  // The ended page.
+  'sessionDetails',
 ];
 
 void main() {

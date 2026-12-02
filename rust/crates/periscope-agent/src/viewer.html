@@ -342,6 +342,9 @@
     border-top-color: var(--accent-fill); animation: spin 0.8s linear infinite; flex: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
   #ended .detail, #ended .hint { margin: var(--s1) 0 0; font-size: var(--fs-body); color: var(--text-2); user-select: text; }
+  #ended .more { margin: var(--s2) 0 0; font-size: var(--fs-body); color: var(--text-2); }
+  #ended .more summary { cursor: pointer; width: fit-content; margin: 0 auto; }
+  #ended .more p { margin: var(--s1) 0 0; user-select: text; overflow-wrap: anywhere; }
   #ended .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); margin-top: var(--s4); }
   #ended .actions button { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 40px; font: inherit; font-weight: 600;
     padding: var(--s2) var(--s4); border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: transparent; color: var(--text); cursor: pointer; }
@@ -657,6 +660,7 @@
     <h2 id="endedTitle"></h2>
     <p class="line" id="stateLine" role="status"><span class="spin" aria-hidden="true"></span><span id="stateText"></span></p>
     <p class="detail" id="endedText" hidden></p>
+    <details class="more" id="endedMore" hidden><summary>Details</summary><p id="endedDetail"></p></details>
     <p class="hint" id="stateHint" hidden></p>
     <div class="actions"><button type="button" class="text" id="home" hidden>Back to Computers</button><button type="button" id="again" hidden>Reconnect</button><button type="button" class="primary" id="wakeAgain" hidden>Wake and Connect</button></div>
   </div>
@@ -4311,7 +4315,7 @@ async function open(ready, bridge = useBridge) {
         if (pendingPc === pc) pendingPc = null;
         c.pc.close();
         say('');
-        showEnded(`${COMPUTER} couldn't share its screen.`, "Couldn't Connect", 'Try Again');
+        showEnded(`${COMPUTER} couldn't share its screen.`, "Couldn't Connect", 'Try Again', line.slice(9).trim() ? `the computer couldn't share its screen: ${line.slice(9).trim()}` : '');
       }
       // Another device connected in this one's place: over, and not taken
       // back by connecting again.
@@ -4820,7 +4824,9 @@ function hideState() {
 // Couldn't connect (it never got in) or disconnected (it was in): what
 // happened, then Back to Computers, Try Again or Reconnect, and Wake and
 // Connect when it's off and this person may wake it.
-function showEnded(why, title = 'Disconnected', button = 'Reconnect') {
+// [detail]: the reason in the computer's own words, under Details, as in
+// the app.
+function showEnded(why, title = 'Disconnected', button = 'Reconnect', detail = '') {
   tabs.gone();
   hideRetry();
   // Nothing to send the mouse or the system keys to: both are yours again,
@@ -4837,6 +4843,9 @@ function showEnded(why, title = 'Disconnected', button = 'Reconnect') {
   stateParts('stateHint').hidden = true;
   stateParts('endedText').textContent = why;
   stateParts('endedText').hidden = !why;
+  stateParts('endedDetail').textContent = detail;
+  stateParts('endedMore').hidden = !detail;
+  stateParts('endedMore').open = false;
   const home = stateParts('home');
   home.hidden = !signedIn;
   home.textContent = 'Back to Computers';
