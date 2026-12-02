@@ -63,6 +63,7 @@
     restart: { title: t('powerRestart'), icon: 'repeat', tint: 'accent' },
     shutdown: { title: t('powerShutDown'), icon: 'power', tint: 'danger' },
   };
+  const askedText = (a) => ({ sleep: t('powerSleepAsked', { host: label }), restart: t('powerRestartAsked', { host: label }), shutdown: t('powerShutDownAsked', { host: label }) })[a];
   const doneText = (a) => ({ sleep: t('powerSleeping', { host: label }), restart: t('powerRestarting', { host: label }), shutdown: t('powerShuttingDown', { host: label }) })[a];
 
   async function load() {
@@ -113,7 +114,13 @@
     stage = 'working';
     failure = '';
     try {
-      await api('POST', `/devices/${device.id}/power`, { action });
+      const r = await api('POST', `/devices/${device.id}/power`, { action });
+      // Gone offline before answering: asked, but whether it's going isn't
+      // known, so its sessions are left alone.
+      if (r?.answered === false) {
+        onDone(action, askedText(action));
+        return;
+      }
       onBeforeRun();
       onDone(action, doneText(action));
     } catch (e) {

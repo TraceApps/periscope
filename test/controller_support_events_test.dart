@@ -46,4 +46,14 @@ void main() {
     expect(line('controller_support_failed', {'why': null}), 'Installing controller support on WIN-DESKTOP failed.');
     expect(line('agent_update_failed', {'why': ''}), 'The update of WIN-DESKTOP failed.');
   });
+
+  // events.test.mjs expects the same: a computer that went offline before
+  // answering was asked, not known to have done it.
+  test('power events say done, or asked when it went without answering', () {
+    expect(line('computer_power', {'action': 'sleep'}), 'Jay put WIN-DESKTOP to sleep');
+    expect(line('computer_power', {'action': 'sleep', 'answered': false}),
+        'Jay asked WIN-DESKTOP to go to sleep; it went offline before answering');
+    expect(line('computer_power', {'action': 'shutdown', 'answered': false}),
+        'Jay asked WIN-DESKTOP to shut down; it went offline before answering');
+  });
 }

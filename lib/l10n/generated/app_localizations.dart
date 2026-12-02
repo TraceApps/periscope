@@ -5806,6 +5806,24 @@ abstract class AppLocalizations {
   /// **'{host} is shutting down.'**
   String powerShuttingDown(String host);
 
+  /// No description provided for @powerSleepAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep was asked; {host} went offline before answering.'**
+  String powerSleepAsked(String host);
+
+  /// No description provided for @powerRestartAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart was asked; {host} went offline before answering.'**
+  String powerRestartAsked(String host);
+
+  /// No description provided for @powerShutDownAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'Shut Down was asked; {host} went offline before answering.'**
+  String powerShutDownAsked(String host);
+
   /// No description provided for @powerFailed.
   ///
   /// In en, this message translates to:
@@ -13827,6 +13845,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{who} shut down {pc}'**
   String evPowerShutDown(String who, String pc);
+
+  /// No description provided for @evPowerSleepAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} asked {pc} to go to sleep; it went offline before answering'**
+  String evPowerSleepAsked(String who, String pc);
+
+  /// No description provided for @evPowerRestartAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} asked {pc} to restart; it went offline before answering'**
+  String evPowerRestartAsked(String who, String pc);
+
+  /// No description provided for @evPowerShutDownAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} asked {pc} to shut down; it went offline before answering'**
+  String evPowerShutDownAsked(String who, String pc);
 
   /// No description provided for @mhBlocked.
   ///

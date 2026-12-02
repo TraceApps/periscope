@@ -164,6 +164,13 @@ export function describe(e) {
       return { icon: 'plug-charging', text, warn: true };
     }
     case 'computer_power': {
+      // Gone offline before answering: asked, not known to be done.
+      if (d.answered === false) {
+        const asked = d.action === 'sleep' ? t('evPowerSleepAsked', { who, pc })
+          : d.action === 'restart' ? t('evPowerRestartAsked', { who, pc })
+          : t('evPowerShutDownAsked', { who, pc });
+        return { icon: 'plug-charging', text: asked, warn: true };
+      }
       const text = d.action === 'sleep' ? t('evPowerSleep', { who, pc })
         : d.action === 'restart' ? t('evPowerRestart', { who, pc })
         : t('evPowerShutDown', { who, pc });

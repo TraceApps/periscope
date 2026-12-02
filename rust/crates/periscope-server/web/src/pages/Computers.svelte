@@ -12,8 +12,7 @@
   import { t, andList } from '../lib/i18n.js';
   import { wakingThrough } from '../lib/host-delete.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
-  import { agentPowerFor } from '../lib/power.js';
-  import { computerWakeTarget } from '../lib/facts.js';
+  import { agentPowerFor, computerPowerHost } from '../lib/power.js';
   import { api } from '../lib/api.js';
   import { ago } from '../lib/time.js';
   import Icon from '../lib/Icon.svelte';
@@ -682,19 +681,16 @@
   async function powerDevice(d) {
     poweringDevice = d;
     if (['all', 'restart'].includes(agentPowerFor(d))) {
-      powering = { id: `computer-${d.id}`, label: d.name, address: '', protocol: 'agent', group: '', mine: false, options: d.macs?.length ? { mac: d.macs[0] } : {} };
+      powering = computerPowerHost(d);
       return;
     }
+    // Its own address on its network (as wake picks it), never the one it
+    // reaches the server from: with none, no SSH way is offered.
+    let page = null;
     try {
-      const full = await api('GET', `/devices/${d.id}`);
-      // Its own address on its network (as wake picks it), not the one it
-      // reaches the server from, so a saved SSH login on that network matches.
-      const { address: lan, mac } = computerWakeTarget(full);
-      powering = { id: `computer-${d.id}`, label: d.name, address: lan ?? full.address ?? '', protocol: 'agent', group: '', mine: false,
-        options: mac ? { mac } : {} };
-    } catch (e) {
-      toast(e.message, { error: true });
-    }
+      page = await api('GET', `/devices/${d.id}`);
+    } catch {}
+    powering = computerPowerHost(d, page);
   }
 
   // ---- Each card's menu: the app's sheet, in the same order ----

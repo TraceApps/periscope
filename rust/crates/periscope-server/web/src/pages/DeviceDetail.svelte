@@ -24,7 +24,8 @@
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { deviceUp } from '../lib/wake.js';
   import { openSession, sessionTarget } from '../lib/pwa.js';
-  import { aboutSections, computerWakeTarget } from '../lib/facts.js';
+  import { aboutSections } from '../lib/facts.js';
+  import { computerPowerHost } from '../lib/power.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
   import PingDialog from '../lib/PingDialog.svelte';
   import ProbeDialog from '../lib/ProbeDialog.svelte';
@@ -262,9 +263,7 @@
   // over a saved SSH login at its address while that can't be asked.
   let powering = $state(null);
   function power() {
-    const { address: lan, mac } = computerWakeTarget(d);
-    powering = { id: `computer-${d.id}`, label: d.name, address: lan ?? d.address ?? '', protocol: 'agent', group: '', mine: false,
-      options: mac ? { mac } : {} };
+    powering = computerPowerHost(d, d);
   }
   async function installControllers() {
     askingControllers = true;

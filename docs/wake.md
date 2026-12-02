@@ -136,10 +136,15 @@ person would, and the system may say no (someone else is signed in too, or
 it would ask for a password); Periscope then says so, and that installing
 the agent as the service would allow it. An agent from before this says to
 update it first (a service one still restarts). Each one is recorded in
-Activity ("Jay put Desk to sleep"). A computer put to sleep reads **Asleep**
-where it can be woken, and **Wake** brings it back. While a computer is
-offline, or its agent too old, Power falls back to a saved SSH host for the
-same machine, as below, when you have one.
+Activity ("Jay put Desk to sleep"). A computer that drops off the server
+before its agent answers was asked, but whether it is going isn't known (its
+network may only have dropped): Periscope says "Sleep was asked; Desk went
+offline before answering." and leaves your sessions to it as they are. A
+computer put to sleep reads **Asleep** where it can be woken, and **Wake**
+brings it back. While a computer is offline, or its agent too old, Power
+falls back to a saved SSH host at the computer's own address on its network
+(the one Wake uses), as below, when you have one. Never one at the server's
+address: that is the server's machine.
 
 **A saved host** signs in over SSH: the host itself when it's an SSH host, otherwise a
 saved SSH host for the same machine (at the same address, and not one

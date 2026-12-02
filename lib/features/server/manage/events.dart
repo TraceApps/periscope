@@ -354,6 +354,13 @@ EventLine describeEvent(
         'restart' => l.evPowerRestart(who, s('host')),
         _ => l.evPowerShutDown(who, s('host')),
       }, warn: true);
+    case 'computer_power' when d['answered'] == false:
+      // It went offline before answering: asked, not known to be done.
+      return EventLine(PsIcons.plugCharging, switch (s('action')) {
+        'sleep' => l.evPowerSleepAsked(who, pc),
+        'restart' => l.evPowerRestartAsked(who, pc),
+        _ => l.evPowerShutDownAsked(who, pc),
+      }, warn: true);
     case 'computer_power':
       return EventLine(PsIcons.plugCharging, switch (s('action')) {
         'sleep' => l.evPowerSleep(who, pc),

@@ -21,6 +21,7 @@ import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/hosts/ui/host_actions.dart';
 import 'package:periscope/features/hosts/ui/host_card.dart';
 import 'package:periscope/features/keys/key_store.dart';
+import 'package:periscope/features/power/power_sheet.dart';
 import 'package:periscope/features/previews/preview_store.dart';
 import 'package:periscope/features/server/manage/backups_screen.dart';
 import 'package:periscope/features/server/manage/account_screen.dart';
@@ -81,6 +82,12 @@ class _Fake {
 
   /// Desk's agent against the server's build on Deploy.
   String deskBuild = 'behind';
+
+  /// What the server answers a Power request with.
+  Map<String, Object?> powerAnswer = <String, Object?>{'ok': true};
+
+  /// Laid over Desk's page (GET /api/devices/1).
+  Map<String, Object?> deskPage = <String, Object?>{};
 
   static const Map<String, Object?> desk = <String, Object?>{
     'id': 1,
@@ -219,6 +226,7 @@ class _Fake {
             [1790000030, 31],
           ],
           'notes': 'Under the desk',
+          ...deskPage,
           'diagnostics_until': diagnosticsKeep ? 32503680000 : null,
           'diagnostics_keep': diagnosticsKeep,
           'shared_names': ['Vic'],
@@ -237,6 +245,8 @@ class _Fake {
             },
           ],
         });
+      case ('POST', '/api/devices/1/power'):
+        return ok(powerAnswer);
       case ('GET', '/api/sessions'):
         return ok({
           'sessions': [
@@ -994,6 +1004,213 @@ void main() {
       );
       expect(find.text('Sleep'), findsNothing);
       expect(find.text('Add SSH Login'), findsNothing);
+    });
+
+    // The computers' address in the server's list is the server's own
+    // (http://srv): an SSH login saved there is the server's machine.
+    Future<void> saveSsh(WidgetTester tester, String label, String address) =>
+        tester.runAsync(
+          () => AppScope.of(tester.element(find.byType(Scaffold).first))
+              .hosts
+              .add(
+                label: label,
+                address: address,
+                protocol: Protocol.ssh,
+                port: 22,
+                username: 'jay',
+              ),
+        ).then((_) {});
+
+    Future<_Fake> openOffline(
+      WidgetTester tester, {
+      void Function(_Fake fake)? before,
+      List<(String, String)> ssh = const <(String, String)>[],
+    }) async {
+      final fake = await open(
+        tester,
+        const HostsScreen(),
+        before: (f) {
+          f.devices = <Map<String, Object?>>[
+            <String, Object?>{..._Fake.desk, 'online': false, 'power': true},
+          ];
+          before?.call(f);
+        },
+      );
+      for (final (label, address) in ssh) {
+        await saveSsh(tester, label, address);
+      }
+      final server = AppScope.of(tester.element(find.byType(HostsScreen)))
+          .server!;
+      await tester.runAsync(server.refresh);
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('Desk').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Power'));
+      await settle(tester);
+      return fake;
+    }
+
+    testWidgets('offline, the SSH login at the server\'s address is never '
+        'the way: the computer\'s own address on its network is', (
+      tester,
+    ) async {
+      await openOffline(
+        tester,
+        ssh: <(String, String)>[('Server Box', 'srv'), ('Desk SSH', '192.0.2.5')],
+      );
+      expect(find.text('Over SSH, through Desk SSH'), findsOneWidget);
+      expect(find.text('Over SSH, through Server Box'), findsNothing);
+      expect(find.text('Shut Down'), findsOneWidget);
+    });
+
+    testWidgets('offline with only the server\'s SSH login: no way offered, '
+        'the agent is said to be offline', (tester) async {
+      await openOffline(
+        tester,
+        ssh: <(String, String)>[('Server Box', 'srv')],
+      );
+      expect(find.text('Over SSH, through Server Box'), findsNothing);
+      expect(find.text('Shut Down'), findsNothing);
+      expect(
+        find.text('Desk is offline, so its agent can\'t be asked.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('offline and its page unreadable or without an address: '
+        'never the server\'s SSH login', (tester) async {
+      await openOffline(
+        tester,
+        before: (f) => f.failing.add('/api/devices/1'),
+        ssh: <(String, String)>[('Server Box', 'srv')],
+      );
+      expect(find.text('Over SSH, through Server Box'), findsNothing);
+      expect(find.text('Shut Down'), findsNothing);
+      expect(
+        find.text('Desk is offline, so its agent can\'t be asked.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('from its page, offline: the same, never the server\'s SSH '
+        'login', (tester) async {
+      await open(
+        tester,
+        const ComputerScreen(1),
+        before: (f) {
+          f.devices = <Map<String, Object?>>[
+            <String, Object?>{..._Fake.desk, 'online': false, 'power': true},
+          ];
+          f.deskPage = <String, Object?>{'online': false, 'power': true};
+        },
+      );
+      await saveSsh(tester, 'Server Box', 'srv');
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Power'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Power'));
+      await settle(tester);
+      expect(find.text('Power: Desk'), findsOneWidget);
+      expect(find.text('Over SSH, through Server Box'), findsNothing);
+      expect(find.text('Shut Down'), findsNothing);
+      expect(
+        find.text('Desk is offline, so its agent can\'t be asked.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('from a session to the computer (no device passed): the '
+        'same', (tester) async {
+      await open(
+        tester,
+        const HostsScreen(),
+        before: (f) => f.devices = <Map<String, Object?>>[
+          <String, Object?>{..._Fake.desk, 'online': false, 'power': true},
+        ],
+      );
+      await saveSsh(tester, 'Server Box', 'srv');
+      final scope = AppScope.of(tester.element(find.byType(HostsScreen)));
+      await tester.runAsync(scope.server!.refresh);
+      final desk = scope.server!.hosts.single;
+      expect(desk.address, 'srv');
+      unawaited(showPower(tester.element(find.byType(HostsScreen)), desk));
+      await settle(tester);
+      expect(find.text('Over SSH, through Server Box'), findsNothing);
+      expect(
+        find.text('Desk is offline, so its agent can\'t be asked.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('through the agent, only the computer\'s own sessions are '
+        'warned about and closed, not the server\'s machine\'s', (
+      tester,
+    ) async {
+      final fake = await open(
+        tester,
+        const HostsScreen(),
+        before: (f) => f.devices = <Map<String, Object?>>[
+          <String, Object?>{..._Fake.desk, 'power': true, 'runs_as': 'service'},
+        ],
+      );
+      await saveSsh(tester, 'Server Box', 'srv');
+      final scope = AppScope.of(tester.element(find.byType(HostsScreen)));
+      await tester.runAsync(scope.server!.refresh);
+      await tester.pumpAndSettle();
+      final box = scope.hosts.hosts.single;
+      final desk = scope.server!.hosts.single;
+      final boxSession = scope.sessions.open(box, SessionKind.terminal);
+      unawaited(showPower(tester.element(find.byType(HostsScreen)), desk));
+      await settle(tester);
+      expect(
+        find.text('Open sessions to this machine close first.'),
+        findsNothing,
+        reason: 'no session to Desk itself is open',
+      );
+      Navigator.of(tester.element(find.text('Power: Desk'))).pop();
+      await tester.pumpAndSettle();
+      final deskSession = scope.sessions.open(desk, SessionKind.desktop);
+      unawaited(showPower(tester.element(find.byType(HostsScreen)), desk));
+      await settle(tester);
+      expect(find.text('Open sessions to this machine close first.'), findsOneWidget);
+      await tester.tap(find.text('Restart'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Restart'));
+      await settle(tester);
+      expect(fake.changes.where((c) => c.$2.endsWith('/power')), hasLength(1));
+      final left = scope.sessions.sessions.map((s) => s.id).toList();
+      expect(left, contains(boxSession.id));
+      expect(left, isNot(contains(deskSession.id)));
+      await tester.pump(const Duration(seconds: 12));
+    });
+
+    testWidgets('a computer gone offline before answering was asked, not '
+        'done: said so, and its sessions are left alone', (tester) async {
+      final fake = await open(
+        tester,
+        const HostsScreen(),
+        before: (f) {
+          f.devices = <Map<String, Object?>>[
+            <String, Object?>{..._Fake.desk, 'power': true, 'runs_as': 'service'},
+          ];
+          f.powerAnswer = <String, Object?>{'ok': true, 'answered': false};
+        },
+      );
+      final scope = AppScope.of(tester.element(find.byType(HostsScreen)));
+      await tester.runAsync(scope.server!.refresh);
+      await tester.pumpAndSettle();
+      final desk = scope.server!.hosts.single;
+      final session = scope.sessions.open(desk, SessionKind.desktop);
+      unawaited(showPower(tester.element(find.byType(HostsScreen)), desk));
+      await settle(tester);
+      await tester.tap(find.text('Sleep'));
+      await settle(tester);
+      expect(fake.changes.where((c) => c.$2.endsWith('/power')), hasLength(1));
+      expect(
+        find.text('Sleep was asked; Desk went offline before answering.'),
+        findsOneWidget,
+      );
+      expect(find.text('Desk is going to sleep.'), findsNothing);
+      expect(scope.sessions.sessions.map((s) => s.id), contains(session.id));
+      await tester.pump(const Duration(seconds: 12));
     });
 
     testWidgets('an old agent that is the service still restarts', (

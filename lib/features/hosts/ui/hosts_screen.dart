@@ -42,7 +42,6 @@ import '../../wake/wake_screen.dart';
 import '../../wake/wake_setup.dart';
 import 'host_delete.dart';
 import 'host_editor.dart';
-import '../../power/power.dart';
 import '../../power/power_sheet.dart';
 import '../../../core/settings/settings_store.dart';
 import '../../../core/widgets/periscope_mark.dart';
@@ -1781,39 +1780,10 @@ class _HostsScreenState extends State<HostsScreen>
             );
         }
       case HostAction.power:
-        // A server's computer: its own address on its network (as wake
-        // picks it), not the server's, so a saved SSH login there matches.
-        var target = host;
-        final device = _device(host);
-        // Asked through its own agent when that can be (power_sheet.dart);
-        // otherwise over SSH, as a saved host is.
-        final viaAgent =
-            device != null &&
-            const <AgentPower>{
-              AgentPower.all,
-              AgentPower.restartOnly,
-            }.contains(
-              agentPowerFor(
-                online: device.online,
-                power: device.power,
-                runsAs: device.runsAs,
-              ),
-            );
-        if (host.fromServer && scope.server != null && !viaAgent) {
-          final id = host.id.substring(PeriscopeServer.hostPrefix.length);
-          try {
-            final (address, mac) = computerWakeAddress(
-              await scope.server!.api('GET', '/devices/$id'),
-            );
-            if (address != null) {
-              target = host.copyWith(address: address, macAddress: mac);
-            }
-          } on ServerException {
-            // Asked with what the card knows; the sheet says what it finds.
-          }
-          if (!mounted) return;
-        }
-        final done = await showPower(context, target, device: device);
+        // A server's computer through its own agent, or over a saved SSH
+        // login at its own address on its network while that can't be
+        // asked (showPower finds it; never the server's address).
+        final done = await showPower(context, host, device: _device(host));
         // Give it a moment to go, then show where it stands.
         if (done != null && mounted) {
           await Future<void>.delayed(const Duration(seconds: 8));

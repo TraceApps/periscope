@@ -4,12 +4,17 @@
 // server's (terminal_tools.rs actions_for).
 
 import { sameMachine } from './same-machine.js';
+import { computerWakeTarget } from './facts.js';
 
 /** The saved SSH host that reaches [host]'s machine (itself when it's one),
  *  or null: power needs one. Your own first, then one shared with you. */
 export function powerRouteFor(hosts, host) {
   if (!host) return null;
   if (host.protocol === 'ssh') return host;
+  // One of the server's computers without its own address on its network
+  // (computerPowerHost): no SSH login is its, least of all one at the
+  // server's address, which would switch the server's machine off.
+  if (host.protocol === 'agent' && !host.address) return null;
   // Not an SSH host that the keys say is another machine at the same
   // address (same-machine.js), which would be the one switched off.
   const all = hosts ?? [];
@@ -46,4 +51,17 @@ export function agentPowerFor(device) {
   if (!device?.online) return 'offline';
   if (device.power === true) return 'all';
   return device.runs_as === 'service' ? 'restart' : 'old';
+}
+
+/** One of the server's computers ([d], from the list, and [page], its
+ *  /api/devices/{id} when it was read) as the host Power works on, as the
+ *  app's showPower (power_sheet.dart): through its agent it needs no
+ *  address; otherwise only its own address on its network (as wake picks
+ *  it) finds its SSH login. Never the address it reaches the server from or
+ *  the server's own: with none, address is empty and no SSH way is offered. */
+export function computerPowerHost(d, page = null) {
+  const { address, mac } = page ? computerWakeTarget(page) : { address: null, mac: null };
+  const via = ['all', 'restart'].includes(agentPowerFor(d));
+  const macs = mac ? { mac } : d?.macs?.length ? { mac: d.macs[0] } : {};
+  return { id: `computer-${d.id}`, label: d.name, address: via ? '' : (address ?? ''), protocol: 'agent', group: '', mine: false, options: macs };
 }

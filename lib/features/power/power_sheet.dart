@@ -16,14 +16,16 @@ import '../hosts/ui/os_badge.dart';
 import '../server/periscope_server.dart';
 import '../terminal/ssh_client_service.dart';
 import '../terminal/ssh_connect_flow.dart';
+import '../wake/wake_job.dart' show computerWakeAddress;
 import 'power.dart';
 import '../hosts/model/same_machine.dart';
 
 /// Sleep, Restart or Shut Down for [host]'s machine: picks the action in a
-/// panel, then carries it out. One of the server's computers ([device])
-/// is asked through its own agent; a saved host, or a computer whose agent
-/// can't be asked (offline, or too old), over a saved SSH login for the
-/// machine. Returns the action once the machine has accepted it, or null.
+/// panel, then carries it out. One of the server's computers ([device], or
+/// found from [host]) is asked through its own agent; a saved host, or a
+/// computer whose agent can't be asked (offline, or too old), over a saved
+/// SSH login for the machine. Returns the action once the machine has
+/// accepted it, or null.
 Future<PowerAction?> showPower(
   BuildContext context,
   Host host, {
@@ -32,11 +34,36 @@ Future<PowerAction?> showPower(
   // The session this may come from closes along the way, so everything
   // after the panel runs from somewhere that stays.
   final stable = Navigator.of(context, rootNavigator: true).context;
-  final agent = device == null ? null : _agentPower(device);
+  final server = AppScope.of(context).server;
+  final computer = host.fromServer;
+  if (computer) device ??= server?.deviceFor(host);
+  // Not one of this server's computers any more: nothing to ask.
+  final agent = device == null
+      ? (computer ? AgentPower.offline : null)
+      : _agentPower(device);
   final viaAgent = agent == AgentPower.all || agent == AgentPower.restartOnly;
+  // A computer's address in the server's list is the server's own: an SSH
+  // login there is the server's machine, never this computer's. While its
+  // agent can't be asked, only its own address on its network (as wake
+  // picks it) finds its SSH login; with none, there is no way over SSH.
+  var ssh = !computer;
+  if (computer && !viaAgent && server != null && device != null) {
+    try {
+      final (address, mac) = computerWakeAddress(
+        await server.api('GET', '/devices/${device.id}'),
+      );
+      if (address != null && address.isNotEmpty) {
+        host = host.copyWith(address: address, macAddress: mac);
+        ssh = true;
+      }
+    } on ServerException {
+      // No address to go by: the panel says the agent can't be asked.
+    }
+    if (!context.mounted) return null;
+  }
   // Which SSH host is this machine's, by the keys trusted here
   // (powerRouteFor): not needed when its own agent is asked.
-  final key = viaAgent ? noKeys : await trustedKeys();
+  final key = viaAgent || !ssh ? noKeys : await trustedKeys();
   if (!context.mounted) return null;
   // A panel from the bottom on a phone; on a wider screen, where a sheet
   // rising from the bottom edge is a long way from everything, a dialog.
@@ -47,7 +74,13 @@ Future<PowerAction?> showPower(
           showDragHandle: true,
           useSafeArea: true,
           constraints: const BoxConstraints(maxWidth: 640),
-          builder: (_) => _PowerSheet(host: host, trusted: key, device: device),
+          builder: (_) => _PowerSheet(
+            host: host,
+            trusted: key,
+            device: device,
+            agent: agent,
+            ssh: ssh,
+          ),
         )
       : await showDialog<PowerAction>(
           context: context,
@@ -61,6 +94,8 @@ Future<PowerAction?> showPower(
                   dialog: true,
                   trusted: key,
                   device: device,
+                  agent: agent,
+                  ssh: ssh,
                 ),
               ),
             ),
@@ -69,7 +104,7 @@ Future<PowerAction?> showPower(
   if (action == null || !stable.mounted) return null;
   final done = viaAgent
       ? await _runThroughAgent(stable, host, device!, action)
-      : await _run(stable, host, action, key);
+      : ssh && await _run(stable, host, action, key);
   return done ? action : null;
 }
 
@@ -80,6 +115,8 @@ class _PowerSheet extends StatelessWidget {
   const _PowerSheet({
     required this.host,
     required this.trusted,
+    required this.agent,
+    required this.ssh,
     this.dialog = false,
     this.device,
   });
@@ -88,6 +125,13 @@ class _PowerSheet extends StatelessWidget {
 
   /// The server's computer this is, asked through its agent when it can be.
   final ServerDevice? device;
+
+  /// What its agent can be asked (null for a saved host).
+  final AgentPower? agent;
+
+  /// Whether a saved SSH login may carry it out: never for a computer
+  /// without its own address on its network (showPower).
+  final bool ssh;
 
   /// The keys trusted here, which tell this machine's SSH host from another
   /// at the same address.
@@ -102,9 +146,10 @@ class _PowerSheet extends StatelessWidget {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
     final l = context.l10n;
-    final route = powerRouteFor(scope.hosts.hosts, host, key: trusted);
+    final route = ssh
+        ? powerRouteFor(scope.hosts.hosts, host, key: trusted)
+        : null;
     final os = host.os ?? route?.os;
-    final agent = device == null ? null : _agentPower(device!);
     // Through the agent: every action, or Restart alone from a service
     // agent that predates Power.
     final viaAgent =
@@ -115,7 +160,7 @@ class _PowerSheet extends StatelessWidget {
       _ => powerActionsFor(os),
     };
     final sessionsOpen = scope.sessions.sessions.any(
-      (s) => _sameMachine(scope.hosts.hosts, host, s.host, trusted),
+      (s) => _closes(scope.hosts.hosts, host, s.host, trusted, viaAgent),
     );
 
     final Widget body;
@@ -553,18 +598,33 @@ Future<bool> _run(BuildContext context, Host host, PowerAction a, TrustedKey key
   }
 }
 
-/// Whether [other] is a session to [host]'s machine: the host itself, one
-/// of the server's computers by its id, or a saved host the keys don't say
-/// is another machine at the same address (sameMachine).
-bool _sameMachine(List<Host> hosts, Host host, Host other, TrustedKey key) =>
+/// Whether [other] is a session that [host]'s machine going down ends: the
+/// host itself, one of the server's computers by its id, or a saved host
+/// the keys don't say is another machine at the same address
+/// (sameMachine). Asked [throughAgent], only the computer's own sessions:
+/// its address in the list is the server's, whose other sessions stay.
+bool _closes(
+  List<Host> hosts,
+  Host host,
+  Host other,
+  TrustedKey key,
+  bool throughAgent,
+) =>
     other.id == host.id ||
-    (!other.fromServer && sameMachine(hosts, host, other, key: key));
+    (!throughAgent &&
+        !other.fromServer &&
+        sameMachine(hosts, host, other, key: key));
 
 /// Closes the sessions to [host]'s machine, which would only drop and then
 /// try to reconnect. Called once the machine has accepted, never before.
-void _closeSessions(AppScope scope, Host host, TrustedKey key) {
+void _closeSessions(
+  AppScope scope,
+  Host host,
+  TrustedKey key, {
+  bool throughAgent = false,
+}) {
   for (final s in scope.sessions.sessions.toList()) {
-    if (_sameMachine(scope.hosts.hosts, host, s.host, key)) {
+    if (_closes(scope.hosts.hosts, host, s.host, key, throughAgent)) {
       scope.sessions.close(s.id);
     }
   }
@@ -605,8 +665,9 @@ Future<bool> _runThroughAgent(
   void finish(String message) => messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));
+  final Object? answer;
   try {
-    await server.api(
+    answer = await server.api(
       'POST',
       '/devices/${device.id}/power',
       body: <String, Object?>{'action': powerWord(a)},
@@ -617,7 +678,19 @@ Future<bool> _runThroughAgent(
     finish(e.message);
     return false;
   }
-  _closeSessions(scope, host, noKeys);
+  if (answer is Map && answer['answered'] == false) {
+    // It went offline before answering: asked, but whether it's going
+    // isn't known (its network may only have dropped), so its sessions are
+    // left to end, or not, on their own.
+    finish(switch (a) {
+      PowerAction.sleep => l.powerSleepAsked(host.label),
+      PowerAction.restart => l.powerRestartAsked(host.label),
+      PowerAction.shutDown => l.powerShutDownAsked(host.label),
+    });
+    unawaited(server.refresh());
+    return true;
+  }
+  _closeSessions(scope, host, noKeys, throughAgent: true);
   finish(switch (a) {
     PowerAction.sleep => l.powerSleeping(host.label),
     PowerAction.restart => l.powerRestarting(host.label),

@@ -1234,30 +1234,68 @@ pub struct PowerAsk {
 /// How long an agent has to say what became of a Power request.
 const POWER_ANSWER: std::time::Duration = std::time::Duration::from_secs(10);
 
-/// Power: asks the computer's own agent to put it to sleep, restart it or
-/// shut it down. For whoever manages the computer (its owner or an admin),
-/// never a help session's; the computer must be online. An agent that is
-/// the service can; one that runs as the person signed in asks the system
-/// as that person, and its refusal comes back in words. An agent from
-/// before Power is told to update (a service one still restarts, the old
-/// way). Recorded in Activity once the agent has accepted.
-pub async fn power(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id): Path<i64>, Json(ask): Json<PowerAsk>) -> ApiResult<Json<Value>> {
-    let action = PowerAction::parse(&ask.action).ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST, "That isn't something Power does."))?;
-    let (name, agent, temporary): (String, String, bool) = {
-        let db = app.db.lock().unwrap();
-        manageable(&db, &user, id)?;
-        db.query_row("SELECT name, agent, temporary FROM devices WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-    };
+/// The computer [id] as Power may ask it, for [user]: its name and what its
+/// agent says of itself. Only whoever manages it (its owner or an admin;
+/// someone it's shared with is told it isn't there, as every other
+/// managing request), and never a help session's computer, which is only
+/// lent.
+pub(crate) fn power_target(db: &rusqlite::Connection, user: &User, id: i64) -> ApiResult<(String, Value)> {
+    manageable(db, user, id)?;
+    let (name, agent, temporary): (String, String, bool) = db.query_row("SELECT name, agent, temporary FROM devices WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
     if temporary {
         return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} is only here for a help session.")));
     }
-    let agent: Value = serde_json::from_str(&agent).unwrap_or(Value::Null);
+    Ok((name, serde_json::from_str(&agent).unwrap_or(Value::Null)))
+}
+
+/// What came of a Power request once asked.
+#[derive(Debug, PartialEq)]
+pub(crate) enum PowerHeard {
+    /// The agent's answer.
+    Answer(Value),
+    /// No answer, and the computer is gone from the server: it may have gone
+    /// down before its answer got out, or its network may have dropped.
+    /// Neither is known, so it is said as asked, not done.
+    Gone,
+    /// No answer, and the computer is still connected.
+    Silent,
+}
+
+/// Waits up to [wait] for the agent's answer on [answer]; without one,
+/// whether it's still connected ([connected], asked then) tells
+/// [PowerHeard::Gone] from [PowerHeard::Silent].
+pub(crate) async fn power_heard(answer: tokio::sync::oneshot::Receiver<Result<String, String>>, wait: std::time::Duration, connected: impl Fn() -> bool) -> PowerHeard {
+    match tokio::time::timeout(wait, answer).await {
+        Ok(Ok(Ok(text))) => PowerHeard::Answer(serde_json::from_str(&text).unwrap_or_default()),
+        _ if connected() => PowerHeard::Silent,
+        _ => PowerHeard::Gone,
+    }
+}
+
+/// Power: asks the computer's own agent to put it to sleep, restart it or
+/// shut it down. For whoever manages the computer (power_target); the
+/// computer must be online. An agent that is the service can; one that
+/// runs as the person signed in asks the system as that person, and its
+/// refusal comes back in words. An agent from before Power is told to
+/// update (a service one still restarts, the old way). Answered `{ok}`
+/// once the agent has accepted, or `{ok, answered: false}` when it went
+/// offline without a word (asked; whether it's going isn't known), each
+/// recorded in Activity.
+pub async fn power(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id): Path<i64>, Json(ask): Json<PowerAsk>) -> ApiResult<Json<Value>> {
+    let action = PowerAction::parse(&ask.action).ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST, "That isn't something Power does."))?;
+    let (name, agent) = power_target(&app.db.lock().unwrap(), &user, id)?;
     let tx = app.agents.lock().unwrap().get(&id).map(|a| a.tx.clone()).ok_or_else(|| ApiError::new(StatusCode::CONFLICT, format!("{name} is offline.")))?;
-    let record = |app: &App| activity::record(&app.db.lock().unwrap(), Actor::User(&user), "computer_power", Some((id, &name)), json!({ "action": action.word() }), &ip);
+    let record = |app: &App, answered: bool| {
+        let mut detail = json!({ "action": action.word() });
+        if !answered {
+            detail["answered"] = json!(false);
+        }
+        activity::record(&app.db.lock().unwrap(), Actor::User(&user), "computer_power", Some((id, &name)), detail, &ip)
+    };
     match power_route(&name, &agent, action).map_err(|why| ApiError::new(StatusCode::CONFLICT, why))? {
         PowerRoute::OldRestart => {
             let _ = tx.send(json!({ "type": "restart", "by": user.name }).to_string());
-            record(&app);
+            record(&app, true);
             return Ok(Json(json!({ "ok": true })));
         }
         PowerRoute::Ask => {}
@@ -1266,18 +1304,20 @@ pub async fn power(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(i
     let (answer_tx, answer_rx) = tokio::sync::oneshot::channel();
     app.waiting.lock().unwrap().insert(asked, (id, answer_tx));
     let _ = tx.send(json!({ "type": "power", "id": asked, "action": action.word(), "by": user.name }).to_string());
-    let answer = tokio::time::timeout(POWER_ANSWER, answer_rx).await;
+    let heard = power_heard(answer_rx, POWER_ANSWER, || app.agents.lock().unwrap().contains_key(&id)).await;
     app.waiting.lock().unwrap().remove(&asked);
-    let answer: Value = match answer {
-        Ok(Ok(Ok(text))) => serde_json::from_str(&text).unwrap_or_default(),
-        // Gone without a word: it went down before its answer got out.
-        _ if !app.agents.lock().unwrap().contains_key(&id) => json!({ "ok": true }),
-        _ => return Err(ApiError::new(StatusCode::GATEWAY_TIMEOUT, format!("{name} didn't answer."))),
+    let answer = match heard {
+        PowerHeard::Answer(answer) => answer,
+        PowerHeard::Gone => {
+            record(&app, false);
+            return Ok(Json(json!({ "ok": true, "answered": false })));
+        }
+        PowerHeard::Silent => return Err(ApiError::new(StatusCode::GATEWAY_TIMEOUT, format!("{name} didn't answer."))),
     };
     if answer["ok"] != true {
         return Err(ApiError::new(StatusCode::CONFLICT, power_refusal(&name, action, answer["why"].as_str().unwrap_or(""), answer["detail"].as_str().unwrap_or(""))));
     }
-    record(&app);
+    record(&app, true);
     Ok(Json(json!({ "ok": true })))
 }
 
@@ -3574,6 +3614,79 @@ mod power_tests {
         assert_eq!(power_refusal("Desk", PowerAction::Restart, "failed", "Access is denied.(5)"), "Desk couldn't restart: Access is denied.(5).");
         assert_eq!(power_refusal("Desk", PowerAction::Restart, "failed", "Interactive authentication required."), "Desk couldn't restart: Interactive authentication required.");
         assert_eq!(power_refusal("Desk", PowerAction::Sleep, "failed", " "), "Desk couldn't go to sleep.");
+    }
+
+    fn power_db(name: &str) -> (std::path::PathBuf, rusqlite::Connection) {
+        let dir = std::env::temp_dir().join(format!("periscope-power-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        for (id, role) in [(1, "admin"), (2, "member"), (3, "member")] {
+            db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (?1, ?2, ?2, 'x', ?3, 0)", params![id, format!("u{id}"), role]).unwrap();
+        }
+        // 1: Vic's own; 2: a help session's, lent to Vic.
+        for (id, temporary) in [(1, 0), (2, 1)] {
+            db.execute(
+                "INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen, temporary, agent) VALUES (?1, 'Desk', 2, '', 'ask', ?3, 's', 0, 0, ?2, '{\"power\":true,\"runs_as\":\"service\"}')",
+                params![id, temporary, format!("f{id}")],
+            )
+            .unwrap();
+        }
+        // Desk is shared with Wes.
+        db.execute("INSERT INTO device_shares (device_id, user_id) VALUES (1, 3)", []).unwrap();
+        (dir, db)
+    }
+
+    fn person(id: i64, role: &str) -> User {
+        User { id, name: format!("u{id}"), username: format!("u{id}"), role: role.into(), two_step: false }
+    }
+
+    #[test]
+    fn power_is_only_for_whoever_manages_it_and_never_a_help_sessions_computer() {
+        let (dir, db) = power_db("who");
+        // Its owner and an admin may.
+        let (name, agent) = power_target(&db, &person(2, "member"), 1).unwrap();
+        assert_eq!((name.as_str(), agent["power"].clone()), ("Desk", json!(true)));
+        assert!(power_target(&db, &person(1, "admin"), 1).is_ok());
+        // Someone it's shared with is told it isn't there, as anyone else.
+        assert_eq!(power_target(&db, &person(3, "member"), 1).unwrap_err().0, StatusCode::NOT_FOUND);
+        // A help session's computer: refused, even to its helper and an admin.
+        for who in [person(2, "member"), person(1, "admin")] {
+            let no = power_target(&db, &who, 2).unwrap_err();
+            assert_eq!(no.0, StatusCode::CONFLICT);
+        }
+        assert_eq!(power_target(&db, &person(1, "admin"), 99).unwrap_err().0, StatusCode::NOT_FOUND);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn an_answer_is_heard_as_it_came() {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        tx.send(Ok(r#"{"type":"power","ok":false,"why":"not_allowed"}"#.to_owned())).unwrap();
+        let heard = power_heard(rx, std::time::Duration::from_secs(10), || true).await;
+        assert_eq!(heard, PowerHeard::Answer(json!({ "type": "power", "ok": false, "why": "not_allowed" })));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn no_answer_in_ten_seconds_from_a_computer_still_on_is_said_so() {
+        let (_tx, rx) = tokio::sync::oneshot::channel::<Result<String, String>>();
+        let started = tokio::time::Instant::now();
+        assert_eq!(power_heard(rx, POWER_ANSWER, || true).await, PowerHeard::Silent);
+        assert!(started.elapsed() >= POWER_ANSWER);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn gone_without_a_word_is_asked_not_done() {
+        // Its connection went (asleep, off, or its network dropped): not an
+        // answer either way.
+        let (_tx, rx) = tokio::sync::oneshot::channel::<Result<String, String>>();
+        assert_eq!(power_heard(rx, POWER_ANSWER, || false).await, PowerHeard::Gone);
+        let (tx, rx) = tokio::sync::oneshot::channel::<Result<String, String>>();
+        drop(tx);
+        assert_eq!(power_heard(rx, POWER_ANSWER, || false).await, PowerHeard::Gone);
+        // An answer that did get out counts, whatever came after.
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        tx.send(Ok(r#"{"ok":true}"#.to_owned())).unwrap();
+        assert_eq!(power_heard(rx, POWER_ANSWER, || false).await, PowerHeard::Answer(json!({ "ok": true })));
     }
 
     #[test]

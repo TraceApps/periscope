@@ -24,6 +24,8 @@ test('Power through a computer\'s agent reads as Power over SSH does, and a late
   assert.equal(line('computer_power', { action: 'sleep' }), 'Jay put WIN-DESKTOP to sleep');
   assert.equal(line('computer_power', { action: 'restart' }), 'Jay restarted WIN-DESKTOP');
   assert.equal(line('computer_power', { action: 'shutdown' }), 'Jay shut down WIN-DESKTOP');
+  assert.equal(line('computer_power', { action: 'sleep', answered: false }), 'Jay asked WIN-DESKTOP to go to sleep; it went offline before answering');
+  assert.equal(line('computer_power', { action: 'shutdown', answered: false }), 'Jay asked WIN-DESKTOP to shut down; it went offline before answering');
   assert.equal(line('computer_power_failed', { action: 'sleep', why: 'Access denied' }), "WIN-DESKTOP said yes to a power request, then couldn't carry it out: Access denied");
   assert.equal(line('computer_power_failed', { action: 'sleep', why: '' }), "WIN-DESKTOP said yes to a power request, then couldn't carry it out");
 });

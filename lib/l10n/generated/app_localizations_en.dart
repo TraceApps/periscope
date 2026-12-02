@@ -3475,6 +3475,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String powerSleepAsked(String host) {
+    return 'Sleep was asked; $host went offline before answering.';
+  }
+
+  @override
+  String powerRestartAsked(String host) {
+    return 'Restart was asked; $host went offline before answering.';
+  }
+
+  @override
+  String powerShutDownAsked(String host) {
+    return 'Shut Down was asked; $host went offline before answering.';
+  }
+
+  @override
   String powerFailed(String host) {
     return '$host didn\'t accept the request.';
   }
@@ -8458,6 +8473,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String evPowerShutDown(String who, String pc) {
     return '$who shut down $pc';
+  }
+
+  @override
+  String evPowerSleepAsked(String who, String pc) {
+    return '$who asked $pc to go to sleep; it went offline before answering';
+  }
+
+  @override
+  String evPowerRestartAsked(String who, String pc) {
+    return '$who asked $pc to restart; it went offline before answering';
+  }
+
+  @override
+  String evPowerShutDownAsked(String who, String pc) {
+    return '$who asked $pc to shut down; it went offline before answering';
   }
 
   @override
