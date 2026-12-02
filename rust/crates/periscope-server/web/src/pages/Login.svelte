@@ -24,6 +24,9 @@
   let passwords = $state(true);
   // Email is set up: "Forgot password?" asks for a link by email.
   let canReset = $state(false);
+  // Forgot Password? shows once the server has said whether it can mail a
+  // link (without email it says who to ask).
+  let loaded = $state(false);
   let forgetting = $state(false);
   // Starts as the username typed for signing in, as the app's.
   let who = $state('');
@@ -48,6 +51,7 @@
         providers = r.providers;
         passwords = r.password_login;
         canReset = r.can_reset;
+        loaded = true;
       })
       .catch(() => {});
     // Back from a provider that said no.
@@ -114,7 +118,12 @@
 <AuthCard title={forgetting ? t('serverForgotTitle') : asking ? t('serverTwoStepTitle') : t('serverSignIn')}>
   {#if forgetting}
     <form onsubmit={forgot} style="display: flex; flex-direction: column; gap: 16px">
-      {#if sent}
+      {#if !canReset}
+        <!-- No email here: who to ask, and the owner's way back in. -->
+        <p class="muted">{t('serverForgotNoEmail')}</p>
+        <p class="muted small">{t('serverForgotOwner')}</p>
+        <button type="button" class="button" onclick={() => { forgetting = false; }}>{t('loginBackToSignIn')}</button>
+      {:else if sent}
         <p class="muted" role="status">{sent}</p>
         <button type="button" class="button" onclick={() => { forgetting = false; sent = ''; who = ''; }}>{t('loginBackToSignIn')}</button>
       {:else}
@@ -173,7 +182,7 @@
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <button class="button primary" disabled={busy}>{t('serverSignIn')}</button>
-      {#if canReset}<div class="links"><button type="button" class="link" onclick={() => { forgetting = true; error = ''; who = username.trim(); }}>{t('serverForgotPassword')}</button></div>{/if}
+      {#if loaded}<div class="links"><button type="button" class="link" onclick={() => { forgetting = true; error = ''; who = username.trim(); }}>{t('serverForgotPassword')}</button></div>{/if}
       {:else if error}
         <p class="error" role="alert">{error}</p>
       {/if}
@@ -188,6 +197,7 @@
   .link:hover { text-decoration: underline; }
   .back { align-self: center; color: var(--text-2); }
   .muted { margin: 0; }
+  .small { font-size: var(--fs-meta); overflow-wrap: anywhere; }
   .sso { display: flex; flex-direction: column; gap: 10px; }
   .provider { display: flex; align-items: center; justify-content: center; gap: 10px; }
   .provider img { flex: none; }

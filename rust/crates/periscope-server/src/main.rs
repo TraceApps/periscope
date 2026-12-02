@@ -57,6 +57,7 @@ mod server_log;
 mod sync;
 mod terminal_tools;
 mod settings;
+mod recover;
 mod share;
 mod signed_in;
 mod two_step;
@@ -129,6 +130,11 @@ async fn main() -> Result<()> {
     let data = PathBuf::from(env("PERISCOPE_DATA").unwrap_or_else(|| "data".into()));
     let port: u16 = env("PERISCOPE_PORT").and_then(|p| p.parse().ok()).unwrap_or(28740);
     let public = env("PERISCOPE_PUBLIC_URL");
+    // periscope-server reset-password <username>: the owner's way back in.
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(code) = recover::run(&args, &data, public.as_deref()) {
+        std::process::exit(code);
+    }
     let relay_port: u16 = env("PERISCOPE_RELAY_PORT").and_then(|p| p.parse().ok()).unwrap_or(port);
     let relay = relay::Relay::start(relay_port)
         .await

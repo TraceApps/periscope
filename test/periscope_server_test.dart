@@ -337,6 +337,53 @@ void main() {
     expect(find.text('Sign Out'), findsOneWidget);
   });
 
+  testWidgets('Forgot Password? says who to ask on a server without email', (
+    tester,
+  ) async {
+    final (server, _, settings) = await tester.runAsync(make) ?? (throw 'no');
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: buildTheme(Brightness.dark),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showServerSignIn(context, server),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    // Not before the server has said whether it can mail a link.
+    expect(find.text('Forgot Password?'), findsNothing);
+    await tester.enterText(find.byType(TextField).at(0), 'http://srv:8090');
+    // The address is asked what it offers a moment after typing stops.
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Forgot Password?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reset Your Password'), findsOneWidget);
+    expect(
+      find.text(
+        "This server can't send email, so ask an admin for a reset link: "
+        'they make one from your page in People.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('periscope-server reset-password <username>'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Back to Sign In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign In to a Server'), findsOneWidget);
+  });
+
   testWidgets('Help Someone shows the code and the link as a QR code', (
     tester,
   ) async {

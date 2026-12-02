@@ -63,6 +63,7 @@ export function describe(e) {
     case 'two_step_off':
       return { icon: 'shield-check', warn: true, text: t('evTwoStepOff', { who }) };
     case 'two_step_reset':
+      if (d.on_server === true) return { icon: 'shield-check', warn: true, text: t('evTwoStepResetOnServer', { person: s('for') }) };
       return { icon: 'shield-check', warn: true, text: t('evTwoStepReset', { who, person: s('for') }) };
     case 'recovery_codes':
       return { icon: 'lifebuoy', text: t('evRecoveryCodes', { who }) };
@@ -84,6 +85,7 @@ export function describe(e) {
     case 'password_reset':
       return { icon: 'lock-open', text: t('evPasswordReset', { who }) };
     case 'reset_link_made':
+      if (d.on_server === true) return { icon: 'lock-open', warn: true, text: t('evResetLinkOnServer', { person: s('person') }) };
       return { icon: 'lock-open', text: t('evResetLinkMade', { who, person: s('person') }) };
     case 'device_left':
       return { icon: 'minus-circle', text: t('evDeviceLeft', { pc }) };

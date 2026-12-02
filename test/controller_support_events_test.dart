@@ -71,4 +71,11 @@ void main() {
     expect(line('backup_downloaded', {'name': 'periscope-2026-12-02.tar.gz', 'locked': false}), 'Jay downloaded a backup (periscope-2026-12-02.tar.gz)');
     expect(line('backup_downloaded', {'name': 'periscope-2026-12-02.tar.gz', 'locked': true}), 'Jay downloaded a backup, locked with a passphrase (periscope-2026-12-02.tar.gz)');
   });
+
+  test('a reset link or two-step turned off on the server itself says so', () {
+    expect(line('reset_link_made', {'person': 'Sam'}), 'Jay made a password reset link for Sam');
+    expect(line('reset_link_made', {'person': 'Sam', 'on_server': true}), 'A password reset link for Sam was made on the server itself');
+    expect(line('two_step_reset', {'for': 'Sam', 'on_server': true}), 'Two-step verification for Sam was turned off on the server itself');
+    expect(line('password_set', <String, Object?>{}), 'Jay set a password');
+  });
 }

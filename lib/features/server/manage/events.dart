@@ -120,6 +120,13 @@ EventLine describeEvent(
     case 'two_step_off':
       return EventLine(PsIcons.shieldCheck, l.evTwoStepOff(who), warn: true);
     case 'two_step_reset':
+      if (d['on_server'] == true) {
+        return EventLine(
+          PsIcons.shieldCheck,
+          l.evTwoStepResetOnServer(s('for')),
+          warn: true,
+        );
+      }
       return EventLine(
         PsIcons.shieldCheck,
         l.evTwoStepReset(who, s('for')),
@@ -148,6 +155,13 @@ EventLine describeEvent(
     case 'password_reset':
       return EventLine(PsIcons.lockOpen, l.evPasswordReset(who));
     case 'reset_link_made':
+      if (d['on_server'] == true) {
+        return EventLine(
+          PsIcons.lockOpen,
+          l.evResetLinkOnServer(s('person')),
+          warn: true,
+        );
+      }
       return EventLine(PsIcons.lockOpen, l.evResetLinkMade(who, s('person')));
     case 'device_left':
       return EventLine(PsIcons.minusCircle, l.evDeviceLeft(pc));

@@ -296,7 +296,29 @@ port, TLS, username, password and a From address), people can reset a
 forgotten password themselves (**Forgot password?** on the sign-in page
 sends a link to the address on their account), an admin's reset link also
 goes to the person's inbox, and an invite can be emailed as it's made.
-Without one, all of these are links an admin hands over, as before.
+Without one, all of these are links an admin hands over, as before, and
+**Forgot password?** on the sign-in page (web and app) says so: ask an admin
+for a reset link (they make one from your page in People).
+
+### Locked out
+
+When nobody who can make a reset link can sign in (the only admin forgot
+their password, or lost their phone and their recovery codes), whoever runs
+the server makes one on the server's own machine:
+
+```sh
+periscope-server reset-password <username>
+# In Docker, as the user the server runs as (PUID):
+docker exec -u 1000 periscope periscope-server reset-password <username>
+```
+
+It uses the same data folder as the server (`PERISCOPE_DATA`), prints a
+one-time reset link good for 24 hours (with the server's address in front
+when it knows it: `PERISCOPE_PUBLIC_URL`, or the address an admin last
+opened Server at), and records it in Activity as made on the server itself.
+Add `--two-step-off` to turn off two-step verification for that account as
+well. The server can keep running meanwhile. A username nobody has lists the
+admins' usernames instead.
 
 Everyone adds their address under Account (Email). **Send Test** tries the
 form as it's typed, without saving it, so you can try a server before you
@@ -347,7 +369,7 @@ app a one-time code that only the app that started the sign-in can turn into
 a session. Android is brought back by a `periscope://` link; Linux and
 Windows listen for a moment on the computer's own loopback address, which is
 the only other place the server will send one.
-The apps also show **Forgot password?** when the server can send email.
+The apps also show **Forgot password?**; without email it says who to ask.
 
 How someone is found when they come back from the provider, in order:
 

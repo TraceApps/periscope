@@ -8164,6 +8164,30 @@ abstract class AppLocalizations {
   /// **'{who} set a password'**
   String evPasswordSet(String who);
 
+  /// No description provided for @evResetLinkOnServer.
+  ///
+  /// In en, this message translates to:
+  /// **'A password reset link for {person} was made on the server itself'**
+  String evResetLinkOnServer(String person);
+
+  /// No description provided for @evTwoStepResetOnServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step verification for {person} was turned off on the server itself'**
+  String evTwoStepResetOnServer(String person);
+
+  /// No description provided for @serverForgotNoEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'This server can\'t send email, so ask an admin for a reset link: they make one from your page in People.'**
+  String get serverForgotNoEmail;
+
+  /// No description provided for @serverForgotOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'The only admin? Whoever runs the server can make one on it with: periscope-server reset-password <username>'**
+  String get serverForgotOwner;
+
   /// No description provided for @accountSignIn.
   ///
   /// In en, this message translates to:

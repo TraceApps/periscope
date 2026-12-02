@@ -4882,6 +4882,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String evResetLinkOnServer(String person) {
+    return 'A password reset link for $person was made on the server itself';
+  }
+
+  @override
+  String evTwoStepResetOnServer(String person) {
+    return 'Two-step verification for $person was turned off on the server itself';
+  }
+
+  @override
+  String get serverForgotNoEmail =>
+      'This server can\'t send email, so ask an admin for a reset link: they make one from your page in People.';
+
+  @override
+  String get serverForgotOwner =>
+      'The only admin? Whoever runs the server can make one on it with: periscope-server reset-password <username>';
+
+  @override
   String get accountSignIn => 'Sign-In Methods';
 
   @override

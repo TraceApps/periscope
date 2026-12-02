@@ -321,6 +321,36 @@ class _SignInDialogState extends State<_SignInDialog> {
   }
 
   Future<void> _forgot() async {
+    if (!(_options?.canReset ?? false)) {
+      final l = context.l10n;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(l.serverForgotTitle),
+          content: DialogWidth(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(l.serverForgotNoEmail),
+                const SizedBox(height: Tk.s3),
+                SelectableText(
+                  l.serverForgotOwner,
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          actions: <Widget>[
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(l.loginBackToSignIn),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     final sent = await showDialog<String>(
       context: context,
       builder: (_) => _ForgotDialog(
@@ -506,7 +536,9 @@ class _SignInDialogState extends State<_SignInDialog> {
                         _user.text.isNotEmpty,
                     onSubmitted: (_) => unawaited(_submit()),
                   ),
-                  if (_options?.canReset ?? false)
+                  // Once the server has said whether it can mail a link;
+                  // without email, Forgot says who to ask.
+                  if (_options != null)
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: TextButton(
