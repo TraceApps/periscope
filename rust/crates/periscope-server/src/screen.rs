@@ -29,7 +29,7 @@
 //! has it; any other size, or the window's, is asked for with the first picture.
 
 use std::io::Write as _;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -55,11 +55,14 @@ use crate::auth::{ApiError, ApiResult, User};
 #[derive(Debug)]
 struct WebAudio {
     out: mpsc::UnboundedSender<Out>,
+    /// Pictures still waiting for the page (see `MOST_WAITING`): sound for
+    /// a page that far behind would only play late, so it's dropped.
+    waiting: Arc<AtomicUsize>,
     formats: Vec<periscope_rdp::ironrdp_rdpsnd::pdu::AudioFormat>,
 }
 
 impl WebAudio {
-    fn new(out: mpsc::UnboundedSender<Out>) -> Self {
+    fn new(out: mpsc::UnboundedSender<Out>, waiting: Arc<AtomicUsize>) -> Self {
         use periscope_rdp::ironrdp_rdpsnd::pdu::{AudioFormat, WaveFormat};
         let pcm = |rate: u32| AudioFormat {
             format: WaveFormat::PCM,
@@ -70,7 +73,7 @@ impl WebAudio {
             bits_per_sample: 16,
             data: None,
         };
-        Self { out, formats: vec![pcm(48_000), pcm(44_100), pcm(22_050)] }
+        Self { out, waiting, formats: vec![pcm(48_000), pcm(44_100), pcm(22_050)] }
     }
 }
 
@@ -85,6 +88,9 @@ impl periscope_rdp::ironrdp_rdpsnd::client::RdpsndClientHandler for WebAudio {
 
     fn wave(&mut self, format: &periscope_rdp::ironrdp_rdpsnd::pdu::AudioFormat, _ts: u32, data: std::borrow::Cow<'_, [u8]>) {
         if format.format != periscope_rdp::ironrdp_rdpsnd::pdu::WaveFormat::PCM || format.bits_per_sample != 16 {
+            return;
+        }
+        if self.waiting.load(Ordering::Relaxed) >= MOST_WAITING {
             return;
         }
         let mut m = Vec::with_capacity(6 + data.len());
@@ -124,6 +130,31 @@ struct WebSink {
     canvas: Mutex<Canvas>,
     out: mpsc::UnboundedSender<Out>,
     stop: AtomicBool,
+    /// Pictures queued for the page and not yet written to it.
+    waiting: Arc<AtomicUsize>,
+}
+
+/// The most pictures that may wait for a slow page. Past it the flusher
+/// skips its turn: what changes meanwhile adds to the one dirty box, so a
+/// page on a slow link gets fewer, newer pictures, not an ever longer queue
+/// (minutes behind, in the server's memory) of old ones.
+const MOST_WAITING: usize = 2;
+
+/// Whether a message to the page is a picture (kinds 1 and 2).
+fn is_picture(message: &[u8]) -> bool {
+    matches!(message.first(), Some(1 | 2))
+}
+
+/// How long a page may say nothing before it's taken for gone. It's pinged
+/// at the WebSocket's own level every `PING_EVERY`, which a browser answers
+/// by itself (a background tab's slowed timers don't matter), so silence
+/// this long is a phone that slept or lost its network without closing:
+/// the session ends, the computer is let go and the slot is free again.
+const BROWSER_SILENT: Duration = Duration::from_secs(30);
+const PING_EVERY: Duration = Duration::from_secs(10);
+
+fn browser_gone(heard: Instant, now: Instant) -> bool {
+    now.saturating_duration_since(heard) > BROWSER_SILENT
 }
 
 impl Canvas {
@@ -240,15 +271,20 @@ async fn flusher(sink: Arc<WebSink>) {
         if sink.stop.load(Ordering::Relaxed) || sink.out.is_closed() {
             return;
         }
+        // The page is behind: not another picture on the pile.
+        if sink.waiting.load(Ordering::Relaxed) >= MOST_WAITING {
+            continue;
+        }
         let message = {
             let mut c = sink.canvas.lock().unwrap();
             let Some(area) = c.dirty.take() else { continue };
             encode(&mut c, area)
         };
-        if let Some(m) = message
-            && sink.out.send(Out::Bin(m)).is_err()
-        {
-            return;
+        if let Some(m) = message {
+            sink.waiting.fetch_add(1, Ordering::Relaxed);
+            if sink.out.send(Out::Bin(m)).is_err() {
+                return;
+            }
         }
     }
 }
@@ -493,10 +529,12 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
     if let Some(d) = &drive {
         let _ = out_tx.send(Out::Text(json!({ "type": "drive", "token": d.token }).to_string()));
     }
+    let waiting: Arc<AtomicUsize> = Arc::default();
     let sink = Arc::new(WebSink {
         canvas: Mutex::new(Canvas { width: 0, height: 0, rgba: Vec::new(), dirty: None, busy: Default::default() }),
         out: out_tx.clone(),
         stop: AtomicBool::new(false),
+        waiting: waiting.clone(),
     });
     tokio::spawn(flusher(sink.clone()));
 
@@ -579,6 +617,7 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
         let (tx, rx) = std::sync::mpsc::channel::<periscope_rdp::RdpInput>();
         let sink = sink.clone() as Arc<dyn FrameSink>;
         let audio_out = out_tx.clone();
+        let audio_waiting = waiting.clone();
         let mic_for_session = mic_feed.clone();
         std::thread::Builder::new().name("web rdp".into()).spawn(move || {
             let report = report;
@@ -602,7 +641,7 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                 },
                 decide,
                 rx,
-                Some(Box::new(WebAudio::new(audio_out))),
+                Some(Box::new(WebAudio::new(audio_out, audio_waiting))),
                 mic_for_session,
             );
         })?;
@@ -668,8 +707,22 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
     let mut buttons = 0u64;
     let mut size = (u32::from(w), u32::from(h), text_size.or(page_scale).unwrap_or(0));
     let mut quota = tokio::time::interval(std::time::Duration::from_secs(3));
+    // When the page was last heard from (see `BROWSER_SILENT`).
+    let mut heard = Instant::now();
+    let mut alive = tokio::time::interval(PING_EVERY);
+    alive.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tokio::select! {
+            _ = alive.tick() => {
+                if browser_gone(heard, Instant::now()) {
+                    crate::log_line!("web screen: the page went quiet; the session to {} is closed", saved.label);
+                    break;
+                }
+                // A write that can't finish is a page that's gone, too.
+                if !matches!(tokio::time::timeout(BROWSER_SILENT, socket.send(Message::Ping(Default::default()))).await, Ok(Ok(()))) {
+                    break;
+                }
+            }
             _ = quota.tick(), if drive_path.is_some() => {
                 if drive_path.as_deref().is_some_and(crate::drive::over_quota) {
                     // "final": the server's own decision, not a drop to come back from.
@@ -680,6 +733,7 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
             }
             incoming = socket.recv() => {
                 let Some(Ok(message)) = incoming else { break };
+                heard = Instant::now();
                 match message {
                     Message::Text(t) => {
                         let Ok(v) = serde_json::from_str::<Value>(t.as_str()) else { continue };
@@ -708,11 +762,23 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
             }
             outgoing = out_rx.recv() => {
                 let Some(out) = outgoing else { break };
-                let sent = match out {
-                    Out::Text(t) => socket.send(Message::Text(t.into())).await,
-                    Out::Bin(b) => socket.send(Message::Binary(b.into())).await,
+                let picture = matches!(&out, Out::Bin(b) if is_picture(b));
+                let message = match out {
+                    Out::Text(t) => Message::Text(t.into()),
+                    Out::Bin(b) => Message::Binary(b.into()),
                 };
+                // Written, or given up on: a page whose connection takes
+                // nothing for this long is gone (a phone that lost its
+                // network holds the write, and one of the server's desktops,
+                // for as long as TCP keeps trying).
+                let sent = tokio::time::timeout(BROWSER_SILENT, socket.send(message)).await;
+                if picture {
+                    waiting.fetch_sub(1, Ordering::Relaxed);
+                }
                 if sent.is_err() {
+                    crate::log_line!("web screen: the page took nothing for {} s; the session to {} is closed", BROWSER_SILENT.as_secs(), saved.label);
+                }
+                if !matches!(sent, Ok(Ok(()))) {
                     break;
                 }
             }
@@ -1080,5 +1146,74 @@ mod ping_tests {
         // A ping is never input for the session.
         let (mut buttons, mut size) = (0u64, (0u32, 0u32, 0u32));
         assert!(translate(&json!({ "t": "ping", "at": 1 }), true, &mut buttons, &mut size, false, None).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod slow_page_tests {
+    use super::*;
+
+    fn sink() -> (Arc<WebSink>, mpsc::UnboundedReceiver<Out>) {
+        let (out, rx) = mpsc::unbounded_channel();
+        let sink = Arc::new(WebSink {
+            canvas: Mutex::new(Canvas { width: 0, height: 0, rgba: Vec::new(), dirty: None, busy: Default::default() }),
+            out,
+            stop: AtomicBool::new(false),
+            waiting: Arc::default(),
+        });
+        sink.resize(64, 64);
+        (sink, rx)
+    }
+
+    fn pictures(rx: &mut mpsc::UnboundedReceiver<Out>) -> usize {
+        let mut n = 0;
+        while let Ok(out) = rx.try_recv() {
+            if matches!(&out, Out::Bin(b) if is_picture(b)) {
+                n += 1;
+            }
+        }
+        n
+    }
+
+    /// A page that reads nothing: the desktop keeps changing for a second
+    /// (thirty flushes), and no more than MOST_WAITING pictures pile up.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn pictures_do_not_pile_up_for_a_page_that_is_behind() {
+        let (sink, mut rx) = sink();
+        let flushing = tokio::spawn(flusher(sink.clone()));
+        let pixels = vec![7u8; 64 * 64 * 4];
+        for _ in 0..25 {
+            sink.blit(0, 0, 64, 64, &pixels);
+            tokio::time::sleep(Duration::from_millis(40)).await;
+        }
+        assert_eq!(pictures(&mut rx), MOST_WAITING);
+        // What changed meanwhile is still owed, as one box: once the page
+        // has taken what waited, the next picture is the newest.
+        assert!(sink.canvas.lock().unwrap().dirty.is_some());
+        sink.waiting.store(0, Ordering::Relaxed);
+        tokio::time::sleep(Duration::from_millis(120)).await;
+        assert_eq!(pictures(&mut rx), 1);
+        assert!(sink.canvas.lock().unwrap().dirty.is_none());
+        sink.stop.store(true, Ordering::Relaxed);
+        let _ = flushing.await;
+    }
+
+    #[test]
+    fn sound_and_the_pointer_are_not_counted_as_pictures() {
+        assert!(is_picture(&[1, 0, 0]));
+        assert!(is_picture(&[2]));
+        assert!(!is_picture(&[3, 0]));
+        assert!(!is_picture(&[4, 2]));
+        assert!(!is_picture(&[]));
+    }
+
+    #[test]
+    fn a_page_is_gone_after_half_a_minute_of_silence_not_before() {
+        let heard = Instant::now();
+        assert!(!browser_gone(heard, heard + Duration::from_secs(29)));
+        assert!(!browser_gone(heard, heard + BROWSER_SILENT));
+        assert!(browser_gone(heard, heard + Duration::from_secs(31)));
+        // Three missed pings, at least, before a page is given up on.
+        assert!(BROWSER_SILENT >= PING_EVERY * 3);
     }
 }
