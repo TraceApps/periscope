@@ -30,13 +30,19 @@ class _Probe extends ReachabilityProbe {
   Future<Reachability> probe(Host host, {Host? via}) async =>
       Reachability.unreachable;
 
+  /// Rounds that rechecked the minute's way (what was known, gently).
+  int gentle = 0;
+
   @override
   Future<Map<String, Reachability>> probeAll(
     Iterable<Host> hosts, {
     int concurrency = 8,
+    ProbeMemory? memory,
+    bool recheck = false,
   }) async {
     final all = hosts.toList();
     if (all.isNotEmpty) rounds++;
+    if (all.isNotEmpty && recheck) gentle++;
     return <String, Reachability>{
       for (final h in all) h.id: Reachability.unreachable,
     };
@@ -119,6 +125,24 @@ void main() {
     expect(probe.rounds, 2);
     await tester.pump(const Duration(minutes: 1));
     expect(probe.rounds, 3);
+  });
+
+  testWidgets('the minute\'s rechecks are the gentle kind; launch is not', (
+    tester,
+  ) async {
+    final probe = await open(tester);
+    expect((probe.rounds, probe.gentle), (1, 0));
+    await tester.pump(const Duration(minutes: 2));
+    expect((probe.rounds, probe.gentle), (3, 2));
+  });
+
+  testWidgets('a computer\'s window that merely lost focus keeps rechecking', (
+    tester,
+  ) async {
+    final probe = await open(tester);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump(const Duration(minutes: 3));
+    expect(probe.rounds, 4);
   });
 
   testWidgets('not in the background; again on coming back', (tester) async {

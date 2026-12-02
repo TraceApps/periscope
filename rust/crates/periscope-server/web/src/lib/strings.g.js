@@ -1738,6 +1738,7 @@ export const STRINGS = {
   "statusInUse": "In Use",
   "statusOffline": "Offline",
   "statusOnline": "Online",
+  "statusUnknown": "Unknown",
   "statusWaking": "Waking…",
   "strengthChecking": "Checking…",
   "strengthFair": "Fair",

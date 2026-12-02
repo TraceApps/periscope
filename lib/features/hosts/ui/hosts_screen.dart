@@ -25,6 +25,7 @@ import '../../../core/widgets/edge_fade.dart';
 import '../../../core/widgets/settings_widgets.dart' show sectionHeadingStyle;
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
+import '../data/reachability_probe.dart';
 import '../data/host_query.dart';
 import '../data/tags.dart';
 import '../data/owner_line.dart';
@@ -116,6 +117,9 @@ class _HostsScreenState extends State<HostsScreen>
 
   /// When the hosts were last checked, by anything.
   DateTime? _checkedAt;
+
+  /// What the checks have learned, for the minute's rechecks.
+  final ProbeMemory _memory = ProbeMemory();
   bool _inFront = true;
 
   /// Whether this page is the one showing (not a place behind another).
@@ -136,7 +140,12 @@ class _HostsScreenState extends State<HostsScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final front = state == AppLifecycleState.resumed;
+    // Inactive is still in sight (a desktop window that lost focus, a
+    // phone's call banner); hidden and paused are not.
+    final front = switch (state) {
+      AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+      _ => false,
+    };
     if (front == _inFront) return;
     _inFront = front;
     // Back from somewhere else: what the dots say is from before.
@@ -394,8 +403,20 @@ class _HostsScreenState extends State<HostsScreen>
     // From package:clock, which a test can move.
     _checkedAt = clock.now();
     setState(() => _probing = true);
-    final results = await scope.probe.probeAll(scope.hosts.hosts);
-    final theirs = await scope.probe.probeAll(shared);
+    // The minute's own check rechecks what's known the gentle way (pings
+    // where ping works, a knock only when that can't tell: ProbeMemory),
+    // as the server's are; launch, pull to refresh and Recheck All check
+    // each host fully.
+    final results = await scope.probe.probeAll(
+      scope.hosts.hosts,
+      memory: _memory,
+      recheck: !server,
+    );
+    final theirs = await scope.probe.probeAll(
+      shared,
+      memory: _memory,
+      recheck: !server,
+    );
     if (!mounted) return;
     setState(() {
       _status
@@ -479,7 +500,8 @@ class _HostsScreenState extends State<HostsScreen>
         await server.refresh();
         state = server.statusOf(host);
       } else {
-        state = await scope.probe.probe(host);
+        // Its port: a ping's reply comes long before it listens.
+        state = await scope.probe.port(host);
       }
       if (!mounted) return;
       setState(() => _status[host.id] = state);
@@ -750,7 +772,7 @@ class _HostsScreenState extends State<HostsScreen>
       Reachability.reachable => 'online',
       Reachability.sleeping => 'asleep',
       Reachability.unreachable => 'offline',
-      Reachability.unknown || null => 'unknown',
+      Reachability.unknown || Reachability.untold || null => 'unknown',
     };
   }
 
@@ -801,7 +823,7 @@ class _HostsScreenState extends State<HostsScreen>
     int rank(Host h) => switch (_status[h.id]) {
       Reachability.reachable => 0,
       Reachability.sleeping => 1,
-      Reachability.unknown || null => 2,
+      Reachability.unknown || Reachability.untold || null => 2,
       Reachability.unreachable => 3,
     };
     // A server's computer: on now is most recent, then when it was last

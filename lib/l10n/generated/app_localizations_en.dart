@@ -274,6 +274,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statusChecking => 'Checking';
 
   @override
+  String get statusUnknown => 'Unknown';
+
+  @override
   String get hostCardOpenTerminal => 'Open Terminal';
 
   @override

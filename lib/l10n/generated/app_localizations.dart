@@ -514,6 +514,12 @@ abstract class AppLocalizations {
   /// **'Checking'**
   String get statusChecking;
 
+  /// No description provided for @statusUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get statusUnknown;
+
   /// No description provided for @hostCardOpenTerminal.
   ///
   /// In en, this message translates to:

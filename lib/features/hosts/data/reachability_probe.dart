@@ -37,24 +37,38 @@ class ReachabilityProbe {
   /// Probes [host], or the SSH host it is reached [via]: a host behind a
   /// tunnel usually does not answer directly, and the tunnel's end is what
   /// decides whether connecting will work.
-  Future<Reachability> probe(Host host, {Host? via}) async {
+  Future<Reachability> probe(Host host, {Host? via}) async =>
+      (await _probe(host, via: via)).$1;
+
+  /// A first check of [host] (or one asked for): as [probe], with whether
+  /// the address answered a ping (null: none sent, or none could be). The
+  /// others are pinged too, alongside their knock, to learn whether the
+  /// address answers ping for the minute's rechecks ([recheck]).
+  Future<(Reachability, bool?)> _probe(Host host, {Host? via}) async {
     final target = via ?? host;
-    if (via == null && pingsFirst(host) && await ping(host.address) == true) {
-      return Reachability.reachable;
+    if (via == null && pingsFirst(host)) {
+      final pinged = await ping(host.address);
+      if (pinged == true) return (Reachability.reachable, pinged);
+      return (await port(target), pinged);
     }
+    final (pinged, knocked) = await (ping(target.address), port(target)).wait;
+    return (knocked, pinged);
+  }
+
+  /// Whether [host]'s port takes a connection now, knocked on whatever it
+  /// is: for the wait after a wake, since a machine answers ping seconds
+  /// before its desktop or SSH listens, and connecting then fails (the
+  /// server's reach.rs Checks::port).
+  Future<Reachability> port(Host host) async {
     Socket? socket;
     try {
-      socket = await Socket.connect(
-        target.address,
-        target.port,
-        timeout: timeout,
-      );
+      socket = await Socket.connect(host.address, host.port, timeout: timeout);
       return Reachability.reachable;
     } on SocketException {
       // No answer. If we hold a MAC the host can probably be woken, which is a
       // materially different state to the user: one offers a button, the other
       // offers nothing.
-      return target.canWake ? Reachability.sleeping : Reachability.unreachable;
+      return host.canWake ? Reachability.sleeping : Reachability.unreachable;
     } catch (_) {
       return Reachability.unknown;
     } finally {
@@ -62,12 +76,67 @@ class ReachabilityProbe {
     }
   }
 
+  /// What a minute's recheck of a host already checked once does with its
+  /// ping ([ping]: a reply, none, or null where this device can't ping),
+  /// whether the address has ever answered one ([answersPing]) and the last
+  /// answer known ([last]): an answer without a knock, or a knock. As the
+  /// server's reach.rs recheck_step; the cases are `rechecks` in
+  /// design/host-probe.json. A knock on SSH every minute is what sshguard
+  /// and fail2ban in their stricter modes ban for, and one on a Linux
+  /// desktop puts a session in its tray.
+  static RecheckStep recheckStep({
+    required bool pingsFirst,
+    required bool? ping,
+    required bool answersPing,
+    required bool? last,
+  }) => switch (ping) {
+    true when pingsFirst || last == true => RecheckStep.up,
+    true => RecheckStep.knock,
+    false when answersPing => RecheckStep.down,
+    false when pingsFirst =>
+      last == false ? RecheckStep.down : RecheckStep.unknown,
+    false => RecheckStep.knock,
+    null when pingsFirst => RecheckStep.unknown,
+    null => RecheckStep.knock,
+  };
+
+  /// A minute's recheck of [host] (or the SSH host it is reached [via]):
+  /// [recheckStep], knocking only when it says, with what [memory] knows
+  /// and learning from it.
+  Future<Reachability> recheck(
+    Host host,
+    ProbeMemory memory, {
+    Host? via,
+  }) async {
+    final target = via ?? host;
+    final pinged = await ping(target.address);
+    final step = recheckStep(
+      pingsFirst: via == null && pingsFirst(host),
+      ping: pinged,
+      answersPing: memory.answersPing(target.address),
+      last: memory.last(host.id),
+    );
+    final state = switch (step) {
+      RecheckStep.up => Reachability.reachable,
+      RecheckStep.down =>
+        target.canWake ? Reachability.sleeping : Reachability.unreachable,
+      RecheckStep.unknown => Reachability.untold,
+      RecheckStep.knock => await port(target),
+    };
+    memory._learn(host.id, target.address, state, pinged);
+    return state;
+  }
+
   /// Probes many hosts at once. Bounded concurrency keeps a large host list
   /// from opening hundreds of sockets simultaneously, which some consumer
-  /// routers handle badly.
+  /// routers handle badly. With [memory]: what was found is kept there, and,
+  /// [recheck], each host it already knows is rechecked the minute's way
+  /// ([recheck]) rather than checked anew.
   Future<Map<String, Reachability>> probeAll(
     Iterable<Host> hosts, {
     int concurrency = 8,
+    ProbeMemory? memory,
+    bool recheck = false,
   }) async {
     final results = <String, Reachability>{};
     final queue = hosts.toList();
@@ -80,10 +149,14 @@ class ReachabilityProbe {
         if (i >= queue.length) return;
         final host = queue[i];
         final jump = host.jumpHostId;
-        results[host.id] = await probe(
-          host,
-          via: jump == null ? null : byId[jump],
-        );
+        final via = jump == null ? null : byId[jump];
+        if (memory != null && recheck && memory.knows(host.id)) {
+          results[host.id] = await this.recheck(host, memory, via: via);
+          continue;
+        }
+        final (state, pinged) = await _probe(host, via: via);
+        memory?._learn(host.id, (via ?? host).address, state, pinged);
+        results[host.id] = state;
       }
     }
 
@@ -91,6 +164,41 @@ class ReachabilityProbe {
       for (var i = 0; i < concurrency && i < queue.length; i++) worker(),
     ]);
     return results;
+  }
+}
+
+/// What a minute's recheck does instead of a knock (see
+/// [ReachabilityProbe.recheckStep]).
+enum RecheckStep { up, down, unknown, knock }
+
+/// What the checks have learned, for the minute's rechecks: which addresses
+/// answer ping, and each host's last answer that was up or down.
+class ProbeMemory {
+  final Set<String> _answersPing = <String>{};
+  final Map<String, bool> _last = <String, bool>{};
+  final Set<String> _seen = <String>{};
+
+  /// Whether [hostId] has been checked before.
+  bool knows(String hostId) => _seen.contains(hostId);
+
+  /// Whether [address] has ever answered a ping here.
+  bool answersPing(String address) =>
+      _answersPing.contains(address.trim().toLowerCase());
+
+  /// [hostId]'s last answer that was up (true) or down (false).
+  bool? last(String hostId) => _last[hostId];
+
+  void _learn(String hostId, String address, Reachability state, bool? pinged) {
+    _seen.add(hostId);
+    if (pinged == true) _answersPing.add(address.trim().toLowerCase());
+    switch (state) {
+      case Reachability.reachable:
+        _last[hostId] = true;
+      case Reachability.sleeping || Reachability.unreachable:
+        _last[hostId] = false;
+      case Reachability.unknown || Reachability.untold:
+        break;
+    }
   }
 }
 

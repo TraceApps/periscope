@@ -172,7 +172,8 @@ class LauncherShortcuts {
           .invokeMethod<void>('setWidget', <String, Object?>{
             'status': <String, String>{
               for (final e in status.entries)
-                if (e.value != Reachability.unknown)
+                if (e.value != Reachability.unknown &&
+                    e.value != Reachability.untold)
                   e.key: switch (e.value) {
                     Reachability.reachable => 'online',
                     Reachability.sleeping => 'asleep',

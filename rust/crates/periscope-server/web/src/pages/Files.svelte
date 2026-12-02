@@ -54,7 +54,9 @@
 
   // Why a computer's files can't be opened from here, if they can't.
   const why = (d) => (!d.online ? t('statusOffline') : d.access !== 'unattended' ? t('filesAsksFirst') : '');
-  const hostStatus = (h) => (reach[h.id] === undefined ? 'unknown' : reach[h.id] ? 'online' : h.options?.mac ? 'asleep' : 'offline');
+  // null: checked, but the minute's recheck can't tell without a knock it
+  // shouldn't have (reach.rs); undefined: not checked yet.
+  const hostStatus = (h) => (reach[h.id] === undefined ? 'unknown' : reach[h.id] === null ? 'untold' : reach[h.id] ? 'online' : h.options?.mac ? 'asleep' : 'offline');
 </script>
 
 <div class="head">

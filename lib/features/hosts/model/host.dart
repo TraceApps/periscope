@@ -70,6 +70,11 @@ enum Reachability {
 
   /// Not probed yet this session.
   unknown,
+
+  /// Checked, but the minute's recheck can't tell without a knock it
+  /// shouldn't have (a desktop that announces every knock, where ping
+  /// can't run or isn't answered): Recheck All asks properly.
+  untold,
 }
 
 @immutable

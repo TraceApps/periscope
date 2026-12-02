@@ -25,6 +25,7 @@
   "statusAsleep",
   "statusOffline",
   "statusChecking",
+  "statusUnknown",
   "statusWaking",
   "hostsCount",
   "hostsOnlineCount",

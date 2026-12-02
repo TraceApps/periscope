@@ -176,7 +176,9 @@
   let watching = $state({});
   const waking = (d) => !d.online && woke[d.id] && Date.now() - woke[d.id] < 90_000;
   const deviceStatus = (d) => (d.online ? (d.viewer ? 'in-use' : 'online') : d.can_wake ? 'asleep' : 'offline');
-  const hostStatus = (h) => (reach[h.id] === undefined ? 'unknown' : reach[h.id] ? 'online' : h.options?.mac ? 'asleep' : 'offline');
+  // null: checked, but the minute's recheck can't tell without a knock it
+  // shouldn't have (reach.rs); undefined: not checked yet.
+  const hostStatus = (h) => (reach[h.id] === undefined ? 'unknown' : reach[h.id] === null ? 'untold' : reach[h.id] ? 'online' : h.options?.mac ? 'asleep' : 'offline');
   const system = (d) => systemName(d.about) || t('computersUnknownSystem');
 
   // Computers that join while the list is open light up once.

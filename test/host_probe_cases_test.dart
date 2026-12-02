@@ -65,6 +65,22 @@ void main() {
     }
   });
 
+  group('what a minute\'s recheck does instead of knocking (reach.rs runs these too)', () {
+    for (final c in (doc['rechecks']! as List).cast<Map<String, Object?>>()) {
+      test(c['name']! as String, () {
+        expect(
+          ReachabilityProbe.recheckStep(
+            pingsFirst: c['pings_first']! as bool,
+            ping: c['ping'] as bool?,
+            answersPing: c['answers_ping']! as bool,
+            last: c['last'] as bool?,
+          ).name,
+          c['expect'],
+        );
+      });
+    }
+  });
+
   for (final c in (doc['cases']! as List).cast<Map<String, Object?>>()) {
     test(c['name']! as String, () {
       final input = c['input']! as String;

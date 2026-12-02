@@ -11,6 +11,9 @@ test('Online shows what answers, in use or not', () => {
 
 test('a machine still being checked shows until its answer comes', () => {
   for (const show of ['online', 'asleep', 'offline']) assert.equal(shows(show, 'unknown'), true);
+  // Checked, but a minute's recheck couldn't tell (reach.rs): the same.
+  for (const show of ['online', 'asleep', 'offline']) assert.equal(shows(show, 'untold'), true);
+  assert.equal(shows('in-use', 'untold'), false);
   assert.equal(shows('in-use', 'unknown'), false);
 });
 

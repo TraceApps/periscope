@@ -154,13 +154,21 @@ desktop that isn't known to be Windows is pinged first and its port tried
 only when the ping goes unanswered: KDE's RDP server, among others, starts
 a screen-sharing session for anything that connects, so a status check
 would fill that desktop's tray with sessions nobody opened. Hosts are
-checked when the list opens, each minute while it's showing and when you
-come back to it (the app: **Settings > Check Hosts Automatically**, on
-unless turned off; pull down or **Recheck All Hosts** asks now, which the
-web console has beside the filters, or under **More** on a phone). The server
-checks each address once a minute at most, however many tabs and people
-have the list open. The server's own computers say for themselves whether
-they're on.
+checked that way when the list opens (the app: **Settings > Check Hosts
+Automatically**, on unless turned off; pull down or **Recheck All Hosts**
+asks again, which the web console has beside the filters, or under **More**
+on a phone). Each minute while the list is showing, and when you come back
+to it, they're checked again more gently: a ping where ping works, and the
+port only when the ping can't tell (the address has never answered one, or
+a host that was down answers again), since a knock on SSH every minute is
+what sshguard and fail2ban in their stricter modes ban for. A desktop that
+would have to be knocked on reads **Unknown** until the next Recheck All.
+The server checks each address once a minute at most for everyone,
+however many tabs and people have the list open, and Recheck All at most
+once in fifteen seconds. Waiting for a host after **Wake**, its port is
+tried each time: a machine answers ping seconds before its desktop or SSH
+is ready. The server's own computers say for themselves whether they're
+on.
 
 - **Filters:** search, **Status** (All, Online, In Use, Asleep, Offline),
   **Kind** (Agent, RDP, VNC, SSH, SFTP) and **Tags**. The search box takes

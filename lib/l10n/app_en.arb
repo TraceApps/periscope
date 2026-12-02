@@ -157,6 +157,7 @@
   "statusAsleep": "Asleep",
   "statusOffline": "Offline",
   "statusChecking": "Checking",
+  "statusUnknown": "Unknown",
   "hostCardOpenTerminal": "Open Terminal",
   "hostCardOpenPage": "Open Its Page",
   "commonConnect": "Connect",

@@ -349,14 +349,16 @@ async fn wake_host(app: &Arc<App>, user: &User, ip: &ClientIp, id: i64, login: W
     Ok(Json(json!({ "ok": true, "relayed": !report.asked.is_empty(), "direct": report.direct, "through": report.asked })))
 }
 
-/// Whether one host answers, for the page waiting for it to wake: checked as
-/// the dots are (reach.rs), now.
+/// Whether one host answers, for the page waiting for it to wake: its port,
+/// knocked on now (reach.rs Checks::port). Never a ping's reply: a machine
+/// answers ping seconds into waking, long before its desktop or SSH is
+/// ready, and connecting then fails.
 pub async fn reachable(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
     require(&app)?;
     let row = usable_host(&app, &user, id)?.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."))?;
     let options = serde_json::from_str::<Value>(&row.options).unwrap_or(Value::Null);
     let up = match crate::reach::Target::of(&row.protocol, &row.address, row.port, &options) {
-        Some(target) => crate::reach::CHECKS.one(&crate::reach::Real, &target, Duration::from_secs(2)).await,
+        Some(target) => crate::reach::CHECKS.port(&crate::reach::Real, &target, Duration::from_secs(2)).await,
         None => false,
     };
     Ok(Json(json!({ "up": up })))
@@ -370,8 +372,9 @@ pub struct Recheck {
 }
 
 /// Which of the hosts this person may open answer, for the dots on the list
-/// (by id: true or false). Every one of them, each checked at most once a
-/// minute whoever asks and from however many tabs (reach.rs).
+/// (by id: true, false, or null for unknown). Every one of them, each checked
+/// at most once a minute whoever asks and from however many tabs, Recheck
+/// All at most once in fifteen seconds (reach.rs).
 pub async fn reachable_all(State(app): State<Arc<App>>, user: User, Query(q): Query<Recheck>) -> ApiResult<Json<Value>> {
     require(&app)?;
     let hosts: Vec<(i64, crate::reach::Target)> = {
@@ -381,9 +384,10 @@ pub async fn reachable_all(State(app): State<Arc<App>>, user: User, Query(q): Qu
             .filter_map(|h| Some((h["id"].as_i64()?, crate::reach::Target::of(h["protocol"].as_str()?, h["address"].as_str()?, h["port"].as_i64()?, &h["options"])?)))
             .collect()
     };
-    let found = crate::reach::CHECKS.all(&crate::reach::Real, user.id, &hosts, q.fresh.is_some()).await;
-    // A host with nothing to check (a port that can't be one) isn't up.
-    let out: serde_json::Map<String, Value> = hosts.iter().map(|(id, _)| (id.to_string(), json!(found.get(id).copied().unwrap_or(false)))).collect();
+    let found = crate::reach::CHECKS.all(&crate::reach::Real, &hosts, q.fresh.is_some()).await;
+    // A host with nothing to check (a port that can't be one) isn't up; one
+    // that can't be told without a knock it shouldn't have is null.
+    let out: serde_json::Map<String, Value> = hosts.iter().map(|(id, _)| (id.to_string(), json!(found.get(id).copied().unwrap_or(Some(false))))).collect();
     Ok(Json(Value::Object(out)))
 }
 

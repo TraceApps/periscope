@@ -61,9 +61,11 @@ class HostWakeJob extends WakeJob {
   @override
   Future<WakeResult> send() => _sender.send();
 
+  /// Its port, knocked on each time: a machine answers ping seconds before
+  /// its desktop or SSH listens, and connecting then would fail.
   @override
   Future<bool> isUp() async =>
-      await _probe.probe(host) == Reachability.reachable;
+      await _probe.port(host) == Reachability.reachable;
 
   @override
   String waiting(AppLocalizations l, int count, String elapsed) =>

@@ -40,7 +40,7 @@
   const word = $derived(
     item.waking ? t('statusWaking')
       : item.viewer ? t('computerInUse', { who: item.viewer })
-      : { online: t('statusOnline'), asleep: t('statusAsleep'), offline: t('statusOffline'), unknown: t('statusChecking') }[item.status] ?? t('statusChecking'),
+      : { online: t('statusOnline'), asleep: t('statusAsleep'), offline: t('statusOffline'), unknown: t('statusChecking'), untold: t('statusUnknown') }[item.status] ?? t('statusChecking'),
   );
   // What the card does when it's tapped, in words, for the hint and readers.
   // What tapping it does, in words, for the hint and screen readers: off

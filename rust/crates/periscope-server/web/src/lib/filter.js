@@ -158,7 +158,7 @@ export const has = (query, token) => parts(query.toLowerCase()).includes(token.t
  *  its answer comes, rather than vanishing; In Use is only ever an agent's. */
 export function shows(show, status) {
   if (show === 'all') return true;
-  if (status === 'unknown') return show !== 'in-use';
+  if (status === 'unknown' || status === 'untold') return show !== 'in-use';
   if (show === 'online') return status === 'online' || status === 'in-use';
   return status === show;
 }

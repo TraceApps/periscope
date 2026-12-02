@@ -51,7 +51,10 @@ class StatusDot extends StatelessWidget {
       ),
       Reachability.sleeping => (c.sleeping, _Shape.crescent),
       Reachability.unreachable => (c.unreachable, _Shape.ring),
-      Reachability.unknown => (c.textFaint, _Shape.dotted),
+      Reachability.unknown || Reachability.untold => (
+        c.textFaint,
+        _Shape.dotted,
+      ),
     };
 
     Widget dot = SizedBox(
@@ -72,6 +75,7 @@ class StatusDot extends StatelessWidget {
         Reachability.sleeping => l.statusAsleep,
         Reachability.unreachable => l.statusOffline,
         Reachability.unknown => l.statusChecking,
+        Reachability.untold => l.statusUnknown,
       },
       child: dot,
     );

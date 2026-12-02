@@ -161,6 +161,7 @@ class StatusPill extends StatelessWidget {
       Reachability.sleeping => (context.l10n.statusAsleep, c.sleeping),
       Reachability.unreachable => (context.l10n.statusOffline, c.textFaint),
       Reachability.unknown => (context.l10n.statusChecking, c.textFaint),
+      Reachability.untold => (context.l10n.statusUnknown, c.textFaint),
     };
     // Over a preview: a dark glass pill in the dark theme, a light one in
     // the light theme, so the dot's color reads on any picture.
@@ -577,6 +578,7 @@ class _HostCardState extends State<HostCard>
       Reachability.sleeping => (l.statusAsleep, c.sleeping),
       Reachability.unreachable => (l.statusOffline, c.textSecondary),
       Reachability.unknown => (l.statusChecking, c.textSecondary),
+      Reachability.untold => (l.statusUnknown, c.textSecondary),
     };
   }
 
