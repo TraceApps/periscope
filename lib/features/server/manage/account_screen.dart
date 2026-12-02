@@ -25,11 +25,16 @@ import '../provider_logo.dart';
 import '../sso_flow.dart';
 import '../server_settings.dart';
 import 'manage_common.dart';
+import 'signed_in.dart';
 
 class _Account {
-  const _Account(this.me, this.sso);
+  const _Account(this.me, this.sso, this.sessions);
   final Map<String, Object?> me;
   final Map<String, Object?> sso;
+
+  /// Where the account is signed in (Signed-In Devices); null from a
+  /// server from before it kept them.
+  final List<Map<String, Object?>>? sessions;
 }
 
 /// Your own account on the server: name, email, password, two-step
@@ -59,7 +64,60 @@ class _AccountScreenState extends State<AccountScreen>
   Future<_Account> fetch() async {
     final me = await _server.api('GET', '/me') as Map;
     final sso = await _server.api('GET', '/me/sso') as Map;
-    return _Account(me.cast<String, Object?>(), sso.cast<String, Object?>());
+    List<Map<String, Object?>>? sessions;
+    try {
+      final body = await _server.api('GET', '/me/sessions') as Map;
+      sessions = <Map<String, Object?>>[
+        for (final s in body['sessions'] as List)
+          (s as Map).cast<String, Object?>(),
+      ];
+    } on ServerException catch (e) {
+      // An older server has no such list: the group is left out.
+      if (!e.missing) rethrow;
+    }
+    return _Account(
+      me.cast<String, Object?>(),
+      sso.cast<String, Object?>(),
+      sessions,
+    );
+  }
+
+  /// One sign-in ended ([session]), or every one but this device's (null).
+  Future<void> _endSignIn(Map<String, Object?>? session) async {
+    final l = context.l10n;
+    final name = session == null ? '' : signedInName(l, session);
+    if (!await confirmAction(
+      context,
+      title: session == null
+          ? l.accountDeviceEndAllTitle
+          : l.accountDeviceEndTitle,
+      body: session == null
+          ? l.accountDeviceEndAllBody
+          : l.accountDeviceEndBody(name),
+      action: session == null ? l.accountDeviceEndAll : l.accountDeviceEnd,
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    await attempt(context, () async {
+      if (session == null) {
+        final r = await _server.api('DELETE', '/me/sessions') as Map;
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              l.accountDevicesEnded((r['ended'] as num?)?.toInt() ?? 0),
+            ),
+          ),
+        );
+      } else {
+        await _server.api('DELETE', '/me/sessions/${session['id']}');
+        messenger.showSnackBar(
+          SnackBar(content: Text(l.accountDeviceEnded(name))),
+        );
+      }
+    });
+    await reload();
   }
 
   /// Your photo: picked, cut to a square here, and kept by the server (the
@@ -565,6 +623,34 @@ class _AccountScreenState extends State<AccountScreen>
           ],
         ],
       ),
+      if (a.sessions case final sessions?)
+        SettingsGroup(
+          title: l.accountDevices,
+          footer: l.accountDevicesBody,
+          action: sessions.any((s) => s['current'] != true)
+              ? TextButton(
+                  onPressed: () => unawaited(_endSignIn(null)),
+                  child: Text(l.accountDeviceEndAll),
+                )
+              : null,
+          children: <Widget>[
+            for (final s in sessions)
+              SettingsRow(
+                icon: signedInIcon(s),
+                title: signedInName(l, s),
+                subtitle: <String>[
+                  if (s['current'] == true) l.accountDeviceThis,
+                  ...signedInLines(l, s),
+                ].join('\n'),
+                trailing: s['current'] == true
+                    ? null
+                    : OutlinedButton(
+                        onPressed: () => unawaited(_endSignIn(s)),
+                        child: Text(l.accountDeviceEnd),
+                      ),
+              ),
+          ],
+        ),
     ];
   }
 }

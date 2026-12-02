@@ -373,7 +373,7 @@
    "glyph": "folder-user"
   },
   {
-   "meaning": "This device",
+   "meaning": "This device, and a device signed in with the app",
    "glyph": "laptop",
    "states": [
     "device-mobile"
@@ -921,7 +921,7 @@
    "glyph": "sparkle"
   },
   {
-   "meaning": "Web console",
+   "meaning": "Web console, and a browser signed in to it",
    "glyph": "browser"
   },
   {

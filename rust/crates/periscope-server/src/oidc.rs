@@ -170,14 +170,24 @@ pub struct Redeem {
 /// SHA-256 it sent when it started, for its session. The link can reach
 /// another app on the phone (anything can claim periscope://); the secret
 /// can't.
-pub async fn redeem(Json(r): Json<Redeem>) -> ApiResult<Json<Value>> {
+pub async fn redeem(State(app): State<Arc<App>>, headers: HeaderMap, ip: ClientIp, Json(r): Json<Redeem>) -> ApiResult<Json<Value>> {
+    let token = redeemed(&r)?;
+    // Made in the system browser, the app's from here: Signed-In Devices
+    // names the app, not the browser it went through.
+    crate::signed_in::taken_by(&app, &token, &crate::signed_in::From::of(&headers, &ip));
+    Ok(Json(json!({ "token": token })))
+}
+
+/// The session a one-time code stands for, given to whoever holds the
+/// secret it was started with; the code is used up either way.
+fn redeemed(r: &Redeem) -> ApiResult<String> {
     let found = {
         let mut all = handoffs().lock().unwrap();
         all.retain(|_, (_, _, at)| at.elapsed() < HANDOFF_FOR);
         all.remove(&r.code)
     };
     match found {
-        Some((token, challenge, _)) if challenge_of(&r.verifier) == challenge => Ok(Json(json!({ "token": token }))),
+        Some((token, challenge, _)) if challenge_of(&r.verifier) == challenge => Ok(token),
         _ => Err(ApiError::new(StatusCode::BAD_REQUEST, "That sign-in ran out. Try again.")),
     }
 }
@@ -611,7 +621,7 @@ pub async fn callback(
             return failed(for_app, ret, &message);
         }
     };
-    let token = match start_session(&app, uid) {
+    let token = match start_session(&app, uid, &crate::signed_in::From::of(&headers, &ip)) {
         Ok(t) => t,
         Err(e) => {
             crate::log_line!("sso: no session: {e:#}");
@@ -1295,16 +1305,16 @@ mod tests {
         let put = |code: &str| {
             handoffs().lock().unwrap().insert(code.to_owned(), ("session".to_owned(), challenge_of(verifier), Instant::now()));
         };
-        let ask = |code: &str, v: &str| redeem(Json(Redeem { code: code.to_owned(), verifier: v.to_owned() }));
+        let ask = |code: &str, v: &str| redeemed(&Redeem { code: code.to_owned(), verifier: v.to_owned() });
         put("c1");
-        assert!(ask("c1", "not-the-secret-not-the-secret-not-the-secret").await.is_err());
-        assert!(ask("c1", verifier).await.is_err(), "a wrong try uses the code up");
+        assert!(ask("c1", "not-the-secret-not-the-secret-not-the-secret").is_err());
+        assert!(ask("c1", verifier).is_err(), "a wrong try uses the code up");
         put("c2");
-        match ask("c2", verifier).await {
-            Ok(Json(v)) => assert_eq!(v["token"], "session"),
+        match ask("c2", verifier) {
+            Ok(token) => assert_eq!(token, "session"),
             Err(_) => panic!("the right secret should redeem it"),
         }
-        assert!(ask("c2", verifier).await.is_err(), "and so does a right one");
+        assert!(ask("c2", verifier).is_err(), "and so does a right one");
     }
 
     #[test]

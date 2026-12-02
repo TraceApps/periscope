@@ -127,6 +127,8 @@ pub const KINDS: &[&str] = &[
     "device_kept",
     "device_removed",
     "device_shared",
+    "device_signed_out",
+    "devices_signed_out",
     "diagnostics_off",
     "diagnostics_on",
     "display_support",

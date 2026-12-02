@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/settings/settings_store.dart';
+import '../../core/platform/user_agent.dart';
 import '../../l10n/l10n.dart';
 import '../hosts/model/host.dart';
 import '../hosts/model/host_os.dart';
@@ -353,7 +354,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     required this.settings,
     required this.vault,
     http.Client? client,
-  }) : _client = client ?? http.Client();
+  }) : _client = NamedClient(client ?? http.Client());
 
   final SettingsStore settings;
   final Vault vault;

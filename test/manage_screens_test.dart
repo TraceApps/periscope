@@ -195,6 +195,37 @@ class _Fake {
           ],
           'available': <Object>[],
         });
+      case ('GET', '/api/me/sessions'):
+        return ok({
+          'sessions': [
+            {
+              'id': 'aaaa',
+              'current': true,
+              'client': 'Periscope',
+              'system': 'Linux',
+              'app': true,
+              'address': '192.0.2.4',
+              'created': 1700000000,
+              'used': 1700000000,
+            },
+            {
+              'id': 'bbbb',
+              'current': false,
+              'client': 'Firefox',
+              'system': 'Windows',
+              'app': false,
+              'address': '203.0.113.7',
+              'created': 1700000000,
+              'used': 1700000000,
+            },
+            // From before the server kept any of it.
+            {'id': 'cccc', 'current': false, 'app': false},
+          ],
+        });
+      case ('DELETE', '/api/me/sessions/bbbb'):
+        return ok({'ok': true});
+      case ('DELETE', '/api/me/sessions'):
+        return ok({'ended': 2});
       case ('GET', '/api/devices'):
         if (holdDevices case final hold?) await hold.future;
         return ok({'devices': devices ?? <Object?>[desk, laptop]});
@@ -2307,6 +2338,54 @@ void main() {
     expect(find.text('jay@example.com'), findsWidgets);
     expect(find.text('On. 7 recovery codes left.'), findsOneWidget);
     expect(find.text('Dex'), findsOneWidget);
+  });
+
+  testWidgets('account lists where it is signed in, and ends one or the others', (
+    tester,
+  ) async {
+    final fake = await open(tester, const _Launcher());
+    await tester.tap(find.text('Account'));
+    await settle(tester);
+    await tester.scrollUntilVisible(
+      find.text('Unknown device'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Signed-In Devices'), findsOneWidget);
+    expect(find.text('Periscope on Linux'), findsOneWidget);
+    expect(find.textContaining('This Device'), findsOneWidget);
+    expect(find.text('Firefox on Windows'), findsOneWidget);
+    expect(find.textContaining('from 203.0.113.7'), findsOneWidget);
+    // This device has no End; the other two do.
+    expect(find.widgetWithText(OutlinedButton, 'End'), findsNWidgets(2));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'End').first);
+    await tester.pumpAndSettle();
+    expect(find.text('End This Sign-In?'), findsOneWidget);
+    expect(find.textContaining('Firefox on Windows is signed out'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'End'));
+    await settle(tester);
+    expect(fake.changes.last, ('DELETE', '/api/me/sessions/bbbb', ''));
+    expect(find.text('Signed out Firefox on Windows.'), findsOneWidget);
+    await tester.tap(find.text('End All Others'));
+    await tester.pumpAndSettle();
+    expect(find.text('End All Other Sign-Ins?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'End All Others'));
+    await settle(tester);
+    expect(fake.changes.last, ('DELETE', '/api/me/sessions', ''));
+  });
+
+  testWidgets('account on a server from before Signed-In Devices leaves it out', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      const _Launcher(),
+      missing: const <String>{'/api/me/sessions'},
+    );
+    await tester.tap(find.text('Account'));
+    await settle(tester);
+    expect(find.text('Jay'), findsWidgets);
+    expect(find.text('Signed-In Devices'), findsNothing);
   });
 }
 

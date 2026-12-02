@@ -258,6 +258,20 @@ it's off.
 An admin can turn it off for someone who's locked out (their phone lost,
 with their recovery codes): the shield button beside them in **People**.
 
+### Signed-in devices
+
+**Account > Signed-In Devices** (in the app and the web console) lists
+everywhere your account is signed in: the browser or the Periscope app and
+its system ("Firefox on Linux", "Periscope on Android"), when it signed in,
+and when and from which address it was last used. The one you're looking
+from is marked **This Device**. **End** signs one out, and **End All
+Others** every one but this: each is signed out the next time it asks the
+server for anything, and both are recorded in Activity. A session it has
+open to a computer keeps running until it's ended from **Sessions**.
+A sign-in made before the server kept these shows as "Unknown device"
+until it's next used; changing your password still signs every other one
+out.
+
 ### Email
 
 Email is optional. With an SMTP server set up (Server > **Email**: server,
@@ -1144,8 +1158,8 @@ Windows), in the same sidebar, with what your role can do on the web. On a
 phone, **You** lists the ones its four tabs leave out:
 
 - **Everyone:** **Account** (in the menu under you; name, email, password, two-step verification with
-  its QR code and recovery codes, and the single sign-on accounts you can
-  sign in with, added through the browser) and **Computers** (search, add a
+  its QR code and recovery codes, the single sign-on accounts you can
+  sign in with, added through the browser, and Signed-In Devices) and **Computers** (search, add a
   computer with an install link, and open one to rename it, change its group,
   tags, notes and whether it asks first, share it with Control, Files and
   Clipboard rights, wake it, turn on detailed logging, save its log, see its

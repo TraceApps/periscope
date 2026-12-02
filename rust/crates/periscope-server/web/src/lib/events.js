@@ -2,6 +2,7 @@
 // page alike: the app's words, by the same keys (lib/features/server/
 // manage/events.dart, describeEvent), so the two read the same.
 import { t } from './i18n.js';
+import { deviceName } from './signed-in.js';
 
 export const duration = (s) => {
   if (s < 60) return t('evSeconds', { n: s });
@@ -67,6 +68,15 @@ export function describe(e) {
       return { icon: 'lifebuoy', text: t('evRecoveryCodes', { who }) };
     case 'sign_out':
       return { icon: 'sign-out', text: t('evSignOut', { who }) };
+    case 'device_signed_out':
+      return {
+        icon: 'sign-out',
+        text: has('address')
+          ? t('evDeviceSignedOutAt', { who, device: deviceName(d), address: s('address') })
+          : t('evDeviceSignedOut', { who, device: deviceName(d) }),
+      };
+    case 'devices_signed_out':
+      return { icon: 'sign-out', text: t('evDevicesSignedOut', { who, count: d.count ?? 0 }) };
     case 'password_changed':
       return { icon: 'password', text: t('evPasswordChanged', { who }) };
     case 'password_reset':

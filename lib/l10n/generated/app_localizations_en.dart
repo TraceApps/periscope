@@ -4876,6 +4876,97 @@ class AppLocalizationsEn extends AppLocalizations {
       'You won\'t be able to sign in with it any more.';
 
   @override
+  String get accountDevices => 'Signed-In Devices';
+
+  @override
+  String get accountDevicesBody =>
+      'Everywhere your account is signed in. Ending one signs that device out the next time it\'s used.';
+
+  @override
+  String accountDeviceOn(String client, String system) {
+    return '$client on $system';
+  }
+
+  @override
+  String get accountDeviceUnknown => 'Unknown device';
+
+  @override
+  String get accountDeviceThis => 'This Device';
+
+  @override
+  String accountDeviceUsed(String when) {
+    return 'Last used: $when';
+  }
+
+  @override
+  String accountDeviceUsedFrom(String when, String address) {
+    return 'Last used: $when, from $address';
+  }
+
+  @override
+  String accountDeviceMade(String when) {
+    return 'Signed in: $when';
+  }
+
+  @override
+  String get accountDeviceEnd => 'End';
+
+  @override
+  String get accountDeviceEndAll => 'End All Others';
+
+  @override
+  String get accountDeviceEndTitle => 'End This Sign-In?';
+
+  @override
+  String accountDeviceEndBody(String device) {
+    return '$device is signed out the next time it\'s used. A session it has open to a computer keeps running until it\'s ended from Sessions.';
+  }
+
+  @override
+  String get accountDeviceEndAllTitle => 'End All Other Sign-Ins?';
+
+  @override
+  String get accountDeviceEndAllBody =>
+      'Every device but this one is signed out the next time it\'s used. Sessions they have open to computers keep running until they\'re ended from Sessions.';
+
+  @override
+  String accountDeviceEnded(String device) {
+    return 'Signed out $device.';
+  }
+
+  @override
+  String accountDevicesEnded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count other devices signed out.',
+      one: '1 other device signed out.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String evDeviceSignedOut(String who, String device) {
+    return '$who signed out $device';
+  }
+
+  @override
+  String evDeviceSignedOutAt(String who, String device, String address) {
+    return '$who signed out $device ($address)';
+  }
+
+  @override
+  String evDevicesSignedOut(String who, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$who signed out $count other devices',
+      one: '$who signed out 1 other device',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String evConnect(String from, String pc) {
     return '$from connected to $pc';
   }

@@ -160,12 +160,13 @@ pub(crate) fn stored(token: &str) -> String {
     crate::devices::secret_hash(token)
 }
 
-/// A new session for [user]: its token.
-pub(crate) fn start_session(app: &App, user: i64) -> anyhow::Result<String> {
+/// A new session for [user], made from [from] (signed_in.rs): its token.
+pub(crate) fn start_session(app: &App, user: i64, from: &crate::signed_in::From) -> anyhow::Result<String> {
     let token = token(32);
     app.db.lock().unwrap().execute(
-        "INSERT INTO sessions (token, user_id, expires) VALUES (?1, ?2, ?3)",
-        params![stored(&token), user, now() + SESSION_DAYS * 86_400],
+        "INSERT INTO sessions (token, user_id, expires, created, used, address, client, system, app)
+         VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?8)",
+        params![stored(&token), user, now() + SESSION_DAYS * 86_400, now(), from.address, from.client, from.system, from.app],
     )?;
     Ok(token)
 }
@@ -176,6 +177,7 @@ impl FromRequestParts<Arc<App>> for User {
     async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Self::Rejection> {
         let signed_out = || ApiError::new(StatusCode::UNAUTHORIZED, "Sign in first.");
         let token = stored(&cookie_token(&parts.headers).ok_or_else(signed_out)?);
+        let Ok(ip) = ClientIp::from_request_parts(parts, app).await;
         let db = app.db.lock().unwrap();
         let user = db
             .query_row(
@@ -194,10 +196,11 @@ impl FromRequestParts<Arc<App>> for User {
             )
             .optional()?
             .ok_or_else(signed_out)?;
-        // Used: good for another stretch from now.
+        // Used: good for another stretch from now, and when and where from
+        // is kept for Signed-In Devices.
         db.execute(
-            "UPDATE sessions SET expires = ?1 WHERE token = ?2",
-            params![now() + SESSION_DAYS * 86_400, token],
+            "UPDATE sessions SET expires = ?1, used = ?3, address = COALESCE(?4, address) WHERE token = ?2",
+            params![now() + SESSION_DAYS * 86_400, token, now(), ip.0],
         )?;
         db.execute("UPDATE users SET last_active = ?1 WHERE id = ?2", params![now(), user.id])?;
         Ok(user)
@@ -376,7 +379,7 @@ fn strength(password: &str, mine: &[&str], required: bool) -> Value {
 }
 
 /// The first account, an admin; refused once there is one.
-pub async fn setup(State(app): State<Arc<App>>, ip: ClientIp, Json(s): Json<Setup>) -> ApiResult<Response> {
+pub async fn setup(State(app): State<Arc<App>>, ip: ClientIp, headers: HeaderMap, Json(s): Json<Setup>) -> ApiResult<Response> {
     app.limits.check(&ip, Guess::Code)?;
     {
         let code = app.setup_code.lock().unwrap();
@@ -408,7 +411,7 @@ pub async fn setup(State(app): State<Arc<App>>, ip: ClientIp, Json(s): Json<Setu
     };
     // Set up: the code is done with.
     *app.setup_code.lock().unwrap() = None;
-    let token = start_session(&app, id)?;
+    let token = start_session(&app, id, &crate::signed_in::From::of(&headers, &ip))?;
     if s.app {
         return Ok(Json(json!({ "ok": true, "token": token })).into_response());
     }
@@ -430,7 +433,7 @@ pub struct Login {
     code: Option<String>,
 }
 
-pub async fn login(State(app): State<Arc<App>>, ip: ClientIp, Json(l): Json<Login>) -> ApiResult<Response> {
+pub async fn login(State(app): State<Arc<App>>, ip: ClientIp, headers: HeaderMap, Json(l): Json<Login>) -> ApiResult<Response> {
     // An admin may have turned passwords off, once a provider is working.
     if !crate::oidc::password_login(&app) {
         return Err(ApiError::new(
@@ -519,7 +522,7 @@ pub async fn login(State(app): State<Arc<App>>, ip: ClientIp, Json(l): Json<Logi
     // Their own slate is clean; the count across everyone runs out by itself
     // (or a right guess among wrong ones would wipe it for the guesser).
     app.failures.lock().unwrap().remove(&key);
-    let token = start_session(&app, id)?;
+    let token = start_session(&app, id, &crate::signed_in::From::of(&headers, &ip))?;
     activity::record(
         &app.db.lock().unwrap(),
         Actor::Named(id, &name),

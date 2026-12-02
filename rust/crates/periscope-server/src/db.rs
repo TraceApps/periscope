@@ -316,6 +316,16 @@ const STEPS: &[&str] = &[
     "ALTER TABLE users ADD COLUMN email_proven INTEGER NOT NULL DEFAULT 0;
      UPDATE users SET email_proven = 1 WHERE email IS NOT NULL AND password = ''
        AND EXISTS (SELECT 1 FROM oidc_links l WHERE l.user_id = users.id AND l.email = users.email COLLATE NOCASE);",
+    // 39: what Account > Signed-In Devices shows of each sign-in
+    // (signed_in.rs): when it was made and last used, the address it was
+    // last used from, and the browser or app and system it was made with.
+    // The ones from before keep none of it ("Unknown device").
+    "ALTER TABLE sessions ADD COLUMN created INTEGER;
+     ALTER TABLE sessions ADD COLUMN used INTEGER;
+     ALTER TABLE sessions ADD COLUMN address TEXT;
+     ALTER TABLE sessions ADD COLUMN client TEXT;
+     ALTER TABLE sessions ADD COLUMN system TEXT;
+     ALTER TABLE sessions ADD COLUMN app INTEGER NOT NULL DEFAULT 0;",
 ];
 
 /// How many steps there are: the newest layout this server knows.

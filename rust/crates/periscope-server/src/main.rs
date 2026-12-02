@@ -58,6 +58,7 @@ mod sync;
 mod terminal_tools;
 mod settings;
 mod share;
+mod signed_in;
 mod two_step;
 mod wake_router;
 mod web;
@@ -194,6 +195,8 @@ async fn main() -> Result<()> {
         .route("/email/test", post(email::test))
         .route("/alerts", get(alerts::get).put(alerts::set))
         .route("/alerts/test", post(alerts::test))
+        .route("/me/sessions", get(signed_in::list).delete(signed_in::end_others))
+        .route("/me/sessions/{id}", axum::routing::delete(signed_in::end))
         .route("/me/sso", get(oidc::mine))
         .route("/me/sso/link-ticket", post(oidc::link_ticket))
         .route("/me/sso/{provider}", axum::routing::delete(oidc::unlink))

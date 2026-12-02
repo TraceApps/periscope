@@ -2,6 +2,7 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
+import 'signed_in.dart';
 
 /// What an activity entry says, its icon, and whether it's a warning.
 class EventLine {
@@ -128,6 +129,18 @@ EventLine describeEvent(
       return EventLine(PsIcons.lifebuoy, l.evRecoveryCodes(who));
     case 'sign_out':
       return EventLine(PsIcons.signOut, l.evSignOut(who));
+    case 'device_signed_out':
+      return EventLine(
+        PsIcons.signOut,
+        has('address')
+            ? l.evDeviceSignedOutAt(who, signedInName(l, d), s('address'))
+            : l.evDeviceSignedOut(who, signedInName(l, d)),
+      );
+    case 'devices_signed_out':
+      return EventLine(
+        PsIcons.signOut,
+        l.evDevicesSignedOut(who, (d['count'] as num?)?.toInt() ?? 0),
+      );
     case 'password_changed':
       return EventLine(PsIcons.password, l.evPasswordChanged(who));
     case 'password_reset':

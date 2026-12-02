@@ -49,6 +49,8 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'sign_in',
     'sign_in_failed',
     'sign_out',
+    'device_signed_out',
+    'devices_signed_out',
     'password_changed',
     'password_reset',
     'two_step_on',

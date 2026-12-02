@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/platform/user_agent.dart';
 import '../../l10n/l10n.dart';
 import 'periscope_server.dart';
 
@@ -52,7 +53,11 @@ class SsoFlow {
       r = await http
           .post(
             Uri.parse('$base/api/auth/redeem'),
-            headers: const <String, String>{'Content-Type': 'application/json'},
+            headers: <String, String>{
+              'Content-Type': 'application/json',
+              // Signed-In Devices names this sign-in by it.
+              'User-Agent': periscopeUserAgent,
+            },
             body: jsonEncode(<String, String>{
               'code': code,
               'verifier': verifier,

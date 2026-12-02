@@ -8152,6 +8152,120 @@ abstract class AppLocalizations {
   /// **'You won\'t be able to sign in with it any more.'**
   String get accountSignInRemoveBody;
 
+  /// No description provided for @accountDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed-In Devices'**
+  String get accountDevices;
+
+  /// No description provided for @accountDevicesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Everywhere your account is signed in. Ending one signs that device out the next time it\'s used.'**
+  String get accountDevicesBody;
+
+  /// No description provided for @accountDeviceOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{client} on {system}'**
+  String accountDeviceOn(String client, String system);
+
+  /// No description provided for @accountDeviceUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown device'**
+  String get accountDeviceUnknown;
+
+  /// No description provided for @accountDeviceThis.
+  ///
+  /// In en, this message translates to:
+  /// **'This Device'**
+  String get accountDeviceThis;
+
+  /// No description provided for @accountDeviceUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Last used: {when}'**
+  String accountDeviceUsed(String when);
+
+  /// No description provided for @accountDeviceUsedFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Last used: {when}, from {address}'**
+  String accountDeviceUsedFrom(String when, String address);
+
+  /// No description provided for @accountDeviceMade.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in: {when}'**
+  String accountDeviceMade(String when);
+
+  /// No description provided for @accountDeviceEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get accountDeviceEnd;
+
+  /// No description provided for @accountDeviceEndAll.
+  ///
+  /// In en, this message translates to:
+  /// **'End All Others'**
+  String get accountDeviceEndAll;
+
+  /// No description provided for @accountDeviceEndTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'End This Sign-In?'**
+  String get accountDeviceEndTitle;
+
+  /// No description provided for @accountDeviceEndBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{device} is signed out the next time it\'s used. A session it has open to a computer keeps running until it\'s ended from Sessions.'**
+  String accountDeviceEndBody(String device);
+
+  /// No description provided for @accountDeviceEndAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'End All Other Sign-Ins?'**
+  String get accountDeviceEndAllTitle;
+
+  /// No description provided for @accountDeviceEndAllBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Every device but this one is signed out the next time it\'s used. Sessions they have open to computers keep running until they\'re ended from Sessions.'**
+  String get accountDeviceEndAllBody;
+
+  /// No description provided for @accountDeviceEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out {device}.'**
+  String accountDeviceEnded(String device);
+
+  /// No description provided for @accountDevicesEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 other device signed out.} other{{count} other devices signed out.}}'**
+  String accountDevicesEnded(int count);
+
+  /// No description provided for @evDeviceSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} signed out {device}'**
+  String evDeviceSignedOut(String who, String device);
+
+  /// No description provided for @evDeviceSignedOutAt.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} signed out {device} ({address})'**
+  String evDeviceSignedOutAt(String who, String device, String address);
+
+  /// No description provided for @evDevicesSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{who} signed out 1 other device} other{{who} signed out {count} other devices}}'**
+  String evDevicesSignedOut(String who, int count);
+
   /// No description provided for @evConnect.
   ///
   /// In en, this message translates to:

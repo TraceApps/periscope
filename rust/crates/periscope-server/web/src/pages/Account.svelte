@@ -13,6 +13,7 @@
   import Modal from '../lib/Modal.svelte';
   import Copy from '../lib/Copy.svelte';
   import SignInMethods from '../lib/SignInMethods.svelte';
+  import SignedInDevices from '../lib/SignedInDevices.svelte';
   import SyncCard from '../lib/SyncCard.svelte';
   import WakeRoutersCard from '../lib/WakeRoutersCard.svelte';
   import { toast } from '../lib/toast.svelte.js';
@@ -280,6 +281,8 @@
       {/if}
     </div>
   </section>
+
+  <SignedInDevices />
 </div>
 
 {#if setup}

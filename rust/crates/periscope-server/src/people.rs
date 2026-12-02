@@ -293,6 +293,7 @@ pub struct Accept {
 pub async fn accept(
     State(app): State<Arc<App>>,
     ip: ClientIp,
+    headers: HeaderMap,
     Path(t): Path<String>,
     Json(a): Json<Accept>,
 ) -> ApiResult<Response> {
@@ -367,7 +368,7 @@ pub async fn accept(
     if !sign_in {
         return Ok(Json(json!({ "ok": true, "sign_in": true })).into_response());
     }
-    let session = start_session(&app, id)?;
+    let session = start_session(&app, id, &crate::signed_in::From::of(&headers, &ip))?;
     if a.app {
         return Ok(Json(json!({ "ok": true, "token": session })).into_response());
     }
