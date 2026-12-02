@@ -2831,8 +2831,10 @@ function wireMore(send, pcNow, files) {
     '-',
     { label: 'Disconnect', icon: 'plugs', act: async () => { if (await askLeave()) disconnect({ home: true }); } },
   ]));
-  // The tab closed: gone on purpose, too.
-  addEventListener('pagehide', e => { if (!e.persisted) { send('L 1'); tabs.gone(); } });
+  // The tab closed: gone, too, but maybe only reloading (a pagehide can't
+  // tell), so "L 2": Lock on Disconnect gives it a drop's wait to come
+  // back, and locks at once only for Disconnect ("L 1", sent by it).
+  addEventListener('pagehide', e => { if (!e.persisted) { send('L 2'); tabs.gone(); } });
   // Reconnect is asked for, so it goes ahead even after a Disconnect, or
   // another device or the server taking the session (they wait for it).
   document.getElementById('again').addEventListener('click', () => { leaving = false; reconnect({ asked: true }); });

@@ -872,7 +872,7 @@ impl Session {
         let now = Instant::now();
         for ev in text.lines().filter_map(wire::parse) {
             match ev {
-                InputEvent::Leaving => leaving = true,
+                InputEvent::Leaving(_) => leaving = true,
                 InputEvent::Sound(on) => v.hears = on,
                 InputEvent::Point { x, y } if v.stage == Stage::In => points.push((x, y)),
                 InputEvent::Paused(p) => v.paused = p,

@@ -324,7 +324,7 @@ mod tests {
         assert_eq!(r.err().map(|e| e.0), Some(StatusCode::NOT_FOUND));
         assert_eq!(sessions(&app).len(), 3);
         // His own second one: gone, and what it had open closes at once.
-        end(State(app.clone()), user(1), ClientIp::default(), Path(handle(&a2).to_owned())).await.unwrap();
+        let _ = end(State(app.clone()), user(1), ClientIp::default(), Path(handle(&a2).to_owned())).await.unwrap();
         tokio::time::timeout(std::time::Duration::from_secs(2), alex_two).await.expect("the terminal closes").unwrap();
         let mut left = vec![a1.clone(), b1.clone()];
         left.sort();

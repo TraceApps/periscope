@@ -77,10 +77,10 @@ mod tests {
         assert_eq!(set_as(person(3, "member"), 7, true).await.err().map(|e| e.0), Some(StatusCode::NOT_FOUND));
         assert!(told.try_recv().is_err(), "nothing sent");
         // Its owner and an admin: sent to the computer, in Activity.
-        set_as(person(2, "member"), 7, true).await.unwrap();
+        let _ = set_as(person(2, "member"), 7, true).await.unwrap();
         let m: Value = serde_json::from_str(&told.try_recv().unwrap()).unwrap();
         assert_eq!((m["type"].as_str(), m["on"].as_bool()), (Some("lock_on_disconnect"), Some(true)));
-        set_as(person(1, "admin"), 7, false).await.unwrap();
+        let _ = set_as(person(1, "admin"), 7, false).await.unwrap();
         assert!(told.try_recv().is_ok());
         let kinds: i64 = app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM events WHERE kind = 'lock_on_disconnect'", [], |r| r.get(0)).unwrap();
         assert_eq!(kinds, 2);

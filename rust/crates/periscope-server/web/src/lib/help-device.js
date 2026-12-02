@@ -412,7 +412,7 @@ export class HelpDevice {
     } else if (l.startsWith('r ')) {
       const fps = Number(l.slice(2));
       if (fps > 0) this.track.applyConstraints({ frameRate: { max: fps } }).catch(() => {});
-    } else if (l === 'L 1') {
+    } else if (l === 'L 1' || l === 'L 2') {
       this.gone(v);
     }
   }

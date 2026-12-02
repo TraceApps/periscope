@@ -377,8 +377,9 @@ In a session:
   find your session open. Each computer has a default for it on its page in
   the app and the web console (off unless turned on); the menu changes it
   for your session only, and a reconnect keeps your choice. Disconnecting,
-  or **End Session** from Sessions, locks it at once; a connection that
-  drops locks it about 50 seconds after it goes (the agent notices a drop
+  or **End Session** from Sessions, locks it at once; closing or reloading
+  the browser tab counts as a drop (a reload is back at once), and a
+  connection that drops locks it about 50 seconds after it goes (the agent notices a drop
   after about 20 seconds, then gives the viewer 30 more to come back). The menu item is offered
   only to the computer's owner and admins, but the computer's default
   locks it after anyone who can control it; never after someone who may

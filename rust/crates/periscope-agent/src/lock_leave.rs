@@ -88,7 +88,8 @@ pub struct Present<'a> {
     pub who: &'a str,
     /// Its leaving locks the computer ([locks_for]).
     pub locks: bool,
-    /// It said it's leaving ("L 1").
+    /// It said it's leaving with Disconnect ("L 1"); its page closing ("L
+    /// 2", maybe a reload) gets a drop's wait.
     pub left: bool,
 }
 

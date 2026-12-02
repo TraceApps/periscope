@@ -402,6 +402,7 @@ impl Viewer {
             grant: String::new(),
             asked: false,
             left: false,
+            disconnected: false,
             mid: None,
             channel: None,
             told: None,
@@ -472,6 +473,9 @@ pub(crate) struct Viewer {
     /// Said it's leaving (or was ended): no longer noted as watching, so
     /// the moment before it's gone doesn't let it back in.
     pub(crate) left: bool,
+    /// It left with Disconnect ("L 1"), not by its page closing: Lock on
+    /// Disconnect locks at once (see crate::lock_leave).
+    pub(crate) disconnected: bool,
     pub(crate) mid: Option<Mid>,
     /// The input channel, which also carries the screen's size back.
     pub(crate) channel: Option<str0m::channel::ChannelId>,
@@ -1643,7 +1647,7 @@ fn stream(
         // Lock on Disconnect: whether this viewer's leaving locks the
         // computer, and locked once it has (see crate::lock_leave).
         let locks = viewer.as_ref().is_some_and(|v| crate::lock_leave::locks_for(v.rights, v.lock_on_leave));
-        let present = viewer.as_ref().map(|v| crate::lock_leave::Present { who: now.as_deref().unwrap_or("A viewer"), locks, left: v.left });
+        let present = viewer.as_ref().map(|v| crate::lock_leave::Present { who: now.as_deref().unwrap_or("A viewer"), locks, left: v.disconnected });
         if let Some((who, how)) = lock_watch.follow(present, Instant::now()) {
             crate::lock_leave::lock(who, how);
         }
@@ -2198,12 +2202,14 @@ fn stream(
                                 logln!("game mode {}", if on { "on" } else { "off" });
                             }
                             v.game = on;
-                        } else if let InputEvent::Leaving = ev {
+                        } else if let InputEvent::Leaving(disconnect) = ev {
                             // Gone on purpose: not let back in without its
                             // door, and its virtual display isn't kept for it
-                            // to come back to.
+                            // to come back to. Locked at once only for a
+                            // Disconnect: a page closing may be a reload.
                             crate::joining::forget(&v.fingerprint);
                             v.left = true;
+                            v.disconnected |= disconnect;
                             if let Some(old) = cap.virtual_display.lock().unwrap().take() {
                                 logln!("the viewer disconnected");
                                 std::thread::spawn(move || drop(old));

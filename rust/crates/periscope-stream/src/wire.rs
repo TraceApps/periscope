@@ -89,9 +89,13 @@ pub enum InputEvent {
     /// change it (About::lock_on_disconnect is said to them); the agent says
     /// what it is now by sending About again.
     LockOnLeave(bool),
-    /// The viewer is disconnecting on purpose ("L 1"), not dropping: what
-    /// was kept for it to come back to (its virtual display) can go now.
-    Leaving,
+    /// The viewer is going, not dropping: what was kept for it to come back
+    /// to (its virtual display) can go now. True for Disconnect ("L 1"),
+    /// false for its page closing ("L 2"), which may be a reload coming
+    /// straight back: Lock on Disconnect locks at once only for the first,
+    /// and gives the second a drop's wait (agents before this read any "L"
+    /// as the first).
+    Leaving(bool),
     /// A chat message from the viewer ("c" and {"id","text"}), answered with
     /// its id ("c" and {"ack"}); one sent again after a reconnect has the
     /// same id.
@@ -258,7 +262,7 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
         return Some(InputEvent::Sound(a == "1"));
     }
     if kind == "L" {
-        return Some(InputEvent::Leaving);
+        return Some(InputEvent::Leaving(a == "1"));
     }
     if kind == "f" {
         return Some(InputEvent::GameMode(a == "1"));
@@ -934,7 +938,8 @@ mod tests {
         assert_eq!(parse("G 1"), Some(InputEvent::GamepadGone(1)));
         assert_eq!(parse("V 2400 1080 2.625"), Some(InputEvent::VirtualDisplay(Some((2400, 1080, 2.625)))));
         assert_eq!(parse("V 0"), Some(InputEvent::VirtualDisplay(None)));
-        assert_eq!(parse("L 1"), Some(InputEvent::Leaving));
+        assert_eq!(parse("L 1"), Some(InputEvent::Leaving(true)));
+        assert_eq!(parse("L 2"), Some(InputEvent::Leaving(false)), "a page closing (maybe a reload)");
         assert_eq!(parse("R 1"), Some(InputEvent::Recording(true)));
         assert_eq!(parse("R 0"), Some(InputEvent::Recording(false)));
         assert_eq!(parse("B 1"), Some(InputEvent::BlockInput(true)));
