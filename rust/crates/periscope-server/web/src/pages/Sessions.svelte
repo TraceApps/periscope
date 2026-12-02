@@ -189,5 +189,7 @@
   .sub { font-size: var(--fs-meta); color: var(--text-2); overflow-wrap: anywhere; }
   .time { font-variant-numeric: tabular-nums; color: var(--text-2); font-size: var(--fs-body); white-space: nowrap; }
   .none { margin: 0; padding: var(--s4) 18px; border: 1px dashed var(--border); border-radius: var(--r-md); color: var(--text-2); font-size: var(--fs-body); }
+  /* Its title on a line of its own, then the sentence, as the app's row. */
+  .none strong { display: block; margin-bottom: 2px; color: var(--text); }
   @media (max-width: 520px) { li { flex-wrap: wrap; } .time { margin-left: auto; } }
 </style>

@@ -123,7 +123,11 @@ class _DeployScreenState extends State<DeployScreen>
     final behind = devices
         .where((d) => d['state'] == 'behind' && d['online'] == true)
         .length;
-    final anyBehind = devices.any((d) => d['state'] == 'behind');
+    // Up to date only when every one is on this server's build: one with
+    // no build here to compare (or not known yet) isn't (it read "0 of 1
+    // ... on this server's build" beside "Every computer is up to date").
+    final allCurrent =
+        devices.isNotEmpty && devices.every((d) => d['state'] == 'current');
     final current = devices.where((d) => d['state'] == 'current').length;
     return <Widget>[
       // As the web console's: how many are on the newest build, the builds
@@ -132,12 +136,12 @@ class _DeployScreenState extends State<DeployScreen>
         title: l.deployUpdates,
         footer: l.deployOnBuild(current, devices.length),
         // Update All at the top, beside the heading, as the web's; up to
-        // date only when none is behind, offline ones too.
+        // date only when all are on its build, offline ones too.
         action: Wrap(
           spacing: Tk.s3,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
-            if (!anyBehind)
+            if (allCurrent)
               Text(
                 l.deployUpdateNone,
                 style: Theme.of(context).textTheme.bodySmall

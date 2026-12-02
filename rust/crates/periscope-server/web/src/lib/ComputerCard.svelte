@@ -262,6 +262,10 @@
   .st.sleep { color: var(--asleep); }
   .meta { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3);
     font-variant-numeric: tabular-nums; }
+  /* A long address gives way first: the status beside it is cut only once
+     the address is gone (it read "O..." for Offline). The app's card does
+     the same (status first, the address in what's left). */
+  .line .st { flex-shrink: 0; max-width: 100%; }
   .wake { margin-left: auto; display: inline-flex; align-items: center; gap: var(--s1); padding: 0 var(--s1); border: 0; border-radius: var(--r-sm);
     background: none; color: var(--accent); font: inherit; font-size: var(--fs-meta); font-weight: 600; cursor: pointer; }
   .wake:hover { text-decoration: underline; }

@@ -79,6 +79,9 @@ class _Fake {
   /// manage) when false.
   bool laptopManage = true;
 
+  /// Desk's agent against the server's build on Deploy.
+  String deskBuild = 'behind';
+
   static const Map<String, Object?> desk = <String, Object?>{
     'id': 1,
     'name': 'Desk',
@@ -386,7 +389,7 @@ class _Fake {
               'arch': 'x86_64',
               'label': 'Linux x86_64',
               'version': '0.1.0',
-              'state': 'behind',
+              'state': deskBuild,
               'online': true,
               'in_use': false,
             },
@@ -1510,6 +1513,25 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Make Admin'));
     await settle(tester);
     expect(fake.changes.last, ('PATCH', '/api/people/2', '{"role":"admin"}'));
+  });
+
+  testWidgets("deploy: no build here isn't up to date", (tester) async {
+    await open(
+      tester,
+      const DeployScreen(),
+      before: (f) => f.deskBuild = 'no-build',
+    );
+    expect(find.text("0 of 1 computer is on this server's build."), findsOneWidget);
+    expect(find.text('Every computer is up to date.'), findsNothing);
+  });
+
+  testWidgets('deploy: all on its build is up to date', (tester) async {
+    await open(
+      tester,
+      const DeployScreen(),
+      before: (f) => f.deskBuild = 'current',
+    );
+    expect(find.text('Every computer is up to date.'), findsOneWidget);
   });
 
   testWidgets('deploy: builds, behind computers, keys, update all', (

@@ -14479,7 +14479,7 @@ abstract class AppLocalizations {
   /// No description provided for @sessionNothingKept.
   ///
   /// In en, this message translates to:
-  /// **'Nothing you type here is kept. It goes to the server only to sign in, and stays in this tab only to sign in again if the connection drops.'**
+  /// **'Nothing you type here is saved. It goes to the server only to sign in, and stays in this tab only to sign in again if the connection drops.'**
   String get sessionNothingKept;
 
   /// No description provided for @sessionPipFailed.

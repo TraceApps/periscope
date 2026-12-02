@@ -103,6 +103,10 @@
 - **Saved hosts don't vanish from the web console after one failed request:** if the first check for saved hosts failed while the page loaded, they were hidden for the whole visit and Add Host said hosts were turned off. It's tried again by itself, the Computers page says it couldn't load them with Try Again meanwhile, and Add Host isn't called off.
 - **Duplicate in the app matches the web console's:** the copy is no longer a favorite, and a notice says "Duplicated as {name}." with Edit.
 - **App menus wrap a long label** instead of running off the edge (a longer language, a large text size).
+- **A long address no longer cuts a computer card's status** in the web console: the status read "O..." for Offline while the address beside it kept its room. The address gives way first, as in the app.
+- **Deploy says "Every computer is up to date" only when it's true:** with no agent builds on the server it said so beside "0 of 1 computer is on this server's build." Now it shows only when every computer is on the server's build, in the app and the web console.
+- **The web console's empty Sessions puts "Nothing Open" on its own line,** as the app does; it ran straight into its sentence.
+- **Sign-in forms say "saved" everywhere:** the desktop host's said "Nothing you type here is kept" where the terminal's and files' said "saved".
 
 ## [1.0.0-dev15] - 2026-10-28
 

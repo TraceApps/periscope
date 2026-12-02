@@ -8924,7 +8924,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionNothingKept =>
-      'Nothing you type here is kept. It goes to the server only to sign in, and stays in this tab only to sign in again if the connection drops.';
+      'Nothing you type here is saved. It goes to the server only to sign in, and stays in this tab only to sign in again if the connection drops.';
 
   @override
   String sessionPipFailed(String error) {

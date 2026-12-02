@@ -52,7 +52,9 @@
   // Only the online ones are told to update (the server can't reach the
   // rest), so only they are counted on the button, as in the app.
   const behind = $derived((data?.devices ?? []).filter((d) => d.state === 'behind' && d.online));
-  const anyBehind = $derived((data?.devices ?? []).some((d) => d.state === 'behind'));
+  // Up to date only when every one is on this server's build, as the app
+  // says it: one with no build here to compare (or not known yet) isn't.
+  const allCurrent = $derived(!!data?.devices?.length && data.devices.every((d) => d.state === 'current'));
   const current = $derived((data?.devices ?? []).filter((d) => d.state === 'current').length);
   const keys = $derived((data?.keys ?? []).filter((k) => showRevoked || !k.revoked));
   const revokedCount = $derived((data?.keys ?? []).filter((k) => k.revoked).length);
@@ -155,7 +157,7 @@
         </p>
       </div>
       <!-- Nothing behind: says so, as the app's row does, beside the button. -->
-      {#if !anyBehind}<span class="muted small">{t('deployUpdateNone')}</span>{/if}
+      {#if allCurrent}<span class="muted small">{t('deployUpdateNone')}</span>{/if}
       <button class="button primary" type="button" disabled={busy || !behind.length} onclick={() => update(null)}>
         <Icon name="arrow-circle-up" size={18} />{t('deployUpdateAll', { count: behind.length })}
       </button>

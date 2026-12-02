@@ -3516,7 +3516,7 @@
   "sessionMouseCapturedEsc": "Mouse captured. Press Esc to let it go.",
   "sessionMouseNotCaptured": "The browser didn't capture the mouse.",
   "sessionMuteMicrophone": "Mute Microphone",
-  "sessionNothingKept": "Nothing you type here is kept. It goes to the server only to sign in, and stays in this tab only to sign in again if the connection drops.",
+  "sessionNothingKept": "Nothing you type here is saved. It goes to the server only to sign in, and stays in this tab only to sign in again if the connection drops.",
   "sessionPipFailed": "Couldn't start picture-in-picture ({error}).",
   "@sessionPipFailed": {"placeholders": {"error": {"type": "String"}}},
   "sessionReconnected": "Reconnected.",
