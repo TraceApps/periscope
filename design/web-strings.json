@@ -1927,7 +1927,6 @@
   "evLockOnDisconnectOn",
   "sessionLockOnLeave",
   "snippetsDeleted",
-  "snippetsDeleted",
   "wakeTimedOutArpComputer",
   "wakeTimedOutFirmwareComputer"
 ]
