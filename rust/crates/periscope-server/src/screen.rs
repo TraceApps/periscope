@@ -438,8 +438,9 @@ pub async fn screen(
     if saved.protocol != "vnc" && saved.protocol != "rdp" {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "That host is opened as a terminal."));
     }
+    let signed_in = crate::signed_in::hash_of(&headers);
     Ok(ws.on_upgrade(move |socket| async move {
-        if let Err(e) = run(app, user, ip, id, saved, socket).await {
+        if let Err(e) = run(app, user, ip, signed_in, id, saved, socket).await {
             crate::log_line!("web screen: {e:#}");
         }
     }))
@@ -536,7 +537,7 @@ impl Drop for Slot {
     }
 }
 
-async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut socket: WebSocket) -> anyhow::Result<()> {
+async fn run(app: Arc<App>, user: User, ip: ClientIp, signed_in: String, id: i64, saved: Saved, mut socket: WebSocket) -> anyhow::Result<()> {
     let Some(_slot) = Slot::take() else {
         let _ = socket.send(Message::Text(json!({ "type": "error", "error": "Too many remote desktops are open on this server. Close one and try again." }).to_string().into())).await;
         return Ok(());
@@ -817,11 +818,22 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
     // When the page was last heard from.
     let mut heard = Instant::now();
     let mut alive = tokio::time::interval(Duration::from_secs(5));
+    // Its sign-in ended (signed out, or ended from another device): so is
+    // the remote desktop, at once.
+    let gone = crate::signed_in::until_gone(app.clone(), Some(signed_in));
+    tokio::pin!(gone);
     loop {
         tokio::select! {
             // What the page sent first: a page that's there is heard before
             // it's judged.
             biased;
+            _ = &mut gone => {
+                crate::log_line!("web screen: its sign-in ended; the session to {} is closed", saved.label);
+                let bye = json!({ "type": "error", "final": true, "error": crate::signed_in::GONE });
+                let _ = out_tx.send(Out::Last(bye.to_string()));
+                let _ = tokio::time::timeout(Duration::from_secs(10), &mut writing).await;
+                break;
+            }
             incoming = from_page.next() => {
                 let Some(Ok(message)) = incoming else { break };
                 heard = Instant::now();

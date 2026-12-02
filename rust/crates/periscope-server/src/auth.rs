@@ -552,6 +552,7 @@ pub async fn logout(
             .lock()
             .unwrap()
             .execute("DELETE FROM sessions WHERE token = ?1", params![stored(&token)])?;
+        crate::signed_in::gone(&app, &[stored(&token)]);
     }
     Ok(([(header::SET_COOKIE, session_cookie(&app, "", 0))], Json(json!({ "ok": true }))).into_response())
 }

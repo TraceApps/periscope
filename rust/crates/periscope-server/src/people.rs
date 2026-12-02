@@ -299,6 +299,7 @@ pub async fn accept(
 ) -> ApiResult<Response> {
     app.limits.check(&ip, crate::guard::Guess::Code)?;
     let passwords = crate::oidc::password_login(&app);
+    let mut signed_out = Vec::new();
     let (id, sign_in) = {
         let db = app.db.lock().unwrap();
         let tx = db.unchecked_transaction()?;
@@ -345,6 +346,7 @@ pub async fn accept(
             check_password(&a.password, &[&name, &username], strong)?;
             tx.execute("UPDATE users SET password = ?1 WHERE id = ?2", params![hash(&a.password)?, id])?;
             // Signed out everywhere: whoever had the old password is out.
+            signed_out = crate::signed_in::hashes_of(&tx, id, "")?;
             tx.execute("DELETE FROM sessions WHERE user_id = ?1", params![id])?;
             id
         };
@@ -365,6 +367,7 @@ pub async fn accept(
             && db.query_row("SELECT totp_secret IS NOT NULL FROM users WHERE id = ?1", params![id], |r| r.get(0))?;
         (id, !two_step)
     };
+    crate::signed_in::gone(&app, &signed_out);
     if !sign_in {
         return Ok(Json(json!({ "ok": true, "sign_in": true })).into_response());
     }
@@ -510,7 +513,7 @@ pub async fn remove(
     if id == user.id {
         return Err(ApiError::new(StatusCode::CONFLICT, "You can't remove yourself."));
     }
-    let (moved, links, person, gone) = {
+    let (moved, links, person, gone, signed_out) = {
     let db = app.db.lock().unwrap();
     let tx = db.unchecked_transaction()?;
     let person: String = tx
@@ -524,6 +527,7 @@ pub async fn remove(
         .query_map(params![id], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
     let gone = removal_in(&tx, id)?;
+    let signed_out = crate::signed_in::hashes_of(&tx, id, "")?;
     let moved = take_over(&tx, id, user.id)?;
     let removed = tx.execute("DELETE FROM users WHERE id = ?1", params![id])?;
     if removed == 0 {
@@ -538,9 +542,11 @@ pub async fn remove(
         &ip,
     );
     tx.commit()?;
-    (moved, links, person, gone)
+    (moved, links, person, gone, signed_out)
     };
-    // Gone means out now: their own sessions, and their links' guests.
+    // Gone means out now: their own sessions (on computers, and web
+    // terminals and remote desktops), and their links' guests.
+    crate::signed_in::gone(&app, &signed_out);
     crate::agents::end_sessions_of(&app, id, &person, |_| true);
     for (device, token) in links {
         crate::share::end_sessions(&app, device, &token);
@@ -602,12 +608,12 @@ pub async fn change_password(
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "Your current password isn't right."));
     }
     db.execute("UPDATE users SET password = ?1 WHERE id = ?2", params![hash(&p.password)?, user.id])?;
-    let here = cookie_token(&headers).unwrap_or_default();
-    let ended = db.execute(
-        "DELETE FROM sessions WHERE user_id = ?1 AND token != ?2",
-        params![user.id, crate::auth::stored(&here)],
-    )?;
+    let here = crate::signed_in::hash_of(&headers);
+    let others = crate::signed_in::hashes_of(&db, user.id, &here)?;
+    let ended = db.execute("DELETE FROM sessions WHERE user_id = ?1 AND token != ?2", params![user.id, here])?;
     activity::record(&db, Actor::User(&user), "password_changed", None, json!({}), &ip);
+    drop(db);
+    crate::signed_in::gone(&app, &others);
     Ok(Json(json!({ "ok": true, "signed_out": ended })))
 }
 
@@ -642,8 +648,11 @@ pub async fn set_first_password(
     }
     check_password(&p.password, &[&user.name, &user.username], crate::settings::strong_passwords(&db))?;
     db.execute("UPDATE users SET password = ?1 WHERE id = ?2", params![hash(&p.password)?, user.id])?;
+    let others = crate::signed_in::hashes_of(&db, user.id, &here)?;
     let ended = db.execute("DELETE FROM sessions WHERE user_id = ?1 AND token != ?2", params![user.id, here])?;
     activity::record(&db, Actor::User(&user), "password_set", None, json!({}), &ip);
+    drop(db);
+    crate::signed_in::gone(&app, &others);
     Ok(Json(json!({ "ok": true, "signed_out": ended })))
 }
 

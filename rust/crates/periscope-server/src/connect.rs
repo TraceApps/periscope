@@ -295,7 +295,7 @@ pub(crate) async fn open_session(
     // Who this is, so the session can be ended if their access is taken away.
     crate::agents::note_arriving(app, id, &by);
     if let Actor::User(u) = actor {
-        crate::agents::note_vouched(app, id, &by, u.id);
+        crate::agents::note_vouched(app, id, &by, u.id, &crate::signed_in::hash_of(headers));
     }
     crate::log_line!("{by} connecting to {name}{}", if addr.is_some() { "" } else { " (no relay)" });
     note("connect", json!({ "from": by, "relay": addr.is_some() }));

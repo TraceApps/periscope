@@ -1331,8 +1331,9 @@ pub async fn terminal(
     let keeps = row.owner == user.id;
     let os = serde_json::from_str::<Value>(&row.options).ok().and_then(|o| o["os"]["id"].as_str().map(str::to_owned));
     let saved = (row.label, row.address, row.port, row.username, row.host_key, keeps, os);
+    let signed_in = crate::signed_in::hash_of(&headers);
     Ok(ws.on_upgrade(move |socket| async move {
-        if let Err(e) = run(app, user, ip, id, saved, socket).await {
+        if let Err(e) = run(app, user, ip, signed_in, id, saved, socket).await {
             crate::log_line!("web terminal: {e:#}");
         }
     }))
@@ -1362,6 +1363,7 @@ async fn run(
     app: Arc<App>,
     user: User,
     ip: ClientIp,
+    signed_in: String,
     id: i64,
     (label, address, port, saved_user, known, keeps, os): (String, String, i64, String, Option<String>, bool, Option<String>),
     mut socket: WebSocket,
@@ -1436,8 +1438,18 @@ async fn run(
     // would then sign in again into a new shell, the old one's work gone.
     let mut tick = tokio::time::interval(SOCKET_PING);
     tick.tick().await;
+    // Its sign-in ended (signed out, or ended from another device): so is
+    // the terminal, at once.
+    let gone = crate::signed_in::until_gone(app.clone(), Some(signed_in));
+    tokio::pin!(gone);
+    let mut signed_out = false;
     loop {
         tokio::select! {
+            _ = &mut gone => {
+                say(&mut socket, json!({ "type": "error", "error": crate::signed_in::GONE })).await;
+                signed_out = true;
+                break;
+            }
             Some(update) = learned.recv() => say(&mut socket, update).await,
             _ = tick.tick() => {
                 if socket.send(Message::Ping(Vec::new().into())).await.is_err() {
@@ -1479,7 +1491,9 @@ async fn run(
             }
         }
     }
-    say(&mut socket, json!({ "type": "closed", "clean": exited })).await;
+    if !signed_out {
+        say(&mut socket, json!({ "type": "closed", "clean": exited })).await;
+    }
     let _ = session.disconnect(Disconnect::ByApplication, "", "en").await;
     Ok(())
 }
@@ -1628,8 +1642,9 @@ pub async fn files(State(app): State<Arc<App>>, user: User, ip: ClientIp, header
     let os = serde_json::from_str::<Value>(&row.options).ok().and_then(|o| o["os"]["id"].as_str().map(str::to_owned));
     let (port, known) = if desktop { (22, None) } else { (row.port, row.host_key) };
     let saved = (row.label, row.address, port, row.username, known, keeps, os);
+    let signed_in = crate::signed_in::hash_of(&headers);
     Ok(ws.on_upgrade(move |socket| async move {
-        if let Err(e) = run_files(app, user, ip, id, saved, socket).await {
+        if let Err(e) = run_files(app, user, ip, signed_in, id, saved, socket).await {
             crate::log_line!("web files: {e:#}");
         }
     }))
@@ -1647,6 +1662,7 @@ async fn run_files(
     app: Arc<App>,
     user: User,
     ip: ClientIp,
+    signed_in: String,
     id: i64,
     (label, address, port, saved_user, known, keeps, os): (String, String, i64, String, Option<String>, bool, Option<String>),
     mut socket: WebSocket,
@@ -1694,8 +1710,11 @@ async fn run_files(
     // socket, and is when the connection and the idle time are checked.
     let mut tick = tokio::time::interval(SOCKET_PING);
     tick.tick().await;
+    let gone = crate::signed_in::until_gone(app.clone(), Some(signed_in));
+    tokio::pin!(gone);
     let why = loop {
         tokio::select! {
+            _ = &mut gone => break Some(crate::signed_in::GONE),
             incoming = socket.recv() => match incoming {
                 Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break None,
                 _ => {}

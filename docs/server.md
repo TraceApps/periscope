@@ -287,8 +287,12 @@ its system ("Firefox on Linux", "Periscope on Android"), when it signed in,
 and when and from which address it was last used. The one you're looking
 from is marked **This Device**. **End** signs one out, and **End All
 Others** every one but this: each is signed out the next time it asks the
-server for anything, and both are recorded in Activity. A session it has
-open to a computer keeps running until it's ended from **Sessions**.
+server for anything, and both are recorded in Activity. What it has open
+ends at once, saying "You were signed out, so the session ended.": a web
+terminal, a remote desktop in the browser, and a session to a computer
+made from that sign-in. The same happens to every other sign-in when you
+change your password or use a reset link, and to all of a person's when
+they're removed, or to this one when you sign out.
 A sign-in made before the server kept these shows as "Unknown device"
 until it's next used; changing your password still signs every other one
 out.

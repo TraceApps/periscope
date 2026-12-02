@@ -230,7 +230,8 @@ pub async fn device(
         Err(e) => return e.into_response(),
     };
     let a = app.clone();
-    upgrade(ws, app, format!("d{id}"), move |offer, viewer| async move {
+    let signed_in = Some(crate::signed_in::hash_of(&headers));
+    upgrade(ws, app, format!("d{id}"), signed_in, move |offer, viewer| async move {
         let by = crate::connect::label_with(viewer.as_deref(), &user.name);
         crate::connect::open_session(&a, &headers, &ip, id, &name, Actor::User(&user), by, access == "ask", rights, offer, || {}).await
     })
@@ -254,23 +255,25 @@ pub async fn share(
     let a = app.clone();
     let scope = format!("s{token}");
     let visit = visit.visit;
-    upgrade(ws, app, scope, move |offer, viewer| async move { crate::share::bridged(&a, &headers, &ip, &token, &visit, offer, viewer).await })
+    upgrade(ws, app, scope, None, move |offer, viewer| async move { crate::share::bridged(&a, &headers, &ip, &token, &visit, offer, viewer).await })
 }
 
-fn upgrade<F, Fut>(ws: WebSocketUpgrade, app: Arc<App>, scope: String, start: F) -> Response
+/// [signed_in]: the sign-in it's made from (a person's; a share link's
+/// guest has none): ended, so is the session.
+fn upgrade<F, Fut>(ws: WebSocketUpgrade, app: Arc<App>, scope: String, signed_in: Option<String>, start: F) -> Response
 where
     F: FnOnce(String, Option<String>) -> Fut + Send + 'static,
     Fut: std::future::Future<Output = Result<String, ApiError>> + Send,
 {
     // Room for a file's chunk on a data channel.
     ws.max_message_size(1 << 20).on_upgrade(move |socket| async move {
-        if let Err(e) = run(app, socket, scope, start).await {
+        if let Err(e) = run(app, socket, scope, signed_in, start).await {
             crate::log_line!("bridge: {e:#}");
         }
     })
 }
 
-async fn run<F, Fut>(app: Arc<App>, mut ws: WebSocket, scope: String, start: F) -> anyhow::Result<()>
+async fn run<F, Fut>(app: Arc<App>, mut ws: WebSocket, scope: String, signed_in: Option<String>, start: F) -> anyhow::Result<()>
 where
     F: FnOnce(String, Option<String>) -> Fut,
     Fut: std::future::Future<Output = Result<String, ApiError>>,
@@ -354,9 +357,15 @@ where
 
     let mut last_ping = Instant::now();
     let mut idle = tokio::time::interval(Duration::from_secs(5));
+    let gone = crate::signed_in::until_gone(app.clone(), signed_in);
+    tokio::pin!(gone);
     loop {
         tokio::select! {
             biased;
+            _ = &mut gone => {
+                say(&mut ws, json!({ "t": "error", "message": crate::signed_in::GONE, "final": true })).await;
+                break;
+            }
             out = control_rx.recv() => match out {
                 Some(m) => { count(&m); if ws.send(m).await.is_err() { break; } }
                 None => break,

@@ -65,6 +65,10 @@ pub struct Live {
     /// session is found again when its person's access is taken away (see
     /// [end_sessions_of]). The newest few.
     pub vouched: Vec<(String, i64)>,
+    /// The sign-ins (stored hashes) the server let in here, by the name the
+    /// agent knows each under: how a session is found when its sign-in is
+    /// ended (see [end_sessions_signed_in_as]). The newest few.
+    pub signed_in: Vec<(String, String)>,
     /// Who the one watching is, worked out from [vouched] when the agent
     /// said they were in (so later entries can't push it out).
     pub viewer_user: Option<i64>,
@@ -211,9 +215,16 @@ impl Live {
     }
 }
 
-/// Notes that person [user] was let in to computer [id] as [label].
-pub fn note_vouched(app: &App, id: i64, label: &str, user: i64) {
+/// Notes that person [user] was let in to computer [id] as [label], from
+/// the sign-in [session] (its stored hash).
+pub fn note_vouched(app: &App, id: i64, label: &str, user: i64, session: &str) {
     if let Some(live) = app.agents.lock().unwrap().get_mut(&id) {
+        if !session.is_empty() {
+            live.signed_in.retain(|(l, s)| !(l == label && s == session));
+            live.signed_in.push((label.to_owned(), session.to_owned()));
+            let extra = live.signed_in.len().saturating_sub(16);
+            live.signed_in.drain(..extra);
+        }
         live.vouched.retain(|(l, u)| !(l == label && *u == user));
         live.vouched.push((label.to_owned(), user));
         let extra = live.vouched.len().saturating_sub(16);
@@ -262,9 +273,42 @@ pub fn end_sessions_of(app: &App, user: i64, name: &str, which: impl Fn(i64) -> 
     ended
 }
 
+/// Ends the sessions on computers made from the sign-ins [hashes] (ended
+/// just now: see [crate::signed_in::gone]). Two sign-ins the agent knows
+/// under the same name are both taken for it, erring on the side of
+/// ending. Returns how many were ended.
+pub fn end_sessions_signed_in_as(app: &App, hashes: &[String]) -> usize {
+    let agents = app.agents.lock().unwrap();
+    let mut ended = 0;
+    for live in agents.values() {
+        if from_sign_in(live.watching(), &live.signed_in, hashes) {
+            let _ = live.tx.send(serde_json::json!({ "type": "disconnect" }).to_string());
+            ended += 1;
+        }
+    }
+    ended
+}
+
+/// Whether the one watching ([viewer], as the agent names them) came in
+/// from one of the sign-ins [hashes].
+fn from_sign_in(viewer: Option<&str>, signed_in: &[(String, String)], hashes: &[String]) -> bool {
+    let Some(viewer) = viewer else { return false };
+    signed_in.iter().any(|(label, s)| label == viewer && hashes.contains(s))
+}
+
 #[cfg(test)]
 mod access_tests {
-    use super::{is_session_of, user_of};
+    use super::{from_sign_in, is_session_of, user_of};
+
+    #[test]
+    fn a_session_is_found_by_the_sign_in_it_came_from() {
+        let signed_in = vec![("Alex (Chrome on Linux)".to_owned(), "h-a".to_owned()), ("Alex (Periscope on Android)".to_owned(), "h-b".to_owned())];
+        let ended = |h: &str| vec![h.to_owned()];
+        assert!(from_sign_in(Some("Alex (Periscope on Android)"), &signed_in, &ended("h-b")));
+        assert!(!from_sign_in(Some("Alex (Chrome on Linux)"), &signed_in, &ended("h-b")), "another sign-in of theirs stays");
+        assert!(!from_sign_in(Some("Guest (link 3fK2)"), &signed_in, &ended("h-a")));
+        assert!(!from_sign_in(None, &signed_in, &ended("h-a")));
+    }
 
     #[test]
     fn a_session_is_found_by_who_was_let_in_under_that_name() {
@@ -610,12 +654,14 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
     {
     let mut agents = app.agents.lock().unwrap();
     let vouched = agents.get(&id).map(|old| old.vouched.clone()).unwrap_or_default();
+    let signed_in = agents.get(&id).map(|old| old.signed_in.clone()).unwrap_or_default();
     agents.insert(
         id,
         Live {
             connection,
             viewer: None,
             vouched,
+            signed_in,
             viewer_user: None,
             arriving: None,
             update: None,
