@@ -75,14 +75,19 @@ fn key_due(asked: Option<Duration>, dropped: Option<Duration>, room: usize) -> b
 }
 
 /// What the browser's link takes, for telling the computer: the agent's own
-/// reckoning (periscope_stream::adapt), fed with what went into the
-/// browser's WebSocket and the round trips its pings measure. A WebSocket
-/// loses nothing: a link too slow shows as pings that take longer and
-/// longer, and at last as frames with no room.
+/// reckoning (periscope_stream::adapt), fed with what came from the computer
+/// for the browser and the round trips the browser's pings measure. A
+/// WebSocket loses nothing: a link too slow shows as pings that take longer
+/// and longer, and at last as frames with no room. Once it's behind, what
+/// its WebSocket took is what the link carries, and the limit is no more.
 struct Link {
     adapt: periscope_stream::adapt::Adapt,
     /// What was last told, in kbit/s (0: no limit).
     told: u32,
+    /// Bytes the WebSocket had taken at the last report, and how fast it
+    /// has been taking them, in bits a second.
+    taken: Option<(u64, Instant)>,
+    taking: f64,
 }
 
 /// More than any picture is sent at: no limit.
@@ -93,23 +98,39 @@ impl Link {
         let mut adapt = periscope_stream::adapt::Adapt::new(now);
         // TCP inside TLS, as the relay's tunnel: its round trips wobble.
         adapt.set_tunneled(true);
-        Self { adapt, told: 0 }
+        Self { adapt, told: 0, taken: None, taking: 0.0 }
     }
 
-    /// A ping's round trip, with [written] bytes gone to the browser so
-    /// far. The new limit to tell (kbit/s, 0 for none), when it changed.
-    fn round_trip(&mut self, rtt: Duration, written: u64, now: Instant) -> Option<u32> {
-        self.report(Some(rtt), 0.0, written, now)
+    /// A ping's round trip, with [offered] bytes come from the computer for
+    /// the browser so far and [written] of them gone into its WebSocket.
+    /// The new limit to tell (kbit/s, 0 for none), when it changed.
+    fn round_trip(&mut self, rtt: Duration, offered: u64, written: u64, now: Instant) -> Option<u32> {
+        self.report(Some(rtt), 0.0, offered, written, now)
     }
 
     /// Frames had no room: too much, whatever the pings say.
-    fn dropped(&mut self, written: u64, now: Instant) -> Option<u32> {
-        self.report(None, 0.3, written, now)
+    fn dropped(&mut self, offered: u64, written: u64, now: Instant) -> Option<u32> {
+        self.report(None, 0.3, offered, written, now)
     }
 
-    fn report(&mut self, rtt: Option<Duration>, loss: f32, written: u64, now: Instant) -> Option<u32> {
-        let report = periscope_stream::adapt::Report { bytes: written, packets: written / 1200, nacks: 0, rtt, loss: Some(loss) };
+    fn report(&mut self, rtt: Option<Duration>, loss: f32, offered: u64, written: u64, now: Instant) -> Option<u32> {
+        match self.taken {
+            Some((was, at)) if now.duration_since(at) >= Duration::from_millis(500) => {
+                let rate = written.saturating_sub(was) as f64 * 8.0 / now.duration_since(at).as_secs_f64();
+                self.taking = if self.taking == 0.0 { rate } else { (self.taking + rate) / 2.0 };
+                self.taken = Some((written, now));
+            }
+            None => self.taken = Some((written, now)),
+            _ => {}
+        }
+        let before = self.adapt.bitrate(NO_LIMIT);
+        let report = periscope_stream::adapt::Report { bytes: offered, packets: offered / 1200, nacks: 0, rtt, loss: Some(loss) };
         self.adapt.report(report, now, NO_LIMIT);
+        // Lowered: the browser is behind, so what its WebSocket has been
+        // taking is all its link carries. A bit under that, to catch up.
+        if self.adapt.bitrate(NO_LIMIT) < before && self.taking > 0.0 {
+            self.adapt.hold_to((self.taking * 0.85) as i64);
+        }
         let limit = self.adapt.bitrate(NO_LIMIT);
         let tell = if limit >= NO_LIMIT { 0 } else { (limit / 1000) as u32 };
         (tell != self.told).then(|| {
@@ -442,6 +463,8 @@ impl Session {
         let mut link = Link::new(Instant::now());
         let written = self.written.clone();
         let written = move || written.load(std::sync::atomic::Ordering::Relaxed);
+        // Bytes of picture and sound come from the computer for the browser.
+        let mut offered = 0u64;
         let started = Instant::now();
         let mut connected = false;
         loop {
@@ -486,7 +509,7 @@ impl Session {
                     }
                     Ok(In::Key) => owe_key = true,
                     Ok(In::RoundTrip(ms)) => {
-                        if let Some(kbit) = link.round_trip(Duration::from_millis(ms), written(), Instant::now()) {
+                        if let Some(kbit) = link.round_trip(Duration::from_millis(ms), offered, written(), Instant::now()) {
                             send_bitrate(&mut peer, input, kbit);
                         }
                     }
@@ -546,6 +569,7 @@ impl Session {
                         }
                     }
                     Event::MediaData(m) if Some(m.mid) == video => {
+                        offered += m.data.len() as u64;
                         let h265 = m.params.spec().codec == str0m::format::Codec::H265;
                         let key = periscope_stream::starts_fresh(&m.data, h265);
                         if !m.contiguous {
@@ -568,7 +592,7 @@ impl Session {
                                 dropping = true;
                                 owe_key = true;
                                 last_drop = Some(Instant::now());
-                                if let Some(kbit) = link.dropped(written(), Instant::now()) {
+                                if let Some(kbit) = link.dropped(offered, written(), Instant::now()) {
                                     send_bitrate(&mut peer, input, kbit);
                                 }
                                 if capped_at.elapsed() > Duration::from_secs(2) {
@@ -689,61 +713,69 @@ mod tests {
 
     #[test]
     fn a_slow_browser_link_is_told_to_the_computer() {
-        // 10 Mbit/s of picture into a browser on a 3 Mbit/s link: nothing
-        // is lost (it's TCP), every ping takes longer than the last.
+        // 10 Mbit/s of picture for a browser on a 3 Mbit/s link: nothing is
+        // lost (it's TCP), every ping takes longer than the last, and the
+        // WebSocket takes no more than the link does once its buffers are
+        // full; past three seconds' worth queued, frames have no room.
+        const LINK: f64 = 3_000_000.0;
         let mut now = Instant::now();
         let mut link = Link::new(now);
-        let (mut written, mut queue, mut rate) = (0u64, 0.0f64, 10_000_000.0f64);
+        let (mut offered, mut written, mut queue, mut rate) = (0u64, 0u64, 0.0f64, 10_000_000.0f64);
         let mut told = Vec::new();
-        for _ in 0..3 {
-            now += Duration::from_secs(1);
-            written += rate as u64 / 8;
-            assert_eq!(link.round_trip(Duration::from_millis(40), written, now), None);
-        }
-        for s in 0..40 {
+        let mut second = |link: &mut Link, rate: &mut f64, link_rate: f64, told: &mut Vec<(u32, u64)>| {
             now += Duration::from_millis(500);
-            queue = (queue + rate - 3_000_000.0).max(0.0);
-            // What the socket and the frame queue hold: past it there's no
-            // room, and no more goes in than the link takes out.
-            let over = (queue - 9_000_000.0).max(0.0);
+            offered += *rate as u64 / 8;
+            queue = (queue + *rate - link_rate).max(0.0);
+            let over = (queue - 3.0 * link_rate).max(0.0);
             queue -= over;
-            written += (rate - over) as u64 / 8;
+            // Half a second of buffers between the server and the link.
+            written = offered - ((queue + over - link_rate / 2.0).max(0.0) as u64 / 8).min(offered);
             let mut tell = None;
             if over > 0.0 {
-                tell = link.dropped(written, now);
+                tell = link.dropped(offered, written, now);
             }
             now += Duration::from_millis(500);
-            let rtt = 40 + (queue / 3_000_000.0 * 1000.0) as u64;
-            tell = link.round_trip(Duration::from_millis(rtt), written, now).or(tell);
+            let rtt = 40 + (queue / link_rate * 1000.0) as u64;
+            tell = link.round_trip(Duration::from_millis(rtt), offered, written, now).or(tell);
             if let Some(kbit) = tell {
-                told.push((s, kbit, rtt));
+                told.push((kbit, rtt));
                 // The computer does as told (0: all it wants again).
-                rate = if kbit == 0 { 10_000_000.0 } else { f64::from(kbit) * 1000.0 };
+                *rate = if kbit == 0 { 10_000_000.0 } else { f64::from(kbit) * 1000.0 };
+            }
+            queue
+        };
+        for _ in 0..3 {
+            second(&mut link, &mut rate, 100_000_000.0, &mut told);
+        }
+        assert!(told.is_empty(), "{told:?}");
+        let mut queue = 0.0;
+        for s in 0..40 {
+            queue = second(&mut link, &mut rate, LINK, &mut told);
+            if s == 5 {
+                // Told within seconds, and no more than the link carries.
+                assert!(!told.is_empty() && rate <= LINK, "{rate} {told:?}");
             }
         }
-        // Told within a few seconds, and about what the link carries.
-        assert!(told.iter().any(|(at, kbit, _)| *at <= 5 && (1_500..=3_000).contains(kbit)), "{told:?}");
-        assert!((1_500_000.0..=3_800_000.0).contains(&rate), "{told:?}");
+        assert!((1_500_000.0..=3_800_000.0).contains(&rate), "{rate} {told:?}");
         assert!(queue < 2_000_000.0, "{queue} {told:?}");
 
         // The link opens up (the phone back on Wi-Fi): the limit comes off.
         for _ in 0..120 {
-            now += Duration::from_secs(1);
-            written += rate as u64 / 8;
-            if let Some(kbit) = link.round_trip(Duration::from_millis(40), written, now) {
-                rate = if kbit == 0 { 10_000_000.0 } else { f64::from(kbit) * 1000.0 };
-            }
+            second(&mut link, &mut rate, 100_000_000.0, &mut told);
         }
         assert_eq!((link.told, rate), (0, 10_000_000.0));
 
         // A browser that sends no round trips (an older page): frames with
-        // no room still bring the limit down.
+        // no room still bring the limit down, to what its WebSocket took.
         let mut link = Link::new(now);
-        now += Duration::from_secs(1);
-        assert_eq!(link.dropped(0, now), None);
-        now += Duration::from_secs(1);
-        let kbit = link.dropped(8_000_000 / 8, now).expect("a limit");
-        assert!((3_000..8_000).contains(&kbit), "{kbit}");
+        let mut at = now;
+        let mut kbit = None;
+        for s in 1..=4u64 {
+            at += Duration::from_secs(1);
+            kbit = link.dropped(s * 8_000_000 / 8, s * 2_000_000 / 8, at).or(kbit);
+        }
+        let kbit = kbit.expect("a limit");
+        assert!((1_000..=2_000).contains(&kbit), "{kbit}");
     }
 
     #[test]

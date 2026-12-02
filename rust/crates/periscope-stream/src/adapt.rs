@@ -184,6 +184,15 @@ impl Adapt {
         self.bitrate(wanted) != before
     }
 
+    /// No more than [most] from now, when that's less than the limit there
+    /// is: for a caller that has measured what gets through itself (the
+    /// server's bridge, by what its WebSocket took). Never under the floor.
+    pub fn hold_to(&mut self, most: i64) {
+        if let Some(limit) = self.limit {
+            self.limit = Some(limit.min(most.max(FLOOR)));
+        }
+    }
+
     /// The bitrate to send at, when [wanted] would be sent on a network
     /// with room for it.
     pub fn bitrate(&self, wanted: i64) -> i64 {
