@@ -41,6 +41,9 @@
 
 ### Fixed
 
+- **A file's row in the web console stays on one line on a phone:** its menu sat alone on a second line, doubling every row. The name keeps most of the line and the size and time give way first.
+- **A folder's path in the web console's Files starts at `/`,** as the app's and the viewer's do: it began with Home and then the whole path from the top, so a home folder read "Home / home / sam".
+- **The web console's Files page shows each saved host's own kind,** and for a desktop host says "Over SSH to" its address, as the app's: RDP and VNC hosts had the terminal's icon and nothing said their files go over SSH.
 - **Everything on the web console is a finger's worth to tap on a phone** (44 px, as the app's): the Computers page's status filter and group headings, a computer's select box, the segmented choices on Activity, Deploy, Settings and the SSH sign-in, the accent swatches (a rule written in the wrong order kept them at 38), the way back to Computers, a folder path's steps and a file's name, the tag field, the setting rows' choices and sliders. A computer's desk-side look is unchanged.
 - **Wake on an asleep computer's card is a finger's worth on a touch screen,** in the app and the web console: it was a 20 px tall word, the card's one action.
 - **The status line on a computer's card in the app grows with larger text:** a fixed 20 px line cut it in half at twice the size.

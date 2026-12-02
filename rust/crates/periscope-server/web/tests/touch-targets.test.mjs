@@ -15,6 +15,7 @@ const cases = [
   ['lib/SshSignIn.svelte', '.seg button { padding', '@media (pointer: coarse) { .seg button { min-height: var(--min-tap); } }'],
   ['lib/ComputerCard.svelte', '.wake { margin-left: auto', '@media (pointer: coarse) { .wake { min-height: var(--min-tap); min-width: var(--min-tap);'],
   ['lib/Select.svelte', '.trigger.as-inline { height: 36px', '@media (pointer: coarse) { .trigger.as-inline { height: var(--min-tap); } }'],
+  ['lib/FileBrowser.svelte', '.crumbs { display: flex', '.crumbs .link { min-height: var(--min-tap); min-width: var(--min-tap); }'],
 ];
 
 for (const [file, base, coarse] of cases) {

@@ -901,6 +901,7 @@ export const STRINGS = {
   "filesHome": "Home",
   "filesHomeFooter": "Files are browsed over SSH (SFTP). A desktop host uses the same machine's saved SSH host if there is one, otherwise port 22 with the host's own sign-in.",
   "filesHomeMachines": "Saved Hosts",
+  "filesHomeOverSsh": "Over SSH to {address}",
   "filesHomeServer": "On {server}",
   "filesIntro": "Browse, download and send files, without opening the screen.",
   "filesKeepBoth": "Keep Both",

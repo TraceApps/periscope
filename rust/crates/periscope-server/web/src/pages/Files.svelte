@@ -14,6 +14,7 @@
   import Spinner from '../lib/Spinner.svelte';
   import LoadError from '../lib/LoadError.svelte';
   import { systemName } from '../lib/os.js';
+  import { KIND_ICONS } from '../lib/kinds.js';
 
   let { onOpenComputer, onOpenHost } = $props();
 
@@ -99,10 +100,12 @@
     {#each machines as h (h.id)}
       <li>
         <button type="button" class="row" onclick={() => onOpenHost(h)}>
-          <span class="tile"><Icon name="terminal-window" size={18} /></span>
+          <!-- Its own kind's icon, and for a desktop host the way its files
+               go (over SSH to the same address), as the app's. -->
+          <span class="tile"><Icon name={KIND_ICONS[h.protocol] ?? 'terminal-window'} size={18} /></span>
           <span class="text">
             <span class="name">{h.label}</span>
-            <span class="sub"><StatusDot status={hostStatus(h)} size={8} announce={false} />{h.username ? `${h.username}@` : ''}{h.address}</span>
+            <span class="sub"><StatusDot status={hostStatus(h)} size={8} announce={false} />{#if h.protocol === 'ssh' || h.protocol === 'sftp'}{h.username ? `${h.username}@` : ''}{h.address}{:else}{t('filesHomeOverSsh', { address: h.address })}{/if}</span>
           </span>
           <Icon name="folder-open" />
         </button>

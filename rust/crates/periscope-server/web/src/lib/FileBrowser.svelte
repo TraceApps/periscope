@@ -312,8 +312,10 @@
     <div><button class="button small" type="button" onclick={start}><Icon name="folder-open" size={16} />{t('hostCardBrowseFiles')}</button></div>
   {:else}
     <nav class="crumbs" aria-label={t('filesFolder')}>
-      <button type="button" class="link" onclick={() => load('')}>{t('filesHome')}</button>
-      {#each crumbs as c (c.to)}<span aria-hidden="true">/</span><button type="button" class="link" onclick={() => load(c.to)}>{c.label}</button>{/each}
+      <!-- From the top, as the app's and the viewer's: / then each folder
+           (a "Home" first read as the start of the path: "Home / home"). -->
+      {#if !windows}<button type="button" class="link" onclick={() => load('/')}>/</button>{/if}
+      {#each crumbs as c, i (c.to)}{#if i > 0}<span aria-hidden="true">{sep}</span>{/if}<button type="button" class="link" onclick={() => load(c.to)}>{c.label}</button>{/each}
     </nav>
     <div class="bar">
       {#if parent}<button class="button small" type="button" onclick={() => load(parent)} disabled={busy}><Icon name="arrow-elbow-left-up" size={16} />{t('filesUp')}</button>{/if}
@@ -427,6 +429,13 @@
     border-radius: inherit; background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--accent); font-weight: 600;
     border: 2px dashed var(--accent); pointer-events: none; }
   h2 { margin: 0; font-size: var(--fs-caption); font-weight: 600; color: var(--text-3); }
+  /* A finger's worth on a touch screen: the path's folders, and a row's
+     name the row's full height. */
+  @media (pointer: coarse) {
+    .crumbs .link { min-height: var(--min-tap); min-width: var(--min-tap); }
+    .list li { padding-block: 0; }
+    .list .name { min-height: var(--min-tap); }
+  }
   .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); font-size: var(--fs-body); color: var(--text-3); }
   .link { background: none; border: 0; padding: 2px var(--s1); color: var(--accent); font: inherit; cursor: pointer; border-radius: 4px; }
   .bar { display: flex; flex-wrap: wrap; gap: var(--s2); }
@@ -435,14 +444,17 @@
   .inline input { flex: 1; min-width: 140px; height: 34px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--field); color: var(--text); font-size: var(--fs-body); }
   .inline input:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
   .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); max-height: 460px; overflow: auto; }
-  .list li { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); min-width: 0; flex-wrap: wrap; }
+  /* One line a row, on a phone too: the name takes what's left (most of
+     it), the size and time give way first, and the menu stays at the end
+     (it sat alone on a second line). */
+  .list li { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); min-width: 0; }
   .list li:last-child { border-bottom: 0; }
-  .name { flex: 1 1 200px; min-width: 0; display: inline-flex; align-items: center; gap: var(--s2); color: var(--text); text-decoration: none; font-size: var(--fs-body); text-align: left; }
+  .name { flex: 1 1 0; min-width: 45%; display: inline-flex; align-items: center; gap: var(--s2); color: var(--text); text-decoration: none; font-size: var(--fs-body); text-align: left; }
   .name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .name :global(svg) { flex: none; color: var(--text-3); }
   a.name:hover, .dir:hover { color: var(--accent); }
   .dir { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; cursor: pointer; }
-  .meta { white-space: nowrap; }
+  .meta { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .transfers { display: flex; flex-direction: column; gap: var(--s1); padding-top: var(--s2); border-top: 1px solid var(--border); }
   .transfers-head { display: flex; align-items: center; justify-content: space-between; }
   .transfers h3 { margin: 0; font-size: var(--fs-body); }
