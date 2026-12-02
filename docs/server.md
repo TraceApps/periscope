@@ -820,7 +820,28 @@ in its toolbar; uncompressed, about 1.4 Mb/s) and can use **Shared Files**: tick
 Periscope and in a **Shared Files** panel on the page, where you send, download and
 delete files (up to 200 MB each, 1 GB in all). It's deleted when you
 disconnect. VNC has neither. A certificate is confirmed the first time like an SSH key. Up to ten
-desktops are open at once.
+desktops are open at once; one whose browser has gone without closing (a phone
+that slept or lost its network) is ended after 30 seconds.
+
+The desktop is asked for in your screen's own pixels, so it's sharp on a dense
+screen, and an RDP computer draws at your screen's scale unless the host has a
+**Text Size** of its own. Its toolbar opens when the mouse reaches the tab at
+the top edge (or with a click or tap) and folds away 3 seconds after the
+pointer leaves it. **Full Screen** in Chrome and Edge also sends your
+shortcuts (Alt+Tab, the Windows key) to the computer; hold **Esc** to leave.
+
+**Clipboard:** text copied on the computer lands on your clipboard where the
+browser lets the page write it (HTTPS, the page in front); otherwise at your
+next click, or with **Copy the Computer's Clipboard** in More. **Ctrl+V**
+pastes what you copied here: the text goes to the computer's clipboard, then V
+is pressed there. **Send My Clipboard** and **Type Clipboard Text** in More do
+it by hand. Text only on this page.
+
+**If the connection drops** between the server and the computer, or between
+you and the server, the page signs in again by itself with what you typed
+(kept in that tab only): three tries, after 2, 4 and 8 seconds, under a note
+with **Cancel** and **Reconnect Now**. A session ended on purpose at the
+computer isn't retried. A recording under way is saved when the session drops.
 
 **Microphone:** an RDP host's Connection Options has **Send Microphone** (the
 same choice as the app's, kept in step between them). When the computer asks for a

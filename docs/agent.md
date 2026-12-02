@@ -346,8 +346,9 @@ In a session:
   why not (on Windows, until Controller Support is installed), and the
   computer's log notes it.
 - **Record Session** (the session menu) saves the session to an MP4 file on
-  your device when you stop it: the pictures as the computer sent them,
-  and its sound. The computer shows a notice while it's recorded. (A remote
+  your device when you stop it (or when the connection drops): the pictures
+  as the computer sent them, and its sound. On a computer it goes to the
+  Files Folder, and a notice says where; on a phone, to Downloads. The computer shows a notice while it's recorded. (A remote
   desktop's recording, RDP or VNC, has the pictures only.)
 - **Capture Mouse** (the session menu: on Android with a mouse plugged in,
   on Windows, and on Linux) keeps the mouse in the session and sends its

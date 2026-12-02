@@ -58,7 +58,9 @@ the web console:
   the Windows key, Ctrl+W) to the computer; hold Esc to leave.
 - **Keyboard** (on touch screens): brings up your keyboard to type on the
   computer, with a row above it for Esc, Tab, Ctrl, Alt, Shift, Meta, the
-  arrows, paging keys, F1 to F12 and Ctrl+Alt+Del.
+  arrows, paging keys, F1 to F12 and Ctrl+Alt+Del. Ctrl, Alt, Shift and
+  Meta stay down for the next key, from the row or from your keyboard (tap
+  **Ctrl**, then type **c**, for Ctrl+C), and are let go after it.
 - **More:** View Only or Take Control, Capture Mouse, Send Ctrl+Alt+Del,
   Type Clipboard Text, Block Keyboard and Mouse (see
   [Periscope Agent](agent.md#connecting-from-the-app); for a computer's
@@ -186,6 +188,8 @@ as browsers allow clipboard access only there.
 - **Copied here:** press **Ctrl+V** (or Cmd+V) in the viewer, and what you
   copied (text, a picture, or files where the browser passes them on) goes
   to the computer and is pasted there.
+  More than about 200,000 characters of text is too much to send, and the
+  viewer says so.
 
 ## Recording
 
