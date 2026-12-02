@@ -92,6 +92,25 @@ void main() {
     expect(hostFiles, contains("t('sessionReconnect')"));
   });
 
+  test('the viewer writes a download to disk as it comes, and asks before one too big for memory', () {
+    // (The app and the web console save through the system and the
+    // browser's own download; only the viewer's bytes pass through its page.)
+    final saver = viewer.substring(viewer.indexOf('async function saver('), viewer.indexOf('async function download('));
+    // In order: a picked file, the page's own storage, memory with a question.
+    var at = 0;
+    for (final mark in <String>['showSaveFilePicker(', 'navigator.storage.estimate()', "title: 'Large Download'", 'new Blob(parts)']) {
+      final next = saver.indexOf(mark, at);
+      expect(next, isNot(-1), reason: '$mark out of order');
+      at = next;
+    }
+    expect(saver, contains('size > BIG'));
+    final download = viewer.substring(viewer.indexOf('async function download('), viewer.indexOf('// <upload-conflicts>'));
+    expect(download, contains('await saver(name, size)'));
+    expect(download, isNot(contains('new Blob')));
+    expect(download, contains('link.cancel(id); out.discard();'));
+    expect(viewer, contains('download(full, e.name, e.size)'));
+  });
+
   test('leaving mid-transfer is asked about, and what goes stops', () {
     expect(files, contains('_askToLeave()'));
     expect(_body(files, 'void dispose() {'), contains('t.cancel.cancel();'));
@@ -139,7 +158,8 @@ void main() {
     final write = viewer.substring(viewer.indexOf('async write(path, file, progress, stopped)'));
     expect(write.substring(0, write.indexOf('\n  }\n')), contains('this.cancel(id);\n      throw e;'));
     // A save picker's file goes when the download stops or fails.
-    expect(viewer, contains('await handle?.remove?.()'));
+    expect(viewer, contains('await handle.remove?.()'));
+    expect(viewer, contains('await dir.removeEntry(key)'));
     // A copied file saved into a folder goes on any failure.
     expect(viewer, contains("try { await dir.removeEntry(parts.at(-1)); } catch {}\n            if (stopped) break;"));
     // One part name everywhere, left out of listings.

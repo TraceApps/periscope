@@ -169,6 +169,15 @@ computer's own monitors are all you need.
   Downloads or ask for a folder each time. Choosing a folder when saving
   needs a browser that can write to one (Chrome, Edge); others save to
   their downloads.
+- **Big downloads** are written to disk as they arrive, not held in the
+  tab's memory. A file over 200 MB asks where to save it in Chrome and Edge
+  and goes straight there; otherwise it's kept in the browser's own storage
+  until it's whole, then handed to your downloads. Where the browser offers
+  neither (a page on a plain `http://` address, some older browsers), a
+  file over 200 MB asks first (**Large Download**), since it has to fit in
+  memory.
+- **A file that's already there** is never replaced without asking: see
+  [Sending a file that's already there](files.md#sending-a-file-thats-already-there).
 - **Transfers** lists each file on its way with how far it's come, and
   **Cancel** stops one; nothing half-written is left on either side (a file
   that fails part way is removed from the computer, and one being saved

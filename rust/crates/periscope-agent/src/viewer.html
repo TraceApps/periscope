@@ -3301,7 +3301,7 @@ function wireFiles() {
         e.name, meta, e.dir ? 'dir' : '');
       r.addEventListener('click', ev => {
         if (ev.target.closest('.icon')) return;
-        if (e.dir) open(full); else download(full, e.name);
+        if (e.dir) open(full); else download(full, e.name, e.size);
       });
       const more = document.createElement('button');
       more.type = 'button';
@@ -3325,7 +3325,7 @@ function wireFiles() {
       b.addEventListener('click', () => { rowMenu.hidden = true; act(); });
       rowMenu.append(b);
     };
-    if (!e.dir) item('Download', () => download(full, e.name));
+    if (!e.dir) item('Download', () => download(full, e.name, e.size));
     item('Rename', () => rename(e, full));
     rowMenu.append(document.createElement('hr'));
     item('Delete', () => remove(e, full), true);
@@ -3449,46 +3449,107 @@ function wireFiles() {
     }
   };
 
-  // Saved as it comes where the browser can (asked where first), otherwise
-  // gathered and saved at the end.
-  async function download(full, name) {
-    let file = null;
-    let handle = null;
-    if (asksWhere() && window.showSaveFilePicker) {
-      try { handle = await showSaveFilePicker({ suggestedName: name }); file = await handle.createWritable(); }
-      catch (e) { if (e.name === 'AbortError') return; handle = null; }
+  // Where a download is written as it comes, so a big one never has to fit
+  // in this tab's memory:
+  // 1. a file picked here (asked where first: Choose Where to Save, or a
+  //    file over BIG where the browser has the picker), straight to disk;
+  // 2. else the browser's own storage for this page, on disk, handed over
+  //    as a download once whole (and cleared after);
+  // 3. else gathered in memory and saved at the end, the only way some
+  //    browsers have (and any on a plain http address): a file over BIG is
+  //    asked about first, since it may not fit.
+  // Resolves null when the person backs out. [write] takes the bytes in
+  // order; [done] saves it; [discard] leaves nothing half saved.
+  const BIG = 200 * 1024 * 1024;
+  const stash = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('periscope-downloads', { create: true });
+  // What an earlier visit left in the page's storage (a tab closed mid-save).
+  (async () => { try { await (await navigator.storage.getDirectory()).removeEntry('periscope-downloads', { recursive: true }); } catch {} })();
+  let stashed = 0;
+  async function saver(name, size = 0) {
+    const handOver = blob => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      return a.href;
+    };
+    const toFile = (file, drop) => {
+      let writing = Promise.resolve();
+      return {
+        kind: 'file',
+        write: b => { writing = writing.then(() => file.write(b)); },
+        done: async () => { await writing; await file.close(); },
+        // Stopped or failed: the half-written file goes.
+        discard: async () => { try { await writing; } catch {} try { await file.abort?.(); } catch {} await drop(); },
+      };
+    };
+    if (window.showSaveFilePicker && (asksWhere() || size > BIG)) {
+      try {
+        const handle = await showSaveFilePicker({ suggestedName: name });
+        return toFile(await handle.createWritable(), async () => { try { await handle.remove?.(); } catch {} });
+      } catch (e) { if (e.name === 'AbortError') return null; }
     }
-    // Stopped or failed: nothing half saved kept (the picker made the file;
-    // remove() where the browser has it, as Chrome and Edge do).
-    const discard = async () => { try { await file?.abort?.(); } catch {} try { await handle?.remove?.(); } catch {} };
+    try {
+      const { quota = 0, usage = 0 } = await navigator.storage.estimate();
+      if (size && quota - usage < size * 1.05) throw new Error('no room');
+      const dir = await stash();
+      const key = `${Date.now()}-${++stashed}`;
+      const handle = await dir.getFileHandle(key, { create: true });
+      const drop = async () => { try { await dir.removeEntry(key); } catch {} };
+      const out = toFile(await handle.createWritable(), drop);
+      const close = out.done;
+      // Whole: given to the browser as a download (read from disk, not from
+      // memory), and cleared once it has had time to copy it.
+      out.done = async () => {
+        await close();
+        const url = handOver(await handle.getFile());
+        setTimeout(() => { URL.revokeObjectURL(url); drop(); }, 10 * 60 * 1000);
+      };
+      out.kind = 'stash';
+      return out;
+    } catch { /* no storage of its own here: memory */ }
+    if (size > BIG) {
+      const go = await question({
+        title: 'Large Download',
+        body: `${name} is ${formatBytes(size)}. This browser has to hold a whole download in memory before saving it, and one this big may not fit. Chrome or Edge on an https address can save it straight to disk.`,
+        confirm: 'Download Anyway',
+      });
+      if (!go) return null;
+    }
+    let parts = [];
+    return {
+      kind: 'memory',
+      write: b => { parts.push(b); },
+      done: async () => { const url = handOver(new Blob(parts)); parts = []; setTimeout(() => URL.revokeObjectURL(url), 10000); },
+      discard: async () => { parts = []; },
+    };
+  }
+  // [size]: what the list says it weighs, for choosing where it's written.
+  async function download(full, name, size = 0) {
+    const out = await saver(name, size);
+    if (!out) return;
     const t = transfer(name, false, 0);
-    const parts = [];
-    let writing = Promise.resolve();
+    // How it's being saved (file, stash or memory), for anyone looking.
+    t.el.dataset.saver = out.kind;
     const id = link.read(full, {
       size: n => { t.total = n; t.show(); },
       chunk: b => {
-        if (file) writing = writing.then(() => file.write(b)); else parts.push(b);
+        out.write(b);
         t.done += b.length;
         t.show();
       },
       done: async () => {
-        if (file) { await writing; await file.close(); }
-        else {
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(new Blob(parts));
-          a.download = name;
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-        }
-        t.state = 'done'; t.show();
+        try { await out.done(); t.state = 'done'; }
+        catch (e) { out.discard(); Object.assign(t, { state: 'failed', why: `Download failed: ${e.message}` }); }
+        t.show();
       },
       fail: (why, stopped) => {
-        discard();
+        out.discard();
         Object.assign(t, stopped ? { state: 'stopped', why: 'They stopped this transfer.' } : { state: 'failed', why: `Download failed: ${why}` });
         t.show();
       },
     });
-    t.onStop = () => { link.cancel(id); discard(); };
+    t.onStop = () => { link.cancel(id); out.discard(); };
   }
   // <upload-conflicts> The web console's folderNames and uploadConflicts
   // (web/src/lib/uploads.js), word for word in what they decide: its test
@@ -3740,9 +3801,9 @@ function wireFiles() {
     // Everything in them, folders walked.
     const all = [];
     const collect = async (f, rel) => {
-      if (!f.dir) { all.push({ path: f.path, rel }); return; }
+      if (!f.dir) { all.push({ path: f.path, rel, size: f.size }); return; }
       const { entries } = await link.ask('list', { path: f.path });
-      for (const e of entries) await collect({ path: joinPath(f.path, e.name), dir: e.dir }, `${rel}/${e.name}`);
+      for (const e of entries) await collect({ path: joinPath(f.path, e.name), dir: e.dir, size: e.size }, `${rel}/${e.name}`);
     };
     try {
       for (const f of files) await collect(f, f.name);
@@ -3779,18 +3840,18 @@ function wireFiles() {
             throw e;
           }
         } else {
-          const parts = [];
+          // As a download from the Files panel: on disk as it comes where
+          // the browser can.
+          const out = await saver(f.rel.split('/').pop(), f.size || 0);
+          if (!out) continue;
           try {
-            await link.readAll(f.path, b => parts.push(b), s => { reading = s; });
+            await link.readAll(f.path, b => out.write(b), s => { reading = s; });
+            await out.done();
           } catch (e) {
+            out.discard();
             if (stopped) break;
             throw e;
           }
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(new Blob(parts));
-          a.download = f.rel.split('/').pop();
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(a.href), 10000);
         }
       }
       if (stopped) { notice('Canceled'); return; }
