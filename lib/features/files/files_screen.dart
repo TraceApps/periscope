@@ -107,6 +107,10 @@ class _Transfer {
   /// Stopped by the person at the other end (a phone being helped).
   bool stoppedThere = false;
 
+  /// An upload's place (the folder and the name it goes under), from when
+  /// it's listed until it's through or given up.
+  (String, String)? target;
+
   /// Queued behind another upload, not started yet (listed all the same,
   /// with its Cancel, as the browser's rows).
   bool waiting = false;
@@ -475,8 +479,8 @@ class _FilesScreenState extends State<FilesScreen> {
   }
 
   /// The names in the remote [folder] as it is now (asked again: the list
-  /// on screen may be old), for telling what a file sent there would
-  /// replace.
+  /// on screen may be old), with what's already on its way there, for
+  /// telling what a file sent there would replace.
   Future<FolderNames> _namesIn(String folder) async {
     var entries = folder == _path ? _entries : const <RemoteEntry>[];
     try {
@@ -484,10 +488,25 @@ class _FilesScreenState extends State<FilesScreen> {
     } catch (_) {
       // What's on screen will do; the upload itself says what's wrong.
     }
-    return FolderNames(
+    final names = FolderNames(
       entries.map((e) => (e.name, e.isDirectory)),
       caseless: SftpBrowser.isWindowsPath(folder),
     );
+    for (final t in _transfers) {
+      if (!t.settled && t.target?.$1 == folder) names.add(t.target!.$2);
+    }
+    return names;
+  }
+
+  /// Where uploads go is settled one send at a time (a second pick, tap or
+  /// drop made meanwhile waits its turn): each sees what the one before it
+  /// put on its way, so the same new name sent twice is asked about, and
+  /// only one question is ever open.
+  Future<void> _placing = Future<void>.value();
+  Future<T> _oneAtATime<T>(Future<T> Function() place) {
+    final placed = _placing.then((_) => place());
+    _placing = placed.then<void>((_) {}, onError: (_) {});
+    return placed;
   }
 
   /// One send's answers about names already taken: asked here, never
@@ -517,27 +536,30 @@ class _FilesScreenState extends State<FilesScreen> {
   Future<void> _sendAll(List<XFile> files) async {
     if (_browser == null || files.isEmpty) return;
     final folder = _path;
-    final taken = await _namesIn(folder);
-    final conflicts = _conflicts();
     final pumps = <Future<void>>[];
-    for (var i = 0; i < files.length; i++) {
-      final file = files[i];
-      final name = await conflicts.nameFor(
-        file.name,
-        taken,
-        more: files.skip(i + 1).any((f) => taken.has(f.name)),
-      );
-      if (!mounted) return;
-      if (name == null) continue;
-      final transfer = _track(
-        name,
-        upload: true,
-        total: await file.length(),
-      )..waiting = true;
-      _queue.add((transfer, file, SftpBrowser.join(folder, name)));
-      pumps.add(_pump());
-    }
-    if (conflicts.skipped > 0) _toast(tr.filesSkipped(conflicts.skipped));
+    await _oneAtATime(() async {
+      if (_browser == null || !mounted) return;
+      final taken = await _namesIn(folder);
+      final conflicts = _conflicts();
+      for (var i = 0; i < files.length; i++) {
+        final file = files[i];
+        final name = await conflicts.nameFor(
+          file.name,
+          taken,
+          more: files.skip(i + 1).any((f) => taken.has(f.name)),
+        );
+        if (!mounted) return;
+        if (name == null) continue;
+        final size = await file.length();
+        if (!mounted) return;
+        final transfer = _track(name, upload: true, total: size)
+          ..waiting = true
+          ..target = (folder, name);
+        _queue.add((transfer, file, SftpBrowser.join(folder, name)));
+        pumps.add(_pump());
+      }
+      if (conflicts.skipped > 0) _toast(tr.filesSkipped(conflicts.skipped));
+    });
     await Future.wait(pumps);
   }
 
@@ -694,19 +716,25 @@ class _FilesScreenState extends State<FilesScreen> {
   Future<String?> _copyToRemote(RemoteEntry entry, String dir) async {
     final browser = _browser;
     if (browser == null) return null;
-    // A file there by its name already: asked about, never replaced by
-    // the tap or the drag alone.
-    final name = await _conflicts().nameFor(
-      entry.name,
-      await _namesIn(dir),
-      more: false,
-    );
-    if (name == null) {
-      _toast(tr.filesSkipped(1));
-      return null;
-    }
-    if (!mounted) return null;
-    final transfer = _track(name, upload: true, total: entry.size);
+    // A file there by its name already (or on its way there): asked about,
+    // never replaced by the tap or the drag alone.
+    final transfer = await _oneAtATime(() async {
+      if (_browser == null || !mounted) return null;
+      final name = await _conflicts().nameFor(
+        entry.name,
+        await _namesIn(dir),
+        more: false,
+      );
+      if (!mounted) return null;
+      if (name == null) {
+        _toast(tr.filesSkipped(1));
+        return null;
+      }
+      return _track(name, upload: true, total: entry.size)
+        ..target = (dir, name);
+    });
+    if (transfer == null) return null;
+    final name = transfer.name;
     try {
       await browser.upload(
         _read(entry.path),
@@ -833,10 +861,9 @@ class _FilesScreenState extends State<FilesScreen> {
         if (upload) {
           var name = child.name;
           if (there.contains(target)) {
-            final picked = await conflicts.nameFor(
-              name,
-              names[target] ??= await _namesIn(target),
-              more: i < files.length - 1,
+            final taken = names[target] ??= await _namesIn(target);
+            final picked = await _oneAtATime(
+              () => conflicts.nameFor(name, taken, more: i < files.length - 1),
             );
             cancel.check();
             if (picked != null) name = picked;

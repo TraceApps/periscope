@@ -80,6 +80,11 @@ without asking. **Replace or Keep Both?** offers **Skip** (leave it out),
 **Replace**. When several of the files you picked are already there, tick
 **Do the Same for the Rest** to answer once. The file browser asks this way
 in the app, in the web console and in the browser viewer's Files panel.
+Files picked or dropped while one question is open wait their turn, and a
+name already on its way to that folder counts as there, so the same new
+file sent twice is asked about too. On a Windows computer names are the
+same whatever their capitals (`Report.pdf` is `report.pdf`), over SFTP
+too.
 
 ## Where saved files go
 

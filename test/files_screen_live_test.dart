@@ -147,6 +147,19 @@ void main() {
     await tester.tap(find.text('Replace'));
     expect(await until(find.text('config.yml sent to Box.')), isTrue);
     expect(await remote(tester, 'cat ~/up/config.yml'), 'NEW');
+
+    // The same new name sent twice in a row, the second before the first
+    // is through: the second is asked about, not sent over the first.
+    File('${here.path}/twice.bin').writeAsBytesSync(List<int>.filled(3 * 1024 * 1024, 9));
+    await tester.tap(find.byTooltip('Refresh').first);
+    expect(await until(find.text('twice.bin')), isTrue);
+    await tester.tap(find.text('twice.bin').first);
+    await tester.tap(find.text('twice.bin').first);
+    expect(await until(find.text('Replace or Keep Both?')), isTrue, reason: 'the second send is asked about');
+    expect(find.textContaining('twice (2).bin'), findsOneWidget);
+    await tester.tap(find.text('Keep Both'));
+    expect(await until(find.text('twice (2).bin sent to Box.'), seconds: 40), isTrue);
+    expect(await remote(tester, 'ls ~/up | grep -c twice; wc -c < ~/up/twice.bin'), '2\n3145728');
   }, skip: !live);
 
   testWidgets('a folder copies as one transfer, and Cancel stops all of it', (tester) async {

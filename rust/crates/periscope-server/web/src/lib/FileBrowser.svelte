@@ -216,7 +216,10 @@
   // for the Rest" when more follow. Never replaced unasked.
   let conflict = $state(null);
   let asked = 0;
-  const askConflict = (q) => new Promise((done) => { conflict = { ...q, n: ++asked, rest: false, done }; });
+  // Sends are placed one at a time (place, below), so one question is open
+  // at most; one still open is answered Skip before another takes its place,
+  // never left unanswered with its batch waiting forever.
+  const askConflict = (q) => new Promise((done) => { conflict?.done(null); conflict = { ...q, n: ++asked, rest: false, done }; });
   // [n]: the question answered (a dialog closing late never answers the next).
   function answerConflict(n, choice) {
     const c = conflict;
@@ -230,14 +233,24 @@
   // viewer). One that fails doesn't stop the rest, and one over the
   // server's limit fails before a byte goes.
   let sending = false;
-  async function upload(list) {
+  // One send is placed at a time (a second pick or drop made meanwhile
+  // waits its turn): each sees what the one before it put on its way, and
+  // only one question is ever open.
+  let placing = Promise.resolve();
+  function upload(list) {
     const folder = path;
     const files = [...(list ?? [])];
     if (!files.length) return;
-    // What's there now (asked again: the list on screen may be old).
+    placing = placing.then(() => place(files, folder)).catch(() => {});
+  }
+  async function place(files, folder) {
+    // What's there now (asked again: the list on screen may be old), and
+    // what's already on its way there: the same name picked twice is asked
+    // about too.
     let there = entries;
     try { there = (await api('GET', `${base}?path=${encodeURIComponent(folder)}`)).entries; } catch { /* the list on screen will do */ }
-    const taken = folderNames(there, /^[A-Za-z]:|\\/.test(folder));
+    const taken = folderNames(there, isWindowsPath(folder));
+    for (const x of transfers) if (x.folder === folder && !settled(x)) taken.add(x.name);
     const conflicts = uploadConflicts(askConflict);
     for (const [i, file] of files.entries()) {
       const big = overLimit(file.size, uploadMost);

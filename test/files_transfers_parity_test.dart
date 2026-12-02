@@ -43,7 +43,15 @@ void main() {
     // viewer's copy, the same cases in their tests).
     expect(_body(files, 'Future<void> _sendAll('), contains('await conflicts.nameFor('));
     expect(_body(files, 'Future<String?> _copyToRemote('), contains('await _conflicts().nameFor('));
-    expect(_body(files, 'Future<void> _copyFolder('), contains('await conflicts.nameFor('));
+    expect(_body(files, 'Future<void> _copyFolder('), contains('conflicts.nameFor(name, taken,'));
+    // One send placed at a time on every side, each seeing what's already
+    // on its way to the folder: the same new name sent twice is asked about.
+    expect(_body(files, 'Future<void> _sendAll('), contains('await _oneAtATime('));
+    expect(_body(files, 'Future<String?> _copyToRemote('), contains('await _oneAtATime('));
+    expect(_body(files, 'Future<FolderNames> _namesIn('), contains('names.add(t.target!.\$2)'));
+    expect(browser, contains('placing = placing.then(() => place(files, folder))'));
+    expect(browser, contains('if (x.folder === folder && !settled(x)) taken.add(x.name)'));
+    expect(viewer, contains("if (t.upload && t.dir === dir && t.state === 'going') taken.add(t.name)"));
     expect(files, contains('askUploadConflict('));
     expect(browser, contains('await conflicts.nameFor(file.name, taken,'));
     expect(viewer, contains('await conflicts.nameFor(f.name, taken,'));

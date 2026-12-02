@@ -3351,8 +3351,17 @@ function wireFiles() {
   const ask = document.getElementById('fileAsk');
   const askCard = document.getElementById('fileAskCard');
   // [check]: says what's wrong with a typed name, if anything.
+  // One at a time: they share the one card, and a second opened over the
+  // first would leave the first never answered (and every upload behind a
+  // stranded "Replace or Keep Both?" waiting forever).
+  let lastAsked = Promise.resolve();
+  const inTurn = ask => {
+    const answered = lastAsked.then(ask);
+    lastAsked = answered.catch(() => {});
+    return answered;
+  };
   function question({ title, body, value, confirm, danger, check }) {
-    return new Promise(done => {
+    return inTurn(() => new Promise(done => {
       askCard.innerHTML = '<h2 id="fileAskTitle"></h2><p hidden></p><input type="text" hidden aria-label="Name">'
         + '<div class="error" hidden></div><div class="actions"><button type="button">Cancel</button>'
         + '<button type="submit" class="primary"></button></div>';
@@ -3379,7 +3388,7 @@ function wireFiles() {
       ask.hidden = false;
       if (value !== undefined) { input.focus(); input.setSelectionRange(0, value.lastIndexOf('.') > 0 ? value.lastIndexOf('.') : value.length); }
       else ok.focus();
-    });
+    }));
   }
   // A name something in the folder shown already has: refused before the
   // computer is asked, in its own words for it.
@@ -3721,7 +3730,7 @@ function wireFiles() {
   // Replace in red, "Do the Same for the Rest" when more follow). Escape
   // skips this one.
   function conflictQuestion({ name, other, canReplace, more }) {
-    return new Promise(done => {
+    return inTurn(() => new Promise(done => {
       askCard.innerHTML = '<h2 id="fileAskTitle">Replace or Keep Both?</h2><p></p>'
         + '<label class="check rest" hidden><input type="checkbox">Do the Same for the Rest</label>'
         + '<div class="actions"><button type="button" data-choice="skip">Skip</button>'
@@ -3741,7 +3750,7 @@ function wireFiles() {
       askCard.onkeydown = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); finish(null); } };
       ask.hidden = false;
       askCard.querySelector('.actions button').focus();
-    });
+    }));
   }
   // Into [dir]: what's there is asked for first, and each file that would
   // replace one is asked about; the rest are listed and go one after
@@ -3751,7 +3760,10 @@ function wireFiles() {
     asking = asking.then(async () => {
       let there = [];
       try { there = (await link.ask('list', { path: dir })).entries; } catch { /* the upload says what's wrong */ }
-      const taken = folderNames(there, /^\/?[A-Za-z]:|\\/.test(dir));
+      const taken = folderNames(there, isWindowsPath(dir));
+      // And what's already on its way there: the same name picked twice
+      // is asked about too.
+      for (const t of transfers) if (t.upload && t.dir === dir && t.state === 'going') taken.add(t.name);
       const conflicts = uploadConflicts(conflictQuestion);
       for (const [i, f] of files.entries()) {
         const name = await conflicts.nameFor(f.name, taken, files.slice(i + 1).some(x => taken.has(x.name)));
@@ -3765,6 +3777,7 @@ function wireFiles() {
   function queue(f, name, dir) {
     {
       const t = transfer(name, true, f.size);
+      t.dir = dir;
       sending = sending.then(async () => {
         if (t.stop) return;
         try {
