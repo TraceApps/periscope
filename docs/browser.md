@@ -13,7 +13,8 @@ to install.
   [installed on a phone or tablet](server.md#on-your-home-screen)).
 - **On the same network, without a server:** open `http://<computer>:8740`.
   The computer asks how you'd like in, as it does for the app (pairing, a
-  password, a one-time code, or someone allowing it).
+  password, a one-time code, or someone allowing it), with **Cancel** to back
+  out, as in the app.
 
 While it connects, the page shows the computer's last picture (where the
 server keeps them) and how far it's got (Connecting, then Waiting for the
