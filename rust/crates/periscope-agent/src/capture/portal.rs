@@ -398,6 +398,13 @@ pub fn start_remote() -> Result<Capture> {
                     }
                 } => {
                     logln!("the desktop ended the remote session");
+                    // The person at the computer pressed Stop (or krdp took
+                    // KDE's one remote session): the viewer is told, and the
+                    // screen isn't taken straight back, which the remembered
+                    // permission would let happen without asking.
+                    if alive_task.load(Ordering::Relaxed) {
+                        crate::capture::ended("sharing was stopped at the computer, or another remote session took it over".to_owned(), true);
+                    }
                     alive_task.store(false, Ordering::Relaxed);
                     break;
                 }

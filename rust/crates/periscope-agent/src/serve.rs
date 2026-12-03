@@ -1609,6 +1609,8 @@ fn put_screen(
     view: &mut View,
     viewer: Option<&mut Viewer>,
 ) {
+    // Why the one before ended is about it, not this one.
+    let _ = capture::take_ended();
     if let Some(old) = slot.as_ref()
         && let Some(d) = old.virtual_display.lock().unwrap().take()
     {
