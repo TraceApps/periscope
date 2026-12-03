@@ -74,6 +74,8 @@ class LockScreen extends StatefulWidget {
 class _LockScreenState extends State<LockScreen> {
   int _errors = 0;
   bool _wrong = false;
+  // The keychain couldn't be read: not a wrong PIN, and said as such.
+  bool _unavailable = false;
   bool _busy = false;
   int _prompted = -1;
   Timer? _tick;
@@ -135,8 +137,9 @@ class _LockScreenState extends State<LockScreen> {
     if (!mounted) return;
     setState(() {
       _busy = false;
+      _unavailable = result == PinResult.unavailable;
       if (result != PinResult.ok) {
-        _wrong = true;
+        _wrong = !_unavailable;
         _errors++;
       }
     });
@@ -152,6 +155,7 @@ class _LockScreenState extends State<LockScreen> {
           : '0:${s.toString().padLeft(2, '0')}';
       return l.lockWait(time);
     }
+    if (_unavailable) return l.lockKeychainUnavailable;
     if (_wrong) return l.lockWrong(_lock.triesLeft);
     if (!_showPin) return l.lockBiometricHint;
     return l.lockEnterPin;
@@ -203,7 +207,9 @@ class _LockScreenState extends State<LockScreen> {
             key: ValueKey<String>(message),
             textAlign: TextAlign.center,
             style: t.bodyMedium?.copyWith(
-              color: _wrong || waiting ? c.danger : c.textSecondary,
+              color: _wrong || _unavailable || waiting
+                  ? c.danger
+                  : c.textSecondary,
             ),
           ),
         ),
@@ -430,7 +436,9 @@ class _ConfirmPinScreenState extends State<ConfirmPinScreen> {
     setState(() {
       _busy = false;
       _errors++;
-      _error = widget.lock.wait > Duration.zero
+      _error = result == PinResult.unavailable
+          ? l.lockKeychainUnavailable
+          : widget.lock.wait > Duration.zero
           ? l.lockWaitShort
           : l.lockWrong(widget.lock.triesLeft);
     });

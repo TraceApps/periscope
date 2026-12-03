@@ -27,6 +27,45 @@ import 'package:periscope/features/vault/vault.dart';
 import 'package:periscope/features/wake/wake_service.dart';
 import 'package:periscope/l10n/l10n.dart';
 
+/// A keychain that won't be read ([reads] false) or written: Linux with no
+/// Secret Service, or a locked one.
+class _BrokenStorage extends Fake implements FlutterSecureStorage {
+  _BrokenStorage({this.reads = false});
+  final bool reads;
+  Never _no() => throw PlatformException(code: 'Libsecret error', message: 'no Secret Service');
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => reads ? null : _no();
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => _no();
+  @override
+  Future<void> delete({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => _no();
+}
+
 const _router = Host(
   id: 'r1',
   label: 'Router',
@@ -82,6 +121,7 @@ void main() {
     Host host, {
     Size size = const Size(900, 1600),
     Map<String, String> secrets = const <String, String>{},
+    Vault? vault,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -96,7 +136,7 @@ void main() {
       AppScope(
         hosts: hosts,
         settings: SettingsStore(directoryOverride: dir),
-        vault: Vault(),
+        vault: vault ?? Vault(),
         probe: const ReachabilityProbe(),
         wake: const WakeService(),
         keys: KeyStore(vault: Vault(), directoryOverride: dir),
@@ -107,11 +147,13 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: buildTheme(Brightness.dark),
-          home: Builder(
-            builder: (context) => TextButton(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
               onPressed: () async =>
                   result = await showHostEditor(context, existing: host),
-              child: const Text('Edit'),
+                child: const Text('Edit'),
+              ),
             ),
           ),
         ),
@@ -297,6 +339,38 @@ void main() {
     await settle(tester);
     expect(await tester.runAsync(() => vault.password('n1')), isNull);
     expect(result, isTrue);
+  });
+
+  testWidgets('no keychain: Save asks first, saves the host without the '
+      'password, and never sits on a spinner', (tester) async {
+    await open(tester, _nas, vault: Vault(storage: _BrokenStorage()));
+    await settle(tester);
+    await tester.enterText(field('Password'), 'hunter2');
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(find.text('Save Without the Password?'), findsOneWidget);
+    // Cancel: still editing, Save usable again.
+    await tester.tap(
+      find.descendant(of: find.byType(AlertDialog), matching: find.text('Cancel')),
+    );
+    await settle(tester);
+    expect(result, isNull);
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    await tester.tap(find.text('Save Without Password'));
+    await settle(tester);
+    expect(result, isTrue);
+  });
+
+  testWidgets('a keychain that fails only on the write: the host is saved and '
+      'the lost password said', (tester) async {
+    await open(tester, _nas, vault: Vault(storage: _BrokenStorage(reads: true)));
+    await settle(tester);
+    await tester.enterText(field('Password'), 'hunter2');
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(result, isTrue);
+    expect(find.textContaining('Saved NAS without its password'), findsOneWidget);
   });
 
   test('the hosts that lean on one: those that connect and wake through it',

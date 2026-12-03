@@ -4096,6 +4096,66 @@ abstract class AppLocalizations {
   /// **'Too many wrong PINs. Wait a moment, then try again.'**
   String get lockWaitShort;
 
+  /// No description provided for @lockKeychainUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The system keychain is locked or unavailable, so the PIN can\'t be checked. Unlock or start it, then try again. This doesn\'t count as a wrong PIN.'**
+  String get lockKeychainUnavailable;
+
+  /// No description provided for @keychainUnavailableWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'the system keychain is locked or unavailable (on Linux, GNOME Keyring or KWallet has to be running)'**
+  String get keychainUnavailableWhy;
+
+  /// No description provided for @keychainUnavailableSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'The system keychain is locked or unavailable, so passwords and keys can\'t be kept. On Linux, GNOME Keyring or KWallet has to be running.'**
+  String get keychainUnavailableSettings;
+
+  /// No description provided for @editorSaveWithoutPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Without the Password?'**
+  String get editorSaveWithoutPasswordTitle;
+
+  /// No description provided for @editorSaveWithoutPasswordBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The password can\'t be kept: {why}. Save {host} without it? You\'ll be asked for it when you connect.'**
+  String editorSaveWithoutPasswordBody(String why, String host);
+
+  /// No description provided for @editorSaveWithoutPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Without Password'**
+  String get editorSaveWithoutPassword;
+
+  /// No description provided for @savedWithoutPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {host} without its password: {why}.'**
+  String savedWithoutPassword(String host, String why);
+
+  /// No description provided for @keysCouldntSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the key: {why}.'**
+  String keysCouldntSave(String why);
+
+  /// No description provided for @lockCouldntSetPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t set the PIN: {why}. App Lock stays as it was.'**
+  String lockCouldntSetPin(String why);
+
+  /// No description provided for @importPasswordsNotKept.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 password or key wasn\'t kept} other{{count} passwords or keys weren\'t kept}}: {why}.'**
+  String importPasswordsNotKept(int count, String why);
+
   /// No description provided for @lockUseBiometrics.
   ///
   /// In en, this message translates to:

@@ -4,7 +4,12 @@
 
 - **Passwords, SSH keys and tokens** are kept by the system's own secure
   storage (the Android Keystore, the Secret Service on Linux, Windows' data
-  protection), never in Periscope's plain files.
+  protection), never in Periscope's plain files. On Linux that needs a
+  Secret Service running (GNOME Keyring or KWallet); desktops such as i3,
+  sway or Hyprland may have none. Without one (or with it locked), Settings
+  > Security says so, the host editor asks before saving a host without its
+  password, and Quick Connect, keys, Set PIN and imports say what wasn't
+  kept.
 - **Hosts and settings** are in Periscope's app folder.
 - **Trusted identities**: the RDP certificates and SSH host keys you've
   accepted, listed under **Settings > Security**, where you can forget one.
@@ -99,6 +104,10 @@ after unlocking. On Android 13 and later Recent Apps shows no picture of
 it. The wait after five
 wrong PINs counts on a clock that setting the system's time forward doesn't
 move.
+
+The PIN's hash is in the system keychain. When the keychain can't be read
+(locked, or not started yet), Periscope stays locked and says so; a PIN tried
+then doesn't count as wrong. Unlock or start the keychain and try again.
 
 A forgotten PIN can't be recovered. The only way back in is **Erase
 Everything**, which removes all of Periscope's data from the device.

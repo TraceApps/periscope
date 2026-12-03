@@ -12,11 +12,19 @@ import 'package:periscope/features/vault/vault.dart';
 class _MemoryVault extends Vault {
   final Map<String, String> secrets = <String, String>{};
 
+  /// The system keychain locked or missing: every read and write throws, as
+  /// the real one does.
+  bool unavailable = false;
+
   @override
-  Future<String?> secret(String name) async => secrets[name];
+  Future<String?> secretOrThrow(String name) async {
+    if (unavailable) throw const VaultUnavailable('locked');
+    return secrets[name];
+  }
 
   @override
   Future<void> setSecret(String name, String? value) async {
+    if (unavailable) throw const VaultUnavailable('locked');
     if (value == null) {
       secrets.remove(name);
     } else {
@@ -105,6 +113,38 @@ void main() {
     lock.dispose();
     lock = await make();
     expect(lock.locked, isTrue);
+  });
+
+  test('a keychain that can\'t be read keeps it locked, and a PIN tried then '
+      'is not counted wrong', () async {
+    await lock.setPin('1234');
+    lock.dispose();
+    // At launch: locked, never opened because the PIN couldn't be read.
+    vault.unavailable = true;
+    lock = await make();
+    expect(lock.locked, isTrue);
+    // The right PIN can't be checked: said as such, nothing counted.
+    expect(await lock.unlockWithPin('1234'), PinResult.unavailable);
+    expect(await lock.unlockWithPin('9999'), PinResult.unavailable);
+    expect(lock.locked, isTrue);
+    expect(lock.triesLeft, AppLock.freeTries);
+    expect(lock.wait, Duration.zero);
+    // Back: the right PIN works.
+    vault.unavailable = false;
+    expect(await lock.unlockWithPin('1234'), PinResult.ok);
+    expect(lock.locked, isFalse);
+  });
+
+  test('setting a PIN with no keychain leaves the lock as it was', () async {
+    vault.unavailable = true;
+    await expectLater(lock.setPin('1234'), throwsA(isA<VaultUnavailable>()));
+    expect(settings.appLock, isFalse);
+    // Turning it off still turns it off.
+    vault.unavailable = false;
+    await lock.setPin('1234');
+    vault.unavailable = true;
+    await lock.turnOff();
+    expect(settings.appLock, isFalse);
   });
 
   test('the right PIN unlocks, a wrong one does not', () async {

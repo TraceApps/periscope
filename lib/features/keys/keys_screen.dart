@@ -16,6 +16,7 @@ import '../../core/widgets/password_prompt.dart';
 import '../hosts/model/host.dart';
 import '../terminal/ssh_client_service.dart';
 import '../terminal/ssh_connect_flow.dart';
+import '../vault/vault.dart';
 import 'key_store.dart';
 import '../lock/app_lock.dart';
 
@@ -72,8 +73,16 @@ class KeysScreen extends StatelessWidget {
       confirm: context.l10n.keysGenerate,
     );
     if (label == null) return;
-    final key = await store.generate(label);
-    messenger.showSnackBar(SnackBar(content: Text(tr.keysCreated(key.label))));
+    try {
+      final key = await store.generate(label);
+      messenger.showSnackBar(
+        SnackBar(content: Text(tr.keysCreated(key.label))),
+      );
+    } on VaultUnavailable {
+      messenger.showSnackBar(
+        SnackBar(content: Text(tr.keysCouldntSave(tr.keychainUnavailableWhy))),
+      );
+    }
   }
 
   Future<void> _import(BuildContext context) async {
@@ -92,6 +101,11 @@ class KeysScreen extends StatelessWidget {
         final key = await store.import(label, pem, passphrase: passphrase);
         messenger.showSnackBar(
           SnackBar(content: Text(tr.keysImported(key.label))),
+        );
+        return;
+      } on VaultUnavailable {
+        messenger.showSnackBar(
+          SnackBar(content: Text(tr.keysCouldntSave(tr.keychainUnavailableWhy))),
         );
         return;
       } on KeyImportException catch (e) {

@@ -9,6 +9,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/password_field.dart';
 import '../../../l10n/l10n.dart';
 import '../../sessions/session_manager.dart';
+import '../../vault/vault.dart';
 import '../model/host.dart';
 
 /// What someone typed to reach a machine: `198.51.100.159`, `desk.local:3390`,
@@ -243,6 +244,9 @@ class _QuickConnectState extends State<_QuickConnect> {
     final password = _password.text;
     final port = t.port ?? _protocol.defaultPort;
     final Host host;
+    // Saved, but its password couldn't be kept (no keychain): this
+    // connection still uses it, and it's said.
+    var unkept = false;
     if (_save) {
       host = await scope.hosts.add(
         label: _label.text.trim().isEmpty ? t.address : _label.text.trim(),
@@ -251,7 +255,13 @@ class _QuickConnectState extends State<_QuickConnect> {
         port: port,
         username: user,
       );
-      if (password.isNotEmpty) await scope.vault.setPassword(host.id, password);
+      if (password.isNotEmpty) {
+        try {
+          await scope.vault.setPassword(host.id, password);
+        } on VaultUnavailable {
+          unkept = true;
+        }
+      }
     } else {
       host = Host(
         id: 'quick:${const Uuid().v4()}',
@@ -263,11 +273,22 @@ class _QuickConnectState extends State<_QuickConnect> {
       );
     }
     if (!mounted) return;
+    final l = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
+    if (unkept) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            l.savedWithoutPassword(host.label, l.keychainUnavailableWhy),
+          ),
+        ),
+      );
+    }
     scope.sessions.open(
       host,
       _protocol == Protocol.ssh ? SessionKind.terminal : SessionKind.desktop,
-      password: _save || password.isEmpty ? null : password,
+      password: (_save && !unkept) || password.isEmpty ? null : password,
     );
   }
 

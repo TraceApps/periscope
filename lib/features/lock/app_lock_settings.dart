@@ -5,6 +5,7 @@ import '../../app/app_scope.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
+import '../vault/vault.dart';
 import 'app_lock.dart';
 import 'lock_screen.dart';
 
@@ -26,7 +27,7 @@ class AppLockSettings extends StatelessWidget {
   Future<void> _toggle(BuildContext context, AppLock lock, bool on) async {
     if (on) {
       final pin = await _choosePin(context);
-      if (pin != null) await lock.setPin(pin);
+      if (pin != null && context.mounted) await _setPin(context, lock, pin);
     } else if (await _confirm(context, lock)) {
       await lock.turnOff();
     }
@@ -35,7 +36,21 @@ class AppLockSettings extends StatelessWidget {
   Future<void> _changePin(BuildContext context, AppLock lock) async {
     if (!await _confirm(context, lock) || !context.mounted) return;
     final pin = await _choosePin(context);
-    if (pin != null) await lock.setPin(pin);
+    if (pin != null && context.mounted) await _setPin(context, lock, pin);
+  }
+
+  /// Sets [pin], or says why it couldn't be (no keychain to keep it in),
+  /// with the lock left as it was.
+  Future<void> _setPin(BuildContext context, AppLock lock, String pin) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    try {
+      await lock.setPin(pin);
+    } on VaultUnavailable {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l.lockCouldntSetPin(l.keychainUnavailableWhy))),
+      );
+    }
   }
 
   @override

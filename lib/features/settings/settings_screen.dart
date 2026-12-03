@@ -1498,10 +1498,17 @@ class _SectionBody extends StatelessWidget {
       SettingsGroup(
         title: context.l10n.settingsSecretsTitle,
         children: <Widget>[
-          SettingsRow(
-            icon: PsIcons.vault,
-            title: context.l10n.settingsKeychain,
-            subtitle: context.l10n.settingsKeychainBody,
+          // Said when there's no keychain to keep them in (Linux with no
+          // Secret Service, or a locked one), rather than promised.
+          FutureBuilder<bool>(
+            future: AppScope.of(context).vault.available(),
+            builder: (context, available) => SettingsRow(
+              icon: PsIcons.vault,
+              title: context.l10n.settingsKeychain,
+              subtitle: available.data == false
+                  ? context.l10n.keychainUnavailableSettings
+                  : context.l10n.settingsKeychainBody,
+            ),
           ),
         ],
       ),

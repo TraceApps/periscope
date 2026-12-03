@@ -13,6 +13,7 @@ import '../../core/widgets/password_prompt.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../hosts/model/host.dart';
+import '../vault/vault.dart';
 import '../keys/key_store.dart';
 import '../lock/app_lock.dart';
 import 'importers.dart';
@@ -266,9 +267,17 @@ Future<void> showImportPreview(
 
   // Each key file once, however many hosts use it.
   final keyIds = <String, String?>{};
+  // Passwords and keys the keychain wouldn't take (none there, or locked):
+  // the hosts are still added, and the summary says what wasn't kept.
+  var unkept = 0;
   Future<String?> keyFor(String path) async {
     if (keyIds.containsKey(path)) return keyIds[path];
-    final id = context.mounted ? await _keyFromFile(context, path) : null;
+    String? id;
+    try {
+      id = context.mounted ? await _keyFromFile(context, path) : null;
+    } on VaultUnavailable {
+      unkept++;
+    }
     return keyIds[path] = id;
   }
 
@@ -321,7 +330,13 @@ Future<void> showImportPreview(
       );
     }
     if (!identical(full, host)) await scope.hosts.update(full);
-    if (h.password != null) await scope.vault.setPassword(host.id, h.password);
+    if (h.password != null) {
+      try {
+        await scope.vault.setPassword(host.id, h.password);
+      } on VaultUnavailable {
+        unkept++;
+      }
+    }
     made[h.label] = host;
     madeFrom.add((h, host));
   }
@@ -368,7 +383,16 @@ Future<void> showImportPreview(
         scope.hosts.hosts.where((s) => s.id == host.id).firstOrNull ?? host;
     await scope.hosts.update(latest.copyWith(wakeViaId: waker.id));
   }
-  messenger.showSnackBar(SnackBar(content: Text(l.importDone(chosen.length))));
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(
+        unkept == 0
+            ? l.importDone(chosen.length)
+            : '${l.importDone(chosen.length)}\n'
+                  '${l.importPasswordsNotKept(unkept, l.keychainUnavailableWhy)}',
+      ),
+    ),
+  );
 }
 
 class _ImportDialog extends StatefulWidget {

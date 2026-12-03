@@ -69,8 +69,9 @@ class PlatformBiometrics extends Biometrics {
 Future<T> leavingBriefly<T>(Future<T> Function() action) =>
     AppLock.current?.hold(action) ?? action();
 
-/// What checking a PIN came to.
-enum PinResult { ok, wrong, waiting }
+/// What checking a PIN came to. [unavailable]: the system keychain, which
+/// keeps the PIN's hash, can't be read now; not counted as a wrong PIN.
+enum PinResult { ok, wrong, waiting, unavailable }
 
 /// The app lock: whether Periscope is locked now, and the rules for when it
 /// locks and unlocks.
@@ -159,7 +160,13 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> start() async {
     current = this;
     _biometricsAvailable = await biometrics.available();
-    _locked = settings.appLock && await _pinHash() != null;
+    // A keychain that can't be read keeps it locked: it must never open
+    // because the PIN couldn't be looked up.
+    try {
+      _locked = settings.appLock && await _pinHash() != null;
+    } on VaultUnavailable {
+      _locked = settings.appLock;
+    }
     if (_locked) biometricPrompt++;
     WidgetsBinding.instance.addObserver(this);
     if (_watchIdle) {
@@ -292,7 +299,12 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   /// Checks [pin] without unlocking: for changing or turning off the lock.
   Future<PinResult> checkPin(String pin) async {
     if (wait > Duration.zero) return PinResult.waiting;
-    final hash = await _pinHash();
+    final String? hash;
+    try {
+      hash = await _pinHash();
+    } on VaultUnavailable {
+      return PinResult.unavailable;
+    }
     if (hash != null && await hasher.verify(pin, hash)) {
       await settings.setLockFailures(0, 0);
       return PinResult.ok;
@@ -330,6 +342,8 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Turns the lock on with [pin], or changes the PIN when it is on.
+  /// Throws [VaultUnavailable], changing nothing, when the keychain won't
+  /// keep it.
   Future<void> setPin(String pin) async {
     await vault.setSecret(_pinSecret, await hasher.hash(pin));
     await settings.setLockPinLength(pin.length);
@@ -341,7 +355,11 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> turnOff() async {
     await settings.setAppLock(false);
-    await vault.setSecret(_pinSecret, null);
+    // Off is off: a hash the keychain wouldn't let go of is never asked
+    // for again, and the next PIN set writes over it.
+    try {
+      await vault.setSecret(_pinSecret, null);
+    } on VaultUnavailable catch (_) {}
     await settings.setLockFailures(0, 0);
     _locked = false;
     await _applyPrivacy();
@@ -357,7 +375,7 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  Future<String?> _pinHash() => vault.secret(_pinSecret);
+  Future<String?> _pinHash() => vault.secretOrThrow(_pinSecret);
 
   /// While the lock is on, Android's Recents shows no picture of the app,
   /// which would otherwise show whatever was on screen, sessions included.

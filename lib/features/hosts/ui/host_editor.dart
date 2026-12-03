@@ -28,6 +28,8 @@ import '../../../core/widgets/settings_widgets.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/ps_select.dart';
 import '../../server/manage/computer_bulk.dart';
+import '../../server/manage/manage_common.dart' show confirmAction;
+import '../../vault/vault.dart';
 
 /// Add or edit a host. Returns true when something was saved or deleted.
 /// Edits [existing], or adds a new host, optionally pre-filled from
@@ -341,10 +343,44 @@ class _HostEditorState extends State<_HostEditor> {
     _splitAddress();
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
+    try {
+      await _saveNow();
+    } finally {
+      // Whatever happened, the editor never sits on a spinner for good.
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
+  Future<void> _saveNow() async {
     final scope = AppScope.of(context);
+    final l = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
     final ssh = _protocol.overSsh;
     final rdp = _protocol == Protocol.rdp;
+    // A password typed with no keychain to keep it in (Linux with no Secret
+    // Service, a locked one): asked before anything is saved, rather than
+    // the host saved and the password lost without a word.
+    final label = _label.text.trim().isEmpty
+        ? _address.text.trim()
+        : _label.text.trim();
+    final typedSecret =
+        _password.text.isNotEmpty ||
+        (rdp &&
+            _gateway.text.trim().isNotEmpty &&
+            _gatewayPassword.text.isNotEmpty);
+    var keepSecrets = true;
+    if (typedSecret && !await scope.vault.available()) {
+      if (!mounted) return;
+      final go = await confirmAction(
+        context,
+        title: l.editorSaveWithoutPasswordTitle,
+        body: l.editorSaveWithoutPasswordBody(l.keychainUnavailableWhy, label),
+        action: l.editorSaveWithoutPassword,
+        danger: false,
+      );
+      if (!go || !mounted) return;
+      keepSecrets = false;
+    }
     // Overrides only mean something for the protocols that use them; a host
     // switched to SSH or SFTP drops them rather than carrying them around
     // unseen.
@@ -477,17 +513,35 @@ class _HostEditorState extends State<_HostEditor> {
     }
 
     // Only overwrite the stored secret when the field was actually filled in,
-    // so editing a host without retyping the password does not wipe it.
-    if (_password.text.isNotEmpty) {
-      await scope.vault.setPassword(id, _password.text);
+    // so editing a host without retyping the password does not wipe it. The
+    // host is saved either way; a password the keychain wouldn't take is
+    // said, not lost in silence.
+    var lost = false;
+    Future<void> keep(Future<void> Function() write, {bool typed = true}) async {
+      try {
+        await write();
+      } on VaultUnavailable {
+        lost |= typed;
+      }
+    }
+
+    if (_password.text.isNotEmpty && keepSecrets) {
+      await keep(() => scope.vault.setPassword(id, _password.text));
     } else if (_forgetPassword) {
       // Forget Saved Password: the one way an empty field clears it.
-      await scope.vault.setPassword(id, null);
+      await keep(() => scope.vault.setPassword(id, null), typed: false);
     }
     if (gateway == null) {
-      await scope.vault.setGatewayPassword(id, null);
-    } else if (_gatewayPassword.text.isNotEmpty) {
-      await scope.vault.setGatewayPassword(id, _gatewayPassword.text);
+      await keep(() => scope.vault.setGatewayPassword(id, null), typed: false);
+    } else if (_gatewayPassword.text.isNotEmpty && keepSecrets) {
+      await keep(() => scope.vault.setGatewayPassword(id, _gatewayPassword.text));
+    }
+    if (lost) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l.savedWithoutPassword(label, l.keychainUnavailableWhy)),
+        ),
+      );
     }
 
     if (mounted) Navigator.of(context).pop(true);

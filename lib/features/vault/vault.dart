@@ -1,5 +1,18 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+/// The system keychain couldn't be read or written: locked (its prompt
+/// dismissed), not running yet, or not there at all (Linux with no Secret
+/// Service: i3, sway or Hyprland without GNOME Keyring or KWallet).
+class VaultUnavailable implements Exception {
+  const VaultUnavailable(this.cause);
+
+  /// What the platform said, for Details and the log.
+  final Object cause;
+
+  @override
+  String toString() => 'The system keychain is unavailable: $cause';
+}
+
 /// Stores per-host secrets in the platform keychain.
 ///
 /// Passwords never go in `hosts.json`. That file is plain text by design so it
@@ -43,8 +56,44 @@ class Vault {
   Future<void> setSshKey(String keyId, String? pem) =>
       _writeOrDelete(_sshKeyKey(keyId), pem);
 
-  /// An app-wide secret, such as an API token, under [name].
-  Future<String?> secret(String name) => _readOrNull('app.$name');
+  /// An app-wide secret, such as an API token, under [name]; null when
+  /// there's none or the keychain can't be read.
+  Future<String?> secret(String name) async {
+    try {
+      return await secretOrThrow(name);
+    } on VaultUnavailable {
+      return null;
+    }
+  }
+
+  /// [secret], telling "nothing saved" (null) from "the keychain can't be
+  /// read" (throws [VaultUnavailable]): for what must not take one for the
+  /// other, such as the app lock's PIN.
+  Future<String?> secretOrThrow(String name) async {
+    try {
+      final v = await _storage.read(key: 'app.$name');
+      return (v == null || v.isEmpty) ? null : v;
+    } catch (e) {
+      throw VaultUnavailable(e);
+    }
+  }
+
+  Future<bool>? _checked;
+  DateTime _checkedAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Whether the keychain can be read now (asked again after a few
+  /// seconds): to say so before something is saved without its secret.
+  Future<bool> available() {
+    final now = DateTime.now();
+    if (_checked == null ||
+        now.difference(_checkedAt) > const Duration(seconds: 5)) {
+      _checkedAt = now;
+      _checked = _storage
+          .read(key: 'app.probe')
+          .then((_) => true, onError: (Object _) => false);
+    }
+    return _checked!;
+  }
 
   Future<void> setSecret(String name, String? value) =>
       _writeOrDelete('app.$name', value);
@@ -85,11 +134,17 @@ class Vault {
     }
   }
 
+  /// Throws [VaultUnavailable] when the keychain won't take it.
   Future<void> _writeOrDelete(String key, String? value) async {
-    if (value == null || value.isEmpty) {
-      await _storage.delete(key: key);
-    } else {
-      await _storage.write(key: key, value: value);
+    try {
+      if (value == null || value.isEmpty) {
+        await _storage.delete(key: key);
+      } else {
+        await _storage.write(key: key, value: value);
+      }
+    } catch (e) {
+      _checked = null;
+      throw VaultUnavailable(e);
     }
   }
 }

@@ -2384,6 +2384,55 @@ class AppLocalizationsEn extends AppLocalizations {
       'Too many wrong PINs. Wait a moment, then try again.';
 
   @override
+  String get lockKeychainUnavailable =>
+      'The system keychain is locked or unavailable, so the PIN can\'t be checked. Unlock or start it, then try again. This doesn\'t count as a wrong PIN.';
+
+  @override
+  String get keychainUnavailableWhy =>
+      'the system keychain is locked or unavailable (on Linux, GNOME Keyring or KWallet has to be running)';
+
+  @override
+  String get keychainUnavailableSettings =>
+      'The system keychain is locked or unavailable, so passwords and keys can\'t be kept. On Linux, GNOME Keyring or KWallet has to be running.';
+
+  @override
+  String get editorSaveWithoutPasswordTitle => 'Save Without the Password?';
+
+  @override
+  String editorSaveWithoutPasswordBody(String why, String host) {
+    return 'The password can\'t be kept: $why. Save $host without it? You\'ll be asked for it when you connect.';
+  }
+
+  @override
+  String get editorSaveWithoutPassword => 'Save Without Password';
+
+  @override
+  String savedWithoutPassword(String host, String why) {
+    return 'Saved $host without its password: $why.';
+  }
+
+  @override
+  String keysCouldntSave(String why) {
+    return 'Couldn\'t save the key: $why.';
+  }
+
+  @override
+  String lockCouldntSetPin(String why) {
+    return 'Couldn\'t set the PIN: $why. App Lock stays as it was.';
+  }
+
+  @override
+  String importPasswordsNotKept(int count, String why) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count passwords or keys weren\'t kept',
+      one: '1 password or key wasn\'t kept',
+    );
+    return '$_temp0: $why.';
+  }
+
+  @override
   String get lockUseBiometrics => 'Use Fingerprint or Face';
 
   @override

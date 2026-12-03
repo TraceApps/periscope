@@ -14,11 +14,19 @@ import 'package:periscope/l10n/l10n.dart';
 class _MemoryVault extends Vault {
   final Map<String, String> secrets = <String, String>{};
 
+  /// The system keychain locked or missing: every read and write throws, as
+  /// the real one does.
+  bool unavailable = false;
+
   @override
-  Future<String?> secret(String name) async => secrets[name];
+  Future<String?> secretOrThrow(String name) async {
+    if (unavailable) throw const VaultUnavailable('locked');
+    return secrets[name];
+  }
 
   @override
   Future<void> setSecret(String name, String? value) async {
+    if (unavailable) throw const VaultUnavailable('locked');
     if (value == null) {
       secrets.remove(name);
     } else {
@@ -186,6 +194,23 @@ void main() {
     await settleIo(tester);
     expect(lock.locked, isTrue);
     expect(find.textContaining('Wrong PIN'), findsOneWidget);
+  });
+
+  testWidgets('a keychain that can\'t be read is said, not a wrong PIN', (
+    tester,
+  ) async {
+    final (lock, _) = await locked(tester);
+    (lock.vault as _MemoryVault).unavailable = true;
+    await pump(tester, lock);
+    for (final d in '2580'.split('')) {
+      await tester.tap(find.text(d));
+      await tester.pump();
+    }
+    await settleIo(tester);
+    expect(lock.locked, isTrue);
+    expect(find.textContaining('keychain is locked or unavailable'), findsOneWidget);
+    expect(find.textContaining('Wrong PIN'), findsNothing);
+    expect(lock.triesLeft, AppLock.freeTries);
   });
 
   testWidgets('Forgot Your PIN offers erasing, which unlocks', (tester) async {
