@@ -1879,7 +1879,7 @@ abstract class AppLocalizations {
   /// No description provided for @sessionInfoAgentSecurity.
   ///
   /// In en, this message translates to:
-  /// **'Encrypted (WebRTC). This computer\'s identity is checked against the one you first connected to.'**
+  /// **'Encrypted from end to end. This computer\'s identity is checked against the one you first connected to.'**
   String get sessionInfoAgentSecurity;
 
   /// No description provided for @sessionInfoSystem.
@@ -1951,7 +1951,7 @@ abstract class AppLocalizations {
   /// No description provided for @sessionMonitor.
   ///
   /// In en, this message translates to:
-  /// **'Monitor {number}  ·  {size}'**
+  /// **'Monitor {number}, {size}'**
   String sessionMonitor(int number, String size);
 
   /// No description provided for @sessionTunnelOpening.
@@ -2353,7 +2353,7 @@ abstract class AppLocalizations {
   /// No description provided for @editorAuthNla.
   ///
   /// In en, this message translates to:
-  /// **'NLA / CredSSP'**
+  /// **'NLA'**
   String get editorAuthNla;
 
   /// No description provided for @editorSectionDisplay.
@@ -3505,7 +3505,7 @@ abstract class AppLocalizations {
   /// No description provided for @pipelineNotCopied.
   ///
   /// In en, this message translates to:
-  /// **'Not copied over FFI'**
+  /// **'Copies Avoided'**
   String get pipelineNotCopied;
 
   /// No description provided for @pipelineBody.
@@ -3787,7 +3787,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateBannerDismiss.
   ///
   /// In en, this message translates to:
-  /// **'Dismiss update banner'**
+  /// **'Dismiss Update Banner'**
   String get updateBannerDismiss;
 
   /// No description provided for @updatePrivateReleases.
@@ -5341,7 +5341,7 @@ abstract class AppLocalizations {
   /// No description provided for @editorSystemFromHint.
   ///
   /// In en, this message translates to:
-  /// **'Going by what the server says about itself. A saved SSH login for this machine gives the full details.'**
+  /// **'Going by what the server says about itself. A saved SSH host for this machine gives the full details.'**
   String get editorSystemFromHint;
 
   /// No description provided for @editorVncUsernameHelper.
@@ -5731,13 +5731,13 @@ abstract class AppLocalizations {
   /// No description provided for @powerNeedsSsh.
   ///
   /// In en, this message translates to:
-  /// **'Power actions sign in over SSH. Add an SSH login for this machine to use them.'**
+  /// **'Power actions sign in over SSH. Add an SSH host for this machine to use them.'**
   String get powerNeedsSsh;
 
   /// No description provided for @powerAddSsh.
   ///
   /// In en, this message translates to:
-  /// **'Add SSH Login'**
+  /// **'Add SSH Host'**
   String get powerAddSsh;
 
   /// No description provided for @powerUnsupported.
@@ -11431,7 +11431,7 @@ abstract class AppLocalizations {
   /// No description provided for @statsWhyRelayWeb.
   ///
   /// In en, this message translates to:
-  /// **'Going through the relay over HTTPS, as UDP doesn\'t get through: a direct path would be faster.'**
+  /// **'Going through the relay over HTTPS, as this network blocks the usual faster way: a direct path would be quicker.'**
   String get statsWhyRelayWeb;
 
   /// No description provided for @evSessionEnded.
@@ -13201,7 +13201,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverBannerOffline.
   ///
   /// In en, this message translates to:
-  /// **'Can\'t reach {server}.'**
+  /// **'Couldn\'t reach {server}.'**
   String serverBannerOffline(String server);
 
   /// No description provided for @hostComputerPage.
@@ -14005,7 +14005,7 @@ abstract class AppLocalizations {
   /// No description provided for @bkRowInfo.
   ///
   /// In en, this message translates to:
-  /// **'{ago} · {size}'**
+  /// **'{ago}, {size}'**
   String bkRowInfo(String ago, String size);
 
   /// No description provided for @bkDownload.
@@ -16056,7 +16056,7 @@ abstract class AppLocalizations {
   /// No description provided for @activityDiffLine.
   ///
   /// In en, this message translates to:
-  /// **'{label}: {was} → {now}'**
+  /// **'{label}: {was} to {now}'**
   String activityDiffLine(String label, String was, String now);
 
   /// No description provided for @activityDiffNone.

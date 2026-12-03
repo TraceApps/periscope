@@ -1037,7 +1037,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionInfoAgentSecurity =>
-      'Encrypted (WebRTC). This computer\'s identity is checked against the one you first connected to.';
+      'Encrypted from end to end. This computer\'s identity is checked against the one you first connected to.';
 
   @override
   String get sessionInfoSystem => 'System';
@@ -1085,7 +1085,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sessionMonitor(int number, String size) {
-    return 'Monitor $number  ·  $size';
+    return 'Monitor $number, $size';
   }
 
   @override
@@ -1304,7 +1304,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorAuthTls => 'TLS Only';
 
   @override
-  String get editorAuthNla => 'NLA / CredSSP';
+  String get editorAuthNla => 'NLA';
 
   @override
   String get editorSectionDisplay => 'Display';
@@ -2010,7 +2010,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pipelineSurface => 'Surface';
 
   @override
-  String get pipelineNotCopied => 'Not copied over FFI';
+  String get pipelineNotCopied => 'Copies Avoided';
 
   @override
   String get pipelineBody =>
@@ -2182,7 +2182,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateBannerView => 'View';
 
   @override
-  String get updateBannerDismiss => 'Dismiss update banner';
+  String get updateBannerDismiss => 'Dismiss Update Banner';
 
   @override
   String get updatePrivateReleases => 'Private Releases';
@@ -3151,7 +3151,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editorSystemFromHint =>
-      'Going by what the server says about itself. A saved SSH login for this machine gives the full details.';
+      'Going by what the server says about itself. A saved SSH host for this machine gives the full details.';
 
   @override
   String get editorVncUsernameHelper =>
@@ -3419,10 +3419,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get powerNeedsSsh =>
-      'Power actions sign in over SSH. Add an SSH login for this machine to use them.';
+      'Power actions sign in over SSH. Add an SSH host for this machine to use them.';
 
   @override
-  String get powerAddSsh => 'Add SSH Login';
+  String get powerAddSsh => 'Add SSH Host';
 
   @override
   String get powerUnsupported =>
@@ -7045,7 +7045,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get statsWhyRelayWeb =>
-      'Going through the relay over HTTPS, as UDP doesn\'t get through: a direct path would be faster.';
+      'Going through the relay over HTTPS, as this network blocks the usual faster way: a direct path would be quicker.';
 
   @override
   String evSessionEnded(String who, String viewer, String pc) {
@@ -8157,7 +8157,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String serverBannerOffline(String server) {
-    return 'Can\'t reach $server.';
+    return 'Couldn\'t reach $server.';
   }
 
   @override
@@ -8647,7 +8647,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String bkRowInfo(String ago, String size) {
-    return '$ago · $size';
+    return '$ago, $size';
   }
 
   @override
@@ -10038,7 +10038,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String activityDiffLine(String label, String was, String now) {
-    return '$label: $was → $now';
+    return '$label: $was to $now';
   }
 
   @override

@@ -6,6 +6,7 @@
      and close(true) closes anyway. -->
 <script>
   import Icon from './Icon.svelte';
+  import { t } from './i18n.js';
 
   let { title, onClose, children, footer, wide = false, held = null, onHeld = () => {} } = $props();
   let dialog;
@@ -50,7 +51,7 @@
 <dialog bind:this={dialog} class:wide onclose={onClose} oncancel={cancel} onkeydown={keydown} aria-labelledby={id}>
   <header>
     <h2 {id}>{title}</h2>
-    <button class="x" type="button" aria-label="Close" onclick={() => close()}><Icon name="x" /></button>
+    <button class="x" type="button" aria-label={t('commonClose')} onclick={() => close()}><Icon name="x" /></button>
   </header>
   <div class="body">{@render children(close)}</div>
   {#if footer}<footer>{@render footer(close)}</footer>{/if}

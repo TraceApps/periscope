@@ -606,7 +606,7 @@
 <div id="retry" role="status" hidden><p><span class="spin" aria-hidden="true"></span><span id="retryText"></span></p>
   <div class="actions"><button type="button" id="retryCancel">Cancel</button><button type="button" id="retryNow">Reconnect Now</button></div></div>
 <div id="notice" role="status" hidden></div>
-<button id="tab" aria-label="Show the toolbar" title="Toolbar" aria-expanded="false" aria-controls="bar"></button>
+<button id="tab" aria-label="Show Toolbar" title="Show Toolbar" aria-expanded="false" aria-controls="bar"></button>
 <div id="bar" role="toolbar" aria-label="Session" hidden>
   <span class="host"><i id="hostDot" aria-hidden="true"></i><span id="hostName"></span><small id="guestLeft" hidden></small></span>
   <span class="divider" aria-hidden="true"></span>
@@ -1123,7 +1123,7 @@ function showMonitorsBtn() {
 monitorsBtn.addEventListener('click', () => monitorsBtn.classList.contains('pending') || openMenu(document.getElementById('monitorsMenu'), monitorsBtn.offsetParent ? monitorsBtn : document.getElementById('moreBtn'), [
   { label: 'All Monitors', icon: 'square-split-horizontal', checked: shownScreen === -1, act: () => pickScreen(-1) },
   ...monitorList.map(([, , w, h], i) => ({
-    label: `Monitor ${i + 1}  ·  ${w} × ${h}`, icon: 'rectangle', checked: shownScreen === i, act: () => pickScreen(i),
+    label: `Monitor ${i + 1}, ${w} × ${h}`, icon: 'rectangle', checked: shownScreen === i, act: () => pickScreen(i),
   })),
   ...(virtualOffered() ? [{
     label: 'Virtual Display',
@@ -4246,7 +4246,7 @@ async function sessionInfo(pc) {
   // notice at its start says.
   rows.push(['Security', useBridge
     ? 'Through the server, encrypted (TLS). Your server can see this session.'
-    : "Encrypted (WebRTC). This computer's identity is checked against the one you first connected to."]);
+    : "Encrypted from end to end. This computer's identity is checked against the one you first connected to."]);
   const list = document.getElementById('infoList');
   list.replaceChildren();
   for (const [k, v] of rows) {
@@ -5706,7 +5706,7 @@ setInterval(async () => {
       else if (jitter > 40) why = pacing === 'lowest' ? "Pictures wait in this browser's buffer: the network is bumpy, so it holds a few back." : `Pictures wait in this browser's buffer: Frame Pacing is ${PACING[pacing].label}; Lowest Latency shows them sooner.`;
       else if ((q?.rtt ?? 0) > 80) why = 'High round trip: the picture is fine, but every click waits for it.';
       else if (q?.path === 'relay') why = 'Going through the relay: a direct path would be faster.';
-      else if (q?.path === 'relay-web') why = "Going through the relay over HTTPS, as UDP doesn't get through: a direct path would be faster.";
+      else if (q?.path === 'relay-web') why = "Going through the relay over HTTPS, as this network blocks the usual faster way: a direct path would be quicker.";
       rows.push(`<span class="hint">${why || 'Looks good.'}</span>`);
       rows.push(`<span class="hint">${[codec, s.frameWidth ? `${s.frameWidth}×${s.frameHeight}` : ''].filter(Boolean).join(' · ')}</span>`);
       stats.innerHTML = rows.join('');
