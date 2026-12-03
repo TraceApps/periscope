@@ -527,9 +527,12 @@
             return;
           }
           const onPurpose = endedOnPurpose(m.technical ?? m.error ?? null);
-          error = onPurpose && hadPicture ? t('sessionEndedRemotely', { host: host?.label ?? '' })
+          // Why the computer ended it, in words, when it said (someone else
+          // connected, it was idle too long), as the app says it.
+          const said = describeRdpError(m.code, host?.label ?? '');
+          error = said ?? (onPurpose && hadPicture ? t('sessionEndedRemotely', { host: host?.label ?? '' })
             : refusedOnRetry && !m.final ? t('sessionSignInRefused', { detail: m.error ?? t('sessionClosedByServer') })
-            : describeRdpError(m.code, host?.label ?? '') ?? m.error ?? (hadPicture && attempts >= MAX_RETRIES ? t('sessionConnectionLost') : '');
+            : m.error ?? (hadPicture && attempts >= MAX_RETRIES ? t('sessionConnectionLost') : ''));
           technical = m.technical ?? (onPurpose && hadPicture ? m.error ?? '' : '');
           finish(m.type === 'closed' || hadPicture ? 'ended' : 'failed');
         }

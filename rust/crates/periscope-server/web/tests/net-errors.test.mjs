@@ -39,6 +39,10 @@ test('an RDP failure code in plain words, as the app words it', async () => {
   for (const code of ['nla-required', 'tls-required', 'old-security-only', 'entra-required', 'client-certificate', 'no-server-certificate', 'wrong-password', 'password-expired', 'account-locked', 'account-disabled', 'not-allowed', 'licensing', 'tls', 'gateway', 'gateway-sign-in']) {
     assert.ok(describeRdpError(code, 'Desk')?.includes('Desk'), code);
   }
+  assert.equal(describeRdpError('ended-other-connection', 'Desk'), 'Someone else connected to Desk, which ended this session.');
+  for (const code of ['ended-other-connection', 'ended-idle', 'ended-time-limit', 'ended-signed-out', 'ended-by-admin', 'ended-shutdown']) {
+    assert.ok(describeRdpError(code, 'Desk')?.includes('Desk'), code);
+  }
   assert.equal(describeRdpError(null, 'Desk'), null);
   assert.equal(describeRdpError('something-new', 'Desk'), null);
 });

@@ -696,7 +696,6 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, signed_in: String, id: i64
                         // which the page words from the shared strings, as
                         // the app does; IronRDP's own words behind Details.
                         let (code, raw) = periscope_rdp::failure::split(&reason);
-                        let raw = raw.to_owned();
                         let r = explain(&raw, &target);
                         *first_error.lock().unwrap() = Some(r.clone());
                         // The protocol's own words behind Details, as the

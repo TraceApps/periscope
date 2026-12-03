@@ -177,6 +177,29 @@ void main() {
       expect(describeRdpError('[rdp:$code] x', 'Desk', l), contains('Desk'),
           reason: code);
     }
+    // The computer's reason for ending, after the words that say it did.
+    const other =
+        'server ended the session: [rdp:ended-other-connection] [Protocol '
+        'independent error] Another user connected to the server';
+    expect(
+      describeRdpError(other, 'Desk', l),
+      'Someone else connected to Desk, which ended this session.',
+    );
+    expect(
+      splitRdpFailure(other).$2,
+      startsWith('server ended the session: [Protocol independent error]'),
+    );
+    for (final code in <String>[
+      'ended-other-connection',
+      'ended-idle',
+      'ended-time-limit',
+      'ended-signed-out',
+      'ended-by-admin',
+      'ended-shutdown',
+    ]) {
+      expect(describeRdpError('x: [rdp:$code] y', 'Desk', l), contains('Desk'),
+          reason: code);
+    }
     // No code: left to the other descriptions.
     expect(describeRdpError('Connection refused', 'Desk', l), isNull);
     expect(splitRdpFailure('Connection refused'), (null, 'Connection refused'));

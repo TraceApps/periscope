@@ -2497,11 +2497,18 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   reason ?? context.l10n.sessionClosedByServer,
                 )
               : onPurpose && _wasLive
-              ? context.l10n.sessionEndedRemotely(_host.label)
+              // Why, in words, where the computer said (someone else
+              // connected, it was idle too long), as the web console says.
+              ? describeRdpError(reason ?? '', _host.label, context.l10n) ??
+                    context.l10n.sessionEndedRemotely(_host.label)
               : (reason == null
                     ? context.l10n.sessionClosedByServer
                     : network ?? reason);
-          _technical = reason != null && _status != reason ? reason : null;
+          // The protocol's own words, without the code put there for the
+          // words above.
+          _technical = reason != null && _status != reason
+              ? splitRdpFailure(reason).$2
+              : null;
         });
       case rust.BridgeEvent_Error(:final message):
         unawaited(_captureMouse(false));

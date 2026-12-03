@@ -113,10 +113,12 @@ String? describeVncError(String message, AppLocalizations l) {
 /// there by periscope-rdp's failure.rs), and the protocol's own words behind
 /// it, for Details.
 (String?, String) splitRdpFailure(String message) {
-  final m = RegExp(r'^\[rdp:([a-z-]+)\] ').firstMatch(message);
+  // At the front of a failure, or after the words that say the computer
+  // ended the session.
+  final m = RegExp(r'\[rdp:([a-z-]+)\] ').firstMatch(message);
   return m == null
       ? (null, message)
-      : (m.group(1), message.substring(m.end));
+      : (m.group(1), message.replaceRange(m.start, m.end, ''));
 }
 
 /// The codes that are the computer turning the sign-in down.
@@ -132,7 +134,10 @@ const _rdpRefusals = <String>{
 /// every coded failure but a broken secure connection or a gateway.
 bool rdpFailureFinal(String message) {
   final (code, _) = splitRdpFailure(message);
-  return code != null && code != 'tls' && code != 'gateway';
+  return code != null &&
+      code != 'tls' &&
+      code != 'gateway' &&
+      code != 'ended-shutdown';
 }
 
 /// An RDP failure in plain words with the way forward, or null when it has
@@ -156,6 +161,12 @@ String? describeRdpError(String message, String host, AppLocalizations l) {
     'tls' => l.rdpErrTls(host),
     'gateway' => l.rdpErrGateway(host),
     'gateway-sign-in' => l.rdpErrGatewaySignIn(host),
+    'ended-other-connection' => l.rdpEndOtherConnection(host),
+    'ended-idle' => l.rdpEndIdle(host),
+    'ended-time-limit' => l.rdpEndTimeLimit(host),
+    'ended-signed-out' => l.rdpEndSignedOut(host),
+    'ended-by-admin' => l.rdpEndByAdmin(host),
+    'ended-shutdown' => l.rdpEndShutdown(host),
     _ => null,
   };
 }

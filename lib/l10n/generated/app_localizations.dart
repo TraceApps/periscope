@@ -1672,6 +1672,42 @@ abstract class AppLocalizations {
   /// **'The Remote Desktop Gateway turned down the sign-in for {host}. Check the gateway\'s username and password.'**
   String rdpErrGatewaySignIn(String host);
 
+  /// No description provided for @rdpEndOtherConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone else connected to {host}, which ended this session.'**
+  String rdpEndOtherConnection(String host);
+
+  /// No description provided for @rdpEndIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} ended the session after it was idle too long.'**
+  String rdpEndIdle(String host);
+
+  /// No description provided for @rdpEndTimeLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} ended the session when its time limit for sessions ran out.'**
+  String rdpEndTimeLimit(String host);
+
+  /// No description provided for @rdpEndSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'The session on {host} was signed out.'**
+  String rdpEndSignedOut(String host);
+
+  /// No description provided for @rdpEndByAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'An administrator on {host} ended this session.'**
+  String rdpEndByAdmin(String host);
+
+  /// No description provided for @rdpEndShutdown.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} is shutting down or restarting.'**
+  String rdpEndShutdown(String host);
+
   /// No description provided for @sessionTouchTrackpad.
   ///
   /// In en, this message translates to:

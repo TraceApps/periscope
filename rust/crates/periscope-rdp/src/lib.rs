@@ -1482,7 +1482,8 @@ where
                     dirty = true;
                 }
                 ActiveStageOutput::Terminate(reason) => {
-                    return Err(format!("{SERVER_ENDED}: {reason}"));
+                    // With its code, for the faces to say why in words.
+                    return Err(failure::ended(SERVER_ENDED, &reason.to_string()));
                 }
                 ActiveStageOutput::DeactivateAll => {
                     // Servers without the graphics pipeline resize by tearing

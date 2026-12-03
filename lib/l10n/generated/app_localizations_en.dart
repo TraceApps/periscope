@@ -951,6 +951,36 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String rdpEndOtherConnection(String host) {
+    return 'Someone else connected to $host, which ended this session.';
+  }
+
+  @override
+  String rdpEndIdle(String host) {
+    return '$host ended the session after it was idle too long.';
+  }
+
+  @override
+  String rdpEndTimeLimit(String host) {
+    return '$host ended the session when its time limit for sessions ran out.';
+  }
+
+  @override
+  String rdpEndSignedOut(String host) {
+    return 'The session on $host was signed out.';
+  }
+
+  @override
+  String rdpEndByAdmin(String host) {
+    return 'An administrator on $host ended this session.';
+  }
+
+  @override
+  String rdpEndShutdown(String host) {
+    return '$host is shutting down or restarting.';
+  }
+
+  @override
   String get sessionTouchTrackpad => 'Touch Mode: Trackpad';
 
   @override

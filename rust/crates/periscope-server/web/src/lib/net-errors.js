@@ -44,6 +44,12 @@ const RDP_WORDS = {
   'tls': (host) => t('rdpErrTls', { host }),
   'gateway': (host) => t('rdpErrGateway', { host }),
   'gateway-sign-in': (host) => t('rdpErrGatewaySignIn', { host }),
+  'ended-other-connection': (host) => t('rdpEndOtherConnection', { host }),
+  'ended-idle': (host) => t('rdpEndIdle', { host }),
+  'ended-time-limit': (host) => t('rdpEndTimeLimit', { host }),
+  'ended-signed-out': (host) => t('rdpEndSignedOut', { host }),
+  'ended-by-admin': (host) => t('rdpEndByAdmin', { host }),
+  'ended-shutdown': (host) => t('rdpEndShutdown', { host }),
 };
 
 export function describeRdpError(code, host) {

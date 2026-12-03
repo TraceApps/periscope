@@ -26,6 +26,39 @@ pub const LICENSING: &str = "licensing";
 pub const TLS: &str = "tls";
 pub const GATEWAY: &str = "gateway";
 pub const GATEWAY_SIGN_IN: &str = "gateway-sign-in";
+/// Why the computer ended a session (its ErrorInfo), each with words too.
+pub const ENDED_OTHER_CONNECTION: &str = "ended-other-connection";
+pub const ENDED_IDLE: &str = "ended-idle";
+pub const ENDED_TIME_LIMIT: &str = "ended-time-limit";
+pub const ENDED_SIGNED_OUT: &str = "ended-signed-out";
+pub const ENDED_BY_ADMIN: &str = "ended-by-admin";
+pub const ENDED_SHUTDOWN: &str = "ended-shutdown";
+
+/// Which code the computer's reason for ending a session is (IronRDP's
+/// words for its ErrorInfo, server_error_info.rs), if it's one to say.
+pub fn classify_end(reason: &str) -> Option<&'static str> {
+    const TABLE: &[(&[&str], &str)] = &[
+        (&["Another user connected to the server"], ENDED_OTHER_CONNECTION),
+        (&["idle session limit timer"], ENDED_IDLE),
+        (&["active session limit timer"], ENDED_TIME_LIMIT),
+        (&["initiated by the user logging off"], ENDED_SIGNED_OUT),
+        (&["initiated by an administrative tool", "forced logoff initiated by an administrative tool"], ENDED_BY_ADMIN),
+        (&["busy shutting down", "busy rebooting"], ENDED_SHUTDOWN),
+        (&["insufficient access privileges"], NOT_ALLOWED),
+        (&["[Protocol independent licensing error]"], LICENSING),
+    ];
+    TABLE.iter().find(|(signs, _)| signs.iter().any(|s| reason.contains(s))).map(|(_, code)| *code)
+}
+
+/// The end of a session the computer said [reason] for, as sent: [what]
+/// (SERVER_ENDED, which the faces look for at the front), then the code
+/// when there is one, then the reason.
+pub fn ended(what: &str, reason: &str) -> String {
+    match classify_end(reason) {
+        Some(code) => format!("{what}: [rdp:{code}] {reason}"),
+        None => format!("{what}: {reason}"),
+    }
+}
 
 /// Which code a connector's failure is, from what it is (the negotiation's
 /// failure code, the CredSSP status the computer answered with), its text
@@ -116,23 +149,24 @@ pub fn tagged(text: String) -> String {
     }
 }
 
-/// The code at the front of [text], and the text behind it.
-pub fn split(text: &str) -> (Option<&str>, &str) {
-    if let Some(rest) = text.strip_prefix("[rdp:")
-        && let Some((code, tail)) = rest.split_once("] ")
+/// The code in [text] (at its front, or after SERVER_ENDED's words), and
+/// the text without it.
+pub fn split(text: &str) -> (Option<&str>, String) {
+    if let Some(at) = text.find("[rdp:")
+        && let Some((code, tail)) = text[at + 5..].split_once("] ")
         && !code.is_empty()
         && code.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
     {
-        return (Some(code), tail);
+        return (Some(code), format!("{}{tail}", &text[..at]));
     }
-    (None, text)
+    (None, text.to_owned())
 }
 
 /// Whether trying again by itself can't help: everything here but a broken
 /// secure connection or a gateway that may have been busy. A sign-in turned
 /// down is never retried (three in a row can lock an account).
 pub fn is_final(code: &str) -> bool {
-    !matches!(code, TLS | GATEWAY)
+    !matches!(code, TLS | GATEWAY | ENDED_SHUTDOWN)
 }
 
 #[cfg(test)]
@@ -172,6 +206,25 @@ mod tests {
     }
 
     #[test]
+    fn a_computers_reasons_for_ending_have_codes() {
+        // IronRDP's words for the ErrorInfo the computer sends.
+        let cases = [
+            ("[Protocol independent error] The idle session limit timer on the server has elapsed", Some(ENDED_IDLE)),
+            ("[Protocol independent error] The active session limit timer on the server has elapsed", Some(ENDED_TIME_LIMIT)),
+            ("[Protocol independent error] The disconnection was initiated by the user logging off his or her session on the server", Some(ENDED_SIGNED_OUT)),
+            ("[Protocol independent error] The disconnection was initiated by an administrative tool on the server in another session", Some(ENDED_BY_ADMIN)),
+            ("[Protocol independent error] The disconnection was due to a forced logoff initiated by an administrative tool on the server in another session", Some(ENDED_BY_ADMIN)),
+            ("[Protocol independent error] The remote server is busy shutting down", Some(ENDED_SHUTDOWN)),
+            ("[Protocol independent error] The user cannot connect to the server due to insufficient access privileges", Some(NOT_ALLOWED)),
+            ("[Protocol independent licensing error] There are no Client Access Licenses available for the target remote computer", Some(LICENSING)),
+            ("server initiated disconnect", None),
+        ];
+        for (reason, code) in cases {
+            assert_eq!(classify_end(reason), code, "{reason}");
+        }
+    }
+
+    #[test]
     fn a_connectors_failure_is_coded_by_what_it_is() {
         use ironrdp::connector::{ConnectorError, ConnectorErrorKind, NegotiationFailure};
         use ironrdp::pdu::nego::FailureCode;
@@ -196,11 +249,16 @@ mod tests {
     #[test]
     fn a_code_goes_there_and_back() {
         let sent = tagged("negotiation failed: CredSSP enhanced RDP security required by server".into());
-        assert_eq!(split(&sent), (Some(NLA_REQUIRED), "negotiation failed: CredSSP enhanced RDP security required by server"));
+        assert_eq!(split(&sent), (Some(NLA_REQUIRED), "negotiation failed: CredSSP enhanced RDP security required by server".to_owned()));
         // Untagged text stays as it was.
         assert_eq!(tagged("Connection refused".into()), "Connection refused");
-        assert_eq!(split("Connection refused"), (None, "Connection refused"));
-        assert_eq!(split("[rdp:Bad Code] x"), (None, "[rdp:Bad Code] x"));
+        assert_eq!(split("Connection refused"), (None, "Connection refused".to_owned()));
+        assert_eq!(split("[rdp:Bad Code] x"), (None, "[rdp:Bad Code] x".to_owned()));
+        // An end's code comes after the words that say the computer ended it.
+        let end = ended("server ended the session", "[Protocol independent error] Another user connected to the server, forcing the disconnection of the current connection");
+        assert!(end.starts_with("server ended the session: [rdp:ended-other-connection] "), "{end}");
+        assert_eq!(split(&end), (Some(ENDED_OTHER_CONNECTION), "server ended the session: [Protocol independent error] Another user connected to the server, forcing the disconnection of the current connection".to_owned()));
+        assert_eq!(ended("server ended the session", "server initiated disconnect"), "server ended the session: server initiated disconnect");
         assert!(is_final(WRONG_PASSWORD) && is_final(NLA_REQUIRED) && !is_final(TLS));
     }
 }
