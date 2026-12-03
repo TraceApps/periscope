@@ -2425,6 +2425,7 @@ void main() {
     await tester.tap(find.text('Send Test'), warnIfMissed: false);
     await settle(tester);
     expect(fake.changes.where((c) => c.$2 == '/api/alerts/test'), isEmpty);
+  });
 
   testWidgets('Sign-In: provider rows and the provider dialog say what the '
       'web console says', (tester) async {
