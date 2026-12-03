@@ -1908,7 +1908,23 @@ fn stream(
         step_waiting(&mut waiting);
         // The screen taken beside the stream: in place now, and the viewer
         // waiting for it let in; or why not, told to that viewer.
-        if let Some(done) = taking.as_mut().and_then(crate::taking::Taking::poll) {
+        let polled = taking.as_mut().map(crate::taking::Taking::poll);
+        // Its time is up: the viewer waiting hears why. The take goes on
+        // (one at a time), and the screen it may still bring is kept.
+        if let Some(crate::taking::Polled::Late) = polled {
+            let why = crate::taking::NOT_IN_TIME;
+            logln!("couldn't take the screen: {why}");
+            if waiting.is_none()
+                && viewer.is_some()
+                && let Some(why) = retakes.failed(why.to_owned())
+            {
+                end_for_screen(&mut viewer, &mut farewells, &status, &why);
+            }
+            if let Some(gone) = waiting.take().map(|w| w.viewer) {
+                farewells.push(Farewell::new(gone.peer, gone.channel, input::no_screen_message(why)));
+            }
+        }
+        if let Some(crate::taking::Polled::Done(done)) = polled {
             taking = None;
             match done {
                 Ok(c) => {
@@ -1949,9 +1965,14 @@ fn stream(
             // thread of its own, the viewer waiting for it (stepped
             // meanwhile, as is everyone else).
             if slot.as_ref().is_none_or(|c| !c.alive()) {
-                if taking.is_none() {
-                    logln!("taking the screen");
-                    taking = Some(crate::taking::Taking::start(move || take_screen(pattern)));
+                match taking.as_mut() {
+                    None => {
+                        logln!("taking the screen");
+                        taking = Some(crate::taking::Taking::start(move || take_screen(pattern)));
+                    }
+                    // One still being taken (maybe past its time): this
+                    // viewer waits for it, with its own time.
+                    Some(t) => t.wait_again(),
                 }
                 if let Some(before) = waiting.replace(admitted) {
                     let newer = waiting.as_ref().map(|w| w.viewer.fingerprint.clone()).unwrap_or_default();

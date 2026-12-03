@@ -420,6 +420,49 @@ impl Drop for Stopper {
 /// seconds' worth (each is tried once a frame).
 const GIVE_UP: u32 = 180;
 
+/// Why a monitor's picture couldn't be read.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Miss {
+    /// Its framebuffer couldn't be looked up: passing (a VT switch from the
+    /// greeter to the session, say), so taking the screen again may help.
+    Lookup,
+    /// The graphics card can't take it (its format or modifier): the same
+    /// again, however often it's taken.
+    Import,
+}
+
+/// Each monitor's misses in a row, the last one's kind, and why.
+struct Misses {
+    each: Vec<(u32, Option<Miss>)>,
+    why: String,
+}
+
+impl Misses {
+    fn new(monitors: usize) -> Self {
+        Self { each: vec![(0, None); monitors], why: String::new() }
+    }
+
+    fn missed(&mut self, monitor: usize, kind: Miss, why: String) {
+        let m = &mut self.each[monitor];
+        *m = (m.0 + 1, Some(kind));
+        self.why = why;
+    }
+
+    fn read(&mut self, monitor: usize) {
+        self.each[monitor] = (0, None);
+    }
+
+    /// Once no monitor's picture can be read: why, and whether taking the
+    /// screen again can't help (every monitor's last miss was the card's).
+    fn verdict(&mut self) -> Option<(String, bool)> {
+        if self.each.is_empty() || self.each.iter().any(|(n, _)| *n < GIVE_UP) {
+            return None;
+        }
+        let last = self.each.iter().all(|(_, kind)| *kind == Some(Miss::Import));
+        Some((std::mem::take(&mut self.why), last))
+    }
+}
+
 fn grab(
     gpu: &'static crate::gpu::Gpu,
     cards: Vec<Card>,
@@ -434,15 +477,13 @@ fn grab(
     let tick = Duration::from_micros(1_000_000 / u64::from(rate));
     let mut next = Instant::now();
     let mut failures = 0u32;
-    // Each monitor's pictures that couldn't be read one after another, and
-    // why the last couldn't: once no monitor's can be (past [GIVE_UP] each),
-    // the capture ends and the viewer is told, rather than shown black for
-    // good.
-    let mut in_a_row: Vec<u32> = watched.iter().map(|_| 0).collect();
-    let mut why = String::new();
+    // Each monitor's pictures that couldn't be read one after another (see
+    // Misses): once no monitor's can be, the capture ends rather than show
+    // black for good.
+    let mut misses = Misses::new(watched.len());
     while alive.load(Ordering::Relaxed) {
-        if in_a_row.iter().all(|n| *n >= GIVE_UP) {
-            crate::capture::ended(std::mem::take(&mut why), true);
+        if let Some((why, last)) = misses.verdict() {
+            crate::capture::ended(why, last);
             alive.store(false, Ordering::Relaxed);
             break;
         }
@@ -464,8 +505,7 @@ fn grab(
                         Ok(fb) => fb,
                         Err(e) => {
                             failures += 1;
-                            in_a_row[i] += 1;
-                            why = format!("the screen's picture couldn't be read ({e:#})");
+                            misses.missed(i, Miss::Lookup, format!("the screen's picture couldn't be read ({e:#})"));
                             if failures <= 3 {
                                 logln!("DRM capture: {e:#}");
                             }
@@ -476,8 +516,7 @@ fn grab(
                         Ok(s) => s,
                         Err(e) => {
                             failures += 1;
-                            in_a_row[i] += 1;
-                            why = format!("the graphics card can't read the screen's picture here ({} modifier {:#x})", fourcc(fb.format), fb.modifier);
+                            misses.missed(i, Miss::Import, format!("the graphics card can't read the screen's picture here ({} modifier {:#x})", fourcc(fb.format), fb.modifier));
                             if failures <= 3 {
                                 logln!("DRM capture: the GPU can't take this buffer ({} modifier {:#x}): {e:#}", fourcc(fb.format), fb.modifier);
                             }
@@ -510,7 +549,7 @@ fn grab(
                 captured: Instant::now(),
                 gpu: Some(vec![crate::gpu::Placed { frame: Arc::new(dst), size, at: (0, 0) }]),
             });
-            in_a_row[i] = 0;
+            misses.read(i);
             w.last_fb = c.fb_id;
             w.last_put = Instant::now();
             w.size = size;
@@ -736,5 +775,35 @@ mod tests {
         assert_eq!(ascii_key('?'), Some((53, true)));
         assert_eq!(ascii_key(' '), Some((57, false)));
         assert_eq!(ascii_key('é'), None);
+    }
+}
+
+#[cfg(test)]
+mod miss_tests {
+    use super::*;
+
+    #[test]
+    fn a_passing_lookup_failure_is_taken_again_and_the_cards_is_said() {
+        // Lookups failing (a VT switch): taken again, not the end.
+        let mut m = Misses::new(2);
+        for _ in 0..GIVE_UP {
+            m.missed(0, Miss::Lookup, "lookup".into());
+            m.missed(1, Miss::Import, "import".into());
+        }
+        assert_eq!(m.verdict().map(|(_, last)| last), Some(false));
+        // The card can't read any of them: said as final.
+        let mut m = Misses::new(2);
+        for _ in 0..GIVE_UP {
+            m.missed(0, Miss::Import, "import".into());
+            m.missed(1, Miss::Import, "import".into());
+        }
+        assert_eq!(m.verdict(), Some(("import".to_owned(), true)));
+        // One monitor still read: nothing to say.
+        let mut m = Misses::new(2);
+        for _ in 0..GIVE_UP {
+            m.missed(0, Miss::Import, "import".into());
+        }
+        m.read(1);
+        assert_eq!(m.verdict(), None);
     }
 }

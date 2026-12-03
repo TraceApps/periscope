@@ -21,6 +21,19 @@ pub const ASKED_WITHIN: Duration = Duration::from_secs(60);
 /// What a viewer hears when the deadline passes.
 pub const NOT_IN_TIME: &str = "the computer didn't share its screen in time (is it asking at the computer?)";
 
+/// How taking the screen is going, each time it's asked.
+pub enum Polled<T> {
+    /// Still being taken, within its time.
+    Waiting,
+    /// Its time is up: the viewer waiting is told [NOT_IN_TIME]. It goes on
+    /// being taken (only one at a time: a second would ask at the computer
+    /// again, and a hung X server would leave a thread behind each time),
+    /// and what it comes to is still answered.
+    Late,
+    /// Done: the screen, or why not.
+    Done(Result<T>),
+}
+
 /// The screen being taken, on a thread of its own.
 pub struct Taking<T> {
     answer: Receiver<Result<T>>,
@@ -28,6 +41,8 @@ pub struct Taking<T> {
     within: Duration,
     asked_within: Duration,
     asking: fn() -> bool,
+    /// Its time was up, and that was said.
+    late: bool,
 }
 
 impl<T: Send + 'static> Taking<T> {
@@ -49,18 +64,28 @@ impl<T: Send + 'static> Taking<T> {
         if let Err(e) = spawned {
             let _ = tell.send(Err(anyhow!("couldn't start taking the screen: {e}")));
         }
-        Self { answer, began: Instant::now(), within, asked_within, asking }
+        Self { answer, began: Instant::now(), within, asked_within, asking, late: false }
     }
 
-    /// How it went, once it has: the screen, why not, or that it took too
-    /// long. None while it's still being taken.
-    pub fn poll(&mut self) -> Option<Result<T>> {
+    /// A viewer waits for it from now: its time starts again.
+    pub fn wait_again(&mut self) {
+        self.began = Instant::now();
+        self.late = false;
+    }
+
+    /// How it's going (see [Polled]): [Polled::Late] once when its time is
+    /// up, then [Polled::Waiting] until it's done.
+    pub fn poll(&mut self) -> Polled<T> {
         match self.answer.try_recv() {
-            Ok(done) => Some(done),
-            Err(TryRecvError::Disconnected) => Some(Err(anyhow!("taking the screen stopped after an internal error"))),
+            Ok(done) => Polled::Done(done),
+            Err(TryRecvError::Disconnected) => Polled::Done(Err(anyhow!("taking the screen stopped after an internal error"))),
             Err(TryRecvError::Empty) => {
                 let within = if (self.asking)() { self.asked_within } else { self.within };
-                (self.began.elapsed() > within).then(|| Err(anyhow!(NOT_IN_TIME)))
+                if !self.late && self.began.elapsed() > within {
+                    self.late = true;
+                    return Polled::Late;
+                }
+                Polled::Waiting
             }
         }
     }
@@ -83,11 +108,14 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicBool, Ordering};
 
+    /// What it came to, or that it was late, and when.
     fn wait_for<T: Send + 'static>(t: &mut Taking<T>) -> (Result<T>, Duration) {
         let began = Instant::now();
         loop {
-            if let Some(done) = t.poll() {
-                return (done, began.elapsed());
+            match t.poll() {
+                Polled::Done(done) => return (done, began.elapsed()),
+                Polled::Late => return (Err(anyhow!(NOT_IN_TIME)), began.elapsed()),
+                Polled::Waiting => {}
             }
             std::thread::sleep(Duration::from_millis(5));
         }
@@ -106,7 +134,7 @@ mod tests {
             || false,
         );
         let began = Instant::now();
-        assert!(t.poll().is_none());
+        assert!(matches!(t.poll(), Polled::Waiting));
         assert!(began.elapsed() < Duration::from_millis(50));
         assert_eq!(wait_for(&mut t).0.unwrap(), 7);
         // Why it couldn't, as it was said.
@@ -129,6 +157,37 @@ mod tests {
         let (done, took) = wait_for(&mut t);
         assert_eq!(format!("{:#}", done.unwrap_err()), NOT_IN_TIME);
         assert!(took < Duration::from_secs(1), "{took:?}");
+    }
+
+    #[test]
+    fn a_late_take_goes_on_and_its_screen_is_kept() {
+        // Late once, then still waited for (never a second take), and its
+        // late answer is had all the same.
+        let mut t = Taking::start_within(
+            || {
+                std::thread::sleep(Duration::from_millis(400));
+                Ok(5)
+            },
+            Duration::from_millis(100),
+            Duration::from_secs(5),
+            || false,
+        );
+        let mut late = 0;
+        let got = loop {
+            match t.poll() {
+                Polled::Late => late += 1,
+                Polled::Done(done) => break done.unwrap(),
+                Polled::Waiting => {}
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        assert_eq!((late, got), (1, 5));
+        // A viewer that comes to wait for it has its own time again.
+        let mut t = Taking::start_within(|| { std::thread::sleep(Duration::from_millis(300)); Ok(1) }, Duration::from_millis(50), Duration::from_secs(5), || false);
+        std::thread::sleep(Duration::from_millis(80));
+        assert!(matches!(t.poll(), Polled::Late));
+        t.wait_again();
+        assert!(matches!(t.poll(), Polled::Waiting));
     }
 
     #[test]
