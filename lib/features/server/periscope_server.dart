@@ -889,6 +889,9 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     final base = normalize(address);
     final r = await _send(() async {
       final request = http.Request('PUT', Uri.parse('$base/api/setup/restore'))
+        // Its own connection: one the server refused before reading the
+        // file (a wrong code) is closed, and reused it breaks the next.
+        ..persistentConnection = false
         ..headers.addAll(<String, String>{
           'Content-Type': 'application/octet-stream',
           'x-setup-code': code.trim(),
@@ -1184,6 +1187,9 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     if (base == null) throw ServerException(tr.serverSignedOut);
     final r = await _send(() async {
       final request = http.Request(method, Uri.parse('$base/api$path'))
+        // Its own connection: one the server refused before reading the
+        // file is closed, and reused it breaks the next ask.
+        ..persistentConnection = false
         ..headers.addAll(<String, String>{
           ..._auth,
           'Content-Type': 'application/octet-stream',

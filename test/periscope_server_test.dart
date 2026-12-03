@@ -174,6 +174,11 @@ class _Server {
         final sent = r.headers['x-backup-passphrase'];
         final passphrase = sent == null ? null : utf8.decode(base64Decode(sent));
         restores.add((code, passphrase, utf8.decode(r.bodyBytes)));
+        // Never a pooled connection: a refusal before the file is read
+        // closes it (a reused one broke the next try on a real server).
+        if (r.persistentConnection) {
+          return http.Response('{"error":"pooled"}', 400, headers: json);
+        }
         // Any case, as the real server takes it.
         if (code?.trim().toUpperCase() != 'K7Q2M-X9PDA-3RT8C') {
           return http.Response(

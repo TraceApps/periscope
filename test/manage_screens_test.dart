@@ -571,6 +571,9 @@ class _Fake {
       case ('POST', '/api/backups/periscope-20261002-030000.db.gz/download'):
         return http.Response.bytes(<int>[1, 2, 3], 200);
       case ('PUT', '/api/backups/upload-restore'):
+        // Never a pooled connection (a refusal before the file is read
+        // closes it, and reused it breaks the next ask).
+        if (r.persistentConnection) return http.Response('{"error":"pooled"}', 400);
         // Locked with "right": asked for, and asked again when it's wrong.
         final sent = r.headers['x-backup-passphrase'];
         if (sent == null) return http.Response('{"error":"That backup is locked with a passphrase."}', 428);
