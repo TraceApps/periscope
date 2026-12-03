@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0-dev16] - 2026-12-03
+
 ### Security
 
 - **The server's SSH connections use russh 0.65,** which fixes two advisories (RUSTSEC-2026-0153 and 0154) where a hostile SSH server could make the server run out of memory through web terminals, web Files, Wake Through or Detect Router. Backups keep the same format.
