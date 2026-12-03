@@ -117,6 +117,13 @@ class _Fake {
           ],
           'available': <Object>[],
         });
+      case ('GET', '/api/me/sessions'):
+        return ok({
+          'sessions': [
+            {'id': 'aaaa', 'current': true, 'client': 'Periscope', 'system': 'Android', 'app': true, 'address': '192.0.2.4', 'created': 1790000000, 'used': 1790000300},
+            {'id': 'bbbb', 'current': false, 'client': 'Firefox', 'system': 'Windows', 'app': false, 'address': '203.0.113.7', 'created': 1789990000, 'used': 1789999000},
+          ],
+        });
       case ('GET', '/api/devices'):
         return ok({
           'devices': [desk, laptop],
@@ -438,6 +445,34 @@ class _Fake {
               'enabled': true,
               'locked': false,
             },
+            {
+              'id': 2,
+              'name': 'Pocket ID',
+              'issuer': 'https://pocket-id.example.com',
+              'client_id': 'periscope',
+              'secret_set': true,
+              'scopes': 'openid profile email',
+              'link_by_email': false,
+              'auto_register': true,
+              'admin_claim': 'groups',
+              'admin_value': 'periscope-admins',
+              'enabled': false,
+              'locked': false,
+            },
+            {
+              'id': 3,
+              'name': 'Keycloak',
+              'issuer': 'https://keycloak.example.com/realms/home',
+              'client_id': 'periscope',
+              'secret_set': true,
+              'scopes': 'openid profile email',
+              'link_by_email': true,
+              'auto_register': false,
+              'admin_claim': '',
+              'admin_value': '',
+              'enabled': true,
+              'locked': true,
+            },
           ],
           'redirect_url': 'http://srv/auth/oidc/callback',
           'password_login': true,
@@ -479,7 +514,9 @@ void main() {
   }) async {
     tester.view.physicalSize = Size(
       1080,
-      name == "computer" ? 3400 : (name == "serverset" ? 3600 : 2340),
+      name == "computer" || name == "account"
+          ? 3400
+          : (name == "serverset" ? 3600 : 2340),
     );
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
@@ -659,6 +696,69 @@ void main() {
             () => Future<void>.delayed(const Duration(milliseconds: 200)),
           );
           await t.pump(const Duration(milliseconds: 300));
+        },
+      ),
+    );
+    testWidgets(
+      'sign-in ${b.name}',
+      (t) => shoot(
+        t,
+        'signin',
+        const ServerAdminScreen(),
+        brightness: b,
+        then: (t) async {
+          await t.tap(find.text('Sign-In'));
+          await t.pumpAndSettle();
+        },
+      ),
+    );
+    testWidgets(
+      'provider dialog ${b.name}',
+      (t) => shoot(
+        t,
+        'ssodialog',
+        const ServerAdminScreen(),
+        brightness: b,
+        then: (t) async {
+          await t.tap(find.text('Sign-In'));
+          await t.pumpAndSettle();
+          await t.tap(find.text('Add Provider'));
+          await t.pumpAndSettle();
+        },
+      ),
+    );
+    testWidgets(
+      'provider dialog more ${b.name}',
+      (t) => shoot(
+        t,
+        'ssodialogmore',
+        const ServerAdminScreen(),
+        brightness: b,
+        then: (t) async {
+          await t.tap(find.text('Sign-In'));
+          await t.pumpAndSettle();
+          await t.tap(find.text('Add Provider'));
+          await t.pumpAndSettle();
+          await t.ensureVisible(find.text('More'));
+          await t.tap(find.text('More'));
+          await t.pumpAndSettle();
+          await t.ensureVisible(
+            find.text('Off hides its button, and keeps everything else.'),
+          );
+          await t.pumpAndSettle();
+        },
+      ),
+    );
+    testWidgets(
+      'account ${b.name}',
+      (t) => shoot(
+        t,
+        'account',
+        const AccountScreen(),
+        brightness: b,
+        then: (t) async {
+          await t.ensureVisible(find.text('End All Others'));
+          await t.pumpAndSettle();
         },
       ),
     );

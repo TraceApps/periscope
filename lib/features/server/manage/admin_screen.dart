@@ -491,13 +491,28 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
                 icon: PsIcons.sealCheck,
                 leading: providerLogo(p['logo']),
                 title: '${p['name']}',
-                badge: p['enabled'] == false ? Pill(l.adminSsoOff) : null,
+                // Pills beside the name (a phone has no room at the end
+                // of the row for the longer one).
+                badge: p['enabled'] == false || p['locked'] == true
+                    ? Wrap(
+                        spacing: Tk.s2,
+                        runSpacing: Tk.s1,
+                        children: <Widget>[
+                          if (p['enabled'] == false) Pill(l.adminSsoOff),
+                          if (p['locked'] == true)
+                            Pill(
+                              l.adminSsoLocked,
+                              tooltip: l.adminSsoLockedTip,
+                            ),
+                        ],
+                      )
+                    : null,
                 subtitle: '${p['issuer']}\n${ssoSummary(l, p)}',
                 onTap: p['locked'] == true
                     ? null
                     : () => unawaited(_editProvider(p)),
                 trailing: p['locked'] == true
-                    ? Pill(l.adminSsoLocked, tooltip: l.adminSsoLockedTip)
+                    ? null
                     : IconButton(
                         tooltip: l.manageRemove,
                         icon: const Icon(PsIcons.minusCircle, size: 20),
@@ -1197,6 +1212,10 @@ class _ProviderDialogState extends State<_ProviderDialog> {
               TextField(
                 controller: _redirect,
                 readOnly: true,
+                // The whole address shows, to check it against the
+                // provider's (wrapped on a phone, never cut off).
+                minLines: 1,
+                maxLines: null,
                 style: monoStyle(context, size: 12),
                 decoration: InputDecoration(
                   labelText: l.adminSsoRedirect,
@@ -1212,6 +1231,7 @@ class _ProviderDialogState extends State<_ProviderDialog> {
                 const SizedBox(height: Tk.s3),
                 DropdownButtonFormField<String>(
                   initialValue: _preset,
+                  style: Theme.of(context).textTheme.bodyLarge,
                   decoration: InputDecoration(labelText: l.adminSsoPreset),
                   items: <DropdownMenuItem<String>>[
                     for (final (name, _) in ssoPresets)
@@ -1230,6 +1250,7 @@ class _ProviderDialogState extends State<_ProviderDialog> {
                         }),
                 ),
               ],
+              const SizedBox(height: Tk.s3),
               TextField(
                 controller: _name,
                 maxLength: 40,
@@ -1241,6 +1262,7 @@ class _ProviderDialogState extends State<_ProviderDialog> {
                   ),
                 ),
               ),
+              const SizedBox(height: Tk.s3),
               TextField(
                 controller: _issuer,
                 keyboardType: TextInputType.url,
@@ -1252,11 +1274,13 @@ class _ProviderDialogState extends State<_ProviderDialog> {
                   helperMaxLines: 4,
                 ),
               ),
+              const SizedBox(height: Tk.s3),
               TextField(
                 controller: _clientId,
                 autocorrect: false,
                 decoration: InputDecoration(labelText: l.adminSsoClientId),
               ),
+              const SizedBox(height: Tk.s3),
               PasswordField(
                 controller: _secret,
                 labelText: l.adminSsoClientSecret,
@@ -1283,11 +1307,13 @@ class _ProviderDialogState extends State<_ProviderDialog> {
                 collapsedShape: const Border(),
                 expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
+                  const SizedBox(height: Tk.s2),
                   TextField(
                     controller: _scopes,
                     autocorrect: false,
                     decoration: InputDecoration(labelText: l.adminSsoScopes),
                   ),
+                  const SizedBox(height: Tk.s3),
                   TextField(
                     controller: _claim,
                     autocorrect: false,
@@ -1296,6 +1322,7 @@ class _ProviderDialogState extends State<_ProviderDialog> {
                       hintText: 'groups',
                     ),
                   ),
+                  const SizedBox(height: Tk.s3),
                   TextField(
                     controller: _value,
                     autocorrect: false,
