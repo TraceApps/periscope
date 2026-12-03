@@ -3242,6 +3242,26 @@ class FileLink {
     this.reads.delete(id);
     if (this.dc.readyState === 'open') this.dc.send(JSON.stringify({ op: 'cancel', id }));
   }
+  // Room on the channel for more: the browser says when what's queued has
+  // gone down, but never on a channel that closes meanwhile, so that (or
+  // a look every second) ends the wait too, and the transfer fails rather
+  // than waiting for good.
+  async room(most = 4 << 20) {
+    while (this.dc.readyState === 'open' && this.dc.bufferedAmount > most) {
+      await new Promise(go => {
+        const done = () => {
+          clearInterval(look);
+          this.dc.removeEventListener('bufferedamountlow', done);
+          this.dc.removeEventListener('close', done);
+          go();
+        };
+        const look = setInterval(() => { if (this.dc.readyState !== 'open' || this.dc.bufferedAmount <= most) done(); }, 1000);
+        this.dc.addEventListener('bufferedamountlow', done);
+        this.dc.addEventListener('close', done);
+      });
+    }
+    if (this.dc.readyState !== 'open') throw new Error('The session has ended');
+  }
   // A picture copied here, onto the computer's clipboard.
   async clipboardImage(blob) {
     const id = this.next++;
@@ -3252,9 +3272,7 @@ class FileLink {
       const msg = new Uint8Array(4 + part.length);
       new DataView(msg.buffer).setUint32(0, id);
       msg.set(part, 4);
-      while (this.dc.bufferedAmount > 4 << 20) {
-        await new Promise(r => this.dc.addEventListener('bufferedamountlow', r, { once: true }));
-      }
+      await this.room();
       this.dc.send(msg);
     }
     await this.ask('end', {}, id);
@@ -3272,10 +3290,7 @@ class FileLink {
         const msg = new Uint8Array(4 + part.length);
         new DataView(msg.buffer).setUint32(0, id);
         msg.set(part, 4);
-        while (this.dc.bufferedAmount > 4 << 20) {
-          await new Promise(r => this.dc.addEventListener('bufferedamountlow', r, { once: true }));
-        }
-        if (this.dc.readyState !== 'open') throw new Error('The session has ended');
+        await this.room();
         this.dc.send(msg);
         progress(at + part.length);
       }
