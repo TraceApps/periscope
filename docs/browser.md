@@ -260,7 +260,7 @@ hardware").
 **Settings > Remote Desktop** in the web console keeps the codec, Show
 Performance, Choose Where to Send, Choose Where to Save, Confirm Before
 Disconnecting (and on a touch screen Touch Mode, Pointer Speed, Magnifier,
-Natural Scrolling and Show Key Bar, in the app's order) for this browser, used by every
+Natural Scrolling and Special Keys, in the app's order) for this browser, used by every
 session from it (this viewer and the web console's own RDP, VNC and
 terminal sessions), as the app's settings are for that device. With Confirm
 Before Disconnecting on, Disconnect asks first, and so does closing the tab
