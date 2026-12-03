@@ -244,26 +244,31 @@ pub async fn link_status(
 pub async fn cancel_link(
     State(app): State<Arc<App>>,
     user: User,
+    ip: ClientIp,
     Path(token): Path<String>,
 ) -> ApiResult<Json<Value>> {
     let db = app.db.lock().unwrap();
-    let found: Option<(i64, Option<i64>)> = db
+    let found: Option<(i64, Option<i64>, bool)> = db
         .query_row(
-            "SELECT owner_id, device_id FROM join_links WHERE token = ?1",
+            "SELECT owner_id, device_id, help FROM join_links WHERE token = ?1",
             params![token],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .optional()?;
-    let Some((_, device)) = found.filter(|(owner, _)| *owner == user.id || user.admin()) else {
+    let Some((_, device, help)) = found.filter(|(owner, _, _)| *owner == user.id || user.admin()) else {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "That link isn't there."));
     };
-    // Used already: its computer is what's left, removed as a computer.
+    // Used already: there's nothing to take back (its computer is what's
+    // left, removed as a computer), and the dialog says so.
     if device.is_some() {
-        return Ok(Json(json!({ "canceled": false })));
+        return Err(ApiError::new(StatusCode::CONFLICT, "They've joined already."));
     }
     // Out of time, as its hour running out would leave it (0 means used,
     // its computer gone since: the page would say "already used").
     db.execute("UPDATE join_links SET expires = MIN(expires, ?2) WHERE token = ?1 AND device_id IS NULL", params![token, now() - 1])?;
+    if help {
+        activity::record(&db, Actor::User(&user), "help_link_canceled", None, json!({}), &ip);
+    }
     Ok(Json(json!({ "canceled": true })))
 }
 

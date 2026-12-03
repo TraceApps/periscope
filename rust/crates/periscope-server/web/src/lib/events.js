@@ -297,6 +297,8 @@ export function describe(e) {
       return { icon: 'pencil-simple', text: has('to') ? t('evServerNamed', { who, name: s('to') }) : t('evServerUnnamed', { who }) };
     case 'help_link_made':
       return { icon: 'headset', text: t('evHelpLink', { who }) };
+    case 'help_link_canceled':
+      return { icon: 'headset', text: t('evHelpLinkCanceled', { who }) };
     case 'help_started':
       return { icon: 'headset', text: t('evHelpStarted', { pc, who, extra: has('system') ? t('evHelpSystem', { system: s('system') }) : '' }) };
     case 'help_ended':

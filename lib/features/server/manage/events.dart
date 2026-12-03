@@ -531,6 +531,8 @@ EventLine describeEvent(
       );
     case 'help_link_made':
       return EventLine(PsIcons.headset, l.evHelpLink(who));
+    case 'help_link_canceled':
+      return EventLine(PsIcons.headset, l.evHelpLinkCanceled(who));
     case 'help_started':
       return EventLine(
         PsIcons.headset,

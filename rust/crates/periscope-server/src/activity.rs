@@ -145,6 +145,7 @@ pub const KINDS: &[&str] = &[
     "files_opened",
     "folder_made",
     "help_ended",
+    "help_link_canceled",
     "help_link_made",
     "help_started",
     "host_power",

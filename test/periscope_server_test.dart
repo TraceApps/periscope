@@ -147,6 +147,9 @@ class _Server {
           headers: json,
         );
       case ('DELETE', '/api/join-links/HELP1-TOKEN'):
+        if (helpedUp) {
+          return http.Response('{"error":"They\'ve joined already."}', 409, headers: json);
+        }
         helpCanceled = true;
         return http.Response('{"canceled":true}', 200, headers: json);
       case ('POST', '/api/logout'):
@@ -241,6 +244,11 @@ void main() {
     fake.helpCanceled = false;
     fake.helpedUp = true;
     expect((await server.helped(link))?.id, 'server:1');
+    // Too late to take back: said, not closed as if it were.
+    await expectLater(
+      server.cancelHelpLink(link),
+      throwsA(isA<ServerException>().having((e) => e.message, 'message', "They've joined already.")),
+    );
     await expectLater(
       server.connect(2, 'v=0 offer', 'Pixel'),
       throwsA(
