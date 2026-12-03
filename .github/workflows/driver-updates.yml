@@ -103,7 +103,10 @@ jobs:
           latest=$(gh api repos/VirtualDrivers/Virtual-Display-Driver/releases/latest --jq .tag_name)
           echo "Virtual Display Driver: pinned $current, newest $latest"
           if newer "$current" "$latest"; then
-            asset="VirtualDisplayDriver-x86.Driver.Only.zip"
+            # The x64 zip was named "x86" up to 25.7.23 and "x64" from 26.12.2.
+            asset=$(gh api "repos/VirtualDrivers/Virtual-Display-Driver/releases/tags/$latest" \
+              --jq '[.assets[].name | select(test("^VirtualDisplayDriver-x(64|86)\\.Driver\\.Only\\.zip$"))] | sort | reverse | .[0] // empty')
+            [ -n "$asset" ] || { echo "::error::$latest has no x64 Virtual Display Driver zip"; exit 1; }
             sha=$(checked_sha VirtualDrivers/Virtual-Display-Driver vdd.zip "$latest" "$asset")
             # The agent installs MttVDD.inf from it; its DriverVer is what
             # Windows lists once installed (the INF is UTF-16).
