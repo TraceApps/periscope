@@ -31,7 +31,7 @@ sha2 = "0.10"
 # its own copy of the time zone database for a system without one.
 jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
 # Backups locked with a passphrase, in age's format (age -d opens them anywhere).
-age = { version = "0.12", features = ["armor"] }
+age = { version = "0.13", features = ["armor"] }
 # The relay socket's buffers.
 socket2 = "0.6"
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
@@ -44,7 +44,7 @@ sha1 = "0.10"
 qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
 openidconnect = { version = "4", default-features = false, features = ["reqwest", "rustls-tls"] }
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "rustls-tls"] }
-russh = { version = "0.54", default-features = false, features = ["ring", "flate2"] }
+russh = { version = "0.65", default-features = false, features = ["ring", "flate2", "rsa"] }
 # Remote desktops in the browser (screen.rs): the same VNC and RDP clients the
 # app uses, with pictures sent to the page.
 periscope-core = { path = "../periscope-core" }

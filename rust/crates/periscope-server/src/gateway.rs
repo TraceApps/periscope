@@ -21,7 +21,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use rusqlite::{OptionalExtension, params};
 use russh::client::{self, AuthResult, Handler, KeyboardInteractiveAuthResponse};
-use russh::keys::{HashAlg, PrivateKeyWithHashAlg, PublicKey};
+use russh::keys::{HashAlg, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
 use russh::{ChannelMsg, Disconnect, MethodKind, MethodSet};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -1026,8 +1026,13 @@ pub(crate) struct Client {
 impl Handler for Client {
     type Error = russh::Error;
 
-    async fn check_server_key(&mut self, key: &PublicKey) -> Result<bool, Self::Error> {
-        let fp = key.fingerprint(HashAlg::Sha256).to_string();
+    async fn check_server_key(&mut self, key: &PublicKeyOrCertificate) -> Result<bool, Self::Error> {
+        // A host with a certificate is known by the key the certificate is
+        // for, as one without is by its key: the same fingerprint either way.
+        let fp = match key {
+            PublicKeyOrCertificate::PublicKey { key, .. } => key.fingerprint(HashAlg::Sha256).to_string(),
+            PublicKeyOrCertificate::Certificate(cert) => cert.public_key().fingerprint(HashAlg::Sha256).to_string(),
+        };
         self.seen.lock().unwrap().fingerprint = Some(fp.clone());
         Ok(self.known.as_deref() == Some(fp.as_str()) || self.trust.as_deref() == Some(fp.as_str()))
     }
