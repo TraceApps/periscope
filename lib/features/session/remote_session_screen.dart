@@ -2501,13 +2501,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         // A sign-in the computer turned down is final, as a certificate
         // refused is: trying a changed password three times a drop can
         // lock the account.
+        // A coded RDP failure (a settings mismatch, a sign-in turned down)
+        // is final too: the same again gets the same answer.
         if (message != 'certificate not trusted' &&
             !signInRefused(message) &&
+            !rdpFailureFinal(message) &&
             _maybeReconnect(message)) {
           return;
         }
+        final (_, raw) = splitRdpFailure(message);
         final network = describeNetworkError(
-          message,
+          raw,
           _host.address,
           _host.port,
           context.l10n,
@@ -2517,9 +2521,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _ended = true;
           _status = message == 'certificate not trusted'
               ? context.l10n.sessionCertRejected
-              : describeVncError(message, context.l10n) ?? network ?? message;
-          _unreachable = _status == network && mayBeAsleep(message);
-          _technical = _status != message ? message : null;
+              : describeRdpError(message, _host.label, context.l10n) ??
+                    describeVncError(raw, context.l10n) ??
+                    network ??
+                    raw;
+          _unreachable = _status == network && mayBeAsleep(raw);
+          // The protocol's own words, behind Details.
+          _technical = _status != raw ? raw : null;
         });
       case final rust.BridgeEvent_Certificate cert:
         unawaited(_onCertificate(cert));

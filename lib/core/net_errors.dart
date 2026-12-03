@@ -80,6 +80,8 @@ bool mayBeAsleep(Object error) {
 /// account that may not sign in. Never retried by itself. The same signs
 /// as the server's `sign_in_refused` (screen.rs), for the web desktop page.
 bool signInRefused(String message) {
+  final (code, _) = splitRdpFailure(message);
+  if (code != null) return _rdpRefusals.contains(code);
   final lower = message.toLowerCase();
   return const <String>[
     'wrong password',
@@ -105,4 +107,55 @@ String? describeVncError(String message, AppLocalizations l) {
   if (lower.contains('needs a username')) return l.vncNeedsUsername;
   if (lower.contains('security type')) return l.vncUnsupportedSecurity;
   return null;
+}
+
+/// An RDP failure's code at the front of its text (`[rdp:<code>] `, put
+/// there by periscope-rdp's failure.rs), and the protocol's own words behind
+/// it, for Details.
+(String?, String) splitRdpFailure(String message) {
+  final m = RegExp(r'^\[rdp:([a-z-]+)\] ').firstMatch(message);
+  return m == null
+      ? (null, message)
+      : (m.group(1), message.substring(m.end));
+}
+
+/// The codes that are the computer turning the sign-in down.
+const _rdpRefusals = <String>{
+  'wrong-password',
+  'password-expired',
+  'account-locked',
+  'account-disabled',
+  'not-allowed',
+};
+
+/// Whether trying again by itself can't help (periscope-rdp's `is_final`):
+/// every coded failure but a broken secure connection or a gateway.
+bool rdpFailureFinal(String message) {
+  final (code, _) = splitRdpFailure(message);
+  return code != null && code != 'tls' && code != 'gateway';
+}
+
+/// An RDP failure in plain words with the way forward, or null when it has
+/// no code (the caller then tries the other descriptions). The same words
+/// as the web console's, from the same strings.
+String? describeRdpError(String message, String host, AppLocalizations l) {
+  final (code, _) = splitRdpFailure(message);
+  return switch (code) {
+    'nla-required' => l.rdpErrNlaRequired(host),
+    'tls-required' => l.rdpErrTlsRequired(host),
+    'old-security-only' => l.rdpErrOldSecurityOnly(host),
+    'entra-required' => l.rdpErrEntraRequired(host),
+    'client-certificate' => l.rdpErrClientCertificate(host),
+    'no-server-certificate' => l.rdpErrNoServerCertificate(host),
+    'wrong-password' => l.rdpErrWrongPassword(host),
+    'password-expired' => l.rdpErrPasswordExpired(host),
+    'account-locked' => l.rdpErrAccountLocked(host),
+    'account-disabled' => l.rdpErrAccountDisabled(host),
+    'not-allowed' => l.rdpErrNotAllowed(host),
+    'licensing' => l.rdpErrLicensing(host),
+    'tls' => l.rdpErrTls(host),
+    'gateway' => l.rdpErrGateway(host),
+    'gateway-sign-in' => l.rdpErrGatewaySignIn(host),
+    _ => null,
+  };
 }

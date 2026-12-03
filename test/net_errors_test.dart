@@ -135,4 +135,50 @@ void main() {
       expect(app, contains("'${sign[1]}'"), reason: sign[1]);
     }
   });
+
+  test('an RDP failure code in plain words, as the web console words it', () {
+    // As periscope-rdp's failure.rs sends them.
+    const nla =
+        '[rdp:nla-required] negotiation failed: negotiation failure: CredSSP '
+        'enhanced RDP security required by server';
+    expect(
+      describeRdpError(nla, 'Desk', l),
+      startsWith('Desk requires NLA (Network Level Authentication). Set '
+          'Authentication to Automatic or NLA'),
+    );
+    expect(splitRdpFailure(nla).$2, startsWith('negotiation failed'));
+    // A settings mismatch isn't a sign-in turned down, but isn't retried.
+    expect(signInRefused(nla), isFalse);
+    expect(rdpFailureFinal(nla), isTrue);
+    const wrong =
+        '[rdp:wrong-password] could not finalize connection: CredSSP: '
+        'InvalidToken; status is STATUS_LOGON_FAILURE [0xc000006d]';
+    expect(describeRdpError(wrong, 'Desk', l), startsWith('Desk turned down'));
+    expect(signInRefused(wrong), isTrue);
+    expect(rdpFailureFinal('[rdp:tls] TLS failed: eof'), isFalse);
+    expect(rdpFailureFinal('[rdp:gateway] gateway refused'), isFalse);
+    for (final code in <String>[
+      'nla-required',
+      'tls-required',
+      'old-security-only',
+      'entra-required',
+      'client-certificate',
+      'no-server-certificate',
+      'wrong-password',
+      'password-expired',
+      'account-locked',
+      'account-disabled',
+      'not-allowed',
+      'licensing',
+      'tls',
+      'gateway',
+      'gateway-sign-in',
+    ]) {
+      expect(describeRdpError('[rdp:$code] x', 'Desk', l), contains('Desk'),
+          reason: code);
+    }
+    // No code: left to the other descriptions.
+    expect(describeRdpError('Connection refused', 'Desk', l), isNull);
+    expect(splitRdpFailure('Connection refused'), (null, 'Connection refused'));
+  });
 }

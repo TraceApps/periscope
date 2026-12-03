@@ -691,16 +691,26 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, signed_in: String, id: i64
                     let rejected = reason.as_deref() == Some(periscope_core::tls::CERTIFICATE_REJECTED);
                     if rejected && let Some(fp) = fp {
                         text(json!({ "type": "hostkey", "fingerprint": fp, "changed": previous.is_some(), "previous": previous }));
-                    } else if let Some(raw) = reason {
+                    } else if let Some(reason) = reason {
+                        // An RDP failure's code (periscope-rdp failure.rs),
+                        // which the page words from the shared strings, as
+                        // the app does; IronRDP's own words behind Details.
+                        let (code, raw) = periscope_rdp::failure::split(&reason);
+                        let raw = raw.to_owned();
                         let r = explain(&raw, &target);
                         *first_error.lock().unwrap() = Some(r.clone());
                         // The protocol's own words behind Details, as the
                         // app has them, when they were put another way.
                         // A sign-in the computer turned down is final: the
                         // page must not try it again by itself (three bad
-                        // sign-ins a drop can lock an account).
-                        let refused = sign_in_refused(&raw);
-                        text(json!({ "type": "error", "error": r, "technical": (r != raw).then_some(raw), "final": refused }));
+                        // sign-ins a drop can lock an account), and so is a
+                        // settings mismatch, which answers the same again.
+                        let refused = match code {
+                            Some(code) => periscope_rdp::failure::is_final(code),
+                            None => sign_in_refused(&raw),
+                        };
+                        let technical = (r != raw || code.is_some()).then_some(raw.clone());
+                        text(json!({ "type": "error", "error": r, "code": code, "technical": technical, "final": refused }));
                     } else {
                         text(json!({ "type": "closed" }));
                     }

@@ -1582,6 +1582,96 @@ abstract class AppLocalizations {
   /// **'Certificate not trusted. Nothing was sent to the server.'**
   String get sessionCertRejected;
 
+  /// No description provided for @rdpErrNlaRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} requires NLA (Network Level Authentication). Set Authentication to Automatic or NLA in its settings.'**
+  String rdpErrNlaRequired(String host);
+
+  /// No description provided for @rdpErrTlsRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} requires TLS. Set Authentication to Automatic or TLS Only in its settings.'**
+  String rdpErrTlsRequired(String host);
+
+  /// No description provided for @rdpErrOldSecurityOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} only offers the older Remote Desktop security, which Periscope doesn\'t use. On that computer, set Remote Desktop\'s security layer to Negotiate or TLS.'**
+  String rdpErrOldSecurityOnly(String host);
+
+  /// No description provided for @rdpErrEntraRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} only takes Microsoft Entra ID sign-ins, which Periscope doesn\'t support. Allow NLA sign-ins on that computer.'**
+  String rdpErrEntraRequired(String host);
+
+  /// No description provided for @rdpErrClientCertificate.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} asks for a client certificate, which Periscope doesn\'t support.'**
+  String rdpErrClientCertificate(String host);
+
+  /// No description provided for @rdpErrNoServerCertificate.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} has no certificate for a secure connection. Set Authentication to NLA in its settings, or give Remote Desktop a certificate on that computer.'**
+  String rdpErrNoServerCertificate(String host);
+
+  /// No description provided for @rdpErrWrongPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} turned down the username or password. Check both and try again; a domain account may need its domain, as name@domain.'**
+  String rdpErrWrongPassword(String host);
+
+  /// No description provided for @rdpErrPasswordExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'The password for this account on {host} has expired or has to be changed. Change it on that computer or with your organization, then connect again.'**
+  String rdpErrPasswordExpired(String host);
+
+  /// No description provided for @rdpErrAccountLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is locked on {host} after too many wrong passwords. Wait, or ask its administrator, then try again.'**
+  String rdpErrAccountLocked(String host);
+
+  /// No description provided for @rdpErrAccountDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is turned off on {host}. Ask its administrator.'**
+  String rdpErrAccountDisabled(String host);
+
+  /// No description provided for @rdpErrNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'This account may not sign in to {host} over Remote Desktop. Add it to Remote Desktop Users there, or use another account.'**
+  String rdpErrNotAllowed(String host);
+
+  /// No description provided for @rdpErrLicensing.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} has no Remote Desktop license for this connection. Its administrator needs to check Remote Desktop licensing.'**
+  String rdpErrLicensing(String host);
+
+  /// No description provided for @rdpErrTls.
+  ///
+  /// In en, this message translates to:
+  /// **'The secure connection to {host} couldn\'t be set up. Details has what went wrong.'**
+  String rdpErrTls(String host);
+
+  /// No description provided for @rdpErrGateway.
+  ///
+  /// In en, this message translates to:
+  /// **'The Remote Desktop Gateway refused the connection to {host}. Check the gateway\'s address, and that it can reach {host}.'**
+  String rdpErrGateway(String host);
+
+  /// No description provided for @rdpErrGatewaySignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'The Remote Desktop Gateway turned down the sign-in for {host}. Check the gateway\'s username and password.'**
+  String rdpErrGatewaySignIn(String host);
+
   /// No description provided for @sessionTouchTrackpad.
   ///
   /// In en, this message translates to:

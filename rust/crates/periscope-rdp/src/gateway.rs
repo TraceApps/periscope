@@ -63,7 +63,14 @@ pub fn connect(
                 {
                     Ok((tunnel, _)) => tunnel,
                     Err(e) => {
-                        let _ = opened.send(Err(format!("gateway refused the connection: {e:?}")));
+                        // Its own words (not a Debug dump), with a code
+                        // the faces word: a sign-in turned down, or else.
+                        let code = match e.kind() {
+                            ironrdp_mstsgu::GwErrorKind::HttpStatus(401 | 403) => crate::failure::GATEWAY_SIGN_IN,
+                            _ => crate::failure::GATEWAY,
+                        };
+                        let text = format!("gateway refused the connection: {:#}", e.report());
+                        let _ = opened.send(Err(crate::failure::tag(code, &text)));
                         return;
                     }
                 };

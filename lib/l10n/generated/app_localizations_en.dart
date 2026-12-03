@@ -876,6 +876,81 @@ class AppLocalizationsEn extends AppLocalizations {
       'Certificate not trusted. Nothing was sent to the server.';
 
   @override
+  String rdpErrNlaRequired(String host) {
+    return '$host requires NLA (Network Level Authentication). Set Authentication to Automatic or NLA in its settings.';
+  }
+
+  @override
+  String rdpErrTlsRequired(String host) {
+    return '$host requires TLS. Set Authentication to Automatic or TLS Only in its settings.';
+  }
+
+  @override
+  String rdpErrOldSecurityOnly(String host) {
+    return '$host only offers the older Remote Desktop security, which Periscope doesn\'t use. On that computer, set Remote Desktop\'s security layer to Negotiate or TLS.';
+  }
+
+  @override
+  String rdpErrEntraRequired(String host) {
+    return '$host only takes Microsoft Entra ID sign-ins, which Periscope doesn\'t support. Allow NLA sign-ins on that computer.';
+  }
+
+  @override
+  String rdpErrClientCertificate(String host) {
+    return '$host asks for a client certificate, which Periscope doesn\'t support.';
+  }
+
+  @override
+  String rdpErrNoServerCertificate(String host) {
+    return '$host has no certificate for a secure connection. Set Authentication to NLA in its settings, or give Remote Desktop a certificate on that computer.';
+  }
+
+  @override
+  String rdpErrWrongPassword(String host) {
+    return '$host turned down the username or password. Check both and try again; a domain account may need its domain, as name@domain.';
+  }
+
+  @override
+  String rdpErrPasswordExpired(String host) {
+    return 'The password for this account on $host has expired or has to be changed. Change it on that computer or with your organization, then connect again.';
+  }
+
+  @override
+  String rdpErrAccountLocked(String host) {
+    return 'This account is locked on $host after too many wrong passwords. Wait, or ask its administrator, then try again.';
+  }
+
+  @override
+  String rdpErrAccountDisabled(String host) {
+    return 'This account is turned off on $host. Ask its administrator.';
+  }
+
+  @override
+  String rdpErrNotAllowed(String host) {
+    return 'This account may not sign in to $host over Remote Desktop. Add it to Remote Desktop Users there, or use another account.';
+  }
+
+  @override
+  String rdpErrLicensing(String host) {
+    return '$host has no Remote Desktop license for this connection. Its administrator needs to check Remote Desktop licensing.';
+  }
+
+  @override
+  String rdpErrTls(String host) {
+    return 'The secure connection to $host couldn\'t be set up. Details has what went wrong.';
+  }
+
+  @override
+  String rdpErrGateway(String host) {
+    return 'The Remote Desktop Gateway refused the connection to $host. Check the gateway\'s address, and that it can reach $host.';
+  }
+
+  @override
+  String rdpErrGatewaySignIn(String host) {
+    return 'The Remote Desktop Gateway turned down the sign-in for $host. Check the gateway\'s username and password.';
+  }
+
+  @override
   String get sessionTouchTrackpad => 'Touch Mode: Trackpad';
 
   @override

@@ -29,3 +29,16 @@ test('anything else is left as it is', () => {
   assert.equal(d('The host refused that sign-in.'), null);
   assert.equal(d(''), null);
 });
+
+test('an RDP failure code in plain words, as the app words it', async () => {
+  const { describeRdpError } = await import('../src/lib/net-errors.js');
+  assert.match(describeRdpError('nla-required', 'Desk'), /^Desk requires NLA \(Network Level Authentication\)\. Set Authentication to Automatic or NLA/);
+  assert.match(describeRdpError('wrong-password', 'Desk'), /^Desk turned down the username or password/);
+  assert.match(describeRdpError('gateway-sign-in', 'Desk'), /Gateway turned down the sign-in for Desk/);
+  // Every code the RDP crate sends has words (periscope-rdp failure.rs).
+  for (const code of ['nla-required', 'tls-required', 'old-security-only', 'entra-required', 'client-certificate', 'no-server-certificate', 'wrong-password', 'password-expired', 'account-locked', 'account-disabled', 'not-allowed', 'licensing', 'tls', 'gateway', 'gateway-sign-in']) {
+    assert.ok(describeRdpError(code, 'Desk')?.includes('Desk'), code);
+  }
+  assert.equal(describeRdpError(null, 'Desk'), null);
+  assert.equal(describeRdpError('something-new', 'Desk'), null);
+});

@@ -34,6 +34,7 @@ use periscope_core::{AuthMode, ConnectionConfig, FrameSink};
 mod clipboard;
 #[cfg(any(target_os = "android", target_os = "linux", target_os = "macos"))]
 mod drive_nix;
+pub mod failure;
 pub use periscope_core::tls::{CERTIFICATE_REJECTED, ServerCertificate, certificate_matches};
 use periscope_core::tls::{PinnedLater, describe_certificate};
 
@@ -880,12 +881,12 @@ where
     on_update(RdpUpdate::Authenticating);
 
     let should_upgrade = ironrdp_blocking::connect_begin(&mut framed, &mut connector)
-        .map_err(|e| format!("negotiation failed: {:#}", e.report()))?;
+        .map_err(|e| failure::connector("negotiation failed", &e))?;
 
     tracing::info!("negotiated; starting TLS");
     let initial = framed.into_inner_no_leftover();
     let (upgraded_stream, server_public_key, certificate) =
-        tls_upgrade(initial, config.host.clone()).map_err(|e| format!("TLS failed: {e}"))?;
+        tls_upgrade(initial, config.host.clone()).map_err(|e| failure::tag(failure::TLS, &format!("TLS failed: {e}")))?;
     tracing::info!("TLS up");
 
     // Identity check. Everything after this point (the TLS-only credentials
@@ -912,9 +913,9 @@ where
         server_public_key,
         None,
     )
-    .map_err(|e| format!("could not finalize connection: {:#}", e.report()))?
+    .map_err(|e| failure::connector("could not finalize connection", &e))?
     .into_connected()
-    .map_err(|e| format!("could not finalize connection: {:#}", e.report()))?;
+    .map_err(|e| failure::connector("could not finalize connection", &e))?;
     tracing::info!(
         "signed in; desktop {}x{}, waiting for the first picture",
         result.desktop_size.width,

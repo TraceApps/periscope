@@ -24,3 +24,29 @@ export function describeNetworkError(error, host, port) {
   if (lower.includes('connection reset') || code === 104) return t('netReset', { host });
   return null;
 }
+
+// An RDP failure's code (periscope-rdp's failure.rs, sent by the server as
+// `code`) in plain words with the way forward: the same strings as the app's
+// describeRdpError. Null for no code, or one this page doesn't know.
+const RDP_WORDS = {
+  'nla-required': (host) => t('rdpErrNlaRequired', { host }),
+  'tls-required': (host) => t('rdpErrTlsRequired', { host }),
+  'old-security-only': (host) => t('rdpErrOldSecurityOnly', { host }),
+  'entra-required': (host) => t('rdpErrEntraRequired', { host }),
+  'client-certificate': (host) => t('rdpErrClientCertificate', { host }),
+  'no-server-certificate': (host) => t('rdpErrNoServerCertificate', { host }),
+  'wrong-password': (host) => t('rdpErrWrongPassword', { host }),
+  'password-expired': (host) => t('rdpErrPasswordExpired', { host }),
+  'account-locked': (host) => t('rdpErrAccountLocked', { host }),
+  'account-disabled': (host) => t('rdpErrAccountDisabled', { host }),
+  'not-allowed': (host) => t('rdpErrNotAllowed', { host }),
+  'licensing': (host) => t('rdpErrLicensing', { host }),
+  'tls': (host) => t('rdpErrTls', { host }),
+  'gateway': (host) => t('rdpErrGateway', { host }),
+  'gateway-sign-in': (host) => t('rdpErrGatewaySignIn', { host }),
+};
+
+export function describeRdpError(code, host) {
+  const words = code && Object.hasOwn(RDP_WORDS, code) ? RDP_WORDS[code] : null;
+  return words ? words(host) : null;
+}

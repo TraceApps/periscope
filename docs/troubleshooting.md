@@ -58,6 +58,16 @@ Desktop settings.
 **NLA**. For a Microsoft account, sign in with its email address
 and the account password, not the PIN.
 
+**A failed connection says what's wrong.** The app and the web console put
+the computer's answer in words with the way forward: it requires NLA or
+TLS (change **Authentication** in its settings), the username or password
+was turned down, the password expired, the account is locked, turned off or
+not allowed to use Remote Desktop, it only offers the older security layer
+or Microsoft Entra sign-ins (neither of which Periscope uses), licensing, or
+the Remote Desktop Gateway refused. **Details** has the protocol's own
+words. None of these is tried again by itself: the same again gets the same
+answer, and trying a turned-down password again can lock the account.
+
 ## VNC
 
 **A Mac says it needs a username.** Enter the Mac's own username and
