@@ -141,14 +141,17 @@ void main() {
     );
   });
 
-  test('without secrets none are carried', () {
+  test('without secrets, the server\'s pass through untouched', () {
+    // A device that doesn't sync passwords and keys has none of its own to
+    // offer (its 'x' here is never sent), and must not drop the server's:
+    // the devices that sync them would read that as a deletion.
     final m = merge(
       backup([a]),
       backup([a], passwords: {'a': 'x'}),
       backup([a], passwords: {'a': 'y'}),
       secrets: false,
     );
-    expect(m.passwords, isEmpty);
+    expect(m.passwords, {'a': 'y'});
   });
 
   test('snippets merge the same way', () {

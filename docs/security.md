@@ -125,7 +125,10 @@ it, including you.
 Sync to the Server** keeps the same encrypted copy there (locked with a **sync passphrase** you
 choose, which the server and its admins never see), **Restore from the Server**
 brings back the latest or one of the last five versions, and **Delete from the
-Server** removes them. A new phone signs in, then restores.
+Server** removes them (and stops syncing on every device, so none puts them
+back). **Change Sync Passphrase** re-encrypts what's kept with a new one and
+the other devices ask for it; Sync to the Server never changes it silently. A
+new phone signs in, then restores.
 
 **Keep in Sync Automatically** does that for you: after a change (a few
 seconds later), when the app opens or comes back, and every ten minutes, the
@@ -136,7 +139,8 @@ host, and a host edited on two devices keeps the server's and asks you:
 Account > Synced Connections shows "N Changes to Review", with what differs, and
 you use this device's, use the server's, or keep both (this device's as "(this device)"). By default it carries hosts, their saved
 passwords, SSH keys and snippets (you choose whether passwords and keys go);
-the app's look, wake, session and terminal settings follow you too, the newest
+a device that doesn't sync passwords and keys leaves the ones on the server as
+they are for the others; the app's look, wake, session and terminal settings follow you too, the newest
 choice winning (Sync App Settings, on by default; text size, where files are saved, the app
 lock and the signed-in account stay per device). See [the server's
 guide](server.md#syncing-connections).

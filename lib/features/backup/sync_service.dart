@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
+import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/settings/settings_store.dart';
@@ -199,6 +201,8 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
       };
     } on SyncNeedsPassphrase {
       _error = tr.syncNeedsPassphrase;
+    } on _Stopped {
+      _error = tr.syncDeletedElsewhere;
     } on Object catch (e) {
       _error = '$e';
     } finally {
@@ -369,13 +373,45 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
       known = 0;
     }
 
+    // The server's data was restored from a backup (a new epoch), or its
+    // versions went back: what this device last synced with is not what's
+    // there, so nothing missing there is read as deleted (a union, then pushed).
+    final seenEpoch = settings.syncEpoch;
+    final restored =
+        (status.epoch != null &&
+            seenEpoch != null &&
+            seenEpoch != status.epoch) ||
+        (known > 0 &&
+            status.latest != null &&
+            status.latest!.version < known);
+    if (restored) {
+      known = 0;
+      _held.clear();
+    } else {
+      // Deleted from the server on another device since this one synced:
+      // this device stops too, rather than putting it all back.
+      final mark = status.mark;
+      final seenMark = settings.syncMark;
+      if (mark != null && seenMark != null && seenMark != mark) {
+        await _stopDeletedElsewhere();
+        return;
+      }
+    }
+    final union = restored;
+    final mark = status.mark;
+    final epoch = status.epoch;
+
     for (var attempt = 0; attempt < 4; attempt++) {
       final local = await _collect(withSecrets);
+      final removedHere = <String>{...hosts.removedIds};
       final latest = status!.latest;
       Backup next;
       var pushBase = latest?.version ?? 0;
       if (latest == null) {
-        if (local.hosts.isEmpty && local.snippets.isEmpty) return;
+        if (local.hosts.isEmpty && local.snippets.isEmpty) {
+          await _settled(epoch: epoch, mark: mark);
+          return;
+        }
         next = local;
       } else if (latest.version == known) {
         if (!differs(
@@ -384,13 +420,39 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
           withSecrets: withSecrets,
           withSettings: withSettings,
         )) {
+          await _settled(epoch: epoch, mark: mark);
           return;
         }
-        next = local;
+        // Only this device changed: the server's copy is the base, and what
+        // this device doesn't sync goes back up as it is there.
+        final carried = carryThrough(
+          local,
+          base,
+          withSecrets: withSecrets,
+          withSettings: withSettings,
+        );
+        next = Backup(
+          created: carried.created,
+          hosts: carried.hosts,
+          keys: carried.keys,
+          keyPems: carried.keyPems,
+          passwords: carried.passwords,
+          passphrases: carried.passphrases,
+          gatewayPasswords: carried.gatewayPasswords,
+          knownHosts: carried.knownHosts,
+          knownCertificates: carried.knownCertificates,
+          settings: carried.settings,
+          snippets: carried.snippets,
+          removed: removedMarks(base.removed, <String>{
+            for (final id in removedHere)
+              if (!local.hosts.any((h) => h.id == id)) id,
+          }),
+        );
       } else {
         final sealed = await server.syncPull(latest.version);
-        final remote = await codec.decode(sealed, passphrase);
+        final remote = await _open(sealed, passphrase, status);
         final found = <HostConflict>[];
+        final held = <String>[];
         next = mergeBackups(
           base,
           local,
@@ -398,7 +460,14 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
           withSecrets: withSecrets,
           withSettings: withSettings,
           conflicts: found,
+          union: union,
+          held: held,
+          removedHere: removedHere,
         );
+        // Until the next merge says otherwise.
+        _held
+          ..clear()
+          ..addAll(held);
         if (found.isNotEmpty) {
           for (final c in found) {
             conflicts.removeWhere((x) => x.local.id == c.local.id);
@@ -408,14 +477,17 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
         }
         await _apply(next, local, withSecrets, withSettings);
         if (!differs(
-          remote,
-          next,
-          withSecrets: withSecrets,
-          withSettings: withSettings,
-        )) {
+              remote,
+              next,
+              withSecrets: withSecrets,
+              withSettings: withSettings,
+            ) &&
+            jsonEncode(remote.removed) == jsonEncode(next.removed)) {
           // Nothing of this device's to add: it's the server's copy now.
           await baseFile.writeAsBytes(sealed);
           await settings.setSyncVersion(latest.version);
+          hosts.removedIds.removeAll(removedHere);
+          await _settled(epoch: epoch, mark: mark);
           return;
         }
       }
@@ -425,21 +497,132 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
           sealed,
           base: pushBase,
           device: deviceName,
+          mark: mark,
+          epoch: epoch,
         );
         await baseFile.writeAsBytes(sealed);
         await settings.setSyncVersion(version);
+        hosts.removedIds.removeAll(removedHere);
+        await _settled(epoch: epoch, mark: mark);
+        return;
+      } on SyncDeletedElsewhere {
+        await _stopDeletedElsewhere();
         return;
       } on SyncConflict catch (c) {
-        // Another device pushed meanwhile: the pass starts again from there.
-        status = SyncStatus(c.status.versions, c.status.maxBytes);
+        // Another device pushed meanwhile: the pass starts again from there
+        // (or from scratch, when the server was restored meanwhile).
+        if (attempt == 3) rethrow;
+        status = c.status;
+        if (c.status.epoch != null && c.status.epoch != epoch) {
+          // Restored from a backup meanwhile: a fresh pass sees it as such.
+          _again = true;
+          return;
+        }
         known = settings.syncVersion;
         final latestNow = status.latest;
         if (latestNow == null) return;
         pushBase = latestNow.version;
-        // Merging with it needs what this device last had as the base.
-        if (attempt == 3) rethrow;
       }
     }
+  }
+
+  /// [sealed] opened with [passphrase]; a passphrase changed on another
+  /// device since is said as such.
+  Future<Backup> _open(
+    Uint8List sealed,
+    String passphrase,
+    SyncStatus status,
+  ) async {
+    try {
+      return await codec.decode(sealed, passphrase);
+    } on BackupException catch (e) {
+      final rekeyed = status.rekeyed;
+      if (e.problem == BackupProblem.wrongPassword && rekeyed != null) {
+        throw ServerException(
+          tr.syncPassphraseChanged(
+            rekeyed.device.isEmpty ? tr.accountSyncSomeDevice : rekeyed.device,
+            DateFormat.yMMMd().add_jm().format(rekeyed.at),
+          ),
+        );
+      }
+      rethrow;
+    }
+  }
+
+  /// [sealed] was just pushed from this device by hand as [version] (Sync
+  /// Now with automatic sync off): it is what the server has, so the next
+  /// pass starts from it.
+  Future<void> rememberPushed(
+    Uint8List sealed,
+    int version,
+    SyncStatus? status,
+  ) async {
+    final f = await _baseFile();
+    await f.writeAsBytes(sealed);
+    await settings.setSyncVersion(version);
+    await settings.setSyncFor(settings.serverKey);
+    await _settled(epoch: status?.epoch, mark: status?.mark);
+  }
+
+  /// Encrypts what the server keeps with [next] instead of [current], as a new
+  /// version the other devices are told about (they ask for the new one at
+  /// their next sync), and keeps [next] here. Throws [BackupException] when
+  /// [current] doesn't open what's there.
+  Future<void> changePassphrase(String current, String next) async {
+    var status = await server.syncStatus();
+    if (status == null) throw ServerException(tr.syncOff);
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final latest = status!.latest;
+      if (latest == null) break;
+      final remote = await codec.decode(
+        await server.syncPull(latest.version),
+        current,
+      );
+      final sealed = await codec.encode(remote, next);
+      try {
+        final version = await server.syncPush(
+          sealed,
+          base: latest.version,
+          device: deviceName,
+          mark: status.mark,
+          epoch: status.epoch,
+          rekey: true,
+        );
+        await vault.setSecret(syncPassphraseSecret, next);
+        await rememberPushed(sealed, version, status);
+        _error = null;
+        notifyListeners();
+        syncSoon(after: Duration.zero);
+        return;
+      } on SyncConflict catch (c) {
+        if (attempt == 2) rethrow;
+        status = c.status;
+      }
+    }
+    // Nothing kept yet: the new one is simply this device's from now on.
+    await vault.setSecret(syncPassphraseSecret, next);
+    await forgetBase();
+    notifyListeners();
+  }
+
+  /// Hosts gone from the server all at once that were kept here (and sent back
+  /// up), by name: the last pass's, until the server's data changes again.
+  List<String> get held => List<String>.unmodifiable(_held);
+  final List<String> _held = <String>[];
+
+  /// What the server was when this device last finished a pass.
+  Future<void> _settled({String? epoch, String? mark}) async {
+    if (epoch != null) await settings.setSyncEpoch(epoch);
+    if (mark != null) await settings.setSyncMark(mark);
+  }
+
+  /// The synced copy was deleted from the server on another device: this
+  /// device stops syncing and says why, keeping its own connections.
+  Future<void> _stopDeletedElsewhere() async {
+    await forgetBase();
+    await settings.setSyncMark(null);
+    await settings.setSyncAuto(false);
+    throw const _Stopped();
   }
 
   /// Puts [merged] into the stores. Keys and secrets only when they sync.
@@ -498,3 +681,8 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
 
 /// The sync passphrase isn't on this device (entered again in Settings).
 class SyncNeedsPassphrase implements Exception {}
+
+/// Syncing stopped here because the synced copy was deleted elsewhere.
+class _Stopped implements Exception {
+  const _Stopped();
+}

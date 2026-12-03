@@ -33,6 +33,10 @@ class _Web {
   /// on the web in between the app reading and sending.
   void Function()? beforePut;
 
+  /// The server's data epoch (a restore from a backup makes a new one);
+  /// null for a server from before it.
+  String? epoch;
+
   http.Response answer(http.Request r) {
     if (r.url.path == '/api/me') {
       return http.Response(
@@ -44,7 +48,10 @@ class _Web {
       return http.Response(jsonEncode({'devices': []}), 200);
     }
     if (r.url.path == '/api/hosts/mirror' && r.method == 'GET') {
-      return http.Response(jsonEncode({'hosts': _out()}), 200);
+      return http.Response(
+        jsonEncode({'hosts': _out(), 'epoch': ?epoch}),
+        200,
+      );
     }
     if (r.url.path == '/api/hosts/mirror' && r.method == 'PUT') {
       final body = jsonDecode(r.body) as Map;
@@ -65,7 +72,10 @@ class _Web {
       for (final id in body['deleted'] as List) {
         hosts.remove(id);
       }
-      return http.Response(jsonEncode({'hosts': _out()}), 200);
+      return http.Response(
+        jsonEncode({'hosts': _out(), 'epoch': ?epoch}),
+        200,
+      );
     }
     return http.Response('{}', 404);
   }
@@ -697,6 +707,46 @@ void main() {
       expect(app.log.read().where((n) => n.kind == 'trust_differs').length, 1);
     },
   );
+
+  test('a server restored from an older backup: hosts added since stay, '
+      'here and there', () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final web = _Web()..epoch = 'e1';
+    final app = _App(web, dir);
+    await app.start();
+    for (var i = 0; i < 8; i++) {
+      await app.hosts.add(
+        label: 'Old $i',
+        address: '192.0.2.${i + 1}',
+        protocol: Protocol.ssh,
+      );
+    }
+    await app.run();
+    final backup = {
+      for (final e in web.hosts.entries) e.key: {...e.value},
+    };
+    final added = await app.hosts.add(
+      label: 'Added since',
+      address: '192.0.2.50',
+      protocol: Protocol.ssh,
+    );
+    await app.run();
+    expect(web.hosts.keys, contains(added.id));
+    // The admin restores the server from the backup: a new epoch, and the
+    // host added since gone from it (too few for the all-at-once guard).
+    web.hosts
+      ..clear()
+      ..addAll(backup);
+    web.epoch = 'e2';
+    await app.run();
+    expect(app.hosts.hosts.map((h) => h.label), contains('Added since'));
+    expect(web.hosts.keys, contains(added.id));
+    // From then on, a delete on the web is a delete again.
+    web.hosts.remove(added.id);
+    await app.run();
+    expect(app.hosts.hosts.map((h) => h.label), isNot(contains('Added since')));
+  });
 
   test('another server never reads as every host deleted', () async {
     final dir = Directory.systemTemp.createTempSync('periscope-mirror');

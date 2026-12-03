@@ -254,23 +254,53 @@ class SyncVersion {
 /// What the server keeps of a person's synced connections.
 @immutable
 class SyncStatus {
-  const SyncStatus(this.versions, this.maxBytes);
+  const SyncStatus(
+    this.versions,
+    this.maxBytes, {
+    this.epoch,
+    this.mark,
+    this.rekeyed,
+  });
   final List<SyncVersion> versions;
   final int maxBytes;
 
+  /// Which copy of the server's data this is: a restore from a backup makes a
+  /// new one (null from a server before it).
+  final String? epoch;
+
+  /// Changes with each Delete from the Server ('' when there was none; null
+  /// from a server before it).
+  final String? mark;
+
+  /// When and on which device the sync passphrase was last changed.
+  final SyncVersion? rekeyed;
+
   SyncVersion? get latest => versions.isEmpty ? null : versions.first;
 
-  factory SyncStatus.fromJson(Map<String, Object?> j) =>
-      SyncStatus(<SyncVersion>[
-        for (final v in (j['versions'] as List?) ?? const <Object?>[])
-          if (v is Map) SyncVersion.fromJson(v.cast<String, Object?>()),
-      ], ((j['max_bytes'] as num?) ?? 0).toInt());
+  factory SyncStatus.fromJson(Map<String, Object?> j) => SyncStatus(
+    <SyncVersion>[
+      for (final v in (j['versions'] as List?) ?? const <Object?>[])
+        if (v is Map) SyncVersion.fromJson(v.cast<String, Object?>()),
+    ],
+    ((j['max_bytes'] as num?) ?? 0).toInt(),
+    epoch: j['epoch'] as String?,
+    mark: j['mark'] as String?,
+    rekeyed: j['rekeyed'] is Map
+        ? SyncVersion.fromJson((j['rekeyed'] as Map).cast<String, Object?>())
+        : null,
+  );
 }
 
 /// A push made from an out-of-date copy: what the server has now.
 class SyncConflict implements Exception {
   const SyncConflict(this.status);
   final SyncStatus status;
+}
+
+/// A push refused because the synced copy was deleted from the server (Delete
+/// from the Server on another device) since this device last synced.
+class SyncDeletedElsewhere implements Exception {
+  const SyncDeletedElsewhere();
 }
 
 /// What the sign-in page of a server offers.
@@ -1169,17 +1199,32 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Keeps [sealed] as the next version, made from version [base] (0: none
   /// yet). Throws [SyncConflict] when another device has synced since.
+  ///
+  /// [mark] and [epoch] are what this device last saw of the server's
+  /// (see [SyncStatus]): a push made before a Delete from the Server is
+  /// refused ([SyncDeletedElsewhere]), and one made against data since
+  /// restored from a backup is a conflict. [rekey] says this version is the
+  /// first under a new sync passphrase.
   Future<int> syncPush(
     Uint8List sealed, {
     required int base,
     required String device,
+    String? mark,
+    String? epoch,
+    bool rekey = false,
   }) async {
     final root = url;
     if (root == null) throw ServerException(tr.serverSignedOut);
     final r = await _send(
       () => _client.put(
         Uri.parse('$root/api/me/sync').replace(
-          queryParameters: <String, String>{'base': '$base', 'device': device},
+          queryParameters: <String, String>{
+            'base': '$base',
+            'device': device,
+            'mark': ?mark,
+            'epoch': ?epoch,
+            if (rekey) 'rekey': '1',
+          },
         ),
         headers: <String, String>{
           ..._auth,
@@ -1192,6 +1237,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       final body = jsonDecode(r.body) as Map<String, Object?>;
       throw SyncConflict(SyncStatus.fromJson(body));
     }
+    if (r.statusCode == 410) throw const SyncDeletedElsewhere();
     if (r.statusCode != 200) throw ServerException(_why(r));
     return ((jsonDecode(r.body) as Map)['version'] as num).toInt();
   }
@@ -1269,7 +1315,12 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Forgets everything the server keeps of this person's connections.
-  Future<void> syncDelete() => api('DELETE', '/me/sync');
+  /// Deletes every kept version; the server's new mark (see [SyncStatus.mark]),
+  /// '' from a server before marks.
+  Future<String> syncDelete() async {
+    final r = await api('DELETE', '/me/sync');
+    return r is Map && r['mark'] is String ? r['mark'] as String : '';
+  }
 
   /// A help link, for someone who isn't on the server: they run the one
   /// command it shows, and their computer is listed until they close it.

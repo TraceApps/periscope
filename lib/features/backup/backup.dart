@@ -31,6 +31,7 @@ class Backup {
     this.knownCertificates = const <String, String>{},
     this.settings,
     this.snippets = const <Snippet>[],
+    this.removed = const <String, int>{},
   });
 
   static const format = 'periscope-backup';
@@ -60,6 +61,11 @@ class Backup {
   /// Saved terminal commands.
   final List<Snippet> snippets;
 
+  /// Hosts deleted on purpose on some device (by id, when, in milliseconds),
+  /// for syncing: a device told a host was deleted deletes it too, where one
+  /// that is just missing may be kept (see mergeBackups).
+  final Map<String, int> removed;
+
   bool get hasSecrets =>
       keyPems.isNotEmpty ||
       passwords.isNotEmpty ||
@@ -80,6 +86,7 @@ class Backup {
     'knownCertificates': knownCertificates,
     'settings': ?settings,
     'snippets': <Object?>[for (final s in snippets) s.toJson()],
+    if (removed.isNotEmpty) 'removed': removed,
   };
 
   /// Reads a decrypted backup. Throws [BackupException] for anything that is
@@ -121,6 +128,12 @@ class Backup {
           for (final s in (json['snippets'] as List?) ?? const <Object?>[])
             ?Snippet.fromJson(s),
         ],
+        removed: <String, int>{
+          for (final e
+              in ((json['removed'] as Map?) ?? const <String, Object?>{})
+                  .entries)
+            if (e.value is num) '${e.key}': (e.value as num).toInt(),
+        },
       );
     } catch (_) {
       throw const BackupException(BackupProblem.damaged);

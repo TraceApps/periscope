@@ -526,6 +526,17 @@ class SettingsStore extends ChangeNotifier {
   String get syncFor => _get('syncFor', '');
   Future<void> setSyncFor(String v) => _set('syncFor', v, syncFor);
 
+  /// Which copy of the server's data this device last synced with (a restore
+  /// from a backup gives the server a new one); null until it has seen one.
+  String? get syncEpoch => _values['syncEpoch'] as String?;
+  Future<void> setSyncEpoch(String? v) => _set('syncEpoch', v, syncEpoch);
+
+  /// The server's mark of the last Delete from the Server this device knows
+  /// of ('' for none); null until it has seen one. A newer one means the
+  /// synced copy was deleted from another device.
+  String? get syncMark => _values['syncMark'] as String?;
+  Future<void> setSyncMark(String? v) => _set('syncMark', v, syncMark);
+
   /// What a push to the server includes: saved passwords and keys, and the
   /// app's settings.
   bool get syncSecrets => _get('syncSecrets', true);
@@ -677,6 +688,8 @@ class SettingsStore extends ChangeNotifier {
     'diagnosticLogging',
     'syncVersion',
     'syncFor',
+    'syncEpoch',
+    'syncMark',
     'webHostsAsked',
     'collapsedGroups',
     'sidebarExpanded',

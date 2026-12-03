@@ -1146,8 +1146,20 @@ passphrase** only that person knows. The server can't read it, and neither
 can an admin; it only keeps the last five versions (so a bad sync can be
 undone) and refuses a push made from an out-of-date copy, so two devices
 don't overwrite each other. A forgotten passphrase can't be recovered. The
-person can delete what's kept from the same screen. `PERISCOPE_SYNC_MAX_MB`
-limits a version's size.
+person can delete what's kept from the same screen (**Delete from the
+Server**): syncing stops on that device and, at their next sync, on their
+other devices, so none of them puts it back. **Change Sync Passphrase**
+encrypts what's kept with a new one; the other devices then say where and when
+it was changed and ask for it. `PERISCOPE_SYNC_MAX_MB` limits a version's size.
+
+A device set not to sync passwords and keys sends the ones already on the
+server back unchanged, so the devices that sync them keep them. Restoring the
+server from a backup gives its data a new identity: each app then merges what
+it holds with what came back (nothing missing from the server counts as
+deleted), so connections added since the backup aren't lost, and puts the
+result back. Hosts gone from the server all at once without word from another
+device that they were deleted stay on a device too (it says so under Synced
+Connections).
 
 ## Computer Pictures
 
@@ -1352,9 +1364,16 @@ running server, so nothing stops while it's made.
   passphrase). It checks the file first (a Periscope database,
   undamaged, not from a newer server), backs the server up as it is now (so a
   wrong choice can be undone by restoring that one), then restarts. Everyone
-  is signed out; computers reconnect by themselves. **It needs the server to
-  start itself again** (Docker's `restart: unless-stopped`, as in
-  `compose.yml`).
+  is signed out (the backup's sign-ins, password reset links and join links
+  are cleared, so none ended since works again); computers reconnect by
+  themselves. What was ended since the backup otherwise comes back as it was
+  then: deploy keys, share links, invites and people removed since. Apps that
+  sync connections merge theirs back in. The restore is in the restored
+  server's Activity. It first checks there is room on the server's disk (about
+  four times the backup plus twice the database) and says how much is missing
+  if not. **It needs the server to start itself again**: it exits with code
+  75, so Docker's `restart: unless-stopped` (as in `compose.yml`) and a
+  systemd unit with `Restart=on-failure` both bring it back.
 - **A new server restores too:** on the first-run page, **Restore from a
   Backup Instead** takes a backup file and the setup code, so moving or
   rebuilding a server doesn't mean setting it up again.

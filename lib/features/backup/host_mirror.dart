@@ -471,14 +471,25 @@ Future<Set<String>> mirrorHosts({
   // What the two sides last agreed on, for this server only: another server's
   // (or an older file's, which doesn't say) would read every host that isn't
   // there as deleted, and delete it here.
+  // The server's data epoch: a restore from a backup changes it, and then what
+  // was last agreed isn't what's there (the hosts added since would read as
+  // deleted on the web): no base, so every host on either side stays.
+  final epoch = remoteAnswer['epoch'] as String?;
   var base = <String, MirrorHost>{};
+  String? baseEpoch;
   if (baseFile.existsSync()) {
     try {
       final raw = jsonDecode(await baseFile.readAsString());
-      if (raw is Map && raw['server'] == serverKey) base = read(raw['hosts']);
+      if (raw is Map && raw['server'] == serverKey) {
+        base = read(raw['hosts']);
+        baseEpoch = raw['epoch'] as String?;
+      }
     } on Object {
       base = <String, MirrorHost>{};
     }
+  }
+  if (epoch != null && baseEpoch != null && baseEpoch != epoch) {
+    base = <String, MirrorHost>{};
   }
   final local = <String, MirrorHost>{
     for (final h in hosts.hosts)
@@ -664,6 +675,7 @@ Future<Set<String>> mirrorHosts({
   await baseFile.writeAsString(
     jsonEncode(<String, Object?>{
       'server': serverKey,
+      'epoch': ?epoch,
       'hosts': <Object?>[for (final h in agreed.values) h.toJson()],
     }),
   );

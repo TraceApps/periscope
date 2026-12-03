@@ -205,7 +205,12 @@ class HostStore extends ChangeNotifier {
     return copy;
   }
 
+  /// Hosts deleted here on purpose since syncing last took them, so the
+  /// other devices are told they were deleted (not just missing).
+  final Set<String> removedIds = <String>{};
+
   Future<void> remove(String id) async {
+    removedIds.add(id);
     _hosts = _hosts.where((h) => h.id != id).toList(growable: false);
     notifyListeners();
     await _persist();

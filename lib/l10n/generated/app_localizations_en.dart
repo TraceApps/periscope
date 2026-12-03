@@ -7703,14 +7703,69 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncDeleteBody =>
-      'Remove every version kept for you. This device keeps its own connections.';
+      'Remove every version kept for you and stop syncing on every device. Each device keeps its own connections.';
 
   @override
   String get syncDeleteSure =>
-      'Every version of your connections kept on the server is deleted. The connections on your devices stay.';
+      'Every version of your connections kept on the server is deleted. Syncing stops on this device now and on your other devices at their next sync, so nothing puts it back. The connections on your devices stay.';
 
   @override
-  String get syncDeleted => 'Deleted from the server.';
+  String get syncDeleted =>
+      'Deleted from the server. Syncing is off on this device; your other devices turn it off at their next sync.';
+
+  @override
+  String get syncDeletedElsewhere =>
+      'Your synced connections were deleted from the server on another device, so syncing was turned off here. This device keeps its connections. Turn it on again to start a new synced copy.';
+
+  @override
+  String syncPassphraseChanged(String device, String when) {
+    return 'The sync passphrase was changed on $device on $when. Turn syncing off and on again here with the new one.';
+  }
+
+  @override
+  String syncHeld(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Hosts Kept',
+      one: '1 Host Kept',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String syncHeldBody(String names) {
+    return 'Gone from the server all at once without being deleted on another device (a server restored from an older backup does this), so they stay here and went back to the server: $names. Delete any you don\'t want.';
+  }
+
+  @override
+  String get syncChangePassphrase => 'Change Sync Passphrase';
+
+  @override
+  String get syncChangePassphraseBody =>
+      'Encrypt what the server keeps with a new passphrase. Your other devices ask for it at their next sync.';
+
+  @override
+  String get syncCurrentPassphrase => 'Current Sync Passphrase';
+
+  @override
+  String get syncNewPassphrase => 'New Sync Passphrase';
+
+  @override
+  String get syncPassphraseChangedHere =>
+      'Sync passphrase changed. Enter the new one on your other devices.';
+
+  @override
+  String get syncCurrentWrong =>
+      'That isn\'t the passphrase of what the server keeps.';
+
+  @override
+  String get syncBackUpUsesPassphrase =>
+      'Uses this device\'s sync passphrase. To change it for every device, use Change Sync Passphrase.';
+
+  @override
+  String get syncBackUpNotOpened =>
+      'That passphrase doesn\'t open the copy on the server, which your other devices use. Enter the one they use, or use Change Sync Passphrase to replace it.';
 
   @override
   String get syncWrongPassphrase =>
@@ -8672,7 +8727,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String bkRestoreBody(String when) {
-    return 'Everything on the server goes back to how it was on $when: people, computers, hosts and settings. Anything changed since is lost, and everyone is signed out (computers reconnect by themselves). The server backs itself up first, so this can be undone, and restarts for a few seconds: it needs to be set to restart on its own.';
+    return 'Everything on the server goes back to how it was on $when: people, computers, hosts and settings. Anything changed since is lost, and everyone is signed out (computers reconnect by themselves). What was ended since comes back as it was then: deploy keys, share links, invites and people removed since. Apps that sync merge their connections back in, so none are lost. The server backs itself up first, so this can be undone, and restarts for a few seconds: it needs to be set to restart on its own.';
   }
 
   @override
@@ -8680,7 +8735,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String bkRestoreFileBody(String name, String size) {
-    return 'Everything on the server is replaced with what\'s in $name ($size). Anything changed since it was made is lost, and everyone is signed out. The server backs itself up first, checks the file before it does anything, and restarts for a few seconds.';
+    return 'Everything on the server is replaced with what\'s in $name ($size). Anything changed since it was made is lost, and everyone is signed out. What was ended since comes back as it was then: deploy keys, share links, invites and people removed since. Apps that sync merge their connections back in, so none are lost. The server backs itself up first, checks the file before it does anything, and restarts for a few seconds.';
   }
 
   @override

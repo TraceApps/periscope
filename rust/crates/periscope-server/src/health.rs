@@ -53,6 +53,37 @@ fn disk(_: &std::path::Path) -> Option<(u64, u64)> {
     None
 }
 
+/// Free and total bytes on the disk that holds [path] (None where it can't be told).
+pub(crate) fn disk_space(path: &std::path::Path) -> Option<(u64, u64)> {
+    disk(path)
+}
+
+/// The fuller of the data folder's disk and the backups' (when they're kept
+/// elsewhere), and whether it is low: what Overview and the alerts judge.
+pub(crate) fn space(app: &App) -> Option<(u64, u64, bool)> {
+    [disk(&app.data_dir), disk(&crate::backup::folder(app))]
+        .into_iter()
+        .flatten()
+        .min_by_key(|(free, _)| *free)
+        .map(|(free, total)| (free, total, low(free, total)))
+}
+
+fn low(free: u64, total: u64) -> bool {
+    free < LOW_DISK || free * 20 < total
+}
+
+/// A size in powers of 1024, as the app and the web console say them ("1.5 GB").
+pub(crate) fn human_bytes(n: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    let mut v = n as f64;
+    let mut unit = 0;
+    while v >= 1024.0 && unit < UNITS.len() - 1 {
+        v /= 1024.0;
+        unit += 1;
+    }
+    if unit == 0 || v >= 100.0 { format!("{v:.0} {}", UNITS[unit]) } else { format!("{v:.1} {}", UNITS[unit]) }
+}
+
 pub async fn get(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
     if !user.admin() {
         return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
@@ -69,12 +100,7 @@ pub async fn get(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Valu
     };
     let relay_on = app.relay.is_some() && !crate::connect::relay_off(&app);
     let relayed = app.relay.as_ref().and_then(|r| r.last_carried());
-    // The fuller of the data folder's disk and the backups' (when they're
-    // kept elsewhere).
-    let space = [disk(&app.data_dir), disk(&crate::backup::folder(&app))]
-        .into_iter()
-        .flatten()
-        .min_by_key(|(free, _)| *free);
+    let space = space(&app);
 
     let db = app.db.lock().unwrap();
     let count = |sql: &str| -> rusqlite::Result<i64> { db.query_row(sql, [], |r| r.get(0)) };
@@ -156,10 +182,10 @@ pub async fn get(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Valu
             "state": verdict(missing.is_empty(), missing.len() == ARCHES.len()),
         },
         "disk": match space {
-            Some((free, total)) => json!({
+            Some((free, total, low)) => json!({
                 "free": free,
                 "total": total,
-                "state": verdict(true, free < LOW_DISK || free * 20 < total),
+                "state": verdict(true, low),
             }),
             None => Value::Null,
         },
@@ -184,5 +210,14 @@ mod tests {
         let (free, total) = disk(std::path::Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap();
         assert!(total > 0 && free <= total);
         assert!(disk(std::path::Path::new("/nowhere/at/all")).is_none());
+    }
+
+    #[test]
+    fn sizes_are_said_in_powers_of_1024() {
+        assert_eq!(human_bytes(512), "512 B");
+        assert_eq!(human_bytes(1536), "1.5 KB");
+        assert_eq!(human_bytes(3 * 1024 * 1024 * 1024), "3.0 GB");
+        assert_eq!(human_bytes(40 * 1024 * 1024 * 1024), "40.0 GB");
+        assert_eq!(human_bytes(400 * 1024 * 1024 * 1024), "400 GB");
     }
 }

@@ -437,10 +437,85 @@ fn unlock(file: std::fs::File, passphrase: Option<&str>) -> ApiResult<Box<dyn Re
     }
 }
 
+/// Who restored what, kept in the staged file and written to its Activity
+/// once it is the server's database (at the next start, [note_restored]).
+const RESTORE_NOTE: &str = "restore_note";
+
+/// What a restore changes in the file it stages, so the server it becomes is
+/// safe and knows it was restored: no sign-in, password reset link or join
+/// link from the backup's time works again (one ended since would come back),
+/// the copies-elsewhere token is off, the data gets a new epoch (sync.rs: the
+/// apps merge without reading what's missing as deleted), and the note for its
+/// Activity. Tables a very old backup doesn't have yet are skipped.
+fn prepare_staged(conn: &Connection, note: &Value) -> rusqlite::Result<()> {
+    conn.execute("DELETE FROM settings WHERE key IN (?1, ?2, ?3)", params![TOKEN, TOKEN_SINCE, TOKEN_LAST])?;
+    put_setting(conn, crate::sync::EPOCH, &crate::auth::token(12))?;
+    put_setting(conn, RESTORE_NOTE, &note.to_string())?;
+    conn.execute("DELETE FROM sessions", [])?;
+    for sql in ["DELETE FROM invites WHERE kind = 'reset'", "DELETE FROM join_links"] {
+        if let Err(e) = conn.execute(sql, [])
+            && !e.to_string().contains("no such table")
+        {
+            return Err(e);
+        }
+    }
+    Ok(())
+}
+
+/// At start, once the database is open: the Activity line of the restore that
+/// made it (who, which file, when), and the note gone.
+pub fn note_restored(db: &Connection) {
+    let Some(note) = setting(db, RESTORE_NOTE).and_then(|v| serde_json::from_str::<Value>(&v).ok()) else { return };
+    let _ = db.execute("DELETE FROM settings WHERE key = ?1", params![RESTORE_NOTE]);
+    let name = note["actor_name"].as_str().map(str::to_owned);
+    let actor = match (note["actor_id"].as_i64(), &name) {
+        (Some(id), Some(n)) => Actor::Named(id, n),
+        _ => Actor::Nobody,
+    };
+    let ip = ClientIp(note["ip"].as_str().map(str::to_owned));
+    activity::record(db, actor, "backup_restored", None, json!({ "name": note["name"], "setup": note["setup"].as_bool().unwrap_or(false) }), &ip);
+}
+
+/// How much room a restore takes in the data folder: the upload (when it's one)
+/// and the unpacked database, then a safety backup of the database as it is
+/// (its snapshot and gzip), with some to spare.
+fn room_needed(upload: u64, current_db: u64) -> u64 {
+    // A backup unpacks to about four times its gzip; a bare or locked file
+    // about its own size: the larger is assumed.
+    let unpacked = upload.saturating_mul(4);
+    unpacked.saturating_add(current_db.saturating_mul(2)).saturating_add(64 * 1024 * 1024)
+}
+
+/// Refuses a restore the data folder hasn't room for, saying how much.
+fn check_room(data: &FsPath, source_size: u64, needed_extra: u64) -> ApiResult<()> {
+    let current = std::fs::metadata(data.join("periscope.db")).map(|m| m.len()).unwrap_or(0);
+    let need = room_needed(source_size, current).saturating_add(needed_extra);
+    if let Some((free, _)) = crate::health::disk_space(data)
+        && free < need
+    {
+        return Err(no_room(need, free));
+    }
+    Ok(())
+}
+
+fn no_room(need: u64, free: u64) -> ApiError {
+    ApiError::new(
+        StatusCode::INSUFFICIENT_STORAGE,
+        format!("Not enough room on the server's disk to restore (needs about {}, has {}). Free some space and try again.", crate::health::human_bytes(need), crate::health::human_bytes(free)),
+    )
+}
+
+/// A write that failed because the disk is full, said as that rather than as
+/// a damaged backup.
+fn disk_full(e: &std::io::Error) -> bool {
+    e.raw_os_error() == Some(28) || e.kind() == std::io::ErrorKind::StorageFull
+}
+
 /// Unpacks `source` (a backup file, gzipped or the bare database, either
 /// one locked with a passphrase or not) to the restore file, checks it, and
-/// leaves it there for the next start.
-fn stage(data: &FsPath, source: &FsPath, passphrase: Option<&str>) -> ApiResult<()> {
+/// leaves it there for the next start, prepared ([prepare_staged]) with
+/// [note] for its Activity.
+fn stage(data: &FsPath, source: &FsPath, passphrase: Option<&str>, note: &Value) -> ApiResult<()> {
     let bad = |why: &str| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, why);
     let target = restore_path(data);
     let part = data.join(format!("periscope.db.restore.{}.part", crate::auth::token(6)));
@@ -455,29 +530,57 @@ fn stage(data: &FsPath, source: &FsPath, passphrase: Option<&str>) -> ApiResult<
         // doesn't read is damage.
         let gzipped = std::io::BufRead::fill_buf(&mut plain).map(|b| b.starts_with(&[0x1f, 0x8b])).map_err(|_| bad("That backup is damaged."))?;
         let mut options = std::fs::OpenOptions::new();
-        let mut out = private(options.write(true).create(true).truncate(true)).open(&part).map_err(|_| bad("Couldn't write the restore file."))?;
-        let wrote = if gzipped {
-            std::io::copy(&mut GzDecoder::new(plain).take(UNPACKED_MAX + 1), &mut out).map_err(|_| bad("That backup is damaged."))?
+        let out = private(options.write(true).create(true).truncate(true)).open(&part).map_err(|_| bad("Couldn't write the restore file."))?;
+        // A write that fails is the disk (full, or failing), not the backup.
+        let mut out = WriteSide { inner: out, failed: None };
+        let copied = if gzipped {
+            std::io::copy(&mut GzDecoder::new(plain).take(UNPACKED_MAX + 1), &mut out)
         } else {
-            std::io::copy(&mut plain.take(UNPACKED_MAX + 1), &mut out).map_err(|_| bad("That backup is damaged."))?
+            std::io::copy(&mut plain.take(UNPACKED_MAX + 1), &mut out)
+        };
+        let wrote = match (copied, out.failed.take()) {
+            (Ok(n), None) => n,
+            (_, Some(e)) if disk_full(&e) => {
+                let free = crate::health::disk_space(data).map_or(0, |(f, _)| f);
+                return Err(ApiError::new(StatusCode::INSUFFICIENT_STORAGE, format!("The server's disk filled up while unpacking the backup ({} left); nothing was restored. Free some space and try again.", crate::health::human_bytes(free))));
+            }
+            (_, Some(_)) => return Err(ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't write the restore file.")),
+            (Err(_), None) => return Err(bad("That backup is damaged.")),
         };
         if wrote > UNPACKED_MAX {
             return Err(bad("That backup is far too big to be one."));
         }
-        out.flush().ok();
+        out.inner.flush().ok();
         drop(out);
         check_db(&part).map_err(|why| bad(&why))?;
-        // Copies elsewhere comes back off: a token turned off since that
-        // backup was made must not work again.
-        Connection::open(&part)
-            .and_then(|c| c.execute("DELETE FROM settings WHERE key IN (?1, ?2, ?3)", params![TOKEN, TOKEN_SINCE, TOKEN_LAST]))
-            .map_err(|_| bad("Couldn't write the restore file."))?;
+        Connection::open(&part).and_then(|c| prepare_staged(&c, note)).map_err(|_| bad("Couldn't write the restore file."))?;
         std::fs::rename(&part, &target).map_err(|_| bad("Couldn't write the restore file."))
     })();
     if result.is_err() {
         let _ = std::fs::remove_file(&part);
     }
     result
+}
+
+/// The file a restore unpacks to, remembering a write error of its own (a full
+/// disk) apart from a read error of the backup's.
+struct WriteSide {
+    inner: std::fs::File,
+    failed: Option<std::io::Error>,
+}
+
+impl Write for WriteSide {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.inner.write(buf).inspect_err(|e| {
+            self.failed = Some(match e.raw_os_error() {
+                Some(code) => std::io::Error::from_raw_os_error(code),
+                None => std::io::Error::new(e.kind(), e.to_string()),
+            });
+        })
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
 }
 
 /// At start, before the database is opened: swaps in a staged restore. A
@@ -528,13 +631,18 @@ pub fn apply_pending(data: &FsPath) {
     crate::log_line!("Restored the database from a backup.");
 }
 
+/// What the server exits with to finish a restore: not 0, so a service
+/// manager that restarts only on failure (systemd's `Restart=on-failure`)
+/// brings it back too (75 is EX_TEMPFAIL, "try again").
+pub const RESTART_CODE: i32 = 75;
+
 /// The server leaves so its restart policy starts it again on the restored
 /// database.
 fn restart_soon() {
     tokio::spawn(async {
         tokio::time::sleep(Duration::from_millis(1500)).await;
         crate::log_line!("Restarting to finish restoring a backup.");
-        std::process::exit(0);
+        std::process::exit(RESTART_CODE);
     });
 }
 
@@ -1015,11 +1123,14 @@ struct Restoring {
 async fn restore_task(app: Arc<App>, who: (i64, String), ip: ClientIp, r: Restoring, _held: Staging) -> ApiResult<()> {
     let Restoring { source, remove_source, label, passphrase } = r;
     let data = app.data_dir.clone();
+    let note = json!({ "actor_id": who.0, "actor_name": who.1, "name": label, "ip": ip.0, "at": now() });
     // Look it over before the server is backed up and restarts.
     let staged = {
         let (data, source) = (data.clone(), source.clone());
         tokio::task::spawn_blocking(move || {
-            let r = stage(&data, &source, passphrase.as_deref());
+            let size = std::fs::metadata(&source).map(|m| m.len()).unwrap_or(0);
+            // An upload already takes its room; a kept backup is beside it.
+            let r = check_room(&data, size, 0).and_then(|()| stage(&data, &source, passphrase.as_deref(), &note));
             if remove_source {
                 let _ = std::fs::remove_file(&source);
             }
@@ -1034,10 +1145,8 @@ async fn restore_task(app: Arc<App>, who: (i64, String), ip: ClientIp, r: Restor
         let _ = std::fs::remove_file(restore_path(&data));
         return Err(ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, format!("Couldn't back up the server first, so nothing was restored: {e:#}")));
     }
-    {
-        let db = app.db.lock().unwrap();
-        activity::record(&db, Actor::Named(who.0, &who.1), "backup_restored", None, json!({ "name": label }), &ip);
-    }
+    // Its Activity line is in the restored database (written there as it
+    // starts, from the staged note): one here would be swapped away.
     restart_soon();
     Ok(())
 }
@@ -1048,8 +1157,8 @@ async fn finish(task: tokio::task::JoinHandle<ApiResult<()>>) -> ApiResult<Json<
 }
 
 /// Restores a kept backup: backs the server up as it is, stages the choice,
-/// and restarts. Everyone is signed out (the restored database has its own
-/// sessions), and computers reconnect on their own.
+/// and restarts. Everyone is signed out (the staged file's sign-ins, reset
+/// links and join links are cleared), and computers reconnect on their own.
 pub async fn restore(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(name): Path<String>) -> ApiResult<Json<Value>> {
     admin_only(&user)?;
     let name = clean(&name)?.to_owned();
@@ -1067,6 +1176,7 @@ pub async fn upload_restore(State(app): State<Arc<App>>, user: User, ip: ClientI
     admin_only(&user)?;
     let passphrase = passphrase_of(&headers)?;
     let held = Staging::take()?;
+    room_for_upload(&app, &headers)?;
     let upload = receive(&app, body).await?;
     let r = Restoring { source: upload, remove_source: true, label: "an uploaded file".to_owned(), passphrase };
     finish(tokio::spawn(restore_task(app, (user.id, user.name.clone()), ip, r, held))).await
@@ -1092,7 +1202,9 @@ pub async fn setup_restore(State(app): State<Arc<App>>, ip: ClientIp, headers: H
     }
     let passphrase = passphrase_of(&headers)?;
     let held = Staging::take()?;
+    room_for_upload(&app, &headers)?;
     let upload = receive(&app, body).await?;
+    let note = json!({ "name": "an uploaded file", "setup": true, "ip": ip.0, "at": now() });
     // Nothing to back up on a server with no one on it: staged, then restarted.
     let task = tokio::spawn(async move {
         let _held = held;
@@ -1100,7 +1212,8 @@ pub async fn setup_restore(State(app): State<Arc<App>>, ip: ClientIp, headers: H
         let staged = {
             let upload = upload.clone();
             tokio::task::spawn_blocking(move || {
-                let r = stage(&data, &upload, passphrase.as_deref());
+                let size = std::fs::metadata(&upload).map(|m| m.len()).unwrap_or(0);
+                let r = check_room(&data, size, 0).and_then(|()| stage(&data, &upload, passphrase.as_deref(), &note));
                 let _ = std::fs::remove_file(&upload);
                 r
             })
@@ -1112,6 +1225,16 @@ pub async fn setup_restore(State(app): State<Arc<App>>, ip: ClientIp, headers: H
         Ok(())
     });
     finish(task).await
+}
+
+/// Before an upload is taken: room for it and what it unpacks to, when its
+/// size is said (Content-Length).
+fn room_for_upload(app: &App, headers: &HeaderMap) -> ApiResult<()> {
+    let size = headers.get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());
+    match size {
+        Some(n) => check_room(&app.data_dir, n, n),
+        None => Ok(()),
+    }
 }
 
 /// Streams an uploaded backup to a file of its own beside the database, and
@@ -1136,8 +1259,12 @@ async fn receive(app: &Arc<App>, body: Body) -> ApiResult<PathBuf> {
             fail = Some(ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "That file is too big to be a backup."));
             break;
         }
-        if file.write_all(&chunk).await.is_err() {
-            fail = Some(ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't write the file."));
+        if let Err(e) = file.write_all(&chunk).await {
+            fail = Some(if disk_full(&e) {
+                no_room(total, crate::health::disk_space(&data).map_or(0, |(f, _)| f))
+            } else {
+                ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't write the file.")
+            });
             break;
         }
     }
@@ -1299,7 +1426,7 @@ mod tests {
         let mut enc = GzEncoder::new(std::fs::File::create(&gz).unwrap(), Compression::new(1));
         enc.write_all(&std::fs::read(&backup).unwrap()).unwrap();
         enc.finish().unwrap();
-        stage(&data, &gz, None).unwrap();
+        stage(&data, &gz, None, &json!({})).unwrap();
         assert!(restore_path(&data).exists());
         apply_pending(&data);
         assert!(!restore_path(&data).exists());
@@ -1311,6 +1438,69 @@ mod tests {
         let token: i64 = conn.query_row("SELECT COUNT(*) FROM settings WHERE key = 'backup_token'", [], |r| r.get(0)).unwrap();
         assert_eq!(token, 0);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// What the backup's time held that has ended since must not work again:
+    /// sign-ins (a Sign Out Everywhere after a lost laptop), password reset
+    /// links and join links. The data gets a new epoch, so the apps know it was
+    /// restored, and the restore is in the restored server's Activity.
+    #[test]
+    fn a_restore_signs_everyone_out_ends_old_links_and_is_in_its_activity() {
+        let dir = scratch("restore-clean");
+        let backup = database(&dir, "from-backup");
+        {
+            let c = Connection::open(&backup).unwrap();
+            c.execute_batch(
+                "INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Alex', 'alex', 'x', 'admin', 0);
+                 INSERT INTO sessions (token, user_id, expires) VALUES ('hash-of-an-ended-sign-in', 1, 9999999999);
+                 INSERT INTO invites (token, kind, role, user_id, created_by, created, expires) VALUES ('reset-1', 'reset', NULL, 1, 1, 0, 9999999999), ('invite-1', 'invite', 'member', NULL, 1, 0, 9999999999);
+                 INSERT INTO join_links (token, owner_id, grp, access, expires) VALUES ('join-1', 1, '', 'ask', 9999999999);
+                 INSERT INTO settings (key, value) VALUES ('data_epoch', 'old-epoch');",
+            )
+            .unwrap();
+        }
+        let live = database(&dir, "live");
+        let data = live.parent().unwrap().to_path_buf();
+        let note = json!({ "actor_id": 7, "actor_name": "Robin", "name": "periscope-20261002-030000.db.gz", "ip": "192.0.2.9" });
+        stage(&data, &backup, None, &note).unwrap();
+        apply_pending(&data);
+        let conn = crate::db::open(&data).unwrap();
+        let count = |sql: &str| -> i64 { conn.query_row(sql, [], |r| r.get(0)).unwrap() };
+        assert_eq!(count("SELECT COUNT(*) FROM sessions"), 0);
+        assert_eq!(count("SELECT COUNT(*) FROM invites WHERE kind = 'reset'"), 0);
+        assert_eq!(count("SELECT COUNT(*) FROM invites WHERE kind = 'invite'"), 1);
+        assert_eq!(count("SELECT COUNT(*) FROM join_links"), 0);
+        let epoch = crate::sync::epoch(&conn).unwrap();
+        assert!(epoch != "old-epoch" && !epoch.is_empty());
+        note_restored(&conn);
+        let (actor, name, detail, ip): (String, i64, String, String) =
+            conn.query_row("SELECT actor_name, actor_id, detail, ip FROM events WHERE kind = 'backup_restored'", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap();
+        assert_eq!((actor.as_str(), name, ip.as_str()), ("Robin", 7, "192.0.2.9"));
+        assert!(detail.contains("periscope-20261002-030000.db.gz"), "{detail}");
+        // Once: the note is gone.
+        note_restored(&conn);
+        assert_eq!(count("SELECT COUNT(*) FROM events WHERE kind = 'backup_restored'"), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_restore_needs_room_and_a_full_disk_is_said_as_one() {
+        // About four times the upload and two of the database, with a margin.
+        assert_eq!(room_needed(100 << 20, 50 << 20), (400 << 20) + (100 << 20) + (64 << 20));
+        let e = no_room(5 << 30, 1 << 30);
+        assert_eq!(e.0, StatusCode::INSUFFICIENT_STORAGE);
+        assert!(e.1.contains("Not enough room") && e.1.contains("5.0 GB") && e.1.contains("1.0 GB"), "{}", e.1);
+        assert!(disk_full(&std::io::Error::from_raw_os_error(28)));
+        assert!(!disk_full(&std::io::Error::from_raw_os_error(13)));
+        // A disk that has room passes.
+        let dir = scratch("room");
+        assert!(check_room(&dir, 1024, 0).is_ok());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_restore_exits_so_any_restart_policy_brings_it_back() {
+        assert_ne!(RESTART_CODE, 0);
     }
 
     #[test]
@@ -1327,12 +1517,12 @@ mod tests {
         let data = dir.join("data");
         std::fs::create_dir_all(&data).unwrap();
         // None given: asked for, so the app and the web know to ask.
-        let e = stage(&data, &locked, None).unwrap_err();
+        let e = stage(&data, &locked, None, &json!({})).unwrap_err();
         assert_eq!((e.0, e.1.as_str()), (StatusCode::PRECONDITION_REQUIRED, "That backup is locked with a passphrase."));
-        let e = stage(&data, &locked, Some("wrong")).unwrap_err();
+        let e = stage(&data, &locked, Some("wrong"), &json!({})).unwrap_err();
         assert_eq!((e.0, e.1.as_str()), (StatusCode::PRECONDITION_REQUIRED, "That passphrase doesn't open this backup."));
         assert!(!restore_path(&data).exists());
-        stage(&data, &locked, Some("correct horse ünïcödé")).unwrap();
+        stage(&data, &locked, Some("correct horse ünïcödé"), &json!({})).unwrap();
         let conn = Connection::open(restore_path(&data)).unwrap();
         let name: String = conn.query_row("SELECT value FROM settings WHERE key = 'name'", [], |r| r.get(0)).unwrap();
         assert_eq!(name, "from-locked");
@@ -1347,8 +1537,8 @@ mod tests {
         std::io::copy(&mut std::fs::File::open(&gz).unwrap(), &mut w).unwrap();
         w.finish().unwrap().finish().unwrap();
         assert!(std::fs::read(&text).unwrap().starts_with(AGE_ARMORED));
-        assert_eq!(stage(&data, &text, None).unwrap_err().0, StatusCode::PRECONDITION_REQUIRED);
-        stage(&data, &text, Some("armored")).unwrap();
+        assert_eq!(stage(&data, &text, None, &json!({})).unwrap_err().0, StatusCode::PRECONDITION_REQUIRED);
+        stage(&data, &text, Some("armored"), &json!({})).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1399,16 +1589,16 @@ mod tests {
         let dir = scratch("refuse");
         let junk = dir.join("junk");
         std::fs::write(&junk, b"definitely not a database, just some text that is long enough").unwrap();
-        assert!(stage(&dir, &junk, None).is_err());
+        assert!(stage(&dir, &junk, None, &json!({})).is_err());
         assert!(!restore_path(&dir).exists());
         // A real SQLite file that isn't ours.
         let other = dir.join("other.db");
         Connection::open(&other).unwrap().execute_batch("CREATE TABLE t (a); PRAGMA user_version = 3;").unwrap();
-        assert_eq!(stage(&dir, &other, None).unwrap_err().1, "That isn't a Periscope backup.");
+        assert_eq!(stage(&dir, &other, None, &json!({})).unwrap_err().1, "That isn't a Periscope backup.");
         // One from a newer server.
         let newer = database(&dir, "newer");
         Connection::open(&newer).unwrap().pragma_update(None, "user_version", crate::db::steps() as i64 + 1).unwrap();
-        assert!(stage(&dir, &newer, None).unwrap_err().1.contains("newer"));
+        assert!(stage(&dir, &newer, None, &json!({})).unwrap_err().1.contains("newer"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

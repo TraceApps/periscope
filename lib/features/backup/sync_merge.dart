@@ -23,6 +23,17 @@ class HostConflict {
 /// With a [conflicts] list, a host edited both ways keeps the server's version
 /// and is added to the list for someone to decide; without one, this device's
 /// version is kept beside the server's.
+///
+/// With [union] (the server's data is not what this device last synced with:
+/// it was restored from a backup, or its versions went back), nothing is
+/// judged deleted: [base] is set aside, everything on either side stays, and a
+/// host both sides hold differently keeps its more recently edited copy.
+///
+/// Hosts gone from the server all at once without word that they were deleted
+/// (two or more, and at least half of this device's) are not deleted here:
+/// they stay and go back up, and their names are added to [held].
+/// [removedHere] are the hosts deleted on this device since the last sync,
+/// which go up as deleted on purpose (a host deleted on purpose is never held).
 Backup mergeBackups(
   Backup base,
   Backup local,
@@ -31,7 +42,11 @@ Backup mergeBackups(
   DateTime? now,
   List<HostConflict>? conflicts,
   bool withSettings = false,
+  bool union = false,
+  List<String>? held,
+  Set<String> removedHere = const <String>{},
 }) {
+  if (union) base = Backup(created: base.created, hosts: const <Host>[]);
   final hosts = mergeById<Host>(
     {for (final h in base.hosts) h.id: h},
     {for (final h in local.hosts) h.id: h},
@@ -43,12 +58,34 @@ Backup mergeBackups(
         (l.lastConnected ?? DateTime(0)).isAfter(r.lastConnected ?? DateTime(0))
         ? l
         : r,
+    newer: union
+        ? (l, r) =>
+              (r.modified ?? DateTime(0)).isAfter(l.modified ?? DateTime(0))
+              ? r
+              : l
+        : null,
   );
+  // Gone from the server while unedited here, and not said to be deleted.
+  final gone = <String>[
+    for (final b in base.hosts)
+      if (!remote.removed.containsKey(b.id) &&
+          !remote.hosts.any((r) => r.id == b.id))
+        for (final l in local.hosts)
+          if (l.id == b.id && _hostKey(l) == _hostKey(b)) l.id,
+  ];
+  if (gone.length >= 2 && gone.length * 2 >= local.hosts.length) {
+    for (final id in gone) {
+      hosts.items[id] = local.hosts.firstWhere((h) => h.id == id);
+      hosts.fromLocal.add(id);
+      held?.add(hosts.items[id]!.label);
+    }
+  }
   final snippets = mergeById<Snippet>(
     {for (final s in base.snippets) s.id: s},
     {for (final s in local.snippets) s.id: s},
     {for (final s in remote.snippets) s.id: s},
     same: (a, b) => jsonEncode(a.toJson()) == jsonEncode(b.toJson()),
+    newer: union ? (l, r) => l : null,
   );
 
   // This device's copy of a host both sides edited, beside the server's.
@@ -70,17 +107,21 @@ Backup mergeBackups(
     );
   }
 
-  var keys = const <SshKey>[];
-  var keyPems = const <String, String>{};
-  var passwords = const <String, String>{};
-  var passphrases = const <String, String>{};
-  var gateways = const <String, String>{};
+  // A device that doesn't sync passwords and keys has none of them to judge:
+  // what the server holds goes back up untouched, so the devices that do sync
+  // them never read their absence as a deletion.
+  var keys = remote.keys;
+  var keyPems = remote.keyPems;
+  var passwords = _forHosts(remote.passwords, merged);
+  var passphrases = _forHosts(remote.passphrases, merged);
+  var gateways = _forHosts(remote.gatewayPasswords, merged);
   if (withSecrets) {
     final k = mergeById<SshKey>(
       {for (final k in base.keys) k.id: k},
       {for (final k in local.keys) k.id: k},
       {for (final k in remote.keys) k.id: k},
       same: (a, b) => jsonEncode(a.toJson()) == jsonEncode(b.toJson()),
+      newer: union ? (l, r) => l : null,
     );
     keys = k.items.values.toList();
     keyPems = <String, String>{
@@ -135,9 +176,75 @@ Backup mergeBackups(
       ...local.knownCertificates,
     },
     snippets: snippets.items.values.toList(),
+    // Settings not synced from here pass through as the server has them.
     settings: withSettings
         ? mergeSettings(local.settings, remote.settings)
-        : null,
+        : remote.settings,
+    removed: removedMarks(remote.removed, <String>{
+      for (final id in removedHere)
+        if (!merged.any((h) => h.id == id)) id,
+    }, now: now),
+  );
+}
+
+/// How long a host deleted on purpose is remembered as such.
+const removedKept = Duration(days: 90);
+
+/// [before] with [ids] added as deleted now, and those older than
+/// [removedKept] forgotten.
+Map<String, int> removedMarks(
+  Map<String, int> before,
+  Set<String> ids, {
+  DateTime? now,
+}) {
+  final at = (now ?? DateTime.now()).millisecondsSinceEpoch;
+  final cut = at - removedKept.inMilliseconds;
+  return <String, int>{
+    for (final e in before.entries)
+      if (e.value >= cut) e.key: e.value,
+    for (final id in ids) id: at,
+  };
+}
+
+/// [secrets] (by host id) for the hosts in [hosts] only.
+Map<String, String> _forHosts(Map<String, String> secrets, List<Host> hosts) {
+  final ids = <String>{for (final h in hosts) h.id};
+  return <String, String>{
+    for (final e in secrets.entries)
+      if (ids.contains(e.key)) e.key: e.value,
+  };
+}
+
+/// [mine] as it goes to the server from a device that doesn't sync passwords
+/// and keys (or settings): what [server] holds of those is carried through
+/// unchanged, so other devices keep them. [server] is what this device last
+/// synced, which is the server's copy when only this device changed.
+Backup carryThrough(
+  Backup mine,
+  Backup server, {
+  required bool withSecrets,
+  required bool withSettings,
+}) {
+  if (withSecrets && withSettings) return mine;
+  return Backup(
+    created: mine.created,
+    hosts: mine.hosts,
+    keys: withSecrets ? mine.keys : server.keys,
+    keyPems: withSecrets ? mine.keyPems : server.keyPems,
+    passwords: withSecrets
+        ? mine.passwords
+        : _forHosts(server.passwords, mine.hosts),
+    passphrases: withSecrets
+        ? mine.passphrases
+        : _forHosts(server.passphrases, mine.hosts),
+    gatewayPasswords: withSecrets
+        ? mine.gatewayPasswords
+        : _forHosts(server.gatewayPasswords, mine.hosts),
+    knownHosts: mine.knownHosts,
+    knownCertificates: mine.knownCertificates,
+    settings: withSettings ? mine.settings : server.settings,
+    snippets: mine.snippets,
+    removed: mine.removed,
   );
 }
 
@@ -232,12 +339,16 @@ class Merged<T> {
   final List<String> conflicts;
 }
 
+/// With [newer], an item new on both sides and different there is no
+/// conflict: [newer] picks which stays (a merge after the server's data was
+/// restored, where neither side's copy is an edit of the other's).
 Merged<T> mergeById<T>(
   Map<String, T> base,
   Map<String, T> local,
   Map<String, T> remote, {
   required bool Function(T, T) same,
   T Function(T local, T remote)? pick,
+  T Function(T local, T remote)? newer,
 }) {
   final items = <String, T>{};
   final fromLocal = <String>{};
@@ -255,6 +366,9 @@ Merged<T> mergeById<T>(
       if (l != null && r != null) {
         if (same(l, r)) {
           keep(id, pick?.call(l, r) ?? l, mine: true);
+        } else if (newer != null) {
+          final chosen = newer(l, r);
+          keep(id, chosen, mine: identical(chosen, l));
         } else {
           keep(id, r, mine: false);
           conflicts.add(id);

@@ -12493,20 +12493,92 @@ abstract class AppLocalizations {
   /// No description provided for @syncDeleteBody.
   ///
   /// In en, this message translates to:
-  /// **'Remove every version kept for you. This device keeps its own connections.'**
+  /// **'Remove every version kept for you and stop syncing on every device. Each device keeps its own connections.'**
   String get syncDeleteBody;
 
   /// No description provided for @syncDeleteSure.
   ///
   /// In en, this message translates to:
-  /// **'Every version of your connections kept on the server is deleted. The connections on your devices stay.'**
+  /// **'Every version of your connections kept on the server is deleted. Syncing stops on this device now and on your other devices at their next sync, so nothing puts it back. The connections on your devices stay.'**
   String get syncDeleteSure;
 
   /// No description provided for @syncDeleted.
   ///
   /// In en, this message translates to:
-  /// **'Deleted from the server.'**
+  /// **'Deleted from the server. Syncing is off on this device; your other devices turn it off at their next sync.'**
   String get syncDeleted;
+
+  /// No description provided for @syncDeletedElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Your synced connections were deleted from the server on another device, so syncing was turned off here. This device keeps its connections. Turn it on again to start a new synced copy.'**
+  String get syncDeletedElsewhere;
+
+  /// No description provided for @syncPassphraseChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The sync passphrase was changed on {device} on {when}. Turn syncing off and on again here with the new one.'**
+  String syncPassphraseChanged(String device, String when);
+
+  /// No description provided for @syncHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 Host Kept} other{{count} Hosts Kept}}'**
+  String syncHeld(int count);
+
+  /// No description provided for @syncHeldBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Gone from the server all at once without being deleted on another device (a server restored from an older backup does this), so they stay here and went back to the server: {names}. Delete any you don\'t want.'**
+  String syncHeldBody(String names);
+
+  /// No description provided for @syncChangePassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Sync Passphrase'**
+  String get syncChangePassphrase;
+
+  /// No description provided for @syncChangePassphraseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypt what the server keeps with a new passphrase. Your other devices ask for it at their next sync.'**
+  String get syncChangePassphraseBody;
+
+  /// No description provided for @syncCurrentPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Sync Passphrase'**
+  String get syncCurrentPassphrase;
+
+  /// No description provided for @syncNewPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'New Sync Passphrase'**
+  String get syncNewPassphrase;
+
+  /// No description provided for @syncPassphraseChangedHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync passphrase changed. Enter the new one on your other devices.'**
+  String get syncPassphraseChangedHere;
+
+  /// No description provided for @syncCurrentWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'That isn\'t the passphrase of what the server keeps.'**
+  String get syncCurrentWrong;
+
+  /// No description provided for @syncBackUpUsesPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses this device\'s sync passphrase. To change it for every device, use Change Sync Passphrase.'**
+  String get syncBackUpUsesPassphrase;
+
+  /// No description provided for @syncBackUpNotOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'That passphrase doesn\'t open the copy on the server, which your other devices use. Enter the one they use, or use Change Sync Passphrase to replace it.'**
+  String get syncBackUpNotOpened;
 
   /// No description provided for @syncWrongPassphrase.
   ///
@@ -14047,7 +14119,7 @@ abstract class AppLocalizations {
   /// No description provided for @bkRestoreBody.
   ///
   /// In en, this message translates to:
-  /// **'Everything on the server goes back to how it was on {when}: people, computers, hosts and settings. Anything changed since is lost, and everyone is signed out (computers reconnect by themselves). The server backs itself up first, so this can be undone, and restarts for a few seconds: it needs to be set to restart on its own.'**
+  /// **'Everything on the server goes back to how it was on {when}: people, computers, hosts and settings. Anything changed since is lost, and everyone is signed out (computers reconnect by themselves). What was ended since comes back as it was then: deploy keys, share links, invites and people removed since. Apps that sync merge their connections back in, so none are lost. The server backs itself up first, so this can be undone, and restarts for a few seconds: it needs to be set to restart on its own.'**
   String bkRestoreBody(String when);
 
   /// No description provided for @bkRestoreFileTitle.
@@ -14059,7 +14131,7 @@ abstract class AppLocalizations {
   /// No description provided for @bkRestoreFileBody.
   ///
   /// In en, this message translates to:
-  /// **'Everything on the server is replaced with what\'s in {name} ({size}). Anything changed since it was made is lost, and everyone is signed out. The server backs itself up first, checks the file before it does anything, and restarts for a few seconds.'**
+  /// **'Everything on the server is replaced with what\'s in {name} ({size}). Anything changed since it was made is lost, and everyone is signed out. What was ended since comes back as it was then: deploy keys, share links, invites and people removed since. Apps that sync merge their connections back in, so none are lost. The server backs itself up first, checks the file before it does anything, and restarts for a few seconds.'**
   String bkRestoreFileBody(String name, String size);
 
   /// No description provided for @bkDeleteTitle.

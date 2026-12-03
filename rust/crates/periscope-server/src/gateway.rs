@@ -1937,7 +1937,9 @@ pub async fn mirror_get(State(app): State<Arc<App>>, user: User) -> ApiResult<Js
     let db = app.db.lock().unwrap();
     note_synced(&db, user.id)?;
     let list = mirrored_list(&db, user.id)?;
-    Ok(Json(json!({ "hosts": list })))
+    // The data epoch (sync.rs): a restore from a backup changes it, and the app
+    // then merges without reading hosts missing here as deleted.
+    Ok(Json(json!({ "hosts": list, "epoch": crate::sync::epoch(&db)? })))
 }
 
 /// Writes one host from an app, unless it's one the server won't keep or one
@@ -2012,7 +2014,9 @@ pub async fn mirror_put(State(app): State<Arc<App>>, user: User, Json(m): Json<M
     prune_folders(&db, user.id)?;
     note_synced(&db, user.id)?;
     let list = mirrored_list(&db, user.id)?;
-    Ok(Json(json!({ "hosts": list })))
+    // The data epoch (sync.rs): a restore from a backup changes it, and the app
+    // then merges without reading hosts missing here as deleted.
+    Ok(Json(json!({ "hosts": list, "epoch": crate::sync::epoch(&db)? })))
 }
 
 #[derive(Deserialize)]

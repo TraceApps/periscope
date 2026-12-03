@@ -247,6 +247,8 @@ async fn main() -> Result<()> {
         signed_out: tokio::sync::broadcast::channel(256).0,
     });
     gateway::forget_temporary(&app.db.lock().unwrap());
+    // The restore that made this database, in its own Activity.
+    backup::note_restored(&app.db.lock().unwrap());
     alerts::start(app.clone());
     backup::start(app.clone());
     share::resume(&app);

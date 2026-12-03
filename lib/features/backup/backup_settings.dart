@@ -319,6 +319,24 @@ class BackupSettings extends StatelessWidget {
                 : const SizedBox.shrink(),
           ),
         if (sync != null)
+          ListenableBuilder(
+            listenable: sync,
+            builder: (context, _) => sync.held.isEmpty
+                ? const SizedBox.shrink()
+                : SettingsLink(
+                    icon: PsIcons.warning,
+                    title: l.syncHeld(sync.held.length),
+                    subtitle: l.syncHeldBody(sync.held.join(', ')),
+                  ),
+          ),
+        if (sync != null)
+          SettingsLink(
+            icon: PsIcons.keyhole,
+            title: l.syncChangePassphrase,
+            subtitle: l.syncChangePassphraseBody,
+            onTap: () => _changePassphrase(context),
+          ),
+        if (sync != null)
           SettingsLink(
             icon: PsIcons.keyhole,
             title: l.syncKeyLink,
@@ -397,8 +415,11 @@ class BackupSettings extends StatelessWidget {
   /// This device's name in the server's list of versions.
   String get _deviceName => 'Periscope on ${Platform.operatingSystem}';
 
-  /// Encrypts the connections under a sync passphrase and keeps them on the
-  /// server as the next version.
+  /// Encrypts the connections under the sync passphrase and keeps them on the
+  /// server as the next version. With automatic sync on, that is a sync pass
+  /// (merged, never replacing what other devices sent). The passphrase is the
+  /// one the server's copy is under: a different one is never taken silently
+  /// (Change Sync Passphrase does that, telling the other devices).
   Future<void> _serverBackUp(
     BuildContext context,
     PeriscopeServer server,
@@ -406,8 +427,35 @@ class BackupSettings extends StatelessWidget {
     final scope = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final l = context.l10n;
+    final sync = scope.sync;
+    if (sync != null && scope.settings.syncAuto) {
+      await sync.syncNow();
+      final why = sync.error;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            why != null
+                ? l.syncStatusFailed(why)
+                : l.syncBackedUp(scope.settings.syncVersion),
+          ),
+        ),
+      );
+      return;
+    }
     final remembered = await scope.vault.secret(_syncSecret);
+    final SyncStatus? status;
+    try {
+      status = await server.syncStatus();
+    } on ServerException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
+    if (status == null) {
+      messenger.showSnackBar(SnackBar(content: Text(l.syncOff)));
+      return;
+    }
     if (!context.mounted) return;
+    final known = remembered != null && remembered.isNotEmpty;
     final choice = await showDialog<_BackupChoice>(
       context: context,
       builder: (_) => _BackupDialog(
@@ -417,12 +465,37 @@ class BackupSettings extends StatelessWidget {
         initialPassword: remembered,
         initialSecrets: scope.settings.syncSecrets,
         initialSettings: scope.settings.syncSettings,
-        canGenerate: remembered == null || remembered.isEmpty,
+        canGenerate: !known && status!.latest == null,
+        passwordLocked: known,
       ),
     );
     if (choice == null || !context.mounted) return;
+    // What's there now, opened with the passphrase: one that doesn't open it
+    // would leave the other devices unable to.
+    Backup? there;
+    final latest = status.latest;
+    if (latest != null) {
+      try {
+        there = await codec.decode(
+          await server.syncPull(latest.version),
+          choice.password,
+        );
+      } on BackupException catch (e) {
+        if (!context.mounted) return;
+        if (e.problem == BackupProblem.wrongPassword) {
+          await _explain(context, l.syncBackUp, l.syncBackUpNotOpened);
+        } else {
+          messenger.showSnackBar(SnackBar(content: Text(l.syncDamaged)));
+        }
+        return;
+      } on ServerException catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+        return;
+      }
+      if (!context.mounted) return;
+    }
     final sealed = await _withProgress(context, l.backupWorking, () async {
-      final backup = await collectBackup(
+      final mine = await collectBackup(
         hosts: scope.hosts,
         keys: scope.keys,
         vault: scope.vault,
@@ -431,24 +504,39 @@ class BackupSettings extends StatelessWidget {
         includeSettings: choice.settings,
         snippets: scope.snippets,
       );
-      return codec.encode(backup, choice.password);
+      // Passwords and keys (or settings) left out here stay as the server
+      // has them, for the devices that sync them.
+      return codec.encode(
+        there == null
+            ? mine
+            : carryThrough(
+                mine,
+                there,
+                withSecrets: choice.secrets,
+                withSettings: choice.settings,
+              ),
+        choice.password,
+      );
     });
     if (sealed == null || !context.mounted) {
       messenger.showSnackBar(SnackBar(content: Text(l.backupFailed)));
       return;
     }
-    var base = scope.settings.syncVersion;
+    var base = latest?.version ?? 0;
     for (var attempt = 0; attempt < 2; attempt++) {
       try {
         final version = await server.syncPush(
           sealed,
           base: base,
           device: _deviceName,
+          mark: status.mark,
+          epoch: status.epoch,
         );
-        await scope.settings.setSyncVersion(version);
         await scope.settings.setSyncSecrets(choice.secrets);
         await scope.settings.setSyncSettings(choice.settings);
         await scope.vault.setSecret(_syncSecret, choice.password);
+        await sync?.rememberPushed(sealed, version, status);
+        if (sync == null) await scope.settings.setSyncVersion(version);
         messenger.showSnackBar(
           SnackBar(content: Text(l.syncBackedUp(version))),
         );
@@ -484,11 +572,57 @@ class BackupSettings extends StatelessWidget {
         // Made from what's there now, which this replaces (it stays among
         // the kept versions).
         base = latest?.version ?? 0;
+      } on SyncDeletedElsewhere {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l.syncDeletedElsewhere)),
+        );
+        return;
       } on ServerException catch (e) {
         messenger.showSnackBar(SnackBar(content: Text(e.message)));
         return;
       }
     }
+  }
+
+  /// A new sync passphrase for what the server keeps (and this device).
+  Future<void> _changePassphrase(BuildContext context) async {
+    final scope = AppScope.of(context);
+    final sync = scope.sync;
+    if (sync == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    final remembered = await scope.vault.secret(_syncSecret);
+    if (!context.mounted) return;
+    final pair = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => _ChangePassphraseDialog(current: remembered),
+    );
+    if (pair == null || !context.mounted) return;
+    final failed = await _withProgress<Object?>(
+      context,
+      l.backupWorking,
+      () async {
+        try {
+          await sync.changePassphrase(pair.$1, pair.$2);
+          return null;
+        } on BackupException catch (e) {
+          return e.problem == BackupProblem.wrongPassword
+              ? l.syncCurrentWrong
+              : l.syncDamaged;
+        } on SyncDeletedElsewhere {
+          return l.syncDeletedElsewhere;
+        } on ServerException catch (e) {
+          return e.message;
+        }
+      },
+    );
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          failed == null ? l.syncPassphraseChangedHere : '$failed',
+        ),
+      ),
+    );
   }
 
   Future<void> _serverAuto(BuildContext context, bool on) =>
@@ -593,8 +727,13 @@ class BackupSettings extends StatelessWidget {
     );
     if (sure != true) return;
     try {
-      await server.syncDelete();
+      final mark = await server.syncDelete();
+      // This device stops too (it would only put it all back), and holds the
+      // new mark, so only the other devices read it as deleted elsewhere.
+      await scope.settings.setSyncAuto(false);
+      await scope.sync?.forgetBase();
       await scope.settings.setSyncVersion(0);
+      await scope.settings.setSyncMark(mark);
       await scope.vault.setSecret(_syncSecret, null);
       messenger.showSnackBar(SnackBar(content: Text(l.syncDeleted)));
     } on ServerException catch (e) {
@@ -720,10 +859,15 @@ class _BackupDialog extends StatefulWidget {
     this.initialSettings = true,
     this.showSettings = true,
     this.canGenerate = false,
+    this.passwordLocked = false,
   });
 
   /// Offers to make a strong passphrase (a sync one that isn't set yet).
   final bool canGenerate;
+
+  /// The passphrase is this device's sync one, not asked for again (it is
+  /// changed with Change Sync Passphrase, which tells the other devices).
+  final bool passwordLocked;
 
   /// Whether to offer including the app's settings (a sync keeps to hosts).
   final bool showSettings;
@@ -764,7 +908,8 @@ class _BackupDialogState extends State<_BackupDialog> {
   }
 
   bool get _ready =>
-      _password.text.length >= _minLength && _password.text == _confirm.text;
+      widget.passwordLocked ||
+      (_password.text.length >= _minLength && _password.text == _confirm.text);
 
   @override
   Widget build(BuildContext context) {
@@ -795,13 +940,19 @@ class _BackupDialogState extends State<_BackupDialog> {
                   onChanged: (v) => setState(() => _settings = v),
                 ),
               const SizedBox(height: Tk.s3),
-              PasswordField(
-                controller: _password,
-                labelText: widget.passwordLabel ?? l.backupPassword,
-                helperText: l.backupPasswordHelp(_minLength),
-                autofocus: true,
-              ),
-              if (widget.canGenerate) ...<Widget>[
+              if (widget.passwordLocked)
+                Text(
+                  l.syncBackUpUsesPassphrase,
+                  style: Theme.of(context).textTheme.bodySmall,
+                )
+              else
+                PasswordField(
+                  controller: _password,
+                  labelText: widget.passwordLabel ?? l.backupPassword,
+                  helperText: l.backupPasswordHelp(_minLength),
+                  autofocus: true,
+                ),
+              if (widget.canGenerate && !widget.passwordLocked) ...<Widget>[
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
@@ -831,13 +982,15 @@ class _BackupDialogState extends State<_BackupDialog> {
                   ),
                 ],
               ],
-              const SizedBox(height: Tk.s3),
-              PasswordField(
-                controller: _confirm,
-                labelText: l.backupPasswordConfirm,
-                helperText: mismatch ? l.backupPasswordMismatch : null,
-                onSubmitted: (_) => _submit(),
-              ),
+              if (!widget.passwordLocked) ...<Widget>[
+                const SizedBox(height: Tk.s3),
+                PasswordField(
+                  controller: _confirm,
+                  labelText: l.backupPasswordConfirm,
+                  helperText: mismatch ? l.backupPasswordMismatch : null,
+                  onSubmitted: (_) => _submit(),
+                ),
+              ],
             ],
           ),
         ),
@@ -859,6 +1012,131 @@ class _BackupDialogState extends State<_BackupDialog> {
     if (!_ready) return;
     Navigator.of(context).pop(
       _BackupChoice(_password.text, secrets: _secrets, settings: _settings),
+    );
+  }
+}
+
+/// Asks for the sync passphrase in use and a new one (or makes one).
+class _ChangePassphraseDialog extends StatefulWidget {
+  const _ChangePassphraseDialog({this.current});
+  final String? current;
+
+  @override
+  State<_ChangePassphraseDialog> createState() =>
+      _ChangePassphraseDialogState();
+}
+
+class _ChangePassphraseDialogState extends State<_ChangePassphraseDialog> {
+  late final _current = TextEditingController(text: widget.current);
+  final _next = TextEditingController();
+  final _confirm = TextEditingController();
+  String? _generated;
+
+  static const _minLength = 8;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in <TextEditingController>[_current, _next, _confirm]) {
+      c.addListener(() => setState(() {}));
+    }
+  }
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _next.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  bool get _ready =>
+      _current.text.isNotEmpty &&
+      _next.text.length >= _minLength &&
+      _next.text == _confirm.text &&
+      _next.text != _current.text;
+
+  void _submit() {
+    if (!_ready) return;
+    Navigator.of(context).pop((_current.text, _next.text));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final mismatch = _confirm.text.isNotEmpty && _next.text != _confirm.text;
+    return AlertDialog(
+      icon: const Icon(PsIcons.keyhole),
+      title: Text(l.syncChangePassphrase),
+      content: DialogWidth(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(l.syncChangePassphraseBody),
+              const SizedBox(height: Tk.s3),
+              PasswordField(
+                controller: _current,
+                labelText: l.syncCurrentPassphrase,
+              ),
+              const SizedBox(height: Tk.s3),
+              PasswordField(
+                controller: _next,
+                labelText: l.syncNewPassphrase,
+                helperText: l.backupPasswordHelp(_minLength),
+                autofocus: true,
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () {
+                    final key = generateRecoveryKey();
+                    setState(() {
+                      _generated = key;
+                      _next.text = key;
+                      _confirm.text = key;
+                    });
+                  },
+                  icon: const Icon(PsIcons.sparkle, size: 18),
+                  label: Text(l.syncGenerate),
+                ),
+              ),
+              if (_generated != null && _generated == _next.text) ...<Widget>[
+                SelectableText(
+                  _generated!,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontFamily: monoFont,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const SizedBox(height: Tk.s1),
+                Text(
+                  l.syncGeneratedNote,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+              const SizedBox(height: Tk.s3),
+              PasswordField(
+                controller: _confirm,
+                labelText: l.backupPasswordConfirm,
+                helperText: mismatch ? l.backupPasswordMismatch : null,
+                onSubmitted: (_) => _submit(),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l.commonCancel),
+        ),
+        FilledButton(
+          onPressed: _ready ? _submit : null,
+          child: Text(l.syncChangePassphrase),
+        ),
+      ],
     );
   }
 }
