@@ -469,8 +469,6 @@ class _ImportDialogState extends State<_ImportDialog> {
 
   bool _keys = true;
 
-  /// Whether a ProxyJump names a host there will be to connect through:
-  /// one in this import, or an SSH host already saved.
   /// Whether a ProxyJump to [label] will be set: the file's host by that
   /// name is ticked, or saved already (under any label), or a saved SSH host
   /// has that label. What the import does (jumpHostFor), so the preview

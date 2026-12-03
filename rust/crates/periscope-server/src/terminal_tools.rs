@@ -75,7 +75,6 @@ impl Live {
     }
 }
 
-/// Takes the session off the list however its function is left.
 /// Web terminals and file sessions one person may have open (or opening)
 /// at once: each holds an outbound SSH connection and server tasks, and a
 /// script or a page looping on Reconnect could otherwise hold hundreds.
@@ -84,41 +83,88 @@ pub const MOST_PER_PERSON: usize = 20;
 /// What a person past [MOST_PER_PERSON] is told.
 pub const TOO_MANY: &str = "You have 20 terminals and file sessions open. Close one to open another.";
 
-/// Sessions being opened, by person: counted with the open ones, so many
-/// opened at once can't all slip past the limit while they connect.
-static OPENING: Mutex<Option<HashMap<i64, usize>>> = Mutex::new(None);
+/// Each person's sessions opening and open, under one lock: taking a place,
+/// being let in and closing all change it in one step, so sessions opening
+/// at once can't both see room for one.
+#[derive(Default)]
+struct Counts(HashMap<i64, (usize, usize)>);
 
-/// A place for one more of a person's sessions while it opens; given back
-/// when dropped (once the session is in [App::terminals], or it failed).
+impl Counts {
+    /// A place for one more of [user]'s, if they're under the limit.
+    fn take(&mut self, user: i64) -> bool {
+        let (opening, open) = self.0.entry(user).or_default();
+        if *opening + *open >= MOST_PER_PERSON {
+            return false;
+        }
+        *opening += 1;
+        true
+    }
+
+    /// One opening is open now.
+    fn admitted(&mut self, user: i64) {
+        let (opening, open) = self.0.entry(user).or_default();
+        *opening = opening.saturating_sub(1);
+        *open += 1;
+    }
+
+    /// One opening gave up.
+    fn gave_up(&mut self, user: i64) {
+        let (opening, _) = self.0.entry(user).or_default();
+        *opening = opening.saturating_sub(1);
+    }
+
+    /// One open closed.
+    fn closed(&mut self, user: i64) {
+        let (_, open) = self.0.entry(user).or_default();
+        *open = open.saturating_sub(1);
+    }
+}
+
+static COUNTS: Mutex<Option<Counts>> = Mutex::new(None);
+
+fn counts<T>(change: impl FnOnce(&mut Counts) -> T) -> T {
+    change(COUNTS.lock().unwrap().get_or_insert_with(Counts::default))
+}
+
+/// A place for one more of a person's sessions while it opens: given back
+/// when dropped, or counted as open by [Slot::admit].
 pub struct Slot(i64);
 
 impl Drop for Slot {
     fn drop(&mut self) {
-        let mut opening = OPENING.lock().unwrap();
-        if let Some(n) = opening.as_mut().and_then(|m| m.get_mut(&self.0)) {
-            *n = n.saturating_sub(1);
-        }
+        counts(|c| c.gave_up(self.0));
     }
 }
 
 /// A place for one more terminal or file session of [user]'s, or None when
 /// they have [MOST_PER_PERSON] open or opening already.
-pub fn slot(app: &App, user: i64) -> Option<Slot> {
-    let open = app.terminals.lock().unwrap().values().filter(|l| l.user == user).count();
-    let mut opening = OPENING.lock().unwrap();
-    let n = opening.get_or_insert_with(HashMap::new).entry(user).or_default();
-    if open + *n >= MOST_PER_PERSON {
-        return None;
-    }
-    *n += 1;
-    Some(Slot(user))
+pub fn slot(_app: &App, user: i64) -> Option<Slot> {
+    counts(|c| c.take(user)).then_some(Slot(user))
 }
 
+impl Slot {
+    /// The session, open now: listed under [token] and counted as open in
+    /// the same step.
+    pub fn admit(self, app: &App, token: String, live: Arc<Live>) {
+        let user = self.0;
+        std::mem::forget(self);
+        counts(|c| {
+            app.terminals.lock().unwrap().insert(token, live);
+            c.admitted(user);
+        });
+    }
+}
+
+/// Takes the session off the list however its function is left, and off
+/// its person's count.
 pub struct Forget(pub Arc<App>, pub String);
 
 impl Drop for Forget {
     fn drop(&mut self) {
-        self.0.terminals.lock().unwrap().remove(&self.1);
+        let gone = self.0.terminals.lock().unwrap().remove(&self.1);
+        if let Some(live) = gone {
+            counts(|c| c.closed(live.user));
+        }
     }
 }
 
@@ -710,6 +756,43 @@ mod tests {
 #[cfg(test)]
 mod slot_tests {
     use super::*;
+
+    #[test]
+    fn opening_and_open_count_together_in_one_step() {
+        // Ten open, ten opening: a twenty-first is refused whichever way
+        // the ten opening go.
+        let mut c = Counts::default();
+        for _ in 0..MOST_PER_PERSON {
+            assert!(c.take(1));
+        }
+        for _ in 0..10 {
+            c.admitted(1);
+        }
+        assert!(!c.take(1));
+        c.gave_up(1);
+        assert!(c.take(1), "one that gave up makes room");
+        assert!(!c.take(1));
+        c.closed(1);
+        assert!(c.take(1), "one that closed makes room");
+        // Many at once from many threads never pass the limit.
+        let shared = std::sync::Arc::new(Mutex::new(Counts::default()));
+        let taken: usize = (0..64)
+            .map(|_| {
+                let shared = shared.clone();
+                std::thread::spawn(move || {
+                    let ok = shared.lock().unwrap().take(9);
+                    if ok {
+                        shared.lock().unwrap().admitted(9);
+                    }
+                    usize::from(ok)
+                })
+            })
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|t| t.join().unwrap())
+            .sum();
+        assert_eq!(taken, MOST_PER_PERSON);
+    }
 
     #[test]
     fn one_person_has_twenty_at_most_and_others_are_not_held() {

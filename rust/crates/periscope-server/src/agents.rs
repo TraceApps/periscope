@@ -1078,8 +1078,6 @@ fn handle(app: &App, id: i64, text: &str) {
     }
 }
 
-/// Someone started or stopped using computer [id] (as it says: through the
-/// server, or on its own network).
 /// Why an agent's update failed, with the way out where it's known. A
 /// Linux service installed by an agent of 1.0.0-dev15 or earlier can't write
 /// its own program (its unit makes /usr read-only to it), and nothing the
@@ -1093,6 +1091,8 @@ fn update_failure_words(detail: &str) -> String {
     detail.to_owned()
 }
 
+/// Someone started or stopped using computer [id] (as it says: through the
+/// server, or on its own network).
 fn in_use(app: &App, id: i64, kind: &str, viewer: &str, seconds: i64) {
     let db = app.db.lock().unwrap();
     let name: String = db
