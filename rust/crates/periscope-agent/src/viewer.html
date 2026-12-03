@@ -4306,9 +4306,14 @@ async function sessionInfo(pc) {
   // Through the server over HTTPS (no direct or relayed path from this
   // network): encrypted to the server, which can see the session, as the
   // notice at its start says.
+  // What's true of a browser: it keeps no record of the computer's
+  // certificate (the app does, and checks it), so the computer is the one
+  // the server connected it to, or the one that served this page.
   rows.push(['Security', useBridge
     ? 'Through the server, encrypted (TLS). Your server can see this session.'
-    : "Encrypted from end to end. This computer's identity is checked against the one you first connected to."]);
+    : OFFER !== '/offer'
+    ? 'Encrypted from end to end, to the computer your server connected you to.'
+    : 'Encrypted from end to end, to the computer this page came from. When it asks someone there to allow you, check the code matches.']);
   const list = document.getElementById('infoList');
   list.replaceChildren();
   for (const [k, v] of rows) {
