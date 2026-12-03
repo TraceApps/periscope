@@ -2998,6 +2998,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sharedRefresh => 'Refresh';
 
   @override
+  String sharedAddFailed(String name, String error) {
+    return 'Couldn\'t add $name: $error';
+  }
+
+  @override
   String get sharedEmpty =>
       'Nothing here yet. Add files for the remote computer to open, or save files into this drive from the remote and they\'ll show up here.';
 

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -11,9 +12,31 @@ import '../../core/format.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../files/downloads.dart';
+import '../files/upload_conflicts.dart';
 import '../lock/app_lock.dart';
 import 'transfer_folder.dart';
 import '../../core/file_names.dart';
+
+/// Puts [file] in [dir] as [name], copied a piece at a time (a big file
+/// never whole in memory) beside it first, so a copy that fails leaves
+/// nothing half-written under the name, nor the file it replaces harmed.
+@visibleForTesting
+Future<void> addShared(XFile file, Directory dir, String name) async {
+  final target = p.join(dir.path, name);
+  final part = p.join(dir.path, '.$name.part');
+  try {
+    await file.saveTo(part);
+    if (FileSystemEntity.typeSync(target) == FileSystemEntityType.file) {
+      await File(target).delete();
+    }
+    await File(part).rename(target);
+  } catch (_) {
+    try {
+      await File(part).delete();
+    } catch (_) {}
+    rethrow;
+  }
+}
 
 /// The transfer folder, from inside a session: what is in it, a way to add
 /// files for the remote to pick up, and a way to keep files it left there.
@@ -48,7 +71,15 @@ class _SharedFilesState extends State<_SharedFiles> {
 
   Future<void> _load() async {
     final dir = await transferFolder(AppScope.of(context).settings);
-    final files = dir.listSync().whereType<File>().toList()
+    // A copy under way (or one a crash left) isn't a file to offer.
+    final files = dir
+        .listSync()
+        .whereType<File>()
+        .where((f) {
+          final name = p.basename(f.path);
+          return !(name.startsWith('.') && name.endsWith('.part'));
+        })
+        .toList()
       ..sort((a, b) => b.statSync().modified.compareTo(a.statSync().modified));
     if (!mounted) return;
     setState(() {
@@ -61,16 +92,53 @@ class _SharedFilesState extends State<_SharedFiles> {
     final dir = _dir;
     if (dir == null) return;
     final picked = await leavingBriefly(() => openFiles());
-    if (picked.isEmpty) return;
+    if (picked.isEmpty || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
     setState(() => _busy = true);
-    for (final f in picked) {
-      final target = File(
-        '${dir.path}${Platform.pathSeparator}${safeFileName(f.name)}',
+    try {
+      // A file of the same name already there is asked about, as every
+      // other place files are sent (Replace, Keep Both or Skip): the
+      // computer may have put it there.
+      final taken = FolderNames(
+        dir.listSync().map(
+          (e) => (p.basename(e.path), e is Directory),
+        ),
+        caseless: Platform.isWindows,
       );
-      await target.writeAsBytes(await f.readAsBytes(), flush: true);
+      final conflicts = UploadConflicts(
+        ({
+          required String name,
+          required String other,
+          required bool canReplace,
+          required bool more,
+        }) => askUploadConflict(
+          context,
+          host: l.sharedTitle,
+          name: name,
+          other: other,
+          canReplace: canReplace,
+          more: more,
+        ),
+      );
+      for (final (i, f) in picked.indexed) {
+        final name = await conflicts.nameFor(
+          safeFileName(f.name),
+          taken,
+          more: i < picked.length - 1,
+        );
+        if (name == null || !mounted) continue;
+        try {
+          await addShared(f, dir, name);
+        } catch (e) {
+          messenger.showSnackBar(
+            SnackBar(content: Text(l.sharedAddFailed(name, '$e'))),
+          );
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
-    if (!mounted) return;
-    setState(() => _busy = false);
     await _load();
   }
 

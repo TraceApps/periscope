@@ -41,7 +41,7 @@
   import { throughServer, rttText, rttLevel } from '../lib/round-trip.js';
   import * as sessionPrefs from '../lib/session-prefs.js';
   import DisconnectConfirm from '../lib/DisconnectConfirm.svelte';
-  import { watchTransfers, transfersGoing, mayLeave } from '../lib/uploads.js';
+  import { watchTransfers, transfersGoing, mayLeave, folderNames, uploadConflicts } from '../lib/uploads.js';
   import { onDestroy, tick } from 'svelte';
 
   let { id, onBack } = $props();
@@ -851,12 +851,12 @@
   function sendFile(list, then = () => {}) {
     const file = list?.[0];
     if (!file || !drive) return;
-    sending = { name: file.name, done: 0, total: file.size };
+    sending = { name: sendNames.get(file) ?? file.name, done: 0, total: file.size };
     const xhr = new XMLHttpRequest();
     // Cancel: this file stops (the server drops what it half wrote), and
     // the next waiting goes on.
     sendingStop = () => xhr.abort();
-    xhr.open('PUT', `/api/screen-drive/${drive}/file?name=${encodeURIComponent(file.name)}`);
+    xhr.open('PUT', `/api/screen-drive/${drive}/file?name=${encodeURIComponent(sendNames.get(file) ?? file.name)}`);
     xhr.upload.onprogress = (e) => { sending = { ...sending, done: e.loaded }; };
     xhr.onload = () => {
       sending = null;
@@ -1640,12 +1640,39 @@
   let sendQueue = $state([]);
   const forgetSending = watchTransfers(() => !!sending || sendQueue.length > 0);
   onDestroy(() => { forgetSending(); sendQueue = []; sendingStop?.(); });
-  function sendFiles(list) {
+  // The name each goes under: its own, or Keep Both's (see below).
+  const sendNames = new WeakMap();
+  // A file of the same name already in the drive (the computer may have put
+  // it there) is asked about first, as everywhere files are sent, the app's
+  // Shared Files too: Skip, Keep Both or Replace. Never replaced unasked.
+  let conflict = $state(null);
+  let asked = 0;
+  const askConflict = (q) => new Promise((done) => { conflict?.done(null); conflict = { ...q, n: ++asked, rest: false, done }; });
+  function answerConflict(n, choice) {
+    const c = conflict;
+    if (!c || c.n !== n) return;
+    conflict = null;
+    c.done(choice ? { choice, rest: c.rest } : null);
+  }
+  async function sendFiles(list) {
     const picked = [...(list ?? [])];
     if (!picked.length || !drive) return;
-    const idle = !sending && !sendQueue.length;
-    sendQueue.push(...picked);
     if (!filesOpen) toggleFiles();
+    await loadFiles();
+    // What's there, and what's on its way there already.
+    const taken = folderNames([...files, ...(sending ? [sending] : []), ...sendQueue.map((f) => ({ name: sendNames.get(f) ?? f.name }))]);
+    const conflicts = uploadConflicts(askConflict);
+    const going = [];
+    for (const [i, file] of picked.entries()) {
+      const name = await conflicts.nameFor(file.name, taken, picked.slice(i + 1).some((f) => taken.has(f.name)));
+      if (name == null) continue;
+      if (name !== file.name) sendNames.set(file, name);
+      going.push(file);
+    }
+    if (conflicts.skipped) say(t('filesSkipped', { count: conflicts.skipped }));
+    if (!going.length || !drive) return;
+    const idle = !sending && !sendQueue.length;
+    sendQueue.push(...going);
     if (idle) sendNext(0);
   }
   function unqueue(file) {
@@ -1732,6 +1759,21 @@
   </header>
 {/if}
 
+{#if conflict}
+  {#key conflict.n}
+    <Modal title={t('filesConflictTitle')} onClose={() => answerConflict(conflict?.n, null)}>
+      {#snippet children()}
+        <p class="muted">{conflict.canReplace ? t('filesConflictBody', { host: t('sessionSharedFiles'), name: conflict.name, other: conflict.other }) : t('filesConflictBodyFolder', { host: t('sessionSharedFiles'), name: conflict.name, other: conflict.other })}</p>
+        {#if conflict.more}<label class="rest"><input type="checkbox" bind:checked={conflict.rest}>{t('filesConflictRest')}</label>{/if}
+      {/snippet}
+      {#snippet footer()}
+        <button class="button text" type="button" onclick={() => answerConflict(conflict.n, 'skip')}>{t('filesSkip')}</button>
+        <button class="button" type="button" onclick={() => answerConflict(conflict.n, 'keepBoth')}>{t('filesKeepBoth')}</button>
+        {#if conflict.canReplace}<button class="button danger" type="button" onclick={() => answerConflict(conflict.n, 'replace')}>{t('filesReplace')}</button>{/if}
+      {/snippet}
+    </Modal>
+  {/key}
+{/if}
 {#if stage === 'form' && host}
   <form class="card" onsubmit={(e) => { e.preventDefault(); connect(null); }}
     data-lens={lensHere ? '' : undefined} style:view-transition-name={lensHere ? 'lens' : null}>
@@ -2015,8 +2057,8 @@
     <label class="button small">{t('fileClipSendFiles')}<input type="file" multiple hidden onchange={(e) => { sendFiles(e.currentTarget.files); e.currentTarget.value = ''; }}></label>
     {#if sending}<span class="small sending">{t('sessionSendingFile', { name: sending.name, done: bytes(sending.done), total: bytes(sending.total) })}
       <button class="button small text" type="button" aria-label={t('filesCancelTransfer', { name: sending.name })} onclick={() => sendingStop?.()}>{t('commonCancel')}</button></span>{/if}
-    {#each sendQueue as f, i (i)}<span class="small sending muted">{f.name}: {t('filesWaiting')}
-      <button class="button small text" type="button" aria-label={t('filesCancelTransfer', { name: f.name })} onclick={() => unqueue(f)}>{t('commonCancel')}</button></span>{/each}
+    {#each sendQueue as f, i (i)}<span class="small sending muted">{sendNames.get(f) ?? f.name}: {t('filesWaiting')}
+      <button class="button small text" type="button" aria-label={t('filesCancelTransfer', { name: sendNames.get(f) ?? f.name })} onclick={() => unqueue(f)}>{t('commonCancel')}</button></span>{/each}
     {#if driveError}<span class="error small" role="alert">{driveError}</span>{/if}
     <ul>
       {#each files as f (f.name)}
@@ -2184,4 +2226,5 @@
   .files li a { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); text-decoration: none; }
   .files li a:hover { color: var(--accent); }
   .files :global(.muted) { color: var(--text-2); }
+  .rest { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s3); font-size: var(--fs-body); cursor: pointer; }
 </style>

@@ -5008,6 +5008,12 @@ abstract class AppLocalizations {
   /// **'Refresh'**
   String get sharedRefresh;
 
+  /// No description provided for @sharedAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t add {name}: {error}'**
+  String sharedAddFailed(String name, String error);
+
   /// No description provided for @sharedEmpty.
   ///
   /// In en, this message translates to:

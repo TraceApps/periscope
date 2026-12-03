@@ -1543,6 +1543,8 @@
   "sharedOpenFolder": "Open Folder",
   "sharedSave": "Save a Copy",
   "sharedRefresh": "Refresh",
+  "sharedAddFailed": "Couldn't add {name}: {error}",
+  "@sharedAddFailed": {"placeholders": {"name": {"type": "String"}, "error": {"type": "String"}}},
   "sharedEmpty": "Nothing here yet. Add files for the remote computer to open, or save files into this drive from the remote and they'll show up here.",
   "sessionSharedFiles": "Shared Files",
   "settingsShareFolder": "Share a Folder",
