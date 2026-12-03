@@ -203,6 +203,11 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
                 Text(l.helpReadyBody(ready.label), textAlign: TextAlign.center),
               ] else if (link != null && _ranOut) ...<Widget>[
                 Text(l.helpCodeRanOut),
+                // Get a New Code that didn't work says why, as the web's.
+                if (_error != null) ...<Widget>[
+                  const SizedBox(height: Tk.s3),
+                  Text(_error!, style: TextStyle(color: c.danger)),
+                ],
               ] else if (link != null) ...<Widget>[
                 if (code != null) ...<Widget>[
                   Text.rich(_withPage(l.helpCodeAsk(page), page, t)),

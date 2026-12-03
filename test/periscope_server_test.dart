@@ -35,6 +35,9 @@ class _Server {
   bool helpOpened = false;
   bool helpCanceled = false;
 
+  /// Set: a new Help Someone code is refused, with this.
+  String? helpRefused;
+
   /// The account has two-step verification on: this code, as well.
   String? twoStep;
 
@@ -136,6 +139,12 @@ class _Server {
         return http.Response('v=0 answer', 200);
       case ('POST', '/api/devices/2/connect'):
         return http.Response('{"error":"Laptop is offline."}', 409);
+      case ('POST', '/api/join-links') when helpRefused != null:
+        return http.Response(
+          jsonEncode(<String, String>{'error': helpRefused!}),
+          409,
+          headers: json,
+        );
       case ('POST', '/api/join-links'):
         expect(jsonDecode(r.body), <String, Object>{'help': true});
         return http.Response(
@@ -497,6 +506,55 @@ void main() {
     expect(find.text('487 249 705'), findsOneWidget);
     expect(find.byType(SvgPicture), findsOneWidget);
     expect(find.textContaining("point their phone's camera"), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Help Someone: a code that ran out, and a new one refused, '
+      'says why', (tester) async {
+    final (server, fake, _) = await tester.runAsync(make) ?? (throw 'no');
+    await tester.runAsync(
+      () => server.signIn('http://srv:8090', 'jay', 'correct horse battery'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: buildTheme(Brightness.dark),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showHelpSomeone(context, server),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Get a Code'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+    expect(find.text('487 249 705'), findsOneWidget);
+    // Its hour is up: said at the next look.
+    // (The look is every 2 s, on the real clock: it started there.)
+    fake.helpCanceled = true;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 2300)),
+    );
+    await tester.pump();
+    expect(
+      find.text('This code has run out. Get a new one to read out.'),
+      findsOneWidget,
+    );
+    fake.helpRefused = 'Help Someone is off on this server.';
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Get a New Code'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+    expect(find.text('Help Someone is off on this server.'), findsOneWidget);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
   });
