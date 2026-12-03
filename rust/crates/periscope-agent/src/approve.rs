@@ -75,7 +75,11 @@ impl Approvals {
             .name("approvals".into())
             .spawn(move || {
                 runtime.block_on(async move {
-                    let conn = match zbus::Connection::session().await {
+                    // A session bus that never answers is no session to ask in.
+                    let connected = tokio::time::timeout(std::time::Duration::from_secs(10), zbus::Connection::session())
+                        .await
+                        .unwrap_or_else(|_| Err(zbus::Error::Failure("the session bus didn't answer".into())));
+                    let conn = match connected {
                         Ok(c) => c,
                         Err(e) => {
                             logln!("no desktop session to ask in: {e}");

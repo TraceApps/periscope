@@ -28,6 +28,7 @@ mod probe;
 mod serve;
 mod server;
 mod settings;
+mod taking;
 mod uninstall;
 mod update;
 mod upgrade;

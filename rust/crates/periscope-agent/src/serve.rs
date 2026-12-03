@@ -1598,6 +1598,58 @@ fn take_screen(pattern: Option<u32>) -> Result<capture::Capture> {
     }
 }
 
+/// A screen just taken (see crate::taking), in place of the one before: a
+/// virtual display made for the viewer stays, and the viewer watching gets
+/// the monitors as they are now and a whole picture.
+fn put_screen(
+    c: capture::Capture,
+    slot: &mut Option<capture::Capture>,
+    input: &mut Option<tokio::sync::mpsc::UnboundedSender<InputEvent>>,
+    source: &mut Source,
+    view: &mut View,
+    viewer: Option<&mut Viewer>,
+) {
+    if let Some(old) = slot.as_ref()
+        && let Some(d) = old.virtual_display.lock().unwrap().take()
+    {
+        *c.virtual_display.lock().unwrap() = Some(d);
+    }
+    if !matches!(*view, View::One(i) if i < c.screen_count()) {
+        *view = View::All;
+    }
+    *c.view.lock().unwrap() = *view;
+    *input = c.input.clone();
+    *slot = Some(c);
+    *source = Source::default();
+    if let Some(v) = viewer {
+        v.monitors_sent = false;
+        v.keyframe = true;
+    }
+}
+
+/// The viewer let in while the screen is being taken: its connection
+/// looked after (what it says kept for when it's in), or let go if it drops.
+fn step_waiting(waiting: &mut Option<Joining>) {
+    let Some(w) = waiting.as_mut() else { return };
+    match w.viewer.peer.run_until(Instant::now()) {
+        Ok(events) => w.viewer.leftover.extend(events),
+        Err(e) => {
+            logln!("viewer dropped while the screen was being taken: {e:#}");
+            *waiting = None;
+        }
+    }
+}
+
+/// A viewer waiting for the screen gives way to one let in after it: told
+/// so, unless it's the same device trying again.
+fn give_way(before: Joining, newer: &str, farewells: &mut Vec<Farewell>) {
+    if before.viewer.fingerprint == newer {
+        return;
+    }
+    logln!("the viewer waiting for the screen gives way");
+    farewells.push(Farewell::new(before.viewer.peer, before.viewer.channel, input::ended_message("replaced")));
+}
+
 /// How long the screen is kept after the last viewer leaves: long enough
 /// for a reconnect, short enough that the desktop stops saying it's being
 /// shared, and krdp can have its one remote session, soon after.
@@ -1637,6 +1689,10 @@ fn stream(
     let mut input: Option<tokio::sync::mpsc::UnboundedSender<InputEvent>> = None;
     // When the screen was last taken again under a viewer (see below).
     let mut retaken: Option<Instant> = None;
+    // The screen being taken, beside the stream (see crate::taking), and
+    // the viewer let in that waits for it.
+    let mut taking: Option<crate::taking::Taking<capture::Capture>> = None;
+    let mut waiting: Option<Joining> = None;
     let mut source = Source::default();
     let mut view = View::All;
     let start = Instant::now();
@@ -1785,32 +1841,50 @@ fn stream(
             }
         }
         farewells.retain_mut(Farewell::step);
-        if let Some(admitted) = admitted {
-            // The screen, taken now if it isn't (or was taken over
-            // since, by krdp say), with the permission given before.
-            if slot.as_ref().is_none_or(|c| !c.alive()) {
-                logln!("taking the screen");
-                slot = None;
-                match take_screen(pattern) {
-                    Ok(c) => {
-                        input = c.input.clone();
-                        slot = Some(c);
-                        source = Source::default();
-                        view = View::All;
-                    }
-                    Err(e) => {
-                        logln!("couldn't take the screen: {e:#}");
-                        // Told why, so its page says so and stops, rather
-                        // than a bare drop it would try again for a minute
-                        // and a half (each try asking at the computer).
-                        // Its connection is kept a few seconds for that: over
-                        // a relay one sending may not get there, and its
-                        // channel may not be open yet.
-                        let gone = admitted.viewer;
-                        farewells.push(Farewell::new(gone.peer, gone.channel, input::no_screen_message(&format!("{e:#}"))));
-                        continue;
+        step_waiting(&mut waiting);
+        // The screen taken beside the stream: in place now, and the viewer
+        // waiting for it let in; or why not, told to that viewer.
+        if let Some(done) = taking.as_mut().and_then(crate::taking::Taking::poll) {
+            taking = None;
+            match done {
+                Ok(c) => {
+                    put_screen(c, &mut slot, &mut input, &mut source, &mut view, viewer.as_mut());
+                    if let Some(w) = waiting.take() {
+                        match &admitted {
+                            None => admitted = Some(w),
+                            Some(newer) => give_way(w, &newer.viewer.fingerprint, &mut farewells),
+                        }
                     }
                 }
+                Err(e) => {
+                    logln!("couldn't take the screen: {e:#}");
+                    // Told why, so its page says so and stops, rather
+                    // than a bare drop it would try again for a minute
+                    // and a half (each try asking at the computer).
+                    // Its connection is kept a few seconds for that: over
+                    // a relay one sending may not get there, and its
+                    // channel may not be open yet.
+                    if let Some(gone) = waiting.take().map(|w| w.viewer) {
+                        farewells.push(Farewell::new(gone.peer, gone.channel, input::no_screen_message(&format!("{e:#}"))));
+                    }
+                }
+            }
+        }
+        if let Some(admitted) = admitted {
+            // The screen, taken now if it isn't (or was taken over
+            // since, by krdp say), with the permission given before: on a
+            // thread of its own, the viewer waiting for it (stepped
+            // meanwhile, as is everyone else).
+            if slot.as_ref().is_none_or(|c| !c.alive()) {
+                if taking.is_none() {
+                    logln!("taking the screen");
+                    taking = Some(crate::taking::Taking::start(move || take_screen(pattern)));
+                }
+                if let Some(before) = waiting.replace(admitted) {
+                    let newer = waiting.as_ref().map(|w| w.viewer.fingerprint.clone()).unwrap_or_default();
+                    give_way(before, &newer, &mut farewells);
+                }
+                continue;
             }
             // In, and watching now, in place of whoever was. Another
             // device is told, so it doesn't connect again and take it
@@ -1892,7 +1966,7 @@ fn stream(
             // Nobody watching: keep only the newest frame. A new viewer
             // starts on every monitor.
             view = View::All;
-            let wait = Duration::from_millis(if joining.is_empty() { 50 } else { 1 });
+            let wait = Duration::from_millis(if joining.is_empty() && waiting.is_none() { 50 } else { 1 });
             match slot.as_ref() {
                 Some(cap) => {
                     *cap.view.lock().unwrap() = view;
@@ -1940,30 +2014,12 @@ fn stream(
         // ended): taken again now, so the picture goes on instead of
         // stopping on the last frame with input going nowhere. Once a
         // second at most, and the old capture kept if it can't be.
-        if slot.as_ref().is_some_and(|c| !c.alive()) && retaken.is_none_or(|t| t.elapsed() > Duration::from_secs(1)) {
+        // Taken beside the stream (see crate::taking): the old capture is
+        // kept until the new one is ready, and the viewer stepped meanwhile.
+        if slot.as_ref().is_some_and(|c| !c.alive()) && taking.is_none() && retaken.is_none_or(|t| t.elapsed() > Duration::from_secs(1)) {
             retaken = Some(Instant::now());
             logln!("taking the screen again");
-            match take_screen(pattern) {
-                Ok(c) => {
-                    // A virtual display made for this viewer stays.
-                    if let Some(old) = slot.as_ref()
-                        && let Some(d) = old.virtual_display.lock().unwrap().take()
-                    {
-                        *c.virtual_display.lock().unwrap() = Some(d);
-                    }
-                    if !matches!(view, View::One(i) if i < c.screen_count()) {
-                        view = View::All;
-                    }
-                    *c.view.lock().unwrap() = view;
-                    input = c.input.clone();
-                    slot = Some(c);
-                    source = Source::default();
-                    // The monitors as they are now, and a whole picture.
-                    v.monitors_sent = false;
-                    v.keyframe = true;
-                }
-                Err(e) => logln!("couldn't take the screen again: {e:#}"),
-            }
+            taking = Some(crate::taking::Taking::start(move || take_screen(pattern)));
         }
         let Some(cap) = slot.as_ref() else {
             viewer = None;

@@ -23,6 +23,8 @@ pub(crate) use portal::run_pipewire;
 #[cfg(target_os = "linux")]
 pub use portal::start;
 #[cfg(target_os = "linux")]
+pub(crate) use portal::asking;
+#[cfg(target_os = "linux")]
 pub use sys::start_remote;
 #[cfg(windows)]
 pub use crate::win::capture::{start, start_remote};
@@ -243,7 +245,7 @@ pub struct Capture {
     pub(crate) alive: Arc<AtomicBool>,
     /// The system's side of it, kept alive while the capture is: dropping
     /// it stops the streams and ends the desktop's session.
-    pub(crate) _session: Box<dyn std::any::Any>,
+    pub(crate) _session: Box<dyn std::any::Any + Send>,
 }
 
 impl Capture {

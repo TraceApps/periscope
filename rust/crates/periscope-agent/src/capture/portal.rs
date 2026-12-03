@@ -46,7 +46,7 @@ struct PortalSession {
     // Kept alive: the portal session ends when these go. None for the
     // remote session, which runs on the agent's one portal runtime.
     _runtime: Option<tokio::runtime::Runtime>,
-    _session: Box<dyn std::any::Any>,
+    _session: Box<dyn std::any::Any + Send>,
 }
 
 impl Drop for PortalSession {
@@ -255,7 +255,46 @@ fn portal_runtime() -> &'static tokio::runtime::Runtime {
     })
 }
 
+/// Set while the desktop may be asking someone at the computer to share it
+/// (its portal's dialog): the stream gives that a minute (see taking.rs).
+static ASKING: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn asking() -> bool {
+    ASKING.load(Ordering::Relaxed)
+}
+
+/// ASKING for as long as it's held, however the asking ends.
+struct Asking;
+
+impl Asking {
+    fn now() -> Self {
+        ASKING.store(true, Ordering::Relaxed);
+        Asking
+    }
+}
+
+impl Drop for Asking {
+    fn drop(&mut self) {
+        ASKING.store(false, Ordering::Relaxed);
+    }
+}
+
+/// Whether there's a session bus to reach the desktop's portals on: its
+/// address, or the socket where it would be. Without one, every portal
+/// call fails, so there's nothing to wait for.
+fn session_bus() -> bool {
+    if std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_some_and(|a| !a.is_empty()) {
+        return true;
+    }
+    let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| {
+        // SAFETY: plain query.
+        std::path::PathBuf::from(format!("/run/user/{}", unsafe { libc::getuid() }))
+    });
+    runtime.join("bus").exists()
+}
+
 pub fn start_remote() -> Result<Capture> {
+    anyhow::ensure!(session_bus(), "there's no desktop session to ask for the screen (no session bus: the agent isn't running in someone's desktop session)");
     let runtime = portal_runtime();
     // A minute, for someone at the computer to answer if the desktop asks.
     let asked = runtime.block_on(async { tokio::time::timeout(Duration::from_secs(60), async {
@@ -286,11 +325,13 @@ pub fn start_remote() -> Result<Capture> {
                     .set_multiple(true),
             )
             .await?;
+        let asking = Asking::now();
         let selected = desktop
             .start(&session, None, StartOptions::default())
             .await?
             .response()
             .context("remote control wasn't allowed")?;
+        drop(asking);
         if let Some(token) = selected.restore_token() {
             save_token("remote-desktop-monitors", token)?;
         }

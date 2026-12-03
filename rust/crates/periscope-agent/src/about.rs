@@ -128,11 +128,16 @@ fn desktop() -> Option<String> {
 /// A string property on the session bus: (service, path, interface, name).
 fn dbus_string((service, path, interface, name): (&str, &str, &str, &str)) -> Option<String> {
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
+    // The whole of it in the time: a session bus that takes the connection
+    // and never answers would otherwise hold the agent's start for good.
     runtime.block_on(async {
-        let conn = zbus::Connection::session().await.ok()?;
-        let proxy = zbus::Proxy::new(&conn, service, path, interface).await.ok()?;
-        let get = proxy.get_property::<String>(name);
-        tokio::time::timeout(Duration::from_millis(500), get).await.ok()?.ok()
+        tokio::time::timeout(Duration::from_millis(500), async {
+            let conn = zbus::Connection::session().await.ok()?;
+            let proxy = zbus::Proxy::new(&conn, service, path, interface).await.ok()?;
+            proxy.get_property::<String>(name).await.ok()
+        })
+        .await
+        .ok()?
     })
 }
 
