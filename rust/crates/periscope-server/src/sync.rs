@@ -44,6 +44,10 @@ pub fn max_bytes() -> usize {
 /// reading what's missing as deleted.
 pub const EPOCH: &str = "data_epoch";
 
+/// Set in a database a restore made (backup.rs `prepare_staged`): apps that
+/// don't say the epoch can't sync to it any more.
+pub const RESTORED: &str = "data_restored";
+
 /// The server's data epoch, made the first time it's asked for.
 pub fn epoch(db: &rusqlite::Connection) -> rusqlite::Result<String> {
     if let Some(e) = db.query_row("SELECT value FROM settings WHERE key = ?1", params![EPOCH], |r| r.get::<_, String>(0)).optional()? {
@@ -165,6 +169,15 @@ pub async fn put(
     }
     let device: String = p.device.chars().filter(|c| !c.is_control()).take(60).collect();
     let db = app.db.lock().unwrap();
+    // An app from before marks and epochs can't tell a delete or a restore
+    // from its own edits (it would put deleted copies back, or delete what
+    // was added since a backup): once either has happened, it's asked to
+    // update first. Its words reach the person as the reason sync stopped.
+    let marked = setting(&db, &mark_key(user.id)).ok().flatten().is_some();
+    let restored = setting(&db, RESTORED).ok().flatten().is_some();
+    if (p.mark.is_none() && marked) || (p.epoch.is_none() && restored) {
+        return Err(ApiError::new(StatusCode::UPGRADE_REQUIRED, "Update Periscope on this device to keep syncing: this server's synced connections were restored or deleted, which this version can't tell from its own changes."));
+    }
     if p.mark.as_ref().is_some_and(|m| *m != setting(&db, &mark_key(user.id)).ok().flatten().unwrap_or_default()) {
         return Ok((
             StatusCode::GONE,
@@ -186,6 +199,9 @@ pub async fn put(
     )?;
     db.execute("DELETE FROM user_sync WHERE user_id = ?1 AND version <= ?2", params![user.id, version - KEPT])?;
     if p.rekey == "1" {
+        // The versions before are under the old passphrase (maybe the reason
+        // it was changed): gone, so it opens nothing here any more.
+        db.execute("DELETE FROM user_sync WHERE user_id = ?1 AND version < ?2", params![user.id, version])?;
         let at = json!({ "version": version, "at": now(), "device": device, "size": body.len() }).to_string();
         db.execute("INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = excluded.value", params![rekeyed_key(user.id), at])?;
     }
@@ -264,5 +280,31 @@ mod tests {
         assert_eq!(now["mark"], mark.as_str());
         // A new passphrase is said, with where it was changed.
         assert_eq!((now["rekeyed"]["version"].as_i64(), now["rekeyed"]["device"].as_str()), (Some(1), Some("Laptop")));
+        // A second version, then a change of passphrase: only the new one stays.
+        body(put(State(app.clone()), alex(), push(1, Some(&mark), Some(&epoch), false), Bytes::from_static(b"v2")).await.unwrap()).await;
+        body(put(State(app.clone()), alex(), push(2, Some(&mark), Some(&epoch), true), Bytes::from_static(b"v3")).await.unwrap()).await;
+        let kept = status(State(app.clone()), alex()).await.unwrap().0;
+        assert_eq!(kept["versions"].as_array().unwrap().iter().map(|v| v["version"].as_i64().unwrap()).collect::<Vec<_>>(), vec![3]);
+    }
+
+    /// An app from before marks and epochs is turned away, with words, once
+    /// a delete or a restore has happened (and only then).
+    #[tokio::test]
+    async fn an_older_app_is_asked_to_update_after_a_delete_or_restore() {
+        let app = crate::test_app(&std::env::temp_dir().join(format!("periscope-sync-old-{}", std::process::id())));
+        app.db.lock().unwrap().execute_batch("INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Alex', 'alex', 'x', 'member', 0);").unwrap();
+        let alex = || User { id: 1, name: "Alex".into(), username: "alex".into(), role: "member".into(), two_step: false };
+        let old = |base| push(base, None, None, false);
+        let (code, _) = body(put(State(app.clone()), alex(), old(0), Bytes::from_static(b"v1")).await.unwrap()).await;
+        assert_eq!(code, StatusCode::OK, "nothing has happened yet: an older app syncs as before");
+        let _ = delete(State(app.clone()), alex(), ClientIp(None)).await.unwrap();
+        let e = put(State(app.clone()), alex(), old(0), Bytes::from_static(b"back")).await.unwrap_err();
+        assert_eq!(e.0, StatusCode::UPGRADE_REQUIRED);
+        assert!(e.1.contains("Update Periscope"), "{}", e.1);
+        // A restored database turns away one without the epoch too.
+        let other = crate::test_app(&std::env::temp_dir().join(format!("periscope-sync-old2-{}", std::process::id())));
+        other.db.lock().unwrap().execute_batch("INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Alex', 'alex', 'x', 'member', 0); INSERT INTO settings (key, value) VALUES ('data_restored', '1');").unwrap();
+        let e = put(State(other.clone()), alex(), Query(Push { base: 0, device: String::new(), mark: Some(String::new()), epoch: None, rekey: String::new() }), Bytes::from_static(b"x")).await.unwrap_err();
+        assert_eq!(e.0, StatusCode::UPGRADE_REQUIRED);
     }
 }

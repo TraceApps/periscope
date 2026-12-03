@@ -305,36 +305,112 @@ fn strip_urls(text: &str) -> String {
         .join(" ")
 }
 
-fn email_admins(app: &App, subject: &str, text: &str) {
-    let to: Vec<String> = {
-        let db = app.db.lock().unwrap();
-        let Ok(mut stmt) = db.prepare("SELECT email FROM users WHERE role = 'admin' AND email IS NOT NULL AND email != ''") else { return };
-        stmt.query_map([], |r| r.get::<_, String>(0)).map(|rows| rows.flatten().collect()).unwrap_or_default()
+/// One message waiting to be delivered, kept in the database until it has
+/// been, so a server that stops (an update, a restore's restart) right after
+/// deciding to alert still sends it when it starts again.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, Deserialize)]
+pub(crate) struct Unsent {
+    id: String,
+    event: String,
+    title: String,
+    subject: String,
+    text: String,
+    computer: String,
+    /// When it was decided (Unix seconds), and how many tries have failed.
+    at: i64,
+    #[serde(default)]
+    tries: u32,
+}
+
+const UNSENT_KEY: &str = "alerts_unsent";
+/// Tries before a message is given up on, and how old one may be.
+const UNSENT_TRIES: u32 = 3;
+const UNSENT_MAX_AGE: i64 = 86_400;
+
+/// Changes the waiting list in one go (read and written under the database lock).
+fn with_unsent<T>(app: &App, f: impl FnOnce(&mut Vec<Unsent>) -> T) -> T {
+    let db = app.db.lock().unwrap();
+    let mut list: Vec<Unsent> = db
+        .query_row("SELECT value FROM settings WHERE key = ?1", params![UNSENT_KEY], |r| r.get::<_, String>(0))
+        .optional()
+        .ok()
+        .flatten()
+        .and_then(|v| serde_json::from_str(&v).ok())
+        .unwrap_or_default();
+    let out = f(&mut list);
+    let _ = if list.is_empty() {
+        db.execute("DELETE FROM settings WHERE key = ?1", params![UNSENT_KEY])
+    } else {
+        db.execute(
+            "INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            params![UNSENT_KEY, serde_json::to_string(&list).unwrap_or_default()],
+        )
     };
-    for address in to {
-        let html = format!("<p>{}</p>", text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;"));
-        crate::email::send(app, &address, subject, text.to_owned(), html);
+    out
+}
+
+/// After a try: gone when it went (or has been tried enough, or is too old
+/// to matter), else counted.
+pub(crate) fn settle_unsent(list: &mut Vec<Unsent>, id: &str, sent: bool, at: i64) {
+    if let Some(i) = list.iter().position(|u| u.id == id) {
+        list[i].tries += 1;
+        if sent || list[i].tries >= UNSENT_TRIES || at - list[i].at > UNSENT_MAX_AGE {
+            list.remove(i);
+        }
     }
 }
 
-/// One message for whoever's set to hear it: the webhook posted and the
-/// admins emailed in the background, so a slow webhook never holds up the
-/// watching (it gives up after 10 seconds).
+/// Sends one waiting message by the webhook and to the admins' email, as set
+/// now, and settles it in the waiting list.
+async fn deliver(app: Arc<App>, u: Unsent) {
+    let c = config(&app);
+    let mut sent = true;
+    if !c.webhook.is_empty() {
+        let event: &'static str = match u.event.as_str() {
+            "offline" => "offline",
+            "backups_failing" => "backups_failing",
+            "disk_low" => "disk_low",
+            "test" => "test",
+            _ => "online",
+        };
+        if let Err(e) = post_webhook(&c, event, &u.title, &u.text, &u.computer).await {
+            crate::log_line!("alerts: the webhook failed: {e}");
+            sent = false;
+        }
+    }
+    if c.email && crate::email::enabled(&app) {
+        match crate::email::send_to_admins_now(&app, &u.subject, &u.text).await {
+            Ok(()) => {}
+            // Nobody to send to isn't worth trying again.
+            Err(e) if e.contains("no admin") => {}
+            Err(e) => {
+                crate::log_line!("alerts: email: {e}");
+                sent = false;
+            }
+        }
+    }
+    with_unsent(&app, |list| settle_unsent(list, &u.id, sent, now()));
+}
+
+/// One message for whoever's set to hear it: kept as waiting, then sent in the
+/// background (the webhook gives up after 10 seconds), so a slow webhook
+/// never holds up the watching and a stop meanwhile doesn't lose it.
 fn announce(app: &Arc<App>, event: &'static str, title: String, subject: String, text: String, computer: String) {
     let c = config(app);
     crate::log_line!("alerts: {text}");
     if !active(app, &c) {
         return;
     }
-    if c.email && crate::email::enabled(app) {
-        email_admins(app, &subject, &text);
-    }
-    if !c.webhook.is_empty() {
-        tokio::spawn(async move {
-            if let Err(e) = post_webhook(&c, event, &title, &text, &computer).await {
-                crate::log_line!("alerts: the webhook failed: {e}");
-            }
-        });
+    let u = Unsent { id: crate::auth::token(6), event: event.to_owned(), title, subject, text, computer, at: now(), tries: 0 };
+    with_unsent(app, |list| list.push(u.clone()));
+    tokio::spawn(deliver(app.clone(), u));
+}
+
+/// At start: what was decided but not yet delivered when the server stopped.
+fn resend_unsent(app: &Arc<App>) {
+    let waiting = with_unsent(app, |list| list.clone());
+    for u in waiting {
+        tokio::spawn(deliver(app.clone(), u));
     }
 }
 
@@ -494,11 +570,15 @@ fn backups_trouble(app: &App) -> Option<String> {
     }
 }
 
+/// How long after a start backups and the disk aren't judged (seconds).
+const SERVER_QUIET: i64 = 300;
+
 /// Watches the computers marked to be watched, backups and the disk, for as
 /// long as the server runs.
 pub fn start(app: Arc<App>) {
     tokio::spawn(async move {
         let mut w = load_watch(&app);
+        resend_unsent(&app);
         // A restart leaves time for the agents to reconnect.
         let started = now();
         loop {
@@ -528,7 +608,11 @@ pub fn start(app: Arc<App>) {
                     }
                 }
             }
-            for (event, subject, text) in server_changes(&mut w, backups_trouble(&app), crate::health::space(&app)) {
+            // Backups and the disk only once the server has been up a few
+            // minutes: its scheduler catches up on a missed backup first.
+            let settled = at - started >= SERVER_QUIET;
+            let server_said = if settled { server_changes(&mut w, backups_trouble(&app), crate::health::space(&app)) } else { Vec::new() };
+            for (event, subject, text) in server_said {
                 announce(&app, event, server.clone(), format!("{server}: {subject}"), text, String::new());
                 activity::record(&app.db.lock().unwrap(), Actor::Nobody, "alert_sent", None, json!({ "event": event }), &ClientIp::default());
             }
@@ -614,6 +698,58 @@ mod tests {
         assert!(server_changes(&mut w, Some("still".into()), Some((gb / 2, 100 * gb, true))).is_empty());
         let m = server_changes(&mut w, None, Some((20 * gb, 100 * gb, false)));
         assert_eq!(m.iter().map(|x| x.0).collect::<Vec<_>>(), ["backups_ok", "disk_ok"]);
+    }
+
+    #[test]
+    fn a_message_waits_until_it_went_or_was_tried_enough() {
+        let u = |id: &str, at| Unsent { id: id.into(), event: "offline".into(), title: String::new(), subject: String::new(), text: String::new(), computer: String::new(), at, tries: 0 };
+        let mut list = vec![u("a", 1000), u("b", 1000)];
+        settle_unsent(&mut list, "a", true, 1010);
+        assert_eq!(list.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), ["b"]);
+        settle_unsent(&mut list, "b", false, 1010);
+        settle_unsent(&mut list, "b", false, 1020);
+        assert_eq!(list[0].tries, 2, "kept for the next start");
+        settle_unsent(&mut list, "b", false, 1030);
+        assert!(list.is_empty(), "given up after three tries");
+        let mut old = vec![u("c", 0)];
+        settle_unsent(&mut old, "c", false, 2 * 86_400);
+        assert!(old.is_empty(), "too old to matter");
+    }
+
+    /// Decided but not delivered when the server stopped: sent at the next start.
+    #[tokio::test]
+    async fn an_alert_decided_before_a_stop_is_sent_after_it() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let sink = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = sink.local_addr().unwrap().port();
+        let got = tokio::spawn(async move {
+            let (mut s, _) = sink.accept().await.unwrap();
+            let mut buf = vec![0u8; 8192];
+            let mut seen = Vec::new();
+            loop {
+                let n = s.read(&mut buf).await.unwrap();
+                seen.extend_from_slice(&buf[..n]);
+                if n == 0 || String::from_utf8_lossy(&seen).contains("Desk has been offline") {
+                    break;
+                }
+            }
+            s.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\n\r\n").await.unwrap();
+            String::from_utf8_lossy(&seen).into_owned()
+        });
+        let app = crate::test_app(&std::env::temp_dir().join(format!("periscope-alerts-unsent-{}", std::process::id())));
+        app.db.lock().unwrap().execute("INSERT INTO settings (key, value) VALUES ('alert_webhook', ?1)", params![format!("http://127.0.0.1:{port}/hook")]).unwrap();
+        // As a server that stopped right after deciding left it.
+        with_unsent(&app, |l| l.push(Unsent { id: "x".into(), event: "offline".into(), title: "S: Desk".into(), subject: "S: Desk: offline".into(), text: "Desk has been offline for 7 minutes.".into(), computer: "Desk".into(), at: now(), tries: 0 }));
+        resend_unsent(&app);
+        let seen = tokio::time::timeout(Duration::from_secs(10), got).await.unwrap().unwrap();
+        assert!(seen.contains("Desk has been offline"), "{seen}");
+        for _ in 0..50 {
+            if with_unsent(&app, |l| l.is_empty()) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        panic!("still waiting after it went");
     }
 
     #[test]

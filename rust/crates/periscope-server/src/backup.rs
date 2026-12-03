@@ -507,6 +507,10 @@ const RESTORE_NOTE: &str = "restore_note";
 fn prepare_staged(conn: &Connection, note: &Value) -> rusqlite::Result<()> {
     conn.execute("DELETE FROM settings WHERE key IN (?1, ?2, ?3)", params![TOKEN, TOKEN_SINCE, TOKEN_LAST])?;
     put_setting(conn, crate::sync::EPOCH, &crate::auth::token(12))?;
+    put_setting(conn, crate::sync::RESTORED, "1")?;
+    // Who was alerted about what is the old server's: the restored one
+    // starts its watching afresh (alerts.rs).
+    conn.execute("DELETE FROM settings WHERE key = 'alerts_state'", [])?;
     put_setting(conn, RESTORE_NOTE, &note.to_string())?;
     conn.execute("DELETE FROM sessions", [])?;
     for sql in ["DELETE FROM invites WHERE kind = 'reset'", "DELETE FROM join_links"] {
@@ -533,24 +537,45 @@ pub fn note_restored(db: &Connection) {
     activity::record(db, actor, "backup_restored", None, json!({ "name": note["name"], "setup": note["setup"].as_bool().unwrap_or(false) }), &ip);
 }
 
-/// How much room a restore takes in the data folder: the upload (when it's one)
-/// and the unpacked database, then a safety backup of the database as it is
-/// (its snapshot and gzip), with some to spare.
-fn room_needed(upload: u64, current_db: u64) -> u64 {
+/// How much room a restore takes: in the data folder, the upload (when it's
+/// one) and the unpacked database; in the backups folder, a safety backup of
+/// the database as it is (its snapshot and its gzip). Each with some to spare.
+fn room_needed(upload: u64, current_db: u64) -> (u64, u64) {
+    const SPARE: u64 = 64 * 1024 * 1024;
     // A backup unpacks to about four times its gzip; a bare or locked file
     // about its own size: the larger is assumed.
-    let unpacked = upload.saturating_mul(4);
-    unpacked.saturating_add(current_db.saturating_mul(2)).saturating_add(64 * 1024 * 1024)
+    (upload.saturating_mul(4).saturating_add(SPARE), current_db.saturating_mul(2).saturating_add(SPARE))
 }
 
-/// Refuses a restore the data folder hasn't room for, saying how much.
-fn check_room(data: &FsPath, source_size: u64, needed_extra: u64) -> ApiResult<()> {
-    let current = std::fs::metadata(data.join("periscope.db")).map(|m| m.len()).unwrap_or(0);
-    let need = room_needed(source_size, current).saturating_add(needed_extra);
-    if let Some((free, _)) = crate::health::disk_space(data)
-        && free < need
-    {
-        return Err(no_room(need, free));
+/// Refuses a restore the disks haven't room for, saying how much. The data
+/// folder's and the backups' are judged apart when they're different disks
+/// (PERISCOPE_BACKUP_PATH), together when they're one.
+fn check_room(data: &FsPath, backups: &FsPath, source_size: u64, needed_extra: u64) -> ApiResult<()> {
+    // The database as it is: the file and its journal (the snapshot holds both).
+    let current: u64 = ["periscope.db", "periscope.db-wal"].iter().map(|f| std::fs::metadata(data.join(f)).map(|m| m.len()).unwrap_or(0)).sum();
+    let (on_data, on_backups) = room_needed(source_size, current);
+    let on_data = on_data.saturating_add(needed_extra);
+    let backups_disk = if backups.exists() { backups } else { data };
+    match (crate::health::disk_space(data), crate::health::disk_space(backups_disk)) {
+        (Some((free, total)), Some((bfree, btotal))) if (free, total) == (bfree, btotal) => {
+            // One disk (the same free and total): both on it.
+            let need = on_data.saturating_add(on_backups);
+            if free < need {
+                return Err(no_room(need, free));
+            }
+        }
+        (data_disk, backup_disk) => {
+            if let Some((free, _)) = data_disk
+                && free < on_data
+            {
+                return Err(no_room(on_data, free));
+            }
+            if let Some((free, _)) = backup_disk
+                && free < on_backups
+            {
+                return Err(no_room(on_backups, free));
+            }
+        }
     }
     Ok(())
 }
@@ -768,7 +793,9 @@ async fn run_task(app: Arc<App>, who: Option<(i64, String)>, ip: ClientIp, made:
 pub(crate) fn health(app: &App) -> (Schedule, Option<i64>, bool, Option<String>) {
     let s = schedule(&app.db.lock().unwrap());
     let at = now();
-    let newest = list(&folder(app)).into_iter().find(|e| !from_the_future(e, at)).map(|e| e.at);
+    // Only scheduled ones count: a Back Up Now or a restore's copy isn't the
+    // scheduled backup having been made.
+    let newest = list(&folder(app)).into_iter().find(|e| !from_the_future(e, at) && Made::of(&e.name) == Made::Scheduled).map(|e| e.at);
     let (error, running) = {
         let st = status().lock().unwrap();
         (st.last_error.clone(), st.running)
@@ -796,7 +823,7 @@ pub fn start(app: Arc<App>) {
             let s = schedule(&app.db.lock().unwrap());
             if let Some(slot) = last_slot(&s, now()) {
                 let now_at = now();
-                let newest = list(&folder(&app)).into_iter().find(|e| !from_the_future(e, now_at)).map(|e| e.at).unwrap_or(0);
+                let newest = list(&folder(&app)).into_iter().find(|e| !from_the_future(e, now_at) && Made::of(&e.name) == Made::Scheduled).map(|e| e.at).unwrap_or(0);
                 let failing = status().lock().unwrap().last_error.is_some();
                 // After a failure, try again every few minutes, not every minute.
                 let hold = failing && now() % 600 > 60;
@@ -1187,13 +1214,14 @@ async fn restore_task(app: Arc<App>, who: (i64, String), ip: ClientIp, r: Restor
     let Restoring { source, remove_source, label, passphrase } = r;
     let data = app.data_dir.clone();
     let note = json!({ "actor_id": who.0, "actor_name": who.1, "name": label, "ip": ip.0, "at": now() });
+    let backups = folder(&app);
     // Look it over before the server is backed up and restarts.
     let staged = {
         let (data, source) = (data.clone(), source.clone());
         tokio::task::spawn_blocking(move || {
             let size = std::fs::metadata(&source).map(|m| m.len()).unwrap_or(0);
             // An upload already takes its room; a kept backup is beside it.
-            let r = check_room(&data, size, 0).and_then(|()| stage(&data, &source, passphrase.as_deref(), &note));
+            let r = check_room(&data, &backups, size, 0).and_then(|()| stage(&data, &source, passphrase.as_deref(), &note));
             if remove_source {
                 let _ = std::fs::remove_file(&source);
             }
@@ -1268,6 +1296,7 @@ pub async fn setup_restore(State(app): State<Arc<App>>, ip: ClientIp, headers: H
     room_for_upload(&app, &headers)?;
     let upload = receive(&app, body).await?;
     let note = json!({ "name": "an uploaded file", "setup": true, "ip": ip.0, "at": now() });
+    let backups = folder(&app);
     // Nothing to back up on a server with no one on it: staged, then restarted.
     let task = tokio::spawn(async move {
         let _held = held;
@@ -1276,7 +1305,7 @@ pub async fn setup_restore(State(app): State<Arc<App>>, ip: ClientIp, headers: H
             let upload = upload.clone();
             tokio::task::spawn_blocking(move || {
                 let size = std::fs::metadata(&upload).map(|m| m.len()).unwrap_or(0);
-                let r = check_room(&data, size, 0).and_then(|()| stage(&data, &upload, passphrase.as_deref(), &note));
+                let r = check_room(&data, &backups, size, 0).and_then(|()| stage(&data, &upload, passphrase.as_deref(), &note));
                 let _ = std::fs::remove_file(&upload);
                 r
             })
@@ -1295,7 +1324,7 @@ pub async fn setup_restore(State(app): State<Arc<App>>, ip: ClientIp, headers: H
 fn room_for_upload(app: &App, headers: &HeaderMap) -> ApiResult<()> {
     let size = headers.get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());
     match size {
-        Some(n) => check_room(&app.data_dir, n, n),
+        Some(n) => check_room(&app.data_dir, &folder(app), n, n),
         None => Ok(()),
     }
 }
@@ -1539,7 +1568,7 @@ mod tests {
                  INSERT INTO sessions (token, user_id, expires) VALUES ('hash-of-an-ended-sign-in', 1, 9999999999);
                  INSERT INTO invites (token, kind, role, user_id, created_by, created, expires) VALUES ('reset-1', 'reset', NULL, 1, 1, 0, 9999999999), ('invite-1', 'invite', 'member', NULL, 1, 0, 9999999999);
                  INSERT INTO join_links (token, owner_id, grp, access, expires) VALUES ('join-1', 1, '', 'ask', 9999999999);
-                 INSERT INTO settings (key, value) VALUES ('data_epoch', 'old-epoch');",
+                 INSERT INTO settings (key, value) VALUES ('data_epoch', 'old-epoch'), ('alerts_state', '{\"alerted\":[7]}');",
             )
             .unwrap();
         }
@@ -1554,6 +1583,9 @@ mod tests {
         assert_eq!(count("SELECT COUNT(*) FROM invites WHERE kind = 'reset'"), 0);
         assert_eq!(count("SELECT COUNT(*) FROM invites WHERE kind = 'invite'"), 1);
         assert_eq!(count("SELECT COUNT(*) FROM join_links"), 0);
+        // The old server's alert state goes; the restored one is marked so.
+        assert_eq!(count("SELECT COUNT(*) FROM settings WHERE key = 'alerts_state'"), 0);
+        assert_eq!(count("SELECT COUNT(*) FROM settings WHERE key = 'data_restored'"), 1);
         let epoch = crate::sync::epoch(&conn).unwrap();
         assert!(epoch != "old-epoch" && !epoch.is_empty());
         note_restored(&conn);
@@ -1570,7 +1602,7 @@ mod tests {
     #[test]
     fn a_restore_needs_room_and_a_full_disk_is_said_as_one() {
         // About four times the upload and two of the database, with a margin.
-        assert_eq!(room_needed(100 << 20, 50 << 20), (400 << 20) + (100 << 20) + (64 << 20));
+        assert_eq!(room_needed(100 << 20, 50 << 20), ((400 << 20) + (64 << 20), (100 << 20) + (64 << 20)));
         let e = no_room(5 << 30, 1 << 30);
         assert_eq!(e.0, StatusCode::INSUFFICIENT_STORAGE);
         assert!(e.1.contains("Not enough room") && e.1.contains("5.0 GB") && e.1.contains("1.0 GB"), "{}", e.1);
@@ -1578,7 +1610,16 @@ mod tests {
         assert!(!disk_full(&std::io::Error::from_raw_os_error(13)));
         // A disk that has room passes.
         let dir = scratch("room");
-        assert!(check_room(&dir, 1024, 0).is_ok());
+        assert!(check_room(&dir, &dir.join("backups"), 1024, 0).is_ok());
+        // The journal counts: a database whose -wal is bigger than any disk
+        // has no room for its safety backup.
+        std::fs::write(dir.join("periscope.db"), b"x").unwrap();
+        let wal = std::fs::File::create(dir.join("periscope.db-wal")).unwrap();
+        wal.set_len(1 << 60).unwrap_or(());
+        if std::fs::metadata(dir.join("periscope.db-wal")).map(|m| m.len()).unwrap_or(0) == 1 << 60 {
+            let e = check_room(&dir, &dir, 1024, 0).unwrap_err();
+            assert_eq!(e.0, StatusCode::INSUFFICIENT_STORAGE);
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

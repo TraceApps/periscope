@@ -1825,7 +1825,7 @@ export const STRINGS = {
   "supportTranslate": "Help Translate",
   "supportTranslateSubtitle": "Make Periscope usable in your language.",
   "syncDelete": "Delete from the Server",
-  "syncDeleteSure": "Every version of your connections kept on the server is deleted. Syncing stops on this device now and on your other devices at their next sync, so nothing puts it back. The connections on your devices stay.",
+  "syncDeleteSure": "Every version of your connections kept on the server is deleted. Syncing stops on this device now and on your other devices at their next sync, so nothing puts it back. The connections on your devices stay. Not deleted: your hosts in the web console (Show My Hosts in the Web Console keeps those; delete them there), and the copies inside the server's own backups, until an admin removes those backups.",
   "syncGenerate": "Generate a Strong One",
   "syncTitle": "Synced Connections",
   "terminalAnotherSession": "Another Session on {name}",
