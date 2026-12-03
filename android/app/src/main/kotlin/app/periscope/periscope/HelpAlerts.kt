@@ -27,6 +27,10 @@ object HelpAlerts {
     /** Set by the activity: a reply typed in the notification. */
     var onReply: ((String) -> Unit)? = null
 
+    /** What a reply typed after the session ended is told, in the app's words. */
+    @Volatile var endedText: String = "Get Help has ended, so your reply wasn't sent."
+    private var title: String = "Get Help"
+
     fun show(context: Context, kind: String, title: String, text: String, channel: String, reply: String) {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(CHANNEL_ID) == null) {
@@ -38,6 +42,7 @@ object HelpAlerts {
             PendingIntent.FLAG_IMMUTABLE,
         )
         val chat = kind == "chat"
+        if (chat) this.title = title
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_periscope)
             .setContentTitle(title)
@@ -76,13 +81,35 @@ object HelpAlerts {
     }
 
     fun clearChat(context: Context) = NotificationManagerCompat.from(context).cancel(CHAT_ID)
+
+    /** A reply that can't go (the session's over): said in its place, so
+     *  it isn't taken for sent. */
+    fun ended(context: Context) {
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_periscope)
+            .setContentTitle(title)
+            .setContentText(endedText)
+            .setAutoCancel(true)
+        try {
+            NotificationManagerCompat.from(context).notify(CHAT_ID, builder.build())
+        } catch (e: SecurityException) {
+            // Notifications off: nothing to say it in.
+        }
+    }
 }
 
 /** A reply typed in a chat notification, passed to the help session. */
 class HelpReplyReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(HelpAlerts.REPLY_KEY)?.toString()?.trim()
-        if (!text.isNullOrEmpty()) HelpAlerts.onReply?.invoke(text)
+        val reply = HelpAlerts.onReply
+        // The session's over (or the app is gone): the reply can't go, and
+        // that's said where it was typed.
+        if (reply == null || HelpCaptureService.kept == null) {
+            HelpAlerts.ended(context)
+            return
+        }
+        if (!text.isNullOrEmpty()) reply(text)
         // Sent: the notification goes (Android shows it busy until then).
         HelpAlerts.clearChat(context)
     }

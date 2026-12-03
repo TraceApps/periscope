@@ -592,6 +592,7 @@ class HelpSession extends ChangeNotifier {
             text: text,
             channelName: tr.getHelpAlertsChannel,
             reply: tr.getHelpReply,
+            ended: tr.getHelpReplyEnded,
           ));
         }
       default:

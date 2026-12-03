@@ -7384,6 +7384,30 @@ abstract class AppLocalizations {
   /// **'Connect Anyway'**
   String get sessionConnectAnyway;
 
+  /// No description provided for @sessionInUseNow.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} is connected to {host}.'**
+  String sessionInUseNow(String who, String host);
+
+  /// No description provided for @sessionOpenHereNow.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} is open in another session on this device.'**
+  String sessionOpenHereNow(String host);
+
+  /// No description provided for @sessionInUseWait.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} is connected to {host}, and can do more there than you can, so you can\'t take over. You\'re connected once they leave.'**
+  String sessionInUseWait(String who, String host);
+
+  /// No description provided for @sessionUnanswered.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody answered in time, so you weren\'t connected.'**
+  String get sessionUnanswered;
+
   /// No description provided for @sessionConnectHere.
   ///
   /// In en, this message translates to:
@@ -8997,6 +9021,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{who} made a help link'**
   String evHelpLink(String who);
+
+  /// No description provided for @evHelpLinkCanceled.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} canceled a help code'**
+  String evHelpLinkCanceled(String who);
 
   /// No description provided for @evHelpStarted.
   ///
@@ -17624,6 +17654,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reply'**
   String get getHelpReply;
+
+  /// No description provided for @getHelpReplyEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Help has ended, so your reply wasn\'t sent.'**
+  String get getHelpReplyEnded;
 
   /// No description provided for @getHelpNotificationsOff.
   ///

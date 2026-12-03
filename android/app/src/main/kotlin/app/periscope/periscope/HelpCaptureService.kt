@@ -63,7 +63,17 @@ class HelpCaptureService : Service() {
             return START_NOT_STICKY
         }
         if (intent?.action == ACTION_KEEP) {
-            if (!HelpCapture.running) waiting()
+            // Started with startForegroundService: in the foreground at once,
+            // whatever it finds, or Android ends the app.
+            when {
+                HelpCapture.running && shared != null -> shared?.let { (n, type) -> ServiceCompat.startForeground(this, NOTIFICATION_ID, n, type) }
+                kept != null -> waiting()
+                else -> {
+                    val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+                    ServiceCompat.startForeground(this, NOTIFICATION_ID, build(this, "Get Help", "", "Stop", "Screen Sharing (Get Help)"), type)
+                    stopSelf()
+                }
+            }
             return START_NOT_STICKY
         }
         val title = intent?.getStringExtra(EXTRA_TITLE) ?: "Sharing your screen"
@@ -77,7 +87,9 @@ class HelpCaptureService : Service() {
         }
         // In the foreground first: Android 14 hands out the projection only
         // to a service that already is.
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, build(this, title, text, stop, channel), type)
+        val notification = build(this, title, text, stop, channel)
+        shared = Pair(notification, type)
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
         val code = intent?.getIntExtra(EXTRA_CODE, Activity.RESULT_CANCELED) ?: Activity.RESULT_CANCELED
         @Suppress("DEPRECATION")
         val data: Intent? = intent?.getParcelableExtra(EXTRA_DATA)
@@ -110,15 +122,22 @@ class HelpCaptureService : Service() {
     fun unshare() {
         keepAwake(false)
         HelpCapture.stop()
+        shared = null
         if (kept != null) waiting() else stopSelf()
     }
 
-    /** Stop (the notification's, the system's own control): the session's
-     *  over. The app is told, and ends it its side. */
+    /** Stop (the notification's, the system's own control, Periscope
+     *  swiped away): the session's over. Nothing of it is left on: control
+     *  turns itself off (its kept password forgotten), the pointer and the
+     *  notifications go. The app is told, and ends it its side. */
     private fun endSession() {
         keepAwake(false)
         HelpCapture.stop()
         kept = null
+        shared = null
+        HelpControl.instance?.done()
+        HelpPointer.remove()
+        HelpAlerts.clear(this)
         onStopped?.invoke()
         stopSelf()
     }
@@ -142,6 +161,9 @@ class HelpCaptureService : Service() {
         endSession()
         super.onTaskRemoved(rootIntent)
     }
+
+    /** The sharing notification and its type, while the screen is shared. */
+    private var shared: Pair<Notification, Int>? = null
 
     /** The waiting notification's words, from the app, while a session is on. */
     data class Kept(val title: String, val text: String, val stop: String, val channel: String)

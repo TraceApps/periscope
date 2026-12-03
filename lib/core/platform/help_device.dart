@@ -77,12 +77,14 @@ class HelpDevice {
     required String text,
     required String channelName,
     String reply = '',
+    String ended = '',
   }) => channel.invokeMethod<void>('alert', <String, Object?>{
     'kind': kind,
     'title': title,
     'text': text,
     'channel': channelName,
     'reply': reply,
+    'ended': ended,
   });
 
   /// Back in the app: the notifications for what's on screen now go.

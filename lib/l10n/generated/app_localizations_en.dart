@@ -4448,6 +4448,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionConnectAnyway => 'Connect Anyway';
 
   @override
+  String sessionInUseNow(String who, String host) {
+    return '$who is connected to $host.';
+  }
+
+  @override
+  String sessionOpenHereNow(String host) {
+    return '$host is open in another session on this device.';
+  }
+
+  @override
+  String sessionInUseWait(String who, String host) {
+    return '$who is connected to $host, and can do more there than you can, so you can\'t take over. You\'re connected once they leave.';
+  }
+
+  @override
+  String get sessionUnanswered =>
+      'Nobody answered in time, so you weren\'t connected.';
+
+  @override
   String get sessionConnectHere => 'Connect Here';
 
   @override
@@ -5502,6 +5521,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String evHelpLink(String who) {
     return '$who made a help link';
+  }
+
+  @override
+  String evHelpLinkCanceled(String who) {
+    return '$who canceled a help code';
   }
 
   @override
@@ -11080,6 +11104,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get getHelpReply => 'Reply';
+
+  @override
+  String get getHelpReplyEnded =>
+      'Get Help has ended, so your reply wasn\'t sent.';
 
   @override
   String get getHelpNotificationsOff =>

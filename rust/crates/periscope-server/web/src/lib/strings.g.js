@@ -767,6 +767,7 @@ export const STRINGS = {
   "evForGroup": " for {group}",
   "evHelpEnded": "The help session with {pc} ended, after {time}",
   "evHelpLink": "{who} made a help link",
+  "evHelpLinkCanceled": "{who} canceled a help code",
   "evHelpStarted": "{pc} is ready for {who} to help{extra}",
   "evHelpSystem": " ({system})",
   "evHours": "{h} h",

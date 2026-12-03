@@ -919,6 +919,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        // The engine goes with it: a chat reply typed after can't reach it.
+        HelpAlerts.onReply = null
         setLowLatency(false)
         try {
             unregisterReceiver(pipDisconnect)
@@ -1092,6 +1094,7 @@ class MainActivity : FlutterFragmentActivity() {
             // While the person is in another app: the helper asking again,
             // or chat (answered from the notification).
             "alert" -> {
+                (a["ended"] as? String)?.takeIf { it.isNotEmpty() }?.let { HelpAlerts.endedText = it }
                 HelpAlerts.show(
                     this,
                     a["kind"] as? String ?: "chat",
