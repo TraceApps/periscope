@@ -112,6 +112,33 @@ Future<bool> folderIgnoresCase(Directory dir) async {
   }
 }
 
+/// Items done one after another by one loop, whatever adds to [waiting]
+/// meanwhile: a [drain] asked for while one runs (even while it's between
+/// items) leaves them to it, so two never go at once.
+@visibleForTesting
+class OneAtATime<T> {
+  final List<T> waiting = <T>[];
+  bool _running = false;
+
+  /// Whether a loop is running.
+  bool get running => _running;
+
+  /// [step] on each waiting item in turn until none waits; false, at once,
+  /// when a loop already runs (it takes what waits).
+  Future<bool> drain(Future<void> Function(T item) step) async {
+    if (_running) return false;
+    _running = true;
+    try {
+      while (waiting.isNotEmpty) {
+        await step(waiting.removeAt(0));
+      }
+    } finally {
+      _running = false;
+    }
+    return true;
+  }
+}
+
 /// The transfer folder, from inside a session: what is in it, a way to add
 /// files for the remote to pick up, and a way to keep files it left there.
 Future<void> showSharedFiles(BuildContext context) =>
@@ -152,7 +179,8 @@ class _SharedFilesState extends State<_SharedFiles> {
   /// Files go in one after another, as the web console's Send Files: the
   /// one going, and those waiting their turn (each with its Cancel).
   _Sending? _current;
-  final List<_Sending> _waiting = <_Sending>[];
+  final OneAtATime<_Sending> _queue = OneAtATime<_Sending>();
+  List<_Sending> get _waiting => _queue.waiting;
 
   @override
   void dispose() {
@@ -248,9 +276,10 @@ class _SharedFilesState extends State<_SharedFiles> {
       if (mounted) setState(() => _asking = false);
     }
     if (!mounted || going.isEmpty) return;
-    final idle = _current == null && _waiting.isEmpty;
+    // One loop for them all: one already going (even between files, while
+    // the list is looked at again) takes these too.
     setState(() => _waiting.addAll(going));
-    if (idle) await _sendAll(dir, messenger, l);
+    await _sendAll(dir, messenger, l);
   }
 
   /// Sends what waits, one after another; once none is left, says how many
@@ -261,8 +290,8 @@ class _SharedFilesState extends State<_SharedFiles> {
     AppLocalizations l,
   ) async {
     var sent = 0;
-    while (_waiting.isNotEmpty && mounted) {
-      final s = _waiting.removeAt(0);
+    final ran = await _queue.drain((s) async {
+      if (!mounted) return;
       setState(() => _current = s);
       try {
         await addShared(
@@ -289,8 +318,8 @@ class _SharedFilesState extends State<_SharedFiles> {
       if (!mounted) return;
       setState(() => _current = null);
       await _load();
-    }
-    if (sent > 0 && mounted) {
+    });
+    if (ran && sent > 0 && mounted) {
       messenger.showSnackBar(
         SnackBar(content: Text(l.sessionFilesSentToDrive(sent))),
       );

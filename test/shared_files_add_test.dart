@@ -1,5 +1,6 @@
 // Shared Files' Add: a file goes in a piece at a time beside its place, so a
 // copy that fails leaves the file it would replace as it was.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart' show XFile;
@@ -91,5 +92,35 @@ void main() {
       'movie.mkv',
       'movie (2).mkv',
     });
+  });
+  test('files added while the last one is finishing go in the same loop, '
+      'never two at once', () async {
+    // As the sheet: each file copied, then the list looked at again (the
+    // moment Add's picker could return with the queue empty).
+    final queue = OneAtATime<String>();
+    final looking = Completer<void>();
+    final order = <String>[];
+    var going = 0;
+    var most = 0;
+    Future<void> step(String name) async {
+      going++;
+      most = most > going ? most : going;
+      await Future<void>.delayed(Duration.zero);
+      order.add(name);
+      going--;
+      if (name == 'a.txt') await looking.future;
+    }
+
+    queue.waiting.add('a.txt');
+    final first = queue.drain(step);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(queue.waiting, isEmpty, reason: 'the last one is finishing');
+    queue.waiting.add('b.txt');
+    expect(await queue.drain(step), isFalse, reason: 'left to the loop going');
+    looking.complete();
+    expect(await first, isTrue);
+    expect(order, <String>['a.txt', 'b.txt']);
+    expect(most, 1);
+    expect(queue.running, isFalse);
   });
 }
