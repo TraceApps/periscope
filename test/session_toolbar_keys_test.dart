@@ -64,6 +64,14 @@ void main() {
     expect(escaped, 1);
   });
 
+  test('AltGr+Home is not the chord (Windows reports AltGr as Ctrl and Alt)', () {
+    const l = LogicalKeyboardKey.controlLeft, ar = LogicalKeyboardKey.altRight, al = LogicalKeyboardKey.altLeft;
+    expect(altGrHeld(<LogicalKeyboardKey>{l, ar}, windows: true), isTrue);
+    expect(altGrHeld(<LogicalKeyboardKey>{l, al}, windows: true), isFalse);
+    expect(altGrHeld(<LogicalKeyboardKey>{l, ar}, windows: false), isFalse);
+    expect(altGrHeld(<LogicalKeyboardKey>{LogicalKeyboardKey.altGraph}, windows: false), isTrue);
+  });
+
   test('a release whose press the remote never had is dropped', () {
     final held = <PhysicalKeyboardKey, LogicalKeyboardKey>{
       PhysicalKeyboardKey.keyA: LogicalKeyboardKey.keyA,

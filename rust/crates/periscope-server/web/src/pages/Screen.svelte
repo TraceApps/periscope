@@ -1020,10 +1020,19 @@
       e.preventDefault();
       all[next].focus();
     };
+    // The keyboard left the bar (Tab on, or focus back on the picture):
+    // it folds away 3 s later, as after the pointer leaves. Not for More's
+    // menu, which holds it open itself.
+    const out = (e) => {
+      const to = e.relatedTarget;
+      if (to && (node.contains(to) || to.closest?.('.menu'))) return;
+      if (!overBar) barLater();
+    };
     node.addEventListener('pointerenter', enter);
     node.addEventListener('pointerleave', leave);
     node.addEventListener('keydown', keys);
-    return { destroy: () => { node.removeEventListener('pointerenter', enter); node.removeEventListener('pointerleave', leave); node.removeEventListener('keydown', keys); overBar = false; } };
+    node.addEventListener('focusout', out);
+    return { destroy: () => { node.removeEventListener('pointerenter', enter); node.removeEventListener('pointerleave', leave); node.removeEventListener('keydown', keys); node.removeEventListener('focusout', out); overBar = false; } };
   }
   function pointerDown(e) {
     if (barOpen && pictured) closeBar();

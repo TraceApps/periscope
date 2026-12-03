@@ -8,9 +8,10 @@
 
 // <bar-keys>
 /** Whether a keydown is the chord that opens the toolbar: Ctrl+Alt+Home
- *  (Ctrl+Option+Home on a Mac), not with Shift or the system key too. */
+ *  (Ctrl+Option+Home on a Mac), not with Shift or the system key too, nor
+ *  AltGr (which Windows reports as Ctrl and Alt both). */
 function toolbarChord(e) {
-  return !!e.ctrlKey && !!e.altKey && !e.shiftKey && !e.metaKey && (e.key === 'Home' || e.code === 'Home');
+  return !!e.ctrlKey && !!e.altKey && !e.shiftKey && !e.metaKey && !e.getModifierState?.('AltGraph') && (e.key === 'Home' || e.code === 'Home');
 }
 
 /** Where focus goes along a row of [count] buttons from [at] (-1: none)

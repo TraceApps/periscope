@@ -99,6 +99,17 @@ import '../hosts/model/same_machine.dart';
 /// Pixels arrive in a platform texture written by Rust, so nothing about the
 /// framebuffer crosses the bridge. Only lifecycle events come back on a stream,
 /// and only input goes the other way.
+/// Whether AltGr is what's down rather than Ctrl and Alt: Linux says so
+/// (AltGraph); Windows reports it as left Ctrl with right Alt, so there a
+/// right Alt without the left one counts as AltGr (as the browser's
+/// AltGraph does), and Ctrl+Alt shortcuts take the left Alt.
+@visibleForTesting
+bool altGrHeld(Set<LogicalKeyboardKey> down, {required bool windows}) =>
+    down.contains(LogicalKeyboardKey.altGraph) ||
+    (windows &&
+        down.contains(LogicalKeyboardKey.altRight) &&
+        !down.contains(LogicalKeyboardKey.altLeft));
+
 /// A key's release that the remote never had the press of ([held]: the
 /// keys down there): dropped, not sent (Esc that put the toolbar away, Home
 /// of the chord that opened it, a key held as the session let go of all).
@@ -3004,7 +3015,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           keys.isControlPressed &&
           keys.isAltPressed &&
           !keys.isShiftPressed &&
-          !keys.isMetaPressed;
+          !keys.isMetaPressed &&
+          !altGrHeld(keys.logicalKeysPressed, windows: Platform.isWindows);
       if (chord &&
           event.logicalKey == LogicalKeyboardKey.end &&
           !_isTouchPlatform) {

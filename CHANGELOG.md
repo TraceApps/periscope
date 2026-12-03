@@ -33,7 +33,7 @@
 - **The host editor splits a pasted address:** `jay@desk.example.com:2222` or `ssh://desk.example.com` pasted into Address, in the app and the web console, goes into Username, Address, Port and the kind, as Quick Connect reads it, instead of being saved as typed.
 - **Forget Saved Password in the app's host editor:** an empty password field keeps the saved one, so there was no way to clear it short of deleting the host.
 - **Delete Host in the web console's host editor,** as the app's has, with the same question as the card's menu.
-- **A session's toolbar from the keyboard:** Ctrl+Alt+Home opens it with focus on its first button, in the app, the browser viewer and the web console's desktop page (as Microsoft's Remote Desktop brings up its connection bar; in the app it still gives the system keys back too). Left and Right (Home and End) move along it, Up and Down move through its menus, Esc closes a menu and then the toolbar, and typing goes back to the computer. It stays open while the keyboard is on it.
+- **A session's toolbar from the keyboard:** Ctrl+Alt+Home opens it with focus on its first button, in the app, the browser viewer and the web console's desktop page (as Microsoft's Remote Desktop brings up its connection bar; in the app it still gives the system keys back too). Left and Right (Home and End) move along it, Up and Down move through its menus, Esc closes a menu and then the toolbar, and typing goes back to the computer. It stays open while the keyboard is on it and folds away 3 seconds after the keyboard leaves it; AltGr+Home is left to the computer.
 
 ### Changed
 

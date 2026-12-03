@@ -71,8 +71,9 @@ December 2026; check them before you choose):
 |---|---|---|---|
 | **Periscope** | Yes, with no limit on computers, people or sessions | Yes, one container | Web console, accounts and roles, two-step sign-in, single sign-on, Activity log, the full desktop in a browser |
 | **RustDesk** | Yes (open source) | Yes | The ID and relay server; the web console, accounts, single sign-on, audit log and web client are in the paid [Server Pro](https://rustdesk.com/pricing/) |
-| **AnyDesk**, **TeamViewer** | The free version is for personal use only | Not in the free version | No self-hosted free version |
-| **Apache Guacamole** | Yes (open source) | Yes | Remote desktop and SSH in a browser only (no apps of its own); two-step sign-in and single sign-on as separate extensions |
+| **AnyDesk** | The free version is for personal use only | In its paid On-Premises edition | No free self-hosted version |
+| **TeamViewer** | The free version is for personal use only | Not in the free version | No free self-hosted version |
+| **Apache Guacamole** | Yes (open source) | Yes | Users, groups and permissions, connection history and session recording (with its database extension), all in a browser (no apps of its own); two-step sign-in and single sign-on as further extensions |
 
 **Who it's for:**
 

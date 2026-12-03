@@ -28,6 +28,10 @@ for (const [side, k] of both) {
     // Ctrl+Alt+End is Ctrl+Alt+Del's, as in the app.
     assert.equal(k.toolbarChord({ ctrlKey: true, altKey: true, key: 'End', code: 'End' }), false);
     assert.equal(k.toolbarChord({ key: 'Home', code: 'Home' }), false);
+    // AltGr+Home: Windows says Ctrl and Alt are both down for AltGr.
+    const altGr = { ctrlKey: true, altKey: true, key: 'Home', code: 'Home', getModifierState: (m) => m === 'AltGraph' };
+    assert.equal(k.toolbarChord(altGr), false);
+    assert.equal(k.toolbarChord({ ...altGr, getModifierState: () => false }), true);
   });
 
   test(`arrows go along the bar and round its ends (${side})`, () => {
@@ -56,4 +60,22 @@ test("the viewer keeps keys on its own controls", () => {
   for (const id of ['#tab', '#bar', '#monitorsMenu', '#moreMenu', '#info', '#retry', '#ended', '#leaveAsk', '#fileAsk', '#auth']) {
     assert.ok(ours.includes(id), `${id} missing from ours`);
   }
+});
+
+// Review fixes (2026-12): a mouse-clicked button doesn't hold the bar or the
+// keys; keys held in the page don't stick; the bar re-folds once the
+// keyboard leaves it; the cards leave the connection's own states usable.
+test('the viewer lets go of the bar and its keys', () => {
+  assert.match(viewerSource, /const keysOnBar = \(\) => onBar\(\) && !!document\.activeElement\.matches\?\.\(':focus-visible'\);/);
+  assert.match(viewerSource, /if \(menus\(\)\.every\(m => m\.hidden\) && !keysOnBar\(\)\) closeBar\(\);/);
+  assert.match(viewerSource, /bar\.addEventListener\('focusout', leftBar\);/);
+  assert.match(viewerSource, /if \(down && e\.repeat && pageKeys\.has\(e\.code\)\) \{ e\.preventDefault\(\); return; \}/);
+  assert.match(viewerSource, /keysDown\.clear\(\); pageKeys\.clear\(\); releaseMods\(\);/);
+  assert.match(viewerSource, /const live = new Set\(\['status', 'notice', 'retry', 'ended'\]\);/);
+  assert.match(viewerSource, /card\.setAttribute\('aria-label', `Connect to \$\{COMPUTER\}`\);/);
+});
+
+test('the web desktop page re-folds its bar when the keyboard leaves it', () => {
+  const screen = readFileSync(new URL('../src/pages/Screen.svelte', import.meta.url), 'utf8');
+  assert.match(screen, /node\.addEventListener\('focusout', out\);/);
 });
