@@ -233,7 +233,8 @@ file on your own computer when you stop it (nothing is sent anywhere), with a
 red **REC** timer below the toolbar at the left while it runs. The computer shows a notice that the session
 is being recorded, and another when it stops, so whoever is there knows. It's
 one recording for the whole session, however often the connection is made
-again (a network change), saved as one file. It's written to the page's own
+again (a network change), saved as one file. Disconnecting, or the session
+ending, stops it and saves it, as in the app and the web console. It's written to the page's own
 storage on disk as it goes where the browser allows (Chrome, Edge and
 Firefox), not held in the tab, and stops and saves before that storage runs
 out. Closing the tab while recording asks first; if it closes anyway, what

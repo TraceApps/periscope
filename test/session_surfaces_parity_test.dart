@@ -63,7 +63,11 @@ void main() {
     expect(web, contains("if (transfersGoing()) {\n      if (!mayLeave(t('filesLeaveBody'))) return;"));
     expect(viewer, contains('if (go && files) stopFiles();'));
     expect(viewer, contains("act: async () => { if (await askLeave()) disconnect({ home: true }); }"));
-    expect(viewer, contains("if (home && signedIn) {\n    setTimeout(() => location.assign('/devices'), 150);"));
+    expect(viewer, contains('if (home && signedIn) {'));
+    // Once a recording is handed to the browser to save, or it's lost
+    // with the page (the app and the web save it as the session ends).
+    expect(viewer, contains('const saved = stopRecording();'));
+    expect(viewer, contains("Promise.race([saved, new Promise(ok => setTimeout(ok, 10000))])\n      .then(() => setTimeout(() => location.assign('/devices'), 150));"));
   });
 
   test('a phone\'s bar keeps Chat while its panel is open', () {

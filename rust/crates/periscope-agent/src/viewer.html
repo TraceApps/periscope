@@ -5390,11 +5390,17 @@ addEventListener('beforeunload', e => {
 });
 function disconnect({ home = false } = {}) {
   leaving = true;
+  // What was recorded is saved, as the app's and the web console's: the
+  // computer is told ("R 0") before the session goes.
+  const saved = stopRecording();
   send('L 1');
   setTimeout(() => conn?.pc.close(), 100);
   say('');
   if (home && signedIn) {
-    setTimeout(() => location.assign('/devices'), 150);
+    // Once the recording is handed to the browser to save (or 10 s), so
+    // leaving the page doesn't lose it.
+    Promise.race([saved, new Promise(ok => setTimeout(ok, 10000))])
+      .then(() => setTimeout(() => location.assign('/devices'), 150));
     return;
   }
   showEnded(`You disconnected from ${COMPUTER}.`);
@@ -5537,6 +5543,10 @@ let againTakes = false;
 function showEnded(why, title = 'Disconnected', button = 'Reconnect', detail = '') {
   tabs.gone();
   hideRetry();
+  // The session is over, however it ended: what was recorded is saved, as
+  // the app's and the web console's (and nothing goes on counting over this
+  // page, or asks before the tab closes).
+  stopRecording();
   // Nothing to send the mouse or the system keys to: both are yours again,
   // or this page's buttons couldn't be reached.
   letMouseGo();
@@ -5684,6 +5694,8 @@ async function startRecording() {
   canvas.height = video.videoHeight || 720;
   const g = canvas.getContext('2d');
   const r = { canvas, parts: [], chunks: 0, writing: Promise.resolve(), failed: null };
+  // Settled once what was recorded is handed to the browser (or couldn't be).
+  r.saved = new Promise(done => { r.savedDone = done; });
   rec = r;
   // The picture as shown, whichever connection it comes on (throttled to a
   // frame a second while the tab is out of sight, as browsers do).
@@ -5759,7 +5771,7 @@ async function startRecording() {
       // One file, read from disk as the browser saves it.
       handOverBlob(new Blob(files, { type: r.mime }), r.name);
       await r.dir.getFileHandle('.done', { create: true });
-    }).catch(e => notice(`The recording couldn't be saved (${e?.message || e}).`)).finally(() => r.unlock?.());
+    }).catch(e => notice(`The recording couldn't be saved (${e?.message || e}).`)).finally(() => { r.unlock?.(); r.savedDone(); });
   };
   // Room on disk, looked at as it goes: stopped (and saved) before it runs out.
   r.room = setInterval(async () => {
@@ -5789,18 +5801,20 @@ function endRecorder(r) {
   try { r.audio?.close(); } catch {}
 }
 // Recording no more: the pill and its count go, and the computer is told.
-// [why]: said, when it wasn't the person who stopped it.
+// [why]: said, when it wasn't the person who stopped it. Settles once the
+// file is handed to the browser to save.
 function stopRecording(why = '') {
   const r = rec;
-  if (!r) return;
+  if (!r) return Promise.resolve();
   rec = null;
   clearInterval(recordTick);
   document.getElementById('rec').hidden = true;
   document.body.classList.remove('recording');
   send('R 0');
   endRecorder(r);
-  try { r.recorder.stop(); } catch {}
+  try { r.recorder.stop(); } catch { r.savedDone(); }
   if (why) notice(why);
+  return r.saved;
 }
 // Closing the tab while recording: the browser asks first (what's recorded
 // so far is kept on disk, and offered on the next visit if it goes anyway).
