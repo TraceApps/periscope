@@ -733,7 +733,11 @@
     }
     const h = it.host;
     const items = [{ label: t('commonConnect'), icon: 'plugs-connected', run: () => openHost(h) }];
-    if (h.protocol === 'ssh') items.push({ label: t('navFiles'), icon: 'folder-open', run: () => openHost(h, 'files') });
+    // What the server lets anyone it's shared with do (gateway.rs usable_host),
+    // as the app's menu: its files (a desktop's over SSH on the same machine)
+    // and Power, each signed in to with one's own password. Wake is the
+    // owner's: the MAC isn't shown to others.
+    items.push({ label: t('navFiles'), icon: 'folder-open', run: () => openHost(h, 'files') });
     if (h.mine && h.options?.mac && reach[h.id] !== true) items.push({ label: t('commonWake'), icon: 'lightning', run: () => wakeHost(h) });
     items.push({ label: t('powerMenu'), icon: 'plug-charging', run: () => { poweringDevice = null; powering = h; } });
     if (!h.mine) return items;

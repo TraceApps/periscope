@@ -305,13 +305,14 @@ class _HostsScreenState extends State<HostsScreen>
           !h.fromServer ||
           status == Reachability.reachable ||
           (status == Reachability.sleeping && manage),
-      // A host someone shared has only Connect and Save a Copy, as its menu.
+      // A host someone shared isn't woken from here (its MAC is the
+      // owner's), as its menu.
       canWake: h.fromServer
           ? status == Reachability.sleeping && manage
           : !h.sharedWithMe && h.canWake && status != Reachability.reachable,
       // A saved host's files come over SSH; a computer's as its page has
       // them.
-      canFiles: h.fromServer ? (d?.files ?? false) : !h.sharedWithMe,
+      canFiles: !h.fromServer || (d?.files ?? false),
       hasPage: h.fromServer,
       canShare: h.fromServer
           ? manage && !(d?.temporary ?? true)

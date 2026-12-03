@@ -1194,7 +1194,9 @@ List<PopupMenuEntry<HostAction>> _menuItems(
       );
   // A server's computer has only its session: nothing about it is kept
   // here to edit, move or delete. Nor is a host someone shared, which can
-  // be saved as a copy of one's own instead.
+  // be saved as a copy of one's own instead; its files and Power are used
+  // as one's own host's are (signed in to with one's own password), as the
+  // web console's menu has them.
   if (host.fromServer || host.sharedWithMe) {
     return <PopupMenuEntry<HostAction>>[
       if (connected) ...<PopupMenuEntry<HostAction>>[
@@ -1241,6 +1243,9 @@ List<PopupMenuEntry<HostAction>> _menuItems(
             item(a, icon, label),
       ],
       if (host.sharedWithMe) ...<PopupMenuEntry<HostAction>>[
+        if (host.protocol != Protocol.sftp)
+          item(HostAction.files, PsIcons.folderOpen, context.l10n.navFiles),
+        item(HostAction.power, PsIcons.plugCharging, context.l10n.powerMenu),
         const PopupMenuDivider(),
         item(
           HostAction.saveCopy,

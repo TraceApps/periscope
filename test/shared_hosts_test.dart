@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -338,6 +339,10 @@ void main() {
     await tester.tap(menuOf('Build Box'));
     await tester.pumpAndSettle();
     expect(find.text('Connect'), findsOneWidget);
+    // Its files and Power, signed in to with one's own password, as the
+    // server lets anyone it's shared with (and the web console's menu).
+    expect(find.text('Files'), findsOneWidget);
+    expect(find.text('Power'), findsOneWidget);
     expect(find.text('Save a Copy'), findsOneWidget);
     expect(
       find.text('Vic shared this host with you. Save a copy to change it.'),
@@ -349,8 +354,9 @@ void main() {
       'Duplicate',
       'Share',
       'Move to Group',
-      'Power',
-      'Files',
+      // Woken only by its owner: its MAC isn't shown to others.
+      'Wake',
+      'Set Up Wake',
     ]) {
       expect(find.text(never), findsNothing, reason: never);
     }
@@ -363,6 +369,79 @@ void main() {
     expect(copy.address, '192.0.2.20');
     expect(copy.port, 2222);
     expect(copy.group, isNull);
+    await close(tester);
+  });
+
+  testWidgets('a host shared with you: Power over its own SSH, and its '
+      'sheet has Files and Power too', (tester) async {
+    // Where the keys trusted on this device are kept (which SSH host is
+    // which machine's).
+    const paths = MethodChannel('plugins.flutter.io/path_provider');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(paths, (_) async => dir.path);
+    addTearDown(() => messenger.setMockMethodCallHandler(paths, null));
+    await open(tester);
+    await tester.tap(menuOf('Build Box'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Power'));
+    await settle(tester);
+    expect(find.text('Power: Build Box'), findsOneWidget);
+    expect(find.text('Over SSH'), findsOneWidget);
+    expect(find.text('Shut Down'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Power: Build Box'))).pop();
+    await settle(tester);
+    expect(find.text('Power: Build Box'), findsNothing);
+
+    await tester.longPress(find.text('Build Box'));
+    await tester.pumpAndSettle();
+    expect(find.text('Files'), findsOneWidget);
+    expect(find.text('Power'), findsOneWidget);
+    expect(find.text('Wake'), findsNothing);
+    expect(find.text('Edit'), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('Delete says the web console loses it too only for a host '
+      'that is there', (tester) async {
+    final (_, hosts, _) = await open(tester);
+    await tester.tap(menuOf('Desk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        "Its saved password, preview and port forwards go with it, and it's "
+        "deleted from the web console too. This can't be undone.",
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    // Kept off the web console: not said.
+    await tester.runAsync(
+      () => hosts.add(
+        label: 'Lab Pi',
+        address: '192.0.2.40',
+        protocol: Protocol.ssh,
+        port: 22,
+        username: 'pi',
+      ),
+    );
+    await settle(tester);
+    await tester.tap(menuOf('Lab Pi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        "Its saved password, preview and port forwards go with it. This "
+        "can't be undone.",
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
     await close(tester);
   });
 

@@ -65,7 +65,10 @@ class _HostActions extends StatelessWidget {
         (AppScope.of(context).server?.deviceFor(host)?.canWake ?? false) &&
         (AppScope.of(context).server?.deviceFor(host)?.manage ?? false);
 
-    // Someone else's host: opened, or saved as a copy, never changed here.
+    // Someone else's host: opened, its files and Power used (each signed in
+    // to with one's own password, as the server lets anyone it's shared
+    // with), or saved as a copy; never changed or woken here (its MAC is
+    // the owner's).
     final owner = host.sharedWithMe ? scope.shared?.ownerOf(host.id) : null;
     final mineOnly = !host.fromServer && !host.sharedWithMe;
 
@@ -92,7 +95,7 @@ class _HostActions extends StatelessWidget {
           onTap: () => pick(HostAction.connect),
         ),
       // In the web console's order: Connect, its files, Wake, Power.
-      if ((host.protocol != Protocol.sftp && mineOnly) ||
+      if ((host.protocol != Protocol.sftp && !host.fromServer) ||
           (host.fromServer && serverFiles(context, host)))
         _Big(
           icon: PsIcons.folderOpen,
@@ -114,7 +117,7 @@ class _HostActions extends StatelessWidget {
           label: l.commonWake,
           onTap: () => pick(HostAction.wake),
         ),
-      if (mineOnly || (host.fromServer && serverPower(context, host)))
+      if (!host.fromServer || serverPower(context, host))
         _Big(
           icon: PsIcons.plugCharging,
           label: l.powerMenu,

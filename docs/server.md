@@ -1139,8 +1139,10 @@ group's **…** > **Share Hosts in Group**).
 the server or with chosen people, from its menu's **Share** (in the app and
 the web console alike: one Share sheet, with a search once there are many
 people). Those people see it in their Computers, marked
-shared, and open it with their own password; only the owner can change or remove
-it, and a changed key or certificate is confirmed by each person.
+shared, and open it, its files and its Power menu with their own password; only
+the owner can change, remove or wake it (its MAC address is theirs), and a changed
+key or certificate is confirmed by each person. In the app, **Save a Copy** makes
+it one of your own hosts on that device.
 
 ## Files in the browser
 
