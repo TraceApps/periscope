@@ -98,6 +98,10 @@ exactly what Periscope changed:
   TigerVNC's server sends, unpremultiplied; and `VncClient::desktop_name`.
 - **Framebuffers up to 7680x4320** (was 3840x2160), for 5K and 6K Macs and
   two 4K monitors side by side.
+- **A server's own resize before pixels in the same update** (upstream
+  bfd802b1, from vnc-rs 0.6.1): the new size applies at once, so wayvnc's
+  layout-then-pixels updates no longer end the session with InvalidImageData;
+  replies to this client's resize stay atomic.
 - The crate's examples, integration tests and dev-dependencies are left out, and
   doctests are off.
 
