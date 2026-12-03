@@ -5873,12 +5873,18 @@ setInterval(async () => {
 
 // The numbers, once a second, for Performance.
   let prev = null;
+  // The connection [prev] came from: a new one (a reconnect) starts its
+  // counters again, so the first second on it isn't compared with the old
+  // one's ("Dropped -812/s").
+  let prevPc = null;
   // Frames a second over the last half minute, for its trace.
   const fpsTrace = [];
   setInterval(async () => {
     const pc = conn?.pc;
     if (!pc) return;
+    if (pc !== prevPc) { prev = null; prevPc = pc; }
     const report = await pc.getStats();
+    if (pc !== conn?.pc) return;
     report.forEach(s => {
       if (s.type !== 'inbound-rtp' || s.kind !== 'video') return;
       const p = prev; prev = s;
