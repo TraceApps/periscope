@@ -59,7 +59,8 @@ services:
       PERISCOPE_PASSWORD_LOGIN: ${PERISCOPE_PASSWORD_LOGIN:-}
       # How many reverse proxies are in front (unset: one; 0: none)
       PERISCOPE_TRUSTED_PROXIES: ${PERISCOPE_TRUSTED_PROXIES:-}
-      # Optional: alerts when a watched computer goes offline (a webhook).
+      # Optional: alerts when a watched computer goes offline, backups fail
+      # or the disk runs low (a webhook, and/or email to the admins).
       PERISCOPE_ALERT_WEBHOOK: ${PERISCOPE_ALERT_WEBHOOK:-}
       PERISCOPE_ALERT_FORMAT: ${PERISCOPE_ALERT_FORMAT:-}
       PERISCOPE_ALERT_TOKEN: ${PERISCOPE_ALERT_TOKEN:-}

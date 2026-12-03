@@ -137,7 +137,10 @@ Periscope reads:
   resolves them, `Host *` defaults included. A `ProxyJump` naming another
   host becomes its **Connect Through**. Settings Periscope can't carry out,
   such as a `ProxyCommand` or a chain of jumps, are listed in the preview
-  rather than dropped silently. A config picked on a phone comes without its keys, which stay on
+  rather than dropped silently. A file that isn't UTF-8 (a Windows comment,
+  say) is still read, one that can't be read is named, and a second `Host`
+  for the same machine and account is merged into the first, port forwards
+  and key included. A config picked on a phone comes without its keys, which stay on
   the computer.
 
 Import shows what it found before adding anything, and skips hosts you
@@ -222,8 +225,9 @@ on.
 - **Connected** shows on a card while a session to it is open, and its menu
   then offers **Go to Session** and **Disconnect**.
 - **A card's menu** (the ⋮ button, or right-click on a computer) has
-  everything else: Wake-on-LAN, Browse Files, port forwards, duplicate,
-  favorite, delete, and **Add to Home Screen** on Android. Long-press a card
+  everything else: Wake-on-LAN, Browse Files, port forwards, duplicate
+  (a copy that isn't a favorite, said as "Duplicated as …" with **Edit**), favorite, delete, and **Add to
+  Home Screen** on Android. Long-press a card
   to edit it.
 
 On Android, the app icon's shortcuts list your recent hosts, and a Quick

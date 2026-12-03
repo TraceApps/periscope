@@ -92,7 +92,8 @@ Your server is yours, but it helps to know what passes through it.
 
 **Settings > Security > Lock Periscope** asks for a PIN (and, if you like,
 your fingerprint or face) to open the app. **Lock After** chooses how long it
-can be in the background first: immediately, 1, 5 or 15 minutes. On a
+can be in the background first: immediately, 1, 5 or 15 minutes, and **Lock
+Now** locks it at once. On a
 computer (Linux, Windows, macOS), where the window can stay open all day, it
 also locks after that long with no key or mouse input in Periscope's window
 (a minute at least, for Immediately); using a remote computer through the
@@ -155,7 +156,8 @@ lock and the signed-in account stay per device). See [the server's
 guide](server.md#syncing-connections).
 
 **Restore a Backup File** brings the hosts in on this or another device,
-alongside what's there or replacing it. The app lock and the updater's
+alongside what's there or replacing it. A file saved by a newer Periscope
+says to update the app first, before asking for its password. The app lock and the updater's
 GitHub token are never included.
 
 ## Reporting a vulnerability

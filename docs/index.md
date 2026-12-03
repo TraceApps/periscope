@@ -22,6 +22,7 @@ someone else's router or when you want more than a protocol gives you:
 
 <div class="grid cards" markdown>
 
+- :material-flag-checkered: **[Start Here](start-here.md)**: from nothing to your first session, in five steps.
 - :material-download: **[Install](install.md)**: Android, Linux (AppImage) and Windows.
 - :material-server-plus: **[Adding hosts](hosts.md)**: add, find, import or quickly connect.
 - :material-monitor: **[Remote Desktop](rdp.md)**: Windows and Linux desktops, with sound, files and more.

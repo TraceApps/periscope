@@ -318,7 +318,7 @@ puts your initial back.
 
 An account a sign-in provider made has no password, so it can only sign in
 through that provider. **Account > Password** (in the app and the web
-console) lets it set one, so it can sign in without the provider too (or
+console) offers **Set a Password**, so it can sign in without the provider too (or
 when the provider is down). With no current password to ask for, it needs a
 fresh sign-in instead: within 10 minutes of signing in with the provider, or
 after **Sign In Again with** the provider there, which has to be the
@@ -371,38 +371,13 @@ out.
 
 Email is optional. With an SMTP server set up (Server > **Email**: server,
 port, TLS, username, password and a From address), people can reset a
-forgotten password themselves (**Forgot password?** on the sign-in page
+forgotten password themselves (**Forgot Password?** on the sign-in page
 sends a link to the address on their account), an admin's reset link also
 goes to the person's inbox, and an invite can be emailed as it's made.
 Without one, all of these are links an admin hands over, as before, and
-**Forgot password?** on the sign-in page (web and app) says so: ask an admin
-for a reset link (they make one from your page in People).
-
-### Locked out
-
-When nobody who can make a reset link can sign in (the only admin forgot
-their password, or lost their phone and their recovery codes), whoever runs
-the server makes one on the server's own machine:
-
-```sh
-periscope-server reset-password <username>
-# In Docker, as the user the server runs as (PUID):
-docker exec -u 1000 periscope periscope-server reset-password <username>
-```
-
-It uses the same data folder as the server (`PERISCOPE_DATA`), prints a
-one-time reset link good for 24 hours (with the server's address in front
-when it knows it: `PERISCOPE_PUBLIC_URL`, or the address an admin last
-opened Server at), and records it in Activity as made on the server itself.
-Add `--two-step-off` to turn off two-step verification for that account as
-well. The server can keep running meanwhile. A username nobody has lists the
-admins' usernames instead. Run from somewhere with no Periscope database
-(the wrong folder, or `PERISCOPE_DATA` not set as the server has it), it
-says where it looked and makes nothing. With password sign-in turned off,
-a reset link is refused when it's opened: the command says so, and
-`--passwords-on` turns password sign-in back on (recorded in Activity);
-when `PERISCOPE_PASSWORD_LOGIN=off` turns it off, that has to be removed
-and the server restarted.
+**Forgot Password?** on the sign-in page (web and app) says so: ask an admin
+for a reset link (they make one from your page in People), or, for the only
+admin, see [Locked out](#locked-out).
 
 Everyone adds their address under Account (Email). **Send Test** tries the
 form as it's typed, without saving it, so you can try a server before you
@@ -435,6 +410,32 @@ use `PERISCOPE_SMTP_HOST`, `_PORT`, `_SECURE` (on for port 465), `_USER`,
 shows them locked. A local relay such as Mailpit works with no TLS and no
 login, for trying it out.
 
+### Locked out
+
+When nobody who can make a reset link can sign in (the only admin forgot
+their password, or lost their phone and their recovery codes), whoever runs
+the server makes one on the server's own machine:
+
+```sh
+periscope-server reset-password <username>
+# In Docker, as the user the server runs as (PUID):
+docker exec -u 1000 periscope periscope-server reset-password <username>
+```
+
+It uses the same data folder as the server (`PERISCOPE_DATA`), prints a
+one-time reset link good for 24 hours (with the server's address in front
+when it knows it: `PERISCOPE_PUBLIC_URL`, or the address an admin last
+opened Server at), and records it in Activity as made on the server itself.
+Add `--two-step-off` to turn off two-step verification for that account as
+well. The server can keep running meanwhile. A username nobody has lists the
+admins' usernames instead. Run from somewhere with no Periscope database
+(the wrong folder, or `PERISCOPE_DATA` not set as the server has it), it
+says where it looked and makes nothing. With password sign-in turned off,
+a reset link is refused when it's opened: the command says so, and
+`--passwords-on` turns password sign-in back on (recorded in Activity);
+when `PERISCOPE_PASSWORD_LOGIN=off` turns it off, that has to be removed
+and the server restarted.
+
 ### Single sign-on
 
 Server > **Single Sign-On** lets people sign in with an account they
@@ -457,7 +458,7 @@ app a one-time code that only the app that started the sign-in can turn into
 a session. Android is brought back by a `periscope://` link; Linux and
 Windows listen for a moment on the computer's own loopback address, which is
 the only other place the server will send one.
-The apps also show **Forgot password?**; without email it says who to ask.
+The apps also show **Forgot Password?**; without email it says who to ask.
 
 How someone is found when they come back from the provider, in order:
 
@@ -799,6 +800,9 @@ a computer on the server, and for anyone else, who is **On Your Computers**,
 each with how long they've been on. **End Session** lets the
 viewer go (the page, or the app, says it was ended from the server and
 doesn't connect again by itself). It isn't a ban: they can connect again.
+On a help session, End Session on a phone being helped ends the whole help
+session; on a computer or a browser being helped, it lets go of whoever is
+watching.
 To stop someone for good, share the computer with fewer people or remove
 their account. Ending a session is recorded in Activity.
 
@@ -878,7 +882,9 @@ runs out within the hour. (Not on a Chromebook, which the agent doesn't
 run on.) The computer then shows on your Computers list like
 any other, and they can uninstall it whenever they like.
 
-**On an Android phone,** the person gets help through the Periscope app:
+### On an Android phone
+
+The person gets help through the Periscope app:
 **Get Help** (on You, and in Settings) takes the code and your server's
 address, or the /help page opened on the phone has **Open in Periscope**
 (and **Get Periscope** for a phone without it, downloaded from your server:
@@ -919,7 +925,8 @@ you come back after a drop and are asked about again, a notification says
 so (tapping opens Periscope, where Allow and Deny are). With notifications
 turned off, the app says that Stop is only in Periscope.
 
-When either of you ends it, the phone forgets the server and leaves the
+When either of you ends it (Periscope swiped away from Recent Apps on the
+phone ends it too, and tells you), the phone forgets the server and leaves the
 list at once, and what they shared is gone from Periscope; the files you
 sent stay in their Downloads. Control (Accessibility) turns itself off, and
 Periscope forgets anything typed into a password field. Android won't let
@@ -1000,7 +1007,14 @@ they appear in Computers beside the computers. Each person saves machines there 
 terminal** to one in the browser. The server makes the SSH connection, so it
 reaches whatever the server can: turn it on only if everyone who signs in may
 do that. The password or private key is typed each time and goes to the server
-only to sign in; nothing is kept. **Delete** removes a saved host (from the app too) after asking. The host's key is remembered the first time
+only to sign in; nothing is kept. When a host turns a sign-in down, the page
+says what it takes (a key only, or a password too), and a host that wants a
+key and then a password (`AuthenticationMethods publickey,password`) asks for
+the password after the key. Each person can have up to 20 web terminals and
+file sessions open at once; the next says "You have 20 terminals and file
+sessions open. Close one to open another." An idle terminal stays open
+behind a reverse proxy: the server pings the page every 25 seconds, so a
+proxy that cuts quiet connections after a minute leaves it alone. **Delete** removes a saved host (from the app too) after asking. The host's key is remembered the first time
 it's trusted (with its fingerprint shown), and a changed key is refused until
 the person trusts it again, seeing the key trusted before beside the new one,
 as in the app. Opening a terminal is recorded in Activity (the
@@ -1013,7 +1027,8 @@ sharp, busy ones as JPEG), with the pointer, keyboard, clipboard text and
 the server allows. An RDP desktop plays the computer's **sound** (**Play Sound**
 in its toolbar; uncompressed, about 1.4 Mb/s) and can use **Shared Files**: ticked when you connect, it shows on the computer as a drive named
 Periscope and in a **Shared Files** panel on the page, where you send, download and
-delete files (up to 200 MB each, 1 GB in all). It's deleted when you
+delete files (up to 200 MB each, 1 GB in all; a file of the same name already
+there is asked about first: Skip, Keep Both or Replace). It's deleted when you
 disconnect. VNC has neither. A certificate is confirmed the first time like an SSH key. Up to ten
 desktops are open at once; one whose browser has gone without closing (a phone
 that slept or lost its network) is ended after 30 seconds.
@@ -1148,14 +1163,15 @@ optionally a number of opens; an open is one visit to the link, however its
 viewer ends up connecting, and it covers reconnecting for ten minutes;
 the computer takes one viewer at a time, so a visit's key passed on only
 swaps who watches). They get a watch-only viewer with the computer's sound: no pointer,
-keyboard, files or clipboard, and its bar says whose computer it is and how
+keyboard, files, clipboard or chat, and its bar says whose computer it is and how
 long is left ("Shared by Alex · 30 min left"), with **Leave**. The computer's
 list of links reads the same in the app and the web console ("until 7:44 PM,
 3 opens left, made by Jay"), and turning one off says so. A link stays in
 that list until its time is up, even with no opens left, and says "someone
 is connected now" while its guest is, so **Turn Off** is always there to end
 their session. A link that has
-run out or been turned off opens a page that says so. By default someone at the computer has to allow
+run out or been turned off opens a page that says so, and a guest still
+connected through it is told at once ("This Link No Longer Works"). By default someone at the computer has to allow
 each viewer, with the same code check as any connection; turn that off for a
 computer nobody sits at. When the time is up, or you turn the link off, new
 opens are refused and a session made through it ends. Links and their use are
@@ -1317,8 +1333,9 @@ address, your username and password (and your two-step code, if it's on).
 Pasting the setup link from a new server's log works too: it fills in the
 address and, under **Set Up This New Server**, the code. The server's
 computers then appear in the Computers list, in their groups. If the server has single
-sign-on, its providers are buttons in the same dialog; **Forgot Password?**
-appears when the server can send email.
+sign-on, its providers are buttons in the same dialog. **Forgot Password?**
+is always there: with email set up on the server it sends a reset link, and
+without it, it says to ask an admin for one.
 
 ### The remote desktop in the browser
 
@@ -1486,7 +1503,10 @@ notes say the data changes.
 - **Passwords** are hashed with Argon2; sign-in sessions are kept as hashes,
   so a copy of the database signs nobody in.
 - **Too many wrong tries** (passwords, codes) from one address are held back
-  for a while.
+  for a while. Only that address is held, so nobody can keep someone else out
+  by trying their username; thirty wrong tries a minute for one username from
+  everywhere together still hold it. Behind more than one proxy, or none, set
+  `PERISCOPE_TRUSTED_PROXIES` so the address is the real one.
 - **The web page** is served with a strict content security policy and
   refuses to be framed; changes from another site's page are refused.
 - **Agents** sign in with a secret of their own; removing a computer ends

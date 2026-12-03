@@ -149,7 +149,7 @@ address: that is the server's machine.
 **A saved host** signs in over SSH: the host itself when it's an SSH host, otherwise a
 saved SSH host for the same machine (at the same address, and not one
 whose key says it's another machine behind the same router). With neither, the panel offers **Add
-SSH Login**. Open sessions to the machine close once it has accepted (not
+SSH Host**. Open sessions to the machine close once it has accepted (not
 before: a sign-in that fails leaves them as they were). Restart and Shut
 Down ask before going ahead; Sleep doesn't, since Wake brings it back.
 
@@ -166,6 +166,8 @@ sam ALL=(root) NOPASSWD: /usr/bin/systemctl suspend
 ```
 
 Routers only offer **Restart**, and NAS boxes **Restart** and **Shut
-Down**. On Windows, the OpenSSH server must be on, and **Sleep** hibernates
-instead when hibernation is turned on. Some machines can wake from sleep
+Down**. On Windows, the OpenSSH server must be on. **Sleep** asks Windows for
+sleep itself, not hibernation, and keeps the wake events Wake-on-LAN relies
+on; when Windows won't sleep (some laptops with Modern Standby), Periscope
+says so rather than reporting it done. Some machines can wake from sleep
 but not from off, so **Sleep** is the one to use with Wake-on-LAN.

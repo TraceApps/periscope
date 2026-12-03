@@ -59,6 +59,11 @@ copies the image straight across over SSH and does this step too.)
   default; nothing else to set. Leave Cloudflare Access (or any other login
   page) off this hostname: the agents, the app and the links you send can't
   get past it. See [No login page in front of it](https://github.com/TraceApps/periscope/blob/dev/docs/server.md#no-login-page-in-front-of-it).
+  Your own reverse proxy instead (nginx, Caddy) needs WebSockets passed on:
+  see [Behind a reverse proxy](https://github.com/TraceApps/periscope/blob/dev/docs/server.md#behind-a-reverse-proxy).
+  With a proxy in front of the tunnel, or nothing in front of the server at
+  all, set `PERISCOPE_TRUSTED_PROXIES` (2, or 0) so sign-in limits and
+  Activity see people's real addresses.
 - **Router**: forward **UDP** port 28740 to this machine (ASUS: WAN >
   Virtual Server / Port Forwarding, protocol UDP).
 
@@ -73,7 +78,8 @@ The log says `First run: open one of these in a browser to set up
 Periscope`, with `https://periscope.example.com/setup#XXXXX-XXXXX-XXXXX`
 first and a QR code of it. Open it (the setup code comes with the link) and
 make your admin account. The code only works until an admin exists, so nobody who finds the
-server first can take it.
+server first can take it. `docker ps` shows the container as healthy once
+the server answers (the image checks itself with `periscope-server health`).
 
 Then, in **Server > Connection** on the web page, it should show
 your public address and the relay address as set. Consider turning on
@@ -106,6 +112,18 @@ everything in one folder has the same owner). On start it gives its data
 folder to that user, so a folder on the host works as well as a volume,
 even one Docker made owned by root. Starting it with compose's `user:`
 instead works too; then the folder must already be that user's.
+
+## Locked out
+
+If the only admin can't sign in (a forgotten password, or a lost phone and
+recovery codes), make a one-time reset link on the server's machine:
+
+```sh
+docker exec -u 1000 periscope periscope-server reset-password <username>
+```
+
+Add `--two-step-off` to turn two-step verification off for that account
+too. See [Locked out](https://github.com/TraceApps/periscope/blob/dev/docs/server.md#locked-out).
 
 ## Where things are
 

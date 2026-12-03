@@ -5,7 +5,9 @@ About**, under Updates.
 
 - **Android** downloads the new APK and hands it to Android's installer. The
   first time, Android asks you to allow Periscope to install apps.
-- **Linux** replaces the AppImage you're running and restarts it.
+- **Linux** replaces the AppImage you're running and restarts it. If
+  Periscope can't write to the AppImage's folder, it says so: download the
+  new version from the releases page instead.
 - **Windows** unpacks the new version beside its own folder first (a damaged
   download or a folder it can't write next to is said then, and nothing
   changes), then swaps the two folders as it closes and restarts, keeping the

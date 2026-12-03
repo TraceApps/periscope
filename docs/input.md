@@ -82,9 +82,11 @@ type straight away.
 first button, in the app, in the browser viewer and on the web console's
 desktop page, as Microsoft's Remote Desktop brings up its connection bar.
 Left and Right move along it (Home and End to its ends), Enter or Space
-presses a button, and
-**Esc** puts it away, your typing going back to the computer. The toolbar
-stays open while the keyboard is on it.
+presses a button, Up and Down move through an open menu, and
+**Esc** closes the menu, then puts the toolbar away, your typing going back
+to the computer. The toolbar stays open while the keyboard is on it and
+folds away 3 seconds after the keyboard leaves it. AltGr+Home isn't taken:
+it goes to the computer as usual.
 
 If a key misbehaves, **Show Input Log** (Settings > About > Diagnostics)
 lists every key Periscope sends, which is useful in a bug report.

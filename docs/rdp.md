@@ -18,6 +18,9 @@ Sound comes through from Windows, GNOME and xrdp. KDE's Remote Desktop
   certificate fingerprint and asks whether to trust it. If it ever changes,
   Periscope warns you before sending your password. Trusted certificates are
   listed under **Settings > Security**.
+- **When it can't sign in**, or the computer ends the session, Periscope
+  says why in plain words, with what to do: see
+  [Troubleshooting](troubleshooting.md#rdp).
 
 ## The desktop
 
@@ -110,8 +113,8 @@ With Windows, **files copy and paste like text**:
   them in Explorer, or tap **Paste Now** to send Ctrl+V.
 
 KDE's krdp shares text only. See [Files](files.md) for the other ways,
-including a folder the remote sees as a drive (**Share a Folder**) and the
-SFTP file browser.
+including a folder the remote sees as a drive (**Share a Folder**, on
+Android and Linux; not in the Windows app) and the SFTP file browser.
 
 ## Remote Desktop Gateway
 

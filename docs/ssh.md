@@ -7,7 +7,9 @@ While it connects, the connecting page shows each step, a hint if it's slow,
 and **Cancel**. If the connection drops (not when you `exit`), it signs in
 again by itself, up to three times, 2, 4 then 8 seconds apart, with the
 terminal and its scrollback kept and a note counting down (**Reconnect Now**,
-or **Cancel** to stop). After the third try, or after an exit, a bar over the
+or **Cancel** to stop). A password you typed (not saved) is kept in memory
+until the terminal closes or the app locks, so the tries don't ask for it
+again; it's never saved. After the third try, or after an exit, a bar over the
 terminal says so with **Reconnect**. The terminal stays on screen under it,
 so what it last printed can still be read, scrolled and copied, and
 Reconnect carries on in the same terminal with the scrollback above the new
@@ -85,7 +87,9 @@ capitals. Output that arrives while it's open is searched too.
 ## Snippets
 
 Save commands you type often under **Settings > Terminal > Snippets**, then
-send one from the terminal's lightning button.
+send one from the terminal's lightning button. Deleting a snippet says so
+("Logs deleted.", for a snippet named Logs) with **Undo** for a few seconds, in the app and the web
+console.
 
 ## Files
 
@@ -102,6 +106,13 @@ is connected:
 | Local | `ssh -L` | A port on this device reaches something from the server's side |
 | Remote | `ssh -R` | A port on the server reaches something on this side |
 | SOCKS | `ssh -D` | A proxy on this device that goes out through the server |
+
+**Target Host** is a name or address only: no `http://`, path or spaces, and
+the port goes in **Target Port** (an IPv6 address in brackets when it has
+one); the form says so before saving. An exact copy of another forward is
+refused, and a port below 1024 on this device says first that it needs
+administrator rights (on Linux and Android). Editing a forward that's running
+keeps it running, started again with the changes.
 
 ## Connecting through another SSH host
 

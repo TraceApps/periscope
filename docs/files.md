@@ -145,11 +145,20 @@ On a phone or tablet, "this device" is Periscope's own folder; use
 
 Opened from a terminal, the browser starts in the folder the terminal is in.
 
+Renaming something, or making a folder, with a name that's already taken
+is refused with "Something by that name is already there.", in the app,
+the web console and the browser viewer. In a Windows folder a change of
+capitals only (`report.pdf` to `Report.pdf`) is a rename and goes through.
+
 The web console's file browser works the same way: titled **Files on**
 the machine's name, **Refresh**, **Download** in each file's menu, a row for
 each file in Transfers (sent, Failed or Canceled, the rest of the queue
 still sent after one fails), "report.pdf sent to Desk." once they're
-through, and a folder that won't open says so with **Try Again**. Uploads
+through, and a folder that won't open says so with **Try Again**. Connecting
+shows its steps with **Cancel**; a host that can't be reached says
+**Couldn't Connect** in plain words, with **Details**, **Try Again** and
+**Wake and Connect**; and a connection that drops says so with
+**Reconnect** and **Change Sign-In**, as the web terminal does. Uploads
 through the web console go up to 100 MB each to a computer (1 GB over a
 terminal's SFTP); a bigger file is marked Failed with "Up to 100 MB at a
 time." before anything is sent.
@@ -181,7 +190,9 @@ file browser for those.
 **Share a Folder** (Settings > Remote Desktop, or per host) shows a folder
 from this device to a Windows remote as a drive: it appears under This PC as
 *Periscope on (your device)*, and at `\\tsclient\Periscope`. Files go in and
-out through **Shared Files** in the session menu. On a computer the folder
+out through **Shared Files** in the session menu; adding a file whose name
+is already there asks first (**Skip**, **Keep Both** or **Replace**). On a
+computer the folder
 is Periscope's folder in Downloads unless you choose another. The Windows
 app can't share a folder with a remote desktop, so it doesn't offer Share a
 Folder or Shared Files (Settings says why); send files with Periscope Agent

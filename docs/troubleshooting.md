@@ -68,6 +68,17 @@ the Remote Desktop Gateway refused. **Details** has the protocol's own
 words. None of these is tried again by itself: the same again gets the same
 answer, and trying a turned-down password again can lock the account.
 
+**The computer ended the session.** It says why in a sentence: someone else
+connected to the PC ("Someone else connected to Desk, which ended this
+session."), it was idle too long, its time limit ran out, the session was
+signed out, an administrator ended it, or it was shutting down. **Details**
+has the protocol's own words.
+
+**"Periscope stopped this session after an internal error."** Something in
+the session went wrong on this device (a message from the computer it
+couldn't read, say). **Reconnect** starts it again; if it keeps happening,
+send a log (see [Sending a log](#sending-a-log)).
+
 ## VNC
 
 **A Mac says it needs a username.** Enter the Mac's own username and
@@ -88,12 +99,18 @@ and the network were doing.
 **The tray icon is blank.** Older agents drew a dark icon that disappears on
 a dark panel; update the agent (on the server, **Deploy > Update All**).
 
-**"Couldn't take the screen", or the picture never comes.** The agent needs
-the desktop's remote desktop portal. On KDE Plasma, only one program can
-control the desktop remotely at a time: if KDE's own Remote Desktop (krdp)
-is running, the agent takes over when someone connects. The first
-connection after installing may show a prompt on the computer asking to
-allow screen sharing; allow it once and it's remembered.
+**"… couldn't share its screen", or the picture never comes.** The computer
+let you in but couldn't give its screen; **Details** has its reason. The
+agent needs the desktop's remote desktop portal. On KDE Plasma, only one
+program can control the desktop remotely at a time: if KDE's own Remote
+Desktop (krdp) is running, the agent takes over when someone connects. The
+first connection after installing may show a prompt on the computer asking
+to allow screen sharing; allow it once and it's remembered. Other reasons:
+no monitor; the share refused at the computer, or stopped there with the
+desktop's own **Stop** ("sharing was stopped at the computer"); the desktop
+not answering within 15 seconds (a minute while it asks someone there); no
+session bus for the agent to reach the desktop through. The agent takes the
+screen again the next time someone connects.
 
 **The clipboard isn't shared.** The agent needs the desktop's data control
 protocol, which KDE Plasma, Sway and Hyprland have and GNOME doesn't yet.
@@ -160,12 +177,49 @@ asked again by itself: **Try Again** asks once more.
 app, then type the code the computer shows. Or turn off **Ask Every Time**
 in the agent's settings (its tray icon).
 
+**Uninstalling the service says it couldn't be removed.** Nothing else was
+undone, so the service still runs. Remove it at the computer with `sudo
+periscope-agent uninstall-service` (Linux), or `periscope-agent
+uninstall-service` from an administrator's prompt (Windows).
+
+**A Linux service's update fails with "Read-only file system".** It was
+installed by an agent of 1.0.0-dev15 or earlier, which can't update itself.
+Run the install command from **Add Computer** on it once (or `sudo
+periscope-agent install-service` with the new agent); later updates work.
+See [Keeping agents up to date](server.md#keeping-agents-up-to-date).
+
 **The web console shows a computer Asleep while it's on** (its saved host,
 reached over the network, shows it online). Its agent lost the server while
 the computer woke and didn't connect again; agents from v1.0.0-dev15 give up
 on a connection that stops answering within seconds and try again. Restart
 the agent (or the computer) once, so it connects, then update it (on the
 server, **Deploy > Update All**).
+
+## The app
+
+**Saving a host asks "Save Without the Password?"** (Linux). There's no
+system keychain to keep it in: desktops such as i3, sway or Hyprland may run
+none. Install and start GNOME Keyring or KWallet, then save the password
+again. Until then Quick Connect still connects with the password you type.
+If the app lock says "The system keychain is locked or unavailable", unlock
+or start the keychain and try again; the try doesn't count as a wrong PIN.
+See [Security and backups](security.md#what-periscope-keeps-and-where).
+
+**Signing in says the server's certificate isn't trusted.** The server's
+HTTPS certificate is self-signed, expired or for another name. Give it a
+certificate from a public authority (Caddy and most reverse proxies get one
+from Let's Encrypt by themselves), or use its `http://` address on your own
+network. An `https://` address on a server that doesn't speak HTTPS says to
+use `http://`.
+
+**Syncing says to update the Periscope app.** The server was restored from a
+backup, or someone used **Delete from the Server**, and an app from before
+1.0.0-dev16 can't sync to it without undoing that. Update the app on every
+device; update them before restoring a server.
+
+**"The sync passphrase was changed on …"** Another device used **Change Sync
+Passphrase**. Turn syncing off and on again on this device with the new
+passphrase.
 
 ## Periscope Server
 
@@ -211,7 +265,24 @@ ghcr.io`).
 
 **Locked out by two-step verification.** Use one of your recovery codes
 (**Use a Recovery Code** on the sign-in page). If you have none, another
-admin can turn it off for you in **People**.
+admin can turn it off for you in **People**. With no other admin, whoever
+runs the server makes a reset link on its machine:
+`periscope-server reset-password <username> --two-step-off` (see
+[Locked out](server.md#locked-out)).
+
+**The only admin forgot their password.** **Forgot Password?** sends a
+reset link when the server can send email. Without email, run
+`periscope-server reset-password <username>` on the server's machine (see
+[Locked out](server.md#locked-out)).
+
+**"You have 20 terminals and file sessions open."** Each person can have 20
+web terminals and file sessions open at once. Close one (or a tab that has
+one) to open another.
+
+**The container never shows as healthy.** `docker ps` shows the server
+healthy once it answers on its own machine, after up to two minutes for a
+database upgrade or a restore. If it stays unhealthy, `docker logs
+periscope` says why it didn't start.
 
 ## In a browser
 

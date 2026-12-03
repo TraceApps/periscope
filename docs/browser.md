@@ -8,7 +8,8 @@ to install.
 
 - **Through your [Periscope Server](server.md):** sign in to its web page,
   find the computer in **Computers**, and press **Connect**. It opens in a tab
-  of its own (in the same window when the web console is
+  of its own, one per computer: Connect on a computer already open brings
+  that tab forward (in the same window when the web console is
   [installed on a phone or tablet](server.md#on-your-home-screen)).
 - **On the same network, without a server:** open `http://<computer>:8740`.
   The computer asks how you'd like in, as it does for the app (pairing, a
@@ -20,7 +21,10 @@ first picture), with **Cancel**. If it can't
 connect, or the session ends, it says why, with **Back to Computers**,
 **Try Again** or **Reconnect**, and **Wake and Connect** when the computer is
 asleep and yours to wake. The app and the web console's remote desktop and
-terminal show the same.
+terminal show the same. When someone at the computer says no (or doesn't
+answer in time), it says "Desk didn't let this browser in. Someone there said
+no, or didn't answer in time." with **Try Again** and **Back to Computers**;
+nothing asks them again by itself.
 
 It's tested in Chrome and Vivaldi; other Chromium-based browsers (Edge,
 Brave) are the same underneath, and get the most (clipboard pictures,
@@ -44,7 +48,8 @@ focused, as in the app and on the web console's desktop page: Left and
 Right move along it (Home and End to its ends), Up and Down move through an
 open menu, and
 **Esc** closes the menu, then the toolbar, and your typing goes back to the
-computer. Keys pressed on the toolbar, its menus and its cards stay in the
+computer. The toolbar stays open while the keyboard is on it and folds away
+3 seconds after it leaves; AltGr+Home still goes to the computer. Keys pressed on the toolbar, its menus and its cards stay in the
 page. Session Info, Disconnect and the Files questions keep the keyboard
 inside them while they're open, and **Esc** closes them.
 

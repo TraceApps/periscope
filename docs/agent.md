@@ -276,7 +276,8 @@ point at it:
 **Connection Notices** (on by default) also says when someone connects and
 when they leave, as notifications; a viewer whose connection drops and comes
 straight back isn't announced twice. Turn it off on the settings page, or on
-the computer's page in the app or the web console.
+the computer's page in the app or the web console (not while someone is
+being helped on the computer).
 
 Its menu has:
 
@@ -372,30 +373,8 @@ In a session:
   computer always takes them back, it ends when you disconnect, and it's
   in the server's Activity. An admin can turn it off for everyone in
   **Server > Features**.
-- **Lock on Disconnect** (the session menu, app and browser viewer) locks
-  the computer when you disconnect, so whoever comes to it next doesn't
-  find your session open. Each computer has a default for it on its page in
-  the app and the web console (off unless turned on); the menu changes it
-  for your session only, and a reconnect keeps your choice. Disconnecting,
-  or **End Session** from Sessions, locks it at once; closing or reloading
-  the browser tab counts as a drop (a reload is back at once), and a
-  connection that drops locks it about 50 seconds after it goes (the agent notices a drop
-  after about 20 seconds, then gives the viewer 30 more to come back). The menu item is offered
-  only to the computer's owner and admins, but the computer's default
-  locks it after anyone who can control it; never after someone who may
-  only watch, and never in a help session (someone who may only watch
-  taking over within the wait doesn't stop it; a restart of the agent in
-  the wait doesn't either). It locks the session in front: on Linux
-  `loginctl lock-session` for seat0's active session when the agent runs
-  as the service, or for its own person's session when it runs as them,
-  and it counts as locked only once the session says so (a text console,
-  or a desktop with no screen locker running, is recorded as not locked,
-  with why); on Windows LockWorkStation in the signed-in person's session
-  at the console. At the sign-in screen there's nothing to lock, and
-  nothing is recorded. Each lock (and the default changing) is in the
-  server's Activity. For trying it on a
-  computer that mustn't lock, start the agent with `PERISCOPE_DRY_LOCK=1`:
-  it logs and reports what it would lock instead.
+- **Lock on Disconnect** (the session menu) locks the computer when you
+  leave; see [Lock on Disconnect](#lock-on-disconnect).
 - **Game Mode** (the session menu) puts smooth motion and the least delay
   first, for games; see [In a Browser](browser.md#games). It's
   remembered for each computer.
@@ -406,8 +385,46 @@ In a session:
 - **Changing networks** (Wi-Fi to mobile data and back) doesn't end the
   session: it reconnects by itself, keeping the last picture on screen with
   a small **Reconnecting** note, and comes back on the monitor you were on.
-  If another of your devices connects to the same computer, this one says
-  so and stays off, rather than taking it back.
+  Only this same session is let straight back in. Connecting to a computer
+  someone else is using asks first ("Desk Is In Use", with **Connect
+  Anyway**). If another device (or another tab) takes the computer over, this
+  one says so and stays off, with **Connect Here** to take it back when you
+  choose. Someone who may do less there (a share link's guest, a watch-only
+  share) can't take over: they're connected once the other person leaves.
+  Apps and viewers older than 1.0.0-dev16 aren't asked and take over as they
+  always did.
+
+### Lock on Disconnect
+
+**Lock on Disconnect** (the session menu, in the app and the browser viewer)
+locks the computer when the last person controlling it leaves, so whoever
+comes to it next doesn't find that session open.
+
+- **Where it's set:** each computer has a default on its page in the app and
+  the web console (off unless turned on), for its owner and admins. They
+  can also change it for their own session from the session's menu; a
+  reconnect keeps that choice.
+- **When it locks:** **Disconnect**, or **End Session** from Sessions, locks
+  at once. Closing or reloading the browser tab counts as a drop (a reload
+  comes straight back). A dropped connection locks about 50 seconds after it
+  goes: the agent notices a drop after about 20 seconds, then gives the
+  viewer 30 more to come back. Someone who may only watch taking over within
+  that wait doesn't stop it, and neither does the agent restarting.
+- **When it doesn't:** never after someone who may only watch, never in a
+  help session, and not at the sign-in screen, where there's nothing to lock
+  (nothing is recorded then).
+- **How it locks:** on Linux, `loginctl lock-session` for the session in
+  front (seat0's active session when the agent runs as the service, its own
+  person's when it runs as them), counted as locked only once the session
+  says it is: a text console, or a desktop with no screen locker running, is
+  recorded as not locked, with why. On Windows, LockWorkStation in the
+  signed-in person's session at the console (built, not yet tried on a PC).
+
+The notice at the computer says it will lock when they disconnect, and each
+lock (and each change of the default) is in the server's Activity. For
+trying it on a computer that mustn't lock, start the agent with
+`PERISCOPE_DRY_LOCK=1` (for testing only): it logs and reports what it would
+lock instead.
 
 ### Video codec
 
@@ -447,6 +464,11 @@ tray icon, whose menu has a **Stop** for each (see
 [The tray icon and settings](#the-tray-icon-and-settings)). A help session's
 window says so too: type `/stop` there and press Enter.
 
+Pressing **Stop** on the desktop's own screen-sharing indicator (GNOME, KDE)
+ends the viewer's session: they're told "couldn't share its screen: sharing
+was stopped at the computer", and the screen isn't taken again until someone
+connects again.
+
 When the computer will lock as someone leaves (Lock on Disconnect), the
 notice that they connected says so ("It locks when they disconnect."), and
 turning it on or off during their session is said too.
@@ -481,6 +503,12 @@ without a server, open `http://<computer>:8740`. See [In a Browser](browser.md).
 
 Either way the agent stops, its program, service, app menu entry and icons
 are removed, and the computer leaves the server's list.
+
+An agent installed as the service starts its removal first. If that can't
+be started, the settings page (or the server) says so and nothing else is
+undone: remove it with `sudo periscope-agent uninstall-service` on Linux,
+or `periscope-agent uninstall-service` from an administrator's prompt on
+Windows.
 
 ## Logs
 
@@ -535,8 +563,8 @@ same way as `AGENT_DEBUG` above (on Windows, on the service's environment):
 | `PERISCOPE_GPU_PATH=0` | Windows: turns the GPU path (NVIDIA's encoder fed straight from the screen) off, as a `no-gpu-path` file in the settings folder does. |
 | `AGENT_NO_DMABUF=1` | Linux: takes the screen through shared memory rather than GPU buffers. |
 | `PERISCOPE_CAPTURE=drm` | Linux, run as root: reads the display's framebuffers directly (DRM/KMS), for trying that way beside a desktop session. |
-| `PERISCOPE_DRY_LOCK=1` | Lock on Disconnect only logs what it would do (see above). |
-| `PERISCOPE_POWER_DRY_RUN=1` | Sleep, Restart and Shut Down only log what they would run, and answer as if they had. |
+| `PERISCOPE_DRY_LOCK=1` | For testing only: Lock on Disconnect only logs what it would do (see above). |
+| `PERISCOPE_POWER_DRY_RUN=1` | For testing only: Sleep, Restart and Shut Down only log what they would run, and answer as if they had. |
 | `AGENT_PATTERN=<fps>` | Streams a moving test picture at that many frames a second instead of the screen; `AGENT_PATTERN_MONITORS=2` adds a still second monitor. |
 | `AGENT_TRACE_INPUT=1` | Logs every input event and the channel it came on. |
 | `AGENT_LET_GO=<seconds>` | How long the screen is kept after the last viewer leaves (for testing). |

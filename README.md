@@ -187,7 +187,7 @@ the agent and server are newer, working daily, and changing fast.
 | RDP microphone | Written; untested against Windows |
 | Remote Desktop Gateway | Written; untested against a gateway |
 | Foldable and tablet layouts | Working |
-| In-app updates | Working: APK on Android, AppImage on Linux, installer or zip on Windows |
+| In-app updates | Working: APK on Android, AppImage on Linux, installer or zip on Windows (the Windows update that puts the old version back if the new one fails: built, not yet tried on a PC) |
 
 ### Periscope Agent and Periscope Server
 
@@ -207,7 +207,9 @@ the agent and server are newer, working daily, and changing fast.
 | Ways in: pairing with a typed code, allow once, password, one-time code, ask every time (Allow, Allow 10 Min, View Only or Deny at the computer) | Working; the Windows question tried on Windows 11 (VM) |
 | Tray icon and a settings page on the computer | Working |
 | Uninstall from the computer, or by an admin from the server | Working |
-| Server in Docker: accounts, roles, invites, password policy | Working |
+| Server in Docker: accounts, roles, invites, password policy, a health check | Working |
+| Signed-In Devices (End, End All Others), and `periscope-server reset-password` for a locked-out admin | New |
+| Alerts: a computer offline, failing backups, a filling disk (webhook or email) | Offline alerts working; backup and disk alerts new |
 | Two-step verification (authenticator codes, recovery codes) | Working |
 | Single sign-on (OpenID Connect: Authentik, Authelia, Keycloak, Pocket ID, Google; tested against Dex) | Working |
 | Adding computers: install links, deploy keys for many, shared computers | Working |
@@ -216,8 +218,10 @@ the agent and server are newer, working daily, and changing fast.
 | Get Help in any computer's browser: watch-only screen sharing with pointing and chat (Windows, Mac, Chromebook, Linux) | New; tested in Chromium |
 | Periscope Help for Windows: control for one session from a download, nothing installed, handed over from watching without a new code | New; tried on Windows 11 (VM); unsigned |
 | Keep Periscope Agent after being helped (asks every time), and a tip on RDP and VNC hosts for adding it | New |
-| Get Help on an Android phone: its screen shared, taps and typing through Accessibility, files both ways, its sound | New; first tries on a real phone |
+| Get Help on an Android phone: its screen shared, taps and typing through Accessibility, files both ways, its sound | New; first tries on a real phone (this release's notifications, chat replies from them, and control turning itself off afterward: tested, not yet tried on a phone) |
 | Block Keyboard and Mouse while helping (owners and admins; Ctrl+Alt+Del takes them back) | Working on Linux (X11); Windows built, not yet tried on a PC |
+| Sleep, Restart and Shut Down through the agent, no SSH login needed | New; Windows built, not yet tried on a PC |
+| Lock on Disconnect (the computer locks when the last person controlling it leaves) | New; Linux tried without locking (a dry run); Windows built, not yet tried on a PC |
 | Activity log | Working |
 | Server backups: scheduled in the server's own time zone, downloads locked with a passphrase (`age -d` opens them), fresh copies fetched from elsewhere with a token | New |
 | Web console: SSH terminals and RDP/VNC desktops in the browser (an admin turns it on), with the app's terminal settings, Trusted Servers and Files at the shell's folder | Working |
@@ -297,9 +301,10 @@ The server's settings, all optional but the first two:
 | `PERISCOPE_STUN` | Cloudflare's and Google's | Public address services for direct connections across the internet, or `off`. |
 | `PERISCOPE_SMTP_*` | - | Email for invites, password resets and alerts. |
 | `PERISCOPE_OIDC_*` | - | A single sign-on provider (Authentik, Authelia, Keycloak, Pocket ID, Google). |
-| `PERISCOPE_ALERT_WEBHOOK` | - | Where alerts go when a watched computer goes offline (ntfy, Gotify, Apprise, Discord, Slack). |
+| `PERISCOPE_ALERT_WEBHOOK` | - | Where alerts go: a watched computer offline, failing backups, a filling disk (ntfy, Gotify, Apprise, Discord, Slack). |
 | `PERISCOPE_BACKUP_SCHEDULE` | - | Server backups: `off`, `daily`, `weekly` or `monthly`. |
 | `TZ` | system's (UTC in the container) | The server's time zone, which scheduled backups follow (e.g. `Europe/Berlin`). |
+| `PERISCOPE_TRUSTED_PROXIES` | - (one proxy) | How many reverse proxies stand in front, so sign-in limits and Activity see real addresses: `2` for a tunnel in front of a proxy, `0` for none. |
 
 Env values take priority over the web page's Server settings and lock them there. The full list, with every option, is in [Settings from the environment](docs/server.md#settings-from-the-environment).
 
