@@ -85,7 +85,7 @@ void main() {
 
   test('the web terminal keeps the last try\'s reason behind Details', () {
     expect(terminal, contains('technical = lastTry;'));
-    expect(terminal, contains("if (reconnecting && m.network) { lastTry = [plain, m.error].filter(Boolean).join('\\n'); return; }"));
+    expect(terminal, contains("if (reconnecting && m.network) { lastTry = [plain, m.error].filter(Boolean).join('\\n'); lastAsleep = mayBeAsleep(m.error); return; }"));
     expect(terminal, isNot(contains("technical={stage === 'failed' ? technical : ''}")));
   });
 

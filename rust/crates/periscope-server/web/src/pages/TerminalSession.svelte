@@ -18,7 +18,7 @@
   import SessionState from '../lib/SessionState.svelte';
   import Reconnecting from '../lib/Reconnecting.svelte';
   import { t } from '../lib/i18n.js';
-  import { describeNetworkError } from '../lib/net-errors.js';
+  import { describeNetworkError, mayBeAsleep } from '../lib/net-errors.js';
   import { folderFromOsc7 } from '../lib/terminal-folder.js';
   import { withModifiers, terminalShortcut } from '../lib/term-keys.js';
   import { secondPassword } from '../lib/second-password.js';
@@ -70,6 +70,18 @@
   // Why the last reconnect try didn't get in: behind Details once the tries
   // run out, as the app's.
   let lastTry = '';
+  // The end (or the last reconnect try) was the host saying nothing at all
+  // (timed out, no route to it), as a sleeping one does: Wake and Connect
+  // is offered beside Reconnect, first try or a drop, as the app's.
+  let asleep = $state(false);
+  let lastAsleep = false;
+  const canWake = $derived(asleep && !!host?.mine && !!host?.options?.mac);
+  // Ended with the terminal in view: woken, then the same terminal again
+  // (Reconnect's way); not in yet: the sign-in, with the wake over it.
+  function wakeNow() {
+    if (stage === 'failed') stage = 'form';
+    waking = true;
+  }
   let ask = $state(null);
   let screen;
   let socket = null;
@@ -259,6 +271,7 @@
   // up, with a note, until it's back.
   function connect(trust, retry = false) {
     error = '';
+    asleep = false;
     ask = null;
     prompts = null;
     if (!retry) {
@@ -267,6 +280,7 @@
       attempts = 0;
       technical = '';
       lastTry = '';
+      lastAsleep = false;
       stage = 'connecting';
     }
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -295,6 +309,7 @@
           prompts = null;
           readyAt = Date.now();
           lastTry = '';
+          lastAsleep = false;
           if (asked) { asked = false; attempts = 0; }
           if (reconnecting) { reconnecting = false; say(t('sessionReconnected')); }
           stage = 'terminal';
@@ -318,9 +333,10 @@
           // behind Details.
           const plain = m.network ? describeNetworkError(m.error, host?.address ?? '', host?.port ?? 22) : null;
           // Still out of reach while reconnecting: the next try may find it.
-          if (reconnecting && m.network) { lastTry = [plain, m.error].filter(Boolean).join('\n'); return; }
+          if (reconnecting && m.network) { lastTry = [plain, m.error].filter(Boolean).join('\n'); lastAsleep = mayBeAsleep(m.error); return; }
           error = plain ?? m.error;
           technical = plain ? m.error : '';
+          asleep = !!m.network && mayBeAsleep(m.error);
           reconnecting = false;
           // Not reached: the page that says so. Refused: the sign-in, to
           // change what was typed.
@@ -361,6 +377,7 @@
       stage = 'ended';
       error ||= t('sessionConnectionLost');
       technical = lastTry;
+      asleep = lastAsleep;
       return;
     }
     attempts++;
@@ -386,6 +403,7 @@
     drop();
     stage = 'ended';
     error ||= t('sessionConnectionLost');
+    asleep = lastAsleep;
   }
 
   // Reconnect was pressed: once in, a later drop gets its three tries anew.
@@ -401,6 +419,7 @@
     if (!hasTerm) { connect(null); return; }
     technical = '';
     lastTry = '';
+    lastAsleep = false;
     attempts = 1;
     asked = true;
     retryAt = 0;
@@ -646,7 +665,7 @@
 {:else if (stage === 'ended' || stage === 'failed') && host && !endedInView}
   <SessionState inline kind={stage} name={host.label} detail={error || (stage === 'ended' ? t('sessionEndedDetail') : '')} {technical}
     onRetry={stage === 'failed' ? () => connect(null) : again}
-    onWake={stage === 'failed' && host.mine && host.options?.mac ? () => { stage = 'form'; waking = true; } : null}
+    onWake={canWake ? wakeNow : null}
     onBack={onBack ? () => { close(); onBack(); } : null} backLabel={t('sessionBackToComputers')}
     onEdit={() => { drop(); stage = 'form'; }} editLabel={t('sessionChangeSignIn')} />
 {:else if error}
@@ -713,14 +732,16 @@
   {#if endedInView}
     <!-- Ended, the terminal still there to read, scroll and copy from (as a
          desktop terminal keeps a closed session's output): what happened,
-         then the ended page's own ways on, Reconnect last. -->
+         then the ended page's own ways on, Reconnect last, or Wake and Connect
+         last when the host may be asleep (as the app's). -->
     <div class="ended-bar" role="alert">
       <span class="ended-what"><Icon name="link-break" size={18} /><span>{error || t('sessionEndedDetail')}</span></span>
       <span class="ended-acts">
         {#if technical}<button class="button text small" type="button" aria-expanded={endedDetails} onclick={() => (endedDetails = !endedDetails)}>{endedDetails ? t('sessionHideDetails') : t('sessionDetails')}</button>{/if}
         {#if onBack}<button class="button text small" type="button" onclick={() => { close(); onBack(); }}>{t('sessionBackToComputers')}</button>{/if}
         <button class="button text small" type="button" onclick={() => { drop(); stage = 'form'; }}>{t('sessionChangeSignIn')}</button>
-        <button class="button primary small" type="button" onclick={again}>{t('sessionReconnect')}</button>
+        <button class="button small" class:primary={!canWake} type="button" onclick={again}>{t('sessionReconnect')}</button>
+        {#if canWake}<button class="button primary small" type="button" onclick={wakeNow}><Icon name="lightning" size={16} />{t('hostsWakeAndConnect')}</button>{/if}
       </span>
       {#if technical && endedDetails}<pre class="ended-technical">{technical}</pre>{/if}
     </div>
@@ -800,7 +821,7 @@
 {/if}
 
 {#if waking}
-  <WakeFlow {host} mode="connect" ask={false} onDone={(r) => { waking = false; if (r === 'up' || r === 'anyway') connect(null); }} />
+  <WakeFlow {host} mode="connect" ask={false} onDone={(r) => { waking = false; if (r === 'up' || r === 'anyway') { if (stage === 'ended') again(); else connect(null); } }} />
 {/if}
 
 

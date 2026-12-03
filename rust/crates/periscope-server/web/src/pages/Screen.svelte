@@ -7,7 +7,7 @@
   import Select from '../lib/Select.svelte';
   import { api } from '../lib/api.js';
   import { t } from '../lib/i18n.js';
-  import { describeRdpError } from '../lib/net-errors.js';
+  import { describeRdpError, mayBeAsleep } from '../lib/net-errors.js';
   import { bytes } from '../lib/health.js';
   import PasswordInput from '../lib/PasswordInput.svelte';
   import { scancode, keysym } from '../lib/keys.js';
@@ -76,6 +76,10 @@
   let host = $state(null);
   // Waking the host after it didn't answer, as the app's Wake and Connect.
   let waking = $state(false);
+  // The last try ended with the host saying nothing at all (timed out, no
+  // route to it), as a sleeping one does: Wake and Connect is offered on the
+  // page that says so, first try or a drop, as the app's (mayBeAsleep).
+  let asleep = $state(false);
   let stage = $state('form');
   let username = $state('');
   let password = $state('');
@@ -405,16 +409,22 @@
     close();
     error = '';
     technical = '';
-    if (!creds) { stage = 'form'; return; }
+    if (!refill()) { stage = 'form'; return; }
+    connect(null);
+  }
+  // What signed in last, back in the form (its password was cleared once in).
+  function refill() {
+    if (!creds) return false;
     ({ username, password, domain, auth, gatewayPassword, useDrive } = creds);
     options = { ...creds.options };
-    connect(null);
+    return true;
   }
 
   function connect(trust, retry = false, counted = true) {
     signingIn = false;
     error = '';
     technical = '';
+    asleep = false;
     ask = null;
     leaving = false;
     if (!retry) {
@@ -523,6 +533,7 @@
           if (afterEnd(m, { hadPicture, haveSignIn: !!creds, attempts, refusedOnRetry }) === 'retry') {
             error = m.error ?? '';
             technical = m.technical ?? '';
+            asleep = mayBeAsleep(m.technical ?? m.error);
             reconnect();
             return;
           }
@@ -534,6 +545,9 @@
             : refusedOnRetry && !m.final ? t('sessionSignInRefused', { detail: m.error ?? t('sessionClosedByServer') })
             : m.error ?? (hadPicture && attempts >= MAX_RETRIES ? t('sessionConnectionLost') : ''));
           technical = m.technical ?? (onPurpose && hadPicture ? m.error ?? '' : '');
+          // Not when the computer said why (a code, an end made there, a
+          // sign-in turned down): only a network failure, as the app's.
+          asleep = !said && !onPurpose && !refusedOnRetry && mayBeAsleep(m.technical ?? m.error);
           finish(m.type === 'closed' || hadPicture ? 'ended' : 'failed');
         }
       } else {
@@ -1819,7 +1833,7 @@
 {#if host && (stage === 'ended' || stage === 'failed')}
   <SessionState kind={stage} name={host.label} detail={error || (stage === 'ended' ? t('sessionEndedDetail') : '')} {technical} picture={lastPicture} os={hostOs}
     onBack={() => { close(); onBack(); }} backLabel={t('sessionBackToComputers')} onRetry={again}
-    onWake={stage === 'failed' && host.mine && host.options?.mac ? () => { close(); stage = 'form'; waking = true; } : null}
+    onWake={asleep && host.mine && host.options?.mac ? () => { close(); refill(); stage = 'form'; waking = true; } : null}
     onEdit={() => { close(); stage = 'form'; }} editLabel={t('sessionChangeSignIn')} />
 {/if}
 

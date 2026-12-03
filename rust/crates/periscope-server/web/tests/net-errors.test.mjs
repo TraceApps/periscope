@@ -46,3 +46,18 @@ test('an RDP failure code in plain words, as the app words it', async () => {
   assert.equal(describeRdpError(null, 'Desk'), null);
   assert.equal(describeRdpError('something-new', 'Desk'), null);
 });
+
+test('only a machine that says nothing may be asleep (the app has the same cases)', async () => {
+  const { mayBeAsleep } = await import('../src/lib/net-errors.js');
+  assert.equal(mayBeAsleep('could not connect: Connection timed out (os error 110)'), true);
+  assert.equal(mayBeAsleep('No route to host (os error 113)'), true);
+  // The server's own words when a host says nothing (gateway.rs).
+  assert.equal(mayBeAsleep("192.0.2.5:22 didn't answer in time."), true);
+  // Refused means it's awake, with nothing on that port; a name that
+  // doesn't resolve isn't a sleeping machine either, nor an agent cut short.
+  assert.equal(mayBeAsleep('Connection refused (os error 111)'), false);
+  assert.equal(mayBeAsleep('Failed host lookup: nas.lan'), false);
+  assert.equal(mayBeAsleep('the agent at 192.0.2.4:28740 was reached, but the connection stopped after its first packets'), false);
+  assert.equal(mayBeAsleep(''), false);
+  assert.equal(mayBeAsleep(null), false);
+});

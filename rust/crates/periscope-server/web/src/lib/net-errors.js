@@ -25,6 +25,17 @@ export function describeNetworkError(error, host, port) {
   return null;
 }
 
+// Whether [error] is a machine not answering at all (timed out, no route to
+// it), which a sleeping machine does, so waking it may help: Wake and
+// Connect is offered then, as the app's mayBeAsleep. Not a refusal (a machine
+// that refuses a connection is awake), and not a name that doesn't resolve.
+export function mayBeAsleep(error) {
+  const lower = String(error ?? '').toLowerCase();
+  const code = osCode(lower);
+  return ['timed out', 'timeout', "didn't answer in time", 'no route to host', 'host is unreachable'].some((p) => lower.includes(p))
+    || [110, 10060, 113, 10065].includes(code);
+}
+
 // An RDP failure's code (periscope-rdp's failure.rs, sent by the server as
 // `code`) in plain words with the way forward: the same strings as the app's
 // describeRdpError. Null for no code, or one this page doesn't know.

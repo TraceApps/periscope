@@ -103,6 +103,10 @@ void main() {
     // doesn't resolve isn't a sleeping machine either.
     expect(mayBeAsleep('Connection refused (os error 111)'), isFalse);
     expect(mayBeAsleep('Failed host lookup: nas.lan'), isFalse);
+    // The server's own words when a host says nothing (gateway.rs), as the
+    // web console's net-errors.test.mjs has them.
+    expect(mayBeAsleep("192.0.2.5:22 didn't answer in time."), isTrue);
+    expect(mayBeAsleep(''), isFalse);
   });
 
   test('a sign-in turned down is told from a lost connection, with the '

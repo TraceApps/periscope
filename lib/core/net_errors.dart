@@ -59,13 +59,16 @@ String? describeNetworkError(
 /// Whether [error] is a machine not answering at all (timed out, no route
 /// to it), which a sleeping machine does, so waking it may help. Not a
 /// refusal: a machine that refuses a connection is awake, and not a name
-/// that doesn't resolve.
+/// that doesn't resolve. The same rules as the web console's
+/// (net-errors.js mayBeAsleep).
 bool mayBeAsleep(Object error) {
   final code = error is SocketException ? error.osError?.errorCode : null;
   final lower = '$error'.toLowerCase();
   return error is TimeoutException ||
       lower.contains('timed out') ||
       lower.contains('timeout') ||
+      // The Periscope Server's own words when a host says nothing.
+      lower.contains("didn't answer in time") ||
       lower.contains('no route to host') ||
       lower.contains('host is unreachable') ||
       code == 110 ||
