@@ -41,7 +41,9 @@ it or saved from one, in their notice ("Saving 2 of 5"), which stays until
 they're through even when another notice shows for a moment. **Cancel**
 stops one: nothing half-written is left behind, here or on the other side,
 and a transfer that fails or loses its connection stops at both ends at
-once. Files picked while others are still going wait their turn and go to
+once. A disk here slower than the connection holds a computer with
+Periscope Agent back rather than piling the file up in memory, in the app
+as in the browser. Files picked while others are still going wait their turn and go to
 the folder that was open when you picked them. An upload is written beside
 its place under a hidden name (`.report.pdf.periscope-part`, never listed)
 and takes the name only once all of it has arrived, so a stopped or failed

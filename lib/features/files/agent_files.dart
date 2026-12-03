@@ -107,6 +107,9 @@ class AgentFiles implements RemoteFiles {
     }
   }
 
+  /// The most of a download that waits in memory to be written here.
+  static const unwrittenMost = 4 << 20;
+
   @override
   Future<int> download(
     String remotePath,
@@ -129,6 +132,11 @@ class AgentFiles implements RemoteFiles {
       }
     });
     var got = 0;
+    // A file here that's written slower than it comes: what waits to be
+    // written is let reach the disk before the next part is taken, so it
+    // waits in the session instead, which holds the computer back (the
+    // browser viewer's pause and resume).
+    var unwritten = 0;
     try {
       while (true) {
         final chunk = await agent.agentFilesReadChunk(
@@ -140,6 +148,11 @@ class AgentFiles implements RemoteFiles {
         sink.add(chunk);
         got += chunk.length;
         onProgress?.call(got);
+        unwritten += chunk.length;
+        if (sink is IOSink && unwritten >= unwrittenMost) {
+          await sink.flush();
+          unwritten = 0;
+        }
       }
     } catch (e) {
       // A read that ends with an error: the agent told to stop it too.

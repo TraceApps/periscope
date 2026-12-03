@@ -285,9 +285,18 @@ fn files_round_trip(link: &periscope_stream::files::FilesLink, dir: &str) {
     let started = std::time::Instant::now();
     let (id, size) = link.start_read(&path).unwrap();
     let mut back = Vec::new();
+    // SLOW=ms: each part taken that long after the last (a disk slower
+    // than the connection); how much ever waited is said.
+    let slow = std::env::var("SLOW").ok().and_then(|s| s.parse().ok()).map(std::time::Duration::from_millis);
+    let mut most = 0;
     while let Some(part) = link.read_chunk(id).unwrap() {
         back.extend_from_slice(&part);
+        most = most.max(link.unread(id));
+        if let Some(slow) = slow {
+            std::thread::sleep(slow);
+        }
     }
+    println!("files: at most {most} bytes waited to be taken");
     let down = started.elapsed().as_secs_f64();
     println!(
         "files: sent in {up:.2} s ({:.0} Mbit/s), fetched {size} bytes in {down:.2} s ({:.0} Mbit/s), same: {}, listed: {}",

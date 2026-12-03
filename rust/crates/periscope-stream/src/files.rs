@@ -29,6 +29,16 @@ pub const ANSWER_MOST: usize = 60 * 1024;
 /// holding up everything behind it.
 pub const MESSAGE_MOST: usize = 120 * 1024;
 
+/// What of a file being fetched may wait here, not yet taken, before the
+/// agent is asked to hold on ("pause"), and where it goes on ("resume"):
+/// the browser viewer's HOLD and GO.
+const HOLD: usize = 8 << 20;
+const GO: usize = 1 << 20;
+/// Where a fetch from an agent that can't hold on is given up rather than
+/// fill this device's memory: the viewer's MOST, and its words.
+const MOST: usize = 256 << 20;
+pub const TOO_FAST: &str = "It arrives faster than this device can save it, and this computer's Periscope can't slow down. Update Periscope on it, or try again.";
+
 /// [answer] as the messages it goes in: one, or for a folder too long for
 /// one, its entries over several with the same id, each but the last
 /// saying `"more": true` (the asking side puts them back together).
@@ -103,6 +113,15 @@ struct Waiting {
     writes: HashSet<u32>,
     /// Pictures copied there, as they come.
     images: HashMap<u32, Vec<u8>>,
+    /// What of each fetch has come and not been taken yet, and whether the
+    /// agent was asked to hold on.
+    held: HashMap<u32, Held>,
+}
+
+#[derive(Default)]
+struct Held {
+    bytes: usize,
+    paused: bool,
 }
 
 pub struct FilesLink {
@@ -115,6 +134,11 @@ pub struct FilesLink {
     reads: Mutex<HashMap<u32, Receiver<Piece>>>,
     next: AtomicU32,
     closed: AtomicBool,
+    /// Whether the agent holds a fetch back when asked (its "home" answer
+    /// says so), once asked.
+    can_pause: Mutex<Option<bool>>,
+    /// [HOLD], [GO] and [MOST] (smaller in tests).
+    limits: (usize, usize, usize),
 }
 
 impl Default for FilesLink {
@@ -129,6 +153,8 @@ impl Default for FilesLink {
             reads: Mutex::default(),
             next: AtomicU32::new(1),
             closed: AtomicBool::new(false),
+            can_pause: Mutex::new(None),
+            limits: (HOLD, GO, MOST),
         }
     }
 }
@@ -160,8 +186,26 @@ impl FilesLink {
                 return None;
             }
             let id = u32::from_be_bytes([data[0], data[1], data[2], data[3]]);
+            let w = &mut *w;
             if let Some(r) = w.reads.get(&id) {
                 let _ = r.send(Piece::Data(data[4..].to_vec()));
+                // Saved slower than it comes: the agent holds on (as the
+                // browser viewer asks it), or, one that can't, the fetch
+                // is given up before it fills this device's memory.
+                let (hold, _, most) = self.limits;
+                let held = w.held.entry(id).or_default();
+                held.bytes += data.len() - 4;
+                if *self.can_pause.lock().unwrap() == Some(true) {
+                    if !held.paused && held.bytes > hold {
+                        held.paused = true;
+                        self.urgent.lock().unwrap().push_back(json!({ "op": "pause", "id": id }).to_string().into_bytes());
+                    }
+                } else if held.bytes > most {
+                    let _ = r.send(Piece::Failed(TOO_FAST.into()));
+                    w.reads.remove(&id);
+                    w.held.remove(&id);
+                    self.urgent.lock().unwrap().push_back(json!({ "op": "cancel", "id": id }).to_string().into_bytes());
+                }
             } else if let Some(image) = w.images.get_mut(&id) {
                 image.extend_from_slice(&data[4..]);
             }
@@ -233,6 +277,8 @@ impl FilesLink {
     /// heard of them), and new requests wait for the new one.
     pub fn interrupted(&self) {
         self.fail_all("the connection dropped");
+        // The agent on the new connection may be another version.
+        *self.can_pause.lock().unwrap() = None;
         // Messages queued for the old connection go nowhere now.
         while self.next_out().is_some() {}
     }
@@ -247,6 +293,7 @@ impl FilesLink {
         let mut w = self.waiting.lock().unwrap();
         w.answers.clear();
         w.partial.clear();
+        w.held.clear();
         for (_, r) in w.reads.drain() {
             let _ = r.send(Piece::Failed(why.into()));
         }
@@ -328,6 +375,11 @@ impl FilesLink {
 
     /// Starts fetching [path]: its id, and its size.
     pub fn start_read(&self, path: &str) -> Result<(u32, u64), String> {
+        // Whether it can be held back, asked once.
+        if self.can_pause.lock().unwrap().is_none() {
+            let can = self.ask(json!({ "op": "home" }))?["pause"] == true;
+            *self.can_pause.lock().unwrap() = Some(can);
+        }
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = channel();
         self.waiting.lock().unwrap().reads.insert(id, tx);
@@ -348,16 +400,36 @@ impl FilesLink {
         match rx.recv_timeout(ANSWER_WITHIN) {
             Ok(Piece::Data(d)) => {
                 self.reads.lock().unwrap().insert(id, rx);
+                // Taken: held back, it goes on once little is left waiting.
+                let mut w = self.waiting.lock().unwrap();
+                if let Some(held) = w.held.get_mut(&id) {
+                    held.bytes = held.bytes.saturating_sub(d.len());
+                    if held.paused && held.bytes < self.limits.1 {
+                        held.paused = false;
+                        self.urgent.lock().unwrap().push_back(json!({ "op": "resume", "id": id }).to_string().into_bytes());
+                    }
+                }
                 Ok(Some(d))
             }
-            Ok(Piece::Done) => Ok(None),
-            Ok(Piece::Failed(e)) => Err(e),
+            Ok(Piece::Done) => {
+                self.waiting.lock().unwrap().held.remove(&id);
+                Ok(None)
+            }
+            Ok(Piece::Failed(e)) => {
+                self.waiting.lock().unwrap().held.remove(&id);
+                Err(e)
+            }
             Err(_) if self.closed.load(Ordering::Relaxed) => Err("the session has ended".into()),
             Err(_) => {
                 self.cancel(id);
                 Err("the computer stopped sending".into())
             }
         }
+    }
+
+    /// What of the fetch [id] has come and not been taken yet.
+    pub fn unread(&self, id: u32) -> usize {
+        self.waiting.lock().unwrap().held.get(&id).map_or(0, |h| h.bytes)
     }
 
     /// Starts sending a file to [path] ([size] bytes, when known): its id.
@@ -409,6 +481,7 @@ impl FilesLink {
         {
             let mut w = self.waiting.lock().unwrap();
             w.reads.remove(&id);
+            w.held.remove(&id);
             if w.writes.remove(&id) {
                 w.failed_writes.insert(id, "canceled".into());
             }
@@ -509,6 +582,100 @@ mod tests {
         let (binary, first) = link.next_out().unwrap();
         assert!(!binary);
         assert_eq!(serde_json::from_slice::<Value>(&first).unwrap(), json!({ "op": "cancel", "id": id }));
+    }
+
+    /// An agent sending a file of [chunks] parts as fast as it's let:
+    /// holding on while paused when [can_pause]. Whether it was asked to
+    /// pause and to resume, once it's sent it all or been canceled.
+    fn agent(link: Arc<FilesLink>, can_pause: bool, chunks: usize) -> std::thread::JoinHandle<(bool, bool, bool)> {
+        std::thread::spawn(move || {
+            let (mut reading, mut paused, mut sent) = (None, false, 0);
+            let (mut was_paused, mut resumed, mut canceled) = (false, false, false);
+            let started = std::time::Instant::now();
+            while started.elapsed() < Duration::from_secs(20) {
+                while let Some((_, data)) = link.next_out() {
+                    let m: Value = serde_json::from_slice(&data).unwrap();
+                    let id = m["id"].as_u64().unwrap() as u32;
+                    match m["op"].as_str().unwrap() {
+                        "home" => {
+                            let answer = if can_pause { json!({ "id": id, "path": "/", "pause": true }) } else { json!({ "id": id, "path": "/" }) };
+                            link.incoming(false, answer.to_string().as_bytes());
+                        }
+                        "read" => {
+                            reading = Some(id);
+                            link.incoming(false, json!({ "id": id, "size": chunks * CHUNK }).to_string().as_bytes());
+                        }
+                        "pause" => (paused, was_paused) = (true, true),
+                        "resume" => (paused, resumed) = (false, true),
+                        "cancel" => canceled = true,
+                        _ => {}
+                    }
+                }
+                let Some(id) = reading else { continue };
+                if canceled || sent == chunks {
+                    if sent == chunks && !canceled {
+                        link.incoming(false, json!({ "id": id, "done": true }).to_string().as_bytes());
+                    }
+                    return (was_paused, resumed, canceled);
+                }
+                if paused {
+                    std::thread::sleep(Duration::from_millis(1));
+                    continue;
+                }
+                let mut msg = id.to_be_bytes().to_vec();
+                msg.extend(std::iter::repeat_n((sent % 251) as u8, CHUNK));
+                link.incoming(true, &msg);
+                sent += 1;
+            }
+            panic!("the agent never finished");
+        })
+    }
+
+    #[test]
+    fn a_slow_save_holds_the_agent_back_and_lets_it_go_on() {
+        let (hold, go) = (8 * CHUNK, 2 * CHUNK);
+        let link = Arc::new(FilesLink { limits: (hold, go, usize::MAX), ..Default::default() });
+        let chunks = 120;
+        let sending = agent(link.clone(), true, chunks);
+        // Read slowly (a disk slower than the connection), watching how
+        // much has come and not been taken.
+        let (id, size) = link.start_read("/big.bin").unwrap();
+        assert_eq!(size, (chunks * CHUNK) as u64);
+        let mut most = 0;
+        let mut got = 0;
+        while let Some(part) = link.read_chunk(id).unwrap() {
+            assert!(part.iter().all(|&b| b == ((got / CHUNK) % 251) as u8));
+            got += part.len();
+            most = most.max(link.unread(id));
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(got, chunks * CHUNK);
+        let (paused, resumed, canceled) = sending.join().unwrap();
+        assert!(paused && resumed && !canceled);
+        // Never much more than HOLD waiting: what was on its way as it
+        // was asked to hold on, at most.
+        assert!(most <= hold + 2 * CHUNK, "{most} waited");
+        assert!(link.waiting.lock().unwrap().held.is_empty());
+    }
+
+    #[test]
+    fn a_fetch_from_an_agent_that_cant_hold_on_ends_before_it_fills_memory() {
+        let link = Arc::new(FilesLink { limits: (2 * CHUNK, CHUNK, 6 * CHUNK), ..Default::default() });
+        let sending = agent(link.clone(), false, 40);
+        let (id, _) = link.start_read("/big.bin").unwrap();
+        // Nothing taken while it all comes: it's given up past MOST, and
+        // the agent told to stop.
+        let (paused, _, canceled) = sending.join().unwrap();
+        assert!(!paused && canceled);
+        let mut parts = 0;
+        let end = loop {
+            match link.read_chunk(id) {
+                Ok(Some(_)) => parts += 1,
+                other => break other,
+            }
+        };
+        assert_eq!(end, Err(TOO_FAST.to_owned()));
+        assert_eq!(parts, 7);
     }
 
     #[test]
