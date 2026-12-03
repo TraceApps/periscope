@@ -2,7 +2,9 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:periscope/core/widgets/adaptive.dart';
 
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -20,6 +22,8 @@ import 'server_addresses.dart';
 import 'provider_logo.dart';
 import '../backup/backup_settings.dart';
 import 'plain_http.dart';
+import 'manage/backups_screen.dart' show askBackupPassphrase;
+import '../lock/app_lock.dart' show leavingBriefly;
 import 'sso_flow.dart';
 
 /// Account, signed out: signing in to a Periscope Server.
@@ -319,6 +323,9 @@ class _SignInDialogState extends State<_SignInDialog> {
       ),
     );
     if (signedIn == true && mounted) Navigator.of(context).pop(true);
+    // Restored from a backup instead: no longer a new server, so the
+    // address is asked again (signing in is next).
+    if (setup && signedIn != true && mounted) _askOptions(at: Duration.zero);
   }
 
   Future<void> _forgot() async {
@@ -467,119 +474,126 @@ class _SignInDialogState extends State<_SignInDialog> {
     final l = context.l10n;
     return AlertDialog(
       title: Text(_asking ? l.serverTwoStepTitle : l.serverSignInTitle),
+      // Scrolls on a short screen (a phone on its side, a small window).
       content: DialogWidth(
         child: AutofillGroup(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              if (_asking)
-                ..._codeStep(l)
-              else ...<Widget>[
-                Text(l.serverSignInBody),
-                const SizedBox(height: Tk.s4),
-                TextField(
-                  controller: _address,
-                  autofocus: _split(_address.text).address.isEmpty,
-                  keyboardType: TextInputType.url,
-                  autocorrect: false,
-                  enabled: !_busy,
-                  decoration: InputDecoration(
-                    labelText: l.serverAddress,
-                    hintText: 'remote.example.com',
-                  ),
-                  onChanged: (_) {
-                    setState(() {});
-                    _askOptions();
-                  },
-                ),
-                PlainHttpNote(_split(_address.text).address),
-                if (_options case final options?
-                    when options.providers.isNotEmpty) ...<Widget>[
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                if (_asking)
+                  ..._codeStep(l)
+                else ...<Widget>[
+                  Text(l.serverSignInBody),
                   const SizedBox(height: Tk.s4),
-                  for (final provider in options.providers) ...<Widget>[
-                    OutlinedButton.icon(
-                      icon:
-                          providerLogo(provider.logo) ??
-                          const Icon(PsIcons.sealCheck, size: 18),
-                      label: Text(l.serverSsoContinue(provider.name)),
-                      onPressed: _busy ? null : () => unawaited(_sso(provider)),
-                    ),
-                    const SizedBox(height: Tk.s2),
-                  ],
-                  if (_browsing)
-                    Text(
-                      l.serverSsoWaiting,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  if (options.passwordLogin) ...<Widget>[
-                    const SizedBox(height: Tk.s2),
-                    Center(child: Text(l.serverSsoOr)),
-                  ],
-                ],
-                if (_passwordForm) ...<Widget>[
-                  const SizedBox(height: Tk.s3),
                   TextField(
-                    controller: _user,
-                    autofocus:
-                        _split(_address.text).address.isNotEmpty &&
-                        _user.text.isEmpty,
+                    controller: _address,
+                    autofocus: _split(_address.text).address.isEmpty,
+                    keyboardType: TextInputType.url,
                     autocorrect: false,
                     enabled: !_busy,
-                    autofillHints: const <String>[AutofillHints.username],
-                    decoration: InputDecoration(labelText: l.serverUsername),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: Tk.s3),
-                  PasswordField(
-                    controller: _password,
-                    autofocus:
-                        _split(_address.text).address.isNotEmpty &&
-                        _user.text.isNotEmpty,
-                    onSubmitted: (_) => unawaited(_submit()),
-                  ),
-                  // Once the server has said whether it can mail a link;
-                  // without email, Forgot says who to ask.
-                  if (_options != null)
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: TextButton(
-                        onPressed: _busy ? null : () => unawaited(_forgot()),
-                        child: Text(l.serverForgotPassword),
-                      ),
+                    decoration: InputDecoration(
+                      labelText: l.serverAddress,
+                      hintText: 'remote.example.com',
                     ),
+                    onChanged: (_) {
+                      setState(() {});
+                      _askOptions();
+                    },
+                  ),
+                  PlainHttpNote(_split(_address.text).address),
+                  if (_options case final options?
+                      when options.providers.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: Tk.s4),
+                    for (final provider in options.providers) ...<Widget>[
+                      OutlinedButton.icon(
+                        icon:
+                            providerLogo(provider.logo) ??
+                            const Icon(PsIcons.sealCheck, size: 18),
+                        label: Text(l.serverSsoContinue(provider.name)),
+                        onPressed: _busy
+                            ? null
+                            : () => unawaited(_sso(provider)),
+                      ),
+                      const SizedBox(height: Tk.s2),
+                    ],
+                    if (_browsing)
+                      Text(
+                        l.serverSsoWaiting,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    if (options.passwordLogin) ...<Widget>[
+                      const SizedBox(height: Tk.s2),
+                      Center(child: Text(l.serverSsoOr)),
+                    ],
+                  ],
+                  if (_passwordForm) ...<Widget>[
+                    const SizedBox(height: Tk.s3),
+                    TextField(
+                      controller: _user,
+                      autofocus:
+                          _split(_address.text).address.isNotEmpty &&
+                          _user.text.isEmpty,
+                      autocorrect: false,
+                      enabled: !_busy,
+                      autofillHints: const <String>[AutofillHints.username],
+                      decoration: InputDecoration(labelText: l.serverUsername),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: Tk.s3),
+                    PasswordField(
+                      controller: _password,
+                      autofocus:
+                          _split(_address.text).address.isNotEmpty &&
+                          _user.text.isNotEmpty,
+                      onSubmitted: (_) => unawaited(_submit()),
+                    ),
+                    // Once the server has said whether it can mail a link;
+                    // without email, Forgot says who to ask.
+                    if (_options != null)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton(
+                          onPressed: _busy ? null : () => unawaited(_forgot()),
+                          child: Text(l.serverForgotPassword),
+                        ),
+                      ),
+                  ],
+                ],
+                if (_newServer)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => unawaited(_join(setup: true)),
+                      child: Text(l.serverSetupThis),
+                    ),
+                  )
+                else
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      onPressed: _busy ? null : () => unawaited(_join()),
+                      child: Text(l.serverHaveLink),
+                    ),
+                  ),
+                if (_notice != null && _error == null) ...<Widget>[
+                  const SizedBox(height: Tk.s3),
+                  Text(_notice!),
+                ],
+                if (_error != null) ...<Widget>[
+                  const SizedBox(height: Tk.s3),
+                  Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 ],
               ],
-              if (_newServer)
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => unawaited(_join(setup: true)),
-                    child: Text(l.serverSetupThis),
-                  ),
-                )
-              else
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
-                    onPressed: _busy ? null : () => unawaited(_join()),
-                    child: Text(l.serverHaveLink),
-                  ),
-                ),
-              if (_notice != null && _error == null) ...<Widget>[
-                const SizedBox(height: Tk.s3),
-                Text(_notice!),
-              ],
-              if (_error != null) ...<Widget>[
-                const SizedBox(height: Tk.s3),
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),
@@ -754,15 +768,90 @@ class _JoinDialogState extends State<_JoinDialog> {
       // The password is set, and the server wants it signed in with (two-
       // step verification): not an error. Said, and the dialog closes.
       if (e.data?['sign_in'] == true) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
         Navigator.of(context).pop(false);
         return;
       }
       setState(() {
         _busy = false;
         _error = e.message;
+      });
+    }
+  }
+
+  /// What a restore from a backup is doing (restoring, then restarting),
+  /// said under the form as the web's setup page does; null when none is.
+  String? _restoring;
+
+  /// Restore from a Backup Instead: a server being moved or rebuilt starts
+  /// from a backup, as on the web's setup page. The code proves it's the
+  /// owner, so it's asked for before the file.
+  Future<void> _pickBackup() async {
+    if (_busy) return;
+    if (_code.text.trim().isEmpty) {
+      setState(() => _error = context.l10n.setupCodeFirst);
+      return;
+    }
+    final file = await leavingBriefly(() => openFile());
+    if (file == null || !mounted) return;
+    final bytes = await file.readAsBytes();
+    if (mounted) await _fromBackup(bytes);
+  }
+
+  /// Sends [bytes] to restore from; a locked backup asks for its passphrase
+  /// and is sent again with it (asked again, saying why, when it doesn't
+  /// open it). Once the server is back, this closes and says to sign in.
+  Future<void> _fromBackup(Uint8List bytes, [String? passphrase]) async {
+    final l = context.l10n;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _restoring = l.setupRestoring;
+    });
+    try {
+      await widget.server.setupRestore(
+        widget.address!,
+        code: _code.text,
+        backup: bytes,
+        passphrase: passphrase,
+      );
+      if (!mounted) return;
+      setState(() => _restoring = l.bkRestarting);
+      final back = await widget.server.answersAgain(widget.address!);
+      if (!mounted) return;
+      if (back) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l.bkRestored)));
+        Navigator.of(context).pop(false);
+        return;
+      }
+      setState(() {
+        _busy = false;
+        _restoring = null;
+        _error = l.bkNotBack;
+      });
+    } on ServerException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _restoring = null;
+      });
+      if (e.status == 428) {
+        final typed = await askBackupPassphrase(
+          context,
+          why: passphrase == null ? null : e.message,
+        );
+        if (typed != null && typed.isNotEmpty && mounted) {
+          await _fromBackup(bytes, typed);
+        }
+        return;
+      }
+      setState(() {
+        _error = e.message;
+        // A code from an earlier start (it's new each time): the field
+        // shows, to type the one in the log now.
+        if (e.status == 403) _editingCode = true;
       });
     }
   }
@@ -867,7 +956,8 @@ class _JoinDialogState extends State<_JoinDialog> {
                   ),
                   _field(_username, l.serverUsername),
                 ],
-                PlainHttpNote(_link.text),
+                // A new server: its address (the link field is empty then).
+                PlainHttpNote(widget.address ?? _link.text),
                 _field(
                   _password,
                   _reset ? l.serverNewPassword : l.serverPasswordLabel,
@@ -917,6 +1007,35 @@ class _JoinDialogState extends State<_JoinDialog> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ],
+              if (_restoring case final doing?) ...<Widget>[
+                const SizedBox(height: Tk.s3),
+                Row(
+                  children: <Widget>[
+                    const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: Tk.s2),
+                    Expanded(
+                      child: Text(
+                        doing,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              // A server being moved or rebuilt: from a backup instead, as
+              // the web's setup page offers under its form.
+              if (_setup) ...<Widget>[
+                const SizedBox(height: Tk.s2),
+                Center(
+                  child: TextButton(
+                    onPressed: _busy ? null : () => unawaited(_pickBackup()),
+                    child: Text(l.setupRestoreInstead),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -932,7 +1051,7 @@ class _JoinDialogState extends State<_JoinDialog> {
               : asking
               ? (_link.text.trim().isEmpty ? null : () => unawaited(_look()))
               : (_formReady ? () => unawaited(_submit()) : null),
-          child: _busy
+          child: _busy && _restoring == null
               ? const SizedBox.square(
                   dimension: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),

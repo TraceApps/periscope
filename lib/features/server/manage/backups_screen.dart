@@ -18,6 +18,7 @@ import '../periscope_server.dart';
 import 'manage_common.dart';
 import '../strength_meter.dart';
 import '../../backup/recovery_key.dart';
+import '../../lock/app_lock.dart' show leavingBriefly;
 import '../../../core/theme/theme.dart' show monoFont;
 
 /// The server's backups, as the web console's Settings > Backups has them: a
@@ -295,7 +296,7 @@ class _BackupsScreenState extends State<BackupsScreen>
 
   Future<void> _fromFile() async {
     final l = context.l10n;
-    final file = await openFile();
+    final file = await leavingBriefly(() => openFile());
     if (file == null || !mounted) return;
     final bytes = await file.readAsBytes();
     if (!mounted) return;
@@ -330,46 +331,8 @@ class _BackupsScreenState extends State<BackupsScreen>
       },
     );
     if (!locked || !mounted) return;
-    final typed = await _askUnlock(why);
+    final typed = await askBackupPassphrase(context, why: why);
     if (typed != null && typed.isNotEmpty && mounted) await _restoreFile(bytes, typed);
-  }
-
-  Future<String?> _askUnlock(String? why) {
-    final l = context.l10n;
-    final pass = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setInner) => AlertDialog(
-          title: Text(l.bkLockedTitle),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(l.bkLockedBody),
-              const SizedBox(height: 12),
-              TextField(
-                controller: pass,
-                obscureText: true,
-                autofocus: true,
-                decoration: InputDecoration(labelText: l.bkPassphrase, errorText: why),
-                onChanged: (_) => setInner(() {}),
-                onSubmitted: (v) {
-                  if (v.isNotEmpty) Navigator.pop(ctx, v);
-                },
-              ),
-            ],
-          ),
-          actions: <Widget>[
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.commonCancel)),
-            FilledButton(
-              onPressed: pass.text.isEmpty ? null : () => Navigator.pop(ctx, pass.text),
-              child: Text(l.bkRestore),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   /// The scheduled [time] (in the server's time zone, [offset] seconds
@@ -668,4 +631,46 @@ class _BackupsScreenState extends State<BackupsScreen>
     if (s < 86400) return l.timeHoursAgo(s ~/ 3600);
     return l.timeDaysAgo(s ~/ 86400);
   }
+}
+
+/// Asks for a locked backup's passphrase before it's restored (Server
+/// Backups' Restore from File, and a new server's Restore from a Backup
+/// Instead), as the web's PassphrasePrompt. [why]: why the last one didn't
+/// open it (asked again). Null when it's canceled.
+Future<String?> askBackupPassphrase(BuildContext context, {String? why}) {
+  final l = context.l10n;
+  final pass = TextEditingController();
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setInner) => AlertDialog(
+        title: Text(l.bkLockedTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(l.bkLockedBody),
+            const SizedBox(height: 12),
+            TextField(
+              controller: pass,
+              obscureText: true,
+              autofocus: true,
+              decoration: InputDecoration(labelText: l.bkPassphrase, errorText: why),
+              onChanged: (_) => setInner(() {}),
+              onSubmitted: (v) {
+                if (v.isNotEmpty) Navigator.pop(ctx, v);
+              },
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.commonCancel)),
+          FilledButton(
+            onPressed: pass.text.isEmpty ? null : () => Navigator.pop(ctx, pass.text),
+            child: Text(l.bkRestore),
+          ),
+        ],
+      ),
+    ),
+  );
 }

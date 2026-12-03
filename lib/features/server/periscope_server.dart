@@ -874,6 +874,53 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     await _adoptFrom(r, base, username.trim());
   }
 
+  /// Starts a new server at [address] from a backup instead of a first
+  /// account (a server being moved or rebuilt), as the web's setup page:
+  /// [code] is the setup code in its log, [passphrase] opens a locked
+  /// backup. The server then restarts on it ([answersAgain]). A locked
+  /// backup without its passphrase, or with a wrong one, is refused with
+  /// status 428; a wrong code with 403.
+  Future<void> setupRestore(
+    String address, {
+    required String code,
+    required Uint8List backup,
+    String? passphrase,
+  }) async {
+    final base = normalize(address);
+    final r = await _send(() async {
+      final request = http.Request('PUT', Uri.parse('$base/api/setup/restore'))
+        ..headers.addAll(<String, String>{
+          'Content-Type': 'application/octet-stream',
+          'x-setup-code': code.trim(),
+          if (passphrase != null)
+            'x-backup-passphrase': base64Encode(utf8.encode(passphrase)),
+        })
+        ..bodyBytes = backup;
+      return http.Response.fromStream(await _client.send(request));
+    }, timeout: Duration(minutes: 2 + backup.length ~/ (1 << 20)));
+    if (r.statusCode == 404) throw ServerException(tr.serverNotPeriscope);
+    if (r.statusCode < 200 || r.statusCode > 299) {
+      throw ServerException(_why(r), status: r.statusCode);
+    }
+  }
+
+  /// After a restore the server at [address] restarts: true once it
+  /// answers again, false when it hasn't after about a minute and a half.
+  Future<bool> answersAgain(String address) async {
+    final uri = Uri.parse('${normalize(address)}/api/setup');
+    await Future<void>.delayed(const Duration(milliseconds: 2500));
+    for (var i = 0; i < 90; i++) {
+      try {
+        final r = await _client.get(uri).timeout(const Duration(seconds: 5));
+        if (r.statusCode == 200) return true;
+      } on Object {
+        // Still restarting.
+      }
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    return false;
+  }
+
   /// What an invite or reset link says: [InviteLink.kind] is "invite" (a
   /// new account) or "reset" (a new password).
   Future<InviteLink> inviteInfo(String link) async {

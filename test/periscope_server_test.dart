@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +40,10 @@ class _Server {
 
   /// A new server, with no admin yet.
   bool setupNeeded = false;
+
+  /// Restores from a backup sent at setup: code, passphrase, the file.
+  final List<(String?, String?, String)> restores =
+      <(String?, String?, String)>[];
 
   late final MockClient client = MockClient((r) async {
     requests.add(r);
@@ -154,6 +159,33 @@ class _Server {
         return http.Response('{"canceled":true}', 200, headers: json);
       case ('POST', '/api/logout'):
         return http.Response('{"ok":true}', 200);
+      // A new server started from a backup instead (backup.rs setup_restore).
+      case ('PUT', '/api/setup/restore'):
+        final code = r.headers['x-setup-code'];
+        final sent = r.headers['x-backup-passphrase'];
+        final passphrase = sent == null ? null : utf8.decode(base64Decode(sent));
+        restores.add((code, passphrase, utf8.decode(r.bodyBytes)));
+        // Any case, as the real server takes it.
+        if (code?.trim().toUpperCase() != 'K7Q2M-X9PDA-3RT8C') {
+          return http.Response(
+            '{"error":"That setup code isn\'t right. It\'s in the server\'s log."}',
+            403,
+            headers: json,
+          );
+        }
+        if (passphrase != 'right') {
+          return http.Response(
+            jsonEncode(<String, String>{
+              'error': passphrase == null
+                  ? 'This backup is locked with a passphrase.'
+                  : "That passphrase doesn't open this backup.",
+            }),
+            428,
+            headers: json,
+          );
+        }
+        setupNeeded = false;
+        return http.Response('{"ok":true}', 200, headers: json);
     }
     return http.Response('Not found', 404);
   });
@@ -688,5 +720,134 @@ void main() {
     expect(code.controller!.text, 'K7Q2M-X9PDA-3RT8C');
     // Where it is, as the web's page says it.
     expect(find.textContaining('docker logs periscope'), findsOneWidget);
+  });
+  testWidgets('a new server says when it is not encrypted, and starts from a '
+      'backup instead, with its code and passphrase', (tester) async {
+    final (server, fake, settings) =
+        await tester.runAsync(make) ?? (throw 'no');
+    fake.setupNeeded = true;
+    final file = File('${dir.path}/periscope-backup.db.gz.age')
+      ..writeAsStringSync('age-encryption.org/v1');
+    var picked = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/file_selector'),
+      (call) async {
+        if (call.method != 'openFile') return null;
+        picked++;
+        return <String>[file.path];
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/file_selector'),
+        null,
+      ),
+    );
+    // Real file reads, and the restart's wait: pumped until [what] shows
+    // (or goes).
+    Future<void> until(Finder what, {bool gone = false}) async {
+      for (var i = 0; i < 60 && what.evaluate().isEmpty != gone; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+    }
+
+    await tester.pumpWidget(
+      AppScope(
+        hosts: HostStore(directoryOverride: dir),
+        settings: settings,
+        vault: Vault(),
+        probe: const ReachabilityProbe(),
+        wake: const WakeService(),
+        keys: KeyStore(vault: Vault(), directoryOverride: dir),
+        tunnels: TunnelManager(),
+        sessions: SessionManager(),
+        previews: PreviewStore(directoryOverride: dir),
+        server: server,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: buildTheme(Brightness.dark),
+          home: const AccountPlace(),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).first,
+      'http://198.51.100.20:8090/setup#K7Q2M-X9PDA-3RT8C',
+    );
+    await tester.pump(const Duration(milliseconds: 700));
+    await until(find.text('Set Up This New Server'));
+    await tester.ensureVisible(find.text('Set Up This New Server'));
+    await tester.tap(find.text('Set Up This New Server'));
+    await tester.pumpAndSettle();
+    // Plain http to an address on the internet: said, as the web's page
+    // (in the setup form itself, not only the sign-in under it).
+    expect(
+      find.descendant(
+        of: find.widgetWithText(AlertDialog, 'Set Up This Server'),
+        matching: find.textContaining('Not encrypted:'),
+      ),
+      findsOneWidget,
+    );
+
+    // No code: asked for before any file.
+    await tester.tap(find.text('Change'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Setup Code'), '');
+    await tester.ensureVisible(find.text('Restore from a Backup Instead'));
+    await tester.tap(find.text('Restore from a Backup Instead'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter the setup code first.'), findsOneWidget);
+    expect(picked, 0);
+
+    // A locked backup: its passphrase asked for, and again when wrong.
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Setup Code'),
+      'k7q2m-x9pda-3rt8c',
+    );
+    await tester.ensureVisible(find.text('Restore from a Backup Instead'));
+    await tester.tap(find.text('Restore from a Backup Instead'));
+    await until(find.text('Locked Backup'));
+    await tester.pumpAndSettle();
+    expect(picked, 1);
+    expect(fake.restores.single, (
+      'k7q2m-x9pda-3rt8c',
+      null,
+      'age-encryption.org/v1',
+    ));
+    final unlock = find.widgetWithText(TextField, 'Passphrase');
+    await tester.enterText(unlock, 'wrong');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+    await until(find.text("That passphrase doesn't open this backup."));
+    await tester.pumpAndSettle();
+    expect(
+      find.text("That passphrase doesn't open this backup."),
+      findsOneWidget,
+    );
+    await tester.enterText(unlock, 'right');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+    // Restored, the server restarts; back, it's signed in to, not set up.
+    await until(find.text('Set Up This New Server'), gone: true);
+    await until(find.textContaining('The server is back'));
+    expect(fake.restores.last.$2, 'right');
+    expect(fake.restores, hasLength(3));
+    expect(
+      find.text(
+        'The server is back with the restored data. Sign in again to carry on.',
+      ),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Set Up This New Server'), findsNothing);
+    expect(find.text('Your Name'), findsNothing);
+    // Signing in is next, at the same address.
+    expect(find.text('Sign In'), findsWidgets);
   });
 }

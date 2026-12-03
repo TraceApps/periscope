@@ -66,6 +66,17 @@
     busy = false;
   }
 
+  // The code proves it's the owner: asked for before the file (the app's
+  // setup too).
+  function pickBackup() {
+    error = '';
+    if (!code.trim()) {
+      error = t('setupCodeFirst');
+      return;
+    }
+    picker.click();
+  }
+
   async function submit(e) {
     e.preventDefault();
     error = '';
@@ -112,7 +123,7 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if restoring}<p class="hint" role="status">{restoring}</p>{/if}
     <button class="button primary" disabled={busy}>{t('serverLinkCreateAccount')}</button>
-    <button class="link quiet" type="button" disabled={busy} onclick={() => picker.click()}>{t('setupRestoreInstead')}</button>
+    <button class="link quiet" type="button" disabled={busy} onclick={pickBackup}>{t('setupRestoreInstead')}</button>
     <input bind:this={picker} type="file" accept=".gz,.db,.sqlite,.age,application/gzip" hidden
       onchange={(e) => { const f = e.currentTarget.files[0]; e.currentTarget.value = ''; fromBackup(f); }}>
   </form>

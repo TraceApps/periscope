@@ -1450,9 +1450,11 @@ running server, so nothing stops while it's made.
   where backups are kept) and says how much is missing if not. **It needs the server to start itself again**: it exits with code
   75, so Docker's `restart: unless-stopped` (as in `compose.yml`) and a
   systemd unit with `Restart=on-failure` both bring it back.
-- **A new server restores too:** on the first-run page, **Restore from a
-  Backup Instead** takes a backup file and the setup code, so moving or
-  rebuilding a server doesn't mean setting it up again.
+- **A new server restores too:** on the first-run page, and in the app's
+  **Set Up This Server**, **Restore from a Backup Instead** takes the setup
+  code and then a backup file (and its passphrase, if it's locked), so moving
+  or rebuilding a server doesn't mean setting it up again. Once it's back,
+  sign in with an account from the backup.
 - **Copies Elsewhere:** **Make Token** gives a token (shown once) for
   fetching a fresh backup without signing in, from a cron job or another
   computer:
