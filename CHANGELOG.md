@@ -22,6 +22,8 @@
 - **A broken request can no longer stop or stall an agent's own web page,** and offers to it are limited to 256 KB.
 - **A webhook that can't be reached no longer shows its secret address** in the server log or in Send Test.
 - **Activity records more:** people a sign-in provider added, admins made by a provider's claim, and every backup downloaded from Server > Backups.
+- **The server's email uses lettre 0.11.25,** which fixes six advisories (RUSTSEC-2026-0560 to 0565) that a man in the middle or a hostile mail server could use when email isn't set to Secure. STARTTLS and TLS from the start both still work.
+- **Security updates in the app, agent and server:** url 2.5.9 (RUSTSEC-2026-0592), rustls 0.23.48, libz-sys, zstd, cookie and curve25519-dalek with their advisories fixed, plus about 170 smaller updates. The web console's build tools have no open advisories.
 
 ### Added
 
@@ -161,6 +163,11 @@
 - **Help Someone in the app says why Get a New Code failed** after a code ran out.
 - **The web console confirms Delete from the Server,** and removing a sign-in provider says the accounts stay.
 - **A refused backup upload no longer breaks the next try in the app,** and the app's Sign In dialog scrolls on short screens.
+- **wayvnc 0.10 works:** a VNC server that resizes its desktop and sends the new picture in the same update no longer ends the session with "Image data cannot be decoded correctly".
+- **Saving a copied folder no longer stops on names that clash here:** names inside it get "name (2)" too, characters Windows refuses (`:` `?` and so on) become `_` in the browser viewer as in the app, and a canceled save leaves no empty folders.
+- **The browser viewer's save into a chosen folder holds the computer back** when the folder is slower than the connection, as a download does.
+- **Stopping a recording as it starts now stops it,** in the app and the browser viewer, and a second Record meanwhile does nothing.
+- **Shared Files no longer copies two files at once** when more are added just as the last one finishes.
 - **Smaller fixes:** a long address no longer cuts a card's status in the web console, empty Sessions puts "Nothing Open" on its own line, sign-in forms all say "saved", `periscope-agent help` lines up, and wording is tidied in a dozen places.
 
 ## [1.0.0-dev15] - 2026-10-28
