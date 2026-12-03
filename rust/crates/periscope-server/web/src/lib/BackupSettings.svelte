@@ -243,7 +243,7 @@
   }
   const makeToken = () => tokenCall('POST');
   const tokenOff = () => tokenCall('DELETE');
-  const pullCommand = (token) => `curl -fsS -H "Authorization: Bearer ${token}" -o periscope-$(date +%F).db.gz ${location.origin}/api/backups/pull`;
+  const pullCommand = (token) => `curl -fsS -H "Authorization: Bearer ${token}" -o periscope-$(date +\\%F).db.gz ${location.origin}/api/backups/pull`;
 
   // In powers of 1024, as the app's formatBytes.
   const size = bytes;

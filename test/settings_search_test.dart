@@ -1,4 +1,6 @@
 // Settings search finds only what the page it opens shows.
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/features/settings/settings_screen.dart';
@@ -8,6 +10,48 @@ void main() {
   final l = lookupAppLocalizations(const Locale('en'));
   List<String> titles(LockShown lock) =>
       settingsSearchTitles(l, TargetPlatform.linux, lock);
+
+  // Every row a Settings page shows (a switch, a link or a slider) is in the
+  // search index, or named here with why it isn't: the index is kept by hand,
+  // and rows went missing from it (Delete from the Server, Import from
+  // Remmina, Allow Remote Access).
+  test('search finds every row the Settings pages show', () {
+    const pages = <String>[
+      'lib/features/settings/settings_screen.dart',
+      'lib/features/backup/backup_settings.dart',
+      'lib/features/lock/app_lock_settings.dart',
+      'lib/features/settings/remote_access_settings.dart',
+      'lib/features/server/server_settings.dart',
+    ];
+    const notSearched = <String, String>{
+      'settingsTileAdd': 'only once a tile host is chosen, beside it',
+      'settingsPipelineTest': 'on the Diagnostics page, which search finds',
+      'syncConflicts': 'a notice, there only while changes wait',
+      'syncHeld': 'a notice, there only after hosts were kept',
+      'serverSignIn': 'the same as Sign In (navSignIn)',
+      'serverSignOut': 'on the account card, beside who is signed in',
+    };
+    final screen = File(pages.first).readAsStringSync();
+    final start = screen.indexOf('List<_Entry> _searchIndex(');
+    final end = screen.indexOf('\n}\n', start);
+    final indexed = <String>{
+      for (final m in RegExp(r'l\.(\w+)').allMatches(screen.substring(start, end))) m.group(1)!,
+    };
+    final missing = <String>[];
+    for (final page in pages) {
+      var src = File(page).readAsStringSync();
+      if (page == pages.first) src = src.substring(0, start) + src.substring(end);
+      for (final row in RegExp(r'Settings(?:Switch|Link|Slider)\(').allMatches(src)) {
+        final title = RegExp(r'title:\s*(?:l|context\.l10n|ctx\.l10n)\.(\w+)')
+            .firstMatch(src.substring(row.end, (row.end + 400).clamp(0, src.length)));
+        final key = title?.group(1);
+        if (key != null && !indexed.contains(key) && !notSearched.containsKey(key)) {
+          missing.add('$page: $key');
+        }
+      }
+    }
+    expect(missing, isEmpty, reason: 'add these to _searchIndex in settings_screen.dart');
+  });
 
   test('no App Lock rows where the device has no App Lock', () {
     final t = titles((can: false, on: false, biometrics: false));

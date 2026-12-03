@@ -279,4 +279,36 @@ void main() {
       ),
     );
   });
+
+  test('a file from a newer Periscope says Update, not wrong password', () async {
+    // The Rust core's header: "PSCB", then its format byte.
+    final codec = BackupCodec(
+      isSealed: (d) => d.length > 4 && utf8.decode(d.sublist(0, 4)) == 'PSCB',
+      open: (_, _) async => throw StateError('the tag never matches'),
+      isTooNew: BackupCodec.formatTooNew,
+    );
+    final newer = Uint8List.fromList(<int>[
+      ...utf8.encode('PSCB'),
+      2,
+      ...List<int>.filled(80, 0),
+    ]);
+    final current = Uint8List.fromList(<int>[
+      ...utf8.encode('PSCB'),
+      1,
+      ...List<int>.filled(80, 0),
+    ]);
+    // Told before any password is asked for.
+    expect(codec.isTooNew(newer), isTrue);
+    expect(codec.isTooNew(current), isFalse);
+    await expectLater(
+      codec.decode(newer, 'any password'),
+      throwsA(
+        isA<BackupException>().having(
+          (e) => e.problem,
+          'problem',
+          BackupProblem.tooNew,
+        ),
+      ),
+    );
+  });
 }

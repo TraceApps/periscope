@@ -329,6 +329,12 @@ List<_Entry> _searchIndex(
       _Entry(_Section.account, l.mhLink, l.mhLinkBody),
       _Entry(_Section.account, l.syncBackUp, l.syncBackUpBody),
       _Entry(_Section.account, l.syncRestore, l.syncRestoreBody),
+      _Entry(
+        _Section.account,
+        l.syncChangePassphrase,
+        l.syncChangePassphraseBody,
+      ),
+      _Entry(_Section.account, l.syncDelete, l.syncDeleteBody),
       _Entry(_Section.account, l.serverHelpSomeone, l.serverHelpSomeoneBody),
       _Entry(
         _Section.account,
@@ -452,6 +458,19 @@ List<_Entry> _searchIndex(
         ),
       _Entry(_Section.security, l.settingsLockAfter, l.settingsLockAfterBody),
       _Entry(_Section.security, l.settingsChangePin),
+      _Entry(_Section.security, l.settingsLockNow),
+    ],
+    if (RemoteAccess.supported) ...<_Entry>[
+      _Entry(
+        _Section.thisComputer,
+        l.remoteAccessAllow,
+        l.remoteAccessAllowBody,
+      ),
+      _Entry(
+        _Section.thisComputer,
+        l.remoteAccessManage,
+        l.remoteAccessManageBody,
+      ),
     ],
     _Entry(_Section.security, l.settingsSshKeys, l.settingsSshKeysBody),
     _Entry(
@@ -465,6 +484,8 @@ List<_Entry> _searchIndex(
     _Entry(_Section.backup, l.importFiles, l.importFilesBody),
     if (sshConfigFile() != null)
       _Entry(_Section.backup, l.importSshConfig, l.importSshConfigBody),
+    if (remminaDirectories().isNotEmpty)
+      _Entry(_Section.backup, l.importRemmina, l.importRemminaBody),
     _Entry(_Section.backup, l.exportHosts, l.exportHostsSubtitle),
     _Entry(_Section.about, l.updateCheckNow),
     _Entry(_Section.about, l.updateChannel, l.updateChannelHelp),

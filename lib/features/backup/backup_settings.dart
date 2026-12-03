@@ -661,6 +661,10 @@ class BackupSettings extends StatelessWidget {
       return;
     }
     if (!context.mounted) return;
+    if (codec.isTooNew(data)) {
+      await _explain(context, l.syncRestore, l.backupTooNew);
+      return;
+    }
     final remembered = await scope.vault.secret(_syncSecret);
     if (!context.mounted) return;
     final backup = await showDialog<Backup>(
@@ -751,6 +755,10 @@ class BackupSettings extends StatelessWidget {
     if (!context.mounted) return;
     if (!codec.looksLikeBackup(data)) {
       await _explain(context, l.backupNotABackupTitle, l.backupNotABackupBody);
+      return;
+    }
+    if (codec.isTooNew(data)) {
+      await _explain(context, l.backupRestore, l.backupTooNew);
       return;
     }
     final backup = await showDialog<Backup>(

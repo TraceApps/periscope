@@ -158,13 +158,26 @@ class BackupCodec {
     Future<Uint8List> Function(String password, Uint8List plain)? seal,
     Future<Uint8List> Function(String password, Uint8List sealed)? open,
     bool Function(Uint8List data)? isSealed,
+    bool Function(Uint8List data)? isTooNew,
   }) : _seal = seal ?? _rustSeal,
        _open = open ?? _rustOpen,
-       _isSealed = isSealed ?? _rustIsSealed;
+       _isSealed = isSealed ?? _rustIsSealed,
+       _isTooNew = isTooNew ?? (isSealed == null ? formatTooNew : _never);
 
   final Future<Uint8List> Function(String, Uint8List) _seal;
   final Future<Uint8List> Function(String, Uint8List) _open;
   final bool Function(Uint8List) _isSealed;
+  final bool Function(Uint8List) _isTooNew;
+
+  /// The Rust core's file format (secrets.rs FORMAT), the byte after "PSCB".
+  static const _format = 1;
+  static bool formatTooNew(Uint8List data) =>
+      data.length > 4 && data[4] > _format;
+  static bool _never(Uint8List _) => false;
+
+  /// Whether [data] is a backup from a newer Periscope, which this one can't
+  /// open whatever the password: said before a password is asked for.
+  bool isTooNew(Uint8List data) => _isSealed(data) && _isTooNew(data);
 
   static Future<Uint8List> _rustSeal(String password, Uint8List plain) =>
       secrets.sealBackup(password: password, plaintext: plain);
@@ -186,6 +199,7 @@ class BackupCodec {
     if (!_isSealed(data)) {
       throw const BackupException(BackupProblem.notABackup);
     }
+    if (_isTooNew(data)) throw const BackupException(BackupProblem.tooNew);
     final Uint8List plain;
     try {
       plain = await _open(password, data);

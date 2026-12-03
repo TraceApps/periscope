@@ -412,7 +412,7 @@ class _BackupsScreenState extends State<BackupsScreen>
     await reload();
     if (mounted) setState(() => _busy = false);
     if (!ok || !mounted) return;
-    final command = 'curl -fsS -H "Authorization: Bearer $token" -o periscope-\$(date +%F).db.gz ${_server.url}/api/backups/pull';
+    final command = 'curl -fsS -H "Authorization: Bearer $token" -o periscope-\$(date +\\%F).db.gz ${_server.url}/api/backups/pull';
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(

@@ -1395,8 +1395,11 @@ running server, so nothing stops while it's made.
 
   ```sh
   curl -fsS -H "Authorization: Bearer <token>" \
-    -o periscope-$(date +%F).db.gz https://<your server>/api/backups/pull
+    -o periscope-$(date +\%F).db.gz https://<your server>/api/backups/pull
   ```
+
+  (The `\%` keeps cron from reading `%` as a new line; a shell reads it the
+  same as `%`.)
 
   For a cron job, keep the token out of the command line (and so out of
   `ps` and the crontab): put `Authorization: Bearer <token>` in a file only
