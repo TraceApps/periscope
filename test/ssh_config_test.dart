@@ -144,6 +144,28 @@ Match host foo
     expect(hosts.map((h) => h.alias), <String>['web']);
   });
 
+  test('a second name for the same machine keeps its forwards and keys', () {
+    final hosts = _parse('''
+Host nas
+  HostName 192.0.2.20
+  User admin
+  IdentityFile ~/.ssh/nas_key
+Host storage
+  HostName 192.0.2.20
+  User admin
+  LocalForward 8080 localhost:80
+  IdentityFile ~/.ssh/other_key
+''');
+    final h = hosts.single;
+    expect(h.alias, 'nas');
+    expect(h.otherAliases, <String>['storage']);
+    expect(h.identityFiles, <String>[
+      '/home/me/.ssh/nas_key',
+      '/home/me/.ssh/other_key',
+    ]);
+    expect(h.forwards.single.listenPort, 8080);
+  });
+
   test('comments, blank lines and case in keywords', () {
     final h = _parse('''
 

@@ -33,9 +33,17 @@ class ImportedHost {
     this.authMode = AuthMode.auto,
     this.options = const <String, Object?>{},
     this.exportId,
+    this.otherNames = const <String>[],
   });
 
   final String label;
+
+  /// Other names the file has for this same host (an SSH config's second
+  /// `Host` for one machine), which a ProxyJump may use.
+  final List<String> otherNames;
+
+  /// Whether the file calls this host [name].
+  bool named(String name) => label == name || otherNames.contains(name);
   final String address;
   final Protocol protocol;
   final int port;
@@ -176,6 +184,7 @@ List<ImportedHost> sshConfigHosts(
         forwards: h.forwards,
         jumpVia: h.jumpAlias,
         unsupported: h.unsupported,
+        otherNames: h.otherAliases,
       ),
   ];
 }

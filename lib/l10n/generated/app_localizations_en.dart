@@ -2545,6 +2545,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String importCouldntRead(String file, String error) {
+    return 'Couldn\'t read $file: $error';
+  }
+
+  @override
+  String importSkippedFiles(String files) {
+    return 'Skipped what couldn\'t be read: $files.';
+  }
+
+  @override
   String importPasswordsNotKept(int count, String why) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

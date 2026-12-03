@@ -111,11 +111,31 @@ File? sshConfigFile() {
 Future<void> importFromSshConfig(BuildContext context) async {
   final file = sshConfigFile();
   if (file == null) return;
+  final messenger = ScaffoldMessenger.of(context);
+  final l = context.l10n;
+  // Read as bytes and decoded as the other imports are: a file (or a
+  // comment in it) in another encoding than UTF-8 is still read, and one
+  // that can't be read at all is said rather than nothing happening.
+  final String text;
+  try {
+    text = decodeText(await file.readAsBytes());
+  } catch (e) {
+    messenger.showSnackBar(
+      SnackBar(content: Text(l.importCouldntRead(file.path, '$e'))),
+    );
+    return;
+  }
+  final skipped = <String>[];
   final hosts = sshConfigHosts(
-    await file.readAsString(),
-    readInclude: (pattern) => _includedFiles(file.parent, pattern),
+    text,
+    readInclude: (pattern) => _includedFiles(file.parent, pattern, skipped),
   );
   if (!context.mounted) return;
+  if (skipped.isNotEmpty) {
+    messenger.showSnackBar(
+      SnackBar(content: Text(l.importSkippedFiles(skipped.join(', ')))),
+    );
+  }
   if (hosts.isEmpty) {
     await importFromBytes(context, const <(String, Uint8List)>[]);
     return;
@@ -126,7 +146,22 @@ Future<void> importFromSshConfig(BuildContext context) async {
 /// The contents of the files an `Include` names: relative to ~/.ssh, `~`
 /// for home, and `*` and `?` in the file name, in name order as ssh reads
 /// them.
-List<String> _includedFiles(Directory sshDir, String pattern) {
+List<String> _includedFiles(
+  Directory sshDir,
+  String pattern,
+  List<String> skipped,
+) {
+  // Each file on its own: one that can't be read is named in [skipped],
+  // and the rest are still read.
+  String? read(File f) {
+    try {
+      return decodeText(f.readAsBytesSync());
+    } catch (_) {
+      skipped.add(f.path);
+      return null;
+    }
+  }
+
   final home = sshDir.parent.path;
   var path = pattern.startsWith('~/')
       ? '$home${pattern.substring(1)}'
@@ -137,9 +172,17 @@ List<String> _includedFiles(Directory sshDir, String pattern) {
   final name = path.substring(slash + 1);
   if (!name.contains('*') && !name.contains('?')) {
     final f = File(path);
-    return f.existsSync() ? <String>[f.readAsStringSync()] : const <String>[];
+    final text = f.existsSync() ? read(f) : null;
+    return text == null ? const <String>[] : <String>[text];
   }
   if (!dir.existsSync()) return const <String>[];
+  final List<File> listed;
+  try {
+    listed = dir.listSync().whereType<File>().toList();
+  } catch (_) {
+    skipped.add(dir.path);
+    return const <String>[];
+  }
   final re = RegExp(
     '^${name.split('').map((c) => switch (c) {
       '*' => '.*',
@@ -148,15 +191,11 @@ List<String> _includedFiles(Directory sshDir, String pattern) {
     }).join()}\$',
   );
   final files =
-      dir
-          .listSync()
-          .whereType<File>()
-          .where((f) => re.hasMatch(f.uri.pathSegments.last))
-          .toList()
+      listed.where((f) => re.hasMatch(f.uri.pathSegments.last)).toList()
         ..sort((a, b) => a.path.compareTo(b.path));
   return <String>[
     for (final f in files)
-      if (f.existsSync()) f.readAsStringSync(),
+      if (f.existsSync()) ?read(f),
   ];
 }
 
@@ -338,19 +377,17 @@ Future<void> showImportPreview(
       }
     }
     made[h.label] = host;
+    for (final other in h.otherNames) {
+      made[other] = host;
+    }
     madeFrom.add((h, host));
   }
-  // Connect Through, once every host it may name exists: one imported
-  // now, or an SSH host saved before under that name.
+  // Connect Through, once every host it may name exists (see jumpHostFor).
   for (final h in chosen) {
     final via = h.jumpVia;
     final host = made[h.label];
     if (via == null || host == null) continue;
-    final jump =
-        made[via] ??
-        scope.hosts.hosts
-            .where((s) => s.protocol.overSsh && s.label == via)
-            .firstOrNull;
+    final jump = made[via] ?? jumpHostFor(via, found, scope.hosts.hosts);
     if (jump != null && jump.id != host.id) {
       final latest =
           scope.hosts.hosts.where((s) => s.id == host.id).firstOrNull ?? host;
@@ -395,6 +432,19 @@ Future<void> showImportPreview(
   );
 }
 
+/// The saved host a ProxyJump to [via] connects through, when it isn't one
+/// imported now: the host the file has by that name (any of its names),
+/// already saved under whatever label, or else a saved SSH host labeled so.
+Host? jumpHostFor(String via, List<ImportedHost> found, List<Host> saved) {
+  for (final f in found.where((f) => f.named(via))) {
+    final same = saved
+        .where((s) => s.protocol.overSsh && f.sameAs(s))
+        .firstOrNull;
+    if (same != null) return same;
+  }
+  return saved.where((s) => s.protocol.overSsh && s.label == via).firstOrNull;
+}
+
 class _ImportDialog extends StatefulWidget {
   const _ImportDialog({
     required this.found,
@@ -421,9 +471,16 @@ class _ImportDialogState extends State<_ImportDialog> {
 
   /// Whether a ProxyJump names a host there will be to connect through:
   /// one in this import, or an SSH host already saved.
+  /// Whether a ProxyJump to [label] will be set: the file's host by that
+  /// name is ticked, or saved already (under any label), or a saved SSH host
+  /// has that label. What the import does (jumpHostFor), so the preview
+  /// never says "Connects through" for a host saved connecting directly.
   bool _canJumpThrough(String label) =>
-      widget.found.any((f) => f.label == label) ||
-      widget.existing.any((e) => e.protocol.overSsh && e.label == label);
+      <int>[
+        for (var i = 0; i < widget.found.length; i++)
+          if (widget.found[i].named(label) && _picked[i]) i,
+      ].isNotEmpty ||
+      jumpHostFor(label, widget.found, widget.existing) != null;
 
   /// Whether the [i]th host is in the hosts already, or earlier in this
   /// import: the same machine, service and account, as the web console tells.

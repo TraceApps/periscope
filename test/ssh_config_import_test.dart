@@ -167,4 +167,35 @@ Host gamma
     // Needs ssh-keygen to make the key files.
     skip: Process.runSync('which', <String>['ssh-keygen']).exitCode != 0,
   );
+
+  test('a ProxyJump goes through the host the file names, saved already '
+      'under another label or by another of its names', () {
+    const saved = Host(
+      id: 's1',
+      label: 'Bastion (office)',
+      address: '192.0.2.1',
+      protocol: Protocol.ssh,
+      port: 22,
+      username: 'me',
+    );
+    const found = <ImportedHost>[
+      ImportedHost(
+        label: 'bastion',
+        address: '192.0.2.1',
+        protocol: Protocol.ssh,
+        port: 22,
+        username: 'me',
+        otherNames: <String>['jump'],
+      ),
+    ];
+    expect(jumpHostFor('bastion', found, <Host>[saved])?.id, 's1');
+    expect(jumpHostFor('jump', found, <Host>[saved])?.id, 's1');
+    // Nothing saved for it: nothing to connect through yet.
+    expect(jumpHostFor('bastion', found, const <Host>[]), isNull);
+    // A saved SSH host by that label, the file having none.
+    expect(
+      jumpHostFor('Bastion (office)', const <ImportedHost>[], <Host>[saved])?.id,
+      's1',
+    );
+  });
 }

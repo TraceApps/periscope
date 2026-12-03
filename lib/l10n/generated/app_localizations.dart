@@ -4306,6 +4306,18 @@ abstract class AppLocalizations {
   /// **'Couldn\'t set the PIN: {why}. App Lock stays as it was.'**
   String lockCouldntSetPin(String why);
 
+  /// No description provided for @importCouldntRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read {file}: {error}'**
+  String importCouldntRead(String file, String error);
+
+  /// No description provided for @importSkippedFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped what couldn\'t be read: {files}.'**
+  String importSkippedFiles(String files);
+
   /// No description provided for @importPasswordsNotKept.
   ///
   /// In en, this message translates to:

@@ -16,10 +16,16 @@ class SshConfigHost {
     this.forwards = const <PortForward>[],
     this.jumpAlias,
     this.unsupported = const <String>[],
+    this.otherAliases = const <String>[],
   });
 
   /// What follows `ssh`: the name in the `Host` line.
   final String alias;
+
+  /// Other `Host` names for the same machine and account, merged into this
+  /// one (their forwards and keys too): a ProxyJump naming one of them
+  /// connects through this host.
+  final List<String> otherAliases;
   final String hostName;
   final int port;
   final String user;
@@ -73,7 +79,8 @@ List<SshConfigHost> parseSshConfig(
   }
 
   final hosts = <SshConfigHost>[];
-  final machines = <String>{};
+  // Each machine and account once, by where it is in [hosts].
+  final machines = <String, int>{};
   for (final alias in aliases) {
     final first = <String, List<String>>{};
     final identityFiles = <String>[];
@@ -131,10 +138,8 @@ List<SshConfigHost> parseSshConfig(
     );
     final port = int.tryParse(first['port']?.first ?? '') ?? 22;
     final user = first['user']?.join(' ') ?? localUser;
-    // Two names for the same machine and account are one host here.
-    if (!machines.add('${hostName.toLowerCase()}:$port:$user')) continue;
     final forwardAgent = (first['forwardagent']?.first.toLowerCase() ?? 'no');
-    hosts.add(
+    final made =
       SshConfigHost(
         alias: alias,
         hostName: hostName,
@@ -162,10 +167,41 @@ List<SshConfigHost> parseSshConfig(
           _ => null,
         },
         unsupported: unsupported,
-      ),
-    );
+      );
+    // Two names for the same machine and account are one host here: the
+    // second's name, forwards and keys go to the first rather than vanish.
+    final machine = '${hostName.toLowerCase()}:$port:$user';
+    final at = machines[machine];
+    if (at == null) {
+      machines[machine] = hosts.length;
+      hosts.add(made);
+    } else {
+      hosts[at] = _merged(hosts[at], made);
+    }
   }
   return hosts;
+}
+
+/// [first] with [same]'s name as another of its own, and its forwards, keys
+/// and notes added where they aren't there already.
+SshConfigHost _merged(SshConfigHost first, SshConfigHost same) {
+  List<T> union<T>(List<T> a, List<T> b) => <T>[
+    ...a,
+    for (final x in b)
+      if (!a.contains(x)) x,
+  ];
+  return SshConfigHost(
+    alias: first.alias,
+    hostName: first.hostName,
+    port: first.port,
+    user: first.user,
+    identityFiles: union(first.identityFiles, same.identityFiles),
+    forwardAgent: first.forwardAgent || same.forwardAgent,
+    forwards: union(first.forwards, same.forwards),
+    jumpAlias: first.jumpAlias ?? same.jumpAlias,
+    unsupported: union(first.unsupported, same.unsupported),
+    otherAliases: <String>[...first.otherAliases, same.alias],
+  );
 }
 
 class _Directive {
