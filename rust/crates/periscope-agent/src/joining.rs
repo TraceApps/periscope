@@ -38,7 +38,80 @@ struct Back {
     asked: bool,
 }
 
-/// Devices let in lately, by fingerprint.
+/// Which of a device's connections a viewer is: one browser's tabs share a
+/// certificate (and so a fingerprint), so each tab names itself ("i=" in its
+/// input channel's name, kept for the tab's life), as the app names each of
+/// its sessions. Being back again is the same device and the same tab; the
+/// same browser's other tab is another viewer.
+pub fn key_of(fingerprint: &str, instance: &str) -> String {
+    format!("{fingerprint}\u{1e}{instance}")
+}
+
+/// What a viewer's input channel's name says ("input?o=1&i=k3f9&take=1"):
+/// the monitor it had (connecting again), which tab or session it is, and
+/// whether its person said to take over from whoever is watching.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Label {
+    pub monitor: Option<Option<u16>>,
+    pub instance: String,
+    pub take: bool,
+}
+
+pub fn parse_label(label: &str) -> Label {
+    let mut out = Label::default();
+    let Some((_, query)) = label.split_once('?') else { return out };
+    for pair in query.split('&') {
+        match pair.split_once('=') {
+            Some(("o", n)) => {
+                if let Ok(n) = n.parse::<i32>() {
+                    out.monitor = Some(u16::try_from(n).ok());
+                }
+            }
+            Some(("i", id)) if id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') => {
+                out.instance = id.to_owned();
+            }
+            Some(("take", "1")) => out.take = true,
+            _ => {}
+        }
+    }
+    out
+}
+
+/// How long a viewer another one took over from is kept from taking the
+/// computer back by itself: longer than any viewer tries to reconnect.
+const REPLACED_FOR: Duration = Duration::from_secs(600);
+
+/// Viewers another took over from lately, by [key_of].
+fn replaced() -> &'static std::sync::Mutex<std::collections::HashMap<String, Instant>> {
+    static REPLACED: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, Instant>>> =
+        std::sync::OnceLock::new();
+    REPLACED.get_or_init(Default::default)
+}
+
+/// [key] gave way to another viewer: it isn't let back in by itself while
+/// someone else watches, only when its person says so (Connect Here).
+pub fn mark_replaced(key: &str) {
+    let mut map = replaced().lock().unwrap();
+    map.retain(|_, at| at.elapsed() < REPLACED_FOR);
+    map.insert(key.to_owned(), Instant::now());
+}
+
+fn was_replaced(key: &str) -> bool {
+    replaced().lock().unwrap().get(key).is_some_and(|at| at.elapsed() < REPLACED_FOR)
+}
+
+fn clear_replaced(key: &str) {
+    replaced().lock().unwrap().remove(key);
+}
+
+/// Who is watching now, for a viewer about to be let in in their place.
+pub struct Watching<'a> {
+    pub key: &'a str,
+    pub fingerprint: &'a str,
+    pub who: &'a str,
+}
+
+/// Devices let in lately, by [key_of] (device and tab).
 fn recent() -> &'static std::sync::Mutex<std::collections::HashMap<String, Back>> {
     static RECENT: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, Back>>> =
         std::sync::OnceLock::new();
@@ -56,18 +129,19 @@ pub fn grant_of(vouched: Option<&Vouched>) -> String {
     }
 }
 
-/// [fingerprint] is watching now (the stream says so while it is), come in
-/// by [grant] with [rights], allowed at the computer or not ([asked]).
-pub fn seen_now(fingerprint: &str, grant: &str, rights: u8, asked: bool) {
+/// [key] ([key_of]) is watching now (the stream says so while it is), come
+/// in by [grant] with [rights], allowed at the computer or not ([asked]).
+pub fn seen_now(key: &str, grant: &str, rights: u8, asked: bool) {
     let mut map = recent().lock().unwrap();
     map.retain(|_, b| b.at.elapsed() < BACK_WITHIN);
-    map.insert(fingerprint.to_owned(), Back { at: Instant::now(), grant: grant.to_owned(), rights, asked });
+    map.insert(key.to_owned(), Back { at: Instant::now(), grant: grant.to_owned(), rights, asked });
 }
 
-/// [fingerprint] left on purpose (Disconnect, the tab closed) or was ended
-/// (the server's End Session): not let back in without its door.
-pub fn forget(fingerprint: &str) {
-    recent().lock().unwrap().remove(fingerprint);
+/// [key] left on purpose (Disconnect, the tab closed), was ended (the
+/// server's End Session) or another took over from it: not let back in
+/// without its door.
+pub fn forget(key: &str) {
+    recent().lock().unwrap().remove(key);
 }
 
 /// The server ended the session (End Session): nobody comes straight back.
@@ -85,11 +159,11 @@ pub fn forget_direct() {
 /// Let straight back in: the same device, back within moments by the same
 /// way, and allowed at the computer last time if it would be asked now.
 /// What it was let do, then (a viewer let in to watch only stays so).
-fn back_again(fingerprint: &str, grant: &str, would_ask: bool) -> Option<Back> {
+fn back_again(key: &str, grant: &str, would_ask: bool) -> Option<Back> {
     recent()
         .lock()
         .unwrap()
-        .get(fingerprint)
+        .get(key)
         .filter(|b| b.at.elapsed() < BACK_WITHIN && b.grant == grant && (b.asked || !would_ask))
         .cloned()
 }
@@ -226,6 +300,15 @@ pub struct Joining {
     lost: Option<Instant>,
     /// How far its connection got, and when: "Checking at 2 ms".
     states: Vec<String>,
+    /// Which tab or session of the device it is, once its channel says
+    /// ([parse_label]); with whether its person said to take over.
+    pub instance: Option<String>,
+    take: bool,
+    /// Let in, but someone else is watching: held until its person says to
+    /// take over ("T 1") or they leave.
+    held: bool,
+    /// Who's watching now, as of this step.
+    busy: Option<(String, String, String)>,
 }
 
 pub enum Step {
@@ -256,7 +339,40 @@ impl Joining {
             session,
             lost: None,
             states: Vec::new(),
+            instance: None,
+            take: false,
+            held: false,
+            busy: None,
         }
+    }
+
+    /// The device and tab ([key_of]).
+    pub fn key(&self) -> String {
+        key_of(&self.fingerprint, self.instance.as_deref().unwrap_or_default())
+    }
+
+    /// Someone else watching now (not this tab back), and not taking over
+    /// from them as its person said to.
+    fn someone_else(&self) -> Option<(String, String, String)> {
+        let me = self.key();
+        self.busy.clone().filter(|(key, ..)| *key != me)
+    }
+
+    /// Through its door: in, unless someone else is watching, when its
+    /// person is asked first (taking over ends the other's session).
+    fn admit(&mut self) -> Option<Step> {
+        if !self.take
+            && let Some((_, fingerprint, who)) = self.someone_else()
+        {
+            logln!("viewer may come in, but {who} is watching: asking it first");
+            self.held = true;
+            let same = fingerprint == self.fingerprint;
+            self.say(&Hello::Busy { same, who });
+            return None;
+        }
+        self.held = false;
+        self.say(&Hello::Ok);
+        Some(Step::In)
     }
 
     /// How far it got, for the log when it doesn't get in: what reached this
@@ -343,9 +459,18 @@ impl Joining {
     }
 
     /// Keeps the link going for [wait] and deals with what it says.
-    pub fn step(&mut self, wait: Duration, approvals: Option<&Approvals>) -> Step {
+    /// [watching]: whoever is watching now, if anyone.
+    pub fn step(&mut self, wait: Duration, approvals: Option<&Approvals>, watching: Option<Watching>) -> Step {
         if self.leaving.is_some_and(|t| t.elapsed() > Duration::from_secs(2)) {
             return Step::Gone;
+        }
+        self.busy = watching.map(|w| (w.key.to_owned(), w.fingerprint.to_owned(), w.who.to_owned()));
+        // Held while someone else watched, and they've gone: in.
+        if self.held && self.leaving.is_none() && self.someone_else().is_none() {
+            logln!("viewer held while another watched: in now that they've gone");
+            if let Some(step) = self.admit() {
+                return step;
+            }
         }
         if self.leaving.is_none() && self.since.elapsed() > WAIT {
             logln!("viewer took too long to get in ({})", self.trail());
@@ -396,8 +521,10 @@ impl Joining {
                         }
                         _ => logln!("viewer let in this once: {name}"),
                     }
-                    self.say(&Hello::Ok);
-                    return Step::In;
+                    if let Some(step) = self.admit() {
+                        return step;
+                    }
+                    return Step::Waiting;
                 }
                 Ok(Answer::No) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     self.asked = None;
@@ -429,27 +556,45 @@ impl Joining {
                 self.viewer.channel = Some(id);
                 // The monitor it had, connecting again ("input?o=1"): the
                 // first picture is of it, which the let-in below can come
-                // before any message.
-                if let Some(n) = label.split_once("?o=").and_then(|(_, n)| n.parse::<i32>().ok()) {
-                    self.viewer.show = Some(u16::try_from(n).ok());
+                // before any message. Which tab it is, and whether to take
+                // over.
+                let said = parse_label(&label);
+                if said.monitor.is_some() {
+                    self.viewer.show = said.monitor;
+                }
+                self.take = said.take;
+                self.instance = Some(said.instance.clone());
+                self.viewer.instance = said.instance;
+                let key = self.key();
+                // Another took over from it, and is still watching: it's
+                // told so again (it may not have heard the first time),
+                // rather than let back in, or asked about at the computer,
+                // by connecting again by itself. Its person's Connect Here
+                // says to take over.
+                if self.take {
+                    clear_replaced(&key);
+                } else if was_replaced(&key) && self.someone_else().is_some() {
+                    logln!("viewer another took over from connected again by itself: told so");
+                    let same = self.busy.as_ref().is_some_and(|(_, fingerprint, _)| *fingerprint == self.fingerprint);
+                    self.send(false, wire::ended_message(if same { "replaced tab" } else { "replaced" }).as_bytes());
+                    self.leaving = Some(Instant::now());
+                    return None;
                 }
                 let mut access = Access::load();
                 // Back within moments of its session dropping (another
                 // network, say), the same way it came: in again, as it was.
                 let would_ask = access.ask_every_time || self.vouched.as_ref().is_some_and(|v| v.ask);
-                if let Some(back) = back_again(&self.fingerprint, &self.viewer.grant, would_ask) {
+                if let Some(back) = back_again(&key, &self.viewer.grant, would_ask) {
                     logln!("viewer back: {}", self.who());
                     self.viewer.rights &= back.rights;
                     self.viewer.asked = back.asked;
-                    self.say(&Hello::Ok);
-                    return Some(Step::In);
+                    return self.admit();
                 }
                 // Told "10 minutes" a moment ago: in again without asking.
                 if self.vouched.is_some() && accepted_now(&accepted_key(&self.fingerprint, &self.viewer.grant)) {
                     logln!("viewer let in: {} (accepted for ten minutes)", self.who());
                     self.viewer.asked = true;
-                    self.say(&Hello::Ok);
-                    return Some(Step::In);
+                    return self.admit();
                 }
                 if let Some(v) = &self.vouched {
                     if v.ask || access.ask_every_time {
@@ -459,15 +604,13 @@ impl Joining {
                         return None;
                     }
                     logln!("viewer let in: {} (through the server)", v.by);
-                    self.say(&Hello::Ok);
-                    return Some(Step::In);
+                    return self.admit();
                 }
                 if access.device(&self.fingerprint).is_some() && !access.ask_every_time {
                     access.seen(&self.fingerprint);
                     let _ = access.save();
                     logln!("viewer let in: paired");
-                    self.say(&Hello::Ok);
-                    return Some(Step::In);
+                    return self.admit();
                 }
                 let methods = access.methods().iter().map(|m| (*m).to_owned()).collect();
                 self.say(&Hello::Ask(methods));
@@ -481,6 +624,16 @@ impl Joining {
             }
             Event::ChannelData(d) => {
                 let Ok(text) = std::str::from_utf8(&d.data) else { return None };
+                // Its person said to take over from whoever is watching.
+                if text.lines().any(|l| l == wire::TAKE) {
+                    self.take = true;
+                    if self.held && self.leaving.is_none() {
+                        logln!("viewer takes over, as its person said to");
+                        if let Some(step) = self.admit() {
+                            return Some(step);
+                        }
+                    }
+                }
                 for ev in text.lines().filter_map(wire::parse) {
                     if let Some(step) = self.heard(ev, approvals) {
                         return Some(step);
@@ -592,8 +745,7 @@ impl Joining {
                 if let Some(a) = approvals {
                     a.tell(format!("Paired \u{201c}{name}\u{201d}"), format!("{name} connects to this computer on its own now."));
                 }
-                self.say(&Hello::Ok);
-                Some(Step::In)
+                self.admit()
             }
             InputEvent::Password {
                 password,
@@ -618,8 +770,7 @@ impl Joining {
                 if !remember {
                     logln!("viewer let in with the password");
                 }
-                self.say(&Hello::Ok);
-                Some(Step::In)
+                self.admit()
             }
             InputEvent::OneTime(code) => {
                 let mut access = Access::load();
@@ -633,8 +784,7 @@ impl Joining {
                     return self.ask_at_computer(Asked::Once(name), approvals);
                 }
                 logln!("viewer let in with the one-time code");
-                self.say(&Hello::Ok);
-                Some(Step::In)
+                self.admit()
             }
             _ => None,
         }
@@ -792,6 +942,79 @@ mod back_tests {
         seen_now("fp-left", &open, rights::ALL, false);
         forget("fp-left");
         assert!(back_again("fp-left", &open, false).is_none());
+    }
+}
+
+#[cfg(test)]
+mod tab_tests {
+    use super::*;
+
+    fn joining(fingerprint: &str, instance: &str) -> Joining {
+        let peer = periscope_stream::peer::Peer::new("127.0.0.1", None).unwrap();
+        let mut j = Joining::new(peer, fingerprint.into(), "agent".into(), None, "session".into());
+        j.instance = Some(instance.into());
+        j.viewer.instance = instance.into();
+        j
+    }
+
+    #[test]
+    fn the_channel_name_says_the_monitor_the_tab_and_taking_over() {
+        assert_eq!(parse_label("input"), Label::default());
+        assert_eq!(parse_label("input?o=1").monitor, Some(Some(1)));
+        assert_eq!(parse_label("input?o=-1").monitor, Some(None));
+        let all = parse_label("input?o=2&i=k3f9-a&take=1");
+        assert_eq!(all, Label { monitor: Some(Some(2)), instance: "k3f9-a".into(), take: true });
+        // A name that isn't one is no name (it can't reach the log or a key).
+        assert_eq!(parse_label("input?i=a%20b\u{1e}").instance, "");
+        assert_eq!(parse_label(&format!("input?i={}", "a".repeat(65))).instance, "");
+    }
+
+    #[test]
+    fn another_tab_of_the_same_browser_is_not_back_again() {
+        let open = grant_of(Some(&Vouched { by: "Alex".into(), ask: false, rights: rights::ALL }));
+        seen_now(&key_of("fp-tabs", "tab-a"), &open, rights::ALL, false);
+        // The same tab on a new connection (another network): straight in.
+        assert!(back_again(&key_of("fp-tabs", "tab-a"), &open, false).is_some());
+        // The same browser's other tab: through its door.
+        assert!(back_again(&key_of("fp-tabs", "tab-b"), &open, false).is_none());
+    }
+
+    #[test]
+    fn someone_else_watching_is_asked_about_first() {
+        let mut b = joining("fp-ask", "tab-b");
+        b.busy = Some((key_of("fp-ask", "tab-a"), "fp-ask".into(), "Alex (Chrome on Linux)".into()));
+        // Through its door, but another tab watches: held, not in.
+        assert!(b.admit().is_none());
+        assert!(b.held);
+        // Its person says to take over: in.
+        b.take = true;
+        assert!(matches!(b.admit(), Some(Step::In)));
+        // The same tab back (a network change) is never asked.
+        let mut a = joining("fp-ask", "tab-a");
+        a.busy = Some((key_of("fp-ask", "tab-a"), "fp-ask".into(), "Alex".into()));
+        assert!(matches!(a.admit(), Some(Step::In)));
+        // Nobody watching: in.
+        let mut c = joining("fp-other", "x");
+        assert!(matches!(c.admit(), Some(Step::In)));
+    }
+
+    #[test]
+    fn a_held_viewer_comes_in_once_the_other_has_gone() {
+        let mut b = joining("fp-held", "tab-b");
+        b.busy = Some((key_of("fp-held", "tab-a"), "fp-held".into(), "Alex".into()));
+        assert!(b.admit().is_none());
+        assert!(matches!(b.step(Duration::ZERO, None, None), Step::In));
+    }
+
+    #[test]
+    fn one_taken_over_from_is_kept_from_taking_it_back_by_itself() {
+        let key = key_of("fp-replaced", "tab-a");
+        assert!(!was_replaced(&key));
+        mark_replaced(&key);
+        assert!(was_replaced(&key));
+        // Its person's Connect Here clears it.
+        clear_replaced(&key);
+        assert!(!was_replaced(&key));
     }
 }
 

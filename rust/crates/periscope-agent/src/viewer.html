@@ -2729,7 +2729,7 @@ const EYE_OFF = svg('eye-slash').replace('<svg ', '<svg width="20" height="20" '
 
 // Asking to be let in: the ways the computer offers, as the agent says them
 // (`h ask pair,once,password,code`). Pairing by a typed code needs the app.
-function signIn(dc, code, name) {
+function signIn(dc, code, name, giveUp) {
   const card = document.getElementById('authCard');
   const box = document.getElementById('auth');
   // Its name for a screen reader, whichever step it's on.
@@ -2809,11 +2809,31 @@ function signIn(dc, code, name) {
     else if (state === 'wait') {
       card.innerHTML = html`<h2>Waiting for the Computer</h2>
         <p>Someone at the computer needs to allow it. Allow it only if the computer shows this code:</p>
-        <div class="code">${code}</div>`;
+        <div class="code">${code}</div>
+        <div class="actions"><button type="button" id="b">Cancel</button></div>`;
+      card.querySelector('#b').onclick = () => giveUp('');
     } else if (state === 'wrong') {
       enter(entry || 'password', entry === 'code' ? "That code isn't right, or it has run out." : "That password isn't right.");
-    } else {
-      card.innerHTML = '<h2>Not Let In</h2><p>The computer didn\'t let this browser in.</p>';
+    } else if (state === 'busy') {
+      // Someone else is watching: taking over ends their session, so the
+      // person says. Another tab of this browser: Use This Tab. Another
+      // device or person: Connect Anyway (the app's and the web console's
+      // words, sessionInUse*). Backing out leaves them be, with Connect Here.
+      const same = list === '1';
+      const who = line.split(' ').slice(3).join(' ');
+      card.innerHTML = same
+        ? html`<h2>${COMPUTER} Is Open in Another Tab</h2>
+          <p>${COMPUTER} is open in another tab. Using this tab ends the session there.</p>
+          <div class="actions"><button type="button" id="b">Cancel</button><button type="button" class="primary" id="go">Use This Tab</button></div>`
+        : html`<h2>${COMPUTER} Is In Use</h2>
+          <p>${who} is connected to ${COMPUTER}. Connecting here ends their session.</p>
+          <div class="actions"><button type="button" id="b">Cancel</button><button type="button" class="primary" id="go">Connect Anyway</button></div>`;
+      card.querySelector('#go').focus();
+      card.querySelector('#go').onclick = () => {
+        card.querySelectorAll('button').forEach(b => b.disabled = true);
+        dc.send('T 1');
+      };
+      card.querySelector('#b').onclick = () => giveUp(same ? `${COMPUTER} is open in another tab.` : `${who} is connected to ${COMPUTER}.`, 'Connect Here');
     }
   };
 }
@@ -3027,7 +3047,7 @@ function wireMore(send, pcNow, files) {
   addEventListener('pagehide', e => { if (!e.persisted) { send('L 2'); tabs.gone(); } });
   // Reconnect is asked for, so it goes ahead even after a Disconnect, or
   // another device or the server taking the session (they wait for it).
-  document.getElementById('again').addEventListener('click', () => { leaving = false; reconnect({ asked: true }); });
+  document.getElementById('again').addEventListener('click', () => { leaving = false; takeNext = againTakes; reconnect({ asked: true }); });
   // The way out, for a computer of one's own on the server: Back to
   // Computers (Cancel while connecting). Not for a share link's guest, who
   // has no computers there.
@@ -4373,6 +4393,53 @@ let connectDeadline = null;
 let failEarly = null;
 // The computer's last answer, for saying why a connection never formed.
 let lastAnswer = '';
+// This tab, to the computer ("i=" in the input channel's name): every tab of
+// one browser has the same certificate, so each names itself, and only the
+// same tab coming back is let straight back in. Kept for a reload of this
+// tab; another tab made from it (Duplicate) takes a new one (see tabs).
+let INSTANCE = (() => {
+  const made = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  try {
+    let id = sessionStorage.getItem('periscope-tab');
+    if (!id || !/^[a-z0-9-]{1,64}$/.test(id)) { id = made(); sessionStorage.setItem('periscope-tab', id); }
+    return id;
+  } catch { return made(); }
+})();
+// The person said to take over from whoever is watching (Connect Here, Use
+// This Tab, Connect Anyway in the web console): said on the connections made
+// until one is let in, never on one made again by itself, so a tab another
+// took over from never takes the computer back on its own.
+let takeNext = false;
+try {
+  const url = new URL(location.href);
+  if (url.searchParams.get('take') === '1') {
+    takeNext = true;
+    url.searchParams.delete('take');
+    history.replaceState(history.state, '', url);
+  }
+} catch {}
+// The input channel's name: the monitor chosen before (connecting again),
+// this tab, and whether to take over.
+function inputLabel() {
+  const params = [];
+  if (shownScreen >= 0) params.push(`o=${shownScreen}`);
+  params.push(`i=${INSTANCE}`);
+  if (takeNext) params.push('take=1');
+  return `input?${params.join('&')}`;
+}
+// The computer didn't let this browser in (said no, or no answer in time),
+// or the person backed out: over, not tried again some other way (through
+// the server, which would only ask again), and said with Try Again.
+function joinEnded(c, why, title = "Couldn't Connect", button = 'Try Again') {
+  leaving = true;
+  failEarly = null;
+  clearTimeout(connectDeadline);
+  if (pendingPc === c.pc) pendingPc = null;
+  try { c.pc.close(); } catch {}
+  document.getElementById('auth').hidden = true;
+  say('');
+  showEnded(why, title, button);
+}
 
 // Whether an address (or a page's host name) is on a local network: a
 // private or link-local IP, this device, or a name only a local network
@@ -4755,7 +4822,7 @@ async function open(ready, bridge = useBridge) {
   // Mouse, touch and keys go back on this, in order.
   // The monitor chosen before, when connecting again: in the channel's
   // name, so the computer's first picture is of it.
-  const dc = pc.createDataChannel(shownScreen >= 0 ? `input?o=${shownScreen}` : 'input', { ordered: true });
+  const dc = pc.createDataChannel(inputLabel(), { ordered: true });
   dc.binaryType = 'arraybuffer';
   const c = { pc, dc, media: new MediaStream(), picture: new MediaStream(), sound: new MediaStream(), screenSaid: '' };
   const own = m => { if (dc.readyState === 'open') dc.send(m); };
@@ -4778,12 +4845,28 @@ async function open(ready, bridge = useBridge) {
         const [w, h] = line.slice(2).split(' ').map(Number);
         c.expected = { w, h, at: Date.now(), refreshed: false };
       }
+      // Turned away (someone at the computer said no, or didn't answer in
+      // time): over, said with Try Again, and not asked again by itself.
+      else if (line === 'h denied' && (conn === c || pendingPc === pc)) {
+        joinEnded(c, `${COMPUTER} didn't let this browser in. Someone there said no, or didn't answer in time.`);
+      }
+      // Someone else is watching: taking over ends their session. On a
+      // connection made again by itself, never taken; said, with Connect
+      // Here. Otherwise the person is asked (see signIn).
+      else if (line.startsWith('h busy ') && everLive && (conn === c || pendingPc === pc)) {
+        const same = line.split(' ')[2] === '1';
+        const who = line.split(' ').slice(3).join(' ');
+        retryRound++;
+        reconnecting = false;
+        try { if (conn && conn !== c) conn.pc.close(); } catch {}
+        joinEnded(c, same ? `${COMPUTER} is open in another tab.` : `${who} is connected to ${COMPUTER}.`, 'Disconnected', 'Connect Here');
+      }
       else if (line.startsWith('h ')) {
         // The computer answered (it may now be asking for a password, or for someone
         // at it to allow this): no longer a connection that never got through.
         clearTimeout(connectDeadline);
         hello(line);
-        if (line.startsWith('h ok')) { c.heard = Date.now(); if (pendingPc === pc) pendingPc = null; ready(c); }
+        if (line.startsWith('h ok')) { c.heard = Date.now(); if (pendingPc === pc) pendingPc = null; takeNext = false; ready(c); }
       }
       // Someone helped from a browser started Periscope Help: their
       // computer, to control, is a Connect away (served by a server only),
@@ -4810,13 +4893,16 @@ async function open(ready, bridge = useBridge) {
         say('');
         showEnded(`${COMPUTER} couldn't share its screen.`, "Couldn't Connect", 'Try Again', line.slice(9).trim() ? `the computer couldn't share its screen: ${line.slice(9).trim()}` : '');
       }
-      // Another device connected in this one's place: over, and not taken
-      // back by connecting again.
-      else if (line === 'e replaced' && conn === c) {
-        leaving = true;
-        c.pc.close();
-        say('');
-        showEnded(`Another device connected to ${COMPUTER}.`);
+      // Another device (or another tab of this browser) connected in this
+      // one's place: over, and not taken back by connecting again by
+      // itself; Connect Here takes it back when the person says so. Said on
+      // a connection made again, too, while the other still watches.
+      else if ((line === 'e replaced' || line.startsWith('e replaced ')) && (conn === c || pendingPc === pc)) {
+        retryRound++;
+        reconnecting = false;
+        try { if (conn && conn !== c) conn.pc.close(); } catch {}
+        joinEnded(c, line === 'e replaced tab' ? `${COMPUTER} was opened in another tab.` : `Another device connected to ${COMPUTER}.`, 'Disconnected', 'Connect Here');
+        tabs.gone();
       }
       // Ended from the server (an admin, or the computer's owner), or by the
       // person being helped (a phone or a browser stopped sharing, as the
@@ -4999,7 +5085,8 @@ async function open(ready, bridge = useBridge) {
   // a browser's WebRTC has no use for it.
   if (!bridge) await pc.setRemoteDescription({ type: 'answer', sdp: answer.replace(/^a=x-periscope-relay:.*\r?\n/m, '') });
   const code = await pairingCode(fingerprint(answer), fingerprint(offerSdp), `${ufrag(offerSdp)}|${ufrag(answer)}`);
-  hello = signIn(dc, code, browserName());
+  // Backing out while it's asked or waits: over, with the way back.
+  hello = signIn(dc, code, browserName(), (why, button = 'Try Again') => joinEnded(c, why, "Couldn't Connect", button));
   watch(c);
   return c;
 }
@@ -5237,17 +5324,45 @@ function disconnect({ home = false } = {}) {
 // console's Sessions lists it under Yours while it's in, and can end it.
 // Same origin only; a share link's page has no computer id and says nothing.
 const tabs = (() => {
-  const channel = CONFIG.device && 'BroadcastChannel' in window ? new BroadcastChannel('periscope-sessions') : null;
+  // Every tab of this address hears it (the agent's own page too): a tab
+  // that has this one's name (a duplicated tab copies it) is told so.
+  const all = 'BroadcastChannel' in window ? new BroadcastChannel('periscope-sessions') : null;
+  const channel = CONFIG.device ? all : null;
   const id = Math.random().toString(36).slice(2);
   let since = 0;
   const announce = () => since && channel.postMessage({ type: 'open', tab: id, device: CONFIG.device, name: COMPUTER, since });
-  channel?.addEventListener('message', ({ data }) => {
+  all?.addEventListener('message', ({ data }) => {
     if (data?.type === 'who') announce();
     else if (data?.type === 'end' && data.tab === id && since) disconnect();
+    else if (data?.type === 'instance?' && data.instance === INSTANCE && data.tab !== id) all.postMessage({ type: 'instance!', to: data.tab });
   });
   return {
     live() { if (channel && !since) { since = Math.floor(Date.now() / 1000); announce(); } },
     gone() { if (channel && since) { since = 0; channel.postMessage({ type: 'closed', tab: id }); } },
+    // Before the first connection: whether another tab has this one's name
+    // (then this one takes a new one), and whether another tab of this
+    // browser is showing this computer already.
+    check() {
+      if (!all) return Promise.resolve({ open: false });
+      return new Promise(done => {
+        let open = false, taken = false;
+        const hear = ({ data }) => {
+          if (data?.type === 'instance!' && data.to === id) taken = true;
+          else if (data?.type === 'open' && channel && data.device === CONFIG.device && data.tab !== id) open = true;
+        };
+        all.addEventListener('message', hear);
+        all.postMessage({ type: 'instance?', instance: INSTANCE, tab: id });
+        if (channel) channel.postMessage({ type: 'who' });
+        setTimeout(() => {
+          all.removeEventListener('message', hear);
+          if (taken) {
+            INSTANCE = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+            try { sessionStorage.setItem('periscope-tab', INSTANCE); } catch {}
+          }
+          done({ open });
+        }, 200);
+      });
+    },
   };
 })();
 
@@ -5338,6 +5453,7 @@ function hideState() {
 // Connect when it's off and this person may wake it.
 // [detail]: the reason in the computer's own words, under Details, as in
 // the app.
+let againTakes = false;
 function showEnded(why, title = 'Disconnected', button = 'Reconnect', detail = '') {
   tabs.gone();
   hideRetry();
@@ -5363,7 +5479,10 @@ function showEnded(why, title = 'Disconnected', button = 'Reconnect', detail = '
   home.textContent = 'Back to Computers';
   const again = stateParts('again');
   again.hidden = false;
-  again.textContent = /^Try/.test(button) ? 'Try Again' : 'Reconnect';
+  // Connect Here: another took over (or is watching); going on takes it
+  // over from them, as the person says (see takeNext).
+  againTakes = button === 'Connect Here';
+  again.textContent = againTakes ? 'Connect Here' : /^Try/.test(button) ? 'Try Again' : 'Reconnect';
   again.innerHTML = svg('arrow-counter-clockwise') + again.textContent;
   again.classList.add('primary');
   const wake = stateParts('wakeAgain');
@@ -5759,6 +5878,41 @@ async function connect() {
   // Taking a while: said in words, so a stuck connection doesn't look like a
   // frozen page.
   showConnecting('Connecting');
+  // Open in another tab of this browser already: asked first, before the
+  // computer is (Use This Tab takes it over; Cancel leaves it be).
+  if ((await tabs.check()).open && !takeNext) {
+    const box = document.getElementById('auth'), card = document.getElementById('authCard');
+    const use = await new Promise(done => {
+      card.setAttribute('aria-label', `Connect to ${COMPUTER}`);
+      card.innerHTML = '';
+      const h = document.createElement('h2');
+      h.textContent = `${COMPUTER} Is Open in Another Tab`;
+      const p = document.createElement('p');
+      p.textContent = `${COMPUTER} is open in another tab. Using this tab ends the session there.`;
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.textContent = 'Cancel';
+      cancel.onclick = () => done(false);
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'primary';
+      go.textContent = 'Use This Tab';
+      go.onclick = () => done(true);
+      actions.append(cancel, go);
+      card.append(h, p, actions);
+      box.hidden = false;
+      go.focus();
+    });
+    box.hidden = true;
+    if (!use) {
+      leaving = true;
+      showEnded(`${COMPUTER} is open in another tab.`, "Couldn't Connect", 'Connect Here');
+      return;
+    }
+    takeNext = true;
+  }
   // Not in after half a minute: said plainly, with a way to try again, rather
   // than left on "Still working" for good. (The connection that never got in
   // is closed so it can't join later, behind a new one.)

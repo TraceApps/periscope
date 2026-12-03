@@ -305,6 +305,11 @@ void agentPairCode({required PlatformInt64 textureId, required String code}) =>
       code: code,
     );
 
+/// Take over from whoever is watching, as the person said to (Connect
+/// Anyway, when the agent says someone else is: an `AgentAuth` of "busy").
+void agentTake({required PlatformInt64 textureId}) =>
+    RustLib.instance.api.crateApiAgentAgentTake(textureId: textureId);
+
 void agentAllowOnce({required PlatformInt64 textureId}) =>
     RustLib.instance.api.crateApiAgentAgentAllowOnce(textureId: textureId);
 
@@ -357,19 +362,26 @@ void agentServerAnswer({
 /// computer shows when it asks about this device. With `via_server`, the
 /// request's host is a Periscope Server's: the session sends an
 /// `AgentOffer` event for the app to take there, and waits for
-/// [agent_server_answer].
+/// [agent_server_answer]. `instance` names this session to the agent (kept
+/// by the app for as long as the session's screen is open, so a reconnect
+/// is the same session back); `take` says the person chose to take over
+/// from whoever is watching (Connect Here, Connect Anyway).
 Stream<BridgeEvent> openAgentSession({
   required SessionRequest request,
   required PlatformInt64 textureId,
   required String identity,
   required String deviceName,
   required bool viaServer,
+  required String instance,
+  required bool take,
 }) => RustLib.instance.api.crateApiAgentOpenAgentSession(
   request: request,
   textureId: textureId,
   identity: identity,
   deviceName: deviceName,
   viaServer: viaServer,
+  instance: instance,
+  take: take,
 );
 
 /// A file being fetched from the computer: its id, and its size.

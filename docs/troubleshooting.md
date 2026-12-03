@@ -130,9 +130,21 @@ same for screen recorders and other remote desktop apps, and Periscope
 doesn't get around it. Watch it in the service's own app on the device
 you're holding instead.
 
-**"Another device connected to …"** Someone (or another of your devices)
-connected to the same computer; one device at a time is shown the screen.
-Connect again to take it back.
+**"Another device connected to …"** Someone (or another of your devices,
+or another tab of this browser) connected to the same computer and chose to
+take it over; one connection at a time is shown the screen. The session
+that was taken over never takes it back by itself: **Connect Here** does,
+when you mean it, and the other one is then told the same way.
+
+**"… Is In Use"** when you connect. Someone else is connected; connecting
+ends their session, so you're asked first (**Connect Anyway** or
+**Cancel**). The web console asks before it opens the tab, and Connect
+there brings forward a tab already showing that computer instead of opening
+a second. A second tab of the same browser asks **Use This Tab**.
+
+**"… didn't let this browser in"** (or this device). Someone at the
+computer (or the phone) said no, or didn't answer in time. Nothing is
+asked again by itself: **Try Again** asks once more.
 
 **It asks about a device every time.** Pair it: **Pair This Device** in the
 app, then type the code the computer shows. Or turn off **Ask Every Time**

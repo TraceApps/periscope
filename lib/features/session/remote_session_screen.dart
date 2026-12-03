@@ -1591,6 +1591,25 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// picture held (a note says so) until pictures come again.
   bool _resuming = false;
 
+  /// This session, to the agent: kept while the screen is open, so a
+  /// reconnect is the same session back (let straight in) and another
+  /// session of this device is another viewer (asked about first).
+  final String _agentInstance = () {
+    final random = math.Random.secure();
+    const digits = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    return String.fromCharCodes(
+      List<int>.generate(16, (_) => digits.codeUnitAt(random.nextInt(36))),
+    );
+  }();
+
+  /// The person said to take over from whoever is watching (Connect Here):
+  /// said on the next connection only, never on one made again by itself.
+  bool _takeNext = false;
+
+  /// Another device (or session) took over: the ended page offers Connect
+  /// Here, which takes it back only when the person says so.
+  bool _replaced = false;
+
   /// This device's identity for Periscope's agent, made once and kept with
   /// the app's secrets: pairing lasts as long as it does.
   Future<String> _agentIdentity() async {
@@ -1888,6 +1907,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         '${rdpExtras?.gateway == null ? '' : ' via gateway'}'
         '${password.isEmpty ? ' no password' : ''}',
       );
+      final take = _takeNext;
+      _takeNext = false;
       final stream = _isAgent
           ? agent.openAgentSession(
               request: request,
@@ -1895,6 +1916,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               identity: await _agentIdentity(),
               deviceName: await deviceName(),
               viaServer: host.fromServer,
+              instance: _agentInstance,
+              take: take,
             )
           : _isVnc
           ? vnc.openVncSession(request: request, textureId: id)
@@ -1954,6 +1977,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             ),
             onCode: (code) =>
                 act(() => agent.agentOneTimeCode(textureId: id, code: code)),
+            onTake: () => act(() => agent.agentTake(textureId: id)),
           );
         },
       ).then((cancelled) {
@@ -2331,7 +2355,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           setState(() {
             _hasFrame = false;
             _ended = true;
-            _status = context.l10n.agentAuthDenied;
+            _status = context.l10n.agentAuthDenied(_host.label);
             _technical = null;
           });
           return;
@@ -2340,6 +2364,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         // would take it back.
         if (reason == _agentReplaced) {
           setState(() {
+            _replaced = true;
             _resuming = false;
             _hasFrame = false;
             _ended = true;
@@ -5195,8 +5220,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                                   : null,
                               // Reconnect Now keeps the note, as the
                               // countdown's own retry does.
-                              onReconnect: () =>
-                                  _reconnect(retrying: _retrying && !_ended),
+                              // Taken over by another: Connect Here takes it
+                              // back, as the person says.
+                              againLabel: _replaced && _ended
+                                  ? context.l10n.sessionConnectHere
+                                  : null,
+                              onReconnect: () {
+                                if (_replaced && _ended) _takeNext = true;
+                                _replaced = false;
+                                _reconnect(retrying: _retrying && !_ended);
+                              },
                               onClose: () => closeSession(context),
                               onStopRetrying: _stopRetrying,
                               onEdit:

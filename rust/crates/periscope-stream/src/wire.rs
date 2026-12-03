@@ -178,7 +178,15 @@ pub enum Hello {
     Enter,
     Wrong,
     Denied,
+    /// Let in, but someone else is watching: taking over ends their
+    /// session, so the viewer asks its person first and says "T 1" to go
+    /// on. [same] when it's this device (another tab of one browser).
+    Busy { same: bool, who: String },
 }
+
+/// The line a viewer held by [Hello::Busy] sends to take over, as its
+/// person said to. Read by the agent before it's let in, never as input.
+pub const TAKE: &str = "T 1";
 
 pub fn hello_message(h: &Hello) -> String {
     match h {
@@ -188,6 +196,7 @@ pub fn hello_message(h: &Hello) -> String {
         Hello::Enter => "h enter".to_owned(),
         Hello::Wrong => "h wrong".to_owned(),
         Hello::Denied => "h denied".to_owned(),
+        Hello::Busy { same, who } => format!("h busy {} {}", u8::from(*same), name_from(who)),
     }
 }
 
@@ -732,6 +741,10 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
             "wait" => Hello::Wait,
             "enter" => Hello::Enter,
             "wrong" => Hello::Wrong,
+            "busy" => Hello::Busy {
+                same: parts.next() == Some("1"),
+                who: msg.splitn(4, ' ').nth(3).map(name_from).unwrap_or_default(),
+            },
             _ => Hello::Denied,
         })),
         "s" => Some(AgentMessage::ScreenSize {
@@ -976,6 +989,8 @@ mod tests {
             Hello::Enter,
             Hello::Wrong,
             Hello::Denied,
+            Hello::Busy { same: false, who: "Alex (Chrome on Linux)".into() },
+            Hello::Busy { same: true, who: "Alex".into() },
         ] {
             assert_eq!(parse_agent(&hello_message(&h)), Some(AgentMessage::Hello(h)));
         }

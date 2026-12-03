@@ -24,6 +24,8 @@
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { deviceUp } from '../lib/wake.js';
   import { openSession, sessionTarget } from '../lib/pwa.js';
+  import { connectChoice, tabOpenFor } from '../lib/session-tabs.js';
+  import InUseAsk from '../lib/InUseAsk.svelte';
   import { aboutSections, computerWakeBy } from '../lib/facts.js';
   import { computerPowerHost } from '../lib/power.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
@@ -37,6 +39,8 @@
   let error = $state('');
   let loadError = $state('');
   let sharing = $state(false);
+  // Connect asked about: someone else is using it.
+  let inUse = $state(null);
   let removing = $state(false);
   let updating = $state(false);
   // The history's latest, or all of it.
@@ -178,7 +182,7 @@
     wakeFlow = false;
     if (result === 'awake' || result === 'connect' || result === 'up' || result === 'anyway') {
       load();
-      if (result !== 'awake') openSession(`/connect/${id}`);
+      if (result !== 'awake') openSession(`/connect/${id}`, id);
     }
     if (result !== 'waiting') return;
     waking = true;
@@ -192,7 +196,7 @@
     }
     waking = false;
     load();
-    if (up) toast(t('hostsAwake', { host: name }), { action: { label: t('commonConnect'), run: () => openSession(`/connect/${id}`) } });
+    if (up) toast(t('hostsAwake', { host: name }), { action: { label: t('commonConnect'), run: () => openSession(`/connect/${id}`, id) } });
     else toast(t('hostsNotAwake', { host: name }), { ms: 10000, action: { label: t('hostsWakeAgain'), run: wake } });
   }
 
@@ -374,7 +378,14 @@
 
   <div class="doors">
     {#if d.online}
-      <a class="button primary" href="/connect/{d.id}" target={sessionTarget()} rel="noopener"><Icon name="plugs-connected" size={18} />{t('commonConnect')}</a>
+      <!-- Its own tab (a second Connect brings it forward), and asked first
+           when someone else is using it. -->
+      <a class="button primary" href="/connect/{d.id}" target={sessionTarget()} rel="noopener" onclick={(e) => {
+        if (sessionTarget() === '_self' || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        if (connectChoice(d, tabOpenFor(d.id)) === 'ask') inUse = d;
+        else openSession(`/connect/${d.id}`, d.id);
+      }}><Icon name="plugs-connected" size={18} />{t('commonConnect')}</a>
     {:else if canWake}
       <button class="button primary" type="button" disabled={waking || wakeFlow} onclick={wake}><Icon name="lightning" size={18} />{t('hostsWakeAndConnect')}</button>
     {:else}
@@ -682,6 +693,9 @@
   <Spinner />
 {/if}
 
+{#if inUse}
+  <InUseAsk device={inUse} onCancel={() => (inUse = null)} onConnect={() => { const it = inUse; inUse = null; openSession(`/connect/${it.id}?take=1`, it.id); }} />
+{/if}
 {#if wakeFlow && d}
   <WakeFlow host={{ id: d.id, label: d.name }} path={`/devices/${d.id}/wake`} mode="connect" onDone={wakeDone} />
 {/if}

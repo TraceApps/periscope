@@ -7345,14 +7345,50 @@ abstract class AppLocalizations {
   /// No description provided for @agentAuthDenied.
   ///
   /// In en, this message translates to:
-  /// **'The computer didn\'t let this device in.'**
-  String get agentAuthDenied;
+  /// **'{host} didn\'t let this device in. Someone there said no, or didn\'t answer in time.'**
+  String agentAuthDenied(String host);
 
   /// No description provided for @agentReplaced.
   ///
   /// In en, this message translates to:
   /// **'Another device connected to {host}.'**
   String agentReplaced(String host);
+
+  /// No description provided for @sessionInUseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} Is In Use'**
+  String sessionInUseTitle(String host);
+
+  /// No description provided for @sessionInUseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} is connected to {host}. Connecting here ends their session.'**
+  String sessionInUseBody(String who, String host);
+
+  /// No description provided for @sessionOpenHereTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} Is Already Open'**
+  String sessionOpenHereTitle(String host);
+
+  /// No description provided for @sessionOpenHereBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} is already open in another session on this device. Connecting here ends that session.'**
+  String sessionOpenHereBody(String host);
+
+  /// No description provided for @sessionConnectAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Anyway'**
+  String get sessionConnectAnyway;
+
+  /// No description provided for @sessionConnectHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Here'**
+  String get sessionConnectHere;
 
   /// No description provided for @agentNoScreen.
   ///

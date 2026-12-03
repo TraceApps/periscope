@@ -4415,12 +4415,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get agentAuthWrongCode => 'That code isn\'t right, or it has run out.';
 
   @override
-  String get agentAuthDenied => 'The computer didn\'t let this device in.';
+  String agentAuthDenied(String host) {
+    return '$host didn\'t let this device in. Someone there said no, or didn\'t answer in time.';
+  }
 
   @override
   String agentReplaced(String host) {
     return 'Another device connected to $host.';
   }
+
+  @override
+  String sessionInUseTitle(String host) {
+    return '$host Is In Use';
+  }
+
+  @override
+  String sessionInUseBody(String who, String host) {
+    return '$who is connected to $host. Connecting here ends their session.';
+  }
+
+  @override
+  String sessionOpenHereTitle(String host) {
+    return '$host Is Already Open';
+  }
+
+  @override
+  String sessionOpenHereBody(String host) {
+    return '$host is already open in another session on this device. Connecting here ends that session.';
+  }
+
+  @override
+  String get sessionConnectAnyway => 'Connect Anyway';
+
+  @override
+  String get sessionConnectHere => 'Connect Here';
 
   @override
   String agentNoScreen(String host) {

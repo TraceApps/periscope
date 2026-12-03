@@ -44,6 +44,8 @@
   import { has, matches, matchesHost, parse, shows, tagToken, toggle } from '../lib/filter.js';
   import { notForShortcuts } from '../lib/shortcuts.js';
   import { openSession } from '../lib/pwa.js';
+  import { connectChoice, tabOpenFor } from '../lib/session-tabs.js';
+  import InUseAsk from '../lib/InUseAsk.svelte';
   import { systemName } from '../lib/os.js';
   import { computerOwnerLine, hostOwnerLine } from '../lib/owner.js';
 
@@ -345,7 +347,7 @@
       if (result === 'waiting') watchDevice(f.device);
       else if (result === 'awake' || result === 'connect' || result === 'up' || result === 'anyway') {
         loadDevices();
-        if (result !== 'awake') openSession(`/connect/${f.device.id}`);
+        if (result !== 'awake') openSession(`/connect/${f.device.id}`, f.device.id);
       }
       return;
     }
@@ -372,7 +374,7 @@
     if (woke[d.id] !== since) return;
     woke = { ...woke, [d.id]: 0 };
     loadDevices();
-    if (up) toast(t('hostsAwake', { host: d.name }), { action: { label: t('commonConnect'), run: () => openSession(`/connect/${d.id}`) } });
+    if (up) toast(t('hostsAwake', { host: d.name }), { action: { label: t('commonConnect'), run: () => openSession(`/connect/${d.id}`, d.id) } });
     else toast(t('hostsNotAwake', { host: d.name }), { ms: 10000, action: { label: t('hostsWakeAgain'), run: () => wakeDevice(d) } });
   }
   // After a bulk Wake: the computers it went for say Waking on their cards
@@ -411,6 +413,15 @@
     else toast(t('hostsNotAwake', { host: h.label }), { ms: 10000, action: { label: t('hostsWakeAgain'), run: () => wakeHost(h) } });
   }
 
+  // Connect to a computer that's on: someone else using it is asked about
+  // first (their session would end); one this browser shows already is
+  // brought forward.
+  let inUse = $state(null);
+  function connectTo(d) {
+    if (connectChoice(d, tabOpenFor(d.id)) === 'ask') inUse = d;
+    else openSession(`/connect/${d.id}`, d.id);
+  }
+
   // The card's own action: Connect, waking it first when it's asleep; a
   // computer that's off and can't be woken opens its page.
   async function connect(it) {
@@ -418,7 +429,7 @@
     if (it.waking) return;
     const d = it.device;
     if (d) {
-      if (d.online) openSession(`/connect/${d.id}`);
+      if (d.online) connectTo(d);
       else if (d.can_wake && d.manage) wakeDevice(d, 'connect');
       else onOpen(d.id);
       return;
@@ -703,7 +714,7 @@
     const d = it.device;
     if (d) {
       const items = [];
-      if (d.online) items.push({ label: t('commonConnect'), icon: 'plugs-connected', run: () => openSession(`/connect/${d.id}`) });
+      if (d.online) items.push({ label: t('commonConnect'), icon: 'plugs-connected', run: () => connectTo(d) });
       // As its page has it: files unattended, and not a help session's.
       if (d.online && d.about?.files && d.access === 'unattended' && !d.temporary) items.push({ label: t('navFiles'), icon: 'folder-open', run: () => onOpenFiles(d.id) });
       if (!d.online && d.can_wake && d.manage) items.push({ label: t('commonWake'), icon: 'lightning', run: () => wakeDevice(d) });
@@ -857,7 +868,7 @@
   {#if error}<LoadError {error} onRetry={loadDevices} />{:else}<Spinner />{/if}
 {:else if firstRun}
   <!-- A new server, for an admin: add the computer this is open on. -->
-  <FirstComputer bind:this={firstPage} owner={user.id} onConnect={(id) => { firstRun = false; loadDevices(); openSession(`/connect/${id}`); }}
+  <FirstComputer bind:this={firstPage} owner={user.id} onConnect={(id) => { firstRun = false; loadDevices(); openSession(`/connect/${id}`, id); }}
     onDone={() => { firstRun = false; loadDevices(); }}
     onAnother={() => { addingWhere = 'other'; addingComputer = true; }}
     onMany={() => { history.pushState(null, '', '/deploy'); dispatchEvent(new PopStateEvent('popstate')); }}
@@ -1058,7 +1069,10 @@
 {/if}
 
 {#if addingComputer}
-  <AddDevice {user} start={addingWhere} onConnect={(id) => openSession(`/connect/${id}`)}
+  {#if inUse}
+    <InUseAsk device={inUse} onCancel={() => (inUse = null)} onConnect={() => { const d = inUse; inUse = null; openSession(`/connect/${d.id}?take=1`, d.id); }} />
+  {/if}
+  <AddDevice {user} start={addingWhere} onConnect={(id) => openSession(`/connect/${id}`, id)}
     onClose={() => { addingComputer = false; addingWhere = 'this'; loadDevices(); }} />
 {/if}
 

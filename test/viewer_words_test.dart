@@ -51,6 +51,9 @@ const List<String> sharedWords = <String>[
   'filesSkip',
   // A new name that's taken.
   'filesNameTaken',
+  // Someone else watching, or taken over.
+  'sessionConnectAnyway',
+  'sessionConnectHere',
 ];
 
 /// Strings with a name in them: the viewer writes its own (`${COMPUTER}`
@@ -59,6 +62,9 @@ const List<String> sharedWords = <String>[
 const List<String> sharedPhrases = <String>[
   'filesConflictBody',
   'filesConflictBodyFolder',
+  'sessionInUseTitle',
+  'sessionInUseBody',
+  'agentReplaced',
 ];
 
 void main() {

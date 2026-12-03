@@ -1,0 +1,79 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/features/session/widgets/agent_auth_dialog.dart';
+import 'package:periscope/features/session/widgets/session_overlay.dart';
+import 'package:periscope/l10n/l10n.dart';
+
+Widget _app(Widget child) => MaterialApp(
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  theme: buildTheme(Brightness.dark),
+  home: Scaffold(body: child),
+);
+
+void main() {
+  // Someone else watching: the person is asked before taking over, in the
+  // words the browser viewer and the web console use, and only Connect
+  // Anyway takes it.
+  testWidgets('In Use asks before taking over', (t) async {
+    var took = 0;
+    final auth = ValueNotifier<AgentAuthState?>((
+      state: 'busy',
+      methods: <String>['Alex (Chrome on Linux)'],
+      code: '',
+    ));
+    await t.pumpWidget(
+      _app(
+        AgentAuthDialog(
+          host: 'Desk',
+          auth: auth,
+          onPair: () {},
+          onPairCode: (_) {},
+          onOnce: () {},
+          onPassword: (_, _) {},
+          onCode: (_) {},
+          onTake: () => took++,
+        ),
+      ),
+    );
+    expect(find.text('Desk Is In Use'), findsOneWidget);
+    expect(
+      find.text(
+        'Alex (Chrome on Linux) is connected to Desk. Connecting here ends their session.',
+      ),
+      findsOneWidget,
+    );
+    expect(took, 0);
+    await t.tap(find.text('Connect Anyway'));
+    expect(took, 1);
+    // This device's other session: said as such.
+    auth.value = (state: 'busy', methods: <String>['Alex', 'same'], code: '');
+    await t.pump();
+    expect(find.text('Desk Is Already Open'), findsOneWidget);
+  });
+
+  // Taken over by another: the ended page offers Connect Here, not
+  // Reconnect (which would read as trying the same thing again).
+  testWidgets('a session taken over offers Connect Here', (t) async {
+    var again = 0;
+    await t.binding.setSurfaceSize(const Size(900, 900));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(
+      _app(
+        SessionStateOverlay(
+          stage: SessionStage.ended,
+          hostLabel: 'Desk',
+          endpoint: '192.0.2.10:28740',
+          detail: 'Another device connected to Desk.',
+          againLabel: 'Connect Here',
+          onReconnect: () => again++,
+          onClose: () {},
+        ),
+      ),
+    );
+    expect(find.text('Reconnect'), findsNothing);
+    await t.tap(find.text('Connect Here'));
+    expect(again, 1);
+  });
+}

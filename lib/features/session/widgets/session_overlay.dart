@@ -44,6 +44,7 @@ class SessionStateOverlay extends StatefulWidget {
     this.onWakeAndConnect,
     this.neverConnected = false,
     this.retrying = false,
+    this.againLabel,
     this.backdrop,
     this.os,
     super.key,
@@ -86,6 +87,10 @@ class SessionStateOverlay extends StatefulWidget {
   /// interruption, so the desktop stays in sight, dimmed, under a small
   /// note rather than the whole connecting page.
   final bool retrying;
+
+  /// The ended page's way on, when it isn't Try Again or Reconnect:
+  /// Connect Here, after another took the session over.
+  final String? againLabel;
 
   @override
   State<SessionStateOverlay> createState() => _SessionStateOverlayState();
@@ -477,9 +482,9 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
         // the same order.
         LayoutBuilder(
           builder: (context, box) {
-            final again = widget.neverConnected
-                ? l.commonTryAgain
-                : l.sessionReconnect;
+            final again =
+                widget.againLabel ??
+                (widget.neverConnected ? l.commonTryAgain : l.sessionReconnect);
             final wake = widget.onWakeAndConnect;
             // The web console's words for the way out.
             final close = TextButton(

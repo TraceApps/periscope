@@ -227,6 +227,8 @@ fn connects_to_a_running_agent() {
             via_server: via.is_some(),
             files: Some(link.clone()),
             bell: Default::default(),
+            instance: String::new(),
+            take: false,
         },
     );
     println!("frames: {}", frames.0.load(Ordering::Relaxed));

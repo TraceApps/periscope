@@ -269,5 +269,10 @@ under a note counting down to the next try ("Connection lost. Reconnecting
 in 4 s"), with **Cancel** and **Reconnect Now**, for up to a minute and a
 half. The app and the web console's remote desktop and terminal say it the
 same way, counting their three tries.
-If another of your devices connects to the same computer, this tab says so
-and stays off.
+Each tab is its own session to the computer, so only the same tab is let
+straight back in after a drop. Opening a computer that's already open in
+another tab of this browser asks first ("Desk Is Open in Another Tab", with
+**Use This Tab**), and one someone else is using asks too ("Alex is
+connected to Desk. Connecting here ends their session.", **Connect
+Anyway**). If another device or tab takes the computer over, this tab says
+so and stays off, with **Connect Here** to take it back when you choose.

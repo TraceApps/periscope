@@ -344,6 +344,13 @@ pub fn agent_pair_code(texture_id: i64, code: String) -> Result<(), String> {
     control(texture_id, Control::PairCode(code))
 }
 
+/// Take over from whoever is watching, as the person said to (Connect
+/// Anyway, when the agent says someone else is: an `AgentAuth` of "busy").
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_take(texture_id: i64) -> Result<(), String> {
+    control(texture_id, Control::Take)
+}
+
 #[flutter_rust_bridge::frb(sync)]
 pub fn agent_allow_once(texture_id: i64) -> Result<(), String> {
     control(texture_id, Control::Once)
@@ -516,13 +523,19 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
 /// computer shows when it asks about this device. With `via_server`, the
 /// request's host is a Periscope Server's: the session sends an
 /// `AgentOffer` event for the app to take there, and waits for
-/// [agent_server_answer].
+/// [agent_server_answer]. `instance` names this session to the agent (kept
+/// by the app for as long as the session's screen is open, so a reconnect
+/// is the same session back); `take` says the person chose to take over
+/// from whoever is watching (Connect Here, Connect Anyway).
+#[allow(clippy::too_many_arguments)]
 pub fn open_agent_session(
     request: SessionRequest,
     texture_id: i64,
     identity: String,
     device_name: String,
     via_server: bool,
+    instance: String,
+    take: bool,
     sink: StreamSink<BridgeEvent>,
 ) -> Result<(), String> {
     let files = periscope_stream::files::link();
@@ -533,6 +546,8 @@ pub fn open_agent_session(
         via_server,
         files: Some(files),
         bell: Default::default(),
+        instance,
+        take,
     };
     if let Err(message) = start(request, texture_id, sink.clone(), me) {
         let _ = sink.add(BridgeEvent::Error { message });

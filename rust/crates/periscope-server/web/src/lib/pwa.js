@@ -1,6 +1,7 @@
 // The web console as an installed app (public/manifest.webmanifest and
 // public/sw.js): its service worker, and where sessions open.
 import { lensAcrossPages } from './lens.svelte.js';
+import { sessionWindow } from './session-tabs.js';
 
 /** Starts the service worker, where the browser allows one (a secure page). */
 export function register() {
@@ -26,10 +27,35 @@ export function sessionTarget() {
   return installed() && (matchMedia('(pointer: coarse)').matches || navigator.standalone === true) ? '_self' : '_blank';
 }
 
-/** Opens a session at [url] (see sessionTarget). */
-export function openSession(url) {
+/** Opens a session at [url] (see sessionTarget). With [device], in that
+ *  computer's own tab: a second Connect brings forward the tab already
+ *  showing it (a live session there is left as it is), or opens it there
+ *  again once its session has ended. */
+export function openSession(url, device = null) {
   if (sessionTarget() === '_self') {
     lensAcrossPages();
     location.assign(url);
-  } else window.open(url, '_blank', 'noopener');
+    return;
+  }
+  if (device == null) {
+    window.open(url, '_blank', 'noopener');
+    return;
+  }
+  const w = window.open('', sessionWindow(device));
+  if (!w) return;
+  let fresh = true;
+  let over = false;
+  try {
+    fresh = w.location.href === 'about:blank';
+    over = !!w.document.querySelector('#ended.done:not([hidden])');
+  } catch {
+    // Another address (it went elsewhere): opened here afresh.
+  }
+  if (!fresh && !over) {
+    w.focus();
+    return;
+  }
+  try { w.opener = null; } catch {}
+  w.location.href = url;
+  w.focus();
 }

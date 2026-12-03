@@ -394,11 +394,17 @@ impl Door {
 }
 
 impl Viewer {
+    /// The device and its tab or session (joining::key_of).
+    pub(crate) fn key(&self) -> String {
+        crate::joining::key_of(&self.fingerprint, &self.instance)
+    }
+
     pub(crate) fn new(peer: Peer) -> Self {
         Self {
             peer,
             rights: crate::joining::rights::ALL,
             fingerprint: String::new(),
+            instance: String::new(),
             grant: String::new(),
             asked: false,
             left: false,
@@ -466,6 +472,9 @@ pub(crate) struct Viewer {
     /// Its certificate's fingerprint: who it is, for letting it back in
     /// (joining::seen_now).
     pub(crate) fingerprint: String,
+    /// Which tab or app session of the device it is (joining::parse_label):
+    /// another tab of the same browser is another viewer.
+    pub(crate) instance: String,
     /// The way it came in (joining::grant_of), and whether someone at the
     /// computer allowed it: it's only let back in the same way.
     pub(crate) grant: String,
@@ -1694,16 +1703,14 @@ fn stream(
             && !v.left
             && noted.elapsed() > Duration::from_secs(1)
         {
-            crate::joining::seen_now(&v.fingerprint, &v.grant, v.rights, v.asked);
+            crate::joining::seen_now(&v.key(), &v.grant, v.rights, v.asked);
             noted = Instant::now();
         }
         if let Ok(arrival) = viewers.try_recv() {
-            // The same device trying again has given up on its earlier try;
-            // otherwise, past the most at once, the one waiting longest goes.
-            if let Some(i) = joining.iter().position(|j| j.viewer.fingerprint == arrival.fingerprint) {
-                let before = joining.remove(i);
-                logln!("viewer trying again: its earlier try gives way ({})", before.trail());
-            } else if joining.len() >= MAX_JOINING {
+            // Past the most at once, the one waiting longest goes. (The same
+            // tab trying again gives way below, once its channel says which
+            // tab it is: one browser's tabs share a certificate.)
+            if joining.len() >= MAX_JOINING {
                 let oldest = joining.remove(0);
                 logln!("viewer joining gives way to a newer one ({})", oldest.trail());
             }
@@ -1729,9 +1736,16 @@ fn stream(
             } else {
                 Duration::from_millis(2)
             };
+            // Who's watching now, for one that would come in in their place.
+            let watching_key = viewer.as_ref().filter(|v| !v.left).map(Viewer::key);
             let mut i = 0;
             while i < joining.len() {
-                match joining[i].step(wait, approvals.as_ref()) {
+                let watching = viewer.as_ref().zip(watching_key.as_deref()).map(|(v, key)| crate::joining::Watching {
+                    key,
+                    fingerprint: &v.fingerprint,
+                    who: now.as_deref().unwrap_or("A viewer"),
+                });
+                match joining[i].step(wait, approvals.as_ref(), watching) {
                     Step::Waiting => i += 1,
                     Step::Gone => {
                         joining.remove(i);
@@ -1742,6 +1756,13 @@ fn stream(
                         break;
                     }
                 }
+            }
+            // The same tab trying again has given up on its earlier try.
+            if let Some(newest) = joining.iter().rposition(|j| j.instance.is_some())
+                && let Some(i) = joining[..newest].iter().position(|j| j.instance.is_some() && j.key() == joining[newest].key())
+            {
+                let before = joining.remove(i);
+                logln!("viewer trying again: its earlier try gives way ({})", before.trail());
             }
         }
         farewells.retain_mut(Farewell::step);
@@ -1776,19 +1797,23 @@ fn stream(
             // device is told, so it doesn't connect again and take it
             // back; the same one, connecting again, needn't be.
             let j = Some(admitted);
-            if let Some(old) = viewer.as_mut() {
+            if let Some(old) = viewer.take() {
                 logln!("the viewer before gives way");
-                // Another device took its place: it goes through its door
-                // again rather than straight back in to take it back.
-                if j.as_ref().is_some_and(|j| j.viewer.fingerprint != old.fingerprint) {
-                    crate::joining::forget(&old.fingerprint);
-                }
-                if j.as_ref().is_some_and(|j| j.viewer.fingerprint != old.fingerprint)
-                    && let Some(id) = old.channel
-                    && let Some(mut ch) = old.peer.rtc.channel(id)
-                    && ch.write(false, input::ended_message("replaced").as_bytes()).is_ok()
-                {
-                    let _ = old.peer.run_until(Instant::now() + Duration::from_millis(50));
+                // Another device, or another tab of the same browser, took
+                // its place: told so, kept a few seconds so the word gets
+                // there (a relay may lose one sending), and it goes through
+                // its door again rather than straight back in; while the
+                // other watches, it isn't let back by connecting again by
+                // itself (only by its person's Connect Here). The same tab
+                // back on a new connection needn't be told.
+                let old_key = old.key();
+                if let Some(j) = j.as_ref().filter(|j| j.key() != old_key) {
+                    crate::joining::forget(&old_key);
+                    crate::joining::mark_replaced(&old_key);
+                    // "replaced tab": another tab of the same browser (or
+                    // session of the same app), said as such.
+                    let why = if j.viewer.fingerprint == old.fingerprint { "replaced tab" } else { "replaced" };
+                    farewells.push(Farewell::new(old.peer, old.channel, input::ended_message(why)));
                 }
             }
             let who = j.as_ref().map(Joining::who);
@@ -1796,7 +1821,7 @@ fn stream(
             viewer = j.map(|j| j.viewer);
             if let Some(v) = viewer.as_mut() {
                 *BELL.lock().unwrap() = v.peer.waker().map_err(|e| logln!("no waker for the viewer: {e:#}")).ok();
-                crate::joining::seen_now(&v.fingerprint, &v.grant, v.rights, v.asked);
+                crate::joining::seen_now(&v.key(), &v.grant, v.rights, v.asked);
                 // Its conversation: the one before, if it's the same
                 // viewer back; a new one otherwise.
                 talk.chat.lock().unwrap().begin(&v.fingerprint, who.as_deref().unwrap_or("Viewer"));
@@ -2207,7 +2232,7 @@ fn stream(
                             // door, and its virtual display isn't kept for it
                             // to come back to. Locked at once only for a
                             // Disconnect: a page closing may be a reload.
-                            crate::joining::forget(&v.fingerprint);
+                            crate::joining::forget(&v.key());
                             v.left = true;
                             v.disconnected |= disconnect;
                             if let Some(old) = cap.virtual_display.lock().unwrap().take() {

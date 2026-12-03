@@ -218,6 +218,9 @@ pub enum Control {
     /// The video codec preference changed (see [set_video_codec]): the
     /// computer is told, and changes what it sends where it can.
     Codec,
+    /// Take over from whoever is watching, as the person said to (see
+    /// wire::Hello::Busy): "T 1".
+    Take,
 }
 
 /// This device, as the agent knows it: its identity (kept by the app, so
@@ -236,6 +239,31 @@ pub struct Me {
     /// Rung by whatever hands the session input (a tap, a key, a
     /// controller), so it goes out at once rather than on the loop's next turn.
     pub bell: Arc<peer::Bell>,
+    /// This session, to the agent ("i=" in the input channel's name): the
+    /// same session back after a drop is let straight in, and another one
+    /// of this device is another viewer. The app keeps it for as long as the
+    /// session's screen is open.
+    pub instance: String,
+    /// The person said to take over from whoever is watching (Connect
+    /// Here, Connect Anyway): only the first connection says so, so a
+    /// connection made again by itself never takes the computer back.
+    pub take: bool,
+}
+
+/// The name of the input channel: the monitor chosen before (connecting
+/// again), this session ([Me::instance]) and whether to take over.
+pub fn input_label(monitor: Option<Option<u16>>, instance: &str, take: bool) -> String {
+    let mut params = Vec::new();
+    if let Some(Some(n)) = monitor {
+        params.push(format!("o={n}"));
+    }
+    if !instance.is_empty() {
+        params.push(format!("i={instance}"));
+    }
+    if take {
+        params.push("take=1".to_owned());
+    }
+    if params.is_empty() { "input".to_owned() } else { format!("input?{}", params.join("&")) }
 }
 
 /// File data queued on its channel at most.
@@ -302,6 +330,7 @@ pub fn run_session(
         chat: Vec::new(),
         game: false,
         recording: None,
+        connected_before: false,
     };
     // Since when it's been connecting again in place, after a drop.
     let mut again: Option<Instant> = None;
@@ -415,6 +444,9 @@ struct Asked {
     game: bool,
     /// A recording, fed on a connection made again too.
     recording: Option<record::RecordTap>,
+    /// A connection was made before in this session: one made again never
+    /// says to take over ([Me::take]).
+    connected_before: bool,
 }
 
 fn session(
@@ -456,10 +488,8 @@ fn session(
     let mut sound_on = carried.sound_on;
     // The monitor chosen before, when connecting again: in the channel's
     // name, so the agent's first picture is of it.
-    api.add_channel(match carried.monitor {
-        Some(Some(n)) => format!("input?o={n}"),
-        _ => "input".to_owned(),
-    });
+    api.add_channel(input_label(carried.monitor, &me.instance, me.take && !carried.connected_before));
+    carried.connected_before = true;
     let (offer, pending) = api.apply().context("couldn't make an offer")?;
 
     // The offer goes without this device's own addresses, as a browser's
@@ -646,6 +676,7 @@ fn session(
             chat: chat.clone(),
             game,
             recording: recording.clone(),
+            connected_before: true,
         };
         if shared.want_keyframe.swap(false, Ordering::Relaxed) {
             owe_keyframe = true;
@@ -844,6 +875,16 @@ fn session(
                             }
                             wire::AgentMessage::Hello(wire::Hello::Denied) => {
                                 return Ok(Some(DENIED.to_owned()));
+                            }
+                            // Someone else is watching: the person is asked
+                            // whether to take over ("busy", with who, and
+                            // "same" when it's this device).
+                            wire::AgentMessage::Hello(wire::Hello::Busy { same, who }) => {
+                                let mut said = vec![who];
+                                if same {
+                                    said.push("same".to_owned());
+                                }
+                                on_update(auth("busy", &said));
                             }
                         }
                     }
@@ -1136,6 +1177,7 @@ fn session(
                     format!("o {}", n.map_or(-1, i32::from))
                 }
                 Control::Leave => "L 1".to_owned(),
+                Control::Take => wire::TAKE.to_owned(),
                 Control::BlockInput(on) => format!("B {}", u8::from(on)),
                 Control::LockOnLeave(on) => format!("X {}", u8::from(on)),
                 Control::GameMode(on) => {

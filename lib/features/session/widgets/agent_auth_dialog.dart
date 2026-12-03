@@ -6,7 +6,9 @@ import '../../../l10n/l10n.dart';
 
 /// Where Periscope's agent has got to in letting this device in, as the
 /// session hears it: "ask" with the ways it offers, "wait" while someone at
-/// the computer decides, "wrong" after a wrong password or code. [code] is
+/// the computer decides, "wrong" after a wrong password or code, "busy" when
+/// someone else is watching (methods: who, then "same" when it's this
+/// device's other session). [code] is
 /// the pairing code this device shows, which the computer's must match.
 typedef AgentAuthState = ({String state, List<String> methods, String code});
 
@@ -26,6 +28,7 @@ class AgentAuthDialog extends StatefulWidget {
     required this.onOnce,
     required this.onPassword,
     required this.onCode,
+    required this.onTake,
     super.key,
   });
 
@@ -36,6 +39,9 @@ class AgentAuthDialog extends StatefulWidget {
   final VoidCallback onOnce;
   final void Function(String password, bool remember) onPassword;
   final void Function(String code) onCode;
+
+  /// Connect Anyway: take over from whoever is watching.
+  final VoidCallback onTake;
 
   @override
   State<AgentAuthDialog> createState() => _AgentAuthDialogState();
@@ -104,6 +110,7 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
           );
         }
         if (auth.state == 'wait') return _waiting(context, auth.code);
+        if (auth.state == 'busy') return _busy(context, auth.methods);
         if (_entry != _Entry.none) return _entering(context, wrong);
         return _choices(context, auth.methods);
       },
@@ -241,6 +248,41 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
         FilledButton(
           onPressed: _sent ? null : _submit,
           child: Text(l.agentAuthConnect),
+        ),
+      ],
+    );
+  }
+
+  /// Someone else is watching: taking over ends their session, so the
+  /// person says (the browser viewer and the web console ask the same).
+  Widget _busy(BuildContext context, List<String> said) {
+    final l = context.l10n;
+    final who = said.isEmpty ? '' : said.first;
+    final same = said.contains('same');
+    return AlertDialog(
+      title: Text(
+        same
+            ? l.sessionOpenHereTitle(widget.host)
+            : l.sessionInUseTitle(widget.host),
+      ),
+      content: Text(
+        same
+            ? l.sessionOpenHereBody(widget.host)
+            : l.sessionInUseBody(who, widget.host),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(l.commonCancel),
+        ),
+        FilledButton(
+          onPressed: _sent
+              ? null
+              : () {
+                  setState(() => _sent = true);
+                  widget.onTake();
+                },
+          child: Text(l.sessionConnectAnyway),
         ),
       ],
     );
