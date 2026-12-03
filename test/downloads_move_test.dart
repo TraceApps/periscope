@@ -29,6 +29,15 @@ void main() {
     expect(File('${dir.path}/a.mp4').readAsStringSync(), 'a.mp4');
   });
 
+  test('a name that would leave the folder, or that Windows refuses, stays '
+      'one file in it', () async {
+    final dir = Directory('${root.path}/out')..createSync();
+    final temp = File('${root.path}/tmp.png')..writeAsStringSync('shot');
+    final where = await moveInto(temp, '../web/prod 192.0.2.5:3390.png', dir);
+    expect(where, '${dir.path}/prod 192.0.2.5_3390.png');
+    expect(File(where).readAsStringSync(), 'shot');
+  });
+
   group('keepRecording', () {
     late SettingsStore settings;
     late Directory folder;

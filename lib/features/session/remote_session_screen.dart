@@ -4483,7 +4483,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       // Folder, or a place asked for (Choose Where to Save).
       final where = await keepDownload(
         temp,
-        '${_host.label} $stamp.png',
+        // One file, wherever it's saved: a Quick Connect host's label is
+        // "address:port", which Windows refuses in a name.
+        '${labelFileName(_host.label)} $stamp.png',
         settings: AppScope.of(context).settings,
       );
       if (where != null) {

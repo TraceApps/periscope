@@ -80,7 +80,7 @@ String recordingName(String host, DateTime started) {
   final s = started;
   // A name that's one file, wherever it's saved (a host label can hold
   // a slash or a colon).
-  final name = safeFileName(host.replaceAll(RegExp(r'[/\\]'), '-'));
+  final name = labelFileName(host);
   return '$name ${s.year}-${two(s.month)}-${two(s.day)}-'
       '${two(s.hour)}-${two(s.minute)}-${two(s.second)}.mp4';
 }

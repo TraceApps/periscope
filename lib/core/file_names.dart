@@ -11,6 +11,13 @@ String safeFileName(String name) {
   return cleaned;
 }
 
+/// A file name made from a host's label (a screenshot's, a recording's): a
+/// slash in it is kept as a dash rather than cutting the label short, and
+/// what Windows refuses in a name (a Quick Connect host's "address:port",
+/// an IPv6 address) becomes "_".
+String labelFileName(String label) =>
+    safeFileName(label.replaceAll(RegExp(r'[/\\]'), '-'));
+
 /// Whether [name] (a new folder's, or a new name) has a path separator in
 /// it: refused with filesNameNoSlash, as the web console's uploads.js
 /// hasSeparator (the same cases in both tests).

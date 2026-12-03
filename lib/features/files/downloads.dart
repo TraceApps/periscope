@@ -4,6 +4,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
+import '../../core/file_names.dart';
 import '../../core/settings/settings_store.dart';
 import '../transfer/transfer_folder.dart';
 
@@ -94,6 +95,8 @@ Future<String?> keepDownload(
 /// Moves [temp] into [dir] as [name], or "name (2)" and so on when that's
 /// taken, never over a file that's there. Resolves to where it went.
 Future<String> moveInto(File temp, String name, Directory dir) async {
+  // Never anywhere but [dir], and never a name the system refuses.
+  name = safeFileName(name);
   await dir.create(recursive: true);
   var target = File(p.join(dir.path, name));
   for (var n = 2; target.existsSync(); n++) {
