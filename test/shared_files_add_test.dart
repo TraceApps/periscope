@@ -36,4 +36,29 @@ void main() {
     expect(File('${dir.path}/notes.txt').readAsStringSync(), 'kept');
     expect(dir.listSync().length, 1);
   });
+
+  test('a file replaced is never gone in between, and one that can\'t be '
+      'is put back', () async {
+    final dir = Directory('${root.path}/shared')..createSync();
+    final target = '${dir.path}/report.pdf';
+    File(target).writeAsStringSync('old');
+    // A rename that replaces in one step (here): the new one, nothing aside.
+    final part = File('${dir.path}/.report.pdf.part')..writeAsStringSync('new');
+    await replaceWith(part, target);
+    expect(File(target).readAsStringSync(), 'new');
+    expect(dir.listSync().length, 1);
+    // A move that fails (the part is gone): the file there is untouched.
+    await expectLater(
+      replaceWith(File('${dir.path}/.gone.part'), target),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(File(target).readAsStringSync(), 'new');
+  });
+
+  test('whether a folder tells capitals apart is found out there', () async {
+    final dir = Directory('${root.path}/shared')..createSync();
+    // This test's own folder (Linux: tells them apart).
+    expect(await folderIgnoresCase(dir), Platform.isMacOS || Platform.isWindows);
+    expect(dir.listSync(), isEmpty, reason: 'the probe is cleared');
+  });
 }

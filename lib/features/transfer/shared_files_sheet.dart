@@ -26,15 +26,60 @@ Future<void> addShared(XFile file, Directory dir, String name) async {
   final part = p.join(dir.path, '.$name.part');
   try {
     await file.saveTo(part);
-    if (FileSystemEntity.typeSync(target) == FileSystemEntityType.file) {
-      await File(target).delete();
-    }
-    await File(part).rename(target);
+    await replaceWith(File(part), target);
   } catch (_) {
     try {
       await File(part).delete();
     } catch (_) {}
     rethrow;
+  }
+}
+
+/// [from] moved to [target], over a file there: one rename where the system
+/// replaces in one step (Linux, macOS, Android), so the file there is never
+/// gone in between. Where a rename won't replace (Windows), the one there is
+/// moved aside first and put back if the rename fails.
+@visibleForTesting
+Future<void> replaceWith(File from, String target) async {
+  try {
+    await from.rename(target);
+    return;
+  } on FileSystemException {
+    if (FileSystemEntity.typeSync(target) != FileSystemEntityType.file) {
+      rethrow;
+    }
+  }
+  final aside = File(
+    p.join(p.dirname(target), '.${p.basename(target)}.replaced'),
+  );
+  await File(target).rename(aside.path);
+  try {
+    await from.rename(target);
+  } catch (_) {
+    await aside.rename(target);
+    rethrow;
+  }
+  try {
+    await aside.delete();
+  } catch (_) {}
+}
+
+/// Whether [dir] holds `Report.pdf` and `report.pdf` as one file (macOS,
+/// Windows, Android's shared storage): found out there, with a file made
+/// and looked for in other capitals, rather than guessed from the system.
+Future<bool> folderIgnoresCase(Directory dir) async {
+  final probe = File(p.join(dir.path, '.periscope-case-probe'));
+  try {
+    await probe.writeAsString('');
+    return File(
+      p.join(dir.path, '.PERISCOPE-CASE-PROBE'),
+    ).existsSync();
+  } catch (_) {
+    return Platform.isMacOS || Platform.isWindows;
+  } finally {
+    try {
+      await probe.delete();
+    } catch (_) {}
   }
 }
 
@@ -77,7 +122,10 @@ class _SharedFilesState extends State<_SharedFiles> {
         .whereType<File>()
         .where((f) {
           final name = p.basename(f.path);
-          return !(name.startsWith('.') && name.endsWith('.part'));
+          return !(name.startsWith('.') &&
+              (name.endsWith('.part') ||
+                  name.endsWith('.replaced') ||
+                  name == '.periscope-case-probe'));
         })
         .toList()
       ..sort((a, b) => b.statSync().modified.compareTo(a.statSync().modified));
@@ -104,7 +152,7 @@ class _SharedFilesState extends State<_SharedFiles> {
         dir.listSync().map(
           (e) => (p.basename(e.path), e is Directory),
         ),
-        caseless: Platform.isWindows,
+        caseless: await folderIgnoresCase(dir),
       );
       final conflicts = UploadConflicts(
         ({
