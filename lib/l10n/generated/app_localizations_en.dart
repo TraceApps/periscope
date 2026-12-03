@@ -8643,6 +8643,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bkKeepAsk => 'Keep how many backups? (1 to 99)';
 
   @override
+  String get bkKeepHint =>
+      'Counts scheduled backups. Back Up Now and the copy each restore makes first keep their own last 5, so they never push these out.';
+
+  @override
   String bkFailed(String why) {
     return 'The last backup failed: $why';
   }
@@ -8748,6 +8752,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String bkRowInfo(String ago, String size) {
     return '$ago, $size';
   }
+
+  @override
+  String get bkMadeManual => 'made with Back Up Now';
+
+  @override
+  String get bkMadeRestore => 'made before a restore';
 
   @override
   String get bkDownload => 'Download';

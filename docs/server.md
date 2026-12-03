@@ -1355,7 +1355,10 @@ running server, so nothing stops while it's made.
   `TZ=Europe/Berlin`, in its environment; without one it's the system's,
   which in the container is UTC; the page names the zone and says what the
   time is for you where it differs) and how many to keep
-  (the newest 1 to 99; the older ones are deleted). A server that was off at
+  (the newest 1 to 99 scheduled ones; the older ones are deleted). Backups
+  made with **Back Up Now** (`...-manual.db.gz`) and the copy each restore
+  makes first (`...-before-restore.db.gz`) keep their own last 5 each, so
+  they never push scheduled ones out. A server that was off at
   the scheduled time makes its backup as it starts. Turning a schedule on
   makes the first backup right away.
 - **Back Up Now, Download and Delete** for each kept backup. The files are

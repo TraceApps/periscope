@@ -487,6 +487,7 @@ class _BackupsScreenState extends State<BackupsScreen>
             SettingsLink(
               icon: PsIcons.listNumbers,
               title: l.bkKeep,
+              subtitle: l.bkKeepHint,
               value: l.bkKeepValue('${d['retention']}'),
               onTap: locked ? null : () => unawaited(_pickKeep()),
             ),
@@ -535,10 +536,17 @@ class _BackupsScreenState extends State<BackupsScreen>
               SettingsRow(
                 icon: PsIcons.archive,
                 title: whenText(context, (b['at'] as num?)?.toInt()),
-                subtitle: l.bkRowInfo(
-                  _ago(context, (b['at'] as num?)?.toInt() ?? 0),
-                  formatBytes((b['size'] as num?)?.toInt() ?? 0),
-                ),
+                subtitle: <String>[
+                  l.bkRowInfo(
+                    _ago(context, (b['at'] as num?)?.toInt() ?? 0),
+                    formatBytes((b['size'] as num?)?.toInt() ?? 0),
+                  ),
+                  ?switch (b['made']) {
+                    'manual' => l.bkMadeManual,
+                    'before_restore' => l.bkMadeRestore,
+                    _ => null,
+                  },
+                ].join(', '),
                 trailing: PopupMenuButton<String>(
                   icon: const Icon(PsIcons.dotsThreeVertical),
                   enabled: !busy,

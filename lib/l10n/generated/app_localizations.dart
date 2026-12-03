@@ -13960,6 +13960,12 @@ abstract class AppLocalizations {
   /// **'Keep how many backups? (1 to 99)'**
   String get bkKeepAsk;
 
+  /// No description provided for @bkKeepHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Counts scheduled backups. Back Up Now and the copy each restore makes first keep their own last 5, so they never push these out.'**
+  String get bkKeepHint;
+
   /// No description provided for @bkFailed.
   ///
   /// In en, this message translates to:
@@ -14145,6 +14151,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{ago}, {size}'**
   String bkRowInfo(String ago, String size);
+
+  /// No description provided for @bkMadeManual.
+  ///
+  /// In en, this message translates to:
+  /// **'made with Back Up Now'**
+  String get bkMadeManual;
+
+  /// No description provided for @bkMadeRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'made before a restore'**
+  String get bkMadeRestore;
 
   /// No description provided for @bkDownload.
   ///

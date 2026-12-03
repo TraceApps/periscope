@@ -58,9 +58,8 @@
 - **An outage is one alert, not one per computer:** computers that go offline or come back together are one message ("5 computers went offline: A, B, C and 2 more") by webhook and to each admin's email, and a slow webhook no longer holds up the watching (it's sent on the side, 10 seconds at most).
 - **A webhook that can't be reached no longer shows its secret address** in the server log or the test's message.
 - **Alert Send Test says when email fails,** in the app and the web console; it said "sent" whatever the mail server did.
-
+- **Back Up Now and a restore's safety copy no longer push scheduled backups out:** with Keep the Last 7, pressing Back Up Now a few times or trying two restores deleted last week's dailies without a word. They're named apart now (`-manual`, `-before-restore`), keep their own last 5 each, and the list says which is which, in the app and the web console.
 - **A restore exits with code 75,** so a systemd unit with `Restart=on-failure` brings the server back too (it exited 0 and stayed down).
-
 - **Lines in `.env.example` work when uncommented:** the alert format and backup schedule carried their choices on the same line, which became part of the value, so backups stayed off (with Server Backups locked) and ntfy alerts went out as raw JSON. The choices are on a comment line above now. The backup time is in the server's time zone (it said UTC), and the paths in it, in `compose.yml` and in the server's "web terminal is off" message say Server > Server Backups, Server > Email and Server > Features (they said Settings).
 - **The server's settings table in the docs has every variable** (`PERISCOPE_STUN`, `PERISCOPE_RELAY_PORT` and the two for testing were missing), with the data folder's real defaults, and the agent's troubleshooting variables are listed on its page.
 - **`periscope-agent help` lines up:** two lines ran on from the ones before them, indented with the source's spaces.

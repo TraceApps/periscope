@@ -291,7 +291,8 @@
           </div>
           <div class="field">
             <label for="backup-keep">{t('bkKeep')}</label>
-            <input id="backup-keep" type="number" min="1" max="99" bind:value={retention} disabled={info.locked} required>
+            <input id="backup-keep" type="number" min="1" max="99" bind:value={retention} disabled={info.locked} required aria-describedby="backup-keep-hint">
+            <span class="hint" id="backup-keep-hint">{t('bkKeepHint')}</span>
           </div>
         </div>
       {/if}
@@ -318,7 +319,7 @@
           <li>
             <div class="what">
               <b>{when(b.at)}</b>
-              <span class="hint">{t('bkRowInfo', { ago: ago(b.at), size: size(b.size) })}</span>
+              <span class="hint">{[t('bkRowInfo', { ago: ago(b.at), size: size(b.size) }), b.made === 'manual' ? t('bkMadeManual') : b.made === 'before_restore' ? t('bkMadeRestore') : null].filter(Boolean).join(', ')}</span>
             </div>
             <div class="actions">
               <button class="button small" type="button" disabled={!!phase} onclick={() => openDownload(b)}>{t('bkDownload')}</button>

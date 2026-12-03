@@ -138,13 +138,60 @@ fn stamp(at: i64) -> String {
     format!("{y:04}{m:02}{d:02}-{:02}{:02}{:02}", secs / 3600, secs % 3600 / 60, secs % 60)
 }
 
+/// Why a backup was made: kept apart, so Back Up Now and each restore's
+/// safety copy never push scheduled backups out of the number kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Made {
+    Scheduled,
+    /// Back Up Now.
+    Manual,
+    /// The copy a restore makes of the server as it was first.
+    BeforeRestore,
+}
+
+impl Made {
+    fn suffix(self) -> &'static str {
+        match self {
+            Made::Scheduled => "",
+            Made::Manual => "-manual",
+            Made::BeforeRestore => "-before-restore",
+        }
+    }
+
+    fn of(name: &str) -> Made {
+        if name.ends_with("-manual.db.gz") {
+            Made::Manual
+        } else if name.ends_with("-before-restore.db.gz") {
+            Made::BeforeRestore
+        } else {
+            Made::Scheduled
+        }
+    }
+
+    fn word(self) -> &'static str {
+        match self {
+            Made::Scheduled => "scheduled",
+            Made::Manual => "manual",
+            Made::BeforeRestore => "before_restore",
+        }
+    }
+}
+
+/// How many of each other kind (manual, before a restore) are kept.
+const OTHERS_KEPT: usize = 5;
+
 fn name_for(at: i64) -> String {
-    format!("periscope-{}.db.gz", stamp(at))
+    name_made(at, Made::Scheduled)
+}
+
+fn name_made(at: i64, made: Made) -> String {
+    format!("periscope-{}{}.db.gz", stamp(at), made.suffix())
 }
 
 /// The time a backup's name says, if it's one of ours.
 fn parse_name(name: &str) -> Option<i64> {
     let s = name.strip_prefix("periscope-")?.strip_suffix(".db.gz")?;
+    let s = s.strip_suffix("-manual").or_else(|| s.strip_suffix("-before-restore")).unwrap_or(s);
     if s.len() != 15 || s.as_bytes()[8] != b'-' || !s.bytes().enumerate().all(|(i, b)| i == 8 || b.is_ascii_digit()) {
         return None;
     }
@@ -275,10 +322,16 @@ fn from_the_future(e: &Entry, now: i64) -> bool {
     e.at > now + 3600
 }
 
+/// Keeps the newest [keep] scheduled backups, and the newest few of each
+/// other kind on their own count.
 fn keep_only(dir: &FsPath, keep: i64) {
     let now = now();
-    for old in list(dir).into_iter().filter(|e| !from_the_future(e, now)).skip(keep.max(1) as usize) {
-        let _ = std::fs::remove_file(dir.join(old.name));
+    let all: Vec<Entry> = list(dir).into_iter().filter(|e| !from_the_future(e, now)).collect();
+    for made in [Made::Scheduled, Made::Manual, Made::BeforeRestore] {
+        let n = if made == Made::Scheduled { keep.max(1) as usize } else { OTHERS_KEPT };
+        for old in all.iter().filter(|e| Made::of(&e.name) == made).skip(n) {
+            let _ = std::fs::remove_file(dir.join(&old.name));
+        }
     }
 }
 
@@ -296,11 +349,11 @@ fn private(file: &mut std::fs::OpenOptions) -> &mut std::fs::OpenOptions {
 /// Makes a backup now: a snapshot of the live database (taken without
 /// stopping anything), gzipped into the folder, then the oldest beyond
 /// the retention removed. Returns its file name.
-fn make(app: &App, at: i64) -> anyhow::Result<String> {
+fn make(app: &App, at: i64, made: Made) -> anyhow::Result<String> {
     use anyhow::Context;
     let dir = folder(app);
     std::fs::create_dir_all(&dir).with_context(|| format!("can't make {}", dir.display()))?;
-    let name = name_for(at);
+    let name = name_made(at, made);
     write_backup(app, &dir, &name)?;
     let keep = schedule(&app.db.lock().unwrap()).retention;
     keep_only(&dir, keep);
@@ -651,7 +704,7 @@ fn admin_only(user: &User) -> ApiResult<()> {
 }
 
 fn entry_json(e: &Entry) -> Value {
-    json!({ "name": e.name, "at": e.at, "size": e.size })
+    json!({ "name": e.name, "at": e.at, "size": e.size, "made": Made::of(&e.name).word() })
 }
 
 /// Whether a backup is running, put back however its task ends.
@@ -668,10 +721,11 @@ impl Drop for Running {
 /// stop it halfway, or leave it marked as running for good.
 async fn run(app: &Arc<App>, by: Option<&User>, ip: &ClientIp) -> anyhow::Result<String> {
     let who = by.map(|u| (u.id, u.name.clone()));
-    tokio::spawn(run_task(app.clone(), who, ip.clone())).await.map_err(anyhow::Error::from)?
+    let made = if who.is_some() { Made::Manual } else { Made::Scheduled };
+    tokio::spawn(run_task(app.clone(), who, ip.clone(), made)).await.map_err(anyhow::Error::from)?
 }
 
-async fn run_task(app: Arc<App>, who: Option<(i64, String)>, ip: ClientIp) -> anyhow::Result<String> {
+async fn run_task(app: Arc<App>, who: Option<(i64, String)>, ip: ClientIp, made: Made) -> anyhow::Result<String> {
     {
         let mut s = status().lock().unwrap();
         if s.running {
@@ -681,7 +735,7 @@ async fn run_task(app: Arc<App>, who: Option<(i64, String)>, ip: ClientIp) -> an
     }
     let _running = Running;
     let a = app.clone();
-    let result = tokio::task::spawn_blocking(move || make(&a, now())).await.map_err(anyhow::Error::from).and_then(|r| r);
+    let result = tokio::task::spawn_blocking(move || make(&a, now(), made)).await.map_err(anyhow::Error::from).and_then(|r| r);
     {
         let mut s = status().lock().unwrap();
         match &result {
@@ -698,7 +752,7 @@ async fn run_task(app: Arc<App>, who: Option<(i64, String)>, ip: ClientIp) -> an
             Some((id, name)) => Actor::Named(*id, name),
             None => Actor::Nobody,
         };
-        activity::record(&db, actor, "backup_made", None, json!({ "name": name, "scheduled": who.is_none() }), &ip);
+        activity::record(&db, actor, "backup_made", None, json!({ "name": name, "scheduled": made == Made::Scheduled }), &ip);
     }
     result
 }
@@ -1141,7 +1195,7 @@ async fn restore_task(app: Arc<App>, who: (i64, String), ip: ClientIp, r: Restor
     };
     staged?;
     // The server as it is now, kept (a failed backup stops the restore).
-    if let Err(e) = run_task(app.clone(), Some(who.clone()), ip.clone()).await {
+    if let Err(e) = run_task(app.clone(), Some(who.clone()), ip.clone(), Made::BeforeRestore).await {
         let _ = std::fs::remove_file(restore_path(&data));
         return Err(ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, format!("Couldn't back up the server first, so nothing was restored: {e:#}")));
     }
@@ -1401,6 +1455,27 @@ mod tests {
         let names: Vec<String> = list(&dir).into_iter().map(|e| e.name).filter(|n| *n != future).collect();
         assert_eq!(names, vec![name_for(at(2026, 9, 5, 3, 0)), name_for(at(2026, 9, 4, 3, 0)), name_for(at(2026, 9, 3, 3, 0))]);
         assert!(dir.join("notes.txt").exists() && dir.join(&future).exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Back Up Now and a restore's safety copy never push scheduled backups
+    /// out of the number kept: each kind keeps its own.
+    #[test]
+    fn manual_and_safety_backups_are_kept_apart_from_scheduled_ones() {
+        let dir = scratch("kinds");
+        for day in 1..=7 {
+            std::fs::write(dir.join(name_for(at(2026, 9, day, 3, 0))), b"x").unwrap();
+        }
+        for minute in 0..8 {
+            std::fs::write(dir.join(name_made(at(2026, 9, 8, 12, minute), Made::Manual)), b"x").unwrap();
+        }
+        std::fs::write(dir.join(name_made(at(2026, 9, 8, 13, 0), Made::BeforeRestore)), b"x").unwrap();
+        keep_only(&dir, 7);
+        let kept = list(&dir);
+        let count = |m: Made| kept.iter().filter(|e| Made::of(&e.name) == m).count();
+        assert_eq!((count(Made::Scheduled), count(Made::Manual), count(Made::BeforeRestore)), (7, OTHERS_KEPT, 1));
+        assert_eq!(parse_name(&name_made(at(2026, 9, 8, 13, 0), Made::BeforeRestore)), Some(at(2026, 9, 8, 13, 0)));
+        assert_eq!(entry_json(&kept[0])["made"], "before_restore");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
