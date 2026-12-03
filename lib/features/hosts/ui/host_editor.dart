@@ -280,7 +280,7 @@ class _HostEditorState extends State<_HostEditor> {
 
   /// Closes without saving: at once when nothing was changed; otherwise
   /// only after "Discard Changes?" (a click beside the dialog, Escape, the
-  /// back gesture and the X all come here).
+  /// back gesture, the X and Cancel all come here).
   Future<void> _close() async {
     if (_saving) return;
     if (_dirty) {
@@ -682,13 +682,12 @@ class _HostEditorState extends State<_HostEditor> {
                     onPressed: _saving ? null : _delete,
                     style: TextButton.styleFrom(foregroundColor: c.danger),
                     icon: const Icon(PsIcons.trash, size: 18),
-                    label: Text(l.commonDelete),
+                    label: Text(l.editorDeleteHost),
                   ),
                 const Spacer(),
                 TextButton(
-                  onPressed: _saving
-                      ? null
-                      : () => Navigator.of(context).pop(false),
+                  // Asks first when something was changed, as the X does.
+                  onPressed: _saving ? null : () => unawaited(_close()),
                   child: Text(l.commonCancel),
                 ),
                 const SizedBox(width: Tk.s2),

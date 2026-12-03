@@ -124,6 +124,12 @@ abstract class AppLocalizations {
   /// **'Its saved password, preview and port forwards go with it. This can\'t be undone.'**
   String get hostsDeleteBody;
 
+  /// No description provided for @hostsDeleteBodyApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Its saved password, preview and port forwards go with it, and it\'s deleted from the web console too. This can\'t be undone.'**
+  String get hostsDeleteBodyApp;
+
   /// A filter chip for a host tag.
   ///
   /// In en, this message translates to:
@@ -15751,7 +15757,7 @@ abstract class AppLocalizations {
   /// No description provided for @computersDeleteHostBody.
   ///
   /// In en, this message translates to:
-  /// **'It\'s deleted from the Periscope app too. This can\'t be undone.'**
+  /// **'It\'s deleted from the Periscope app too, the next time it syncs. This can\'t be undone.'**
   String get computersDeleteHostBody;
 
   /// No description provided for @computersDuplicated.

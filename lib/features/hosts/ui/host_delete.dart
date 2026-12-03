@@ -40,6 +40,12 @@ Future<bool> deleteHostAsking(BuildContext context, Host host) async {
     host,
     devices: scope.server?.devices ?? const <ServerDevice>[],
   );
+  // Said to go from the web console only where it's there (as Delete for
+  // several says it).
+  final synced =
+      scope.settings.syncWeb &&
+      (scope.server?.signedIn ?? false) &&
+      (scope.shared?.isMirrored(host.id) ?? false);
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -48,7 +54,7 @@ Future<bool> deleteHostAsking(BuildContext context, Host host) async {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(l.hostsDeleteBody),
+          Text(synced ? l.hostsDeleteBodyApp : l.hostsDeleteBody),
           if (leaning.connect.isNotEmpty) ...<Widget>[
             const SizedBox(height: 12),
             Text(

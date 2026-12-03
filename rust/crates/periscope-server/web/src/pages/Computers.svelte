@@ -1091,7 +1091,9 @@
 {#if deleting}
   <Modal title={t('hostsDeleteTitle', { host: deleting.label })} onClose={() => (deleting = null)}>
     {#snippet children()}
-      <p class="muted">{t('computersDeleteHostBody')}</p>
+      <!-- Said to go from the app only where the app keeps the list in step
+           (as Delete for several says it). -->
+      <p class="muted">{synced ? t('computersDeleteHostBody') : t('bulkDeleteBody')}</p>
       {@const names = wakingThrough(deleting, hosts ?? [], devices ?? [])}
       {#if names.length}
         <p class="muted">{t('hostsDeleteWakeFor', { names: andList(names), count: names.length })}</p>

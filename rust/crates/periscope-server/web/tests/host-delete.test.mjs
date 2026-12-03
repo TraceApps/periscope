@@ -19,3 +19,12 @@ test('nothing for a host nothing wakes through, or one with no client id', () =>
   assert.deepEqual(wakingThrough(hosts[3], hosts, devices), []);
   assert.deepEqual(wakingThrough({ id: 9, label: 'New', options: {} }, hosts, devices), []);
 });
+
+// The app says "deleted from the web console too" only for a host that's
+// there (host_delete.dart); the web says "from the app too" only where the
+// person's app keeps the list in step, else plainly that it can't be undone.
+test('Delete says the app loses it too only where the app syncs the list', async () => {
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync(new URL('../src/pages/Computers.svelte', import.meta.url), 'utf8');
+  assert.match(page, /\{synced \? t\('computersDeleteHostBody'\) : t\('bulkDeleteBody'\)\}/);
+});

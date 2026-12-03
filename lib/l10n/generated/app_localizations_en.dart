@@ -34,6 +34,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Its saved password, preview and port forwards go with it. This can\'t be undone.';
 
   @override
+  String get hostsDeleteBodyApp =>
+      'Its saved password, preview and port forwards go with it, and it\'s deleted from the web console too. This can\'t be undone.';
+
+  @override
   String hostsTagFilter(String tag) {
     return '#$tag';
   }
@@ -9869,7 +9873,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get computersDeleteHostBody =>
-      'It\'s deleted from the Periscope app too. This can\'t be undone.';
+      'It\'s deleted from the Periscope app too, the next time it syncs. This can\'t be undone.';
 
   @override
   String computersDuplicated(String name) {

@@ -424,7 +424,7 @@ export const STRINGS = {
   "computersAdd": "Add Computer",
   "computersAdminCanUpdate": "An admin can update it.",
   "computersClearSelection": "Clear Selection",
-  "computersDeleteHostBody": "It's deleted from the Periscope app too. This can't be undone.",
+  "computersDeleteHostBody": "It's deleted from the Periscope app too, the next time it syncs. This can't be undone.",
   "computersDuplicated": "Duplicated as {name}.",
   "computersFavorite": "Favorite",
   "computersGroupActions": "{group} Group Actions",

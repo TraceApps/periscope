@@ -206,6 +206,32 @@ void main() {
     expect(hosts.hosts.firstWhere((h) => h.id == 'n1').label, 'NAS');
   });
 
+  testWidgets('Cancel asks too when something changed, and closes at once '
+      'when nothing did', (tester) async {
+    await open(tester, _nas);
+    await tester.enterText(field('Name'), 'NAS in the attic');
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard Changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep Editing'));
+    await tester.pumpAndSettle();
+    expect(find.text('NAS in the attic'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Host'), findsNothing);
+    expect(result, isFalse);
+    expect(hosts.hosts.firstWhere((h) => h.id == 'n1').label, 'NAS');
+
+    await open(tester, _nas);
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard Changes?'), findsNothing);
+    expect(find.text('Edit Host'), findsNothing);
+    expect(result, isFalse);
+  });
+
   testWidgets('Escape and a click beside the dialog ask too', (tester) async {
     await open(tester, _nas);
     await tester.enterText(field('Name'), 'Changed');
@@ -402,7 +428,8 @@ void main() {
   testWidgets('Delete in the editor asks the card menu\'s question, naming '
       'what connects and wakes through it', (tester) async {
     await open(tester, _router);
-    await tester.tap(find.text('Delete'));
+    // Named in full, as the web console's editor and the full-screen one.
+    await tester.tap(find.text('Delete Host'));
     await tester.pumpAndSettle();
     expect(find.text('Delete Router?'), findsOneWidget);
     expect(

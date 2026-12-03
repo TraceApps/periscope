@@ -33,6 +33,7 @@
     }
   },
   "hostsDeleteBody": "Its saved password, preview and port forwards go with it. This can't be undone.",
+  "hostsDeleteBodyApp": "Its saved password, preview and port forwards go with it, and it's deleted from the web console too. This can't be undone.",
   "hostsTagFilter": "#{tag}",
   "@hostsTagFilter": {
     "description": "A filter chip for a host tag.",
@@ -3825,7 +3826,7 @@
   "@bulkWorking": {"placeholders": {"what": {"type": "String"}}},
   "commandBarTitle": "Command Bar",
   "computersAdminCanUpdate": "An admin can update it.",
-  "computersDeleteHostBody": "It's deleted from the Periscope app too. This can't be undone.",
+  "computersDeleteHostBody": "It's deleted from the Periscope app too, the next time it syncs. This can't be undone.",
   "computersDuplicated": "Duplicated as {name}.",
   "@computersDuplicated": {"placeholders": {"name": {"type": "String"}}},
   "computersFavorite": "Favorite",
