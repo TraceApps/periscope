@@ -151,8 +151,8 @@ test("the viewer: a name already in the chosen folder gets the next free one, ne
   root.items.set('Photos', new FakeFolder().file('a.jpg', 'mine'));
   const tops = await saveInto.freeNames(root, ['report.pdf', 'Photos', 'report.pdf', 'notes.txt']);
   assert.deepEqual(tops, ['report (3).pdf', 'Photos (2)', 'report (4).pdf', 'notes.txt']);
-  await saveInto.writeInto(root, [tops[0]], async write => write('from the computer'));
-  await saveInto.writeInto(root, [tops[1], 'a.jpg'], async write => write('theirs'));
+  await saveInto.writeInto(root, [tops[0]], async out => out.write('from the computer'));
+  await saveInto.writeInto(root, [tops[1], 'a.jpg'], async out => out.write('theirs'));
   assert.equal(root.items.get('report.pdf').text, "the person's own");
   assert.equal(root.items.get('report (2).pdf').text, 'an older copy');
   assert.equal(root.items.get('Photos').items.get('a.jpg').text, 'mine');
@@ -172,15 +172,15 @@ test("the viewer: names inside a folder that are one name but for capitals each 
 test("the viewer: Cancel part way removes only the transfer's own file", async () => {
   const root = new FakeFolder().file('movie.mkv', "the person's own");
   const [name] = await saveInto.freeNames(root, ['movie.mkv']);
-  await assert.rejects(saveInto.writeInto(root, [name], async write => { write('part'); throw new Error('Canceled'); }), /Canceled/);
+  await assert.rejects(saveInto.writeInto(root, [name], async out => { out.write('part'); throw new Error('Canceled'); }), /Canceled/);
   assert.deepEqual([...root.items.keys()], ['movie.mkv']);
   assert.equal(root.items.get('movie.mkv').text, "the person's own");
 });
 
 test("the viewer: Cancel before a file is in leaves none of the folders made for it, as the app", async () => {
   const root = new FakeFolder();
-  await saveInto.writeInto(root, ['Photos', '2024', 'July', 'b.jpg'], async write => write('saved'));
-  await assert.rejects(saveInto.writeInto(root, ['Photos', '2024', 'June', 'Deep', 'a.jpg'], async write => { write('part'); throw new Error('Canceled'); }), /Canceled/);
+  await saveInto.writeInto(root, ['Photos', '2024', 'July', 'b.jpg'], async out => out.write('saved'));
+  await assert.rejects(saveInto.writeInto(root, ['Photos', '2024', 'June', 'Deep', 'a.jpg'], async out => { out.write('part'); throw new Error('Canceled'); }), /Canceled/);
   const year = root.items.get('Photos').items.get('2024');
   assert.deepEqual([...year.items.keys()], ['July']);
   assert.equal(year.items.get('July').items.get('b.jpg').text, 'saved');
@@ -192,4 +192,47 @@ test("the viewer: Cancel before a file is in leaves none of the folders made for
   const { made } = await saveInto.folderAt(root, ['Photos', 'Empty', 'Inner']);
   assert.equal(made.length, 2);
   assert.equal(root.items.get('Photos').items.get('Empty').items.get('Inner').kind, 'directory');
+});
+
+test("the viewer: a folder slower than the connection holds the computer back, and the file comes out whole", async () => {
+  // A disk that takes each part only when let: what's sent piles up until
+  // the computer is asked to hold on, and goes on once it's written.
+  const root = new FakeFolder();
+  const gates = [];
+  const original = root.getFileHandle.bind(root);
+  root.getFileHandle = async (name, o) => {
+    const h = await original(name, o);
+    return { async createWritable() { const w = await h.createWritable(); return { ...w, write: (b) => new Promise((go) => gates.push(() => { w.write(b).then(go); })) }; } };
+  };
+  const said = [];
+  const part = 'x'.repeat(1 << 20);
+  let sent = 0;
+  const saving = saveInto.writeInto(root, ['big.bin'], async (out) => {
+    out.watch({ canPause: true, flow: (paused) => said.push(paused ? 'pause' : 'resume'), fail: () => assert.fail('failed') });
+    // 12 MB, as fast as it comes.
+    for (let i = 0; i < 12; i++) { out.write(part); sent++; }
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(said, ['pause'], 'held on once 8 MB waits');
+  // The disk catches up, a part at a time.
+  while (gates.length || said.at(-1) !== 'resume') { const g = gates.shift(); if (!g) break; g(); await new Promise((r) => setTimeout(r, 0)); }
+  await saving;
+  assert.deepEqual(said, ['pause', 'resume']);
+  assert.equal(sent, 12);
+  assert.equal(root.items.get('big.bin').text.length, 12 << 20);
+});
+
+test("the viewer: a computer that can't hold on stops a save into a folder that falls too far behind, nothing half kept", async () => {
+  // Parts arriving all at once, faster than any write goes: past what may
+  // wait in the tab, it's given up (and its folder, made for it, goes).
+  const root = new FakeFolder().file('mine.txt', 'mine');
+  let why = null;
+  const part = 'x'.repeat(16 << 20);
+  await assert.rejects(saveInto.writeInto(root, ['Big', 'big.bin'], async (out) => {
+    out.watch({ canPause: false, fail: (w) => { why = w; } });
+    for (let i = 0; i < 17 && !why; i++) out.write(part);
+    if (why) throw new Error('Canceled');
+  }), /Canceled/);
+  assert.match(why, /faster than this device can save it/);
+  assert.deepEqual([...root.items.keys()], ['mine.txt']);
 });

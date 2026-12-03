@@ -3804,14 +3804,6 @@ function wireFiles() {
       dir.removeEntry(key).catch(() => {});
     }
   });
-  // Why a write here failed, in words.
-  const saveProblem = e => (e?.name === 'QuotaExceededError' ? "This browser's storage for the page is full."
-    : e?.name === 'NotAllowedError' ? "The browser stopped allowing the file to be written."
-    : `It couldn't be written here (${e?.message || e?.name || 'unknown'}).`);
-  // What may wait in memory to be written before the computer is asked to
-  // hold on, where it goes on again, and (a computer that can't hold on)
-  // where the download is given up rather than fill the tab.
-  const HOLD = 8 << 20, GO = 1 << 20, MOST = 256 << 20;
   let stashed = 0;
   async function saver(name, size = 0) {
     const handOver = blob => {
@@ -3820,41 +3812,6 @@ function wireFiles() {
       a.download = name;
       a.click();
       return a.href;
-    };
-    // [watch]: { fail(why) } is told, once and at once, when a write fails
-    // (the disk or the storage is full), instead of at the end with the
-    // whole file pulled for nothing; { flow(paused) } when what waits to be
-    // written passes HOLD and when it's back under GO; canPause: whether
-    // the other end holds on when asked.
-    const toFile = (file, drop) => {
-      let writing = Promise.resolve();
-      let waiting = 0, held = false, failed = null, watch = {};
-      const fail = e => {
-        if (failed) return;
-        failed = e instanceof Error && e.plain ? e : Object.assign(new Error(saveProblem(e)), { plain: true });
-        watch.fail?.(failed.message);
-      };
-      return {
-        kind: 'file',
-        watch: w => { watch = w; },
-        get waiting() { return waiting; },
-        write: b => {
-          if (failed) return;
-          waiting += b.length;
-          if (!held && waiting > HOLD && watch.canPause) { held = true; watch.flow?.(true); }
-          if (!watch.canPause && waiting > MOST) {
-            fail(Object.assign(new Error("It arrives faster than this device can save it, and this computer's Periscope can't slow down. Update Periscope on it, or try again."), { plain: true }));
-            return;
-          }
-          writing = writing.then(() => file.write(b)).then(() => {
-            waiting -= b.length;
-            if (held && waiting < GO) { held = false; watch.flow?.(false); }
-          }, fail);
-        },
-        done: async () => { await writing; if (failed) throw failed; await file.close(); },
-        // Stopped or failed: the half-written file goes.
-        discard: async () => { try { await writing; } catch {} try { await file.abort?.(); } catch {} await drop(); },
-      };
     };
     if (window.showSaveFilePicker && (asksWhere() || size > BIG)) {
       try {
@@ -3948,6 +3905,50 @@ function wireFiles() {
   // <save-into> Files from the computer saved into a folder chosen here
   // (Choose Where to Save): the app's AgentFiles.fetchInto does the same,
   // and web/tests/uploads.test.mjs runs these.
+  // Why a write here failed, in words.
+  const saveProblem = e => (e?.name === 'QuotaExceededError' ? "This browser's storage for the page is full."
+    : e?.name === 'NotAllowedError' ? "The browser stopped allowing the file to be written."
+    : `It couldn't be written here (${e?.message || e?.name || 'unknown'}).`);
+  // What may wait in memory to be written before the computer is asked to
+  // hold on, where it goes on again, and (a computer that can't hold on)
+  // where the download is given up rather than fill the tab.
+  const HOLD = 8 << 20, GO = 1 << 20, MOST = 256 << 20;
+  // A file being written here as it comes, for a download and for a save
+  // into a folder ([drop] removes it). [watch]: { fail(why) } is told,
+  // once and at once, when a write fails (the disk or the storage is
+  // full), instead of at the end with the whole file pulled for nothing;
+  // { flow(paused) } when what waits to be written passes HOLD and when
+  // it's back under GO; canPause: whether the other end holds on when asked.
+  const toFile = (file, drop) => {
+    let writing = Promise.resolve();
+    let waiting = 0, held = false, failed = null, watch = {};
+    const fail = e => {
+      if (failed) return;
+      failed = e instanceof Error && e.plain ? e : Object.assign(new Error(saveProblem(e)), { plain: true });
+      watch.fail?.(failed.message);
+    };
+    return {
+      kind: 'file',
+      watch: w => { watch = w; },
+      get waiting() { return waiting; },
+      write: b => {
+        if (failed) return;
+        waiting += b.length;
+        if (!held && waiting > HOLD && watch.canPause) { held = true; watch.flow?.(true); }
+        if (!watch.canPause && waiting > MOST) {
+          fail(Object.assign(new Error("It arrives faster than this device can save it, and this computer's Periscope can't slow down. Update Periscope on it, or try again."), { plain: true }));
+          return;
+        }
+        writing = writing.then(() => file.write(b)).then(() => {
+          waiting -= b.length;
+          if (held && waiting < GO) { held = false; watch.flow?.(false); }
+        }, fail);
+      },
+      done: async () => { await writing; if (failed) throw failed; await file.close(); },
+      // Stopped or failed: the half-written file goes.
+      discard: async () => { try { await writing; } catch {} try { await file.abort?.(); } catch {} await drop(); },
+    };
+  };
   // Names for [names] in the folder [root] that write over nothing there,
   // nor each other: "name (2).ext" and so on, as every other download.
   async function freeNames(root, names) {
@@ -3977,22 +3978,25 @@ function wireFiles() {
     return { dir, made };
   }
   // A file written at [parts] under [root] (its folders made as it needs
-  // them) by [fill](write). Stopped or failed part way, the half-written
-  // file goes (always one this made, since its name was free: see
-  // freeNames), and so do the folders made for it alone, as the app's.
+  // them) by [fill](out): out.write(part) for each part, out.watch as a
+  // download's, so a folder slower than the connection holds the computer
+  // back rather than the file piling up in the tab. Stopped or failed part
+  // way, the half-written file goes (always one this made, since its name
+  // was free: see freeNames), and so do the folders made for it alone, as
+  // the app's.
   async function writeInto(root, parts, fill) {
     const { dir, made } = await folderAt(root, parts.slice(0, -1));
-    let out = null;
-    try {
-      out = await (await dir.getFileHandle(parts.at(-1), { create: true })).createWritable();
-      let writing = Promise.resolve();
-      await fill(b => { writing = writing.then(() => out.write(b)); });
-      await writing;
-      await out.close();
-    } catch (e) {
-      try { await out?.abort?.(); } catch {}
+    const takeBack = async () => {
       try { await dir.removeEntry(parts.at(-1)); } catch {}
       for (const [parent, name] of made.reverse()) { try { await parent.removeEntry(name); } catch {} }
+    };
+    let out = null;
+    try {
+      out = toFile(await (await dir.getFileHandle(parts.at(-1), { create: true })).createWritable(), takeBack);
+      await fill(out);
+      await out.done();
+    } catch (e) {
+      if (out) await out.discard(); else await takeBack();
       throw e;
     }
   }
@@ -4297,9 +4301,16 @@ function wireFiles() {
         n++;
         going(`Saving ${n} of ${all.length}`, stop);
         if (root) {
+          // As a download: a folder slower than the connection holds the
+          // computer back, and a write that fails stops it at once.
+          let problem = null;
           try {
-            await writeInto(root, f.rel.split('/'), write => link.readAll(f.path, write, s => { reading = s; }));
+            await writeInto(root, f.rel.split('/'), out => link.readAll(f.path, b => out.write(b), (s, id) => {
+              reading = s;
+              out.watch({ canPause: !!home?.pause, flow: paused => link.flow(id, paused), fail: why => { problem = why; s(); } });
+            }));
           } catch (e) {
+            if (problem) throw new Error(problem);
             if (stopped) break;
             throw e;
           }
