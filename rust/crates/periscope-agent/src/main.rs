@@ -149,7 +149,14 @@ fn run(args: &[String]) -> Result<()> {
             win::system::install(join, from)?
         }
         #[cfg(windows)]
-        Some("uninstall-service") => win::system::uninstall(args.iter().any(|a| a == "--forget"))?,
+        Some("uninstall-service") => {
+            // Started by the service for itself (uninstall_detached_in): it
+            // finishes what it's doing first.
+            if let Some(secs) = args.iter().position(|a| a == "--after").and_then(|i| args.get(i + 1)).and_then(|s| s.parse::<u64>().ok()) {
+                std::thread::sleep(Duration::from_secs(secs.min(60)));
+            }
+            win::system::uninstall(args.iter().any(|a| a == "--forget"))?
+        }
         // Started by uninstall-service run from the service's own program.
         #[cfg(windows)]
         Some("remove-program") => win::system::remove_program_when_gone(args.get(2).and_then(|p| p.parse().ok()).context("which process?")?)?,
@@ -185,6 +192,11 @@ fn run(args: &[String]) -> Result<()> {
         Some("serve-system") => {
             hostd::set_system_mode();
             update::startup_check();
+            // An update that ended while this build was stopped (put back,
+            // or in place without a restart): said on Deploy.
+            if let Some(why) = hostd::take_update_result() {
+                update::said_failed(&why);
+            }
             serve::run(serve::Mode::Service { port: 8740 }, 15_000_000)?;
         }
         Some("uninstall") => {

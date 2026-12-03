@@ -538,16 +538,25 @@ fn locked_copy() -> Result<std::path::PathBuf> {
     Ok(copy)
 }
 
+/// How long the service is given to finish (answer its settings page, leave
+/// its server) before its own removal stops it.
+pub const UNINSTALL_AFTER: std::time::Duration = std::time::Duration::from_secs(12);
+
 /// For the worker (which the service's stopping ends): the uninstall run
 /// by a copy of this program in a temp folder, detached, so it outlives the
-/// worker and can remove the program's own folder.
-pub fn uninstall_detached(forget: bool) -> Result<()> {
+/// worker and can remove the program's own folder. It waits [after] first;
+/// whether it could be started is known at once, before anything is said or
+/// undone.
+pub fn uninstall_detached_in(forget: bool, after: std::time::Duration) -> Result<()> {
     use std::os::windows::process::CommandExt as _;
     let copy = locked_copy()?;
     let mut cmd = std::process::Command::new(&copy);
     cmd.arg("uninstall-service");
     if forget {
         cmd.arg("--forget");
+    }
+    if !after.is_zero() {
+        cmd.args(["--after", &after.as_secs().to_string()]);
     }
     // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
     cmd.creation_flags(0x0000_0008 | 0x0000_0200 | 0x0800_0000).spawn().context("couldn't start the uninstall")?;

@@ -35,6 +35,13 @@ pub fn uninstall(forget: bool, by: By) -> String {
         logln!("couldn't remove the service: {e:#}");
         return format!("Periscope Agent's service couldn't be removed ({e:#}), so it's still installed. Run sudo periscope-agent uninstall-service at this computer.");
     }
+    #[cfg(windows)]
+    if crate::win::paths::service_mode()
+        && let Err(e) = crate::win::system::uninstall_detached_in(forget, crate::win::system::UNINSTALL_AFTER)
+    {
+        logln!("couldn't remove the service: {e:#}");
+        return format!("Periscope Agent's service couldn't be removed ({e:#}), so it's still installed. Run periscope-agent uninstall-service as an administrator.");
+    }
     // Leaving the server, while its sign-in still works.
     let mut left = None;
     if let Some(e) = crate::server::load() {
@@ -75,10 +82,6 @@ pub fn uninstall(forget: bool, by: By) -> String {
     }
     #[cfg(windows)]
     if crate::win::paths::service_mode() {
-        if let Err(e) = crate::win::system::uninstall_detached(forget) {
-            logln!("couldn't remove the service: {e:#}");
-            return format!("{said} But its service couldn't be removed ({e:#}): run periscope-agent uninstall-service as an administrator.");
-        }
         return said;
     }
     crate::service::remove(&said);

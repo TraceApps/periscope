@@ -77,6 +77,13 @@ fn report(state: &'static str, percent: Option<u8>, detail: &str) {
     p.detail = detail.to_owned();
 }
 
+/// An update that ended before this start, said as failed with [why].
+#[cfg(target_os = "linux")]
+pub fn said_failed(why: &str) {
+    logln!("update: {why}");
+    report("failed", None, why);
+}
+
 static UNDER_WAY: AtomicBool = AtomicBool::new(false);
 
 /// Starts updating from [url] (the server's build), which must have

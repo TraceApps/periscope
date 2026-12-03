@@ -317,6 +317,9 @@ pub fn install(join: Option<&str>, from: Option<&Path>) -> Result<()> {
     anyhow::ensure!(Path::new("/run/systemd/system").exists(), "this computer doesn't run systemd, which the service needs");
     std::fs::create_dir_all(LIBEXEC)?;
     let bin = Path::new(LIBEXEC).join("periscope-agent");
+    // A build installed by hand isn't on trial, and nothing from an update
+    // before it can be gone back to.
+    forget_updates(&bin, Path::new(DATA));
     let me = std::env::current_exe()?;
     if me.canonicalize().ok() != bin.canonicalize().ok() {
         // Beside it first, then in place: a running copy can be replaced that way.
@@ -464,7 +467,7 @@ pub fn update_detached(staged: &Path) -> Result<()> {
         if let Ok(why) = std::fs::read_to_string(&result) {
             let _ = std::fs::remove_file(&result);
             let _ = std::fs::remove_file(staged);
-            anyhow::bail!("{}", why.trim());
+            anyhow::bail!("{}", update_words(why.trim()));
         }
     }
     let _ = std::fs::remove_file(staged);
@@ -491,24 +494,93 @@ pub fn go_back_detached(old: &Path) -> Result<()> {
 /// one back. A failure is written where the waiting service reads it.
 pub fn finish_update(back: bool) -> Result<()> {
     anyhow::ensure!(is_root(), "only the service starts this");
-    let done = if back {
-        swap_back(&program())
-    } else {
-        std::env::current_exe().context("can't find this program").and_then(|me| swap_in(&me, &program(), Path::new(UNIT_PATH), &unit_text()))
-    };
-    let done = done.and_then(|unit_changed| {
-        if unit_changed {
-            systemctl(&["daemon-reload"])?;
-        }
-        let _ = std::fs::remove_file(staged());
-        systemctl(&["restart", UNIT])
-    });
-    if let Err(e) = &done
-        && !back
-    {
-        let _ = std::fs::write(update_result(), format!("{e:#}"));
+    let (bin, unit_path) = (program(), Path::new(UNIT_PATH));
+    if back {
+        // Run from the build before: its own unit goes back with it.
+        let changed = swap_back(&bin, unit_path, &unit_text())?;
+        return restart(changed);
     }
-    done
+    let me = std::env::current_exe().context("can't find this program")?;
+    let changed = match swap_in(&me, &bin, unit_path, &unit_text()) {
+        Ok(changed) => changed,
+        Err(e) => {
+            let _ = std::fs::write(update_result(), format!("{e:#}"));
+            return Err(e);
+        }
+    };
+    let _ = std::fs::remove_file(staged());
+    // In place, but the service wouldn't restart on it: said as that, not
+    // as an update that failed (the new build runs from the next start).
+    if let Err(e) = restart(changed) {
+        let _ = std::fs::write(update_result(), format!("{IN_PLACE}{e:#}"));
+        return Err(e);
+    }
+    // Started? A build (or its unit) that never gets as far as its own
+    // start counts no trial, so it could never be taken back: it's taken
+    // back here, and the one before says why when it's up again.
+    if !started(&crate::update::trial_marker(&bin), STARTED_WITHIN) {
+        logln!("update: the new build didn't start; putting the one before back");
+        let changed = swap_back(&bin, unit_path, &unit_text())?;
+        let _ = std::fs::write(update_result(), "the new build didn't start as the service, so the one before was put back (journalctl -u periscope-agent-system says why)");
+        return restart(changed);
+    }
+    Ok(())
+}
+
+/// What a result begins with when the new build is in place but the
+/// service couldn't be restarted on it.
+pub const IN_PLACE: &str = "in place: ";
+
+/// How long a new build has to start as the service (and count its first
+/// trial) before it's taken back.
+const STARTED_WITHIN: std::time::Duration = std::time::Duration::from_secs(30);
+
+fn restart(unit_changed: bool) -> Result<()> {
+    if unit_changed {
+        systemctl(&["daemon-reload"])?;
+    }
+    systemctl(&["restart", UNIT])
+}
+
+/// Whether the build on trial (its marker at [marker]) has started at least
+/// once within [within]: its first start writes 1 there over the 0 the swap
+/// left (and a gone marker means it has finished its trial).
+fn started(marker: &Path, within: std::time::Duration) -> bool {
+    let began = std::time::Instant::now();
+    loop {
+        match std::fs::read_to_string(marker) {
+            Err(_) => return true,
+            Ok(n) if n.trim().parse::<u32>().unwrap_or(0) >= 1 => return true,
+            Ok(_) => {}
+        }
+        if began.elapsed() >= within {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+}
+
+/// What an update that ended while this build wasn't running left to say
+/// (it was put back, or is in place without a restart), once.
+pub fn take_update_result() -> Option<String> {
+    let why = std::fs::read_to_string(update_result()).ok()?;
+    let _ = std::fs::remove_file(update_result());
+    Some(update_words(why.trim()))
+}
+
+/// An update's result, as the server's page says it.
+pub fn update_words(result: &str) -> String {
+    match result.strip_prefix(IN_PLACE) {
+        Some(why) => format!(
+            "The new build is in place, but the service couldn't be restarted on it ({why}). It runs from the next restart: sudo systemctl restart {UNIT}"
+        ),
+        None => result.to_owned(),
+    }
+}
+
+/// The unit the build before ran with, kept beside it for going back.
+fn unit_before(bin: &Path) -> PathBuf {
+    bin.with_extension("old-unit")
 }
 
 /// Puts the build at [me] in place of the program at [bin] (the one
@@ -522,7 +594,15 @@ fn swap_in(me: &Path, bin: &Path, unit_path: &Path, unit: &str) -> Result<bool> 
     let old = bin.with_extension("old");
     let _ = std::fs::remove_file(&old);
     crate::update::put_in_place(bin, &new, &old, false, crate::update::REPLACE_PAUSE)?;
-    let changed = std::fs::read_to_string(unit_path).ok().as_deref() != Some(unit);
+    let before = std::fs::read_to_string(unit_path).ok();
+    // The unit the one before ran with, for going back to both.
+    match &before {
+        Some(text) => std::fs::write(unit_before(bin), text).with_context(|| format!("can't keep {}", unit_before(bin).display()))?,
+        None => {
+            let _ = std::fs::remove_file(unit_before(bin));
+        }
+    }
+    let changed = before.as_deref() != Some(unit);
     if changed {
         std::fs::write(unit_path, unit).with_context(|| format!("can't write {}", unit_path.display()))?;
     }
@@ -530,15 +610,35 @@ fn swap_in(me: &Path, bin: &Path, unit_path: &Path, unit: &str) -> Result<bool> 
 }
 
 /// Puts the build before (`.old`) back in place of the program at [bin],
-/// which is kept as `.bad`.
-fn swap_back(bin: &Path) -> Result<bool> {
+/// which is kept as `.bad`, and the unit it ran with back at [unit_path]
+/// (kept beside it by the swap; [fallback], the build before's own, when
+/// none was). Whether the unit changed.
+fn swap_back(bin: &Path, unit_path: &Path, fallback: &str) -> Result<bool> {
     let (old, bad) = (bin.with_extension("old"), bin.with_extension("bad"));
     anyhow::ensure!(old.exists(), "there's no build before to go back to");
     let _ = std::fs::remove_file(&bad);
     std::fs::rename(bin, &bad).with_context(|| format!("can't move {} aside", bin.display()))?;
     std::fs::rename(&old, bin).with_context(|| format!("can't put {} back", old.display()))?;
     let _ = std::fs::remove_file(crate::update::trial_marker(bin));
-    Ok(false)
+    let unit = std::fs::read_to_string(unit_before(bin)).unwrap_or_else(|_| fallback.to_owned());
+    let _ = std::fs::remove_file(unit_before(bin));
+    let changed = std::fs::read_to_string(unit_path).ok().as_deref() != Some(unit.as_str());
+    if changed {
+        std::fs::write(unit_path, &unit).with_context(|| format!("can't write {}", unit_path.display()))?;
+    }
+    Ok(changed)
+}
+
+/// What updates leave beside [bin] and in [data] (the trial, the build and
+/// unit before, a staged download, a result), cleared by an install.
+fn forget_updates(bin: &Path, data: &Path) {
+    for ext in ["old", "bad", "new", "old-unit"] {
+        let _ = std::fs::remove_file(bin.with_extension(ext));
+    }
+    for name in ["update.trial", "update.new", "update.result"] {
+        let _ = std::fs::remove_file(data.join(name));
+    }
+    let _ = std::fs::remove_file(bin.with_extension("trial"));
 }
 
 /// Takes the service off: stopped, disabled, its program removed; [forget]
@@ -731,13 +831,76 @@ mod tests {
         assert!(!swap_in(&staged, &bin, &unit, "new unit").unwrap());
         // It kept failing: the one before goes back, the bad one aside.
         std::fs::write(bin.with_extension("old"), "two").unwrap();
-        swap_back(&bin).unwrap();
+        assert!(!swap_back(&bin, &unit, "two's own unit").unwrap());
         assert_eq!(std::fs::read_to_string(&bin).unwrap(), "two");
         assert_eq!(std::fs::read_to_string(bin.with_extension("bad")).unwrap(), "three");
         assert!(!crate::update::trial_marker(&bin).exists());
         // Nothing to go back to: said, and nothing moved.
-        assert!(swap_back(&bin).is_err());
+        assert!(swap_back(&bin, &unit, "x").is_err());
         assert_eq!(std::fs::read_to_string(&bin).unwrap(), "two");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn going_back_puts_the_unit_back_too() {
+        let dir = std::env::temp_dir().join(format!("periscope-swap-back-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (bin, unit, staged) = (dir.join("periscope-agent"), dir.join("agent.service"), dir.join("update.new"));
+        std::fs::write(&bin, "one").unwrap();
+        std::fs::write(&unit, "one's unit").unwrap();
+        std::fs::write(&staged, "two").unwrap();
+        // A newer build with a unit the build before wouldn't run with.
+        assert!(swap_in(&staged, &bin, &unit, "two's unit").unwrap());
+        assert_eq!(std::fs::read_to_string(&unit).unwrap(), "two's unit");
+        // Taken back: the build before and the unit it ran with, with a
+        // reload said to be needed.
+        assert!(swap_back(&bin, &unit, "fallback").unwrap());
+        assert_eq!(std::fs::read_to_string(&bin).unwrap(), "one");
+        assert_eq!(std::fs::read_to_string(&unit).unwrap(), "one's unit");
+        assert!(!bin.with_extension("old-unit").exists());
+        // With no unit kept (an update from before it was): the running
+        // build's own.
+        std::fs::write(bin.with_extension("old"), "zero").unwrap();
+        assert!(swap_back(&bin, &unit, "zero's own unit").unwrap());
+        assert_eq!(std::fs::read_to_string(&unit).unwrap(), "zero's own unit");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_build_that_never_starts_is_noticed() {
+        let dir = std::env::temp_dir().join(format!("periscope-started-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let marker = dir.join("update.trial");
+        // The swap's 0, never moved on: not started.
+        std::fs::write(&marker, "0").unwrap();
+        assert!(!started(&marker, std::time::Duration::from_millis(300)));
+        // Its first start writes 1.
+        std::fs::write(&marker, "1").unwrap();
+        assert!(started(&marker, std::time::Duration::ZERO));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_update_in_place_without_a_restart_says_so() {
+        let said = update_words(&format!("{IN_PLACE}systemctl restart periscope-agent-system.service failed"));
+        assert!(said.starts_with("The new build is in place, but the service couldn't be restarted"), "{said}");
+        assert_eq!(update_words("can't write x"), "can't write x");
+    }
+
+    #[test]
+    fn an_install_forgets_what_updates_left() {
+        let dir = std::env::temp_dir().join(format!("periscope-forget-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join("periscope-agent");
+        for f in [bin.with_extension("old"), bin.with_extension("old-unit"), dir.join("update.trial"), dir.join("update.result"), bin.clone()] {
+            std::fs::write(f, "x").unwrap();
+        }
+        forget_updates(&bin, &dir);
+        let left: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        assert_eq!(left, vec!["periscope-agent".to_owned()]);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

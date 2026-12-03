@@ -364,6 +364,12 @@ impl Settings {
                 {
                     return Some(text(500, &format!("The service couldn't be removed ({e:#}). Run sudo periscope-agent uninstall-service at this computer.")));
                 }
+                #[cfg(windows)]
+                if crate::win::paths::service_mode()
+                    && let Err(e) = crate::win::system::uninstall_detached_in(forget, crate::win::system::UNINSTALL_AFTER)
+                {
+                    return Some(text(500, &format!("The service couldn't be removed ({e:#}). Run periscope-agent uninstall-service as an administrator.")));
+                }
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(800));
                     #[cfg(target_os = "linux")]
@@ -372,9 +378,6 @@ impl Settings {
                     }
                     #[cfg(windows)]
                     if crate::win::paths::service_mode() {
-                        if let Err(e) = crate::win::system::uninstall_detached(forget) {
-                            logln!("couldn't remove the service: {e:#}");
-                        }
                         return;
                     }
                     crate::uninstall::uninstall(forget, crate::uninstall::By::Here);

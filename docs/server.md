@@ -1217,8 +1217,15 @@ is kept.)
 On Linux, the service can't change its own program (its unit keeps `/usr`
 and `/etc` read-only to it), so the new build puts itself in place from a
 unit of its own (`journalctl -u periscope-agent-update` shows how it went),
-brings the service's unit up to date and restarts the service. A Linux
-service installed by an agent of 1.0.0-dev15 or earlier can't update
+brings the service's unit up to date and restarts the service. A new build
+that doesn't start as the service within 30 seconds is taken back at once,
+with the unit it replaced, and Deploy says so; one that starts but keeps
+failing is taken back the same way. Because the unit
+(`/etc/systemd/system/periscope-agent-system.service`) is written again on
+every update, put your own changes to it in a drop-in
+(`sudo systemctl edit periscope-agent-system`), which updates leave alone.
+If the new build is in place but the service couldn't be restarted on it,
+Deploy says that instead of a failed update. A Linux service installed by an agent of 1.0.0-dev15 or earlier can't update
 itself: its update fails with "Read-only file system". Run the install
 command from Add a Computer on that computer once (or
 `sudo periscope-agent install-service` with the new agent), and later
