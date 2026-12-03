@@ -201,6 +201,7 @@ class SettingsRow extends StatelessWidget {
     this.below,
     this.iconColor,
     this.leading,
+    this.badge,
     super.key,
   });
 
@@ -208,6 +209,10 @@ class SettingsRow extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Widget? trailing;
+
+  /// A small pill after the title (This Device, Off), as the web console's
+  /// chips beside a name.
+  final Widget? badge;
 
   /// A logo shown in the icon's tile instead of [icon].
   final Widget? leading;
@@ -226,6 +231,15 @@ class SettingsRow extends StatelessWidget {
     // Found by Settings search: scrolled to and lit up for a moment.
     return SettingsHighlight.of(context) == title ? _Flash(child: row) : row;
   }
+
+  Widget _title(TextTheme t, PsColors c) => Text(
+    title,
+    style: t.bodyLarge?.copyWith(
+      fontWeight: FontWeight.w500,
+      color: c.textPrimary,
+      height: 1.3,
+    ),
+  );
 
   Widget _row(BuildContext context) {
     final c = PsColors.of(context);
@@ -246,14 +260,15 @@ class SettingsRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(
-                        title,
-                        style: t.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w500,
-                          color: c.textPrimary,
-                          height: 1.3,
+                      if (badge == null)
+                        _title(t, c)
+                      else
+                        Wrap(
+                          spacing: Tk.s2,
+                          runSpacing: Tk.s1,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: <Widget>[_title(t, c), badge!],
                         ),
-                      ),
                       if (subtitle != null) ...<Widget>[
                         const SizedBox(height: 2),
                         Text(

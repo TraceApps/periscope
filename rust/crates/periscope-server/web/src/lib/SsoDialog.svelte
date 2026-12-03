@@ -8,19 +8,9 @@
   import Copy from './Copy.svelte';
   import Modal from './Modal.svelte';
   import PasswordInput from './PasswordInput.svelte';
+  import { SSO_PRESETS, presetExample, nameAfterPick } from './sso.js';
 
   let { provider = null, redirectUrl, onClose } = $props();
-
-  // What each usually looks like, so an address isn't made up from nothing.
-  const PRESETS = [
-    ['Authelia', 'https://auth.example.com'],
-    ['Authentik', 'https://authentik.example.com/application/o/periscope/'],
-    ['Auth0', 'https://YOUR-TENANT.auth0.com/'],
-    ['Google', 'https://accounts.google.com'],
-    ['Keycloak', 'https://keycloak.example.com/realms/YOUR-REALM'],
-    ['Pocket ID', 'https://pocket-id.example.com'],
-    ['Another', 'https://'],
-  ];
 
   const editing = provider !== null;
   let preset = $state(editing ? '' : 'Authentik');
@@ -39,12 +29,11 @@
   let done = false;
   let confirmRemove = $state(false);
 
-  const example = $derived(PRESETS.find(([n]) => n === preset)?.[1] ?? 'https://');
+  const example = $derived(presetExample(preset));
 
   function pick(v) {
     preset = v;
-    // The button says the provider's name, until it's been changed.
-    if (PRESETS.some(([n]) => n === name) || !name.trim()) name = preset === 'Another' ? '' : preset;
+    name = nameAfterPick(name, preset);
   }
 
   async function save(close) {
@@ -86,7 +75,7 @@
     {#if !editing}
       <div class="field">
         <label for="sso-preset">{t('adminSsoPreset')}</label>
-        <Select id="sso-preset" value={preset} onchange={pick} options={PRESETS.map(([n]) => ({ value: n, label: n === 'Another' ? t('adminSsoPresetOther') : n }))} />
+        <Select id="sso-preset" value={preset} onchange={pick} options={SSO_PRESETS.map(([n]) => ({ value: n, label: n === 'Another' ? t('adminSsoPresetOther') : n }))} />
       </div>
     {/if}
     <div class="field">
@@ -149,7 +138,8 @@
   {/snippet}
   {#snippet footer(close)}
     {#if editing && confirmRemove}
-      <span class="ask left">{t('adminSsoRemoveTitle', { name: provider.name })}</span>
+      <span class="ask left"><b>{t('adminSsoRemoveTitle', { name: provider.name })}</b>
+        <span class="hint">{t('adminSsoRemoveBody')}</span></span>
       <button class="button text" type="button" onclick={() => (confirmRemove = false)}>{t('commonCancel')}</button>
       <button class="button danger" type="button" disabled={busy} onclick={() => remove(close)}>{t('manageRemove')}</button>
     {:else}
@@ -174,6 +164,6 @@
   .more { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
   .left { margin-right: auto; }
-  .ask { font-size: var(--fs-body); font-weight: 600; }
+  .ask { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-body); }
   @media (max-width: 520px) { .two { grid-template-columns: minmax(0, 1fr); } }
 </style>

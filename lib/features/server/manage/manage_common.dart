@@ -464,3 +464,43 @@ mixin ServerLoader<T extends StatefulWidget, V> on State<T> {
     unawaited(reload());
   }
 }
+
+/// A small pill beside a name (You, Two-step on, This Device, a provider
+/// that's Off), as the web console's tag pills and chips.
+class Pill extends StatelessWidget {
+  const Pill(this.label, {this.accent = false, this.icon, this.tooltip, super.key});
+  final String label;
+  final bool accent;
+  final IconData? icon;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final color = accent ? c.accent : c.textSecondary;
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: Tk.s2, vertical: 2),
+      decoration: BoxDecoration(
+        color: accent ? c.accentMuted : c.surfaceHigh,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (icon != null) ...<Widget>[
+            Icon(icon, size: 12, color: color),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+    return tooltip == null ? pill : Tooltip(message: tooltip!, child: pill);
+  }
+}

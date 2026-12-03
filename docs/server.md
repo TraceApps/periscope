@@ -446,7 +446,12 @@ server's address + `/auth/oidc/callback`), then **Add Provider** with its
 issuer address, client ID and client secret. Use the issuer address exactly
 as the provider shows it; with or without a trailing slash both work
 (Authentik's and Auth0's end in one). The server asks the provider for the
-rest when you save, so a wrong address is refused with a message. Details
+rest when you save, so a wrong address is refused with a message. Choosing
+the **Provider** (app and web console alike) shows an example of its issuer
+address. In the list, each provider says how it links people (by verified
+email, or by hand only), whether it adds new people or makes admins by a
+claim, and **Off** when it's turned off. Removing one keeps the accounts that
+signed in with it. Details
 some providers only give from their userinfo endpoint (Authelia 4.39 and
 later keeps email, name and groups there) are read from it.
 Each provider gets a **Sign in with ...** button on the sign-in page (with

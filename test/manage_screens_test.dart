@@ -755,6 +755,34 @@ class _Fake {
               'enabled': true,
               'locked': false,
             },
+            {
+              'id': 2,
+              'name': 'Pocket ID',
+              'issuer': 'https://pocket-id.example.com',
+              'client_id': 'periscope',
+              'secret_set': true,
+              'scopes': 'openid profile email',
+              'link_by_email': false,
+              'auto_register': true,
+              'admin_claim': 'groups',
+              'admin_value': 'periscope-admins',
+              'enabled': false,
+              'locked': false,
+            },
+            {
+              'id': 3,
+              'name': 'Keycloak',
+              'issuer': 'https://keycloak.example.com/realms/home',
+              'client_id': 'periscope',
+              'secret_set': true,
+              'scopes': 'openid profile email',
+              'link_by_email': true,
+              'auto_register': false,
+              'admin_claim': '',
+              'admin_value': '',
+              'enabled': true,
+              'locked': true,
+            },
           ],
           'redirect_url': 'http://srv/auth/oidc/callback',
           'password_login': true,
@@ -2394,6 +2422,109 @@ void main() {
     await tester.tap(find.text('Send Test'), warnIfMissed: false);
     await settle(tester);
     expect(fake.changes.where((c) => c.$2 == '/api/alerts/test'), isEmpty);
+
+  testWidgets('Sign-In: provider rows and the provider dialog say what the '
+      'web console says', (tester) async {
+    final fake = await open(tester, const ServerAdminScreen());
+    await tester.tap(find.text('Sign-In'));
+    await tester.pumpAndSettle();
+    // Off beside the name, the issuer, then what it does (sso-cases.json).
+    expect(find.text('Off'), findsOneWidget);
+    expect(
+      find.text('https://dex.example.com\nLinks by verified email'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'https://pocket-id.example.com\nLinked by hand only · adds new people'
+        ' · admins by groups',
+      ),
+      findsOneWidget,
+    );
+    // Set by the environment: said, nothing to change or remove.
+    expect(find.text('Set by the environment'), findsOneWidget);
+    expect(find.byTooltip('Remove'), findsNWidgets(2));
+
+    await tester.tap(find.text('Add Provider'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Register Periscope with the provider first, with this as its '
+        'redirect address:',
+      ),
+      findsOneWidget,
+    );
+    final redirect = find.widgetWithText(TextField, 'Redirect Address');
+    expect(
+      tester.widget<TextField>(redirect).controller!.text,
+      'http://srv/auth/oidc/callback',
+    );
+    expect(tester.widget<TextField>(redirect).readOnly, isTrue);
+    expect(find.byTooltip('Copy'), findsOneWidget);
+    // Authentik to start with, named after it.
+    final name = find.widgetWithText(TextField, 'Name (on the Button)');
+    expect(tester.widget<TextField>(name).controller!.text, 'Authentik');
+    expect(find.text('People see "Sign in with Authentik".'), findsOneWidget);
+    // Link by Verified Email says what it means now (its meaning changed).
+    expect(
+      find.textContaining("another provider already proved it's one person's"),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Anyone the provider lets in gets a member account'),
+      findsOneWidget,
+    );
+    // Scopes, the admin claim and On are under More, as on the web.
+    expect(find.widgetWithText(TextField, 'Scopes'), findsNothing);
+    // Another provider: its name and example address.
+    final preset = find.byType(DropdownButtonFormField<String>);
+    expect(
+      tester.widget<DropdownButtonFormField<String>>(preset).initialValue,
+      'Authentik',
+    );
+    await tester.tap(preset);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Google').last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(name).controller!.text, 'Google');
+    final issuer = find.widgetWithText(TextField, 'Issuer Address');
+    expect(
+      tester.widget<TextField>(issuer).decoration!.hintText,
+      'https://accounts.google.com',
+    );
+    await tester.enterText(issuer, 'https://accounts.google.com');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Client ID'),
+      'periscope-app',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Client Secret'),
+      's3cret',
+    );
+    await tester.ensureVisible(find.text('More'));
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Scopes'), findsOneWidget);
+    expect(
+      find.text('Off hides its button, and keeps everything else.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await settle(tester);
+    final (method, path, body) = fake.changes.last;
+    expect((method, path), ('POST', '/api/oidc/providers'));
+    expect(jsonDecode(body), <String, Object>{
+      'name': 'Google',
+      'issuer': 'https://accounts.google.com',
+      'client_id': 'periscope-app',
+      'client_secret': 's3cret',
+      'scopes': 'openid profile email',
+      'link_by_email': true,
+      'auto_register': false,
+      'admin_claim': '',
+      'admin_value': '',
+      'enabled': true,
+    });
   });
 
   testWidgets('email asks for the saved password again for another server, '

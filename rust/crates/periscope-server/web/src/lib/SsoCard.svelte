@@ -7,6 +7,7 @@
   import SsoDialog from './SsoDialog.svelte';
   import Spinner from './Spinner.svelte';
   import LoadError from './LoadError.svelte';
+  import { ssoSummary } from './sso.js';
 
   let data = $state(null);
   let error = $state('');
@@ -53,9 +54,7 @@
             <span class="stack">
               <span class="name">{#if p.logo}<img class="logo" src="/sso/{p.logo}.svg" alt="" width="18" height="18" />{/if}{p.name}{#if !p.enabled}<span class="off">{t('adminSsoOff')}</span>{/if}</span>
               <span class="sub">{p.issuer}</span>
-              <span class="sub">
-                {[p.link_by_email ? t('adminSsoLinksByEmail') : t('adminSsoLinkedByHand'), p.auto_register ? t('adminSsoAddsPeople') : '', p.admin_claim ? t('adminSsoAdminsBy', { claim: p.admin_claim }) : ''].filter(Boolean).join(' · ')}
-              </span>
+              <span class="sub">{ssoSummary(p)}</span>
             </span>
             {#if p.locked}
               <span class="env" title={t('adminSsoLockedTip')}>{t('adminSsoLocked')}</span>

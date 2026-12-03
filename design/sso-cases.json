@@ -1,0 +1,27 @@
+{
+  "_doc": "Single sign-on providers, one set of cases for both sides: test/sso_test.dart (the app, lib/features/server/manage/sso.dart) and web/tests/sso.test.mjs (the web console, web/src/lib/sso.js). presets: the Provider choices and each one's example issuer, in order. pick: the name after choosing a preset. summary: a provider row's summary line.",
+  "presets": [
+    ["Authelia", "https://auth.example.com"],
+    ["Authentik", "https://authentik.example.com/application/o/periscope/"],
+    ["Auth0", "https://YOUR-TENANT.auth0.com/"],
+    ["Google", "https://accounts.google.com"],
+    ["Keycloak", "https://keycloak.example.com/realms/YOUR-REALM"],
+    ["Pocket ID", "https://pocket-id.example.com"],
+    ["Another", "https://"]
+  ],
+  "pick": [
+    { "name": "Authentik", "preset": "Google", "expect": "Google" },
+    { "name": "", "preset": "Keycloak", "expect": "Keycloak" },
+    { "name": "  ", "preset": "Pocket ID", "expect": "Pocket ID" },
+    { "name": "Google", "preset": "Another", "expect": "" },
+    { "name": "Family Login", "preset": "Google", "expect": "Family Login" },
+    { "name": "Family Login", "preset": "Another", "expect": "Family Login" }
+  ],
+  "summary": [
+    { "provider": { "link_by_email": true, "auto_register": false, "admin_claim": "" }, "expect": "Links by verified email" },
+    { "provider": { "link_by_email": false, "auto_register": false, "admin_claim": "" }, "expect": "Linked by hand only" },
+    { "provider": { "link_by_email": true, "auto_register": true, "admin_claim": "groups" }, "expect": "Links by verified email · adds new people · admins by groups" },
+    { "provider": { "link_by_email": false, "auto_register": true }, "expect": "Linked by hand only · adds new people" },
+    { "provider": { "link_by_email": false, "auto_register": false, "admin_claim": "roles" }, "expect": "Linked by hand only · admins by roles" }
+  ]
+}

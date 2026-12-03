@@ -1463,6 +1463,7 @@
   "adminSsoName",
   "adminSsoNone",
   "adminSsoRemoveTitle",
+  "adminSsoRemoveBody",
   "adminSsoScopes",
   "adminSsoSecretKeep",
   "agentLogBetween",

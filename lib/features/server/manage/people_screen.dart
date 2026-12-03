@@ -158,9 +158,9 @@ class _PeopleScreenState extends State<PeopleScreen>
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: <Widget>[
                       Text(name, style: t.titleSmall),
-                      if (p['you'] == true) _Pill(l.peopleYou, accent: true),
+                      if (p['you'] == true) Pill(l.peopleYou, accent: true),
                       if (p['two_step'] == true)
-                        _Pill(
+                        Pill(
                           l.peopleTwoStep,
                           icon: PsIcons.shieldCheck,
                           tooltip: l.peopleTwoStepLabel,
@@ -394,45 +394,5 @@ class _InviteDialogState extends State<_InviteDialog> {
           ),
       ],
     );
-  }
-}
-
-/// A small pill beside a person's name (You, Two-step on), as the web
-/// console's tag pills.
-class _Pill extends StatelessWidget {
-  const _Pill(this.label, {this.accent = false, this.icon, this.tooltip});
-  final String label;
-  final bool accent;
-  final IconData? icon;
-  final String? tooltip;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = PsColors.of(context);
-    final color = accent ? c.accent : c.textSecondary;
-    final pill = Container(
-      padding: const EdgeInsets.symmetric(horizontal: Tk.s2, vertical: 2),
-      decoration: BoxDecoration(
-        color: accent ? c.accentMuted : c.surfaceHigh,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          if (icon != null) ...<Widget>[
-            Icon(icon, size: 12, color: color),
-            const SizedBox(width: 4),
-          ],
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-    return tooltip == null ? pill : Tooltip(message: tooltip!, child: pill);
   }
 }

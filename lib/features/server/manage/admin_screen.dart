@@ -21,6 +21,7 @@ import 'manage_common.dart';
 import 'overview.dart';
 import 'people_screen.dart';
 import 'server_log_screen.dart';
+import 'sso.dart';
 
 class _Admin {
   const _Admin(this.settings, this.email, this.sso, this.alerts, this.health);
@@ -482,19 +483,21 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
           children: <Widget>[
             if (providers.isEmpty)
               SettingsRow(icon: PsIcons.sealCheck, title: l.adminSsoNone),
+            // As the web's rows: Off beside the name, the issuer, then
+            // what it does; one set by the environment says so instead
+            // of offering changes.
             for (final p in providers)
               SettingsRow(
                 icon: PsIcons.sealCheck,
                 leading: providerLogo(p['logo']),
                 title: '${p['name']}',
-                subtitle: p['locked'] == true
-                    ? '${p['issuer']} · ${l.adminSsoLocked}'
-                    : '${p['issuer']}',
+                badge: p['enabled'] == false ? Pill(l.adminSsoOff) : null,
+                subtitle: '${p['issuer']}\n${ssoSummary(l, p)}',
                 onTap: p['locked'] == true
                     ? null
                     : () => unawaited(_editProvider(p)),
                 trailing: p['locked'] == true
-                    ? null
+                    ? Pill(l.adminSsoLocked, tooltip: l.adminSsoLockedTip)
                     : IconButton(
                         tooltip: l.manageRemove,
                         icon: const Icon(PsIcons.minusCircle, size: 20),
@@ -1052,9 +1055,14 @@ class _ProviderDialog extends StatefulWidget {
 
 class _ProviderDialogState extends State<_ProviderDialog> {
   late final Map<String, Object?> _p = widget.provider ?? const {};
+  // A new one starts as Authentik, as the web's dialog.
   late final TextEditingController _name = TextEditingController(
-    text: _p['name'] as String? ?? '',
+    text: _p['name'] as String? ?? 'Authentik',
   );
+
+  /// The Provider chosen for a new one (its example issuer address shows);
+  /// none when changing one.
+  late String _preset = _adding ? 'Authentik' : '';
   late final TextEditingController _issuer = TextEditingController(
     text: _p['issuer'] as String? ?? '',
   );
@@ -1062,6 +1070,9 @@ class _ProviderDialogState extends State<_ProviderDialog> {
     text: _p['client_id'] as String? ?? '',
   );
   final TextEditingController _secret = TextEditingController();
+  late final TextEditingController _redirect = TextEditingController(
+    text: widget.redirect,
+  );
   late final TextEditingController _scopes = TextEditingController(
     text: _p['scopes'] as String? ?? 'openid profile email',
   );
@@ -1099,6 +1110,7 @@ class _ProviderDialogState extends State<_ProviderDialog> {
       _issuer,
       _clientId,
       _secret,
+      _redirect,
       _scopes,
       _claim,
       _value,
@@ -1153,9 +1165,25 @@ class _ProviderDialogState extends State<_ProviderDialog> {
     }
   }
 
+  /// A switch with what it does under it, as the web's rows.
+  Widget _switch(
+    String title,
+    String body,
+    bool value,
+    ValueChanged<bool> onChanged,
+  ) => SwitchListTile(
+    contentPadding: EdgeInsets.zero,
+    value: value,
+    onChanged: onChanged,
+    title: Text(title),
+    subtitle: Text(body),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    // The web's order: where to register it, which provider, the four
+    // fields, the two switches, then More (scopes, admin claim, On).
     return AlertDialog(
       title: Text(_adding ? l.adminSsoAdd : l.adminSsoEdit),
       content: DialogWidth(
@@ -1164,23 +1192,65 @@ class _ProviderDialogState extends State<_ProviderDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              if (widget.redirect.isNotEmpty) ...<Widget>[
-                SelectableText(
-                  widget.redirect,
-                  style: monoStyle(context, size: 12),
+              Text(l.adminSsoRegisterFirst),
+              const SizedBox(height: Tk.s3),
+              TextField(
+                controller: _redirect,
+                readOnly: true,
+                style: monoStyle(context, size: 12),
+                decoration: InputDecoration(
+                  labelText: l.adminSsoRedirect,
+                  suffixIcon: IconButton(
+                    tooltip: l.manageCopy,
+                    icon: const Icon(PsIcons.copy, size: 20),
+                    onPressed: () =>
+                        unawaited(copyText(context, widget.redirect)),
+                  ),
                 ),
+              ),
+              if (_adding) ...<Widget>[
                 const SizedBox(height: Tk.s3),
+                DropdownButtonFormField<String>(
+                  initialValue: _preset,
+                  decoration: InputDecoration(labelText: l.adminSsoPreset),
+                  items: <DropdownMenuItem<String>>[
+                    for (final (name, _) in ssoPresets)
+                      DropdownMenuItem<String>(
+                        value: name,
+                        child: Text(
+                          name == ssoPresetOther ? l.adminSsoPresetOther : name,
+                        ),
+                      ),
+                  ],
+                  onChanged: _busy
+                      ? null
+                      : (v) => setState(() {
+                          _preset = v ?? _preset;
+                          _name.text = ssoNameAfterPick(_name.text, _preset);
+                        }),
+                ),
               ],
               TextField(
                 controller: _name,
                 maxLength: 40,
-                decoration: InputDecoration(labelText: l.adminSsoName),
+                decoration: InputDecoration(
+                  labelText: l.adminSsoName,
+                  hintText: 'Authentik',
+                  helperText: l.adminSsoNameHint(
+                    _name.text.trim().isEmpty ? '…' : _name.text,
+                  ),
+                ),
               ),
               TextField(
                 controller: _issuer,
                 keyboardType: TextInputType.url,
                 autocorrect: false,
-                decoration: InputDecoration(labelText: l.adminSsoIssuer),
+                decoration: InputDecoration(
+                  labelText: l.adminSsoIssuer,
+                  hintText: ssoPresetExample(_preset),
+                  helperText: l.adminSsoIssuerHint,
+                  helperMaxLines: 4,
+                ),
               ),
               TextField(
                 controller: _clientId,
@@ -1192,42 +1262,57 @@ class _ProviderDialogState extends State<_ProviderDialog> {
                 labelText: l.adminSsoClientSecret,
                 helperText: _adding ? null : l.adminSsoSecretKeep,
               ),
-              TextField(
-                controller: _scopes,
-                autocorrect: false,
-                decoration: InputDecoration(labelText: l.adminSsoScopes),
+              const SizedBox(height: Tk.s2),
+              _switch(
+                l.adminSsoLinkByEmail,
+                l.adminSsoLinkByEmailBody,
+                _linkByEmail,
+                (v) => setState(() => _linkByEmail = v),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _linkByEmail,
-                onChanged: (v) => setState(() => _linkByEmail = v),
-                title: Text(l.adminSsoLinkByEmail),
+              _switch(
+                l.adminSsoAutoRegister,
+                l.adminSsoAutoRegisterBody,
+                _autoRegister,
+                (v) => setState(() => _autoRegister = v),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _autoRegister,
-                onChanged: (v) => setState(() => _autoRegister = v),
-                title: Text(l.adminSsoAutoRegister),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _enabled,
-                onChanged: (v) => setState(() => _enabled = v),
-                title: Text(l.adminSsoEnabled),
-              ),
-              TextField(
-                controller: _claim,
-                autocorrect: false,
-                decoration: InputDecoration(
-                  labelText: l.adminSsoAdminClaim,
-                  helperText: l.adminSsoAdminHint,
-                  helperMaxLines: 3,
-                ),
-              ),
-              TextField(
-                controller: _value,
-                autocorrect: false,
-                decoration: InputDecoration(labelText: l.adminSsoAdminValue),
+              ExpansionTile(
+                title: Text(l.commonMore),
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: EdgeInsets.zero,
+                shape: const Border(),
+                collapsedShape: const Border(),
+                expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  TextField(
+                    controller: _scopes,
+                    autocorrect: false,
+                    decoration: InputDecoration(labelText: l.adminSsoScopes),
+                  ),
+                  TextField(
+                    controller: _claim,
+                    autocorrect: false,
+                    decoration: InputDecoration(
+                      labelText: l.adminSsoAdminClaim,
+                      hintText: 'groups',
+                    ),
+                  ),
+                  TextField(
+                    controller: _value,
+                    autocorrect: false,
+                    decoration: InputDecoration(
+                      labelText: l.adminSsoAdminValue,
+                      hintText: 'periscope-admins',
+                      helperText: l.adminSsoAdminHint,
+                      helperMaxLines: 3,
+                    ),
+                  ),
+                  _switch(
+                    l.adminSsoEnabled,
+                    l.adminSsoEnabledBody,
+                    _enabled,
+                    (v) => setState(() => _enabled = v),
+                  ),
+                ],
               ),
               if (_busy) ...<Widget>[
                 const SizedBox(height: Tk.s3),

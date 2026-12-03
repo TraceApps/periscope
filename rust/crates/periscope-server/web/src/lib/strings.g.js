@@ -231,6 +231,7 @@ export const STRINGS = {
   "adminSsoPresetOther": "Another",
   "adminSsoRedirect": "Redirect Address",
   "adminSsoRegisterFirst": "Register Periscope with the provider first, with this as its redirect address:",
+  "adminSsoRemoveBody": "People who sign in with it can't any more. Their accounts stay.",
   "adminSsoRemoveTitle": "Remove {name}?",
   "adminSsoScopes": "Scopes",
   "adminSsoSecretKeep": "Leave blank to keep the saved secret",
