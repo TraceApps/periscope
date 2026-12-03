@@ -1835,6 +1835,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tunnelsTargetPort => 'Target Port';
 
   @override
+  String get tunnelsTargetNoScheme =>
+      'Just the name or address, without http:// or a path.';
+
+  @override
+  String get tunnelsTargetNoPort =>
+      'The port goes in Target Port. For an IPv6 address, write it in brackets: [fe80::1].';
+
+  @override
+  String get tunnelsTargetNoSpaces => 'A name or address has no spaces.';
+
+  @override
+  String get tunnelsDuplicate => 'This forward is already on the list.';
+
+  @override
+  String get tunnelsLowPort =>
+      'Ports below 1024 need administrator rights on this device; 1024 or above works without them.';
+
+  @override
   String wakeTitle(String host) {
     return 'Waking $host';
   }

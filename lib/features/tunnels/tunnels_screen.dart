@@ -1,4 +1,6 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -60,18 +62,59 @@ Future<void> _edit(
   PortForward? existing,
 ) async {
   final scope = AppScope.of(context);
+  final messenger = ScaffoldMessenger.of(context);
   final result = await showDialog<PortForward>(
     context: context,
-    builder: (_) => _ForwardDialog(existing: existing),
+    builder: (_) => _ForwardDialog(
+      existing: existing,
+      others: <PortForward>[
+        for (final f in host.forwards)
+          if (f != existing) f,
+      ],
+    ),
   );
-  if (result == null) return;
+  // Nothing changed: a running forward keeps running.
+  if (result == null || result == existing) return;
+  final wasRunning =
+      existing != null && scope.tunnels.active(host, existing) != null;
   if (existing != null) await scope.tunnels.stop(host, existing);
   final forwards = <PortForward>[
     for (final f in host.forwards) f == existing ? result : f,
   ];
   if (existing == null && !forwards.contains(result)) forwards.add(result);
-  await scope.hosts.update(host.copyWith(forwards: forwards));
+  final updated = host.copyWith(forwards: forwards);
+  await scope.hosts.update(updated);
+  // Edited while it ran: running again as it is now, not left stopped.
+  if (wasRunning && context.mounted) {
+    final problem = await scope.tunnels.start(context, updated, result);
+    if (problem != null) {
+      messenger.showSnackBar(SnackBar(content: Text(problem)));
+    }
+  }
 }
+
+/// What's wrong with [value] as a forward's target host, or null: a whole
+/// address ("http://web", "db:5432") passes a not-empty check and then every
+/// connection through the forward fails with no word why.
+String? tunnelTargetProblem(String value, AppLocalizations l) {
+  final v = value.trim();
+  if (v.isEmpty) return l.editorRequired;
+  if (v.contains(RegExp(r'\s'))) return l.tunnelsTargetNoSpaces;
+  if (v.contains('://') || v.contains('/')) return l.tunnelsTargetNoScheme;
+  // One colon is a port; an IPv6 address has more, or comes in brackets.
+  final bracketed = v.startsWith('[') && v.endsWith(']');
+  if (!bracketed && ':'.allMatches(v).length == 1) return l.tunnelsTargetNoPort;
+  if (v.startsWith('[') && !bracketed) return l.tunnelsTargetNoPort;
+  return null;
+}
+
+/// Whether listening on [port] here needs administrator rights (Linux and
+/// Android keep ports below 1024 for root).
+bool tunnelPortNeedsAdmin(int? port) =>
+    port != null &&
+    port > 0 &&
+    port < 1024 &&
+    (Platform.isLinux || Platform.isAndroid);
 
 class _Empty extends StatelessWidget {
   const _Empty();
@@ -247,9 +290,12 @@ class _ForwardCardState extends State<_ForwardCard> {
 }
 
 class _ForwardDialog extends StatefulWidget {
-  const _ForwardDialog({this.existing});
+  const _ForwardDialog({this.existing, this.others = const <PortForward>[]});
 
   final PortForward? existing;
+
+  /// The host's other forwards: one just like them is refused.
+  final List<PortForward> others;
 
   @override
   State<_ForwardDialog> createState() => _ForwardDialogState();
@@ -283,20 +329,34 @@ class _ForwardDialogState extends State<_ForwardDialog> {
     return n == null || n < 1 || n > 65535 ? '1 to 65535' : null;
   }
 
+  PortForward _made() => PortForward(
+    kind: _kind,
+    listenPort: int.parse(_listen.text.trim()),
+    targetHost: _kind == ForwardKind.dynamic
+        ? 'localhost'
+        : _bare(_host.text.trim()),
+    targetPort: _kind == ForwardKind.dynamic
+        ? 0
+        : int.parse(_port.text.trim()),
+  );
+
+  /// An IPv6 address as a socket takes it, without its brackets.
+  static String _bare(String host) =>
+      host.startsWith('[') && host.endsWith(']')
+      ? host.substring(1, host.length - 1)
+      : host;
+
+  bool _duplicate = false;
+
   void _save() {
+    setState(() => _duplicate = false);
     if (!_form.currentState!.validate()) return;
-    Navigator.of(context).pop(
-      PortForward(
-        kind: _kind,
-        listenPort: int.parse(_listen.text.trim()),
-        targetHost: _kind == ForwardKind.dynamic
-            ? 'localhost'
-            : _host.text.trim(),
-        targetPort: _kind == ForwardKind.dynamic
-            ? 0
-            : int.parse(_port.text.trim()),
-      ),
-    );
+    final made = _made();
+    if (widget.others.contains(made)) {
+      setState(() => _duplicate = true);
+      return;
+    }
+    Navigator.of(context).pop(made);
   }
 
   @override
@@ -345,7 +405,16 @@ class _ForwardDialogState extends State<_ForwardDialog> {
                         : context.l10n.tunnelsPortDevice,
                   ),
                   validator: _portValidator,
+                  onChanged: (_) => setState(() => _duplicate = false),
                 ),
+                // Listening here below 1024: said before it fails with
+                // "Permission denied".
+                if (_kind != ForwardKind.remote &&
+                    tunnelPortNeedsAdmin(int.tryParse(_listen.text.trim())))
+                  Padding(
+                    padding: const EdgeInsets.only(top: Tk.s1),
+                    child: Text(context.l10n.tunnelsLowPort, style: t.bodySmall),
+                  ),
                 if (_kind != ForwardKind.dynamic) ...<Widget>[
                   const SizedBox(height: Tk.s3),
                   TextFormField(
@@ -354,9 +423,7 @@ class _ForwardDialogState extends State<_ForwardDialog> {
                     decoration: InputDecoration(
                       labelText: context.l10n.tunnelsTargetHost,
                     ),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? context.l10n.editorRequired
-                        : null,
+                    validator: (v) => tunnelTargetProblem(v ?? '', context.l10n),
                   ),
                   const SizedBox(height: Tk.s3),
                   TextFormField(
@@ -368,6 +435,16 @@ class _ForwardDialogState extends State<_ForwardDialog> {
                     validator: _portValidator,
                   ),
                 ],
+                if (_duplicate)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Tk.s3),
+                    child: Text(
+                      context.l10n.tunnelsDuplicate,
+                      style: t.bodySmall?.copyWith(
+                        color: PsColors.of(context).danger,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

@@ -3190,6 +3190,36 @@ abstract class AppLocalizations {
   /// **'Target Port'**
   String get tunnelsTargetPort;
 
+  /// No description provided for @tunnelsTargetNoScheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Just the name or address, without http:// or a path.'**
+  String get tunnelsTargetNoScheme;
+
+  /// No description provided for @tunnelsTargetNoPort.
+  ///
+  /// In en, this message translates to:
+  /// **'The port goes in Target Port. For an IPv6 address, write it in brackets: [fe80::1].'**
+  String get tunnelsTargetNoPort;
+
+  /// No description provided for @tunnelsTargetNoSpaces.
+  ///
+  /// In en, this message translates to:
+  /// **'A name or address has no spaces.'**
+  String get tunnelsTargetNoSpaces;
+
+  /// No description provided for @tunnelsDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'This forward is already on the list.'**
+  String get tunnelsDuplicate;
+
+  /// No description provided for @tunnelsLowPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Ports below 1024 need administrator rights on this device; 1024 or above works without them.'**
+  String get tunnelsLowPort;
+
   /// No description provided for @wakeTitle.
   ///
   /// In en, this message translates to:

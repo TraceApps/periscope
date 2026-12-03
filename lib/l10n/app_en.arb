@@ -925,6 +925,11 @@
   "tunnelsPortDevice": "Port on This Device",
   "tunnelsTargetHost": "Target Host",
   "tunnelsTargetPort": "Target Port",
+  "tunnelsTargetNoScheme": "Just the name or address, without http:// or a path.",
+  "tunnelsTargetNoPort": "The port goes in Target Port. For an IPv6 address, write it in brackets: [fe80::1].",
+  "tunnelsTargetNoSpaces": "A name or address has no spaces.",
+  "tunnelsDuplicate": "This forward is already on the list.",
+  "tunnelsLowPort": "Ports below 1024 need administrator rights on this device; 1024 or above works without them.",
   "wakeTitle": "Waking {host}",
   "@wakeTitle": {
     "placeholders": {
