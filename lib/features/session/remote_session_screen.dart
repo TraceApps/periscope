@@ -260,7 +260,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// they can be pasted there; and how long that may take.
   Offset? _dropAt;
   Timer? _dropTimeout;
-  Timer? _chromeTimer;
+  /// When the toolbar folds away (see [BarFold]).
+  late final BarFold _barFold = BarFold(
+    bar: _barScope,
+    canFold: () =>
+        mounted && _chromeVisible && !_toolbarHovered && _hasFrame,
+    fold: () => setState(() => _chromeVisible = false),
+  );
 
   final KnownHosts _certificates = KnownHosts.certificates();
 
@@ -1332,7 +1338,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _stableTimer?.cancel();
     _pictureWatch.dispose();
     _previewTimer?.cancel();
-    _chromeTimer?.cancel();
+    _barFold.dispose();
     _minimapTimer?.cancel();
     _loupeAt.dispose();
     _agentAuth.dispose();
@@ -4433,20 +4439,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   void _pokeChrome() {
     if (!mounted) return;
     if (!_chromeVisible) setState(() => _chromeVisible = true);
-    _chromeTimer?.cancel();
-    _chromeTimer = Timer(const Duration(seconds: 3), () {
-      if (!mounted || _toolbarHovered || !_hasFrame || _barScope.hasFocus) {
-        return;
-      }
-      setState(() => _chromeVisible = false);
-    });
+    _barFold.later();
   }
 
   /// Ctrl+Alt+Home: the toolbar, with focus on its first button; Tab and
   /// the arrows move along it, Escape ([_barAway]) puts it away.
   void _barFromKeys() {
     if (!mounted || _stage != SessionStage.live) return;
-    _chromeTimer?.cancel();
+    _barFold.hold();
     setState(() => _chromeVisible = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -4462,7 +4462,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// Escape on the toolbar: it folds away and typing goes back to the
   /// computer (and with it the system keys, as a click on it does).
   void _barAway() {
-    _chromeTimer?.cancel();
+    _barFold.hold();
     setState(() => _chromeVisible = false);
     _focus.requestFocus();
     if (_keysGivenBack) {
@@ -4759,7 +4759,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   ? PsIcons.rectangleDashed
                   : PsIcons.rectangle,
             ),
-            onSelected: _pickMonitor,
+            // Open, it holds the bar up, as More does.
+            onOpened: () => _toolbarHovered = true,
+            onCanceled: () => _toolbarHovered = false,
+            onSelected: (i) {
+              _toolbarHovered = false;
+              _pickMonitor(i);
+            },
             itemBuilder: (_) => _monitorItems(l),
           )
         : null;
@@ -5364,7 +5370,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                               child: MouseRegion(
                                 onEnter: (_) {
                                   _toolbarHovered = true;
-                                  _chromeTimer?.cancel();
+                                  _barFold.hold();
                                 },
                                 onExit: (_) {
                                   _toolbarHovered = false;

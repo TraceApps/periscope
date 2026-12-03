@@ -64,6 +64,67 @@ void main() {
     expect(escaped, 1);
   });
 
+  // Ctrl+Alt+Home puts the keyboard on the bar, which then stays; once the
+  // keyboard leaves it (a click on the desktop), it folds 3 s later, as the
+  // viewer's (leftBar) and the web console's (Screen.svelte) do.
+  testWidgets('the bar folds 3 s after the keyboard leaves it', (tester) async {
+    final scope = FocusScopeNode(debugLabel: 'bar');
+    addTearDown(scope.dispose);
+    final outside = FocusNode(debugLabel: 'desktop');
+    addTearDown(outside.dispose);
+    var folded = 0;
+    var hovered = false;
+    final fold = BarFold(bar: scope, canFold: () => !hovered, fold: () => folded++);
+    addTearDown(fold.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        home: Scaffold(
+          body: Column(
+            children: <Widget>[
+              Focus(focusNode: outside, child: const SizedBox(width: 10, height: 10)),
+              SessionToolbar(
+                hostLabel: 'WINVM',
+                live: true,
+                focus: scope,
+                actions: <Widget>[
+                  IconButton(onPressed: () {}, icon: const Icon(Icons.fullscreen), tooltip: 'Full Screen'),
+                  IconButton(onPressed: () {}, icon: const Icon(Icons.more_vert), tooltip: 'More'),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final buttons = scope.traversalDescendants.toList();
+    // Ctrl+Alt+Home: held, the keyboard on its first button.
+    fold.hold();
+    buttons.first.requestFocus();
+    await tester.pump();
+    // The pointer passing over and away while the keyboard is on it: stays.
+    fold.later();
+    await tester.pump(const Duration(seconds: 4));
+    expect(folded, 0);
+    // Along the bar: still on it, still there.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump(const Duration(seconds: 4));
+    expect(folded, 0);
+    // A click on the desktop: gone 3 s later, not before.
+    outside.requestFocus();
+    await tester.pump(const Duration(seconds: 2));
+    expect(folded, 0);
+    await tester.pump(const Duration(seconds: 2));
+    expect(folded, 1);
+    // Left with the pointer over it (or a menu open): it waits for that.
+    buttons.first.requestFocus();
+    await tester.pump();
+    hovered = true;
+    outside.requestFocus();
+    await tester.pump(const Duration(seconds: 4));
+    expect(folded, 1);
+  });
+
   test('AltGr+Home is not the chord (Windows reports AltGr as Ctrl and Alt)', () {
     const l = LogicalKeyboardKey.controlLeft, ar = LogicalKeyboardKey.altRight, al = LogicalKeyboardKey.altLeft;
     expect(altGrHeld(<LogicalKeyboardKey>{l, ar}, windows: true), isTrue);

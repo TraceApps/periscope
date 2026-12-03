@@ -85,8 +85,9 @@ Left and Right move along it (Home and End to its ends), Enter or Space
 presses a button, Up and Down move through an open menu, and
 **Esc** closes the menu, then puts the toolbar away, your typing going back
 to the computer. The toolbar stays open while the keyboard is on it and
-folds away 3 seconds after the keyboard leaves it. AltGr+Home isn't taken:
-it goes to the computer as usual.
+folds away 3 seconds after the keyboard leaves it (a click on the desktop,
+say), as after the pointer leaves. AltGr+Home isn't taken: it goes to the
+computer as usual.
 
 If a key misbehaves, **Show Input Log** (Settings > About > Diagnostics)
 lists every key Periscope sends, which is useful in a bug report.

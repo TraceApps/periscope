@@ -568,6 +568,56 @@ class _OffTheCrease extends StatelessWidget {
   }
 }
 
+/// When the session toolbar folds away, as the browser viewer's and the web
+/// console's: [delay] after the pointer leaves it ([later]) or the
+/// keyboard's focus leaves [bar] (a click on the desktop, say), never while
+/// the keyboard is on it. [canFold] says whether anything else holds it up
+/// (the pointer over it, a menu open, no picture yet); [fold] puts it away.
+class BarFold {
+  BarFold({
+    required this.bar,
+    required this.canFold,
+    required this.fold,
+    this.delay = const Duration(seconds: 3),
+  }) {
+    bar.addListener(_focusMoved);
+  }
+
+  final FocusScopeNode bar;
+  final bool Function() canFold;
+  final VoidCallback fold;
+  final Duration delay;
+  Timer? _timer;
+  bool _hadFocus = false;
+
+  /// Folds after [delay], unless something holds it up then.
+  void later() {
+    _timer?.cancel();
+    _timer = Timer(delay, () {
+      _timer = null;
+      if (!bar.hasFocus && canFold()) fold();
+    });
+  }
+
+  /// Stays until [later] is asked again (the keyboard came to it, the
+  /// pointer is over it).
+  void hold() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void _focusMoved() {
+    final has = bar.hasFocus;
+    if (_hadFocus && !has) later();
+    _hadFocus = has;
+  }
+
+  void dispose() {
+    hold();
+    bar.removeListener(_focusMoved);
+  }
+}
+
 /// A frosted pill floating over the desktop, holding the session's controls.
 /// Its buttons are a focus scope of their own ([focus]): Tab and the arrows
 /// stay on them, Home and End go to the first and last (as the browser
