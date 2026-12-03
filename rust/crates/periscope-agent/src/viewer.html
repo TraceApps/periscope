@@ -3698,7 +3698,7 @@ function wireFiles() {
       t.el.firstChild.innerHTML = svg(icon || (upload ? 'upload-simple' : 'download-simple'));
       const bar = t.el.querySelector('progress');
       if (t.total) bar.value = Math.min(1, t.done / t.total); else if (t.state === 'done') bar.value = 1; else bar.removeAttribute('value');
-      t.el.querySelector('.amount').textContent = { failed: 'Failed', canceled: 'Canceled', stopped: 'Stopped' }[t.state] ?? formatBytes(t.done);
+      t.el.querySelector('.amount').textContent = { failed: 'Failed', canceled: 'Canceled', stopped: 'Stopped' }[t.state] ?? (t.waiting ? 'Waiting' : formatBytes(t.done));
       stopBtn.hidden = t.state !== 'going';
       if (t.why) t.el.title = t.why;
       clear.hidden = !transfers.every(x => x.state !== 'going');
@@ -4051,17 +4051,27 @@ function wireFiles() {
       if (conflicts.skipped) notice(conflicts.skipped === 1 ? '1 file skipped' : `${conflicts.skipped} files skipped`);
     }).catch(() => {});
   }
-  // One after another.
+  // One after another, each Waiting until its turn; once none is left,
+  // what went is said, as the app's and the web console's.
   let sending = Promise.resolve();
+  let queued = 0;
+  let sent = 0;
+  let firstSent = null;
   function queue(f, name, dir) {
-    {
-      const t = transfer(name, true, f.size);
-      t.dir = dir;
-      sending = sending.then(async () => {
-        if (t.stop) return;
+    const t = transfer(name, true, f.size);
+    t.dir = dir;
+    t.waiting = true;
+    t.show();
+    queued++;
+    sending = sending.then(async () => {
+      t.waiting = false;
+      if (!t.stop) {
+        t.show();
         try {
           await link.write(joinPath(dir, name), f, n => { t.done = n; t.show(); }, () => t.stop);
           t.done = f.size; t.state = 'done';
+          sent++;
+          firstSent ??= name;
         } catch (e) {
           if (t.stop) t.state = 'canceled';
           else if (e.stopped) Object.assign(t, { state: 'stopped', why: 'They stopped this transfer.' });
@@ -4069,8 +4079,13 @@ function wireFiles() {
         }
         t.show();
         if (dir === path && !panel.hidden) open(path);
-      });
-    }
+      }
+      if (--queued) return;
+      if (sent === 1) notice(`${firstSent} sent to ${COMPUTER}.`);
+      else if (sent > 1) notice(`${sent} files sent`);
+      sent = 0;
+      firstSent = null;
+    });
   }
   async function show(to) {
     closeBar();
@@ -4307,6 +4322,8 @@ function wireFiles() {
     // Into the panel's folder: files. On the picture: pasted where they
     // were dropped, folders and all.
     if (!panel.hidden && path) {
+      // Files only: a folder can't be sent as one, and that's said.
+      if (items.some(i => i.webkitGetAsEntry?.()?.isDirectory)) notice('Folders were left out: send the files in them instead.');
       send(items.filter(i => !i.webkitGetAsEntry || i.webkitGetAsEntry()?.isFile !== false)
         .map(i => i.getAsFile()).filter(Boolean));
       return;

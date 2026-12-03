@@ -32,6 +32,21 @@ void main() {
     expect(browser, contains("t('filesWaiting')"));
     expect(viewer, contains('function upload(files, dir)'));
     expect(viewer, contains('queue(f, name, dir)'));
+    // Each says Waiting until its turn, the viewer too.
+    expect(files, contains('..waiting = true'));
+    expect(browser, contains("state: big ? 'failed' : 'waiting'"));
+    expect(viewer, contains("(t.waiting ? 'Waiting' : formatBytes(t.done))"));
+    expect(viewer, contains('t.waiting = true;'));
+    // Once all are through, what went is said on every side.
+    expect(files, contains('_toastSent(sent, first);'));
+    expect(browser, contains("if (sent === 1) toast(t('filesSentTo', { file: first, host: name }));"));
+    expect(browser, contains("else if (sent > 1) toast(t('fileClipSent', { count: sent }));"));
+    expect(viewer, contains(r"if (sent === 1) notice(`${firstSent} sent to ${COMPUTER}.`);"));
+    expect(viewer, contains(r"else if (sent > 1) notice(`${sent} files sent`);"));
+    // A dropped folder is left out and said, on every side.
+    expect(files, contains('if (folders) _toast(tr.filesFoldersSkipped);'));
+    expect(browser, contains("toast(t('filesFoldersSkipped'))"));
+    expect(viewer, contains("notice('Folders were left out: send the files in them instead.')"));
     // The web console's Send Files lists what waits, each cancellable.
     expect(screen, contains('{#each sendQueue as f'));
     expect(screen, contains('onclick={() => unqueue(f)}'));

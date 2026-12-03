@@ -41,6 +41,8 @@ const List<String> sharedWords = <String>[
   'filesStopped',
   'filesStoppedThere',
   'filesFailed',
+  'filesWaiting',
+  'filesFoldersSkipped',
   // The ended page.
   'sessionDetails',
   // A file that would replace one: the question.
@@ -68,6 +70,8 @@ const List<String> sharedPhrases = <String>[
   'sessionInUseNow',
   'sessionInUseWait',
   'agentReplaced',
+  // An upload from the Files panel, through.
+  'filesSentTo',
 ];
 
 void main() {
