@@ -3760,7 +3760,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionSystemKeysReturned =>
-      'System keys stay on this computer. Click the remote desktop to send them there again.';
+      'System keys stay on this computer. Click the remote desktop, or press Esc on the toolbar, to send them there again.';
 
   @override
   String get settingsSystemKeys => 'System Keys';

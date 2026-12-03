@@ -155,7 +155,7 @@ setting is yours to change again.
 | `PERISCOPE_PUBLIC_URL` | The address people open. |
 | `PERISCOPE_RELAY_ADDRESS` | The relay's address and UDP port from outside, or `off` (behind a Cloudflare Tunnel, which carries no UDP). Off or not, the relay is still offered on the server's own networks (its home network, a Tailscale one), so connections inside them always have it. |
 | `PERISCOPE_PORT` | The port for the web page, the API and the agents (default 28740), and the relay's on UDP. |
-| `PERISCOPE_DATA` | The data folder (`/data` in the image; `data` beside the server run on its own). |
+| `PERISCOPE_DATA` | The data folder (`/data` in the image; run on its own, `data` in the folder the server is started from). |
 | `PERISCOPE_AGENTS` | The folder of agent builds that install links hand out (default `/opt/periscope/agents`, where the image has them). |
 | `PERISCOPE_RELAY_PORT` | The relay's UDP port, when it isn't the same number as `PERISCOPE_PORT`. Forward this one on your router. |
 | `PERISCOPE_STUN` | The public address services both ends ask, for connecting straight across the internet: comma-separated `host:port`, or `off` for none (default Cloudflare's `stun.cloudflare.com:3478` and Google's `stun.l.google.com:19302`). |

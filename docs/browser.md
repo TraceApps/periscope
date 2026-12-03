@@ -40,8 +40,9 @@ Screen, Touch Mode, Keyboard, Picture-in-Picture, Chat), as in the app and
 the web console.
 
 From the keyboard, **Ctrl+Alt+Home** opens the toolbar with its first button
-focused, as in the app and on the web console's desktop page: Tab or the
-arrow keys move along it, Up and Down move through an open menu, and
+focused, as in the app and on the web console's desktop page: Left and
+Right move along it (Home and End to its ends), Up and Down move through an
+open menu, and
 **Esc** closes the menu, then the toolbar, and your typing goes back to the
 computer. Keys pressed on the toolbar, its menus and its cards stay in the
 page. Session Info, Disconnect and the Files questions keep the keyboard

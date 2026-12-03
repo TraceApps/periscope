@@ -99,6 +99,15 @@ import '../hosts/model/same_machine.dart';
 /// Pixels arrive in a platform texture written by Rust, so nothing about the
 /// framebuffer crosses the bridge. Only lifecycle events come back on a stream,
 /// and only input goes the other way.
+/// A key's release that the remote never had the press of ([held]: the
+/// keys down there): dropped, not sent (Esc that put the toolbar away, Home
+/// of the chord that opened it, a key held as the session let go of all).
+@visibleForTesting
+bool releaseNotHeld(
+  Map<PhysicalKeyboardKey, LogicalKeyboardKey> held,
+  KeyEvent event,
+) => event is KeyUpEvent && !held.containsKey(event.physicalKey);
+
 class RemoteSessionScreen extends StatefulWidget {
   const RemoteSessionScreen({
     required this.host,
@@ -3003,8 +3012,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         unawaited(_onAction(_SessionAction.ctrlAltDel));
         return KeyEventResult.handled;
       }
+      // Home isn't swallowed: its release goes to the bar once focus is
+      // there, or reaches [_forwardKey] unheld and is dropped.
       if (chord && event.logicalKey == LogicalKeyboardKey.home) {
-        _swallowUp.add(event.physicalKey);
         if (SystemKeyCapture.supported && !_isTouchPlatform) {
           _giveKeysBack();
         }
@@ -3025,6 +3035,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   /// Sends [event] to the remote; whether it could be.
   bool _forwardKey(SessionInput input, KeyEvent event) {
+    // A release whose press the remote never had (Esc that put the toolbar
+    // away, Home of the chord that opened it, a key held as the session
+    // let go of everything): nothing to let go of there, as the browser
+    // viewer and the web console drop it.
+    if (releaseNotHeld(_heldKeys, event)) {
+      _logInput('drop ${_describe(event)} (not held there)');
+      return true;
+    }
     _logInput('key ${_describe(event)}');
     final handled = input.keyEvent(event);
     if (handled && event is KeyDownEvent) {

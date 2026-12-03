@@ -1780,7 +1780,7 @@
   "@importKeyUnlock": {"placeholders": {"name": {"type": "String"}}},
   "sessionSystemKeysTaken": "Alt+Tab and the Windows key now go to {host}. Ctrl+Alt+Home gives them back to this computer.",
   "@sessionSystemKeysTaken": {"placeholders": {"host": {"type": "String"}}},
-  "sessionSystemKeysReturned": "System keys stay on this computer. Click the remote desktop to send them there again.",
+  "sessionSystemKeysReturned": "System keys stay on this computer. Click the remote desktop, or press Esc on the toolbar, to send them there again.",
   "settingsSystemKeys": "System Keys",
   "settingsSystemKeysBody": "Where Alt+Tab and the Windows key go. Ctrl+Alt+Home gives them back; Ctrl+Alt+End sends Ctrl+Alt+Del.",
   "settingsSystemKeysFullScreen": "Remote in Full Screen",

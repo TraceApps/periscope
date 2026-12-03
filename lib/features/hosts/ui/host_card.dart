@@ -3,6 +3,7 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../../core/format.dart';
 import '../../../core/theme/theme.dart';
@@ -294,6 +295,9 @@ class _HostCardState extends State<HostCard>
     with SingleTickerProviderStateMixin {
   /// The lens (or a row's thumbnail): where a session grows out of.
   final GlobalKey _lens = GlobalKey();
+
+  /// Wake on an asleep card, for the reach of its tap ([_WakeReach]).
+  final GlobalKey _wakeKey = GlobalKey();
 
   /// One sonar ping when it comes on from asleep (woken) or joins: the
   /// signature's light, once, never on every check.
@@ -602,92 +606,177 @@ class _HostCardState extends State<HostCard>
         : _lit
         ? c.accent
         : c.border;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        AspectRatio(
-          key: _lens,
-          aspectRatio: 16 / 10,
-          child: AnimatedBuilder(
-            animation: _ping,
-            builder: (context, child) => AnimatedContainer(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : Tk.quick,
-              curve: Tk.ease,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(Tk.radius),
-                border: Border.all(
-                  color: _ping.isAnimating ? c.reachable : lensBorder,
-                  width: widget.selected ? 2 : 1,
+    // Wake's finger-sized target reaches past its line ([_WakeReach]), so
+    // a card is the same height asleep or awake, as the web console's.
+    return _WakeReach(
+      target: _wakeKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          AspectRatio(
+            key: _lens,
+            aspectRatio: 16 / 10,
+            child: AnimatedBuilder(
+              animation: _ping,
+              builder: (context, child) => AnimatedContainer(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : Tk.quick,
+                curve: Tk.ease,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(Tk.radius),
+                  border: Border.all(
+                    color: _ping.isAnimating ? c.reachable : lensBorder,
+                    width: widget.selected ? 2 : 1,
+                  ),
+                  boxShadow: _ring(c),
                 ),
-                boxShadow: _ring(c),
+                child: child,
               ),
-              child: child,
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(Tk.radius - 1),
-              child: Stack(
-                fit: StackFit.expand,
-                children: <Widget>[
-                  HostPreview(
-                    host: host,
-                    image: widget.showPreview ? widget.preview : null,
-                    text: widget.showPreview ? widget.terminalText : null,
-                    status: widget.status,
-                    waking: widget.waking,
-                  ),
-                  Positioned(
-                    right: Tk.s2,
-                    top: Tk.s2,
-                    child: _ProtocolBadge(
-                      protocol: host.protocol,
-                      onImage: shown,
-                      synced: widget.synced,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(Tk.radius - 1),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    HostPreview(
+                      host: host,
+                      image: widget.showPreview ? widget.preview : null,
+                      text: widget.showPreview ? widget.terminalText : null,
+                      status: widget.status,
+                      waking: widget.waking,
                     ),
-                  ),
-                  if (shown && host.os != null)
                     Positioned(
                       right: Tk.s2,
-                      bottom: Tk.s2,
-                      child: OsBadge(os: host.os!, size: 22),
+                      top: Tk.s2,
+                      child: _ProtocolBadge(
+                        protocol: host.protocol,
+                        onImage: shown,
+                        synced: widget.synced,
+                      ),
                     ),
-                  // Hover says what a click does.
-                  if (!widget.selecting && !widget.waking)
-                    AnimatedOpacity(
-                      opacity: _lit ? 1 : 0,
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : Tk.quick,
-                      curve: Tk.ease,
-                      child: ColoredBox(
-                        color: Colors.black.withValues(alpha: 0.35),
-                        child: Center(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: Tk.s3,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: wakes && !toPage
-                                  ? c.sleeping
-                                  : c.accentFill,
-                              borderRadius: BorderRadius.circular(Tk.radius),
-                            ),
-                            child: Text(
-                              toPage
-                                  ? l.hostCardOpenPage
-                                  : wakes
-                                  ? l.hostsWakeAndConnect
-                                  : l.commonConnect,
-                              style: TextStyle(
-                                fontFamily: uiFont,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                                color: wakes && !toPage ? c.canvas : c.onAccent,
+                    if (shown && host.os != null)
+                      Positioned(
+                        right: Tk.s2,
+                        bottom: Tk.s2,
+                        child: OsBadge(os: host.os!, size: 22),
+                      ),
+                    // Hover says what a click does.
+                    if (!widget.selecting && !widget.waking)
+                      AnimatedOpacity(
+                        opacity: _lit ? 1 : 0,
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : Tk.quick,
+                        curve: Tk.ease,
+                        child: ColoredBox(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: Tk.s3,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: wakes && !toPage
+                                    ? c.sleeping
+                                    : c.accentFill,
+                                borderRadius: BorderRadius.circular(Tk.radius),
+                              ),
+                              child: Text(
+                                toPage
+                                    ? l.hostCardOpenPage
+                                    : wakes
+                                    ? l.hostsWakeAndConnect
+                                    : l.commonConnect,
+                                style: TextStyle(
+                                  fontFamily: uiFont,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  color: wakes && !toPage
+                                      ? c.canvas
+                                      : c.onAccent,
+                                ),
                               ),
                             ),
                           ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Row(
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        host.label,
+                        style: t.titleSmall?.copyWith(fontSize: 15),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (host.favorite) ...<Widget>[
+                      const SizedBox(width: 6),
+                      Icon(PsIcons.starFill, size: 14, color: c.accent),
+                    ],
+                  ],
+                ),
+              ),
+              SizedBox(
+                height: 32,
+                child: _Menu(
+                  host: host,
+                  status: widget.status,
+                  connected: widget.connected,
+                  onAction: _act,
+                  compact: true,
+                ),
+              ),
+            ],
+          ),
+          // The status as wide as its words (at most most of the line), the
+          // address in what's left, at the far end. A line's height, taller
+          // with larger text rather than cut off (a set height: the cards'
+          // rows measure theirs, which a LayoutBuilder can't answer). Wake's
+          // finger-sized target reaches past it ([_WakeReach]), so a card is
+          // the same height asleep or awake, as the web console's.
+          SizedBox(
+            height: [
+              20.0,
+              MediaQuery.textScalerOf(context).scale(13) * 1.5,
+            ].reduce((a, b) => a > b ? a : b),
+            child: LayoutBuilder(
+              builder: (context, box) => Row(
+                children: <Widget>[
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * 0.62),
+                    child: _status(context),
+                  ),
+                  const SizedBox(width: Tk.s2),
+                  // Asleep: Wake, the thing to do, where the address would be.
+                  if (wakes) ...<Widget>[
+                    const Spacer(),
+                    _WakeWord(
+                      key: _wakeKey,
+                      onTap: () => _act(HostAction.wake),
+                    ),
+                  ] else
+                    Expanded(
+                      child: Text(
+                        _subtitle,
+                        textAlign: TextAlign.end,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: uiFont,
+                          fontSize: 13,
+                          color: c.textFaint,
+                          fontFeatures: const <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
                         ),
                       ),
                     ),
@@ -695,106 +784,28 @@ class _HostCardState extends State<HostCard>
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 6),
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: Row(
-                children: <Widget>[
-                  Flexible(
-                    child: Text(
-                      host.label,
-                      style: t.titleSmall?.copyWith(fontSize: 15),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (host.favorite) ...<Widget>[
-                    const SizedBox(width: 6),
-                    Icon(PsIcons.starFill, size: 14, color: c.accent),
-                  ],
-                ],
-              ),
-            ),
-            SizedBox(
-              height: 32,
-              child: _Menu(
-                host: host,
-                status: widget.status,
-                connected: widget.connected,
-                onAction: _act,
-                compact: true,
-              ),
-            ),
+          if (_noteLine case final note?) ...<Widget>[
+            const SizedBox(height: 2),
+            _Note(note),
           ],
-        ),
-        // The status as wide as its words (at most most of the line), the
-        // address in what's left, at the far end. A line's height, taller
-        // with larger text rather than cut off, and Wake's finger-sized
-        // target on a touch screen (a set height: the cards' rows measure
-        // theirs, which a LayoutBuilder can't answer).
-        SizedBox(
-          height: [
-            20.0,
-            MediaQuery.textScalerOf(context).scale(13) * 1.5,
-            if (wakes &&
-                Theme.of(context).materialTapTargetSize ==
-                    MaterialTapTargetSize.padded)
-              Tk.minTap,
-          ].reduce((a, b) => a > b ? a : b),
-          child: LayoutBuilder(
-            builder: (context, box) => Row(
-              children: <Widget>[
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.62),
-                  child: _status(context),
-                ),
-                const SizedBox(width: Tk.s2),
-                // Asleep: Wake, the thing to do, where the address would be.
-                if (wakes) ...<Widget>[
-                  const Spacer(),
-                  _WakeWord(onTap: () => _act(HostAction.wake)),
-                ] else
-                  Expanded(
-                    child: Text(
-                      _subtitle,
-                      textAlign: TextAlign.end,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: uiFont,
-                        fontSize: 13,
-                        color: c.textFaint,
-                        fontFeatures: const <FontFeature>[
-                          FontFeature.tabularFigures(),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+          // Whose it is, then its tags, each wrapping onto more lines rather
+          // than cut off (the rows of cards take the tallest one's height).
+          if (widget.owner case final owner?) ...<Widget>[
+            const SizedBox(height: 4),
+            _OwnerLine(owner),
+          ],
+          const SizedBox(height: 6),
+          _MetaLine(
+            host: host,
+            activeTunnels: widget.activeTunnels,
+            connected: widget.connected,
+            withOs: !host.fromServer,
+            onAction: _act,
+            onTag: widget.onTag,
+            tagOn: widget.tagOn,
           ),
-        ),
-        if (_noteLine case final note?) ...<Widget>[
-          const SizedBox(height: 2),
-          _Note(note),
         ],
-        // Whose it is, then its tags, each wrapping onto more lines rather
-        // than cut off (the rows of cards take the tallest one's height).
-        if (widget.owner case final owner?) ...<Widget>[
-          const SizedBox(height: 4),
-          _OwnerLine(owner),
-        ],
-        const SizedBox(height: 6),
-        _MetaLine(
-          host: host,
-          activeTunnels: widget.activeTunnels,
-          connected: widget.connected,
-          withOs: !host.fromServer,
-          onAction: _act,
-          onTag: widget.onTag,
-          tagOn: widget.tagOn,
-        ),
-      ],
+      ),
     );
   }
 
@@ -1371,24 +1382,80 @@ class _Menu extends StatelessWidget {
 
 /// Wake, in brass, where an asleep card's address would be: the one thing
 /// to do about it.
+/// The status line, whose Wake ([target]) takes taps up to [Tk.minTap] tall
+/// on a touch screen though the line is shorter, as the web console's
+/// `.wake` with its negative margins: the card keeps its height asleep or
+/// awake, and a finger a little above or below the word still wakes.
+class _WakeReach extends SingleChildRenderObjectWidget {
+  const _WakeReach({required this.target, required super.child});
+
+  final GlobalKey target;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderWakeReach(target, _touch(context));
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderWakeReach r) {
+    r
+      ..target = target
+      ..touch = _touch(context);
+  }
+
+  static bool _touch(BuildContext context) =>
+      Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded;
+}
+
+class _RenderWakeReach extends RenderProxyBox {
+  _RenderWakeReach(this.target, this.touch);
+
+  GlobalKey target;
+  bool touch;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    // Near Wake: Wake, before the lines around it (they're hit first
+    // otherwise, being later in the card).
+    final box = target.currentContext?.findRenderObject();
+    if (touch && box is RenderBox && box.attached && box.hasSize) {
+      final rect = MatrixUtils.transformRect(
+        box.getTransformTo(this),
+        Offset.zero & box.size,
+      );
+      final reach = ((Tk.minTap - rect.height) / 2).clamp(0.0, Tk.minTap);
+      if (position.dx >= rect.left &&
+          position.dx <= rect.right &&
+          position.dy >= rect.top - reach &&
+          position.dy <= rect.bottom + reach) {
+        // Into the word itself, at the same distance along it.
+        final into = Offset(
+          position.dx,
+          position.dy.clamp(rect.top + 0.5, rect.bottom - 0.5),
+        );
+        if (super.hitTest(result, position: into)) return true;
+      }
+    }
+    return super.hitTest(result, position: position);
+  }
+}
+
 class _WakeWord extends StatelessWidget {
-  const _WakeWord({required this.onTap});
+  const _WakeWord({required this.onTap, super.key});
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
-    // On a touch screen, a finger's worth (44 by 44, as the web console's
-    // on a coarse pointer); the asleep card's one action.
+    // On a touch screen, a finger's width (44, as the web console's on a
+    // coarse pointer), and its height through [_WakeReach]; the asleep
+    // card's one action.
     final touch =
         Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(Tk.radiusSm),
       child: Container(
-        constraints: touch
-            ? const BoxConstraints(minHeight: Tk.minTap, minWidth: Tk.minTap)
-            : null,
+        constraints: touch ? const BoxConstraints(minWidth: Tk.minTap) : null,
         alignment: touch ? Alignment.center : null,
         padding: EdgeInsets.symmetric(horizontal: touch ? Tk.s2 : 4),
         child: Row(

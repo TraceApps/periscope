@@ -139,6 +139,36 @@ void main() {
   testWidgets('Wake on an asleep card is a finger\'s worth on a touch screen', (
     tester,
   ) async {
+    final acted = <HostAction>[];
+    await pump(
+      tester,
+      HostCard(
+        // Tags under the line, which a finger just below Wake lands on.
+        host: host(mac: '02:00:00:00:00:01').copyWith(tags: const <String>['office', 'windows']),
+        status: Reachability.sleeping,
+        preview: _picture,
+        onConnect: () {},
+        onAction: acted.add,
+      ),
+    );
+    final word = tester.getRect(
+      find.ancestor(of: find.text('Wake'), matching: find.byType(InkWell)).first,
+    );
+    expect(word.width, greaterThanOrEqualTo(Tk.minTap));
+    // A finger a little above and a little below the word still wakes it
+    // (44 tall in all), though the line is shorter.
+    final reach = (Tk.minTap - word.height) / 2;
+    await tester.tapAt(Offset(word.center.dx, word.top - reach + 1));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(acted, <HostAction>[HostAction.wake], reason: 'above');
+    await tester.tapAt(Offset(word.center.dx, word.bottom + reach - 1));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(acted, <HostAction>[HostAction.wake, HostAction.wake], reason: 'below');
+  });
+
+  testWidgets('a card is the same height asleep or not (no jump on waking)', (
+    tester,
+  ) async {
     await pump(
       tester,
       HostCard(
@@ -149,11 +179,9 @@ void main() {
         onAction: (_) {},
       ),
     );
-    final target = tester.getSize(
-      find.ancestor(of: find.text('Wake'), matching: find.byType(InkWell)).first,
-    );
-    expect(target.height, greaterThanOrEqualTo(Tk.minTap));
-    expect(target.width, greaterThanOrEqualTo(Tk.minTap));
+    final asleep = tester.getSize(find.byType(HostCard)).height;
+    await pump(tester, card(host(mac: '02:00:00:00:00:01'), Reachability.reachable));
+    expect(tester.getSize(find.byType(HostCard)).height, asleep);
   });
 
   testWidgets('the status line grows with larger text, not cut off', (

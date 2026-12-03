@@ -6277,7 +6277,7 @@ abstract class AppLocalizations {
   /// No description provided for @sessionSystemKeysReturned.
   ///
   /// In en, this message translates to:
-  /// **'System keys stay on this computer. Click the remote desktop to send them there again.'**
+  /// **'System keys stay on this computer. Click the remote desktop, or press Esc on the toolbar, to send them there again.'**
   String get sessionSystemKeysReturned;
 
   /// No description provided for @settingsSystemKeys.

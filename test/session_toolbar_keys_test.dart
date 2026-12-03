@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/features/session/remote_session_screen.dart';
 import 'package:periscope/features/session/widgets/session_overlay.dart';
 
 void main() {
@@ -52,15 +53,44 @@ void main() {
     await tester.pump();
     expect(buttons.first.hasFocus, isTrue);
     expect(outside.hasFocus, isFalse);
+    // Home and End: the first and the last, as the viewer's and the web's.
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pump();
+    expect(buttons.last.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.pump();
+    expect(buttons.first.hasFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     expect(escaped, 1);
+  });
+
+  test('a release whose press the remote never had is dropped', () {
+    final held = <PhysicalKeyboardKey, LogicalKeyboardKey>{
+      PhysicalKeyboardKey.keyA: LogicalKeyboardKey.keyA,
+    };
+    KeyUpEvent up(PhysicalKeyboardKey p, LogicalKeyboardKey l) =>
+        KeyUpEvent(physicalKey: p, logicalKey: l, timeStamp: Duration.zero);
+    // Esc that put the toolbar away, Home of the chord that opened it.
+    expect(releaseNotHeld(held, up(PhysicalKeyboardKey.escape, LogicalKeyboardKey.escape)), isTrue);
+    expect(releaseNotHeld(held, up(PhysicalKeyboardKey.home, LogicalKeyboardKey.home)), isTrue);
+    // A key that is down there goes up there.
+    expect(releaseNotHeld(held, up(PhysicalKeyboardKey.keyA, LogicalKeyboardKey.keyA)), isFalse);
+    expect(
+      releaseNotHeld(held, const KeyDownEvent(physicalKey: PhysicalKeyboardKey.home, logicalKey: LogicalKeyboardKey.home, timeStamp: Duration.zero)),
+      isFalse,
+    );
   });
 
   test('Ctrl+Alt+Home opens the bar with the keyboard on it, on every side', () {
     final app = File('lib/features/session/remote_session_screen.dart').readAsStringSync();
     final web = File('rust/crates/periscope-server/web/src/pages/Screen.svelte').readAsStringSync();
     final viewer = File('rust/crates/periscope-agent/src/viewer.html').readAsStringSync();
-    expect(app, contains('LogicalKeyboardKey.home) {\n        _swallowUp.add(event.physicalKey);'));
+    // Home isn't swallowed by the chord: focus moves to the bar a frame
+    // later, so its release would never take it off the list again, and
+    // the next Home on the desktop would stick down on the computer.
+    final chord = app.substring(app.indexOf('if (chord && event.logicalKey == LogicalKeyboardKey.home) {'));
+    expect(chord.substring(0, chord.indexOf('return KeyEventResult.handled;')), isNot(contains('_swallowUp')));
+    expect(app, contains('if (releaseNotHeld(_heldKeys, event)) {'));
     expect(app, contains('_barFromKeys();'));
     expect(app, contains('focus: _barScope,\n                                  onEscape: _barAway,'));
     expect(web, contains('if (down && toolbarChord(e) && pictured) { e.preventDefault(); barFromKeys(); return; }'));

@@ -292,7 +292,7 @@ The server's settings, all optional but the first two:
 | `PERISCOPE_PUBLIC_URL` | - | The address people open, e.g. `https://periscope.example.com`. Also decides whether cookies need HTTPS. |
 | `PERISCOPE_RELAY_ADDRESS` | - | The relay's address and UDP port from outside, or `off` behind a tunnel that carries no UDP. |
 | `PERISCOPE_PORT` | `28740` | The web page, the API, and the relay on UDP. |
-| `PERISCOPE_DATA` | `/data` in the image (`data` beside the server otherwise) | The data folder: one SQLite file plus backups. |
+| `PERISCOPE_DATA` | `/data` in the image (otherwise `data` in the folder the server is started from) | The data folder: one SQLite file plus backups. |
 | `PERISCOPE_STUN` | Cloudflare's and Google's | Public address services for direct connections across the internet, or `off`. |
 | `PERISCOPE_SMTP_*` | - | Email for invites, password resets and alerts. |
 | `PERISCOPE_OIDC_*` | - | A single sign-on provider (Authentik, Authelia, Keycloak, Pocket ID, Google). |

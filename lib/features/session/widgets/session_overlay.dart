@@ -565,8 +565,9 @@ class _OffTheCrease extends StatelessWidget {
 
 /// A frosted pill floating over the desktop, holding the session's controls.
 /// Its buttons are a focus scope of their own ([focus]): Tab and the arrows
-/// stay on them, and Escape calls [onEscape] (the session puts the bar away
-/// and gives the keyboard back to the computer).
+/// stay on them, Home and End go to the first and last (as the browser
+/// viewer's and the web console's bars), and Escape calls [onEscape] (the
+/// session puts the bar away and gives the keyboard back to the computer).
 class SessionToolbar extends StatelessWidget {
   const SessionToolbar({
     required this.hostLabel,
@@ -587,14 +588,20 @@ class SessionToolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     return FocusScope(
       node: focus,
-      onKeyEvent: (_, event) {
-        if (onEscape != null &&
-            event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.escape) {
+      onKeyEvent: (node, event) {
+        if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        if (onEscape != null && event.logicalKey == LogicalKeyboardKey.escape) {
           onEscape!();
           return KeyEventResult.handled;
         }
-        return KeyEventResult.ignored;
+        final ends = event.logicalKey == LogicalKeyboardKey.home
+            ? node.traversalDescendants.firstOrNull
+            : event.logicalKey == LogicalKeyboardKey.end
+            ? node.traversalDescendants.lastOrNull
+            : null;
+        if (ends == null) return KeyEventResult.ignored;
+        ends.requestFocus();
+        return KeyEventResult.handled;
       },
       child: _pill(context),
     );
