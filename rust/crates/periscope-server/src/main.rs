@@ -395,7 +395,7 @@ async fn main() -> Result<()> {
         // The picture over HTTPS, where a browser's WebRTC can't get through.
         .route("/devices/{id}/bridge", get(bridge::device))
         .route("/join-links", post(devices::new_link))
-        .route("/join-links/{token}", get(devices::link_status))
+        .route("/join-links/{token}", get(devices::link_status).delete(devices::cancel_link))
         .route("/join/{token}", get(devices::link_info))
         .route("/help-code", post(devices::help_code_link))
         .route("/enroll", post(devices::enroll))

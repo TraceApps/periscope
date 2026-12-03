@@ -235,7 +235,36 @@ pub async fn link_status(
     };
     let online = device.is_some_and(|id| app.agents.lock().unwrap().contains_key(&id));
     let usable = link_usable(device, expires, now());
-    Ok(Json(json!({ "joined": name, "device": device, "online": online, "opened": opened.is_some(), "usable": usable })))
+    Ok(Json(json!({ "joined": name, "device": device, "online": online, "opened": opened.is_some(), "usable": usable, "expires": expires })))
+}
+
+/// Cancel Code: a link (a help code) taken back by whoever made it (or an
+/// admin) before anyone used it: it stops working at once, the page it
+/// opens says it has run out, and its code is free again.
+pub async fn cancel_link(
+    State(app): State<Arc<App>>,
+    user: User,
+    Path(token): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let db = app.db.lock().unwrap();
+    let found: Option<(i64, Option<i64>)> = db
+        .query_row(
+            "SELECT owner_id, device_id FROM join_links WHERE token = ?1",
+            params![token],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let Some((_, device)) = found.filter(|(owner, _)| *owner == user.id || user.admin()) else {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That link isn't there."));
+    };
+    // Used already: its computer is what's left, removed as a computer.
+    if device.is_some() {
+        return Ok(Json(json!({ "canceled": false })));
+    }
+    // Out of time, as its hour running out would leave it (0 means used,
+    // its computer gone since: the page would say "already used").
+    db.execute("UPDATE join_links SET expires = MIN(expires, ?2) WHERE token = ?1 AND device_id IS NULL", params![token, now() - 1])?;
+    Ok(Json(json!({ "canceled": true })))
 }
 
 /// Whether a link can still add a computer: unused and in time. A removed

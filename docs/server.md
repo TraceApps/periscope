@@ -820,7 +820,10 @@ Linux). Or send them the link instead (**Share** sends it from a phone, in
 the app and the browser alike). On a phone they can also point the camera
 at the QR code under the code: it opens the same link, with nothing to
 type (handy when you're there with them, or on a video call). You see when they've opened the
-page, and when their computer is ready. Nothing is installed, and a code
+page, and when their computer is ready. The dialog says until when the code
+works; once it has run out it says so, with **Get a New Code**, and
+**Cancel Code** takes a code back at once (it stops working, and its page
+says so). Nothing is installed, and a code
 on their screen lets them check it's you. Disconnecting doesn't end it:
 their computer (or phone) waits, so you can connect again without a new
 code. When they close it (or stop sharing), the session ends; its entry

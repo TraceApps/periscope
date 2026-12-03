@@ -7936,6 +7936,30 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get helpClose;
 
+  /// No description provided for @helpWorksUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'The code works {until}.'**
+  String helpWorksUntil(String until);
+
+  /// No description provided for @helpCodeRanOut.
+  ///
+  /// In en, this message translates to:
+  /// **'This code has run out. Get a new one to read out.'**
+  String get helpCodeRanOut;
+
+  /// No description provided for @helpNewCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a New Code'**
+  String get helpNewCode;
+
+  /// No description provided for @helpCancelCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel Code'**
+  String get helpCancelCode;
+
   /// No description provided for @helpLater.
   ///
   /// In en, this message translates to:

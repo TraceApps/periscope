@@ -32,6 +32,7 @@ class _Server {
   bool signedOut = false;
   bool helpedUp = false;
   bool helpOpened = false;
+  bool helpCanceled = false;
 
   /// The account has two-step verification on: this code, as well.
   String? twoStep;
@@ -141,10 +142,13 @@ class _Server {
         return http.Response(
           helpedUp
               ? '{"joined":"Desk","device":1,"online":true}'
-              : '{"joined":null,"device":null,"online":false,"opened":$helpOpened}',
+              : '{"joined":null,"device":null,"online":false,"opened":$helpOpened,"usable":${!helpCanceled}}',
           200,
           headers: json,
         );
+      case ('DELETE', '/api/join-links/HELP1-TOKEN'):
+        helpCanceled = true;
+        return http.Response('{"canceled":true}', 200, headers: json);
       case ('POST', '/api/logout'):
         return http.Response('{"ok":true}', 200);
     }
@@ -228,6 +232,13 @@ void main() {
     expect((await server.helpProgress(link)).opened, isFalse);
     fake.helpOpened = true;
     expect((await server.helpProgress(link)).opened, isTrue);
+    expect(link.expires, 0);
+    // Not run out while it works; Cancel Code takes it back, and it's said
+    // to have run out.
+    expect((await server.helpProgress(link)).ranOut, isFalse);
+    await server.cancelHelpLink(link);
+    expect((await server.helpProgress(link)).ranOut, isTrue);
+    fake.helpCanceled = false;
     fake.helpedUp = true;
     expect((await server.helped(link))?.id, 'server:1');
     await expectLater(

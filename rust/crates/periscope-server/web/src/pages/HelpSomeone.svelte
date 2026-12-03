@@ -8,6 +8,7 @@
   import Icon from '../lib/Icon.svelte';
   import Modal from '../lib/Modal.svelte';
   import { sessionTarget } from '../lib/pwa.js';
+  import { until } from '../lib/time.js';
 
   let { onClose } = $props();
 
@@ -15,6 +16,8 @@
   let ready = $state(null);
   // They've opened the help page.
   let opened = $state(false);
+  // Its hour is up (or it was taken back) before anyone used it.
+  let ranOut = $state(false);
   // The page, as it's read out: no https://.
   const page = $derived(link?.code_page?.replace(/^https?:\/\//, '') ?? '');
   let error = $state('');
@@ -25,6 +28,20 @@
     error = '';
     try {
       link = await api('POST', '/join-links', { help: true });
+      opened = false;
+      ranOut = false;
+    } catch (e) {
+      error = e.message;
+    }
+    busy = false;
+  }
+
+  // Cancel Code: taken back, so it can't be used, and the dialog closes.
+  async function cancelCode(close) {
+    busy = true;
+    try {
+      await api('DELETE', `/join-links/${link.token}`);
+      close();
     } catch (e) {
       error = e.message;
     }
@@ -33,13 +50,14 @@
 
   // Watches for their computer coming up, while the link is out.
   $effect(() => {
-    if (!link || ready) return;
+    if (!link || ready || ranOut) return;
     const token = link.token;
     const every = setInterval(async () => {
       try {
         const s = await api('GET', `/join-links/${token}`);
         opened = s.opened;
         if (s.joined && s.online) ready = { name: s.joined, id: s.device };
+        else if (s.usable === false && !s.joined) ranOut = true;
       } catch {}
     }, 2000);
     return () => clearInterval(every);
@@ -62,11 +80,14 @@
         <span class="tick"><Icon name="check-circle" size={28} /></span>
         <p>{t('helpReadyBody', { name: ready.name })}</p>
       </div>
+    {:else if link && ranOut}
+      <p class="muted" role="status">{t('helpCodeRanOut')}</p>
+      {#if error}<p class="error" role="alert">{error}</p>{/if}
     {:else if link}
       {@const [before, after] = t('helpCodeAsk', { page: '\u0000' }).split('\u0000')}
       <p class="muted">{before}<strong class="page">{page}</strong>{after}</p>
       <div class="code" aria-label={link.code}>{link.code.slice(0, 3)}<span></span>{link.code.slice(3, 6)}<span></span>{link.code.slice(6)}</div>
-      <p class="hint">{t('helpCodeHint')}</p>
+      <p class="hint">{t('helpCodeHint')}{#if link.expires}{' '}{t('helpWorksUntil', { until: until(link.expires) })}{/if}</p>
       <!-- A phone's camera opens the link: nothing typed there. -->
       {#if link.qr}
         <div class="scan">
@@ -87,6 +108,7 @@
       <div class="waiting" role="status">
         <span class="pulse"></span>{opened ? t('helpWaitingRun') : t('helpWaitingOpen')}
       </div>
+      {#if error}<p class="error" role="alert">{error}</p>{/if}
     {:else}
       <p class="muted">{t('helpIntro')}</p>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -96,7 +118,11 @@
     {#if ready}
       <button class="button text" type="button" onclick={close}>{t('helpLater')}</button>
       <a class="button primary" href="/connect/{ready.id}" target={sessionTarget()} rel="noopener" onclick={close}>{t('commonConnect')}</a>
+    {:else if link && ranOut}
+      <button class="button text" type="button" onclick={close}>{t('helpClose')}</button>
+      <button class="button primary" type="button" disabled={busy} onclick={make}><Icon name="headset" size={18} />{t('helpNewCode')}</button>
     {:else if link}
+      <button class="button text" type="button" disabled={busy} onclick={() => cancelCode(close)}>{t('helpCancelCode')}</button>
       <button class="button" type="button" onclick={close}>{t('helpClose')}</button>
     {:else}
       <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>

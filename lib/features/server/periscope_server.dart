@@ -165,9 +165,14 @@ class HelpLink {
     this.codePage,
     this.command,
     this.qr,
+    this.expires,
   });
   final String token;
   final String url;
+
+  /// Until when it works (seconds since 1970); null from a server from
+  /// before.
+  final int? expires;
 
   /// The link as a QR code (SVG), for a phone's camera to open; null from
   /// a server from before.
@@ -1343,7 +1348,21 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       codePage: body['code_page'] as String?,
       command: body['command'] as String?,
       qr: body['qr'] as String?,
+      expires: (body['expires'] as num?)?.toInt(),
     );
+  }
+
+  /// Cancel Code: the link taken back before anyone used it.
+  Future<void> cancelHelpLink(HelpLink link) async {
+    final base = url;
+    if (base == null) throw ServerException(tr.serverSignedOut);
+    final r = await _send(
+      () => _client.delete(
+        Uri.parse('$base/api/join-links/${link.token}'),
+        headers: _auth,
+      ),
+    );
+    if (r.statusCode != 200) throw ServerException(_why(r));
   }
 
   /// The computer a help link brought, once it's up: its host, for
@@ -1352,27 +1371,29 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
 
   /// How far someone being helped has got: whether they've opened the help
   /// page, and their computer's host once it's up.
-  Future<({bool opened, Host? host})> helpProgress(HelpLink link) async {
+  Future<({bool opened, Host? host, bool ranOut})> helpProgress(HelpLink link) async {
     final base = url;
-    if (base == null) return (opened: false, host: null);
+    if (base == null) return (opened: false, host: null, ranOut: false);
     final r = await _send(
       () => _client.get(
         Uri.parse('$base/api/join-links/${link.token}'),
         headers: _auth,
       ),
     );
-    if (r.statusCode != 200) return (opened: false, host: null);
+    if (r.statusCode != 200) return (opened: false, host: null, ranOut: false);
     final body = jsonDecode(r.body) as Map;
     final opened = body['opened'] == true;
+    // Its hour up (or taken back) before anyone used it.
+    final ranOut = body['usable'] == false && body['joined'] == null;
     if (body['online'] != true || body['device'] is! num) {
-      return (opened: opened, host: null);
+      return (opened: opened, host: null, ranOut: ranOut);
     }
     await refresh();
     final id = '$hostPrefix${(body['device'] as num).toInt()}';
     for (final h in hosts) {
-      if (h.id == id) return (opened: true, host: h);
+      if (h.id == id) return (opened: true, host: h, ranOut: false);
     }
-    return (opened: opened, host: null);
+    return (opened: opened, host: null, ranOut: false);
   }
 
   /// The server's computer a host stands for, if it is one.

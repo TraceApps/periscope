@@ -4769,6 +4769,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get helpClose => 'Close';
 
   @override
+  String helpWorksUntil(String until) {
+    return 'The code works $until.';
+  }
+
+  @override
+  String get helpCodeRanOut =>
+      'This code has run out. Get a new one to read out.';
+
+  @override
+  String get helpNewCode => 'Get a New Code';
+
+  @override
+  String get helpCancelCode => 'Cancel Code';
+
+  @override
   String get helpLater => 'Later';
 
   @override

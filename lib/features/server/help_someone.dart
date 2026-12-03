@@ -14,6 +14,7 @@ import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../hosts/model/host.dart';
 import '../sessions/session_manager.dart';
+import 'manage/manage_common.dart' show untilText;
 import 'periscope_server.dart';
 
 /// Helping someone who isn't on the server, as the web console does it: a
@@ -35,6 +36,9 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
   HelpLink? _link;
   Host? _ready;
   bool _opened = false;
+
+  /// Its hour up (or taken back) before anyone used it.
+  bool _ranOut = false;
   String? _error;
   bool _busy = false;
   Timer? _watch;
@@ -56,9 +60,12 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
       setState(() {
         _link = link;
         _busy = false;
+        _opened = false;
+        _ranOut = false;
       });
       // Watched while this is open: every couple of seconds is plenty for
       // someone typing a code.
+      _watch?.cancel();
       _watch = Timer.periodic(const Duration(seconds: 2), (_) => _check());
     } on ServerException catch (e) {
       if (mounted) {
@@ -81,10 +88,31 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
         if (p.host != null) {
           _ready = p.host;
           _watch?.cancel();
+        } else if (p.ranOut) {
+          _ranOut = true;
+          _watch?.cancel();
         }
       });
     } on ServerException {
       // Tried again in a moment.
+    }
+  }
+
+  /// Cancel Code: taken back, so it can't be used, and the dialog closes.
+  Future<void> _cancelCode() async {
+    final link = _link;
+    if (link == null) return;
+    setState(() => _busy = true);
+    try {
+      await widget.server.cancelHelpLink(link);
+      if (mounted) Navigator.of(context).pop();
+    } on ServerException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e.message;
+        });
+      }
     }
   }
 
@@ -173,6 +201,8 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
                 ),
                 const SizedBox(height: Tk.s3),
                 Text(l.helpReadyBody(ready.label), textAlign: TextAlign.center),
+              ] else if (link != null && _ranOut) ...<Widget>[
+                Text(l.helpCodeRanOut),
               ] else if (link != null) ...<Widget>[
                 if (code != null) ...<Widget>[
                   Text.rich(_withPage(l.helpCodeAsk(page), page, t)),
@@ -218,7 +248,9 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
                   ),
                   const SizedBox(height: Tk.s2),
                   Text(
-                    l.helpCodeHint,
+                    link.expires == null
+                        ? l.helpCodeHint
+                        : '${l.helpCodeHint} ${l.helpWorksUntil(untilText(context, link.expires!))}',
                     style: t.bodySmall?.copyWith(color: c.textSecondary),
                   ),
                   const SizedBox(height: Tk.s2),
@@ -297,6 +329,10 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
                     ],
                   ),
                 ),
+                if (_error != null) ...<Widget>[
+                  const SizedBox(height: Tk.s3),
+                  Text(_error!, style: TextStyle(color: c.danger)),
+                ],
               ] else ...<Widget>[
                 Text(l.helpIntro),
                 if (_error != null) ...<Widget>[
@@ -315,12 +351,26 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
             child: Text(l.helpLater),
           ),
           FilledButton(onPressed: _connect, child: Text(l.commonConnect)),
-        ] else if (link != null)
+        ] else if (link != null && _ranOut) ...<Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l.helpClose),
+          ),
+          FilledButton.icon(
+            onPressed: _busy ? null : _make,
+            icon: const Icon(PsIcons.headset, size: 18),
+            label: Text(l.helpNewCode),
+          ),
+        ] else if (link != null) ...<Widget>[
+          TextButton(
+            onPressed: _busy ? null : () => unawaited(_cancelCode()),
+            child: Text(l.helpCancelCode),
+          ),
           OutlinedButton(
             onPressed: () => Navigator.of(context).pop(),
             child: Text(l.helpClose),
-          )
-        else ...<Widget>[
+          ),
+        ] else ...<Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: Text(l.commonCancel),
