@@ -151,7 +151,7 @@ computer's own monitors are all you need.
 - **Capture Mouse** (More, with a mouse) keeps the pointer inside the
   picture and sends its movement as a real mouse does, for games that turn
   the view with it. The pointer is drawn where the computer has it, and
-  hidden when a game hides it. **Esc** lets it go. In full screen, shortcuts such as
+  hidden when a game hides it. **Esc**, or **Release Mouse** in More, lets it go. In full screen, shortcuts such as
   Alt+Tab go to the computer too.
 - **Game controllers** plugged into your device (USB or Bluetooth) play as
   Xbox controllers plugged into the computer: press a button on one and

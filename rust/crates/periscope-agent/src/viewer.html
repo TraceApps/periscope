@@ -3005,7 +3005,10 @@ function wireMore(send, pcNow, files) {
       : { label: 'View Only', icon: 'eyeglasses', act: () => { viewOnly = true; letMouseGo(); refreshBar(); notice('View only: your mouse, keyboard and clipboard stay on this device.'); } }]),
     // With any mouse at all: a phone's or tablet's main pointer is its
     // touchscreen even with one plugged in.
-    ...(viewOnly || !matchMedia('(any-pointer: fine)').matches ? [] : [{ label: 'Capture Mouse', icon: 'crosshair', act: captureMouse }]),
+    // Release Mouse while it's captured, as the app's and the web console's.
+    ...(viewOnly || !matchMedia('(any-pointer: fine)').matches ? [] : [captured()
+      ? { label: 'Release Mouse', icon: 'crosshair', act: letMouseGo }
+      : { label: 'Capture Mouse', icon: 'crosshair', act: captureMouse }]),
     // Keys that would go nowhere while only watching, or on a phone.
     ...(viewOnly || about.id === 'android' ? [] : [{ label: 'Send Ctrl+Alt+Del', icon: 'control', act: () => {
       keys(['ControlLeft', 'AltLeft', 'Delete'], true);
