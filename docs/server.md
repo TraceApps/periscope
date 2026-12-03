@@ -113,20 +113,11 @@ With a proxy in front of a tunnel, or nothing in front at all, set
 
 ### Checking it's running
 
-`periscope-server health` asks the server on the same machine whether it
-answers, and exits 0 if it does (1 if not), so a container's health check
-needs no extra tools. In `compose.yml`:
-
-```yaml
-    healthcheck:
-      test: ["CMD", "periscope-server", "health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-```
-
-The `compose.yml` in `rust/crates/periscope-server/` has it already;
-`docker ps` then shows the container as healthy or unhealthy.
+The image checks itself: `docker ps` shows the container as healthy once
+the server answers (it's given two minutes to start, for a database
+upgrade or a restore). The check is `periscope-server health`, which asks
+the server on the same machine and exits 0 if it answers, 1 if not; it's
+built into the image, so nothing needs adding to `compose.yml`.
 
 ### No login page in front of it
 

@@ -160,6 +160,21 @@ pub(crate) fn test_app(dir: &std::path::Path) -> Arc<App> {
     })
 }
 
+/// The commands this build knows, beside running the server (no arguments).
+const COMMANDS: &str = "Periscope Server. Run with no arguments to start it, or:\n  \
+     periscope-server reset-password <username> [--two-step-off] [--passwords-on]\n  \
+     periscope-server health   exits 0 if the server on this machine answers";
+
+/// Ok for no arguments or a command this build knows; otherwise what to
+/// say (the list of commands), before anything else happens.
+fn known_command(args: &[String]) -> std::result::Result<(), String> {
+    match args.first().map(String::as_str) {
+        None | Some("reset-password" | "health") => Ok(()),
+        Some("help" | "--help" | "-h") => Err(COMMANDS.to_owned()),
+        Some(other) => Err(format!("Unknown command: {other}\n\n{COMMANDS}")),
+    }
+}
+
 /// Whether the server on this machine's [port] answers a public page (the
 /// setup check the sign-in page asks first) within five seconds.
 async fn health_probe(port: u16) -> bool {
@@ -181,6 +196,13 @@ async fn main() -> Result<()> {
     let public = env("PERISCOPE_PUBLIC_URL");
     // periscope-server reset-password <username>: the owner's way back in.
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // Anything else on the command line stops here, before anything is
+    // touched: a command this build doesn't know (a newer one's `health`,
+    // say) must never start a second server on the same data.
+    if let Err(said) = known_command(&args) {
+        eprintln!("{said}");
+        std::process::exit(if args.first().is_some_and(|a| matches!(a.as_str(), "help" | "--help" | "-h")) { 0 } else { 2 });
+    }
     if let Some(code) = recover::run(&args, &data, public.as_deref()) {
         std::process::exit(code);
     }
@@ -560,5 +582,29 @@ mod health_probe_tests {
         // Nothing listening.
         let free = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap().local_addr().unwrap().port();
         assert!(!super::health_probe(free).await);
+    }
+}
+
+#[cfg(test)]
+mod command_tests {
+    use super::known_command;
+
+    fn args(a: &[&str]) -> Vec<String> {
+        a.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    /// An unknown first word stops before the server starts (a later
+    /// build's `health` run by an older one ran its whole startup: restores,
+    /// Shared Files cleared, the scheduler).
+    #[test]
+    fn only_known_commands_go_on() {
+        assert!(known_command(&args(&[])).is_ok());
+        assert!(known_command(&args(&["reset-password", "rig"])).is_ok());
+        assert!(known_command(&args(&["health"])).is_ok());
+        for unknown in [&["healthcheck"][..], &["serve"], &["--port", "1"], &["status"]] {
+            let said = known_command(&args(unknown)).unwrap_err();
+            assert!(said.contains("Unknown command") && said.contains("health"), "{said}");
+        }
+        assert!(known_command(&args(&["--help"])).unwrap_err().contains("reset-password"));
     }
 }

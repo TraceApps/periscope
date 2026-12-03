@@ -40,4 +40,9 @@ COPY rust/crates/periscope-server/entrypoint.sh /usr/local/bin/entrypoint.sh
 ENV PERISCOPE_DATA=/data PERISCOPE_PORT=28740
 VOLUME /data
 EXPOSE 28740 28740/udp
+# Healthy once the server answers (periscope-server health asks it; the
+# image has no curl). Migrations and a restore run before it listens, so
+# the first two minutes don't count against it.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=2m --start-interval=5s --retries=3 \
+  CMD ["periscope-server", "health"]
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
