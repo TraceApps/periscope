@@ -39,6 +39,7 @@
 - **Pasting `jay@desk.example.com:2222` or `ssh://desk.example.com` into a host's Address** fills in Username, Address, Port and kind.
 - **The app's host editor has Forget Saved Password,** and the web console's has Delete Host.
 - **New docs pages:** Start Here (from nothing to a first session in five steps), Accessibility, nginx and Caddy reverse proxy examples, and "What the Server Can and Can't See" with how to report a vulnerability.
+- **Restore a new server from a backup in the app:** Set Up This Server offers Restore from a Backup Instead, asking for the setup code and a locked backup's passphrase, as the web's setup page does.
 
 ### Changed
 
@@ -50,9 +51,17 @@
 - **The web desktop page's toolbar opens when the mouse reaches its tab** and folds away by itself, as in the browser viewer and the app.
 - **The Windows app no longer offers Shared Files over Remote Desktop,** which never worked there; Settings > Remote Desktop says why.
 - **A share link's description says what it gives:** the screen and its sound, to one viewer at a time.
+- **Hosts shared with you have Files and Power in the app,** as the server and the web console already allowed, and the web console offers Files on remote desktop hosts too.
+- **The app's Power panel stays open while it asks,** and a refusal is shown there with what the computer said, plus Close and Try Again, as on the web.
+- **The app's Add Provider explains itself as the web's does:** the redirect address to copy, a Provider list with example addresses, and what each switch does. Provider rows say Off and how each links people.
+- **The app's Account shows your email and sign-in providers in one group,** and Signed-In Devices marks This Device with a chip, with End All Others under the list, as on the web.
+- **The web console's touch settings follow the app's order,** with Special Keys last.
 
 ### Fixed
 
+- **Saving into a chosen folder never replaces a file there:** a file or folder of the same name is saved as "name (2)", and Cancel removes only the part-saved copy, in the app and the browser viewer. Before, it could overwrite your file and then delete it on Cancel.
+- **The app holds a computer back when saving can't keep up,** so a big download from Periscope Agent no longer piles up in memory on a slow disk, as in the browser viewer.
+- **The browser viewer saves a recording when the session ends** or on Disconnect, instead of counting on over the ended page with no way to stop it.
 - **Sync no longer loses or brings back hosts:** a device with Include Passwords and Keys off no longer strips SSH keys from your other devices, restoring the server from an older backup no longer deletes hosts added since, and a host deleted on purpose stays deleted, even offline or across a restore.
 - **Delete from the Server sticks:** other devices stop syncing and say why instead of putting everything back.
 - **Update the Periscope apps before restoring a server.** Apps from before this release are asked to update before syncing with a restored server, instead of undoing the restore.
@@ -141,6 +150,17 @@
 - **The web console's file rows stay on one line on a phone,** paths start at `/`, and each saved host shows its own kind.
 - **The app's accent swatches work from the keyboard,** a card's status line grows with larger text, and menus wrap a long label.
 - **Recheck All Hosts is on phones in the web console,** under More.
+- **The app's Shared Files shows each file going in:** progress, Cancel, Waiting rows and how many were skipped, as the web console's Send Files. Do the Same for the Rest shows only when a later file would also clash.
+- **The viewer's Files panel says more:** queued uploads show Waiting, finished ones say what was sent, and dropped folders are said to be left out.
+- **The viewer's Connect To card has Cancel,** and its waiting and choice texts use the app's words. While the mouse is captured, More offers Release Mouse.
+- **The app's session toolbar folds away 3 seconds after the keyboard leaves it,** as in the viewer and the web console.
+- **Wake and Connect after a dropped session on the web:** the desktop page and the terminal offer it whenever the computer stopped answering, as the app does, and no longer after a refused connection.
+- **Cancel in the app's host editor asks before dropping your changes,** the button reads Delete Host everywhere, and Delete's question mentions the other side only when your hosts are kept in step with it.
+- **Alerts read the same on both sides:** the app says who email alerts go to and dims Send Test until something is set, and both describe backup and disk alerts.
+- **The app's Set Up This Server shows the "Not encrypted" note** for a plain http address, as the web does.
+- **Help Someone in the app says why Get a New Code failed** after a code ran out.
+- **The web console confirms Delete from the Server,** and removing a sign-in provider says the accounts stay.
+- **A refused backup upload no longer breaks the next try in the app,** and the app's Sign In dialog scrolls on short screens.
 - **Smaller fixes:** a long address no longer cuts a card's status in the web console, empty Sessions puts "Nothing Open" on its own line, sign-in forms all say "saved", `periscope-agent help` lines up, and wording is tidied in a dozen places.
 
 ## [1.0.0-dev15] - 2026-10-28
