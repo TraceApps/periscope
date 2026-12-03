@@ -24,6 +24,17 @@ pub enum By {
 /// Uninstalls, and says what happened. The service is stopped last: when
 /// this runs in it, that ends this process too.
 pub fn uninstall(forget: bool, by: By) -> String {
+    // The service, when that's what this is: its removal is started first
+    // (a moment from now, so the rest is done before it stops this process),
+    // and one that can't be leaves everything as it was and says so, rather
+    // than "nobody can connect" with the service still running.
+    #[cfg(target_os = "linux")]
+    if crate::hostd::system_mode()
+        && let Err(e) = crate::hostd::uninstall_detached_in(forget, crate::hostd::UNINSTALL_AFTER)
+    {
+        logln!("couldn't remove the service: {e:#}");
+        return format!("Periscope Agent's service couldn't be removed ({e:#}), so it's still installed. Run sudo periscope-agent uninstall-service at this computer.");
+    }
     // Leaving the server, while its sign-in still works.
     let mut left = None;
     if let Some(e) = crate::server::load() {
@@ -60,15 +71,13 @@ pub fn uninstall(forget: bool, by: By) -> String {
     // would leave it running, unjoined.
     #[cfg(target_os = "linux")]
     if crate::hostd::system_mode() {
-        if let Err(e) = crate::hostd::uninstall_detached(forget) {
-            logln!("couldn't remove the service: {e:#}");
-        }
         return said;
     }
     #[cfg(windows)]
     if crate::win::paths::service_mode() {
         if let Err(e) = crate::win::system::uninstall_detached(forget) {
             logln!("couldn't remove the service: {e:#}");
+            return format!("{said} But its service couldn't be removed ({e:#}): run periscope-agent uninstall-service as an administrator.");
         }
         return said;
     }

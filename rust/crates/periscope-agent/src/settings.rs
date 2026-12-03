@@ -354,16 +354,27 @@ impl Settings {
             // Answered first, then done: uninstalling ends this program.
             (tiny_http::Method::Post, "/api/uninstall") => {
                 let forget = body.trim() == "forget";
+                // The service: its removal is started now (a moment from
+                // now, so this answer gets out first), and one that can't be
+                // is said on the page rather than "uninstalled" with the
+                // service still running.
+                #[cfg(target_os = "linux")]
+                if crate::hostd::system_mode()
+                    && let Err(e) = crate::hostd::uninstall_detached_in(forget, crate::hostd::UNINSTALL_AFTER)
+                {
+                    return Some(text(500, &format!("The service couldn't be removed ({e:#}). Run sudo periscope-agent uninstall-service at this computer.")));
+                }
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(800));
                     #[cfg(target_os = "linux")]
                     if crate::hostd::system_mode() {
-                        let _ = crate::hostd::uninstall_detached(forget);
                         return;
                     }
                     #[cfg(windows)]
                     if crate::win::paths::service_mode() {
-                        let _ = crate::win::system::uninstall_detached(forget);
+                        if let Err(e) = crate::win::system::uninstall_detached(forget) {
+                            logln!("couldn't remove the service: {e:#}");
+                        }
                         return;
                     }
                     crate::uninstall::uninstall(forget, crate::uninstall::By::Here);

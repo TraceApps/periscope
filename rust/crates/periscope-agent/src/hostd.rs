@@ -378,14 +378,25 @@ pub fn install(join: Option<&str>, from: Option<&Path>) -> Result<()> {
     Ok(())
 }
 
+/// How long the service is given to finish what it's doing (answer the
+/// page, leave its server) before its own removal stops it.
+pub const UNINSTALL_AFTER: std::time::Duration = std::time::Duration::from_secs(12);
+
 /// Takes the service off from inside it (its settings page, or its
 /// server removing it): in a unit of its own, since stopping the service
 /// ends every process in it, this one too, and the service may not change
-/// /etc or /usr (ProtectSystem).
-pub fn uninstall_detached(forget: bool) -> Result<()> {
+/// /etc or /usr (ProtectSystem). Started [after] from now (a timer of its
+/// own), so the service can
+/// answer or leave its server first; whether it could be is known at once,
+/// before anything is said or undone.
+pub fn uninstall_detached_in(forget: bool, after: std::time::Duration) -> Result<()> {
     let exe = std::env::current_exe()?;
     let mut cmd = Command::new("systemd-run");
-    cmd.args(["--no-block", "--collect", "--unit", "periscope-agent-uninstall"]).arg(&exe).arg("uninstall-service");
+    cmd.args(["--no-block", "--collect", "--unit", "periscope-agent-uninstall"]);
+    if !after.is_zero() {
+        cmd.arg(format!("--on-active={}", after.as_secs()));
+    }
+    cmd.arg(&exe).arg("uninstall-service");
     if forget {
         cmd.arg("--forget");
     }
