@@ -266,13 +266,15 @@ fn post_via(url: &str, token: &str, sdp: &str) -> Result<String, String> {
     Ok(body.to_owned())
 }
 
-/// A 20 MB file sent to [dir] on the computer, listed, fetched back and
+/// A 20 MB file (MB=n for another size) sent to [dir] on the computer, listed, fetched back and
 /// compared, then deleted.
 fn files_round_trip(link: &periscope_stream::files::FilesLink, dir: &str) {
     use serde_json::json;
     let home = link.ask(json!({ "op": "home" }));
     println!("files: home {home:?}");
-    let data: Vec<u8> = (0..20_000_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8).collect();
+    // MB=n for another size.
+    let mb: u32 = std::env::var("MB").ok().and_then(|s| s.parse().ok()).unwrap_or(20);
+    let data: Vec<u8> = (0..mb * 1_000_000).map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8).collect();
     let path = format!("{dir}/live-test.bin");
     let started = std::time::Instant::now();
     let id = link.start_write(&path, Some(data.len() as u64)).unwrap();
@@ -300,8 +302,8 @@ fn files_round_trip(link: &periscope_stream::files::FilesLink, dir: &str) {
     let down = started.elapsed().as_secs_f64();
     println!(
         "files: sent in {up:.2} s ({:.0} Mbit/s), fetched {size} bytes in {down:.2} s ({:.0} Mbit/s), same: {}, listed: {}",
-        160.0 / up,
-        160.0 / down,
+        f64::from(mb) * 8.0 / up,
+        f64::from(mb) * 8.0 / down,
         back == data,
         listed["entries"].as_array().map_or(0, |e| e.len())
     );
