@@ -2032,15 +2032,22 @@ void main() {
     await tester.tap(find.text('Download').last);
     await settle(tester);
     expect(find.text('Download Backup'), findsOneWidget);
+    final download = find.widgetWithText(FilledButton, 'Download');
+    // Too short for a file holding every password hash, even typed twice.
     await tester.enterText(find.widgetWithText(TextField, 'Passphrase (Optional)'), 'tröt horse');
     await settle(tester);
-    await tester.enterText(find.widgetWithText(TextField, 'Passphrase Again'), 'trot horse');
+    await tester.enterText(find.widgetWithText(TextField, 'Passphrase Again'), 'tröt horse');
+    await settle(tester);
+    expect(find.textContaining('At least 12 characters'), findsOneWidget);
+    expect(tester.widget<FilledButton>(download).onPressed, isNull);
+    await tester.enterText(find.widgetWithText(TextField, 'Passphrase (Optional)'), 'tröt horse battery');
+    await settle(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Passphrase Again'), 'trot horse battery');
     await settle(tester);
     // Not until both match.
     expect(find.text("The passphrases don't match."), findsOneWidget);
-    final download = find.widgetWithText(FilledButton, 'Download');
     expect(tester.widget<FilledButton>(download).onPressed, isNull);
-    await tester.enterText(find.widgetWithText(TextField, 'Passphrase Again'), 'tröt horse');
+    await tester.enterText(find.widgetWithText(TextField, 'Passphrase Again'), 'tröt horse battery');
     await settle(tester);
     await tester.tap(download);
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
@@ -2048,7 +2055,7 @@ void main() {
     expect(fake.changes.last, (
       'POST',
       '/api/backups/periscope-20261002-030000.db.gz/download',
-      '{"passphrase":"tröt horse"}',
+      '{"passphrase":"tröt horse battery"}',
     ));
   });
 
