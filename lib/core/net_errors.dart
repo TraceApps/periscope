@@ -137,6 +137,7 @@ bool rdpFailureFinal(String message) {
   return code != null &&
       code != 'tls' &&
       code != 'gateway' &&
+      code != 'gateway-unreachable' &&
       code != 'ended-shutdown';
 }
 
@@ -161,6 +162,8 @@ String? describeRdpError(String message, String host, AppLocalizations l) {
     'tls' => l.rdpErrTls(host),
     'gateway' => l.rdpErrGateway(host),
     'gateway-sign-in' => l.rdpErrGatewaySignIn(host),
+    'gateway-denied' => l.rdpErrGatewayDenied(host),
+    'gateway-unreachable' => l.rdpErrGatewayUnreachable(host),
     'ended-other-connection' => l.rdpEndOtherConnection(host),
     'ended-idle' => l.rdpEndIdle(host),
     'ended-time-limit' => l.rdpEndTimeLimit(host),

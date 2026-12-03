@@ -951,6 +951,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String rdpErrGatewayDenied(String host) {
+    return 'The Remote Desktop Gateway doesn\'t let this account reach $host (its access policy). Ask the gateway\'s administrator, or use another account.';
+  }
+
+  @override
+  String rdpErrGatewayUnreachable(String host) {
+    return 'Couldn\'t reach the Remote Desktop Gateway for $host. Check the gateway\'s address, and that this network can reach it.';
+  }
+
+  @override
   String rdpEndOtherConnection(String host) {
     return 'Someone else connected to $host, which ended this session.';
   }

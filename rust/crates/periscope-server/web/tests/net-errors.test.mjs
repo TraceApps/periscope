@@ -36,7 +36,7 @@ test('an RDP failure code in plain words, as the app words it', async () => {
   assert.match(describeRdpError('wrong-password', 'Desk'), /^Desk turned down the username or password/);
   assert.match(describeRdpError('gateway-sign-in', 'Desk'), /Gateway turned down the sign-in for Desk/);
   // Every code the RDP crate sends has words (periscope-rdp failure.rs).
-  for (const code of ['nla-required', 'tls-required', 'old-security-only', 'entra-required', 'client-certificate', 'no-server-certificate', 'wrong-password', 'password-expired', 'account-locked', 'account-disabled', 'not-allowed', 'licensing', 'tls', 'gateway', 'gateway-sign-in']) {
+  for (const code of ['nla-required', 'tls-required', 'old-security-only', 'entra-required', 'client-certificate', 'no-server-certificate', 'wrong-password', 'password-expired', 'account-locked', 'account-disabled', 'not-allowed', 'licensing', 'tls', 'gateway', 'gateway-sign-in', 'gateway-denied', 'gateway-unreachable']) {
     assert.ok(describeRdpError(code, 'Desk')?.includes('Desk'), code);
   }
   assert.equal(describeRdpError('ended-other-connection', 'Desk'), 'Someone else connected to Desk, which ended this session.');

@@ -65,11 +65,11 @@ pub fn connect(
                     Err(e) => {
                         // Its own words (not a Debug dump), with a code
                         // the faces word: a sign-in turned down, or else.
-                        let code = match e.kind() {
-                            ironrdp_mstsgu::GwErrorKind::HttpStatus(401 | 403) => crate::failure::GATEWAY_SIGN_IN,
-                            _ => crate::failure::GATEWAY,
-                        };
                         let text = format!("gateway refused the connection: {:#}", e.report());
+                        let code = match e.kind() {
+                            ironrdp_mstsgu::GwErrorKind::HttpStatus(status) => crate::failure::of_gateway(Some(*status), false, &text),
+                            kind => crate::failure::of_gateway(None, matches!(kind, ironrdp_mstsgu::GwErrorKind::Connect), &text),
+                        };
                         let _ = opened.send(Err(crate::failure::tag(code, &text)));
                         return;
                     }

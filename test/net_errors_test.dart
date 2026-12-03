@@ -173,6 +173,8 @@ void main() {
       'tls',
       'gateway',
       'gateway-sign-in',
+      'gateway-denied',
+      'gateway-unreachable',
     ]) {
       expect(describeRdpError('[rdp:$code] x', 'Desk', l), contains('Desk'),
           reason: code);

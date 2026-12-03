@@ -1672,6 +1672,18 @@ abstract class AppLocalizations {
   /// **'The Remote Desktop Gateway turned down the sign-in for {host}. Check the gateway\'s username and password.'**
   String rdpErrGatewaySignIn(String host);
 
+  /// No description provided for @rdpErrGatewayDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'The Remote Desktop Gateway doesn\'t let this account reach {host} (its access policy). Ask the gateway\'s administrator, or use another account.'**
+  String rdpErrGatewayDenied(String host);
+
+  /// No description provided for @rdpErrGatewayUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the Remote Desktop Gateway for {host}. Check the gateway\'s address, and that this network can reach it.'**
+  String rdpErrGatewayUnreachable(String host);
+
   /// No description provided for @rdpEndOtherConnection.
   ///
   /// In en, this message translates to:

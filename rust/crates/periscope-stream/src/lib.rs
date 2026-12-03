@@ -1705,33 +1705,32 @@ fn spawn_decoder(
                                 s.2 = true;
                             }
                             // No picture counts as a miss, as through memory.
-                            failed_in_a_row = if picture.is_some() { 0 } else { failed_in_a_row + 1 };
-                            if failed_in_a_row >= 3 {
-                                shared.want_keyframe.store(true, Ordering::Relaxed);
-                            }
-                            if video == Video::H265 && failed_in_a_row >= 30 {
-                                tracing::warn!("H.265 isn't decoding on this graphics card; asking for H.264");
-                                shared.h265_failed.store(true, Ordering::Relaxed);
-                                hevc = None;
-                                failed_in_a_row = 0;
-                            }
-                            // H.264 that still makes no picture on the card
-                            // after keyframes (a driver that stopped, a
-                            // picture the card won't take): through memory
-                            // from here, whose own decoder falls back to
-                            // software, rather than a still picture for good.
-                            if video == Video::H264 && card_gives_up(failed_in_a_row) {
-                                tracing::warn!("H.264 isn't decoding on the graphics card; through memory instead");
-                                card_off = true;
-                                failed_in_a_row = 0;
-                                shared.want_keyframe.store(true, Ordering::Relaxed);
-                                if on_card {
-                                    on_card = false;
-                                    shared.on_card.store(false, Ordering::Relaxed);
-                                    sink.gpu_pictures_stopped();
-                                    let _ = updates.send(StreamUpdate::PicturesOnCard(false));
+                            match card_miss(&mut failed_in_a_row, picture.is_some(), video) {
+                                CardMiss::Fine => {}
+                                CardMiss::Keyframe => shared.want_keyframe.store(true, Ordering::Relaxed),
+                                CardMiss::AskH264 => {
+                                    tracing::warn!("H.265 isn't decoding on this graphics card; asking for H.264");
+                                    shared.want_keyframe.store(true, Ordering::Relaxed);
+                                    shared.h265_failed.store(true, Ordering::Relaxed);
+                                    hevc = None;
                                 }
-                                continue;
+                                // H.264 that still makes no picture on the card
+                                // after keyframes (a driver that stopped, a
+                                // picture the card won't take): through memory
+                                // from here, whose own decoder falls back to
+                                // software, rather than a still picture for good.
+                                CardMiss::LeaveCard => {
+                                    tracing::warn!("H.264 isn't decoding on the graphics card; through memory instead");
+                                    card_off = true;
+                                    shared.want_keyframe.store(true, Ordering::Relaxed);
+                                    if on_card {
+                                        on_card = false;
+                                        shared.on_card.store(false, Ordering::Relaxed);
+                                        sink.gpu_pictures_stopped();
+                                        let _ = updates.send(StreamUpdate::PicturesOnCard(false));
+                                    }
+                                    continue;
+                                }
                             }
                             let Some(picture) = picture else { continue };
                             shared.stats.lock().unwrap().0 += 1;
@@ -1856,11 +1855,36 @@ fn spawn_decoder(
     Ok((jobs_tx, updates_rx))
 }
 
-/// Whether H.264 on the graphics card has made no picture for long enough,
-/// keyframes asked for all the while, to leave the card: as H.265 does.
+/// What a unit decoded on the graphics card that made no picture (or did)
+/// comes to, by how many in a row made none ([failed], counted here).
 #[cfg(any(target_os = "linux", windows))]
-fn card_gives_up(failed_in_a_row: u32) -> bool {
-    failed_in_a_row >= 30
+#[derive(Debug, PartialEq)]
+enum CardMiss {
+    Fine,
+    /// Start again from a keyframe.
+    Keyframe,
+    /// H.265 that won't decode here: ask for H.264.
+    AskH264,
+    /// H.264 that won't decode on the card: through memory from here.
+    LeaveCard,
+}
+
+/// Misses in a row before the card is given up on, keyframes asked for all
+/// the while: the same for H.264 and H.265.
+#[cfg(any(target_os = "linux", windows))]
+const CARD_GIVE_UP: u32 = 30;
+
+#[cfg(any(target_os = "linux", windows))]
+fn card_miss(failed: &mut u32, got: bool, video: Video) -> CardMiss {
+    *failed = if got { 0 } else { *failed + 1 };
+    if *failed >= CARD_GIVE_UP {
+        *failed = 0;
+        return match video {
+            Video::H265 => CardMiss::AskH264,
+            Video::H264 => CardMiss::LeaveCard,
+        };
+    }
+    if *failed >= 3 { CardMiss::Keyframe } else { CardMiss::Fine }
 }
 
 /// The part of a decoded [w] x [h] picture to show: the agent's [screen]
@@ -2240,9 +2264,22 @@ mod tests {
     #[cfg(any(target_os = "linux", windows))]
     #[test]
     fn h264_on_the_card_gives_up_as_h265_does() {
-        // A few misses only ask for a keyframe; thirty in a row leave the card.
-        assert!(!card_gives_up(3) && !card_gives_up(29));
-        assert!(card_gives_up(30));
+        // As the decoder thread steps it, unit by unit: a picture resets the
+        // count, a few misses ask for a keyframe, thirty in a row leave the
+        // card (H.264) or ask for H.264 (H.265), and the count starts again.
+        let mut failed = 0;
+        assert_eq!(card_miss(&mut failed, false, Video::H264), CardMiss::Fine);
+        assert_eq!(card_miss(&mut failed, true, Video::H264), CardMiss::Fine);
+        let steps: Vec<CardMiss> = (0..CARD_GIVE_UP).map(|_| card_miss(&mut failed, false, Video::H264)).collect();
+        assert_eq!(steps[1], CardMiss::Fine);
+        assert_eq!(steps[2], CardMiss::Keyframe);
+        assert_eq!(steps[28], CardMiss::Keyframe);
+        assert_eq!(steps[29], CardMiss::LeaveCard);
+        assert_eq!(failed, 0);
+        for _ in 1..CARD_GIVE_UP {
+            card_miss(&mut failed, false, Video::H265);
+        }
+        assert_eq!(card_miss(&mut failed, false, Video::H265), CardMiss::AskH264);
     }
 
     #[test]

@@ -26,6 +26,29 @@ pub const LICENSING: &str = "licensing";
 pub const TLS: &str = "tls";
 pub const GATEWAY: &str = "gateway";
 pub const GATEWAY_SIGN_IN: &str = "gateway-sign-in";
+/// The gateway's resource policy doesn't let this account reach the computer.
+pub const GATEWAY_DENIED: &str = "gateway-denied";
+/// The gateway itself couldn't be reached (its name, a refusal, no answer).
+pub const GATEWAY_UNREACHABLE: &str = "gateway-unreachable";
+
+/// Which code a Remote Desktop Gateway's failure is: by its HTTP answer, or
+/// by whether it was reached at all ([text], its words, when it wasn't).
+pub fn of_gateway(status: Option<u16>, connect: bool, text: &str) -> &'static str {
+    let lower = text.to_lowercase();
+    match status {
+        Some(401) => GATEWAY_SIGN_IN,
+        Some(403) => GATEWAY_DENIED,
+        Some(_) => GATEWAY,
+        None if connect
+            || ["refused", "timed out", "timeout", "resolve", "lookup", "dns", "unreachable", "no route", "reset"]
+                .iter()
+                .any(|w| lower.contains(w)) =>
+        {
+            GATEWAY_UNREACHABLE
+        }
+        None => GATEWAY,
+    }
+}
 /// Why the computer ended a session (its ErrorInfo), each with words too.
 pub const ENDED_OTHER_CONNECTION: &str = "ended-other-connection";
 pub const ENDED_IDLE: &str = "ended-idle";
@@ -78,6 +101,7 @@ pub fn of_connector(e: &ironrdp::connector::ConnectorError) -> Option<&'static s
         },
         ConnectorErrorKind::Credssp(sspi) => sspi.nstatus.and_then(|status| classify(status.name()?)),
         ConnectorErrorKind::AccessDenied => Some(NOT_ALLOWED),
+        // Its text, read without IronRDP's source locations (classify).
         _ => classify(&format!("{:#}", e.report())),
     }
 }
@@ -87,7 +111,7 @@ pub fn connector(what: &str, e: &ironrdp::connector::ConnectorError) -> String {
     let text = format!("{what}: {:#}", e.report());
     match of_connector(e) {
         Some(code) => tag(code, &text),
-        None => tagged(text),
+        None => text,
     }
 }
 
@@ -95,6 +119,9 @@ pub fn connector(what: &str, e: &ironrdp::connector::ConnectorError) -> String {
 /// people can act on. Most specific first: "CredSSP enhanced RDP security
 /// required" also contains "enhanced RDP security required".
 pub fn classify(text: &str) -> Option<&'static str> {
+    // IronRDP's report names where each error was raised ("[negotiation @
+    // .../license_exchange.rs:131]"): a file's name is no reason.
+    let text = &without_locations(text);
     const TABLE: &[(&[&str], &str)] = &[
         // The negotiation's failure codes (ironrdp-pdu nego.rs).
         // The connector's words for them (ironrdp-connector lib.rs), and
@@ -129,11 +156,28 @@ pub fn classify(text: &str) -> Option<&'static str> {
             return Some(code);
         }
     }
-    let lower = text.to_lowercase();
-    if lower.contains("licens") {
+    // The computer turning the license down (the connector's context for
+    // its LicensingErrorMessage), not any error in the licensing code.
+    if text.contains("LicensingErrorMessage") {
         return Some(LICENSING);
     }
     None
+}
+
+/// [text] without the " @ file:line" parts IronRDP's report puts in each
+/// context's brackets.
+fn without_locations(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(" @ ") {
+        out.push_str(&rest[..at]);
+        rest = match rest[at..].find(']') {
+            Some(end) => &rest[at + end..],
+            None => "",
+        };
+    }
+    out.push_str(rest);
+    out
 }
 
 /// [text] with [code] in front, for the faces to word.
@@ -142,7 +186,8 @@ pub fn tag(code: &str, text: &str) -> String {
 }
 
 /// [text], with its code in front when [classify] knows it.
-pub fn tagged(text: String) -> String {
+#[cfg(test)]
+fn tagged(text: String) -> String {
     match classify(&text) {
         Some(code) => tag(code, &text),
         None => text,
@@ -166,7 +211,7 @@ pub fn split(text: &str) -> (Option<&str>, String) {
 /// secure connection or a gateway that may have been busy. A sign-in turned
 /// down is never retried (three in a row can lock an account).
 pub fn is_final(code: &str) -> bool {
-    !matches!(code, TLS | GATEWAY | ENDED_SHUTDOWN)
+    !matches!(code, TLS | GATEWAY | GATEWAY_UNREACHABLE | ENDED_SHUTDOWN)
 }
 
 #[cfg(test)]
@@ -190,7 +235,10 @@ mod tests {
             ("... status is STATUS_ACCOUNT_DISABLED [0xc0000072]", Some(ACCOUNT_DISABLED)),
             ("... status is STATUS_LOGON_TYPE_NOT_GRANTED [0xc000015b]", Some(NOT_ALLOWED)),
             ("could not finalize connection: access denied", Some(NOT_ALLOWED)),
-            ("could not finalize connection: reason: server license error: no license available", Some(LICENSING)),
+            ("could not finalize connection: [LicensingErrorMessage @ /home/x/.cargo/git/ironrdp-connector/src/license_exchange.rs:253] custom error, caused by: server license error: no license available", Some(LICENSING)),
+            // An error raised in the licensing code that isn't the computer
+            // turning the license down: its source file is no reason.
+            ("could not finalize connection: [decode @ /home/x/.cargo/git/ironrdp-connector/src/license_exchange.rs:137] decode error", None),
             // The connector's own words, as a fake computer got them live.
             ("negotiation failed: [negotiation failure @ connection.rs:1424] negotiation failure: server requires Enhanced RDP Security with CredSSP, caused by: server requires Enhanced RDP Security with CredSSP", Some(NLA_REQUIRED)),
             ("negotiation failure: server requires Enhanced RDP Security with TLS or CredSSP", Some(TLS_REQUIRED)),
@@ -203,6 +251,18 @@ mod tests {
         for (text, code) in cases {
             assert_eq!(classify(text), code, "{text}");
         }
+    }
+
+    #[test]
+    fn a_gateways_failure_is_worded_by_what_it_answered() {
+        assert_eq!(of_gateway(Some(401), false, ""), GATEWAY_SIGN_IN);
+        assert_eq!(of_gateway(Some(403), false, ""), GATEWAY_DENIED);
+        assert_eq!(of_gateway(Some(500), false, ""), GATEWAY);
+        assert_eq!(of_gateway(None, true, "connection error"), GATEWAY_UNREACHABLE);
+        assert_eq!(of_gateway(None, false, "custom, caused by: Connection refused (os error 111)"), GATEWAY_UNREACHABLE);
+        assert_eq!(of_gateway(None, false, "failed to lookup address information"), GATEWAY_UNREACHABLE);
+        assert_eq!(of_gateway(None, false, "gateway error 0x800759d8"), GATEWAY);
+        assert!(!is_final(GATEWAY_UNREACHABLE) && is_final(GATEWAY_DENIED));
     }
 
     #[test]

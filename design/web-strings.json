@@ -1881,6 +1881,8 @@
   "rdpErrTls",
   "rdpErrGateway",
   "rdpErrGatewaySignIn",
+  "rdpErrGatewayDenied",
+  "rdpErrGatewayUnreachable",
   "rdpEndOtherConnection",
   "rdpEndIdle",
   "rdpEndTimeLimit",
