@@ -143,6 +143,19 @@ void main() {
     expect(windowsSleepCommand, isNot(contains('rundll32')));
   });
 
+  test('a refusal over SSH: that it wasn\'t accepted, then what the system '
+      'said (the same cases as tests/power.test.mjs)', () {
+    const failed = "Desk didn't accept the request.";
+    expect(
+      powerFailureText(failed, 'Failed to suspend system: Access denied'),
+      "Desk didn't accept the request. Failed to suspend system: Access "
+      'denied',
+    );
+    expect(powerFailureText(failed, ''), failed);
+    expect(powerFailureText(failed, '  \n'), failed);
+    expect(powerFailureText(failed, null), failed);
+  });
+
   test('a wrong sudo password is told apart from a refusal', () {
     expect(powerPasswordRejected('sudo: 1 incorrect password attempt'), isTrue);
     expect(

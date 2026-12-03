@@ -102,6 +102,12 @@ class _Fake {
   /// What the server answers a Power request with.
   Map<String, Object?> powerAnswer = <String, Object?>{'ok': true};
 
+  /// A Power request isn't answered until this completes.
+  Completer<void>? holdPower;
+
+  /// Laid over Server > Alerts (GET /api/alerts).
+  Map<String, Object?> alerts = <String, Object?>{};
+
   /// Laid over Desk's page (GET /api/devices/1).
   Map<String, Object?> deskPage = <String, Object?>{};
 
@@ -166,6 +172,9 @@ class _Fake {
     }
     http.Response ok(Object? body) =>
         http.Response(jsonEncode(body), 200, headers: json);
+    if (r.url.path.endsWith('/power')) {
+      if (holdPower case final hold?) await hold.future;
+    }
     if (refusing[r.url.path] case final why?) {
       return http.Response(jsonEncode({'error': why}), 409, headers: json);
     }
@@ -1071,6 +1080,70 @@ void main() {
       );
       expect(find.text('Desk is going to sleep.'), findsNothing);
       await tester.pump(const Duration(seconds: 12));
+    });
+
+    testWidgets('the panel stays open saying it\'s asking; a refusal is '
+        'said in it with Close and Try Again, as the web console\'s', (
+      tester,
+    ) async {
+      final fake = await openWith(tester, <String, Object?>{
+        'power': true,
+        'runs_as': 'service',
+      });
+      int asked() =>
+          fake.requests.where((r) => r.url.path.endsWith('/power')).length;
+      fake.refusing['/api/devices/1/power'] = 'Desk\'s system said no.';
+      fake.holdPower = Completer<void>();
+      await tester.tap(find.text('Sleep'));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+      expect(find.text('Power: Desk'), findsOneWidget);
+      expect(find.text('Asking Desk…'), findsOneWidget);
+      expect(find.text('Shut Down'), findsNothing);
+      fake.holdPower!.complete();
+      fake.holdPower = null;
+      await settle(tester);
+      // Still the panel, with why, and nothing said as done.
+      expect(find.text('Power: Desk'), findsOneWidget);
+      expect(find.text('Desk\'s system said no.'), findsOneWidget);
+      expect(find.text('Asking Desk…'), findsNothing);
+      expect(find.widgetWithText(TextButton, 'Close'), findsOneWidget);
+      expect(find.text('Desk is going to sleep.'), findsNothing);
+      expect(asked(), 1);
+      // Try Again asks again (not confirmed again), and done closes it.
+      fake.refusing.remove('/api/devices/1/power');
+      await tester.tap(find.widgetWithText(FilledButton, 'Try Again'));
+      await settle(tester);
+      expect(asked(), 2);
+      expect(find.text('Power: Desk'), findsNothing);
+      expect(find.text('Desk is going to sleep.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 12));
+    });
+
+    testWidgets('Close after a refusal closes the panel, nothing more said', (
+      tester,
+    ) async {
+      final fake = await openWith(tester, <String, Object?>{
+        'power': true,
+        'runs_as': 'service',
+      });
+      fake.refusing['/api/devices/1/power'] = 'Desk\'s system said no.';
+      await tester.tap(find.text('Restart'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Restart'));
+      await settle(tester);
+      expect(find.text('Desk\'s system said no.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Close'));
+      await settle(tester);
+      expect(find.text('Power: Desk'), findsNothing);
+      expect(find.text('Desk\'s system said no.'), findsNothing);
+      expect(
+        fake.requests.where((r) => r.url.path.endsWith('/power')),
+        hasLength(1),
+      );
     });
 
     testWidgets('an agent too old for it says to update the agent', (

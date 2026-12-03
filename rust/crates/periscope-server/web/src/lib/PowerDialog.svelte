@@ -16,7 +16,7 @@
   import SshSignIn from './SshSignIn.svelte';
   import SshPrompts from './SshPrompts.svelte';
   import PowerTiles from './PowerTiles.svelte';
-  import { powerRouteFor, powerActionsFor, agentPowerFor } from './power.js';
+  import { powerRouteFor, powerActionsFor, agentPowerFor, powerFailureText } from './power.js';
   import { t } from './i18n.js';
 
   // onBeforeRun: the sessions to the machine close first (they'd only drop);
@@ -227,9 +227,9 @@
         stage = 'sudo';
         return;
       }
-      failure = [t('powerFailed', { host: label }), r.message].filter(Boolean).join(' ');
+      failure = powerFailureText(t('powerFailed', { host: label }), r.message);
     } catch (e) {
-      failure = [t('powerFailed', { host: label }), e.message].filter(Boolean).join(' ');
+      failure = powerFailureText(t('powerFailed', { host: label }), e.message);
     }
     stage = 'failed';
   }

@@ -66,6 +66,13 @@ Future<PowerAction?> showPower(
   // (powerRouteFor): not needed when its own agent is asked.
   final key = viaAgent || !ssh ? noKeys : await trustedKeys();
   if (!context.mounted) return null;
+  // Carried out from the panel, which stays open meanwhile (Asking...) and
+  // says why it failed, with Try Again, as the web console's.
+  final attempt = _Attempt(
+    (a) => viaAgent
+        ? _runThroughAgent(stable, host, device!, a)
+        : _run(stable, host, a, key),
+  );
   // A panel from the bottom on a phone; on a wider screen, where a sheet
   // rising from the bottom edge is a long way from everything, a dialog.
   final action = MediaQuery.sizeOf(context).width < 600
@@ -81,6 +88,7 @@ Future<PowerAction?> showPower(
             device: device,
             agent: agent,
             ssh: ssh,
+            attempt: attempt,
           ),
         )
       : await showDialog<PowerAction>(
@@ -97,30 +105,69 @@ Future<PowerAction?> showPower(
                   device: device,
                   agent: agent,
                   ssh: ssh,
+                  attempt: attempt,
                 ),
               ),
             ),
           ),
         );
-  if (action == null || !stable.mounted) return null;
-  final done = viaAgent
-      ? await _runThroughAgent(stable, host, device!, action)
-      : ssh && await _run(stable, host, action, key);
-  return done ? action : null;
+  // Popped with the action once the machine accepted it.
+  if (action != null) return action;
+  // Closed while a try was still going: it carries on, and what came of it
+  // is said here instead.
+  final running = attempt.running;
+  if (running == null) return null;
+  final tried = await running;
+  if (tried.failure case final failure? when stable.mounted) {
+    ScaffoldMessenger.of(stable)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(failure)));
+  }
+  return tried.done ? attempt.action : null;
+}
+
+/// How one try went: carried out ([done]: said, and its sessions closed),
+/// backed out of (neither: a password prompt dismissed), or refused, with
+/// why in words ([failure]).
+typedef _Tried = ({bool done, String? failure});
+
+/// The try a panel set going, which carries on if the panel is closed first.
+class _Attempt {
+  _Attempt(this._carryOut);
+
+  final Future<_Tried> Function(PowerAction) _carryOut;
+
+  /// The action last tried.
+  PowerAction? action;
+
+  /// The try under way, until the panel has taken its answer.
+  Future<_Tried>? running;
+
+  Future<_Tried> start(PowerAction a) {
+    action = a;
+    return running = _carryOut(a);
+  }
 }
 
 AgentPower _agentPower(ServerDevice d) =>
     agentPowerFor(online: d.online, power: d.power, runsAs: d.runsAs);
 
-class _PowerSheet extends StatelessWidget {
+/// What the panel shows: the actions, the try under way, or why it failed.
+enum _Stage { pick, working, failed }
+
+class _PowerSheet extends StatefulWidget {
   const _PowerSheet({
     required this.host,
     required this.trusted,
     required this.agent,
     required this.ssh,
+    required this.attempt,
     this.dialog = false,
     this.device,
   });
+
+  /// Carries out what's picked (the agent, or the SSH login).
+  final _Attempt attempt;
 
   final Host host;
 
@@ -140,6 +187,44 @@ class _PowerSheet extends StatelessWidget {
 
   /// In a dialog, which gets a close button; a sheet has its handle.
   final bool dialog;
+
+  @override
+  State<_PowerSheet> createState() => _PowerSheetState();
+}
+
+class _PowerSheetState extends State<_PowerSheet> {
+  _Stage _stage = _Stage.pick;
+  String _failure = '';
+
+  Host get host => widget.host;
+  ServerDevice? get device => widget.device;
+  AgentPower? get agent => widget.agent;
+  bool get ssh => widget.ssh;
+  TrustedKey get trusted => widget.trusted;
+  bool get dialog => widget.dialog;
+
+  /// Restart and Shut Down are confirmed first; Sleep goes at once.
+  Future<void> _pick(PowerAction a) async {
+    if (!await _confirm(context, host, a) || !mounted) return;
+    await _go(a);
+  }
+
+  /// Asks, with the panel open and saying so, until there's an answer.
+  Future<void> _go(PowerAction a) async {
+    setState(() => _stage = _Stage.working);
+    final tried = await widget.attempt.start(a);
+    // Closed meanwhile: showPower says what came of it.
+    if (!mounted) return;
+    widget.attempt.running = null;
+    if (tried.done) {
+      Navigator.of(context).pop(a);
+      return;
+    }
+    setState(() {
+      _stage = tried.failure == null ? _Stage.pick : _Stage.failed;
+      _failure = tried.failure ?? '';
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +256,52 @@ class _PowerSheet extends StatelessWidget {
     );
 
     final Widget body;
-    if (!viaAgent && route == null && agent != null) {
+    if (_stage == _Stage.working) {
+      body = Padding(
+        padding: const EdgeInsets.symmetric(vertical: Tk.s5),
+        child: Column(
+          children: <Widget>[
+            const SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(strokeWidth: 3),
+            ),
+            const SizedBox(height: Tk.s3),
+            Text(
+              l.powerWorking(host.label),
+              style: t.bodyMedium?.copyWith(color: c.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      );
+    } else if (_stage == _Stage.failed) {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Semantics(
+            liveRegion: true,
+            child: Text(_failure, style: t.bodyMedium?.copyWith(color: c.danger)),
+          ),
+          const SizedBox(height: Tk.s4),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: Tk.s2,
+            runSpacing: Tk.s2,
+            children: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(l.commonClose),
+              ),
+              FilledButton(
+                onPressed: () => unawaited(_go(widget.attempt.action!)),
+                child: Text(l.commonTryAgain),
+              ),
+            ],
+          ),
+        ],
+      );
+    } else if (!viaAgent && route == null && agent != null) {
       // A computer whose agent can't be asked, with no SSH login either.
       body = _Notice(
         icon: agent == AgentPower.offline
@@ -223,7 +353,7 @@ class _PowerSheet extends StatelessWidget {
                   PowerAction.restart => l.powerRestartBody,
                   PowerAction.shutDown => l.powerShutDownBody,
                 },
-                onTap: () => Navigator.of(context).pop(a),
+                onTap: () => unawaited(_pick(a)),
               ),
           ];
           // Side by side where there is room: a tablet, an unfolded
@@ -313,7 +443,8 @@ class _PowerSheet extends StatelessWidget {
             const SizedBox(height: Tk.s5),
             body,
             // What the agent may not manage, said before it's tried.
-            if (viaAgent &&
+            if (_stage == _Stage.pick &&
+                viaAgent &&
                 (agent == AgentPower.restartOnly ||
                     device?.runsAs != 'service')) ...<Widget>[
               const SizedBox(height: Tk.s4),
@@ -333,7 +464,8 @@ class _PowerSheet extends StatelessWidget {
                 ],
               ),
             ],
-            if ((viaAgent || route != null) &&
+            if (_stage == _Stage.pick &&
+                (viaAgent || route != null) &&
                 actions.isNotEmpty &&
                 sessionsOpen) ...<Widget>[
               const SizedBox(height: Tk.s4),
@@ -510,32 +642,15 @@ Future<bool> _confirm(BuildContext context, Host host, PowerAction a) async {
 /// How one attempt went.
 enum _Result { done, needsPassword, wrongPassword, failed }
 
-Future<bool> _run(BuildContext context, Host host, PowerAction a, TrustedKey key) async {
+/// Carries [a] out over the SSH login for [host]'s machine, after the panel
+/// confirmed it.
+Future<_Tried> _run(BuildContext context, Host host, PowerAction a, TrustedKey key) async {
+  const backedOut = (done: false, failure: null);
   final scope = AppScope.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final l = context.l10n;
   final route = powerRouteFor(scope.hosts.hosts, host, key: key);
-  if (route == null) return false;
-  if (!await _confirm(context, host, a) || !context.mounted) return false;
-
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        duration: const Duration(minutes: 1),
-        content: Row(
-          children: <Widget>[
-            const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            const SizedBox(width: Tk.s3),
-            Expanded(child: Text(l.powerWorking(host.label))),
-          ],
-        ),
-      ),
-    );
+  if (route == null) return backedOut;
 
   void finish(String message) => messenger
     ..hideCurrentSnackBar()
@@ -543,8 +658,7 @@ Future<bool> _run(BuildContext context, Host host, PowerAction a, TrustedKey key
 
   final client = await openSshClient(context, route);
   if (client == null) {
-    finish(l.powerUnreachable(route.label));
-    return false;
+    return (done: false, failure: l.powerUnreachable(route.label));
   }
   final os = host.os ?? route.os;
   var detail = '';
@@ -565,7 +679,7 @@ Future<bool> _run(BuildContext context, Host host, PowerAction a, TrustedKey key
           : await attempt(powerCommandWithPassword(a), password: saved);
       var asked = false;
       while (result == _Result.wrongPassword) {
-        if (!context.mounted) return false;
+        if (!context.mounted) return backedOut;
         final password = await promptPassword(
           context,
           title: l.powerPasswordTitle,
@@ -578,10 +692,7 @@ Future<bool> _run(BuildContext context, Host host, PowerAction a, TrustedKey key
             PowerAction.shutDown => l.powerShutDown,
           },
         );
-        if (password == null) {
-          messenger.hideCurrentSnackBar();
-          return false;
-        }
+        if (password == null) return backedOut;
         asked = true;
         result = await attempt(powerCommandWithPassword(a), password: password);
       }
@@ -596,10 +707,12 @@ Future<bool> _run(BuildContext context, Host host, PowerAction a, TrustedKey key
         PowerAction.restart => l.powerRestarting(host.label),
         PowerAction.shutDown => l.powerShuttingDown(host.label),
       });
-      return true;
+      return (done: true, failure: null);
     }
-    finish(detail.isEmpty ? l.powerFailed(host.label) : detail);
-    return false;
+    return (
+      done: false,
+      failure: powerFailureText(l.powerFailed(host.label), detail),
+    );
   } finally {
     client.close();
   }
@@ -646,8 +759,9 @@ void _closeSessions(
 }
 
 /// Asks [device]'s own agent, through the server, which answers once the
-/// agent has accepted (or with why it wouldn't, in words).
-Future<bool> _runThroughAgent(
+/// agent has accepted (or with why it wouldn't, in words), after the panel
+/// confirmed it.
+Future<_Tried> _runThroughAgent(
   BuildContext context,
   Host host,
   ServerDevice device,
@@ -657,26 +771,7 @@ Future<bool> _runThroughAgent(
   final messenger = ScaffoldMessenger.of(context);
   final l = context.l10n;
   final server = scope.server;
-  if (server == null) return false;
-  if (!await _confirm(context, host, a) || !context.mounted) return false;
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        duration: const Duration(minutes: 1),
-        content: Row(
-          children: <Widget>[
-            const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            const SizedBox(width: Tk.s3),
-            Expanded(child: Text(l.powerWorking(host.label))),
-          ],
-        ),
-      ),
-    );
+  if (server == null) return (done: false, failure: null);
   void finish(String message) => messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));
@@ -690,8 +785,7 @@ Future<bool> _runThroughAgent(
   } on ServerException catch (e) {
     // The server's own sentence: offline, an agent to update, or what the
     // computer's system said.
-    finish(e.message);
-    return false;
+    return (done: false, failure: e.message);
   }
   if (answer is Map && answer['answered'] == false) {
     // It went offline before answering: asked, but whether it's going
@@ -703,7 +797,7 @@ Future<bool> _runThroughAgent(
       PowerAction.shutDown => l.powerShutDownAsked(host.label),
     });
     unawaited(server.refresh());
-    return true;
+    return (done: true, failure: null);
   }
   _closeSessions(scope, host, noKeys, throughAgent: device);
   finish(switch (a) {
@@ -712,7 +806,7 @@ Future<bool> _runThroughAgent(
     PowerAction.shutDown => l.powerShuttingDown(host.label),
   });
   unawaited(server.refresh());
-  return true;
+  return (done: true, failure: null);
 }
 
 /// Runs [command], sending [password] on its input when given. A machine

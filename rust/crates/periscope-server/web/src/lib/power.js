@@ -22,6 +22,14 @@ export function powerRouteFor(hosts, host) {
   return found.find((h) => h.mine !== false) ?? found[0] ?? null;
 }
 
+/** The words for a machine that didn't accept a power request over SSH:
+ *  [failed] ("Desk didn't accept the request."), then what its system said
+ *  ([detail]), if anything, as the app's powerFailureText (power.dart). */
+export function powerFailureText(failed, detail) {
+  const said = (detail ?? '').trim();
+  return said ? `${failed} ${said}` : failed;
+}
+
 /** Whose files Browse Files opens for [host]: its saved SSH host, else the
  *  host itself over SSH on port 22 (the server signs in there). */
 export function filesHostFor(hosts, host) {

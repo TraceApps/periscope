@@ -40,6 +40,15 @@ List<PowerAction> powerActionsFor(HostOs? os) {
   return PowerAction.values;
 }
 
+/// The words for a machine that didn't accept a power request over SSH:
+/// [failed] ("Desk didn't accept the request."), then what its system said
+/// ([detail]), if anything. The web console's powerFailureText (power.js)
+/// joins them the same way.
+String powerFailureText(String failed, String? detail) {
+  final said = detail?.trim() ?? '';
+  return said.isEmpty ? failed : '$failed $said';
+}
+
 /// The saved SSH login that reaches [host]'s machine: the host itself when
 /// it is an SSH host, otherwise an SSH host for the same machine
 /// (sameMachine: not one at the same address that the keys say is another

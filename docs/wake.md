@@ -152,6 +152,9 @@ whose key says it's another machine behind the same router). With neither, the p
 SSH Host**. Open sessions to the machine close once it has accepted (not
 before: a sign-in that fails leaves them as they were). Restart and Shut
 Down ask before going ahead; Sleep doesn't, since Wake brings it back.
+The panel stays open while it asks, and if the machine doesn't accept, says
+why (what its system said) with **Close** and **Try Again**, in the app and
+the web console alike.
 
 Periscope tries the machine's own way (`systemctl`, `pmset`, `shutdown`
 and the like) as you first, then with `sudo` if that needs no password.

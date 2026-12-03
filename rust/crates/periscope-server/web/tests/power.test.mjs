@@ -2,7 +2,7 @@
 // agentPowerFor (test/power_test.dart holds the same cases).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agentPowerFor, computerPowerHost, powerRouteFor } from '../src/lib/power.js';
+import { agentPowerFor, computerPowerHost, powerFailureText, powerRouteFor } from '../src/lib/power.js';
 
 test('an agent that knows Power does all three, whatever it runs as', () => {
   assert.equal(agentPowerFor({ online: true, power: true, runs_as: 'service' }), 'all');
@@ -37,4 +37,13 @@ test("a computer's SSH way is only ever at its own address on its network", () =
     assert.equal(none.address, '');
     assert.equal(powerRouteFor([box, own], none), null);
   }
+});
+
+// The same cases as test/power_test.dart.
+test("a refusal over SSH: that it wasn't accepted, then what the system said", () => {
+  const failed = "Desk didn't accept the request.";
+  assert.equal(powerFailureText(failed, 'Failed to suspend system: Access denied'), "Desk didn't accept the request. Failed to suspend system: Access denied");
+  assert.equal(powerFailureText(failed, ''), failed);
+  assert.equal(powerFailureText(failed, '  \n'), failed);
+  assert.equal(powerFailureText(failed, null), failed);
 });
