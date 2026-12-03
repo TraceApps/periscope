@@ -587,16 +587,24 @@ fn start(
         .name(format!("periscope-agent-{texture_id}"))
         .spawn(move || {
             let hardware = config.hardware_decode;
-            run_session(
-                &config,
-                frame_sink,
-                |update| {
-                    let _ = sink.add(to_bridge(update));
+            let told = sink.clone();
+            crate::guarded::guarded(
+                || {
+                    run_session(
+                        &config,
+                        frame_sink,
+                        |update| {
+                            let _ = sink.add(to_bridge(update));
+                        },
+                        rx,
+                        control_rx,
+                        hardware,
+                        me,
+                    )
                 },
-                rx,
-                control_rx,
-                hardware,
-                me,
+                |message| {
+                    let _ = told.add(BridgeEvent::Error { message });
+                },
             );
             sessions().lock().unwrap().remove(&texture_id);
             controls().lock().unwrap().remove(&texture_id);

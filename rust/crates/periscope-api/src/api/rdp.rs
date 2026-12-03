@@ -163,7 +163,8 @@ fn start(
         .name(format!("periscope-rdp-{texture_id}"))
         .spawn(move || {
             let events = sink.clone();
-            run_session_with_audio(
+            let told = sink.clone();
+            crate::guarded::guarded(|| run_session_with_audio(
                 &config,
                 frame_sink,
                 |update| {
@@ -190,7 +191,9 @@ fn start(
                 },
                 rx,
                 audio,
-            );
+            ), |message| {
+                let _ = told.add(BridgeEvent::Error { message });
+            });
             sessions().lock().unwrap().remove(&texture_id);
             mutes().lock().unwrap().remove(&texture_id);
             prompts().lock().unwrap().remove(&texture_id);

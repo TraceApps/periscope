@@ -162,20 +162,28 @@ fn start(
                 trusted
             });
 
-            runtime.block_on(async move {
-                run_session(
-                    &config,
-                    frame_sink,
-                    |update| {
-                        // A closed stream means Dart dropped the session, so
-                        // there is nobody left to tell.
-                        let _ = sink.add(to_bridge(update));
-                    },
-                    rx,
-                    trust,
-                )
-                .await;
-            });
+            let told = sink.clone();
+            crate::guarded::guarded(
+                || {
+                    runtime.block_on(async move {
+                        run_session(
+                            &config,
+                            frame_sink,
+                            |update| {
+                                // A closed stream means Dart dropped the session, so
+                                // there is nobody left to tell.
+                                let _ = sink.add(to_bridge(update));
+                            },
+                            rx,
+                            trust,
+                        )
+                        .await;
+                    })
+                },
+                |message| {
+                    let _ = told.add(BridgeEvent::Error { message });
+                },
+            );
 
             sessions().lock().unwrap().remove(&texture_id);
             prompts().lock().unwrap().remove(&texture_id);

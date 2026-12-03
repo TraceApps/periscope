@@ -13,6 +13,9 @@ mod android;
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 pub mod api;
 
+/// Session threads that panic, caught (see guarded.rs).
+mod guarded;
+
 /// Pictures still on the graphics card shown as they are (Linux).
 #[cfg(target_os = "linux")]
 mod card_texture;

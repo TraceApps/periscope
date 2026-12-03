@@ -1931,9 +1931,23 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           : _isVnc
           ? vnc.openVncSession(request: request, textureId: id)
           : rdp.openRdpSession(request: request, textureId: id);
+      // The session's events stopped with no end said (its thread gone
+      // without a word): ended as a drop, with Reconnect, never a still
+      // picture with input going nowhere.
+      var endSaid = false;
       _events = stream.listen(
-        _onEvent,
+        (event) {
+          if (event is rust.BridgeEvent_Disconnected ||
+              event is rust.BridgeEvent_Error) {
+            endSaid = true;
+          }
+          _onEvent(event);
+        },
         onError: (Object e) => _setStatus('$e'),
+        onDone: () {
+          if (!mounted || _ended || endSaid) return;
+          _onEvent(const rust.BridgeEvent.disconnected(reason: null));
+        },
       );
     } catch (e) {
       _setStatus('$e');
