@@ -2138,8 +2138,16 @@ fn stream(
                             v.pads.unplug(pad);
                         } else if let InputEvent::Chat { id, text } = ev {
                             // Answered by its id, new or sent again.
-                            let new = talk.chat.lock().unwrap().from_viewer(&id, &text);
-                            v.chat_acks.push(id);
+                            // A share link's guest has no chat: nothing it
+                            // sends is taken, so nothing is said to be (its
+                            // page showed a dropped message as sent).
+                            let (new, guest) = {
+                                let mut chat = talk.chat.lock().unwrap();
+                                (chat.from_viewer(&id, &text), chat.guest())
+                            };
+                            if !guest {
+                                v.chat_acks.push(id);
+                            }
                             if let Some(m) = new {
                                 if talk.terminal {
                                     println!("\n{}: {}", m.from, m.text);
@@ -2369,6 +2377,10 @@ fn stream(
             // Lock on Disconnect, as this session has it, to one who may
             // change it (see crate::lock_leave).
             mine.lock_on_disconnect = crate::lock_leave::may_change(v.rights).then(|| crate::lock_leave::locks_for(v.rights, v.lock_on_leave));
+            // A share link's guest has no chat (see crate::chat): not shown it.
+            if talk.chat.lock().unwrap().guest() {
+                mine.chat = false;
+            }
             if ch.write(false, input::about_message(&mine).as_bytes()).is_ok() {
                 v.about_sent = true;
             }

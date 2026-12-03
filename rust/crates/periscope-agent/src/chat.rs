@@ -73,6 +73,11 @@ impl State {
         *self = Self { revision: self.revision + u64::from(was), ..Self::default() };
     }
 
+    /// Whether the one watching is a share link's guest, who has no chat.
+    pub fn guest(&self) -> bool {
+        self.guest
+    }
+
     /// A message from the viewer: Some when it's new (one sent again after a
     /// reconnect is taken once).
     pub fn from_viewer(&mut self, id: &str, text: &str) -> Option<Message> {
@@ -128,6 +133,18 @@ pub fn local_name() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_share_link_s_guest_has_no_chat() {
+        let mut c = State::default();
+        c.begin("fp", "Guest (link 3fK2)");
+        assert!(c.guest());
+        // What its page sends isn't taken (and so isn't acknowledged).
+        assert!(c.from_viewer("m1", "hello").is_none());
+        c.begin("fp2", "Jay (Chrome on Linux)");
+        assert!(!c.guest());
+        assert!(c.from_viewer("m2", "hello").is_some());
+    }
 
     #[test]
     fn a_message_sent_again_is_taken_once() {
