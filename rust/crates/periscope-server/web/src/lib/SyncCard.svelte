@@ -6,6 +6,7 @@
   import { t } from './i18n.js';
   import { ago } from './time.js';
   import { bytes } from './health.js';
+  import { toast } from './toast.svelte.js';
 
   let info = $state(null);
   let error = $state('');
@@ -29,6 +30,8 @@
     try {
       await api('DELETE', '/me/sync');
       sure = false;
+      // What it means for the apps, as the app says it.
+      toast(t('syncDeleted'));
       await load();
     } catch (e) {
       error = e.message;

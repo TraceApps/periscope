@@ -12,7 +12,7 @@ import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/core/theme/theme.dart';
-import 'package:periscope/core/widgets/settings_widgets.dart' show SettingsRow;
+import 'package:periscope/core/widgets/settings_widgets.dart' show SettingsGroup, SettingsRow;
 import 'package:periscope/features/backup/backup_settings.dart'
     show offerWebHosts;
 import 'package:periscope/features/files/files_home.dart';
@@ -2749,7 +2749,6 @@ void main() {
     );
     expect(find.text('Signed-In Devices'), findsOneWidget);
     expect(find.text('Periscope on Linux'), findsOneWidget);
-    expect(find.textContaining('This Device'), findsOneWidget);
     expect(find.text('Firefox on Windows'), findsOneWidget);
     expect(find.textContaining('from 203.0.113.7'), findsOneWidget);
     // This device has no End; the other two do.
@@ -2762,6 +2761,14 @@ void main() {
     await settle(tester);
     expect(fake.changes.last, ('DELETE', '/api/me/sessions/bbbb', ''));
     expect(find.text('Signed out Firefox on Windows.'), findsOneWidget);
+    // This Device is a chip beside the name; End All Others is under the
+    // list, as the web's section.
+    expect(find.text('This Device'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('End All Others')).dy,
+      greaterThan(tester.getTopLeft(find.text('Unknown device')).dy),
+    );
+    await tester.ensureVisible(find.text('End All Others'));
     await tester.tap(find.text('End All Others'));
     await tester.pumpAndSettle();
     expect(find.text('End All Other Sign-Ins?'), findsOneWidget);
@@ -2919,6 +2926,61 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Turn Off'));
     await settle(tester);
     expect(fake.changes.last, ('POST', '/api/me/two-step/off', '{}'));
+  });
+
+  testWidgets('a Signed-In Devices list that can\'t load says so there, '
+      'with Try Again, and the rest of Account still opens', (tester) async {
+    final fake = await open(
+      tester,
+      const _Launcher(),
+      before: (f) => f.failing.add('/api/me/sessions'),
+    );
+    await tester.tap(find.text('Account'));
+    await settle(tester);
+    expect(find.text('jay@example.com'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.text('Try Again'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Signed-In Devices'), findsOneWidget);
+    expect(
+      find.text("Couldn't load this: database is locked"),
+      findsOneWidget,
+    );
+    fake.failing.clear();
+    await tester.tap(find.text('Try Again'));
+    await settle(tester);
+    expect(find.text('Periscope on Linux'), findsOneWidget);
+    expect(find.text('Try Again'), findsNothing);
+  });
+
+  testWidgets('email and sign-in methods are one group, as the web\'s card', (
+    tester,
+  ) async {
+    await open(tester, const _Launcher());
+    await tester.tap(find.text('Account'));
+    await settle(tester);
+    expect(find.text('Email and Sign-In Methods'), findsOneWidget);
+    expect(find.text('Sign-In Methods'), findsNothing);
+    expect(
+      find.text(
+        'Used to reset a forgotten password and to match you to a single '
+        'sign-on account.',
+      ),
+      findsOneWidget,
+    );
+    // The email, then the providers, in that one group.
+    final group = find.ancestor(
+      of: find.text('Email and Sign-In Methods'),
+      matching: find.byType(SettingsGroup),
+    );
+    expect(
+      find.descendant(of: group, matching: find.text('Email')),
+      findsOneWidget,
+    );
+    expect(find.descendant(of: group, matching: find.text('Dex')), findsOneWidget);
+    expect(find.descendant(of: group, matching: find.text('Name')), findsNothing);
   });
 
   testWidgets('account on a server from before Signed-In Devices leaves it out', (

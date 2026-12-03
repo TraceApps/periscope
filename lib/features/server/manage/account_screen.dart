@@ -32,9 +32,19 @@ class _Account {
   final Map<String, Object?> me;
   final Map<String, Object?> sso;
 
-  /// Where the account is signed in (Signed-In Devices); null from a
-  /// server from before it kept them.
-  final List<Map<String, Object?>>? sessions;
+  /// Where the account is signed in (Signed-In Devices).
+  final _SignIns sessions;
+
+  _Account withSessions(_SignIns s) => _Account(me, sso, s);
+}
+
+/// Signed-In Devices as it loaded: the list, why it couldn't load (said in
+/// its own group, with Try Again, as the web's section), or neither from a
+/// server from before it kept them (the group is left out).
+class _SignIns {
+  const _SignIns({this.list, this.error});
+  final List<Map<String, Object?>>? list;
+  final String? error;
 }
 
 /// Your own account on the server: name, email, password, two-step
@@ -64,22 +74,41 @@ class _AccountScreenState extends State<AccountScreen>
   Future<_Account> fetch() async {
     final me = await _server.api('GET', '/me') as Map;
     final sso = await _server.api('GET', '/me/sso') as Map;
-    List<Map<String, Object?>>? sessions;
-    try {
-      final body = await _server.api('GET', '/me/sessions') as Map;
-      sessions = <Map<String, Object?>>[
-        for (final s in body['sessions'] as List)
-          (s as Map).cast<String, Object?>(),
-      ];
-    } on ServerException catch (e) {
-      // An older server has no such list: the group is left out.
-      if (!e.missing) rethrow;
-    }
     return _Account(
       me.cast<String, Object?>(),
       sso.cast<String, Object?>(),
-      sessions,
+      await _signIns(),
     );
+  }
+
+  /// Signed-In Devices alone: one that can't load doesn't keep the rest of
+  /// Account shut.
+  Future<_SignIns> _signIns() async {
+    try {
+      final body = await _server.api('GET', '/me/sessions') as Map;
+      return _SignIns(
+        list: <Map<String, Object?>>[
+          for (final s in body['sessions'] as List)
+            (s as Map).cast<String, Object?>(),
+        ],
+      );
+    } on ServerException catch (e) {
+      // An older server has no such list: the group is left out.
+      return _SignIns(error: e.missing ? null : e.message);
+    }
+  }
+
+  /// Try Again in Signed-In Devices: that group only.
+  bool _signInsLoading = false;
+
+  Future<void> _reloadSignIns() async {
+    setState(() => _signInsLoading = true);
+    final got = await _signIns();
+    if (!mounted) return;
+    setState(() {
+      _signInsLoading = false;
+      if (data != null) data = data!.withSessions(got);
+    });
   }
 
   /// One sign-in ended ([session]), or every one but this device's (null).
@@ -651,41 +680,45 @@ class _AccountScreenState extends State<AccountScreen>
             value: a.me['name'] as String? ?? '',
             onTap: () => unawaited(_rename()),
           ),
+        ],
+      ),
+      // The email a provider can find you by, and the providers you sign
+      // in with, in one group as the web's card (titled for both when
+      // there are providers).
+      SettingsGroup(
+        title: links.isNotEmpty || available.isNotEmpty
+            ? l.accountEmailAndSignIn
+            : l.accountEmail,
+        footer: l.accountEmailBody,
+        children: <Widget>[
           SettingsLink(
             icon: PsIcons.at,
             title: l.accountEmail,
             value: email ?? l.manageNotSet,
             onTap: () => unawaited(_email()),
           ),
+          for (final link in links)
+            SettingsRow(
+              icon: PsIcons.sealCheck,
+              leading: providerLogo(link['logo']),
+              title: link['name'] as String,
+              subtitle: link['email'] as String?,
+              // Taking one away: a plain button (it asks first), not a
+              // link in the accent.
+              trailing: OutlinedButton(
+                onPressed: () => unawaited(_removeSignIn(link)),
+                child: Text(l.manageRemove),
+              ),
+            ),
+          for (final p in available)
+            SettingsLink(
+              icon: PsIcons.plus,
+              leading: providerLogo(p['logo']),
+              title: l.accountSignInAdd(p['name'] as String),
+              onTap: () => unawaited(_addSignIn(p)),
+            ),
         ],
       ),
-      // Sign-in methods beside the email they match, as the web's page.
-      if (links.isNotEmpty || available.isNotEmpty)
-        SettingsGroup(
-          title: l.accountSignIn,
-          children: <Widget>[
-            for (final link in links)
-              SettingsRow(
-                icon: PsIcons.sealCheck,
-                leading: providerLogo(link['logo']),
-                title: link['name'] as String,
-                subtitle: link['email'] as String?,
-                // Taking one away: a plain button (it asks first), not a
-                // link in the accent.
-                trailing: OutlinedButton(
-                  onPressed: () => unawaited(_removeSignIn(link)),
-                  child: Text(l.manageRemove),
-                ),
-              ),
-            for (final p in available)
-              SettingsLink(
-                icon: PsIcons.plus,
-                leading: providerLogo(p['logo']),
-                title: l.accountSignInAdd(p['name'] as String),
-                onTap: () => unawaited(_addSignIn(p)),
-              ),
-          ],
-        ),
       SettingsGroup(
         title: l.accountPassword,
         children: <Widget>[
@@ -763,25 +796,22 @@ class _AccountScreenState extends State<AccountScreen>
           ],
         ],
       ),
-      if (a.sessions case final sessions?)
+      // As the web's section: This Device as a chip, End All Others under
+      // the list, and a list that couldn't load says so here alone.
+      if (a.sessions.list case final sessions?)
         SettingsGroup(
           title: l.accountDevices,
           footer: l.accountDevicesBody,
-          action: sessions.any((s) => s['current'] != true)
-              ? TextButton(
-                  onPressed: () => unawaited(_endSignIn(null)),
-                  child: Text(l.accountDeviceEndAll),
-                )
-              : null,
           children: <Widget>[
             for (final s in sessions)
               SettingsRow(
                 icon: signedInIcon(s),
                 title: signedInName(l, s),
-                subtitle: <String>[
-                  if (s['current'] == true) l.accountDeviceThis,
-                  ...signedInLines(l, s),
-                ].join('\n'),
+                badge: s['current'] == true ? Pill(l.accountDeviceThis) : null,
+                subtitle: switch (signedInLines(l, s)) {
+                  final lines when lines.isEmpty => null,
+                  final lines => lines.join('\n'),
+                },
                 trailing: s['current'] == true
                     ? null
                     : OutlinedButton(
@@ -789,6 +819,28 @@ class _AccountScreenState extends State<AccountScreen>
                         child: Text(l.accountDeviceEnd),
                       ),
               ),
+            if (sessions.any((s) => s['current'] != true))
+              Padding(
+                padding: const EdgeInsets.all(Tk.s3),
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: OutlinedButton(
+                    onPressed: () => unawaited(_endSignIn(null)),
+                    child: Text(l.accountDeviceEndAll),
+                  ),
+                ),
+              ),
+          ],
+        )
+      else if (a.sessions.error case final error?)
+        SettingsGroup(
+          title: l.accountDevices,
+          footer: l.accountDevicesBody,
+          children: <Widget>[
+            LoadState(
+              error: _signInsLoading ? null : error,
+              onRetry: () => unawaited(_reloadSignIns()),
+            ),
           ],
         ),
     ];

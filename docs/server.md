@@ -355,8 +355,9 @@ with their recovery codes): the shield button beside them in **People**.
 everywhere your account is signed in: the browser or the Periscope app and
 its system ("Firefox on Linux", "Periscope on Android"), when it signed in,
 and when and from which address it was last used. The one you're looking
-from is marked **This Device**. **End** signs one out, and **End All
-Others** every one but this: each is signed out the next time it asks the
+from is marked **This Device**; a list that can't load says why there, with
+**Try Again**, and the rest of Account still opens. **End** signs one out,
+and **End All Others** (under the list) every one but this: each is signed out the next time it asks the
 server for anything, and both are recorded in Activity. What it has open
 ends at once, saying "You were signed out, so the session ended.": a web
 terminal, a remote desktop in the browser, and a session to a computer
