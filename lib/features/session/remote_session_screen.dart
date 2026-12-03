@@ -1430,7 +1430,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final scope = AppScope.of(context);
     final settings = scope.settings;
     String? folder;
-    if (host.shareFolder ?? settings.shareFolder) {
+    if (rdpSharesFolder && (host.shareFolder ?? settings.shareFolder)) {
       try {
         folder = (await transferFolder(settings)).path;
       } catch (_) {}
@@ -4988,6 +4988,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             // fetches files instead (Send Files, Browse Files).
             if (!_isVnc &&
                 !_isAgent &&
+                rdpSharesFolder &&
                 (_host.shareFolder ?? settings.shareFolder))
               item(
                 _SessionAction.sharedFiles,

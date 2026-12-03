@@ -4,6 +4,12 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/settings/settings_store.dart';
 
+/// Whether a remote desktop (RDP) session here can share the transfer folder
+/// as a drive: not in the Windows app, whose RDP has no drive back end
+/// (periscope-rdp's drive_backend), so Share a Folder and Shared Files
+/// aren't offered there.
+bool get rdpSharesFolder => !Platform.isWindows;
+
 /// The folder a remote desktop sees as a drive, for moving files between
 /// this device and the remote.
 ///

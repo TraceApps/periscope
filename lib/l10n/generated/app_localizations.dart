@@ -5074,6 +5074,12 @@ abstract class AppLocalizations {
   /// **'Remote desktops see Periscope\'s transfer folder as a drive, for moving files either way.'**
   String get settingsShareFolderBody;
 
+  /// No description provided for @settingsShareFolderWindows.
+  ///
+  /// In en, this message translates to:
+  /// **'The Windows app can\'t share a folder with a remote desktop. Send files to a computer with Periscope Agent with Send Files, or over SSH with Browse Files.'**
+  String get settingsShareFolderWindows;
+
   /// No description provided for @settingsChooseSendFolder.
   ///
   /// In en, this message translates to:

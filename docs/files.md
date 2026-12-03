@@ -182,5 +182,7 @@ file browser for those.
 from this device to a Windows remote as a drive: it appears under This PC as
 *Periscope on (your device)*, and at `\\tsclient\Periscope`. Files go in and
 out through **Shared Files** in the session menu. On a computer the folder
-is Periscope's folder in Downloads unless you choose another. (Periscope
-on Windows can't share a folder yet.)
+is Periscope's folder in Downloads unless you choose another. The Windows
+app can't share a folder with a remote desktop, so it doesn't offer Share a
+Folder or Shared Files (Settings says why); send files with Periscope Agent
+or over SSH instead.

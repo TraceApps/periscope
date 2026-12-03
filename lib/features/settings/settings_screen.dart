@@ -1,5 +1,6 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
 
+import '../transfer/transfer_folder.dart';
 import '../../core/platform/help_device.dart';
 import '../help/get_help_screen.dart';
 
@@ -1203,12 +1204,15 @@ class _SectionBody extends StatelessWidget {
           value: s.shareClipboard,
           onChanged: s.setShareClipboard,
         ),
+        // Off, and said why, where RDP can't share a folder (Windows).
         SettingsSwitch(
           icon: PsIcons.folderUser,
           title: context.l10n.settingsShareFolder,
-          subtitle: context.l10n.settingsShareFolderBody,
-          value: s.shareFolder,
-          onChanged: s.setShareFolder,
+          subtitle: rdpSharesFolder
+              ? context.l10n.settingsShareFolderBody
+              : context.l10n.settingsShareFolderWindows,
+          value: rdpSharesFolder && s.shareFolder,
+          onChanged: rdpSharesFolder ? s.setShareFolder : null,
         ),
         // Where saved files go: on a computer, the folder RDP shares too;
         // on a phone, one picked once (Periscope's own folder is what a

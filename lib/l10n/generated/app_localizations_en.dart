@@ -3047,6 +3047,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Remote desktops see Periscope\'s transfer folder as a drive, for moving files either way.';
 
   @override
+  String get settingsShareFolderWindows =>
+      'The Windows app can\'t share a folder with a remote desktop. Send files to a computer with Periscope Agent with Send Files, or over SSH with Browse Files.';
+
+  @override
   String get settingsChooseSendFolder => 'Choose Where to Send';
 
   @override

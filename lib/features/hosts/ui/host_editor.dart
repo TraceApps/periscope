@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../transfer/transfer_folder.dart';
 import '../../../app/app_scope.dart';
 import '../../backup/host_mirror.dart';
 import '../../../core/settings/settings_store.dart';
@@ -1155,6 +1156,8 @@ class _HostEditorState extends State<_HostEditor> {
           set: _keyboardLayout != null,
           clear: () => _keyboardLayout = null,
         ),
+        // Not where RDP can't share a folder (the Windows app).
+        if (rdpSharesFolder)
         _OverrideSpec(
           'folder',
           _Override<bool>(
