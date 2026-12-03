@@ -935,14 +935,15 @@ fn handle(app: &App, id: i64, text: &str) {
         }
         Some("update_status") => {
             let state = message["state"].as_str().unwrap_or("").to_owned();
-            let status = serde_json::json!({ "state": state, "percent": message["percent"], "detail": message["detail"] });
+            let detail = update_failure_words(message["detail"].as_str().unwrap_or(""));
+            let status = serde_json::json!({ "state": state, "percent": message["percent"], "detail": detail });
             if let Some(live) = app.agents.lock().unwrap().get_mut(&id) {
                 live.update = Some(status);
             }
             if state == "failed" {
                 let db = app.db.lock().unwrap();
                 let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
-                activity::record(&db, Actor::Nobody, "agent_update_failed", Some((id, &name)), serde_json::json!({ "why": message["detail"] }), &ClientIp::default());
+                activity::record(&db, Actor::Nobody, "agent_update_failed", Some((id, &name)), serde_json::json!({ "why": detail }), &ClientIp::default());
             }
         }
         // Upgrading to full access (asked for on its page): waiting for
@@ -1079,6 +1080,19 @@ fn handle(app: &App, id: i64, text: &str) {
 
 /// Someone started or stopped using computer [id] (as it says: through the
 /// server, or on its own network).
+/// Why an agent's update failed, with the way out where it's known. A
+/// Linux service installed by an agent of 1.0.0-dev15 or earlier can't write
+/// its own program (its unit makes /usr read-only to it), and nothing the
+/// server sends changes that: it has to be installed again once.
+fn update_failure_words(detail: &str) -> String {
+    if detail.contains("/usr/local/libexec/periscope-agent") && detail.contains("Read-only file system") {
+        return format!(
+            "{detail}. This computer's service was installed by an older agent that can't update itself: run the install command from Add a Computer on it once (or sudo periscope-agent install-service with the new agent), and later updates work."
+        );
+    }
+    detail.to_owned()
+}
+
 fn in_use(app: &App, id: i64, kind: &str, viewer: &str, seconds: i64) {
     let db = app.db.lock().unwrap();
     let name: String = db
@@ -1095,6 +1109,13 @@ fn in_use(app: &App, id: i64, kind: &str, viewer: &str, seconds: i64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_service_that_cant_update_itself_is_told_how_to_mend_it() {
+        let stuck = update_failure_words("can't write /usr/local/libexec/periscope-agent/periscope-agent.new: Read-only file system (os error 30)");
+        assert!(stuck.contains("install command from Add a Computer"), "{stuck}");
+        assert_eq!(update_failure_words("the download stopped coming"), "the download stopped coming");
+    }
 
     #[test]
     fn someone_being_helped_hands_over_once_at_a_time_and_never_on() {

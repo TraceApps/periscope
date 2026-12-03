@@ -176,6 +176,10 @@ fn run(args: &[String]) -> Result<()> {
         // The systemd unit the service installs, for packages (deb, rpm, AUR).
         #[cfg(target_os = "linux")]
         Some("print-service-unit") => print!("{}", hostd::unit_text()),
+        // An update's new build (or, going back, the one before), started
+        // by the service in a unit of its own: see hostd.rs.
+        #[cfg(target_os = "linux")]
+        Some("finish-update") => hostd::finish_update(args.iter().any(|a| a == "--back"))?,
         #[cfg(target_os = "linux")]
         Some("serve-system") => {
             hostd::set_system_mode();

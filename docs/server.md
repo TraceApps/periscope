@@ -1214,6 +1214,16 @@ then the build before it is put back and started, so an update can't strand
 a computer that nobody is at. (A build that stays up for a minute and a half
 is kept.)
 
+On Linux, the service can't change its own program (its unit keeps `/usr`
+and `/etc` read-only to it), so the new build puts itself in place from a
+unit of its own (`journalctl -u periscope-agent-update` shows how it went),
+brings the service's unit up to date and restarts the service. A Linux
+service installed by an agent of 1.0.0-dev15 or earlier can't update
+itself: its update fails with "Read-only file system". Run the install
+command from Add a Computer on that computer once (or
+`sudo periscope-agent install-service` with the new agent), and later
+updates work.
+
 **Deploy** shows each build (its size and the day it was made), each
 computer's agent version, and the deploy keys, each with its install
 command ready to copy; **Update All** and **New Deploy Key** sit beside

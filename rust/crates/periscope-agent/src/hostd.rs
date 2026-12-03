@@ -215,7 +215,7 @@ fn home_of(session: &Session) -> Vec<PathBuf> {
 
 pub const UNIT: &str = "periscope-agent-system.service";
 const UNIT_PATH: &str = "/etc/systemd/system/periscope-agent-system.service";
-const LIBEXEC: &str = "/usr/local/libexec/periscope-agent";
+pub const LIBEXEC: &str = "/usr/local/libexec/periscope-agent";
 pub const DATA: &str = "/var/lib/periscope-agent";
 
 /// Whether the system service is installed here.
@@ -394,6 +394,142 @@ pub fn uninstall_detached(forget: bool) -> Result<()> {
     Ok(())
 }
 
+// ---- Updating it ---------------------------------------------------------
+//
+// The service may not change its own program or unit (ProtectSystem=full:
+// /usr and /etc are read-only to it), so an update can't be put in place from
+// inside it. The service downloads and checks the new build into its data
+// folder, then starts that build in a unit of its own (as uninstall does):
+// it puts itself in place, keeps the one before, writes its own unit (so a
+// unit changed in a later build reaches computers already installed) and
+// restarts the service. Should it fail, it says why in a file the waiting
+// service reads. A build that then keeps failing to stay up is taken back
+// the same way, by the one before it.
+
+/// The service's program.
+pub fn program() -> PathBuf {
+    Path::new(LIBEXEC).join("periscope-agent")
+}
+
+fn staged() -> PathBuf {
+    Path::new(DATA).join("update.new")
+}
+
+fn update_result() -> PathBuf {
+    Path::new(DATA).join("update.result")
+}
+
+/// Keeps a downloaded, checked build in the data folder (root's only), for
+/// [update_detached].
+pub fn stage_update(body: &[u8]) -> Result<PathBuf> {
+    use std::os::unix::fs::PermissionsExt as _;
+    let staged = staged();
+    std::fs::write(&staged, body).with_context(|| format!("can't write {}", staged.display()))?;
+    std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o700))?;
+    Ok(staged)
+}
+
+/// How long the service waits for the new build to put itself in place
+/// (which restarts the service, ending this one) before calling it failed.
+const SWAP_WITHIN: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// Starts the build at [staged] as a unit of its own, which puts it in
+/// place and restarts the service; returns only if that failed.
+pub fn update_detached(staged: &Path) -> Result<()> {
+    let result = update_result();
+    let _ = std::fs::remove_file(&result);
+    let _ = Command::new("systemctl").args(["reset-failed", "periscope-agent-update.service"]).stderr(std::process::Stdio::null()).status();
+    let status = Command::new("systemd-run")
+        .args(["--no-block", "--collect", "--unit", "periscope-agent-update"])
+        .arg(staged)
+        .arg("finish-update")
+        .status()
+        .context("couldn't run systemd-run")?;
+    anyhow::ensure!(status.success(), "systemd-run didn't start the new build");
+    logln!("update: the new build is putting itself in place");
+    let began = std::time::Instant::now();
+    while began.elapsed() < SWAP_WITHIN {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        if let Ok(why) = std::fs::read_to_string(&result) {
+            let _ = std::fs::remove_file(&result);
+            let _ = std::fs::remove_file(staged);
+            anyhow::bail!("{}", why.trim());
+        }
+    }
+    let _ = std::fs::remove_file(staged);
+    anyhow::bail!("the new build didn't put itself in place within {} s, so this one was kept (journalctl -u periscope-agent-update says why)", SWAP_WITHIN.as_secs())
+}
+
+/// Starts the build before ([old]) as a unit of its own, which puts itself
+/// back in place of this one and restarts the service.
+pub fn go_back_detached(old: &Path) -> Result<()> {
+    let _ = Command::new("systemctl").args(["reset-failed", "periscope-agent-update.service"]).stderr(std::process::Stdio::null()).status();
+    let status = Command::new("systemd-run")
+        .args(["--no-block", "--collect", "--unit", "periscope-agent-update"])
+        .arg(old)
+        .args(["finish-update", "--back"])
+        .status()
+        .context("couldn't run systemd-run")?;
+    anyhow::ensure!(status.success(), "systemd-run didn't start the build before");
+    Ok(())
+}
+
+/// `finish-update`: run by [update_detached] from this new build, outside
+/// the service, as root. Puts this build in place, writes its unit, and
+/// restarts the service. With [back], run from the build before: puts that
+/// one back. A failure is written where the waiting service reads it.
+pub fn finish_update(back: bool) -> Result<()> {
+    anyhow::ensure!(is_root(), "only the service starts this");
+    let done = if back {
+        swap_back(&program())
+    } else {
+        std::env::current_exe().context("can't find this program").and_then(|me| swap_in(&me, &program(), Path::new(UNIT_PATH), &unit_text()))
+    };
+    let done = done.and_then(|unit_changed| {
+        if unit_changed {
+            systemctl(&["daemon-reload"])?;
+        }
+        let _ = std::fs::remove_file(staged());
+        systemctl(&["restart", UNIT])
+    });
+    if let Err(e) = &done
+        && !back
+    {
+        let _ = std::fs::write(update_result(), format!("{e:#}"));
+    }
+    done
+}
+
+/// Puts the build at [me] in place of the program at [bin] (the one
+/// before kept as `.old`, the new one on trial), and writes [unit] at
+/// [unit_path]. Whether the unit changed.
+fn swap_in(me: &Path, bin: &Path, unit_path: &Path, unit: &str) -> Result<bool> {
+    use std::os::unix::fs::PermissionsExt as _;
+    let new = bin.with_extension("new");
+    std::fs::copy(me, &new).with_context(|| format!("can't write {}", new.display()))?;
+    std::fs::set_permissions(&new, std::fs::Permissions::from_mode(0o755))?;
+    let old = bin.with_extension("old");
+    let _ = std::fs::remove_file(&old);
+    crate::update::put_in_place(bin, &new, &old, false, crate::update::REPLACE_PAUSE)?;
+    let changed = std::fs::read_to_string(unit_path).ok().as_deref() != Some(unit);
+    if changed {
+        std::fs::write(unit_path, unit).with_context(|| format!("can't write {}", unit_path.display()))?;
+    }
+    Ok(changed)
+}
+
+/// Puts the build before (`.old`) back in place of the program at [bin],
+/// which is kept as `.bad`.
+fn swap_back(bin: &Path) -> Result<bool> {
+    let (old, bad) = (bin.with_extension("old"), bin.with_extension("bad"));
+    anyhow::ensure!(old.exists(), "there's no build before to go back to");
+    let _ = std::fs::remove_file(&bad);
+    std::fs::rename(bin, &bad).with_context(|| format!("can't move {} aside", bin.display()))?;
+    std::fs::rename(&old, bin).with_context(|| format!("can't put {} back", old.display()))?;
+    let _ = std::fs::remove_file(crate::update::trial_marker(bin));
+    Ok(false)
+}
+
 /// Takes the service off: stopped, disabled, its program removed; [forget]
 /// also its data (this computer's identity with the server).
 pub fn uninstall(forget: bool) -> Result<()> {
@@ -558,6 +694,48 @@ pub fn connection_owner(peer_port: u16, server_port: u16) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_update_puts_itself_in_place_with_its_unit_and_can_go_back() {
+        // The service's program folder and unit, in a folder of their own.
+        let dir = std::env::temp_dir().join(format!("periscope-swap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (bin, unit, staged) = (dir.join("periscope-agent"), dir.join("agent.service"), dir.join("update.new"));
+        std::fs::write(&bin, "one").unwrap();
+        std::fs::write(&unit, "[Service]\nProtectSystem=full\n").unwrap();
+        std::fs::write(&staged, "two").unwrap();
+        // The new build in place, the one before kept, on trial, its unit
+        // written (an older install's unit is brought up to date).
+        assert!(swap_in(&staged, &bin, &unit, "new unit").unwrap());
+        assert_eq!(std::fs::read_to_string(&bin).unwrap(), "two");
+        assert_eq!(std::fs::read_to_string(bin.with_extension("old")).unwrap(), "one");
+        assert_eq!(std::fs::read_to_string(&unit).unwrap(), "new unit");
+        assert!(crate::update::trial_marker(&bin).exists());
+        use std::os::unix::fs::PermissionsExt as _;
+        assert_eq!(std::fs::metadata(&bin).unwrap().permissions().mode() & 0o777, 0o755);
+        // The same unit again: no reload needed.
+        std::fs::write(&staged, "three").unwrap();
+        std::fs::write(bin.with_extension("old"), "one").unwrap();
+        assert!(!swap_in(&staged, &bin, &unit, "new unit").unwrap());
+        // It kept failing: the one before goes back, the bad one aside.
+        std::fs::write(bin.with_extension("old"), "two").unwrap();
+        swap_back(&bin).unwrap();
+        assert_eq!(std::fs::read_to_string(&bin).unwrap(), "two");
+        assert_eq!(std::fs::read_to_string(bin.with_extension("bad")).unwrap(), "three");
+        assert!(!crate::update::trial_marker(&bin).exists());
+        // Nothing to go back to: said, and nothing moved.
+        assert!(swap_back(&bin).is_err());
+        assert_eq!(std::fs::read_to_string(&bin).unwrap(), "two");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_service_keeps_its_trial_marker_where_it_may_write() {
+        // ProtectSystem=full: its program folder is read-only to it.
+        assert_eq!(crate::update::trial_marker(&program()), Path::new(DATA).join("update.trial"));
+        assert_eq!(crate::update::trial_marker(Path::new("/home/a/.local/bin/periscope-agent")), Path::new("/home/a/.local/bin/periscope-agent.trial"));
+    }
 
     #[test]
     fn a_session_is_read_from_loginctl() {

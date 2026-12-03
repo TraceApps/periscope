@@ -193,6 +193,15 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
     if !runs_here(&body) {
         bail!("the download isn't a program for this computer (the server sent another platform's build)");
     }
+    // The Linux service may not change its own program (ProtectSystem): the
+    // new build puts itself in place from a unit of its own (hostd.rs).
+    #[cfg(target_os = "linux")]
+    if crate::hostd::system_mode() {
+        let staged = crate::hostd::stage_update(&body)?;
+        wait_for_nobody(status);
+        report("installing", None, "");
+        return crate::hostd::update_detached(&staged);
+    }
     // Beside this program, so putting it in place is one rename.
     let new = exe.with_extension("new");
     std::fs::write(&new, &body).with_context(|| format!("can't write {}", new.display()))?;
@@ -201,16 +210,7 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
         use std::os::unix::fs::PermissionsExt as _;
         std::fs::set_permissions(&new, std::fs::Permissions::from_mode(0o755))?;
     }
-    // Nobody's session is cut short for it.
-    let mut said = false;
-    while status.lock().unwrap().viewer.is_some() {
-        if !said {
-            logln!("update: waiting until nobody's connected");
-            report("waiting", None, "until nobody is connected");
-            said = true;
-        }
-        std::thread::sleep(Duration::from_secs(5));
-    }
+    wait_for_nobody(status);
     // The one before is kept (as `.old`), with a marker saying a new build
     // is on trial: if it keeps failing to stay up, startup_check puts the old
     // one back. Windows won't write over a running program, but will rename it.
@@ -268,11 +268,24 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
     }
 }
 
+/// Nobody's session is cut short for an update.
+fn wait_for_nobody(status: &Mutex<Status>) {
+    let mut said = false;
+    while status.lock().unwrap().viewer.is_some() {
+        if !said {
+            logln!("update: waiting until nobody's connected");
+            report("waiting", None, "until nobody is connected");
+            said = true;
+        }
+        std::thread::sleep(Duration::from_secs(5));
+    }
+}
+
 /// How often putting the new build in place is tried, and how long
 /// between: something else may hold a file just written for a moment (a
 /// virus scanner reading it).
 const REPLACE_TRIES: u32 = 10;
-const REPLACE_PAUSE: Duration = Duration::from_millis(300);
+pub(crate) const REPLACE_PAUSE: Duration = Duration::from_millis(300);
 
 /// Puts the build at [new] in place of the program at [exe], the one
 /// before kept at [old], and marks it as on trial. [aside] is Windows's
@@ -286,7 +299,7 @@ const REPLACE_PAUSE: Duration = Duration::from_millis(300);
 /// seconds. Should the second rename fail all the same, the one before is
 /// moved back. Elsewhere the one before is copied to [old] and replaced in
 /// one step.
-fn put_in_place(exe: &std::path::Path, new: &std::path::Path, old: &std::path::Path, aside: bool, pause: Duration) -> Result<()> {
+pub(crate) fn put_in_place(exe: &std::path::Path, new: &std::path::Path, old: &std::path::Path, aside: bool, pause: Duration) -> Result<()> {
     if !aside {
         std::fs::copy(exe, old).with_context(|| format!("can't keep {}", old.display()))?;
         let _ = std::fs::write(trial_marker(exe), "0");
@@ -344,7 +357,13 @@ fn put_in_place(exe: &std::path::Path, new: &std::path::Path, old: &std::path::P
 }
 
 /// Present while a new build is on trial: how many times it has started.
-fn trial_marker(exe: &std::path::Path) -> std::path::PathBuf {
+/// The Linux service's program folder is read-only to it, so its marker is
+/// in its data folder.
+pub(crate) fn trial_marker(exe: &std::path::Path) -> std::path::PathBuf {
+    #[cfg(target_os = "linux")]
+    if exe.starts_with(crate::hostd::LIBEXEC) {
+        return std::path::Path::new(crate::hostd::DATA).join("update.trial");
+    }
     exe.with_extension("trial")
 }
 
@@ -415,6 +434,14 @@ pub fn startup_check() {
     if judge(tries, old.exists()) == Trial::GoBack {
         logln!("update: this build failed to stay up {tries} times; going back to the one before");
         let _ = std::fs::remove_file(&marker);
+        // The service can't rename its own program: the one before does it.
+        #[cfg(target_os = "linux")]
+        if crate::hostd::system_mode() {
+            if let Err(e) = crate::hostd::go_back_detached(&old) {
+                logln!("update: couldn't go back: {e:#}");
+            }
+            return;
+        }
         let bad = exe.with_extension("bad");
         let _ = std::fs::remove_file(&bad);
         if std::fs::rename(&exe, &bad).is_ok() && std::fs::rename(&old, &exe).is_ok() {
