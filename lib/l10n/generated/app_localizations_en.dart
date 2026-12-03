@@ -11042,6 +11042,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get getHelpStop => 'Stop';
 
   @override
+  String get getHelpOnTitle => 'Get Help Is On';
+
+  @override
+  String getHelpOnBody(String inviter) {
+    return 'Periscope is waiting for $inviter. Tap Stop to end it.';
+  }
+
+  @override
+  String get getHelpSharingChannel => 'Screen Sharing (Get Help)';
+
+  @override
+  String get getHelpAlertsChannel => 'Get Help Messages';
+
+  @override
+  String getHelpAskAgainTitle(String by) {
+    return '$by Wants to See Your Screen';
+  }
+
+  @override
+  String get getHelpAskAgainBody => 'Open Periscope to allow or deny it.';
+
+  @override
+  String get getHelpReply => 'Reply';
+
+  @override
+  String get getHelpNotificationsOff =>
+      'Notifications are off for Periscope, so Stop is only here, and you won\'t see messages or questions while you\'re in another app. You can turn them on in Settings > Apps > Periscope > Notifications.';
+
+  @override
+  String get getHelpStillAllowed =>
+      'Periscope can still do these. Turn off what you don\'t need for anything else:';
+
+  @override
+  String get getHelpStillControl => 'Tap and type (Accessibility)';
+
+  @override
+  String get getHelpStillAllFiles => 'All Files Access';
+
+  @override
+  String get getHelpStillOverlay => 'Display Over Other Apps';
+
+  @override
+  String get getHelpTurnOff => 'Turn Off';
+
+  @override
   String get getHelpStopSharing => 'Stop Sharing';
 
   @override

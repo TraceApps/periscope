@@ -17559,6 +17559,84 @@ abstract class AppLocalizations {
   /// **'Stop'**
   String get getHelpStop;
 
+  /// No description provided for @getHelpOnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Help Is On'**
+  String get getHelpOnTitle;
+
+  /// No description provided for @getHelpOnBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope is waiting for {inviter}. Tap Stop to end it.'**
+  String getHelpOnBody(String inviter);
+
+  /// No description provided for @getHelpSharingChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen Sharing (Get Help)'**
+  String get getHelpSharingChannel;
+
+  /// No description provided for @getHelpAlertsChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Help Messages'**
+  String get getHelpAlertsChannel;
+
+  /// No description provided for @getHelpAskAgainTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{by} Wants to See Your Screen'**
+  String getHelpAskAgainTitle(String by);
+
+  /// No description provided for @getHelpAskAgainBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Periscope to allow or deny it.'**
+  String get getHelpAskAgainBody;
+
+  /// No description provided for @getHelpReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get getHelpReply;
+
+  /// No description provided for @getHelpNotificationsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off for Periscope, so Stop is only here, and you won\'t see messages or questions while you\'re in another app. You can turn them on in Settings > Apps > Periscope > Notifications.'**
+  String get getHelpNotificationsOff;
+
+  /// No description provided for @getHelpStillAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope can still do these. Turn off what you don\'t need for anything else:'**
+  String get getHelpStillAllowed;
+
+  /// No description provided for @getHelpStillControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap and type (Accessibility)'**
+  String get getHelpStillControl;
+
+  /// No description provided for @getHelpStillAllFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'All Files Access'**
+  String get getHelpStillAllFiles;
+
+  /// No description provided for @getHelpStillOverlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Display Over Other Apps'**
+  String get getHelpStillOverlay;
+
+  /// No description provided for @getHelpTurnOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn Off'**
+  String get getHelpTurnOff;
+
   /// No description provided for @getHelpStopSharing.
   ///
   /// In en, this message translates to:

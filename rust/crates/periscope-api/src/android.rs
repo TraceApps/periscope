@@ -111,6 +111,13 @@ pub extern "system" fn Java_app_periscope_periscope_HelpCapture_nativeSound(
     host.sound(&pcm);
 }
 
+/// Ends the help session (the helper is told), from Kotlin: Periscope was
+/// swiped away from Recents, and the app's own side may never run again.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_app_periscope_periscope_HelpCapture_nativeHelpStop(_env: jni::JNIEnv, _class: jni::objects::JClass) {
+    crate::api::help::help_stop();
+}
+
 /// Whether the encoder should make its next picture a keyframe: a helper
 /// just came in, or lost a packet it can't do without.
 #[unsafe(no_mangle)]

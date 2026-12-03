@@ -153,12 +153,22 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps remote desktop, VNC and SSH connections the user opened running while the app is in the background." />
         </service>
-        <!-- Get Help: holds the screen capture up while a helper watches,
-             with the notification that says so and a Stop. -->
+        <!-- Get Help: holds the session up from Start to its end (specialUse:
+             no fixed type describes waiting for a helper), and the screen
+             capture while a helper watches (mediaProjection), with the
+             notification that says so and a Stop. -->
         <service
             android:name=".HelpCaptureService"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
+            android:foregroundServiceType="mediaProjection|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps a Get Help session the user started running while they use other apps, so their helper's messages and return reach them, until they press Stop." />
+        </service>
+        <!-- Get Help: a chat reply typed in its notification. -->
+        <receiver
+            android:name=".HelpReplyReceiver"
+            android:exported="false" />
         <!-- Get Help: the helper's taps and typing, only when the person has
              turned it on in Settings > Accessibility, and only during a
              session they started. Only the system can bind it. -->

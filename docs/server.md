@@ -906,9 +906,23 @@ as you were, without asking them again (the same tab or app session; a new
 connection beside one that still works, after a network change, takes its
 place quietly); later, they're asked again. Someone else connecting (or
 your other tab) is asked first whether to take over, and you go on
-watching until they're let in. Nothing stays behind but the files you sent (in their Downloads):
-when either of you ends it, the phone forgets the server, leaves the list,
-and what they shared is gone from Periscope.
+watching until they're let in.
+
+On the way in, Periscope asks to post notifications (Android 13 and
+later): from **Start** to the end, a notification says Get Help is on, with
+**Stop**, and while they're in another app (as they mostly are while being
+helped) your messages arrive as notifications they can answer there, and if
+you come back after a drop and are asked about again, a notification says
+so (tapping opens Periscope, where Allow and Deny are). With notifications
+turned off, the app says that Stop is only in Periscope.
+
+When either of you ends it, the phone forgets the server and leaves the
+list at once, and what they shared is gone from Periscope; the files you
+sent stay in their Downloads. Control (Accessibility) turns itself off, and
+Periscope forgets anything typed into a password field. Android won't let
+an app take back **All Files Access** or **Display Over Other Apps** by
+itself, so the ended page lists whichever is still allowed, each with
+**Turn Off**, which opens its setting.
 
 **Files and sound with a phone:** **Send Files** puts files on the phone
 (dropped on the picture too); they're saved in its Downloads, and the

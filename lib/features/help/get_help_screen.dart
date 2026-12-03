@@ -98,7 +98,24 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
   /// Back from Settings: control may have been turned on.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_session.refreshControl());
+    if (state != AppLifecycleState.resumed) return;
+    unawaited(_session.refreshControl());
+    // Back in Periscope: what the notifications said is on screen now; and
+    // back from turning a setting off, the ended page's list follows.
+    if (HelpDevice.supported) unawaited(HelpDevice.clearAlerts());
+    unawaited(_session.recheckAllowed());
+  }
+
+  /// Notifications off (Android 13 and later): where Stop is, and that
+  /// nothing reaches the person in another app.
+  Widget _notificationsOff(BuildContext context) {
+    if (!_session.notificationsOff) return const SizedBox.shrink();
+    final t = Theme.of(context).textTheme;
+    final c = PsColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Tk.s4),
+      child: Text(context.l10n.getHelpNotificationsOff, style: t.bodyMedium?.copyWith(color: c.textSecondary)),
+    );
   }
 
   void _changed() {
@@ -355,6 +372,7 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
     final who = _session.inviter ?? l.getHelpSomeone;
     return <Widget>[
       _heading(context, PsIcons.headset, l.getHelpWaitingTitle(who), l.getHelpWaitingBody, mark: true),
+      _notificationsOff(context),
       _control(context),
       const SizedBox(height: Tk.s4),
       Align(
@@ -640,9 +658,30 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
 
   List<Widget> _ended(BuildContext context) {
     final l = context.l10n;
+    final t = Theme.of(context).textTheme;
+    final c = PsColors.of(context);
     final who = _session.inviter ?? l.getHelpSomeone;
+    // What Periscope may still do that Android won't let it turn off
+    // itself: each named, with the setting that turns it off.
+    final still = _session.stillAllowed;
+    Widget row(String name, Future<void> Function() open) => Padding(
+      padding: const EdgeInsets.only(top: Tk.s2),
+      child: Row(
+        children: <Widget>[
+          Expanded(child: Text(name, style: t.bodyMedium)),
+          OutlinedButton(onPressed: () => unawaited(open()), child: Text(l.getHelpTurnOff)),
+        ],
+      ),
+    );
     return <Widget>[
       _heading(context, PsIcons.checkCircle, l.getHelpEndedTitle, _session.endedByHelper ? l.getHelpEndedHelper(who) : l.getHelpEndedHere),
+      if (still.isNotEmpty) ...<Widget>[
+        Text(l.getHelpStillAllowed, style: t.bodyMedium?.copyWith(color: c.textSecondary)),
+        if (still.contains('control')) row(l.getHelpStillControl, HelpDevice.openControlSettings),
+        if (still.contains('allFiles')) row(l.getHelpStillAllFiles, HelpDevice.openAllFilesSettings),
+        if (still.contains('overlay')) row(l.getHelpStillOverlay, HelpDevice.openPointSettings),
+        const SizedBox(height: Tk.s5),
+      ],
       Align(
         alignment: Alignment.center,
         child: FilledButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(l.manageDone)),

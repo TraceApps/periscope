@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
@@ -164,6 +165,16 @@ class HelpSession extends ChangeNotifier {
 
   /// Whether control is turned on in Settings (Accessibility).
   bool controlOn = false;
+
+  /// Android 13 and later with notifications off for Periscope: its Stop,
+  /// and word of a helper's message or question while the person is in
+  /// another app, can't show, and the page says so.
+  bool notificationsOff = false;
+
+  /// What Periscope is still allowed once it's over, that Android won't let
+  /// it turn off itself (the ended page lists them, each with its setting):
+  /// "control", "allFiles", "overlay".
+  Set<String> stillAllowed = const <String>{};
 
   /// Whether the person let the helper only watch.
   bool viewOnly = false;
@@ -346,6 +357,10 @@ class HelpSession extends ChangeNotifier {
       _filesDir = _filesDirGiven ?? (_device ? '${(await getApplicationSupportDirectory()).path}/help-files' : null);
       // Nothing left from a session before.
       _clearFiles();
+      // Asked on the way in, so the session's notification (with Stop)
+      // shows, and the helper's messages and questions reach the person in
+      // another app.
+      notificationsOff = _device && !await HelpDevice.askNotifications();
       controlOn = _device && await HelpDevice.controlEnabled();
       canPoint = _device && await HelpDevice.canPoint();
       _about = <String, Object?>{
@@ -370,7 +385,18 @@ class HelpSession extends ChangeNotifier {
       inviter = enrolled['owner'] as String? ?? inviter;
       if (_deviceId == null || _secret == null) throw HelpException(tr.serverAnswered(200));
       _events = _bridge.start(identity.text, jsonEncode(_about), _filesDir ?? '').listen(_event);
-      if (_device) HelpDevice.onCaptureStopped(() => unawaited(end()));
+      if (_device) {
+        HelpDevice.listen(stopped: () => unawaited(end()), reply: say);
+        // Kept running from now to the end, with its notification, so the
+        // helper's return or a message still reaches the phone while the
+        // person is in another app.
+        await HelpDevice.keepSession(
+          title: tr.getHelpOnTitle,
+          text: tr.getHelpOnBody(inviter ?? tr.getHelpSomeone),
+          stop: tr.getHelpStop,
+          channelName: tr.getHelpSharingChannel,
+        );
+      }
       _set(HelpStage.waiting);
       unawaited(_keepConnected());
     } on HelpException catch (e) {
@@ -471,6 +497,16 @@ class HelpSession extends ChangeNotifier {
         asking = (by: by, code: code);
         viewOnly = false;
         _set(HelpStage.asking);
+        // In another app (as during help, mostly): said in a notification
+        // that opens Periscope, where Allow and Deny are.
+        if (_device && _away) {
+          unawaited(HelpDevice.alert(
+            kind: 'ask',
+            title: tr.getHelpAskAgainTitle(by),
+            text: tr.getHelpAskAgainBody,
+            channelName: tr.getHelpAlertsChannel,
+          ));
+        }
       case rust.HelpEvent_Watching(:final by, :final viewOnly):
         watcher = by;
         // As they were let in: a helper back after a drop keeps what
@@ -487,6 +523,7 @@ class HelpSession extends ChangeNotifier {
               title: tr.getHelpSharingTitle(by),
               text: tr.getHelpSharingBody,
               stop: tr.getHelpStop,
+              channelName: tr.getHelpSharingChannel,
             );
             // Ended while Android asked: nothing left to share with.
             if (_over) {
@@ -547,6 +584,16 @@ class HelpSession extends ChangeNotifier {
       case rust.HelpEvent_Chat(:final from, :final text):
         chat.add(HelpChatLine(mine: false, from: from, text: text));
         notifyListeners();
+        // In another app: a notification, answered where it's read.
+        if (_device && _away) {
+          unawaited(HelpDevice.alert(
+            kind: 'chat',
+            title: from,
+            text: text,
+            channelName: tr.getHelpAlertsChannel,
+            reply: tr.getHelpReply,
+          ));
+        }
       default:
         if (canControl && _device) await HelpDevice.gesture(gesture(e));
     }
@@ -596,6 +643,7 @@ class HelpSession extends ChangeNotifier {
         title: tr.getHelpSharingTitle(ask.by),
         text: tr.getHelpSharingBody,
         stop: tr.getHelpStop,
+        channelName: tr.getHelpSharingChannel,
       );
       // Ended while Android asked: nothing left to share with.
       if (_over) {
@@ -760,11 +808,27 @@ class HelpSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether Periscope isn't what the person is looking at (they're in
+  /// another app): what the helper says is put in a notification.
+  bool get _away {
+    final state = away ?? WidgetsBinding.instance.lifecycleState;
+    return state != null && state != AppLifecycleState.resumed;
+  }
+
+  /// For tests: the app's state, in place of the binding's.
+  @visibleForTesting
+  AppLifecycleState? away;
+
   /// Ends the session: the helper is told, the screen stops being shared.
   /// [byHelper]: they ended it (or it ran out), not the person here.
   Future<void> end({bool byHelper = false}) async {
     if (_over) return;
     _over = true;
+    // Ended here: the server's told at once, so the phone leaves the
+    // helper's list and the session's end is when it ended (not ten
+    // minutes later, when it would give up on the phone). If it can't be
+    // told, it gives up as before.
+    if (!byHelper) _leaving = _leaveServer();
     endedByHelper = byHelper;
     asking = null;
     watcher = null;
@@ -778,10 +842,14 @@ class HelpSession extends ChangeNotifier {
     await _socket?.close();
     _socket = null;
     if (_device) {
-      HelpDevice.onCaptureStopped(null);
+      HelpDevice.listen();
       // Always: nothing's left wanting sound for a later session.
       await HelpDevice.stopSound();
-      await HelpDevice.stopCapture();
+      final left = await HelpDevice.endSession();
+      stillAllowed = <String>{
+        for (final e in left.entries)
+          if (e.value) e.key,
+      };
     }
     soundOn = false;
     // What was shared goes (what was sent stays in Downloads).
@@ -792,10 +860,43 @@ class HelpSession extends ChangeNotifier {
   /// Whether the helper ended it ([end]).
   bool endedByHelper = false;
 
+  Future<void>? _leaving;
+
+  /// DELETE /api/agent, as this device: the help session's over.
+  Future<void> _leaveServer() async {
+    final id = _deviceId, secret = _secret, base = server;
+    if (id == null || secret == null || base == null) return;
+    try {
+      final request = http.Request('DELETE', Uri.parse('$base/api/agent'))
+        ..headers['Authorization'] = 'Bearer $id.$secret';
+      await (await _client.send(request).timeout(const Duration(seconds: 10))).stream.drain<void>();
+    } on Object {
+      // Unreachable: the server gives up on the phone in its own time.
+    }
+  }
+
+  /// What's still allowed, checked again (back from Settings on the ended
+  /// page): a setting turned off leaves the list.
+  Future<void> recheckAllowed() async {
+    if (!_device || stillAllowed.isEmpty) return;
+    final now = await HelpDevice.stillAllowed();
+    stillAllowed = <String>{
+      for (final e in now.entries)
+        if (e.value && stillAllowed.contains(e.key)) e.key,
+    };
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     unawaited(end());
-    _client.close();
+    // Once the server's been told (or given up on).
+    final leaving = _leaving;
+    if (leaving == null) {
+      _client.close();
+    } else {
+      unawaited(leaving.whenComplete(_client.close));
+    }
     super.dispose();
   }
 }

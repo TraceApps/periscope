@@ -41,6 +41,10 @@ object HelpCapture {
 
     @JvmStatic external fun nativeWantsKeyframe(): Boolean
 
+    /** Ends the help session in Rust (the helper told), for when the app's
+     *  own side may never get to (Periscope swiped away from Recents). */
+    @JvmStatic external fun nativeHelpStop()
+
     @JvmStatic external fun nativeSound(buffer: ByteBuffer, size: Int)
 
     /** The device's sound, shared (Android 10 and later): what apps play,

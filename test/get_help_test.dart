@@ -53,7 +53,7 @@ class _Bridge extends HelpBridge {
 
 /// A server with one help link: code 123456789, token TOKEN, made by Jo.
 MockClient _server({bool used = false, List<String>? seen}) => MockClient((r) async {
-  seen?.add('${r.method} ${r.url.path}');
+  seen?.add('${r.method} ${r.url.path}${r.method == 'DELETE' ? ' ${r.headers['Authorization']}' : ''}');
   switch ('${r.method} ${r.url.path}') {
     case 'POST /api/help-code':
       final code = (jsonDecode(r.body) as Map)['code'];
@@ -389,6 +389,86 @@ void main() {
       await s.end();
       expect(calls, contains('stopSound'));
       expect(s.soundOn, isFalse);
+    });
+
+    test('notifications are asked for on the way in, the session is kept from Start, and the helper reaches the person in another app', () async {
+      final bridge = _Bridge();
+      final s = await _waiting(bridge, device: true);
+      expect(calls.indexOf('askNotifications'), lessThan(calls.indexOf('keepSession')));
+      // Not allowed (the mock says nothing): the page says where Stop is.
+      expect(s.notificationsOff, isTrue);
+      // In Periscope: nothing in the notifications.
+      s.away = AppLifecycleState.resumed;
+      bridge.events.add(const rust.HelpEvent.chat(from: 'Jo', text: 'tap the blue button'));
+      await pumpEventQueue();
+      expect(calls, isNot(contains('alert')));
+      // In another app: the chat, and a question when they're back.
+      s.away = AppLifecycleState.paused;
+      bridge.events.add(const rust.HelpEvent.chat(from: 'Jo', text: 'tap the blue button'));
+      bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '123 456'));
+      await pumpEventQueue();
+      expect(calls.where((c) => c == 'alert'), hasLength(2));
+      // A reply typed in the notification goes to the helper.
+      await s.answer(allow: true);
+      bridge.events.add(const rust.HelpEvent.watching(by: 'Jo', viewOnly: false));
+      await pumpEventQueue();
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+        HelpDevice.channel.name,
+        HelpDevice.channel.codec.encodeMethodCall(const MethodCall('chatReply', 'done')),
+        (_) {},
+      );
+      expect(bridge.calls, contains('chat done'));
+      await s.end();
+    });
+
+    test('at the end, control turns off, and what Android keeps allowed is listed; the server is told at once', () async {
+      final seen = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(HelpDevice.channel, (call) async {
+        calls.add(call.method);
+        return switch (call.method) {
+          'device' => <String, Object?>{'model': 'Pixel 9', 'manufacturer': 'Google', 'release': '16', 'sdk': 36, 'width': 1080, 'height': 2400},
+          'askNotifications' => true,
+          'endSession' => <String, bool>{'allFiles': true, 'overlay': false},
+          'stillAllowed' => <String, bool>{'control': false, 'allFiles': false, 'overlay': false},
+          _ => null,
+        };
+      });
+      final s = HelpSession(
+        client: _server(seen: seen),
+        bridge: _Bridge(),
+        deviceSupported: true,
+        filesDir: Directory.systemTemp.createTempSync('periscope-help').path,
+        connect: (_, _) => Completer<WebSocket>().future,
+      );
+      await s.check(address: '192.0.2.4', code: '123456789');
+      await s.begin();
+      expect(s.notificationsOff, isFalse);
+      await s.end();
+      await pumpEventQueue();
+      expect(calls, contains('endSession'));
+      expect(calls, isNot(contains('stopCapture')));
+      expect(s.stillAllowed, <String>{'allFiles'});
+      expect(seen, contains('DELETE /api/agent Bearer 7.s3cret'));
+      // Turned off in Settings, and back: the list follows.
+      await s.recheckAllowed();
+      expect(s.stillAllowed, isEmpty);
+    });
+
+    test("ended by the helper, the server isn't told again", () async {
+      final seen = <String>[];
+      final server = _server(seen: seen);
+      final s = HelpSession(
+        client: server,
+        bridge: _Bridge(),
+        deviceSupported: true,
+        filesDir: Directory.systemTemp.createTempSync('periscope-help').path,
+        connect: (_, _) => Completer<WebSocket>().future,
+      );
+      await s.check(address: '192.0.2.4', code: '123456789');
+      await s.begin();
+      await s.end(byHelper: true);
+      await pumpEventQueue();
+      expect(seen.where((e) => e.startsWith('DELETE')), isEmpty);
     });
 
     test("pointing shows only where it can; the helper is told when it can't", () async {

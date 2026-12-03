@@ -163,6 +163,15 @@ class HelpControl : AccessibilityService() {
         return set
     }
 
+    /** The session's over: what was typed into a password field is
+     *  forgotten, and control turns itself off (Android 7 and later), so
+     *  nothing of it stays on after help. */
+    fun done() {
+        secretField = null
+        secret = ""
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) disableSelf()
+    }
+
     companion object {
         @Volatile var instance: HelpControl? = null
 

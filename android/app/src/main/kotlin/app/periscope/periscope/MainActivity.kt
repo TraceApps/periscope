@@ -60,6 +60,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingCapture: Pair<MethodChannel.Result, Map<*, *>>? = null
     /** Storage asked for (before Android 11, its prompt): the answer. */
     private var pendingStorage: MethodChannel.Result? = null
+    private var pendingNotifications: MethodChannel.Result? = null
     /** Files the person is picking to share: the answer, and where they go. */
     private var pendingPick: Pair<MethodChannel.Result, java.io.File>? = null
 
@@ -355,6 +356,7 @@ class MainActivity : FlutterFragmentActivity() {
             setMethodCallHandler { call, result -> onHelp(call.method, call.arguments, result) }
         }
         HelpCaptureService.onStopped = { runOnUiThread { help?.invokeMethod("captureStopped", null) } }
+        HelpAlerts.onReply = { text -> runOnUiThread { help?.invokeMethod("chatReply", text) } }
         // Launcher shortcuts and the Wake-on-LAN tile, managed from Dart.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/shortcuts")
             .setMethodCallHandler { call, result ->
@@ -1033,6 +1035,77 @@ class MainActivity : FlutterFragmentActivity() {
                 HelpCaptureService.stop(this)
                 result.success(null)
             }
+            // Get Help on: kept in the foreground, with its notification,
+            // until it ends (see HelpCaptureService).
+            "keepSession" -> {
+                HelpCaptureService.keep(this, HelpCaptureService.Kept(
+                    a["title"] as? String ?: "",
+                    a["text"] as? String ?: "",
+                    a["stop"] as? String ?: "",
+                    a["channel"] as? String ?: "",
+                ))
+                result.success(null)
+            }
+            // The session's over: nothing shared or kept, nothing to say,
+            // control turned off and its password forgotten; what Periscope
+            // is still allowed that Android won't let it turn off itself.
+            "endSession" -> {
+                pendingCapture?.first?.success(false)
+                pendingCapture = null
+                HelpPointer.remove()
+                HelpCaptureService.end(this)
+                HelpAlerts.clear(this)
+                HelpControl.instance?.done()
+                result.success(mapOf(
+                    "allFiles" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && android.os.Environment.isExternalStorageManager()),
+                    "overlay" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && android.provider.Settings.canDrawOverlays(this)),
+                ))
+            }
+            // What's still allowed, checked again (back from Settings).
+            "stillAllowed" -> result.success(mapOf(
+                "control" to HelpControl.enabled(this),
+                "allFiles" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && android.os.Environment.isExternalStorageManager()),
+                "overlay" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && android.provider.Settings.canDrawOverlays(this)),
+            ))
+            "openAllFilesSettings" -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    try {
+                        startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:$packageName")))
+                    } catch (e: android.content.ActivityNotFoundException) {
+                        startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                    }
+                }
+                result.success(null)
+            }
+            // Android 13 and later: asked on the way into Get Help, so its
+            // notification (with Stop) shows. Whether it may.
+            "askNotifications" -> {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+                    result.success(true)
+                } else {
+                    pendingNotifications?.success(false)
+                    pendingNotifications = result
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 79)
+                }
+            }
+            // While the person is in another app: the helper asking again,
+            // or chat (answered from the notification).
+            "alert" -> {
+                HelpAlerts.show(
+                    this,
+                    a["kind"] as? String ?: "chat",
+                    a["title"] as? String ?: "",
+                    a["text"] as? String ?: "",
+                    a["channel"] as? String ?: "",
+                    a["reply"] as? String ?: "",
+                )
+                result.success(null)
+            }
+            "clearAlerts" -> {
+                HelpAlerts.clear(this)
+                result.success(null)
+            }
             "toBack" -> {
                 moveTaskToBack(true)
                 result.success(null)
@@ -1157,6 +1230,7 @@ class MainActivity : FlutterFragmentActivity() {
                 words["title"] as? String ?: "",
                 words["text"] as? String ?: "",
                 words["stop"] as? String ?: "",
+                words["channel"] as? String ?: "Screen Sharing (Get Help)",
             )
             result.success(true)
             return
@@ -1214,6 +1288,11 @@ class MainActivity : FlutterFragmentActivity() {
         if (requestCode == 77) {
             pendingStorage?.success(storageAccess())
             pendingStorage = null
+        }
+        if (requestCode == 79) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) SessionService.repost(this)
+            pendingNotifications?.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            pendingNotifications = null
         }
     }
 

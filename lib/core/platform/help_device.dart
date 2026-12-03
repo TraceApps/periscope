@@ -18,17 +18,75 @@ class HelpDevice {
   /// Only Android shares its screen this way.
   static bool get supported => !kIsWeb && Platform.isAndroid;
 
-  /// Called when sharing stopped from outside the app (the system's own
-  /// Stop sharing, or the notification's Stop).
-  static void onCaptureStopped(VoidCallback? stopped) {
+  /// [stopped] when sharing stopped from outside the app (the system's own
+  /// Stop sharing, or the notification's Stop); [reply] with a chat reply
+  /// typed in a notification. Null for neither.
+  static void listen({VoidCallback? stopped, void Function(String text)? reply}) {
     channel.setMethodCallHandler(
-      stopped == null
+      stopped == null && reply == null
           ? null
           : (call) async {
-              if (call.method == 'captureStopped') stopped();
+              if (call.method == 'captureStopped') stopped?.call();
+              if (call.method == 'chatReply' && call.arguments is String) reply?.call(call.arguments as String);
             },
     );
   }
+
+  /// Android 13 and later: asks to post notifications (the session's, with
+  /// Stop, and its questions and messages). Whether it may.
+  static Future<bool> askNotifications() async =>
+      await channel.invokeMethod<bool>('askNotifications') ?? false;
+
+  /// Get Help on: Periscope kept running, with its notification ([title],
+  /// [text], [stop]), from Start until [endSession].
+  static Future<void> keepSession({
+    required String title,
+    required String text,
+    required String stop,
+    required String channelName,
+  }) => channel.invokeMethod<void>('keepSession', <String, Object?>{
+    'title': title,
+    'text': text,
+    'stop': stop,
+    'channel': channelName,
+  });
+
+  /// The session over: nothing shared, kept or said; control turned off.
+  /// What Periscope is still allowed that Android won't let it turn off
+  /// itself ({allFiles, overlay}).
+  static Future<Map<String, bool>> endSession() async {
+    final m = await channel.invokeMapMethod<String, bool>('endSession');
+    return m ?? const <String, bool>{};
+  }
+
+  /// What's still allowed ({control, allFiles, overlay}), checked again.
+  static Future<Map<String, bool>> stillAllowed() async {
+    final m = await channel.invokeMapMethod<String, bool>('stillAllowed');
+    return m ?? const <String, bool>{};
+  }
+
+  /// Android's All Files Access setting for Periscope.
+  static Future<void> openAllFilesSettings() => channel.invokeMethod<void>('openAllFilesSettings');
+
+  /// While the person is in another app: [kind] 'ask' (a helper asking to
+  /// see the screen again; tapping opens Periscope) or 'chat' (answered
+  /// from the notification, its button [reply]).
+  static Future<void> alert({
+    required String kind,
+    required String title,
+    required String text,
+    required String channelName,
+    String reply = '',
+  }) => channel.invokeMethod<void>('alert', <String, Object?>{
+    'kind': kind,
+    'title': title,
+    'text': text,
+    'channel': channelName,
+    'reply': reply,
+  });
+
+  /// Back in the app: the notifications for what's on screen now go.
+  static Future<void> clearAlerts() => channel.invokeMethod<void>('clearAlerts');
 
   /// The device's model, Android version and full screen size.
   static Future<Map<String, Object?>> device() async =>
@@ -54,11 +112,13 @@ class HelpDevice {
     required String title,
     required String text,
     required String stop,
+    String channelName = '',
   }) async =>
       await channel.invokeMethod<bool>('startCapture', <String, Object?>{
         'title': title,
         'text': text,
         'stop': stop,
+        'channel': channelName,
       }) ??
       false;
 
