@@ -91,6 +91,23 @@ fn main() -> Result<()> {
     run(&args)
 }
 
+/// `periscope-agent help`: each command, its words lined up in one column.
+const HELP: &str = "Periscope Agent: remote access to this computer, for the Periscope app.\n\n\
+             periscope-agent install             run always, starting with the desktop session\n\
+             periscope-agent uninstall           take it off this computer (--forget: its settings too)\n\
+             periscope-agent install-service     run as a service for the whole computer (needs administrator rights)\n\
+             periscope-agent uninstall-service   take the service off (--forget: its settings too)\n\
+             periscope-agent start               on again, after quitting it\n\
+             periscope-agent serve [port]        run now, in this terminal (port 8740)\n\
+             periscope-agent join LINK           join a Periscope Server with its install link\n\
+             periscope-agent get-help LINK       be helped, from a help link (nothing installed)\n\
+             periscope-agent devices             the paired devices\n\
+             periscope-agent unpair N            unpair one, by its number in that list\n\
+             periscope-agent password [--clear]  set (or remove) the password\n\
+             periscope-agent code                a one-time code, for one connection\n\
+             periscope-agent ask-every-time on|off\n\n\
+             Settings, with all of these: the tray icon, or http://127.0.0.1:8740/settings";
+
 fn run(args: &[String]) -> Result<()> {
     // With the service installed, the commands that change who may connect
     // act on the service's own settings (in ProgramData, so they need an
@@ -104,23 +121,7 @@ fn run(args: &[String]) -> Result<()> {
         win::paths::set_service_mode();
     }
     match args.get(1).map(String::as_str) {
-        None | Some("help" | "--help" | "-h") => println!(
-            "Periscope Agent: remote access to this computer, for the Periscope app.\n\n\
-             periscope-agent install           run always, starting with the desktop session\n\
-             periscope-agent uninstall         take it off this computer (--forget: its settings too)
-             periscope-agent install-service   run as a service for the whole computer (needs administrator rights)
-             periscope-agent uninstall-service take the service off (--forget: its settings too)\n\
-             periscope-agent start             on again, after quitting it\n\
-             periscope-agent serve [port]      run now, in this terminal (port 8740)\n\
-             periscope-agent join LINK         join a Periscope Server with its install link\n\
-             periscope-agent get-help LINK     be helped, from a help link (nothing installed)\n\
-             periscope-agent devices           the paired devices\n\
-             periscope-agent unpair N          unpair one, by its number in that list\n\
-             periscope-agent password [--clear]  set (or remove) the password\n\
-             periscope-agent code              a one-time code, for one connection\n\
-             periscope-agent ask-every-time on|off\n\n\
-             Settings, with all of these: the tray icon, or http://127.0.0.1:8740/settings"
-        ),
+        None | Some("help" | "--help" | "-h") => println!("{HELP}"),
         Some("bench-encode") => {
             for (w, h) in [(1920, 1080), (2560, 1440), (3840, 1080)] {
                 bench_encode(w, h, 300)?;
@@ -606,5 +607,25 @@ fn ago(t: u64) -> String {
         60..3600 => format!("{} min ago", s / 60),
         3600..86_400 => format!("{} h ago", s / 3600),
         _ => format!("{} days ago", s / 86_400),
+    }
+}
+
+#[cfg(test)]
+mod help_tests {
+    /// Every command's words start in the same column, on a line of its own
+    /// (two once ran on from the line before, indented with the source's
+    /// spaces).
+    #[test]
+    fn help_lines_up() {
+        let lines: Vec<&str> = super::HELP.lines().filter(|l| l.starts_with("periscope-agent ")).collect();
+        assert!(lines.len() >= 12, "{lines:?}");
+        assert!(super::HELP.lines().all(|l| !l.starts_with(' ')), "a line starts with spaces:\n{}", super::HELP);
+        let column = |l: &str| l.find("  ").map(|i| i + l[i..].len() - l[i..].trim_start().len());
+        let first = column(lines[0]).unwrap();
+        for l in &lines {
+            if let Some(c) = column(l) {
+                assert_eq!(c, first, "{l}");
+            }
+        }
     }
 }
