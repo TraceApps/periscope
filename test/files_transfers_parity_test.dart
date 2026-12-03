@@ -47,6 +47,24 @@ void main() {
     expect(files, contains('if (folders) _toast(tr.filesFoldersSkipped);'));
     expect(browser, contains("toast(t('filesFoldersSkipped'))"));
     expect(viewer, contains("notice('Folders were left out: send the files in them instead.')"));
+    // The app's Shared Files as the web console's Send Files: one at a
+    // time with how far along and Cancel, the rest Waiting with theirs,
+    // skipped ones counted, Do the Same for the Rest only when a later one
+    // clashes too, and how many went said once all are in.
+    final shared = File('lib/features/transfer/shared_files_sheet.dart').readAsStringSync();
+    expect(shared, contains('more: picked.skip(i + 1).any((x) => taken.has(safeFileName(x.name))),'));
+    expect(screen, contains('picked.slice(i + 1).some((f) => taken.has(f.name))'));
+    expect(shared, contains('l.filesSkipped(conflicts.skipped)'));
+    expect(screen, contains("say(t('filesSkipped', { count: conflicts.skipped }))"));
+    expect(shared, contains('l.sessionSendingFile('));
+    expect(screen, contains("t('sessionSendingFile', { name: sending.name"));
+    expect(shared, contains("'\${s.name}: \${l.filesWaiting}'"));
+    expect(screen, contains("{sendNames.get(f) ?? f.name}: {t('filesWaiting')}"));
+    expect(shared, contains('semanticsLabel: l.filesCancelTransfer(s.name)'));
+    expect(shared, contains('l.sessionFilesSentToDrive(sent)'));
+    expect(screen, contains("say(t('sessionFilesSentToDrive', { count: done }))"));
+    expect(shared, contains('SnackBar(content: Text(l.filesCanceled))'));
+    expect(screen, contains("say(t('filesCanceled'))"));
     // The web console's Send Files lists what waits, each cancellable.
     expect(screen, contains('{#each sendQueue as f'));
     expect(screen, contains('onclick={() => unqueue(f)}'));

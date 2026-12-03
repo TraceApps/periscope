@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -12,20 +13,48 @@ import '../../core/format.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../files/downloads.dart';
+import '../files/transfer_cancel.dart';
 import '../files/upload_conflicts.dart';
 import '../lock/app_lock.dart';
 import 'transfer_folder.dart';
 import '../../core/file_names.dart';
 
 /// Puts [file] in [dir] as [name], copied a piece at a time (a big file
-/// never whole in memory) beside it first, so a copy that fails leaves
-/// nothing half-written under the name, nor the file it replaces harmed.
+/// never whole in memory) beside it first, so a copy that fails or is
+/// canceled leaves nothing half-written under the name, nor the file it
+/// replaces harmed. [onProgress] hears the bytes copied so far.
 @visibleForTesting
-Future<void> addShared(XFile file, Directory dir, String name) async {
+Future<void> addShared(
+  XFile file,
+  Directory dir,
+  String name, {
+  void Function(int done)? onProgress,
+  TransferCancel? cancel,
+}) async {
   final target = p.join(dir.path, name);
   final part = p.join(dir.path, '.$name.part');
   try {
-    await file.saveTo(part);
+    cancel?.check();
+    final sink = File(part).openWrite();
+    try {
+      var done = 0;
+      var unwritten = 0;
+      await for (final chunk in file.openRead()) {
+        cancel?.check();
+        sink.add(chunk);
+        done += chunk.length;
+        onProgress?.call(done);
+        // What waits to be written stays small.
+        unwritten += chunk.length;
+        if (unwritten >= 4 << 20) {
+          await sink.flush();
+          unwritten = 0;
+        }
+      }
+    } finally {
+      await sink.close();
+    }
+    cancel?.check();
     await replaceWith(File(part), target);
   } catch (_) {
     try {
@@ -102,10 +131,36 @@ class _SharedFiles extends StatefulWidget {
   State<_SharedFiles> createState() => _SharedFilesState();
 }
 
+/// A file on its way into the folder, or waiting its turn.
+class _Sending {
+  _Sending(this.file, this.name, this.total);
+
+  final XFile file;
+  final String name;
+  final int total;
+  int done = 0;
+  final TransferCancel cancel = TransferCancel();
+}
+
 class _SharedFilesState extends State<_SharedFiles> {
   Directory? _dir;
   List<File> _files = const <File>[];
-  bool _busy = false;
+
+  /// A same-named file being asked about: Add waits until it's answered.
+  bool _asking = false;
+
+  /// Files go in one after another, as the web console's Send Files: the
+  /// one going, and those waiting their turn (each with its Cancel).
+  _Sending? _current;
+  final List<_Sending> _waiting = <_Sending>[];
+
+  @override
+  void dispose() {
+    // Closed: what's on its way stops, and nothing half-copied stays.
+    _waiting.clear();
+    _current?.cancel.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -143,17 +198,21 @@ class _SharedFilesState extends State<_SharedFiles> {
     if (picked.isEmpty || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final l = context.l10n;
-    setState(() => _busy = true);
+    setState(() => _asking = true);
+    final going = <_Sending>[];
     try {
       // A file of the same name already there is asked about, as every
       // other place files are sent (Replace, Keep Both or Skip): the
-      // computer may have put it there.
+      // computer may have put it there. So is one already on its way.
       final taken = FolderNames(
         dir.listSync().map(
           (e) => (p.basename(e.path), e is Directory),
         ),
         caseless: await folderIgnoresCase(dir),
       );
+      for (final s in <_Sending>[?_current, ..._waiting]) {
+        taken.add(s.name);
+      }
       final conflicts = UploadConflicts(
         ({
           required String name,
@@ -170,24 +229,72 @@ class _SharedFilesState extends State<_SharedFiles> {
         ),
       );
       for (final (i, f) in picked.indexed) {
+        // Do the Same for the Rest only when a later one would be asked
+        // about too, as everywhere else.
         final name = await conflicts.nameFor(
           safeFileName(f.name),
           taken,
-          more: i < picked.length - 1,
+          more: picked.skip(i + 1).any((x) => taken.has(safeFileName(x.name))),
         );
         if (name == null || !mounted) continue;
-        try {
-          await addShared(f, dir, name);
-        } catch (e) {
+        going.add(_Sending(f, name, await f.length()));
+      }
+      if (conflicts.skipped > 0) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l.filesSkipped(conflicts.skipped))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _asking = false);
+    }
+    if (!mounted || going.isEmpty) return;
+    final idle = _current == null && _waiting.isEmpty;
+    setState(() => _waiting.addAll(going));
+    if (idle) await _sendAll(dir, messenger, l);
+  }
+
+  /// Sends what waits, one after another; once none is left, says how many
+  /// went (as the web console).
+  Future<void> _sendAll(
+    Directory dir,
+    ScaffoldMessengerState messenger,
+    AppLocalizations l,
+  ) async {
+    var sent = 0;
+    while (_waiting.isNotEmpty && mounted) {
+      final s = _waiting.removeAt(0);
+      setState(() => _current = s);
+      try {
+        await addShared(
+          s.file,
+          dir,
+          s.name,
+          cancel: s.cancel,
+          onProgress: (n) {
+            if (mounted) setState(() => s.done = n);
+          },
+        );
+        sent++;
+      } on TransferCancelled {
+        if (mounted) {
+          messenger.showSnackBar(SnackBar(content: Text(l.filesCanceled)));
+        }
+      } catch (e) {
+        if (mounted) {
           messenger.showSnackBar(
-            SnackBar(content: Text(l.sharedAddFailed(name, '$e'))),
+            SnackBar(content: Text(l.sharedAddFailed(s.name, '$e'))),
           );
         }
       }
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      if (!mounted) return;
+      setState(() => _current = null);
+      await _load();
     }
-    await _load();
+    if (sent > 0 && mounted) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l.sessionFilesSentToDrive(sent))),
+      );
+    }
   }
 
   Future<void> _save(File file) async {
@@ -244,7 +351,7 @@ class _SharedFilesState extends State<_SharedFiles> {
               runSpacing: Tk.s2,
               children: <Widget>[
                 FilledButton.icon(
-                  onPressed: _busy ? null : _add,
+                  onPressed: _asking ? null : _add,
                   icon: const Icon(PsIcons.uploadSimple, size: 18),
                   label: Text(l.sharedAdd),
                 ),
@@ -257,6 +364,37 @@ class _SharedFilesState extends State<_SharedFiles> {
               ],
             ),
             const SizedBox(height: Tk.s3),
+            // The one going, with how far along, then those waiting.
+            for (final s in <_Sending>[?_current, ..._waiting])
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      s == _current
+                          ? l.sessionSendingFile(
+                              s.name,
+                              formatBytes(s.done),
+                              formatBytes(s.total),
+                            )
+                          : '${s.name}: ${l.filesWaiting}',
+                      overflow: TextOverflow.ellipsis,
+                      style: t.bodySmall?.copyWith(
+                        color: s == _current ? null : c.textSecondary,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      s.cancel.cancel();
+                      if (s != _current) setState(() => _waiting.remove(s));
+                    },
+                    child: Text(
+                      l.commonCancel,
+                      semanticsLabel: l.filesCancelTransfer(s.name),
+                    ),
+                  ),
+                ],
+              ),
             Expanded(
               child: _files.isEmpty
                   ? Center(

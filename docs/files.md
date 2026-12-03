@@ -194,9 +194,11 @@ file browser for those.
 **Share a Folder** (Settings > Remote Desktop, or per host) shows a folder
 from this device to a Windows remote as a drive: it appears under This PC as
 *Periscope on (your device)*, and at `\\tsclient\Periscope`. Files go in and
-out through **Shared Files** in the session menu; adding a file whose name
-is already there asks first (**Skip**, **Keep Both** or **Replace**). On a
-computer the folder
+out through **Shared Files** in the session menu: **Add Files** puts them in
+one at a time with how far along and **Cancel** (a canceled one leaves
+nothing behind), the rest **Waiting** with their own Cancel, as the web
+console's Send Files. Adding a file whose name is already there asks first
+(**Skip**, **Keep Both** or **Replace**). On a computer the folder
 is Periscope's folder in Downloads unless you choose another. The Windows
 app can't share a folder with a remote desktop, so it doesn't offer Share a
 Folder or Shared Files (Settings says why); send files with Periscope Agent

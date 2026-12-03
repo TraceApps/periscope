@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:periscope/features/files/transfer_cancel.dart';
 import 'package:periscope/features/transfer/shared_files_sheet.dart';
 
 void main() {
@@ -60,5 +61,35 @@ void main() {
     // This test's own folder (Linux: tells them apart).
     expect(await folderIgnoresCase(dir), Platform.isMacOS || Platform.isWindows);
     expect(dir.listSync(), isEmpty, reason: 'the probe is cleared');
+  });
+
+  test('a file going in says how far along, and Cancel leaves the one it '
+      'would replace as it was, nothing half-copied', () async {
+    final dir = Directory('${root.path}/shared')..createSync();
+    final from = File('${root.path}/movie.mkv')
+      ..writeAsBytesSync(List<int>.filled(3 << 20, 1));
+    File('${dir.path}/movie.mkv').writeAsStringSync('old');
+    final heard = <int>[];
+    await addShared(XFile(from.path), dir, 'movie (2).mkv', onProgress: heard.add);
+    expect(heard.last, 3 << 20);
+    expect(heard.length, greaterThan(1), reason: 'heard a piece at a time');
+    expect(File('${dir.path}/movie (2).mkv').lengthSync(), 3 << 20);
+
+    final cancel = TransferCancel();
+    await expectLater(
+      addShared(
+        XFile(from.path),
+        dir,
+        'movie.mkv',
+        cancel: cancel,
+        onProgress: (_) => cancel.cancel(),
+      ),
+      throwsA(isA<TransferCancelled>()),
+    );
+    expect(File('${dir.path}/movie.mkv').readAsStringSync(), 'old');
+    expect(dir.listSync().map((e) => e.path.split('/').last).toSet(), <String>{
+      'movie.mkv',
+      'movie (2).mkv',
+    });
   });
 }
