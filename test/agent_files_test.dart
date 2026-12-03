@@ -13,7 +13,8 @@ import 'package:periscope/features/files/transfer_cancel.dart';
 import 'package:periscope/src/rust/api/agent.dart';
 import 'package:periscope/src/rust/frb_generated.dart';
 
-/// A computer's files: [files] by path, folders made of their paths.
+/// A computer's files: [files] by path, folders made of their paths (an
+/// empty one as its path with a "/" at the end).
 class _FakeAgent implements RustLibApi {
   final files = <String, List<int>>{};
   final reads = <int, List<Uint8List>>{};
@@ -33,6 +34,8 @@ class _FakeAgent implements RustLibApi {
     for (final path in files.keys) {
       if (!path.startsWith('$dir/')) continue;
       final rest = path.substring(dir.length + 1).split('/');
+      // A path ending in "/" is a folder with nothing in it.
+      if (rest.first.isEmpty) continue;
       names[rest.first] = rest.length > 1;
     }
     return jsonEncode({
@@ -196,6 +199,68 @@ void main() {
     expect(read('movie.mkv'), "the person's own");
     expect(dir.listSync().map((e) => p.basename(e.path)), ['movie.mkv']);
     expect(agent.cancelled, isNotEmpty);
+  });
+
+  test(
+    'Cancel before a file is in leaves none of the folders the save made, '
+    'and one part way keeps only the folders of the files saved',
+    () async {
+      agent.files['/home/jo/Photos/2024/June/a.jpg'] = List<int>.filled(64, 1);
+      agent.files['/home/jo/Photos/2024/July/b.jpg'] = List<int>.filled(64, 2);
+      agent.files['/home/jo/Photos/Empty/'] = <int>[];
+      final cancel = TransferCancel();
+      await expectLater(
+        AgentFiles(1).fetchInto(
+          ['/home/jo/Photos'],
+          dir.path,
+          cancel: cancel,
+          onProgress: (done) {
+            if (done >= 8) cancel.cancel();
+          },
+        ),
+        throwsA(isA<TransferCancelled>()),
+      );
+      expect(dir.listSync(), isEmpty);
+
+      // The first file (July's, listed by name) whole, then Cancel on the
+      // second.
+      final second = TransferCancel();
+      await expectLater(
+        AgentFiles(1).fetchInto(
+          ['/home/jo/Photos'],
+          dir.path,
+          cancel: second,
+          onFile: (current, total) {
+            if (current == 2) second.cancel();
+          },
+        ),
+        throwsA(isA<TransferCancelled>()),
+      );
+      final left = dir
+          .listSync(recursive: true)
+          .map((e) => p.relative(e.path, from: dir.path))
+          .toList()
+        ..sort();
+      expect(left, [
+        'Photos',
+        p.join('Photos', '2024'),
+        p.join('Photos', '2024', 'July'),
+        p.join('Photos', '2024', 'July', 'b.jpg'),
+      ]);
+    },
+  );
+
+  test('a folder with nothing in it is saved too', () async {
+    agent.files['/home/jo/Photos/a.jpg'] = utf8.encode('photo');
+    agent.files['/home/jo/Photos/Empty/'] = <int>[];
+    agent.files['/home/jo/Nothing/'] = <int>[];
+    final here = await AgentFiles(
+      1,
+    ).fetchInto(['/home/jo/Photos', '/home/jo/Nothing'], dir.path);
+    expect(read(p.join('Photos', 'a.jpg')), 'photo');
+    expect(Directory(p.join(dir.path, 'Photos', 'Empty')).existsSync(), isTrue);
+    expect(Directory(p.join(dir.path, 'Nothing')).existsSync(), isTrue);
+    expect(here.map(p.basename), ['Photos', 'Nothing']);
   });
 
   test('a download written slower than it comes waits for the disk, never piling up here', () async {

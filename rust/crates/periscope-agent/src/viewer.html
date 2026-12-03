@@ -3964,21 +3964,35 @@ function wireFiles() {
     const taken = folderNames([], true);
     return names.map(name => { const free = taken.free(name); taken.add(free); return free; });
   }
-  // A file written at [parts] under [root] (its folders made as needed) by
-  // [fill](write). Stopped or failed part way, the half-written file goes:
-  // always one this made, since its name was free (see freeNames).
-  async function writeInto(root, parts, fill) {
+  // The folder at [parts] under [root], made where it isn't there; what
+  // this made, [parent, name] outermost first, for taking back.
+  async function folderAt(root, parts) {
     let dir = root;
-    for (const d of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(d, { create: true });
-    const out = await (await dir.getFileHandle(parts.at(-1), { create: true })).createWritable();
-    let writing = Promise.resolve();
+    const made = [];
+    for (const d of parts) {
+      const there = await dir.getDirectoryHandle(d).catch(() => null);
+      if (!there) made.push([dir, d]);
+      dir = there ?? await dir.getDirectoryHandle(d, { create: true });
+    }
+    return { dir, made };
+  }
+  // A file written at [parts] under [root] (its folders made as it needs
+  // them) by [fill](write). Stopped or failed part way, the half-written
+  // file goes (always one this made, since its name was free: see
+  // freeNames), and so do the folders made for it alone, as the app's.
+  async function writeInto(root, parts, fill) {
+    const { dir, made } = await folderAt(root, parts.slice(0, -1));
+    let out = null;
     try {
+      out = await (await dir.getFileHandle(parts.at(-1), { create: true })).createWritable();
+      let writing = Promise.resolve();
       await fill(b => { writing = writing.then(() => out.write(b)); });
       await writing;
       await out.close();
     } catch (e) {
-      try { await out.abort?.(); } catch {}
+      try { await out?.abort?.(); } catch {}
       try { await dir.removeEntry(parts.at(-1)); } catch {}
+      for (const [parent, name] of made.reverse()) { try { await parent.removeEntry(name); } catch {} }
       throw e;
     }
   }
@@ -4254,9 +4268,12 @@ function wireFiles() {
     // Everything in them, folders walked: inside each, a name that's
     // another's but for capitals gets a free one (see innerNames).
     const all = [];
+    // Folders with nothing in them: made once the files are saved, as the app.
+    const empty = [];
     const collect = async (f, rel) => {
       if (!f.dir) { all.push({ path: f.path, rel, size: f.size }); return; }
       const { entries } = await link.ask('list', { path: f.path });
+      if (!entries.length) empty.push(rel);
       const names = innerNames(entries.map(e => e.name));
       for (const [i, e] of entries.entries()) await collect({ path: joinPath(f.path, e.name), dir: e.dir, size: e.size }, `${rel}/${names[i]}`);
     };
@@ -4307,6 +4324,7 @@ function wireFiles() {
         }
       }
       if (stopped) { notice('Canceled'); return; }
+      if (root) for (const rel of empty) await folderAt(root, rel.split('/'));
       notice(all.length === 1 ? `Saved ${all[0].rel.split('/').pop()}` : `Saved ${all.length} files`);
     } catch (e) {
       notice(e.stopped ? 'They stopped this transfer.' : `Files didn't transfer: ${e.message}`);

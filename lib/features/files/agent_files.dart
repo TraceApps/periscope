@@ -248,10 +248,12 @@ class AgentFiles implements RemoteFiles {
   /// as every other download, so nothing there is written over; so does a
   /// name inside a folder that lands on another one there once made safe
   /// here (`a:b` and `a_b`) or by capitals alone (`README`, `readme`), as
-  /// the browser viewer's save into a folder. Everything in them is found
-  /// first, so [onFile] can say which file of how many is
-  /// coming (as the browser viewer's "Saving 2 of 5"), and [onProgress]
-  /// hears the bytes of all of them.
+  /// the browser viewer's save into a folder. Folders are made as their
+  /// files need them (an empty one at the end), and a save that stops or
+  /// fails removes the ones it made that it left empty. Everything in them
+  /// is found first, so [onFile] can say which file of how many is coming
+  /// (as the browser viewer's "Saving 2 of 5"), and [onProgress] hears the
+  /// bytes of all of them.
   Future<List<String>> fetchInto(
     List<String> paths,
     String dir, {
@@ -290,37 +292,58 @@ class AgentFiles implements RemoteFiles {
       await find(there, here);
       out.add(here);
     }
-    for (final folder in folders) {
-      await Directory(folder).create(recursive: true);
+    // Folders this save made, in the order made.
+    final made = <String>[];
+    Future<void> folder(String path) async {
+      if (p.equals(path, dir) || Directory(path).existsSync()) return;
+      await folder(p.dirname(path));
+      await Directory(path).create();
+      made.add(path);
     }
-    var done = 0;
-    for (final (i, (there, here)) in files.indexed) {
-      cancel?.check();
-      onFile?.call(i + 1, files.length);
-      await Directory(p.dirname(here)).create(recursive: true);
-      // Made new here (its name was free): never a file that was there,
-      // so the one removed below is always this transfer's own.
-      final file = await File(here).create(exclusive: true);
-      final sink = file.openWrite();
-      try {
-        final before = done;
-        await download(
-          there,
-          sink,
-          onProgress: (n) {
-            done = before + n;
-            onProgress?.call(done);
-          },
-          cancel: cancel,
-        );
-      } catch (_) {
-        // Stopped or failed part way: the half-written file goes, so a
-        // folder chosen here isn't left with a broken copy.
+
+    try {
+      var done = 0;
+      for (final (i, (there, here)) in files.indexed) {
+        cancel?.check();
+        onFile?.call(i + 1, files.length);
+        await folder(p.dirname(here));
+        // Made new here (its name was free): never a file that was there,
+        // so the one removed below is always this transfer's own.
+        final file = await File(here).create(exclusive: true);
+        final sink = file.openWrite();
+        try {
+          final before = done;
+          await download(
+            there,
+            sink,
+            onProgress: (n) {
+              done = before + n;
+              onProgress?.call(done);
+            },
+            cancel: cancel,
+          );
+        } catch (_) {
+          // Stopped or failed part way: the half-written file goes, so a
+          // folder chosen here isn't left with a broken copy.
+          await sink.close();
+          if (file.existsSync()) await file.delete();
+          rethrow;
+        }
         await sink.close();
-        if (file.existsSync()) await file.delete();
-        rethrow;
       }
-      await sink.close();
+      // Folders with nothing in them, made too.
+      for (final f in folders) {
+        await folder(f);
+      }
+    } catch (_) {
+      // Only the folders this save made, and only those left empty (a file
+      // saved before it stopped keeps its folder), the deepest first.
+      for (final f in made.reversed) {
+        try {
+          if (Directory(f).listSync().isEmpty) Directory(f).deleteSync();
+        } catch (_) {}
+      }
+      rethrow;
     }
     return out;
   }

@@ -118,13 +118,14 @@ test(`${side}: Replace for the rest still asks about a folder in the way`, async
 // does it (a file made at once by getFileHandle, its bytes in place only on
 // close), with the same cases as the app's test/agent_files_test.dart.
 const saveBlock = viewerSource.slice(viewerSource.indexOf('// <save-into>'), viewerSource.indexOf('// </save-into>'));
-const saveInto = new Function(`${viewerBlock}\n${saveBlock}\nreturn { freeNames, writeInto, innerNames };`)();
+const saveInto = new Function(`${viewerBlock}\n${saveBlock}\nreturn { freeNames, writeInto, innerNames, folderAt };`)();
 class FakeFolder {
   kind = 'directory';
   items = new Map();
   async *entries() { for (const [name, item] of this.items) yield [name, item]; }
   async getDirectoryHandle(name, { create = false } = {}) {
     if (!this.items.has(name)) { if (!create) throw new Error('NotFoundError'); this.items.set(name, new FakeFolder()); }
+    if (this.items.get(name).kind !== 'directory') throw new Error('TypeMismatchError');
     return this.items.get(name);
   }
   async getFileHandle(name, { create = false } = {}) {
@@ -137,7 +138,11 @@ class FakeFolder {
       },
     };
   }
-  async removeEntry(name) { this.items.delete(name); }
+  // As the browser's: a folder with something in it isn't removed unasked.
+  async removeEntry(name, { recursive = false } = {}) {
+    if (this.items.get(name)?.items?.size && !recursive) throw new Error('InvalidModificationError');
+    this.items.delete(name);
+  }
   file(name, text) { this.items.set(name, { kind: 'file', text }); return this; }
 }
 
@@ -170,4 +175,21 @@ test("the viewer: Cancel part way removes only the transfer's own file", async (
   await assert.rejects(saveInto.writeInto(root, [name], async write => { write('part'); throw new Error('Canceled'); }), /Canceled/);
   assert.deepEqual([...root.items.keys()], ['movie.mkv']);
   assert.equal(root.items.get('movie.mkv').text, "the person's own");
+});
+
+test("the viewer: Cancel before a file is in leaves none of the folders made for it, as the app", async () => {
+  const root = new FakeFolder();
+  await saveInto.writeInto(root, ['Photos', '2024', 'July', 'b.jpg'], async write => write('saved'));
+  await assert.rejects(saveInto.writeInto(root, ['Photos', '2024', 'June', 'Deep', 'a.jpg'], async write => { write('part'); throw new Error('Canceled'); }), /Canceled/);
+  const year = root.items.get('Photos').items.get('2024');
+  assert.deepEqual([...year.items.keys()], ['July']);
+  assert.equal(year.items.get('July').items.get('b.jpg').text, 'saved');
+  // A save's first file stopped: nothing it made stays.
+  const other = new FakeFolder().file('mine.txt', 'mine');
+  await assert.rejects(saveInto.writeInto(other, ['Docs', 'a.txt'], async () => { throw new Error('Canceled'); }), /Canceled/);
+  assert.deepEqual([...other.items.keys()], ['mine.txt']);
+  // An empty folder, made (with its folders) once the files are in.
+  const { made } = await saveInto.folderAt(root, ['Photos', 'Empty', 'Inner']);
+  assert.equal(made.length, 2);
+  assert.equal(root.items.get('Photos').items.get('Empty').items.get('Inner').kind, 'directory');
 });
