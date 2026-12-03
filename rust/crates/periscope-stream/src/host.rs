@@ -386,6 +386,13 @@ struct Viewer {
     peer: Peer,
     fingerprint: String,
     by: String,
+    /// Which tab or app session of the helper's device it is ("i=" in the
+    /// input channel's name), and whether its person said to take over
+    /// from whoever is watching ("take=1", or "T 1" when asked).
+    instance: String,
+    take: bool,
+    /// Told someone else is watching (Hello::Busy), waiting for its person.
+    busy_told: bool,
     ask: bool,
     rights: u8,
     session: String,
@@ -429,6 +436,16 @@ struct Session {
     own: String,
     files: Option<Scope>,
     viewer: Option<Viewer>,
+    /// A newcomer while someone watches, kept beside them until it's known
+    /// whether it's the same helper back on a new connection (in at once,
+    /// in their place, without a word to the old one) or someone else (or
+    /// the same helper's other tab), who takes over only once its person
+    /// says to and the person here lets it in. Until then the one watching
+    /// goes on as they were.
+    next: Option<Viewer>,
+    /// Taken over from lately, by (fingerprint, by, instance), and when: not
+    /// let back in by connecting again by itself while another watches.
+    replaced: Vec<((String, String, String), Instant)>,
     /// Let in lately: (fingerprint, by, rights, when).
     lately: VecDeque<(String, String, u8, Instant)>,
     /// What helpers made in the phone's files where the rest is read
@@ -460,6 +477,8 @@ impl Session {
             about,
             own,
             viewer: None,
+            next: None,
+            replaced: Vec::new(),
             lately: VecDeque::new(),
             made: host_files::Remembered::default(),
             told_transfers: (Vec::new(), Instant::now()),
@@ -472,6 +491,7 @@ impl Session {
         while !self.stopping {
             if self.viewer.is_some() {
                 self.step();
+                self.step_next();
                 while let Ok(c) = self.commands.try_recv() {
                     self.command(c);
                 }
@@ -546,24 +566,54 @@ impl Session {
         }
     }
 
-    fn arrive(&mut self, mut a: Arrival) {
-        // One helper at a time: a new device replaces the one watching.
+    fn arrive(&mut self, a: Arrival) {
+        let v = Self::viewer_of(a);
+        // Someone watching: the newcomer waits beside them (see [next]).
+        if self.viewer.as_ref().is_some_and(|old| old.stage == Stage::In) {
+            if self.next.replace(v).is_some() {
+                tracing::info!("help: a newer connection in place of one still waiting");
+            }
+            return;
+        }
+        // One helper at a time: a new connection replaces one still
+        // joining or being asked about. Another device is told; the same
+        // one trying again has given up on its earlier try.
         if let Some(mut old) = self.viewer.take() {
-            send(&mut old, &wire::ended_message("replaced"));
-            let _ = old.peer.run_until(Instant::now() + Duration::from_millis(50));
+            if old.fingerprint != v.fingerprint || old.by != v.by {
+                send(&mut old, &wire::ended_message("replaced"));
+                let _ = old.peer.run_until(Instant::now() + Duration::from_millis(50));
+            }
             if matches!(old.stage, Stage::In | Stage::Asking) {
                 self.emit(HostEvent::Watching(None, false));
             }
         }
-        match a.peer.waker() {
+        self.take_in(v);
+    }
+
+    /// [v] is the one connected now.
+    fn take_in(&mut self, mut v: Viewer) {
+        match v.peer.waker() {
             Ok(w) => self.bell.set(Some(w)),
             Err(e) => tracing::warn!("help: no waker: {e:#}"),
         }
+        let door = v.channel.is_some() && v.stage == Stage::Joining;
+        self.viewer = Some(v);
+        // Its channel opened while it waited beside another: through its
+        // door now.
+        if door {
+            self.door();
+        }
+    }
+
+    fn viewer_of(a: Arrival) -> Viewer {
         let now = Instant::now();
-        self.viewer = Some(Viewer {
+        Viewer {
             peer: a.peer,
             fingerprint: a.fingerprint,
             by: a.by,
+            instance: String::new(),
+            take: false,
+            busy_told: false,
             ask: a.ask,
             rights: a.rights,
             session: a.session,
@@ -589,10 +639,157 @@ impl Session {
             sound: None,
             hears: true,
             paused: false,
-        });
+        }
+    }
+
+    /// The newcomer beside the one watching: its connection looked after,
+    /// and once its channel says who it is, decided on ([Newcomer]).
+    fn step_next(&mut self) {
+        let Some(n) = self.next.as_mut() else { return };
+        let events = match n.peer.step(Instant::now() + Duration::from_millis(2)) {
+            Ok(e) => e,
+            Err(e) => {
+                tracing::info!("help: a newcomer's connection failed: {e:#}");
+                return self.next_gone();
+            }
+        };
+        if (n.connected && n.peer.silent_for() > SILENT) || n.since.elapsed() > JOINING_WITHIN {
+            return self.next_gone();
+        }
+        let mut decide = false;
+        for e in events {
+            let Some(n) = self.next.as_mut() else { return };
+            match e {
+                Event::MediaAdded(m) if m.kind == MediaKind::Video => n.mid = Some(m.mid),
+                Event::MediaAdded(m) if m.kind == MediaKind::Audio => n.sound = Some(m.mid),
+                Event::Connected => n.connected = true,
+                Event::ChannelOpen(id, label) if label == "files" => n.files = Some(id),
+                Event::ChannelOpen(_, label) if label == "moves" => {}
+                Event::ChannelOpen(id, label) => {
+                    n.channel = Some(id);
+                    let (instance, take) = label_says(&label);
+                    n.instance = instance;
+                    n.take = take;
+                    decide = true;
+                }
+                Event::ChannelData(d) if Some(d.id) == n.channel && !d.binary => {
+                    let text = String::from_utf8_lossy(&d.data);
+                    if text.lines().any(|l| l == wire::TAKE) {
+                        n.take = true;
+                        decide = true;
+                    }
+                    if text.lines().filter_map(wire::parse).any(|ev| matches!(ev, InputEvent::Leaving(_))) {
+                        return self.next_gone();
+                    }
+                }
+                Event::IceConnectionStateChange(IceConnectionState::Disconnected) => return self.next_gone(),
+                Event::ChannelClose(id) if Some(id) == n.channel => return self.next_gone(),
+                _ => {}
+            }
+        }
+        if decide {
+            self.decide_next();
+        }
+    }
+
+    /// The newcomer went (or gave up) while it waited: the one watching
+    /// goes on; a question about it, put to the person here, goes too.
+    fn next_gone(&mut self) {
+        if let Some(n) = self.next.take()
+            && n.stage == Stage::Asking
+            && let Some(v) = self.viewer.as_ref()
+        {
+            self.emit(HostEvent::Watching(Some(v.by.clone()), v.rights & rights::CONTROL == 0));
+        }
+    }
+
+    fn decide_next(&mut self) {
+        let (Some(n), Some(old)) = (self.next.as_mut(), self.viewer.as_ref()) else { return };
+        self.replaced.retain(|(_, at)| at.elapsed() < REPLACED_FOR);
+        let key = (n.fingerprint.clone(), n.by.clone(), n.instance.clone());
+        let was_replaced = self.replaced.iter().any(|(k, _)| *k == key);
+        match newcomer(&old.fingerprint, &old.by, &old.instance, &n.fingerprint, &n.by, &n.instance, n.take, was_replaced) {
+            Newcomer::Back => {
+                tracing::info!("help: the helper back on a new connection");
+                let n = self.next.take().unwrap();
+                self.give_way(false);
+                self.take_in(n);
+            }
+            Newcomer::Ask { same } => {
+                if !n.busy_told {
+                    n.busy_told = true;
+                    let who = old.by.clone();
+                    send(n, &wire::hello_message(&Hello::Busy { same, who }));
+                }
+            }
+            Newcomer::Replaced { same } => {
+                tracing::info!("help: one taken over from connected again by itself: told so");
+                send(n, &wire::ended_message(if same { "replaced tab" } else { "replaced" }));
+                let _ = n.peer.run_until(Instant::now() + Duration::from_millis(200));
+                self.next = None;
+            }
+            Newcomer::Door => {
+                self.replaced.retain(|(k, _)| *k != key);
+                if n.stage != Stage::Joining {
+                    return;
+                }
+                // Let in lately, as the same person: no question.
+                let now = Instant::now();
+                self.lately.retain(|(.., at)| now.duration_since(*at) < BACK_WITHIN);
+                if !n.ask || self.lately.iter().any(|(f, by, ..)| *f == n.fingerprint && *by == n.by) {
+                    let n = self.next.take().unwrap();
+                    self.give_way(true);
+                    self.take_in(n);
+                    return;
+                }
+                n.stage = Stage::Asking;
+                send(n, &wire::hello_message(&Hello::Wait));
+                let code = identity::pairing_code(&self.own, &n.fingerprint, &n.session);
+                let by = n.by.clone();
+                self.emit(HostEvent::Asking { by, code });
+            }
+        }
+    }
+
+    /// The one watching gives way to the newcomer: told so when it's
+    /// someone else ([tell]), and kept from taking it back by itself.
+    fn give_way(&mut self, tell: bool) {
+        let Some(mut old) = self.viewer.take() else { return };
+        if old.stage == Stage::In {
+            // Back within the moment counts from now, as on a drop.
+            left_now(&mut self.lately, &old.fingerprint, &old.by, Instant::now());
+        }
+        if tell {
+            let same = self.next.as_ref().is_some_and(|n| n.fingerprint == old.fingerprint);
+            self.replaced.push(((old.fingerprint.clone(), old.by.clone(), old.instance.clone()), Instant::now()));
+            send(&mut old, &wire::ended_message(if same { "replaced tab" } else { "replaced" }));
+            let _ = old.peer.run_until(Instant::now() + Duration::from_millis(200));
+        }
+        if matches!(old.stage, Stage::In | Stage::Asking) {
+            self.emit(HostEvent::Watching(None, false));
+        }
     }
 
     fn answered(&mut self, allow: Allow) {
+        // The question was about a newcomer beside the one watching.
+        if self.next.as_ref().is_some_and(|n| n.stage == Stage::Asking) {
+            if allow == Allow::No {
+                if let Some(n) = self.next.as_mut() {
+                    send(n, &wire::hello_message(&Hello::Denied));
+                    let _ = n.peer.run_until(Instant::now() + Duration::from_millis(200));
+                }
+                return self.next_gone();
+            }
+            if allow == Allow::ViewOnly
+                && let Some(n) = self.next.as_mut()
+            {
+                n.rights = 0;
+            }
+            self.give_way(true);
+            let n = self.next.take().unwrap();
+            self.take_in(n);
+            return self.let_in();
+        }
         let Some(v) = self.viewer.as_mut().filter(|v| v.stage == Stage::Asking) else { return };
         match allow {
             Allow::No => {
@@ -746,7 +943,7 @@ impl Session {
                     }
                 }
                 Event::ChannelOpen(_, label) if label == "moves" => {}
-                Event::ChannelOpen(id, _) => self.channel_open(id),
+                Event::ChannelOpen(id, label) => self.channel_open(id, &label),
                 Event::ChannelData(d) if Some(d.id) == v.files => {
                     // Checked every time: View Only (or a return with less)
                     // takes files away after the channel opened.
@@ -836,9 +1033,17 @@ impl Session {
         self.wish_keyframe();
     }
 
-    fn channel_open(&mut self, id: ChannelId) {
+    fn channel_open(&mut self, id: ChannelId, label: &str) {
         let Some(v) = self.viewer.as_mut() else { return };
         v.channel = Some(id);
+        (v.instance, v.take) = label_says(label);
+        self.door();
+    }
+
+    /// The way in, once its channel is open: straight back in, asked
+    /// about, or in.
+    fn door(&mut self) {
+        let Some(v) = self.viewer.as_mut() else { return };
         if v.stage != Stage::Joining {
             return;
         }
@@ -952,6 +1157,10 @@ impl Session {
         // Gone with the helper: whatever was on its way.
         self.tell_transfers(true);
         self.bell.set(None);
+        // Someone waiting beside them: nobody's in their way now.
+        if let Some(n) = self.next.take() {
+            self.take_in(n);
+        }
     }
 }
 
@@ -972,6 +1181,57 @@ fn about_for(about: &About, rights: u8) -> About {
 }
 
 /// An answer or a piece of a file, on the viewer's files channel.
+/// How long a helper taken over from is kept from taking it back by itself.
+const REPLACED_FOR: Duration = Duration::from_secs(600);
+
+/// What a viewer's input channel's name says: which tab or app session it
+/// is ("i="), and whether its person said to take over ("take=1").
+fn label_says(label: &str) -> (String, bool) {
+    let mut instance = String::new();
+    let mut take = false;
+    if let Some((_, query)) = label.split_once('?') {
+        for pair in query.split('&') {
+            match pair.split_once('=') {
+                Some(("i", id)) if id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') => instance = id.to_owned(),
+                Some(("take", "1")) => take = true,
+                _ => {}
+            }
+        }
+    }
+    (instance, take)
+}
+
+/// A newcomer while a helper watches, once its channel says who it is.
+#[derive(Debug, PartialEq, Eq)]
+enum Newcomer {
+    /// The same helper, same tab, on a new connection (another network, a
+    /// stuck picture): in at once, in place of the old, nobody told.
+    Back,
+    /// Someone else, or the same helper's other tab: its person is asked
+    /// first (Hello::Busy), [same] when it's the same device.
+    Ask { same: bool },
+    /// One taken over from lately, connecting again by itself: told again.
+    Replaced { same: bool },
+    /// Its person said to take over: through its door (the person here
+    /// asked, as ever), and the one watching gives way once it's let in.
+    Door,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn newcomer(old_fp: &str, old_by: &str, old_instance: &str, fp: &str, by: &str, instance: &str, take: bool, was_replaced: bool) -> Newcomer {
+    let same = old_fp == fp;
+    if same && old_by == by && old_instance == instance {
+        return Newcomer::Back;
+    }
+    if take {
+        return Newcomer::Door;
+    }
+    if was_replaced {
+        return Newcomer::Replaced { same };
+    }
+    Newcomer::Ask { same }
+}
+
 /// The time a viewer let in lately ([fingerprint], [by]) left, so being let
 /// straight back in counts from the drop, not from when they came.
 fn left_now(lately: &mut VecDeque<(String, String, u8, Instant)>, fingerprint: &str, by: &str, now: Instant) {
@@ -1385,6 +1645,35 @@ mod tests {
 #[cfg(test)]
 mod back_tests {
     use super::*;
+
+    #[test]
+    fn the_same_helper_back_on_a_new_connection_is_let_straight_in() {
+        // (a), (b): a network blip or a quiet reconnect beside a working
+        // connection: the same device, person and tab.
+        assert_eq!(newcomer("fp", "Jo", "t1", "fp", "Jo", "t1", false, false), Newcomer::Back);
+        // An app that names no session: the same, as before.
+        assert_eq!(newcomer("fp", "Jo", "", "fp", "Jo", "", false, false), Newcomer::Back);
+    }
+
+    #[test]
+    fn someone_else_waits_beside_the_helper_until_their_person_says() {
+        // (c): another device, or the helper's other tab, never drops the
+        // one watching by connecting; its person is asked first.
+        assert_eq!(newcomer("fp", "Jo", "t1", "fp2", "Al", "x", false, false), Newcomer::Ask { same: false });
+        assert_eq!(newcomer("fp", "Jo", "t1", "fp", "Jo", "t2", false, false), Newcomer::Ask { same: true });
+        assert_eq!(newcomer("fp", "Jo", "t1", "fp2", "Al", "x", true, false), Newcomer::Door);
+        // Taken over from, and connecting again by itself: told again.
+        assert_eq!(newcomer("fp2", "Al", "x", "fp", "Jo", "t1", false, true), Newcomer::Replaced { same: false });
+        // Its person's Connect Here goes through.
+        assert_eq!(newcomer("fp2", "Al", "x", "fp", "Jo", "t1", true, true), Newcomer::Door);
+    }
+
+    #[test]
+    fn the_channel_name_says_the_tab() {
+        assert_eq!(label_says("input"), (String::new(), false));
+        assert_eq!(label_says("input?o=0&i=k3f9&take=1"), ("k3f9".to_owned(), true));
+        assert_eq!(label_says("input?i=a b"), (String::new(), false));
+    }
 
     #[test]
     fn back_within_the_moment_counts_from_the_drop() {
