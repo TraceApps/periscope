@@ -786,7 +786,8 @@ comes; just after a start, no new offline alert goes out until the agents have
 had time to reconnect. Alerts also go out, once each way, when **backups**
 fail or a scheduled one is overdue, and when the **server's disk** runs low
 (the same judgment as Overview). **Send Test** tries what's set, the email
-too, and says what went wrong with either. The webhook address is a secret:
+too, and says what went wrong with either; it waits until a webhook or email
+is set. The webhook address is a secret:
 it's shown only as its last few characters, and sent nowhere, not even in an
 error or the log. Each alert is noted in Activity.
 

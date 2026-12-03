@@ -3002,7 +3002,7 @@
   "@sessionsEndBody": {"placeholders": {"viewer": {"type": "String"}, "device": {"type": "String"}}},
   "sessionsEnded": "Session ended.",
   "adminAlerts": "Alerts",
-  "adminAlertsBody": "A message when a computer you watch has been offline a while, and when it's back. Turn on Offline Alerts on a computer's page.",
+  "adminAlertsBody": "A message when a computer you watch has been offline a while, when backups fail or are overdue, and when the server's disk runs low, and again when each recovers. Turn on Offline Alerts on a computer's page.",
   "adminAlertsLocked": "Set by the server's environment (PERISCOPE_ALERT_...), so it can't be changed here.",
   "adminAlertsWebhook": "Webhook",
   "adminAlertsWebhookNone": "Not set",

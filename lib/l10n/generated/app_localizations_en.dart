@@ -7376,7 +7376,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminAlertsBody =>
-      'A message when a computer you watch has been offline a while, and when it\'s back. Turn on Offline Alerts on a computer\'s page.';
+      'A message when a computer you watch has been offline a while, when backups fail or are overdue, and when the server\'s disk runs low, and again when each recovers. Turn on Offline Alerts on a computer\'s page.';
 
   @override
   String get adminAlertsLocked =>

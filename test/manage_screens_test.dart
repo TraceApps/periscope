@@ -732,6 +732,11 @@ class _Fake {
           'email_possible': false,
           'grace_minutes': 5,
           'locked': false,
+          ...alerts,
+        });
+      case ('POST', '/api/alerts/test'):
+        return ok({
+          'results': {'webhook': 'ok'},
         });
       case ('GET', '/api/oidc/providers'):
         return ok({
@@ -2354,6 +2359,41 @@ void main() {
       '/api/settings',
       '{"web_terminal":true}',
     ));
+  });
+
+  testWidgets('Alerts says who email goes to, and Send Test waits for a '
+      'webhook or email, as the web\'s', (tester) async {
+    final fake = await open(tester, const ServerAdminScreen());
+    await tester.tap(find.text('Notifications'));
+    await tester.pumpAndSettle();
+    // Alerts cover backups and the disk too, both sides saying so.
+    expect(find.textContaining('when backups fail or are overdue'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Send Test'), 200);
+    expect(find.text('Set up Email first.'), findsOneWidget);
+    await tester.tap(find.text('Send Test'));
+    await settle(tester);
+    expect(fake.changes.where((c) => c.$2 == '/api/alerts/test'), hasLength(1));
+    expect(find.text('Test sent.'), findsOneWidget);
+  });
+
+  testWidgets('Alerts with nothing to send to: Send Test does nothing', (
+    tester,
+  ) async {
+    final fake = await open(
+      tester,
+      const ServerAdminScreen(),
+      before: (f) => f.alerts = <String, Object?>{
+        'webhook_set': false,
+        'email_possible': true,
+      },
+    );
+    await tester.tap(find.text('Notifications'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Send Test'), 200);
+    expect(find.text('Each admin with an address under Account.'), findsOneWidget);
+    await tester.tap(find.text('Send Test'), warnIfMissed: false);
+    await settle(tester);
+    expect(fake.changes.where((c) => c.$2 == '/api/alerts/test'), isEmpty);
   });
 
   testWidgets('email asks for the saved password again for another server, '

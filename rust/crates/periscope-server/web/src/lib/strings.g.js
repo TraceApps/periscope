@@ -140,7 +140,7 @@ export const STRINGS = {
   "adminAlerts": "Alerts",
   "adminAlertsAccessToken": "Access Token (Optional)",
   "adminAlertsAppToken": "Application Token",
-  "adminAlertsBody": "A message when a computer you watch has been offline a while, and when it's back. Turn on Offline Alerts on a computer's page.",
+  "adminAlertsBody": "A message when a computer you watch has been offline a while, when backups fail or are overdue, and when the server's disk runs low, and again when each recovers. Turn on Offline Alerts on a computer's page.",
   "adminAlertsEmail": "Email the Admins",
   "adminAlertsEmailBody": "Each admin with an address under Account.",
   "adminAlertsEmailNeeds": "Set up Email first.",

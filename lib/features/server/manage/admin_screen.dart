@@ -609,8 +609,9 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
             SettingsRow(
               icon: PsIcons.mailbox,
               title: l.adminAlertsEmail,
+              // Who gets it, or what it needs first, as the web's.
               subtitle: a.alerts['email_possible'] == true
-                  ? null
+                  ? l.adminAlertsEmailBody
                   : l.adminAlertsEmailNeeds,
               trailing: Switch(
                 value: a.alerts['email'] == true,
@@ -629,11 +630,22 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
                   ? null
                   : () => unawaited(_alertGrace()),
             ),
-            SettingsLink(
-              icon: PsIcons.megaphone,
-              title: l.adminAlertsTest,
-              onTap: () => unawaited(_alertTest()),
-            ),
+            // Nothing to test until a webhook or email is set: dimmed and
+            // not tappable, as the web's button.
+            if (a.alerts['webhook_set'] != true && a.alerts['email'] != true)
+              Opacity(
+                opacity: 0.5,
+                child: SettingsLink(
+                  icon: PsIcons.megaphone,
+                  title: l.adminAlertsTest,
+                ),
+              )
+            else
+              SettingsLink(
+                icon: PsIcons.megaphone,
+                title: l.adminAlertsTest,
+                onTap: () => unawaited(_alertTest()),
+              ),
           ],
         ),
       ],

@@ -11869,7 +11869,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminAlertsBody.
   ///
   /// In en, this message translates to:
-  /// **'A message when a computer you watch has been offline a while, and when it\'s back. Turn on Offline Alerts on a computer\'s page.'**
+  /// **'A message when a computer you watch has been offline a while, when backups fail or are overdue, and when the server\'s disk runs low, and again when each recovers. Turn on Offline Alerts on a computer\'s page.'**
   String get adminAlertsBody;
 
   /// No description provided for @adminAlertsLocked.
