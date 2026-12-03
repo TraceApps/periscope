@@ -11596,6 +11596,12 @@ abstract class AppLocalizations {
   /// **'Webhook: {why}'**
   String adminAlertsTestFailed(String why);
 
+  /// No description provided for @adminAlertsTestEmailFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Email: {why}'**
+  String adminAlertsTestEmailFailed(String why);
+
   /// No description provided for @deviceWatch.
   ///
   /// In en, this message translates to:
@@ -11619,6 +11625,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'An alert went out: {pc} is back online'**
   String evAlertOnline(String pc);
+
+  /// No description provided for @evAlertBackups.
+  ///
+  /// In en, this message translates to:
+  /// **'An alert went out: backups aren\'t being made'**
+  String get evAlertBackups;
+
+  /// No description provided for @evAlertBackupsOk.
+  ///
+  /// In en, this message translates to:
+  /// **'An alert went out: backups are being made again'**
+  String get evAlertBackupsOk;
+
+  /// No description provided for @evAlertDisk.
+  ///
+  /// In en, this message translates to:
+  /// **'An alert went out: the server\'s disk is nearly full'**
+  String get evAlertDisk;
+
+  /// No description provided for @evAlertDiskOk.
+  ///
+  /// In en, this message translates to:
+  /// **'An alert went out: the server\'s disk has room again'**
+  String get evAlertDiskOk;
 
   /// No description provided for @evAlertSettings.
   ///

@@ -776,10 +776,18 @@ Slack, or any service that takes a JSON POST and/or **by email to
 the admins**. A computer is watched when you turn on **Offline Alerts** on
 its page (off by default, so laptops that sleep at night stay quiet). It's
 reported once it's been offline for the wait you set (5 minutes by default,
-so a restart or a network blip isn't one). After the server itself restarts
-the wait starts again, since the agents take a moment to reconnect. **Send
-Test** tries what's set. The webhook address is a secret: it's shown only as
-its last few characters, and sent nowhere. Each alert is noted in Activity.
+so a restart or a network blip isn't one), with the time counted from when
+it was last heard from. Computers that go offline (or come back) together are
+one message ("5 computers went offline: Desk, Lab, Kiosk and 2 more"), not one
+each. What has been said is remembered across a restart of the server: a
+computer already reported isn't reported again, and its "back online" still
+comes; just after a start, no new offline alert goes out until the agents have
+had time to reconnect. Alerts also go out, once each way, when **backups**
+fail or a scheduled one is overdue, and when the **server's disk** runs low
+(the same judgment as Overview). **Send Test** tries what's set, the email
+too, and says what went wrong with either. The webhook address is a secret:
+it's shown only as its last few characters, and sent nowhere, not even in an
+error or the log. Each alert is noted in Activity.
 
 ## Sessions
 

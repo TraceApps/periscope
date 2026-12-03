@@ -7145,6 +7145,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String adminAlertsTestEmailFailed(String why) {
+    return 'Email: $why';
+  }
+
+  @override
   String get deviceWatch => 'Offline Alerts';
 
   @override
@@ -7160,6 +7165,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String evAlertOnline(String pc) {
     return 'An alert went out: $pc is back online';
   }
+
+  @override
+  String get evAlertBackups => 'An alert went out: backups aren\'t being made';
+
+  @override
+  String get evAlertBackupsOk =>
+      'An alert went out: backups are being made again';
+
+  @override
+  String get evAlertDisk =>
+      'An alert went out: the server\'s disk is nearly full';
+
+  @override
+  String get evAlertDiskOk =>
+      'An alert went out: the server\'s disk has room again';
 
   @override
   String evAlertSettings(String who) {

@@ -11,6 +11,14 @@ void main() {
     'detail': detail,
   }, device: 'WIN-DESKTOP').text;
 
+  test('alerts about backups and the disk read the same as the web console', () {
+    expect(line('alert_sent', {'event': 'offline'}), 'An alert went out: WIN-DESKTOP has been offline a while');
+    expect(line('alert_sent', {'event': 'backups_failing'}), "An alert went out: backups aren't being made");
+    expect(line('alert_sent', {'event': 'backups_ok'}), 'An alert went out: backups are being made again');
+    expect(line('alert_sent', {'event': 'disk_low'}), "An alert went out: the server's disk is nearly full");
+    expect(line('alert_sent', {'event': 'disk_ok'}), "An alert went out: the server's disk has room again");
+  });
+
   test('controller support events read the same as the web console', () {
     expect(line('controller_support', {'action': 'install'}), 'Jay asked WIN-DESKTOP to install controller support');
     expect(line('controller_support', {'action': 'update'}), 'Jay asked WIN-DESKTOP to update controller support');

@@ -31,8 +31,10 @@ export function describe(e) {
       return { icon: 'plugs-connected', text: t('evSessionStart', { pc, viewer: s('viewer') }) };
     case 'session_end':
       return { icon: 'plugs', text: t('evSessionEnd', { viewer: s('viewer'), pc, time: duration(d.seconds ?? 0) }) };
-    case 'alert_sent':
-      return { icon: 'bell-ringing', warn: d.event === 'offline', text: d.event === 'offline' ? t('evAlertOffline', { pc }) : t('evAlertOnline', { pc }) };
+    case 'alert_sent': {
+      const words = { offline: t('evAlertOffline', { pc }), backups_failing: t('evAlertBackups'), backups_ok: t('evAlertBackupsOk'), disk_low: t('evAlertDisk'), disk_ok: t('evAlertDiskOk') };
+      return { icon: 'bell-ringing', warn: ['offline', 'backups_failing', 'disk_low'].includes(d.event), text: words[d.event] ?? t('evAlertOnline', { pc }) };
+    }
     case 'alert_settings_changed':
       return { icon: 'bell-ringing', text: t('evAlertSettings', { who }) };
     case 'alert_test_sent':

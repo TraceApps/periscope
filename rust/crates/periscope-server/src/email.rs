@@ -125,6 +125,31 @@ fn send_now(c: &Config, to: &str, subject: &str, text: &str, html: &str) -> anyh
     Ok(())
 }
 
+/// Sends [subject] to every admin with an address, now, and says the first
+/// failure in words (the alert test: a broken mail server is said there, not
+/// only in the log). Nothing to send to is a failure too.
+pub async fn send_to_admins_now(app: &App, subject: &str, text: &str) -> Result<(), String> {
+    let c = config(app);
+    let to: Vec<String> = {
+        let db = app.db.lock().unwrap();
+        let mut stmt = db.prepare("SELECT email FROM users WHERE role = 'admin' AND email IS NOT NULL AND email != ''").map_err(|e| e.to_string())?;
+        stmt.query_map([], |r| r.get::<_, String>(0)).map(|rows| rows.flatten().collect()).unwrap_or_default()
+    };
+    if to.is_empty() {
+        return Err("no admin has an email address".to_owned());
+    }
+    let (subject, text) = (subject.to_owned(), text.to_owned());
+    let html = format!("<p>{}</p>", escape(&text));
+    tokio::task::spawn_blocking(move || {
+        for address in to {
+            send_now(&c, &address, &subject, &text, &html).map_err(|e| format!("it couldn't be sent: {e:#}"))?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Sends in the background; best effort. Nothing waits on it, and a failure
 /// only reaches the log.
 pub fn send(app: &App, to: &str, subject: &str, text: String, html: String) {

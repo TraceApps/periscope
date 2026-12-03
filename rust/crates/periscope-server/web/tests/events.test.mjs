@@ -62,3 +62,12 @@ test('Lock on Disconnect: the default changed, and the computer locked as its vi
   assert.equal(line('computer_locked', { viewer: 'Sam', how: 'left', dry_run: true }), 'WIN-DESKTOP was locked as Sam disconnected (a trial: nothing was locked)');
   assert.equal(line('computer_locked', { viewer: 'Sam', how: 'left', error: 'no session is active on seat0' }), "WIN-DESKTOP couldn't be locked as Sam disconnected: no session is active on seat0");
 });
+
+// The app's controller_support_events_test.dart expects the same lines.
+test('alerts about backups and the disk are worded', () => {
+  assert.equal(line('alert_sent', { event: 'offline' }), 'An alert went out: WIN-DESKTOP has been offline a while');
+  assert.equal(line('alert_sent', { event: 'backups_failing' }), "An alert went out: backups aren't being made");
+  assert.equal(line('alert_sent', { event: 'backups_ok' }), 'An alert went out: backups are being made again');
+  assert.equal(line('alert_sent', { event: 'disk_low' }), "An alert went out: the server's disk is nearly full");
+  assert.equal(line('alert_sent', { event: 'disk_ok' }), "An alert went out: the server's disk has room again");
+});

@@ -6,8 +6,12 @@
 //! desktops that are shut down at night would only be noise). It's alerted
 //! about once it's been offline for the grace period (5 minutes by default,
 //! so a restart or a network blip isn't one), and again when it returns.
-//! After the server itself restarts the clock starts again, since the
-//! agents take a moment to reconnect.
+//! Computers that change in the same look are one message ("5 computers went
+//! offline: ..."). What was said is kept in the database, so a restart
+//! neither repeats it nor loses a "back online"; just after a start no new
+//! offline alert goes out while the agents reconnect, and times are counted
+//! from when a computer was last heard from. Backups failing or overdue and
+//! the disk running low are alerted once, and again when they recover.
 //!
 //! PERISCOPE_ALERT_WEBHOOK (with PERISCOPE_ALERT_FORMAT, PERISCOPE_ALERT_EMAIL
 //! and PERISCOPE_ALERT_GRACE_MINUTES) set it from the environment, and
@@ -15,7 +19,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use axum::Json;
 use axum::extract::State;
@@ -206,23 +210,26 @@ pub async fn test(State(app): State<Arc<App>>, user: User, ip: ClientIp) -> ApiR
         results.insert("webhook".into(), json!(r.err().map_or("ok".to_owned(), |e| e)));
     }
     if c.email && crate::email::enabled(&app) {
-        email_admins(&app, &format!("Test alert from {server}"), &format!("This is a test alert from {server}. Alerts will look like this."));
-        results.insert("email".into(), json!("sent"));
+        // Sent now, as Email's own Send Test is, so a broken mail server is
+        // said here rather than only in the log.
+        let r = crate::email::send_to_admins_now(&app, &format!("Test alert from {server}"), &format!("This is a test alert from {server}. Alerts will look like this.")).await;
+        results.insert("email".into(), json!(r.err().map_or("sent".to_owned(), |e| e)));
     }
     activity::record(&app.db.lock().unwrap(), Actor::User(&user), "alert_test_sent", None, json!({}), &ip);
     Ok(Json(json!({ "ok": true, "results": results })))
 }
 
 /// One alert to the webhook, in the format chosen. Err is a sentence for the
-/// log or the test result.
+/// log or the test result, never with the address in it (it is the secret).
 async fn post_webhook(c: &Config, event: &str, title: &str, text: &str, computer: &str) -> Result<(), String> {
     let client = openidconnect::reqwest::ClientBuilder::new()
         .redirect(openidconnect::reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(10))
         .build()
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| e.without_url().to_string())?;
     let base = c.webhook.trim_end_matches('/');
-    let level = if event == "offline" { "warning" } else if event == "online" { "success" } else { "info" };
+    let bad = event == "offline" || event == "backups_failing" || event == "disk_low";
+    let level = if bad { "warning" } else if event == "test" { "info" } else { "success" };
     let request = match c.format.as_str() {
         "discord" => client.post(&c.webhook).header("Content-Type", "application/json").body(json!({ "content": text }).to_string()),
         "slack" => client.post(&c.webhook).header("Content-Type", "application/json").body(json!({ "text": text }).to_string()),
@@ -230,8 +237,8 @@ async fn post_webhook(c: &Config, event: &str, title: &str, text: &str, computer
             // The server's address and a topic, as ntfy's own apps ask; or the
             // whole address when it has the topic in it already.
             let url = if c.topic.is_empty() { base.to_owned() } else { format!("{base}/{}", c.topic.trim_matches('/')) };
-            let priority = if event == "offline" { "high" } else { "default" };
-            let tag = if event == "offline" { "warning" } else { "white_check_mark" };
+            let priority = if bad { "high" } else { "default" };
+            let tag = if bad { "warning" } else { "white_check_mark" };
             let mut r = client
                 .post(url)
                 .header("Title", title)
@@ -252,7 +259,7 @@ async fn post_webhook(c: &Config, event: &str, title: &str, text: &str, computer
                 .post(url)
                 .header("X-Gotify-Key", &c.token)
                 .header("Content-Type", "application/json")
-                .body(json!({ "title": title, "message": text, "priority": if event == "offline" { 8 } else { 5 } }).to_string())
+                .body(json!({ "title": title, "message": text, "priority": if bad { 8 } else { 5 } }).to_string())
         }
         "apprise" => {
             // The Apprise API's address (the /notify is added), and an optional tag.
@@ -270,8 +277,32 @@ async fn post_webhook(c: &Config, event: &str, title: &str, text: &str, computer
     match request.send().await {
         Ok(r) if r.status().is_success() => Ok(()),
         Ok(r) => Err(format!("it answered {}", r.status())),
-        Err(e) => Err(format!("it couldn't be reached: {e}")),
+        Err(e) => Err(unreachable_words(&e)),
     }
+}
+
+/// Why a webhook couldn't be reached, without its address (reqwest puts the
+/// URL, secret and all, in its errors).
+fn unreachable_words(e: &openidconnect::reqwest::Error) -> String {
+    if e.is_timeout() {
+        "it didn't answer within 10 seconds".to_owned()
+    } else if e.is_connect() {
+        "it couldn't be reached (no connection)".to_owned()
+    } else {
+        let mut said = e.to_string();
+        if let Some(url) = e.url() {
+            said = said.replace(url.as_str(), "the webhook");
+        }
+        format!("it couldn't be reached: {}", strip_urls(&said))
+    }
+}
+
+/// [text] with anything that looks like an address cut out.
+fn strip_urls(text: &str) -> String {
+    text.split(' ')
+        .map(|w| if w.contains("://") { "(address)" } else { w })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn email_admins(app: &App, subject: &str, text: &str) {
@@ -286,70 +317,222 @@ fn email_admins(app: &App, subject: &str, text: &str) {
     }
 }
 
-/// Tells whoever's set to hear it, and notes it in Activity.
-async fn announce(app: &Arc<App>, event: &str, id: i64, computer: &str, text: String) {
+/// One message for whoever's set to hear it: the webhook posted and the
+/// admins emailed in the background, so a slow webhook never holds up the
+/// watching (it gives up after 10 seconds).
+fn announce(app: &Arc<App>, event: &'static str, title: String, subject: String, text: String, computer: String) {
     let c = config(app);
     crate::log_line!("alerts: {text}");
     if !active(app, &c) {
         return;
     }
-    let server = crate::email::server_name(app);
-    let title = format!("{server}: {computer}");
-    if !c.webhook.is_empty()
-        && let Err(e) = post_webhook(&c, event, &title, &text, computer).await
-    {
-        crate::log_line!("alerts: the webhook failed: {e}");
-    }
     if c.email && crate::email::enabled(app) {
-        email_admins(app, &format!("{title}: {}", if event == "offline" { "offline" } else { "back online" }), &text);
+        email_admins(app, &subject, &text);
     }
-    activity::record(&app.db.lock().unwrap(), Actor::Nobody, "alert_sent", Some((id, computer)), json!({ "event": event }), &ClientIp::default());
+    if !c.webhook.is_empty() {
+        tokio::spawn(async move {
+            if let Err(e) = post_webhook(&c, event, &title, &text, &computer).await {
+                crate::log_line!("alerts: the webhook failed: {e}");
+            }
+        });
+    }
 }
 
 fn since_text(seconds: u64) -> String {
     match seconds {
         s if s < 90 => format!("{s} seconds"),
         s if s < 5400 => format!("{} minutes", (s + 30) / 60),
-        s => format!("{} hours", (s + 1800) / 3600),
+        s if s < 172_800 => format!("{} hours", (s + 1800) / 3600),
+        s => format!("{} days", (s + 43_200) / 86_400),
     }
 }
 
-/// Watches the computers marked to be watched, for as long as the server runs.
+/// What the watching knows, kept in the database so a restart neither alerts
+/// again about a computer that was already said to be offline (with the time
+/// counted from the restart) nor loses its "back online".
+#[derive(Default, Debug, PartialEq, serde::Serialize, Deserialize)]
+pub(crate) struct Watch {
+    /// Watched computers seen offline, and since when (Unix seconds).
+    #[serde(default)]
+    offline: HashMap<i64, i64>,
+    /// Those already alerted about.
+    #[serde(default)]
+    alerted: HashSet<i64>,
+    /// The last look: a computer online then was online until at least it.
+    #[serde(default)]
+    last_tick: i64,
+    /// Backups failing or overdue, and the disk low, as last said.
+    #[serde(default)]
+    backups_bad: bool,
+    #[serde(default)]
+    disk_low: bool,
+}
+
+const WATCH_KEY: &str = "alerts_state";
+
+fn load_watch(app: &App) -> Watch {
+    saved(app, WATCH_KEY).and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default()
+}
+
+fn save_watch(app: &App, w: &Watch) {
+    let _ = app.db.lock().unwrap().execute(
+        "INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        params![WATCH_KEY, serde_json::to_string(w).unwrap_or_default()],
+    );
+}
+
+/// A watched computer as one look finds it.
+pub(crate) struct Seen {
+    id: i64,
+    name: String,
+    online: bool,
+    /// When the server last heard from it (Unix seconds).
+    last_seen: i64,
+}
+
+/// What changed in one look: computers that went offline (past the grace)
+/// and came back, with how long.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct Changes {
+    offline: Vec<(i64, String, i64)>,
+    online: Vec<(i64, String, i64)>,
+}
+
+/// One look at the watched computers. [quiet] holds back new offline alerts
+/// (the first minutes after the server starts, while the agents reconnect);
+/// what is already known still counts, from its real time.
+pub(crate) fn look(w: &mut Watch, seen: &[Seen], at: i64, grace: i64, quiet: bool) -> Changes {
+    let ids: HashSet<i64> = seen.iter().map(|s| s.id).collect();
+    w.offline.retain(|id, _| ids.contains(id));
+    w.alerted.retain(|id| ids.contains(id));
+    let mut out = Changes::default();
+    for s in seen {
+        if s.online {
+            let since = w.offline.remove(&s.id);
+            if w.alerted.remove(&s.id) {
+                out.online.push((s.id, s.name.clone(), since.map_or(0, |t| (at - t).max(0))));
+            }
+            continue;
+        }
+        // Gone since it was last heard from, or since the last look found it
+        // online (a server stopped meanwhile doesn't make it newer).
+        let first = *w.offline.entry(s.id).or_insert_with(|| s.last_seen.max(w.last_tick.min(at)).min(at));
+        if !quiet && !w.alerted.contains(&s.id) && at - first >= grace {
+            w.alerted.insert(s.id);
+            out.offline.push((s.id, s.name.clone(), at - first));
+        }
+    }
+    w.last_tick = at;
+    out
+}
+
+/// "A, B and 3 more".
+fn names(list: &[(i64, String, i64)]) -> String {
+    let shown: Vec<&str> = list.iter().take(3).map(|(_, n, _)| n.as_str()).collect();
+    let more = list.len().saturating_sub(shown.len());
+    match (shown.len(), more) {
+        (1, _) => shown[0].to_owned(),
+        (n, 0) => format!("{} and {}", shown[..n - 1].join(", "), shown[n - 1]),
+        (_, m) => format!("{} and {m} more", shown.join(", ")),
+    }
+}
+
+/// The words of one look's alerts, one message per direction: (event, subject
+/// end, text, computer). A power cut is one message, not one per computer.
+pub(crate) fn messages(c: &Changes) -> Vec<(&'static str, String, String, String)> {
+    let mut out = Vec::new();
+    match c.offline.as_slice() {
+        [] => {}
+        [(_, name, away)] => out.push(("offline", "offline".to_owned(), format!("{name} has been offline for {}.", since_text(*away as u64)), name.clone())),
+        list => out.push(("offline", format!("{} computers offline", list.len()), format!("{} computers went offline: {}.", list.len(), names(list)), String::new())),
+    }
+    match c.online.as_slice() {
+        [] => {}
+        [(_, name, away)] => out.push((
+            "online",
+            "back online".to_owned(),
+            format!("{name} is back online{}.", if *away > 0 { format!(" after {}", since_text(*away as u64)) } else { String::new() }),
+            name.clone(),
+        )),
+        list => out.push(("online", format!("{} computers back online", list.len()), format!("{} computers are back online: {}.", list.len(), names(list)), String::new())),
+    }
+    out
+}
+
+/// Backups and the disk, judged as Overview judges them: a change either
+/// way is one message. Returns (event, subject end, text) for each change.
+pub(crate) fn server_changes(w: &mut Watch, backups_bad: Option<String>, disk: Option<(u64, u64, bool)>) -> Vec<(&'static str, String, String)> {
+    let mut out = Vec::new();
+    match (&backups_bad, w.backups_bad) {
+        (Some(why), false) => out.push(("backups_failing", "backups failing".to_owned(), format!("Backups aren't being made: {why}. Open Server > Backups."))),
+        (None, true) => out.push(("backups_ok", "backups working".to_owned(), "Backups are being made again.".to_owned())),
+        _ => {}
+    }
+    w.backups_bad = backups_bad.is_some();
+    if let Some((free, total, low)) = disk {
+        if low && !w.disk_low {
+            out.push(("disk_low", "disk nearly full".to_owned(), format!("The server's disk is nearly full: {} free of {}. Backups and the database need room to grow.", crate::health::human_bytes(free), crate::health::human_bytes(total))));
+        } else if !low && w.disk_low {
+            out.push(("disk_ok", "disk has room".to_owned(), format!("The server's disk has room again: {} free.", crate::health::human_bytes(free))));
+        }
+        w.disk_low = low;
+    }
+    out
+}
+
+/// Whether backups need an admin, in words: on a schedule and overdue, or the
+/// last one failed.
+fn backups_trouble(app: &App) -> Option<String> {
+    let (schedule, _, overdue, error) = crate::backup::health(app);
+    if schedule.schedule == "off" {
+        return None;
+    }
+    match (error, overdue) {
+        (Some(e), _) => Some(e),
+        (None, true) => Some("the scheduled one is overdue".to_owned()),
+        _ => None,
+    }
+}
+
+/// Watches the computers marked to be watched, backups and the disk, for as
+/// long as the server runs.
 pub fn start(app: Arc<App>) {
     tokio::spawn(async move {
-        // When each watched computer was first seen offline, and which
-        // have been alerted about.
-        let mut offline: HashMap<i64, Instant> = HashMap::new();
-        let mut alerted: HashSet<i64> = HashSet::new();
+        let mut w = load_watch(&app);
         // A restart leaves time for the agents to reconnect.
-        let started = Instant::now();
+        let started = now();
         loop {
             tokio::time::sleep(Duration::from_secs(20)).await;
-            let grace = Duration::from_secs(config(&app).grace_minutes * 60);
-            let watched: Vec<(i64, String)> = {
+            let grace = (config(&app).grace_minutes * 60) as i64;
+            let seen: Vec<Seen> = {
                 let db = app.db.lock().unwrap();
-                let Ok(mut stmt) = db.prepare("SELECT id, name FROM devices WHERE watch = 1 AND temporary = 0") else { continue };
-                stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map(|rows| rows.flatten().collect()).unwrap_or_default()
+                let Ok(mut stmt) = db.prepare("SELECT id, name, last_seen FROM devices WHERE watch = 1 AND temporary = 0") else { continue };
+                let rows: Vec<(i64, String, i64)> = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map(|rows| rows.flatten().collect()).unwrap_or_default();
+                drop(stmt);
+                drop(db);
+                let agents = app.agents.lock().unwrap();
+                rows.into_iter().map(|(id, name, last_seen)| Seen { online: agents.contains_key(&id), id, name, last_seen }).collect()
             };
-            let ids: HashSet<i64> = watched.iter().map(|(id, _)| *id).collect();
-            offline.retain(|id, _| ids.contains(id));
-            alerted.retain(|id| ids.contains(id));
-            for (id, name) in watched {
-                let online = app.agents.lock().unwrap().contains_key(&id);
-                if online {
-                    let was = offline.remove(&id);
-                    if alerted.remove(&id) {
-                        let away = was.map_or(0, |t| t.elapsed().as_secs());
-                        announce(&app, "online", id, &name, format!("{name} is back online{}.", if away > 0 { format!(" after {}", since_text(away)) } else { String::new() })).await;
+            let at = now();
+            let changes = look(&mut w, &seen, at, grace, at - started < grace.min(300));
+            let server = crate::email::server_name(&app);
+            for (event, subject, text, computer) in messages(&changes) {
+                let title = if computer.is_empty() { server.clone() } else { format!("{server}: {computer}") };
+                announce(&app, event, title.clone(), format!("{title}: {subject}"), text, computer);
+            }
+            {
+                let db = app.db.lock().unwrap();
+                for (event, list) in [("offline", &changes.offline), ("online", &changes.online)] {
+                    for (id, name, _) in list.iter() {
+                        activity::record(&db, Actor::Nobody, "alert_sent", Some((*id, name)), json!({ "event": event }), &ClientIp::default());
                     }
-                    continue;
-                }
-                let first = *offline.entry(id).or_insert_with(|| started.max(Instant::now()));
-                if !alerted.contains(&id) && first.elapsed() >= grace {
-                    alerted.insert(id);
-                    announce(&app, "offline", id, &name, format!("{name} has been offline for {}.", since_text(first.elapsed().as_secs()))).await;
                 }
             }
+            for (event, subject, text) in server_changes(&mut w, backups_trouble(&app), crate::health::space(&app)) {
+                announce(&app, event, server.clone(), format!("{server}: {subject}"), text, String::new());
+                activity::record(&app.db.lock().unwrap(), Actor::Nobody, "alert_sent", None, json!({ "event": event }), &ClientIp::default());
+            }
+            save_watch(&app, &w);
         }
     });
 }
@@ -363,10 +546,90 @@ mod tests {
         assert_eq!(since_text(60), "60 seconds");
         assert_eq!(since_text(300), "5 minutes");
         assert_eq!(since_text(7200), "2 hours");
+        assert_eq!(since_text(7 * 86_400), "7 days");
     }
 
     #[test]
     fn a_webhook_shows_only_its_end() {
         assert_eq!(hint("https://discord.com/api/webhooks/123/abcdefghij"), "\u{2026}efghij");
+    }
+
+    fn pc(id: i64, online: bool, last_seen: i64) -> Seen {
+        Seen { id, name: format!("PC{id}"), online, last_seen }
+    }
+
+    /// A restart neither says again that a computer down for a week is
+    /// "offline for 5 minutes", nor loses its "back online"; a new outage is
+    /// timed from when the computer was last heard from, not the restart.
+    #[test]
+    fn what_was_said_survives_a_restart_with_the_real_times() {
+        let day = 86_400;
+        let mut w = Watch::default();
+        // Down for a week before the server started watching.
+        let at = 10 * day;
+        assert!(look(&mut w, &[pc(1, false, at - 7 * day)], at, 300, true).offline.is_empty());
+        let c = look(&mut w, &[pc(1, false, at - 7 * day)], at + 400, 300, false);
+        assert_eq!(c.offline, vec![(1, "PC1".to_owned(), 7 * day + 400)]);
+        assert!(messages(&c)[0].2.contains("7 days"), "{:?}", messages(&c));
+        // Kept and read back, as across a restart.
+        let kept = serde_json::to_string(&w).unwrap();
+        let mut w: Watch = serde_json::from_str(&kept).unwrap();
+        assert!(look(&mut w, &[pc(1, false, at - 7 * day)], at + 2000, 300, false).offline.is_empty(), "not again");
+        let back = look(&mut w, &[pc(1, true, at + 2500)], at + 2500, 300, true);
+        assert_eq!(back.online, vec![(1, "PC1".to_owned(), 7 * day + 2500)]);
+    }
+
+    #[test]
+    fn a_computer_online_at_the_last_look_is_timed_from_it() {
+        let mut w = Watch { last_tick: 1000, ..Watch::default() };
+        // Last heard from long ago (it connected then), but online at the last look.
+        let c = look(&mut w, &[pc(2, false, 10)], 1400, 300, false);
+        assert_eq!(c.offline, vec![(2, "PC2".to_owned(), 400)]);
+    }
+
+    #[test]
+    fn an_outage_is_one_message_per_direction() {
+        let mut w = Watch::default();
+        let all: Vec<Seen> = (1..=6).map(|i| pc(i, false, 0)).collect();
+        let c = look(&mut w, &all, 600, 300, false);
+        let m = messages(&c);
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0].2, "6 computers went offline: PC1, PC2, PC3 and 3 more.", "{m:?}");
+        let back: Vec<Seen> = (1..=6).map(|i| pc(i, i <= 2, 700)).collect();
+        let m = messages(&look(&mut w, &back, 700, 300, false));
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0].2, "2 computers are back online: PC1 and PC2.");
+        let more: Vec<Seen> = (1..=6).map(|i| pc(i, i <= 3, 800)).collect();
+        let one = messages(&look(&mut w, &more, 800, 300, false));
+        assert_eq!(one[0].2, "PC3 is back online after 13 minutes.");
+    }
+
+    #[test]
+    fn failing_backups_and_a_full_disk_are_said_once_each_way() {
+        let mut w = Watch::default();
+        let gb = 1u64 << 30;
+        let m = server_changes(&mut w, Some("couldn't write /backups".into()), Some((gb / 2, 100 * gb, true)));
+        assert_eq!(m.iter().map(|x| x.0).collect::<Vec<_>>(), ["backups_failing", "disk_low"]);
+        assert!(m[0].2.contains("couldn't write /backups") && m[1].2.contains("512 MB free of 100 GB"), "{m:?}");
+        assert!(server_changes(&mut w, Some("still".into()), Some((gb / 2, 100 * gb, true))).is_empty());
+        let m = server_changes(&mut w, None, Some((20 * gb, 100 * gb, false)));
+        assert_eq!(m.iter().map(|x| x.0).collect::<Vec<_>>(), ["backups_ok", "disk_ok"]);
+    }
+
+    #[test]
+    fn a_webhooks_address_never_shows_in_what_is_said() {
+        let said = strip_urls("error sending request for url (https://discord.com/api/webhooks/123/secret-token)");
+        assert!(!said.contains("secret-token"), "{said}");
+    }
+
+    /// A webhook that can't be reached is said without its address, which is
+    /// the secret (Discord's and Slack's carry the token in the path).
+    #[tokio::test]
+    async fn an_unreachable_webhook_is_said_without_its_address() {
+        // A port nothing listens on, on this machine.
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let c = Config { webhook: format!("http://127.0.0.1:{port}/api/webhooks/123/the-secret-part"), format: "discord".into(), token: String::new(), topic: String::new(), email: false, grace_minutes: 5 };
+        let e = post_webhook(&c, "test", "t", "x", "").await.unwrap_err();
+        assert!(!e.contains("the-secret-part") && !e.contains("127.0.0.1"), "{e}");
     }
 }

@@ -81,8 +81,12 @@
       const r = await api('POST', '/alerts/test');
       // As the app says it: sent, or why the webhook didn't take it.
       const hook = r.results.webhook;
-      const failed = !!hook && hook !== 'ok';
-      toast(failed ? t('adminAlertsTestFailed', { why: hook }) : t('adminAlertsTestSent'), { error: failed, ms: 6000 });
+      const mail = r.results.email;
+      const failed = [
+        ...(hook && hook !== 'ok' ? [t('adminAlertsTestFailed', { why: hook })] : []),
+        ...(mail && mail !== 'sent' ? [t('adminAlertsTestEmailFailed', { why: mail })] : []),
+      ];
+      toast(failed.length ? failed.join(' ') : t('adminAlertsTestSent'), { error: failed.length > 0, ms: 6000 });
     } catch (err) {
       error = err.message;
     }

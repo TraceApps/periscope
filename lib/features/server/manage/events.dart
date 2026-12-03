@@ -77,8 +77,19 @@ EventLine describeEvent(
     case 'alert_sent':
       return EventLine(
         PsIcons.bellRinging,
-        d['event'] == 'offline' ? l.evAlertOffline(pc) : l.evAlertOnline(pc),
-        warn: d['event'] == 'offline',
+        switch (d['event']) {
+          'offline' => l.evAlertOffline(pc),
+          'backups_failing' => l.evAlertBackups,
+          'backups_ok' => l.evAlertBackupsOk,
+          'disk_low' => l.evAlertDisk,
+          'disk_ok' => l.evAlertDiskOk,
+          _ => l.evAlertOnline(pc),
+        },
+        warn: const <Object?>{
+          'offline',
+          'backups_failing',
+          'disk_low',
+        }.contains(d['event']),
       );
     case 'alert_settings_changed':
       return EventLine(PsIcons.bellRinging, l.evAlertSettings(who));

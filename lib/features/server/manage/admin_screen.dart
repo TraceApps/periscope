@@ -226,10 +226,14 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
       return;
     }
     if (!mounted) return;
-    final hook = (result?['results'] as Map?)?['webhook'];
-    final text = hook == null || hook == 'ok'
-        ? l.adminAlertsTestSent
-        : l.adminAlertsTestFailed('$hook');
+    final results = result?['results'] as Map?;
+    final hook = results?['webhook'];
+    final mail = results?['email'];
+    final failed = <String>[
+      if (hook != null && hook != 'ok') l.adminAlertsTestFailed('$hook'),
+      if (mail != null && mail != 'sent') l.adminAlertsTestEmailFailed('$mail'),
+    ];
+    final text = failed.isEmpty ? l.adminAlertsTestSent : failed.join(' ');
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
