@@ -14,6 +14,8 @@
   import { toast } from './toast.svelte.js';
   import Spinner from './Spinner.svelte';
   import LoadError from './LoadError.svelte';
+  import StrengthMeter from './StrengthMeter.svelte';
+  import { generateKey, MIN_BACKUP_PASSPHRASE } from './recovery-key.js';
 
   let info = $state(null);
   let schedule = $state('off');
@@ -161,7 +163,15 @@
   let pass = $state('');
   let again = $state('');
   let fetching = $state(null);
+  let generated = $state('');
   const mismatch = $derived(!!pass && !!again && pass !== again);
+  // A locked file holds every password hash and sign-in secret: not with "a".
+  const short = $derived(!!pass && [...pass].length < MIN_BACKUP_PASSPHRASE);
+  function generate() {
+    generated = generateKey();
+    pass = generated;
+    again = generated;
+  }
   function saveAs(href, name) {
     const a = document.createElement('a');
     a.href = href;
@@ -178,7 +188,7 @@
       saveAs(`/api/backups/${b.name}/download`, b.name);
       return;
     }
-    if (pass !== again) return;
+    if (pass !== again || short) return;
     // Cancel stops it.
     fetching = new AbortController();
     error = '';
@@ -208,6 +218,7 @@
   function openDownload(b) {
     pass = '';
     again = '';
+    generated = '';
     downloading = b;
   }
 
@@ -393,7 +404,11 @@
         <p>{t('bkDownloadBody')}</p>
         <div class="field">
           <label for="download-pass">{t('bkPassphraseOptional')}</label>
-          <input id="download-pass" type="password" autocomplete="new-password" bind:value={pass}>
+          <input id="download-pass" type={generated && generated === pass ? 'text' : 'password'} autocomplete="new-password" bind:value={pass} aria-describedby="download-pass-hint">
+          {#if pass}<span class="hint" id="download-pass-hint">{t('bkPassphraseShort', { n: MIN_BACKUP_PASSPHRASE })}</span>{/if}
+          <StrengthMeter password={pass} />
+          <div><button class="button small text" type="button" onclick={generate}>{t('syncGenerate')}</button></div>
+          {#if generated && generated === pass}<p class="hint">{t('bkGeneratedNote')}</p>{/if}
         </div>
         {#if pass}
           <div class="field">
@@ -406,7 +421,7 @@
     {/snippet}
     {#snippet footer(close)}
       <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
-      <button class="button primary" type="submit" form="download" disabled={!!fetching || (!!pass && pass !== again)}>{t('bkDownload')}</button>
+      <button class="button primary" type="submit" form="download" disabled={!!fetching || (!!pass && (pass !== again || short))}>{t('bkDownload')}</button>
     {/snippet}
   </Modal>
 {/if}

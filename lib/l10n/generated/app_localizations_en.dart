@@ -8674,6 +8674,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bkPassphraseMismatch => 'The passphrases don\'t match.';
 
   @override
+  String bkPassphraseShort(int n) {
+    return 'At least $n characters: this file holds every password hash and sign-in secret on the server.';
+  }
+
+  @override
+  String get bkGeneratedNote =>
+      'Keep it somewhere safe, such as a password manager. Nobody can recover it, and without it this backup can\'t be restored.';
+
+  @override
   String get bkLockedTitle => 'Locked Backup';
 
   @override

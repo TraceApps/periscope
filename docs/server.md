@@ -1363,7 +1363,8 @@ running server, so nothing stops while it's made.
   makes the first backup right away.
 - **Back Up Now, Download and Delete** for each kept backup. The files are
   readable only by the server's user. **Download** can lock the file with a
-  passphrase on the way (typed twice; leave it empty for the file as it
+  passphrase on the way (typed twice, at least 12 characters, with a strength
+  meter and **Generate a Strong One**; leave it empty for the file as it
   is): it's then `periscope-….db.gz.age`, in [age](https://age-encryption.org)'s
   format, so it's safe to keep anywhere, and `age -d` opens it on any
   computer as well as Restore from File does (a file `age` locked itself

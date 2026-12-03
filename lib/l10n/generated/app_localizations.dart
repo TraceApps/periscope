@@ -14014,6 +14014,18 @@ abstract class AppLocalizations {
   /// **'The passphrases don\'t match.'**
   String get bkPassphraseMismatch;
 
+  /// No description provided for @bkPassphraseShort.
+  ///
+  /// In en, this message translates to:
+  /// **'At least {n} characters: this file holds every password hash and sign-in secret on the server.'**
+  String bkPassphraseShort(int n);
+
+  /// No description provided for @bkGeneratedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it somewhere safe, such as a password manager. Nobody can recover it, and without it this backup can\'t be restored.'**
+  String get bkGeneratedNote;
+
   /// No description provided for @bkLockedTitle.
   ///
   /// In en, this message translates to:

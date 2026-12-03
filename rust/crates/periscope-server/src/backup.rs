@@ -431,6 +431,10 @@ const LOCK_WORK: u8 = 17;
 /// memory.
 const UNLOCK_WORK_MAX: u8 = 20;
 
+/// The shortest passphrase a backup downloaded from Server Backups may be
+/// locked with (the app and the web console ask for the same).
+const MIN_LOCK_CHARS: usize = 12;
+
 /// One passphrase worked out at a time, each holding up to a GB of memory.
 static SCRYPT: Mutex<()> = Mutex::new(());
 
@@ -1091,6 +1095,11 @@ pub async fn download_locked(State(app): State<Arc<App>>, user: User, ip: Client
     if l.passphrase.is_empty() {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "Enter a passphrase."));
     }
+    // The file holds every password hash and two-step secret: a short
+    // passphrase doesn't keep it safe, however hard each guess is made.
+    if l.passphrase.chars().count() < MIN_LOCK_CHARS {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, format!("Use at least {MIN_LOCK_CHARS} characters for a backup's passphrase.")));
+    }
     let source = folder(&app).join(&name);
     if !source.exists() {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "That backup is gone."));
@@ -1710,7 +1719,10 @@ mod tests {
         assert!(download(State(app.clone()), who(2, "member"), ip.clone(), Path(name.into())).await.is_err());
         assert!(events(&app).is_empty(), "a refused one isn't recorded");
         download(State(app.clone()), who(1, "admin"), ip.clone(), Path(name.into())).await.unwrap();
-        download_locked(State(app.clone()), who(1, "admin"), ip.clone(), Path(name.into()), Json(Lock { passphrase: "correct horse".into() })).await.unwrap();
+        // A short passphrase is refused, before anything is recorded.
+        let short = download_locked(State(app.clone()), who(1, "admin"), ip.clone(), Path(name.into()), Json(Lock { passphrase: "a".into() })).await.unwrap_err();
+        assert!(short.1.contains("at least 12"), "{}", short.1);
+        download_locked(State(app.clone()), who(1, "admin"), ip.clone(), Path(name.into()), Json(Lock { passphrase: "correct horse battery".into() })).await.unwrap();
         let got = events(&app);
         assert_eq!(got.len(), 2);
         assert_eq!((got[0].1["name"].as_str(), got[0].1["size"].as_u64(), got[0].1["locked"].as_bool()), (Some(name), Some(12), Some(false)));

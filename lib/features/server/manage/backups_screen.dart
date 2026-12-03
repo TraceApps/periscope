@@ -16,10 +16,18 @@ import '../../../l10n/l10n.dart';
 import '../../files/downloads.dart' show formatBytes;
 import '../periscope_server.dart';
 import 'manage_common.dart';
+import '../strength_meter.dart';
+import '../../backup/recovery_key.dart';
+import '../../../core/theme/theme.dart' show monoFont;
 
 /// The server's backups, as the web console's Settings > Backups has them: a
 /// schedule, the last few kept (download, restore, delete), a backup now, and
 /// a restore from a file. Admins only.
+
+/// The shortest passphrase a downloaded backup may be locked with (the server
+/// and the web console ask for the same).
+const bkMinPassphrase = 12;
+
 class BackupsScreen extends StatefulWidget {
   const BackupsScreen({super.key});
 
@@ -103,45 +111,76 @@ class _BackupsScreenState extends State<BackupsScreen>
   }
 
   /// Download: as it is, or locked with a passphrase on the way (asked for
-  /// first, twice; empty downloads it as it is). Null when canceled.
+  /// first, twice, at least [bkMinPassphrase] characters, with a strength
+  /// meter and Generate; empty downloads it as it is). Null when canceled.
   Future<String?> _askLock() {
     final l = context.l10n;
     final pass = TextEditingController();
     final again = TextEditingController();
+    String? generated;
     return showDialog<String>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setInner) {
           final mismatch = pass.text.isNotEmpty && again.text.isNotEmpty && pass.text != again.text;
-          final ready = pass.text.isEmpty || pass.text == again.text;
+          final short = pass.text.isNotEmpty && pass.text.characters.length < bkMinPassphrase;
+          final ready = pass.text.isEmpty || (!short && pass.text == again.text);
           return AlertDialog(
             title: Text(l.bkDownloadTitle),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(l.bkDownloadBody),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: pass,
-                  obscureText: true,
-                  autofocus: true,
-                  decoration: InputDecoration(labelText: l.bkPassphraseOptional),
-                  onChanged: (_) => setInner(() {}),
-                ),
-                if (pass.text.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 8),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(l.bkDownloadBody),
+                  const SizedBox(height: 12),
                   TextField(
-                    controller: again,
-                    obscureText: true,
+                    controller: pass,
+                    obscureText: generated == null || generated != pass.text,
+                    autofocus: true,
                     decoration: InputDecoration(
-                      labelText: l.bkPassphraseAgain,
-                      errorText: mismatch ? l.bkPassphraseMismatch : null,
+                      labelText: l.bkPassphraseOptional,
+                      helperText: pass.text.isEmpty ? null : l.bkPassphraseShort(bkMinPassphrase),
+                      helperMaxLines: 3,
                     ),
                     onChanged: (_) => setInner(() {}),
                   ),
+                  if (pass.text.isNotEmpty)
+                    StrengthMeter(
+                      password: pass,
+                      judge: (pw) => _server.passwordStrength(_server.url ?? '', pw, asMe: true),
+                    ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => setInner(() {
+                        generated = generateRecoveryKey();
+                        pass.text = generated!;
+                        again.text = generated!;
+                      }),
+                      icon: const Icon(PsIcons.sparkle, size: 18),
+                      label: Text(l.syncGenerate),
+                    ),
+                  ),
+                  if (generated != null && generated == pass.text) ...<Widget>[
+                    SelectableText(generated!, style: const TextStyle(fontFamily: monoFont, letterSpacing: 1)),
+                    const SizedBox(height: 4),
+                    Text(l.bkGeneratedNote, style: Theme.of(ctx).textTheme.bodySmall),
+                  ],
+                  if (pass.text.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: again,
+                      obscureText: true,
+                      decoration: InputDecoration(
+                        labelText: l.bkPassphraseAgain,
+                        errorText: mismatch ? l.bkPassphraseMismatch : null,
+                      ),
+                      onChanged: (_) => setInner(() {}),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
             actions: <Widget>[
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.commonCancel)),
