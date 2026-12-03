@@ -61,6 +61,73 @@ PERISCOPE_RELAY_ADDRESS=yourname.example.net:28740
 The step-by-step guide, with the tunnel, the router and every setting, is
 [Running Periscope Server](https://github.com/TraceApps/periscope/blob/dev/rust/crates/periscope-server/DEPLOY.md).
 
+### Behind a reverse proxy
+
+A Cloudflare Tunnel needs nothing more. Behind your own reverse proxy, two
+things matter: WebSockets must be passed on (the agents, the web terminal and
+the app's way through the server all use them; without the `Upgrade` headers
+your computers never come online), and long-lived connections must not be
+cut after a minute. The relay is UDP and never goes through the proxy.
+
+Caddy passes WebSockets on by itself:
+
+```caddy
+periscope.example.com {
+    reverse_proxy 127.0.0.1:28740
+}
+```
+
+nginx needs the headers spelled out:
+
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 443 ssl;
+    server_name periscope.example.com;
+    # ssl_certificate and ssl_certificate_key as for your other sites
+
+    location / {
+        proxy_pass http://127.0.0.1:28740;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # Sessions and terminals stay open for hours.
+        proxy_read_timeout 1d;
+        proxy_send_timeout 1d;
+        # Uploads and backups to restore: the server sets its own limits.
+        client_max_body_size 0;
+        proxy_request_buffering off;
+    }
+}
+```
+
+With a proxy in front of a tunnel, or nothing in front at all, set
+`PERISCOPE_TRUSTED_PROXIES` (see the [table](#settings-from-the-environment)).
+
+### Checking it's running
+
+`periscope-server health` asks the server on the same machine whether it
+answers, and exits 0 if it does (1 if not), so a container's health check
+needs no extra tools. In `compose.yml`:
+
+```yaml
+    healthcheck:
+      test: ["CMD", "periscope-server", "health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+```
+
+The `compose.yml` in `rust/crates/periscope-server/` has it already;
+`docker ps` then shows the container as healthy or unhealthy.
+
 ### No login page in front of it
 
 Don't put a login page in front of Periscope Server: Cloudflare Access,
@@ -96,7 +163,11 @@ setting is yours to change again.
 |---|---|
 | `PERISCOPE_PUBLIC_URL` | The address people open. |
 | `PERISCOPE_RELAY_ADDRESS` | The relay's address and UDP port from outside, or `off` (behind a Cloudflare Tunnel, which carries no UDP). Off or not, the relay is still offered on the server's own networks (its home network, a Tailscale one), so connections inside them always have it. |
-| `PERISCOPE_PORT`, `PERISCOPE_DATA`, `PERISCOPE_AGENTS` | The port (28740), the data folder, and the folder of agent builds. |
+| `PERISCOPE_PORT` | The port for the web page, the API and the agents (default 28740), and the relay's on UDP. |
+| `PERISCOPE_DATA` | The data folder (`/data` in the image; `data` beside the server run on its own). |
+| `PERISCOPE_AGENTS` | The folder of agent builds that install links hand out (default `/opt/periscope/agents`, where the image has them). |
+| `PERISCOPE_RELAY_PORT` | The relay's UDP port, when it isn't the same number as `PERISCOPE_PORT`. Forward this one on your router. |
+| `PERISCOPE_STUN` | The public address services both ends ask, for connecting straight across the internet: comma-separated `host:port`, or `off` for none (default Cloudflare's `stun.cloudflare.com:3478` and Google's `stun.l.google.com:19302`). |
 | `PERISCOPE_SMTP_HOST` `_PORT` `_SECURE` `_USER` `_PASS` `_FROM` | The mail server, for [email](#email). `_PASS_FILE` reads the password from a file (a Docker secret). `_SECURE` is on for port 465. |
 | `PERISCOPE_OIDC_ISSUER` `_CLIENT_ID` `_CLIENT_SECRET` | A [single sign-on](#single-sign-on) provider (all three make it). `_CLIENT_SECRET_FILE` reads the secret from a file. |
 | `PERISCOPE_OIDC_NAME` | What its button says (default Single Sign-On). |
@@ -112,6 +183,12 @@ setting is yours to change again.
 | `PERISCOPE_WEB_TERMINAL` | `on` or `off`: [the web terminal](#hosts-and-the-web-terminal) (default off; set, it locks the Server switch). |
 | `PERISCOPE_PASSWORD_LOGIN` | `off` stops passwords signing in, but only once an admin has signed in by the provider, so it can't lock everyone out. `on` brings them back, if the provider is down. |
 | `PERISCOPE_TRUSTED_PROXIES` | How many reverse proxies stand in front of the server, for telling who a request really came from (sign-in limits and the addresses in Activity go by it). Unset, the nearest proxy's word is taken, which suits one proxy or a tunnel; `2` for a tunnel in front of a proxy; `0` when nothing is in front, so a forwarded address is never believed. |
+
+Two more are for testing only, never for a server people use:
+`PERISCOPE_RELAY_ONLY=1` relays every connection, even ones that could go
+direct, and `PERISCOPE_RELAY_TEST_KBPS=kbit/s` (or `kbit/s,ms` with a delay
+added) slows what agents send through the relay to that, as over a slow
+network.
 
 A provider set this way is written to the database on each start, shown
 read-only in Server (Set by the environment), and keeps the people linked
@@ -1116,7 +1193,7 @@ Failed: Try Again** if it fails); everyone else sees **Out of Date**.
 
 Changes to a computer (name, group, access, tags, offline alerts), to someone's
 role, to the server's name and to the password policy keep what they were,
-shown as *was → now* under the entry, with **Undo** for an admin. Undo puts it
+shown as *was to now* under the entry, with **Undo** for an admin. Undo puts it
 back only while the thing still has the value that change gave it, so an old
 change never overwrites a newer one.
 
@@ -1216,7 +1293,7 @@ set, the app uses Home whenever the server answers there and Remote when it
 doesn't, checking when the app opens, when you come back to it and every few
 seconds while the list is showing, so it moves by itself as you come and go.
 A **Home** or **Remote** pill beside the address, and on the server's heading
-in the host list, says which is in use. Leave Home blank to always use Remote.
+in the Computers list, says which is in use. Leave Home blank to always use Remote.
 Your sign-in and synced connections stay the same across both.
 
 A saved host that is the same machine as one of the server's computers (the

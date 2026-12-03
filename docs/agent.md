@@ -522,3 +522,21 @@ long it held one before decoding.
 To keep detailed logging on for testing without either page, put `AGENT_DEBUG=1` in
 `~/.config/periscope-agent/environment` and restart it with
 `systemctl --user restart periscope-agent`.
+
+### Environment variables
+
+The agent needs none. These are for troubleshooting and testing, set the
+same way as `AGENT_DEBUG` above (on Windows, on the service's environment):
+
+| Variable | What it does |
+|---|---|
+| `AGENT_DEBUG=1` | Detailed logging, as above. |
+| `PERISCOPE_AGENT_DIR` | Where the agent keeps its settings, instead of its usual folder. |
+| `PERISCOPE_GPU_PATH=0` | Windows: turns the GPU path (NVIDIA's encoder fed straight from the screen) off, as a `no-gpu-path` file in the settings folder does. |
+| `AGENT_NO_DMABUF=1` | Linux: takes the screen through shared memory rather than GPU buffers. |
+| `PERISCOPE_CAPTURE=drm` | Linux, run as root: reads the display's framebuffers directly (DRM/KMS), for trying that way beside a desktop session. |
+| `PERISCOPE_DRY_LOCK=1` | Lock on Disconnect only logs what it would do (see above). |
+| `PERISCOPE_POWER_DRY_RUN=1` | Sleep, Restart and Shut Down only log what they would run, and answer as if they had. |
+| `AGENT_PATTERN=<fps>` | Streams a moving test picture at that many frames a second instead of the screen; `AGENT_PATTERN_MONITORS=2` adds a still second monitor. |
+| `AGENT_TRACE_INPUT=1` | Logs every input event and the channel it came on. |
+| `AGENT_LET_GO=<seconds>` | How long the screen is kept after the last viewer leaves (for testing). |

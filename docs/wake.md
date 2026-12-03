@@ -37,7 +37,7 @@ wherever it can, the first time the machine answers:
 - **Windows PCs** tell it directly.
 - **Linux machines** do if Avahi announces them
   (`publish-workstation=yes` in `/etc/avahi/avahi-daemon.conf`).
-- **Any machine with a saved SSH login** (the machine itself, or another on
+- **Any machine with a saved SSH host** (the machine itself, or another on
   its network such as your router) can look it up.
 - On a computer, Periscope also reads its own network table.
 
@@ -128,7 +128,7 @@ title bar, under **...** on a phone) puts the machine to sleep, restarts it
 or shuts it down.
 
 **A computer on your Periscope Server** (one that runs Periscope Agent) is
-asked through its own agent, with no SSH login: **Power** in its card's menu
+asked through its own agent, with no SSH host: **Power** in its card's menu
 and on its page, in the app and the web console, for its owner and admins.
 The computer must be online. An agent that runs as the service can always do
 it. One that runs as the person signed in there asks the system as that
@@ -155,7 +155,7 @@ Down ask before going ahead; Sleep doesn't, since Wake brings it back.
 
 Periscope tries the machine's own way (`systemctl`, `pmset`, `shutdown`
 and the like) as you first, then with `sudo` if that needs no password.
-When it does, Periscope tries your SSH login's saved password, then asks.
+When it does, Periscope tries your SSH host's saved password, then asks.
 The password is used once and never saved.
 
 To sleep a Linux machine without the password prompt, allow it once in

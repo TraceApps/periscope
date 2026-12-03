@@ -55,7 +55,7 @@ in Edit Host, and check the username and password set in KDE's Remote
 Desktop settings.
 
 **Windows says the credentials didn't work.** Set **Authentication** to
-**NLA / CredSSP**. For a Microsoft account, sign in with its email address
+**NLA**. For a Microsoft account, sign in with its email address
 and the account password, not the PIN.
 
 ## VNC

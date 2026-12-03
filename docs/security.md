@@ -117,7 +117,7 @@ admins included, can reset it: without it the synced connections can't be opened
 
 **Settings > Backup and Import > Save a Backup File** saves your hosts, and
 if you choose, their passwords, SSH keys and settings, to one file. Backups
-are **always encrypted** with a password you pick (a host list is a map of
+are **always encrypted** with a password you pick (a list of hosts is a map of
 your machines). Keep that password safe: nobody can open the backup without
 it, including you.
 
@@ -137,7 +137,7 @@ Account > Synced Connections shows "N Changes to Review", with what differs, and
 you use this device's, use the server's, or keep both (this device's as "(this device)"). By default it carries hosts, their saved
 passwords, SSH keys and snippets (you choose whether passwords and keys go);
 the app's look, wake, session and terminal settings follow you too, the newest
-choice winning (Sync App Settings, on by default; text size, folders, the app
+choice winning (Sync App Settings, on by default; text size, where files are saved, the app
 lock and the signed-in account stay per device). See [the server's
 guide](server.md#syncing-connections).
 

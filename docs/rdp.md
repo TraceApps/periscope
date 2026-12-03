@@ -12,7 +12,7 @@ Sound comes through from Windows, GNOME and xrdp. KDE's Remote Desktop
 ## Signing in
 
 - **Authentication** in Edit Host: leave it on **Automatic** unless the
-  server refuses. Most Windows machines need **NLA / CredSSP**; KDE hosts
+  server refuses. Most Windows machines need **NLA**; KDE hosts
   need **TLS Only**.
 - **Certificates**: the first time you connect, Periscope shows the server's
   certificate fingerprint and asks whether to trust it. If it ever changes,

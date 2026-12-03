@@ -42,7 +42,7 @@ someone else's router or when you want more than a protocol gives you:
   [Periscope Server](server.md) reach your computers from anywhere, with
   smooth pictures from the graphics card, sound, every monitor, files and a
   clipboard that carries pictures and files, in the app or a browser.
-- **All three protocols in one host list**, with live previews of each
+- **All three protocols in one Computers list**, with live previews of each
   desktop, favorites, tags, and the operating system's logo on every card.
 - **Sessions stay open** in tabs while you switch between them or leave the
   app.

@@ -160,6 +160,20 @@ pub(crate) fn test_app(dir: &std::path::Path) -> Arc<App> {
     })
 }
 
+/// Whether the server on this machine's [port] answers a public page (the
+/// setup check the sign-in page asks first) within five seconds.
+async fn health_probe(port: u16) -> bool {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let ask = async {
+        let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.ok()?;
+        s.write_all(b"GET /api/setup HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n").await.ok()?;
+        let mut head = [0u8; 12];
+        s.read_exact(&mut head).await.ok()?;
+        Some(&head == b"HTTP/1.1 200")
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(5), ask).await.ok().flatten().unwrap_or(false)
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let data = PathBuf::from(env("PERISCOPE_DATA").unwrap_or_else(|| "data".into()));
@@ -169,6 +183,11 @@ async fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Some(code) = recover::run(&args, &data, public.as_deref()) {
         std::process::exit(code);
+    }
+    // periscope-server health: whether the server on this machine answers,
+    // for a container's health check (the image has no curl).
+    if args.first().map(String::as_str) == Some("health") {
+        std::process::exit(if health_probe(port).await { 0 } else { 1 });
     }
     let relay_port: u16 = env("PERISCOPE_RELAY_PORT").and_then(|p| p.parse().ok()).unwrap_or(port);
     let relay = relay::Relay::start(relay_port)
@@ -516,3 +535,30 @@ async fn asked_to_stop() {
 /// How long requests under way get to finish once the server is asked to
 /// stop.
 const STOP_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
+
+#[cfg(test)]
+mod health_probe_tests {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    /// A one-request server on a free port that answers [reply].
+    async fn answering(reply: &'static [u8]) -> u16 {
+        let l = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = l.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let (mut s, _) = l.accept().await.unwrap();
+            let mut buf = [0u8; 256];
+            let _ = s.read(&mut buf).await;
+            let _ = s.write_all(reply).await;
+        });
+        port
+    }
+
+    #[tokio::test]
+    async fn healthy_only_when_it_answers_ok() {
+        assert!(super::health_probe(answering(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\n{}").await).await);
+        assert!(!super::health_probe(answering(b"HTTP/1.1 500 Internal Server Error\r\n\r\n").await).await);
+        // Nothing listening.
+        let free = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap().local_addr().unwrap().port();
+        assert!(!super::health_probe(free).await);
+    }
+}

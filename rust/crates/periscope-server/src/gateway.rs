@@ -61,7 +61,7 @@ pub(crate) fn require(app: &App) -> ApiResult<()> {
     if enabled(app) {
         Ok(())
     } else {
-        Err(ApiError::new(StatusCode::FORBIDDEN, "The web terminal is off. An admin can turn it on in Settings."))
+        Err(ApiError::new(StatusCode::FORBIDDEN, "The web terminal is off. An admin can turn it on in Server > Features."))
     }
 }
 

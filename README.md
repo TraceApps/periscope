@@ -3,7 +3,8 @@
 <p align="center"><b>Every computer you look after, from anywhere</b></p>
 
 <p align="center">Remote desktops, terminals and files in one app, and your own remote access platform to go with it.<br/>
-Self-hosted, end-to-end encrypted, no accounts with anyone but you.</p>
+Self-hosted, end-to-end encrypted, no accounts with anyone but you.<br/>
+<b>Free for any use, work included: no device, user or session limits.</b></p>
 
 <p align="center">
   <img src="docs/assets/periscope.png" alt="Periscope" width="160" />
@@ -62,6 +63,16 @@ Remote Desktop** for the computers you look after, and **Microsoft Remote
 Desktop**, **Remmina**, **Termius** and **bVNC** as the app you reach them
 with. The app is fully useful without a server: point it at an RDP, VNC or
 SSH host and go.
+
+How the self-hosted part compares (their own pages and licenses as of
+December 2026; check them before you choose):
+
+| | Free for work use | On your own server | In the free, self-hosted version |
+|---|---|---|---|
+| **Periscope** | Yes, with no limit on computers, people or sessions | Yes, one container | Web console, accounts and roles, two-step sign-in, single sign-on, Activity log, the full desktop in a browser |
+| **RustDesk** | Yes (open source) | Yes | The ID and relay server; the web console, accounts, single sign-on, audit log and web client are in the paid [Server Pro](https://rustdesk.com/pricing/) |
+| **AnyDesk**, **TeamViewer** | The free version is for personal use only | Not in the free version | No self-hosted free version |
+| **Apache Guacamole** | Yes (open source) | Yes | Remote desktop and SSH in a browser only (no apps of its own); two-step sign-in and single sign-on as separate extensions |
 
 **Who it's for:**
 
@@ -281,7 +292,7 @@ The server's settings, all optional but the first two:
 | `PERISCOPE_PUBLIC_URL` | - | The address people open, e.g. `https://periscope.example.com`. Also decides whether cookies need HTTPS. |
 | `PERISCOPE_RELAY_ADDRESS` | - | The relay's address and UDP port from outside, or `off` behind a tunnel that carries no UDP. |
 | `PERISCOPE_PORT` | `28740` | The web page, the API, and the relay on UDP. |
-| `PERISCOPE_DATA` | `/data` | The data folder: one SQLite file plus backups. |
+| `PERISCOPE_DATA` | `/data` in the image (`data` beside the server otherwise) | The data folder: one SQLite file plus backups. |
 | `PERISCOPE_STUN` | Cloudflare's and Google's | Public address services for direct connections across the internet, or `off`. |
 | `PERISCOPE_SMTP_*` | - | Email for invites, password resets and alerts. |
 | `PERISCOPE_OIDC_*` | - | A single sign-on provider (Authentik, Authelia, Keycloak, Pocket ID, Google). |
@@ -328,7 +339,7 @@ Periscope is from **TraceApps**, the maker of [NutriTrace](https://github.com/tr
 
 Periscope is free and open source, and always will be. No paid tier, nothing behind a donation, no telemetry. It's built and maintained by one person.
 
-**The current goal is a Mac and an iPhone.** Building Periscope for macOS or iOS needs the Mac, and testing on a real phone needs the iPhone. The same fund covers Fathom and the Trace apps, which need the same hardware, so it's one goal rather than several. The itemised breakdown is on the [Support page](https://traceapps.github.io/docs/support/).
+**The current goal is a Mac and an iPhone.** Building Periscope for macOS or iOS needs the Mac, and testing on a real phone needs the iPhone. The same fund covers Fathom and the Trace apps, which need the same hardware, so it's one goal rather than several. The itemized breakdown is on the [Support page](https://traceapps.github.io/docs/support/).
 
 Helping doesn't have to cost anything: starring the repo, reporting bugs with detail, and translating (see [CONTRIBUTING.md](CONTRIBUTING.md#translating)) all count.
 

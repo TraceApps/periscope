@@ -86,3 +86,31 @@ stays open while the keyboard is on it.
 
 If a key misbehaves, **Show Input Log** (Settings > About > Diagnostics)
 lists every key Periscope sends, which is useful in a bug report.
+
+## Accessibility
+
+What Periscope supports today, and where it stops:
+
+- **Keyboard.** The web console can be used from the keyboard alone: a
+  Skip to Content link, menus with the arrow keys and **Esc**, and dialogs
+  that keep focus inside until they close. In the app, Tab and the arrow keys
+  move between controls, the accent swatches included. During a session the
+  keyboard belongs to the remote computer (that's the point), so
+  **Ctrl+Alt+Home** brings up the session's toolbar with the keyboard on it,
+  in the app, the browser viewer and the web console's desktop page (see
+  [above](#the-toolbar-from-the-keyboard)).
+- **Screen readers.** Buttons and icons have names, the status dots say
+  their status in words, and notices are announced as they appear, on both
+  the app and the web console. This hasn't yet been checked end to end with
+  each screen reader (NVDA, VoiceOver, TalkBack, Orca); if something isn't
+  read or can't be reached, please open an issue. A remote computer's screen
+  is a picture: a screen reader on your side can't read what's on it.
+- **Text size.** **Settings > Appearance > Text Size** in the app (on top of
+  the system's own size) and in the web console (on top of the browser's
+  zoom, which works too).
+- **Reduce motion.** **Settings > Appearance > Reduce Motion** in the app and
+  the web console, and both follow the system's own reduce-motion setting.
+- **Color and contrast.** Text meets WCAG AA contrast in both themes, the
+  status of a computer is shown by a shape as well as a color, and the
+  accent color can be any you pick.
+- **Touch.** Controls are at least 44 px to tap on a touch screen.

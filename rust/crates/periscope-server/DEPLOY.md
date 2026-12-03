@@ -20,8 +20,8 @@ relay at all.
 
 While the repository is private, the image is a private package on GitHub's registry,
 `ghcr.io/traceapps/periscope-server:dev`. On the server, sign in to it
-once, with a GitHub token that can read packages (Settings → Developer
-settings → Personal access tokens → Tokens (classic), scope
+once, with a GitHub token that can read packages (Settings > Developer
+settings > Personal access tokens > Tokens (classic), scope
 `read:packages`); Docker keeps the sign-in:
 
 ```sh
@@ -41,7 +41,7 @@ PERISCOPE_RELAY_ADDRESS=yourname.asuscomm.com:28740
 - `PERISCOPE_RELAY_ADDRESS` is your home's address from outside and the
   forwarded UDP port, or `off` until you forward one (then connections from
   outside work only where the two ends can reach each other directly). A hostname that follows your IP is best: ASUS routers
-  have one free (WAN → DDNS, `yourname.asuscomm.com`). It's looked up at
+  have one free (WAN > DDNS, `yourname.asuscomm.com`). It's looked up at
   each connection, so a changed IP is picked up by itself.
 
 Email and single sign-on can go in the same `.env` (see `.env.example`, and
@@ -59,7 +59,7 @@ copies the image straight across over SSH and does this step too.)
   default; nothing else to set. Leave Cloudflare Access (or any other login
   page) off this hostname: the agents, the app and the links you send can't
   get past it. See [No login page in front of it](https://github.com/TraceApps/periscope/blob/dev/docs/server.md#no-login-page-in-front-of-it).
-- **Router**: forward **UDP** port 28740 to this machine (ASUS: WAN →
+- **Router**: forward **UDP** port 28740 to this machine (ASUS: WAN >
   Virtual Server / Port Forwarding, protocol UDP).
 
 ## 4. Start it and set it up
@@ -87,7 +87,7 @@ passwords (**Server > Sign-In**) before inviting anyone.
   service for the whole computer, by default).
 - In the Periscope app: **Sign In to a Server** (in the menu under you) with
   `https://periscope.example.com`. The server's computers appear in your
-  host list.
+  Computers list.
 
 ## Updating
 
@@ -95,7 +95,7 @@ passwords (**Server > Sign-In**) before inviting anyone.
 docker compose pull && docker compose up -d
 ```
 
-Then **Deploy → Update All** on the web page brings every computer's agent
+Then **Deploy > Update All** on the web page brings every computer's agent
 to the new image's build.
 
 ## The data folder's owner

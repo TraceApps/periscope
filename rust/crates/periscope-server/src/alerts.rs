@@ -28,7 +28,7 @@ use crate::App;
 use crate::activity::{self, Actor, ClientIp};
 use crate::auth::{ApiError, ApiResult, User, now};
 
-const FORMATS: [&str; 6] = ["generic", "ntfy", "gotify", "apprise", "discord", "slack"];
+pub(crate) const FORMATS: [&str; 6] = ["generic", "ntfy", "gotify", "apprise", "discord", "slack"];
 
 #[derive(Clone)]
 pub struct Config {

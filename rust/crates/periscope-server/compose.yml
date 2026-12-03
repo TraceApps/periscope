@@ -34,8 +34,8 @@ services:
       PERISCOPE_RELAY_ADDRESS: ${PERISCOPE_RELAY_ADDRESS}
 
       # Optional: email, for password resets and emailed invites. Anything
-      # set here shows locked in Settings. Leave them out of .env to set
-      # email there instead.
+      # set here shows locked in Server > Email. Leave them out of .env to
+      # set email there instead.
       PERISCOPE_SMTP_HOST: ${PERISCOPE_SMTP_HOST:-}
       PERISCOPE_SMTP_PORT: ${PERISCOPE_SMTP_PORT:-}
       PERISCOPE_SMTP_SECURE: ${PERISCOPE_SMTP_SECURE:-}
@@ -68,14 +68,21 @@ services:
       PERISCOPE_ALERT_GRACE_MINUTES: ${PERISCOPE_ALERT_GRACE_MINUTES:-}
       PERISCOPE_SYNC_MAX_MB: ${PERISCOPE_SYNC_MAX_MB:-}
       # Optional: scheduled backups of the server (off, daily, weekly or
-      # monthly; a time like 03:00 in UTC; how many to keep). Set, they lock
-      # Settings > Backups. The folder defaults to backups inside /data:
+      # monthly; a time like 03:00 in the server's time zone, TZ above; how
+      # many to keep). Set, they lock Server > Server Backups. The folder
+      # defaults to backups inside /data:
       # point it at another disk or share to survive losing this one.
       PERISCOPE_BACKUP_SCHEDULE: ${PERISCOPE_BACKUP_SCHEDULE:-}
       PERISCOPE_BACKUP_TIME: ${PERISCOPE_BACKUP_TIME:-}
       PERISCOPE_BACKUP_RETENTION: ${PERISCOPE_BACKUP_RETENTION:-}
       PERISCOPE_BACKUP_PATH: ${PERISCOPE_BACKUP_PATH:-}
       PERISCOPE_WEB_TERMINAL: ${PERISCOPE_WEB_TERMINAL:-}
+    # Healthy once the server answers (periscope-server health asks it).
+    healthcheck:
+      test: ["CMD", "periscope-server", "health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
     volumes:
       - periscope-data:/data
 

@@ -55,7 +55,7 @@ them. **Add Host** asks for:
   you connect. Passwords are kept in the system keychain, never in a file.
   Leaving the password empty while editing keeps the saved one; **Forget
   Saved Password** clears it when you save.
-- **Group**: the section the host list shows it under ("Home", "Work",
+- **Group**: the section the Computers list shows it under ("Home", "Work",
   "Lab"). Tap a group's heading to fold it away; its **...** menu renames
   or ungroups it. A host's own menu has **Move to Group**, and on a
   computer you can drag a host onto a group's heading. Remmina's groups

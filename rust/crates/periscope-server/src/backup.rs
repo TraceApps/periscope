@@ -1154,6 +1154,32 @@ async fn receive(app: &Arc<App>, body: Body) -> ApiResult<PathBuf> {
 mod tests {
     use super::*;
 
+    /// Every line of .env.example, uncommented as it stands, is a value
+    /// the server takes: a note on the line (`daily   (off, daily, ...)`)
+    /// became part of the value, so backups were off and ntfy alerts went
+    /// as raw JSON, with nothing said.
+    #[test]
+    fn env_example_lines_work_uncommented() {
+        let example = include_str!("../.env.example");
+        let mut seen = 0;
+        for line in example.lines() {
+            let line = line.trim_start_matches('#');
+            let Some((name, value)) = line.split_once('=') else { continue };
+            if !name.starts_with("PERISCOPE_") {
+                continue;
+            }
+            seen += 1;
+            assert!(!value.contains("  ") && !value.contains(" ("), "{name}: a note after the value would become part of it: {value:?}");
+            match name {
+                "PERISCOPE_BACKUP_SCHEDULE" => assert!(SCHEDULES.contains(&value), "{value:?}"),
+                "PERISCOPE_BACKUP_TIME" => assert!(valid_time(value), "{value:?}"),
+                "PERISCOPE_ALERT_FORMAT" => assert!(crate::alerts::FORMATS.contains(&value), "{value:?}"),
+                _ => {}
+            }
+        }
+        assert!(seen > 20, "read {seen} settings");
+    }
+
     fn at(y: i64, m: i64, d: i64, hh: i64, mm: i64) -> i64 {
         days_from_civil(y, m, d) * 86_400 + hh * 3600 + mm * 60
     }

@@ -40,8 +40,9 @@ Thanks for your interest in Periscope.
 
 Periscope is translated with Flutter's `gen_l10n` and ARB files.
 `lib/l10n/app_en.arb` is the English source and the only language edited in
-this repository; other languages arrive as `app_<code>.arb` files, through a
-pull request adding one. Keys are stable names (`settingsPureBlack`), and
+this repository. Other languages will arrive as `app_<code>.arb` files from
+Weblate once translation opens there (`l10n.yaml` is set up for it); until
+then, open an issue if you'd like to translate, rather than a pull request. Keys are stable names (`settingsPureBlack`), and
 anything with a number uses ICU plurals, so a translation can get "1 host"
 and "5 hosts" right in its own grammar. The web console uses the same words.
 
