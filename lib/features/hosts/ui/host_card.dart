@@ -729,10 +729,19 @@ class _HostCardState extends State<HostCard>
           ],
         ),
         // The status as wide as its words (at most most of the line), the
-        // address in what's left, at the far end. At least a line's height,
-        // and taller with larger text rather than cut off.
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 20),
+        // address in what's left, at the far end. A line's height, taller
+        // with larger text rather than cut off, and Wake's finger-sized
+        // target on a touch screen (a set height: the cards' rows measure
+        // theirs, which a LayoutBuilder can't answer).
+        SizedBox(
+          height: [
+            20.0,
+            MediaQuery.textScalerOf(context).scale(13) * 1.5,
+            if (wakes &&
+                Theme.of(context).materialTapTargetSize ==
+                    MaterialTapTargetSize.padded)
+              Tk.minTap,
+          ].reduce((a, b) => a > b ? a : b),
           child: LayoutBuilder(
             builder: (context, box) => Row(
               children: <Widget>[
