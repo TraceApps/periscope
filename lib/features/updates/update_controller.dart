@@ -86,6 +86,9 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
       _currentVersion = info.version;
       _buildNumber = info.buildNumber;
     }
+    // A Windows update that couldn't go in says so (its helper ran after
+    // this app had closed, and started this version again).
+    _installError = await takeWindowsUpdateNote() ?? _installError;
     notifyListeners();
     unawaited(cleanUpdateArtifacts(_currentVersion!));
     WidgetsBinding.instance.addObserver(this);
@@ -173,7 +176,7 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
         },
       );
     } catch (e) {
-      _installError = e.toString().replaceFirst('Bad state: ', '');
+      _installError = installFailureWords(e);
     }
     _installing = false;
     await _refreshStaged();

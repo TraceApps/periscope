@@ -50,6 +50,15 @@ bool stagedApkIsSpent(
 /// for a newer version is kept, so backing out of the install screen doesn't
 /// mean fetching it all again. Best effort, Android only, never throws.
 Future<void> cleanUpdateArtifacts(String currentVersion) async {
+  if (Platform.isWindows) {
+    // A Windows update's old folder, when its helper couldn't remove it.
+    final appDir = File(Platform.resolvedExecutable).parent.path;
+    try {
+      final old = Directory('$appDir.old');
+      if (await old.exists()) await old.delete(recursive: true);
+    } catch (_) {}
+    return;
+  }
   if (!Platform.isAndroid) return;
   try {
     final now = DateTime.now();
@@ -148,11 +157,27 @@ Future<void> downloadAndInstall(
   }
 }
 
+/// How long a download may go without a byte before it counts as stopped
+/// (as the agent's own updater): a connection gone quiet otherwise holds
+/// Install at the same percent for good.
+const downloadIdleLimit = Duration(seconds: 60);
+
 Future<void> _download(
   ReleaseAsset asset,
   File to, {
   String? token,
   void Function(double)? onProgress,
+}) => downloadAsset(asset, to, token: token, onProgress: onProgress);
+
+/// [asset] into [to], following GitHub's redirects. Throws a [StateError]
+/// with words when it's refused or stops ([idle] without a byte).
+@visibleForTesting
+Future<void> downloadAsset(
+  ReleaseAsset asset,
+  File to, {
+  String? token,
+  void Function(double)? onProgress,
+  Duration idle = downloadIdleLimit,
 }) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
   try {
@@ -164,10 +189,10 @@ Future<void> _download(
     // which rejects a request that still carries the token. Follow the
     // redirects by hand and drop the token when leaving GitHub's API.
     for (var hops = 0; ; hops++) {
-      final request = await client.getUrl(uri);
+      final request = await client.getUrl(uri).timeout(idle);
       request.followRedirects = false;
       headers.forEach(request.headers.set);
-      response = await request.close();
+      response = await request.close().timeout(idle);
       final location = response.headers.value(HttpHeaders.locationHeader);
       if (!response.isRedirect || location == null || hops >= 5) break;
       await response.drain<void>();
@@ -184,7 +209,7 @@ Future<void> _download(
     final sink = to.openWrite();
     var received = 0;
     try {
-      await for (final chunk in response) {
+      await for (final chunk in response.timeout(idle)) {
         sink.add(chunk);
         received += chunk.length;
         if (onProgress != null && total > 0) onProgress(received / total);
@@ -192,11 +217,27 @@ Future<void> _download(
     } finally {
       await sink.close();
     }
+  } on TimeoutException {
+    throw StateError(tr.updateErrorStopped(tr.updateErrorQuiet));
   } on SocketException catch (e) {
     throw StateError(tr.updateErrorStopped(e.message));
+  } on HttpException catch (e) {
+    throw StateError(tr.updateErrorStopped(e.message));
   } finally {
-    client.close();
+    client.close(force: true);
   }
+}
+
+/// Words for an install that failed with something other than a
+/// [StateError] (which already has them): a folder that can't be written,
+/// say, rather than "FileSystemException: ... errno = 13".
+String installFailureWords(Object e) {
+  if (e is StateError) return e.message;
+  if (e is FileSystemException) return tr.updateErrorCantWrite(e.path ?? '');
+  if (e is TimeoutException) return tr.updateErrorStopped(tr.updateErrorQuiet);
+  if (e is SocketException) return tr.updateErrorStopped(e.message);
+  if (e is HttpException) return tr.updateErrorStopped(e.message);
+  return tr.updateErrorFailed;
 }
 
 /// Refuses a download that does not match the release's own size: a
@@ -282,9 +323,14 @@ Future<void> _verifyElf(File file) async {
   }
 }
 
-/// Windows: the zip is unpacked over the app folder by a helper that waits
-/// for this process to exit first, then relaunches. Each step is logged to
-/// periscope_update.log in the temp folder, for when something goes wrong.
+/// Windows: the new build is unpacked beside the app's folder (`<folder>.new`)
+/// before this process leaves, so a damaged zip or a folder that can't be
+/// written is said here and nothing changes. Then a helper waits for this
+/// process to exit and swaps the folders by renaming them ([windowsSwap],
+/// keeping the old one as `<folder>.old` until the new one has started), and
+/// relaunches. Whatever fails, the old build is put back and started again,
+/// and what happened is written to a note the next start shows
+/// ([takeWindowsUpdateNote]).
 Future<void> _installWindowsZip(
   ReleaseAsset asset, {
   String? token,
@@ -295,47 +341,211 @@ Future<void> _installWindowsZip(
   final tmp = (await getTemporaryDirectory()).path;
   final zip = File('$tmp\\periscope_update.zip');
   final script = '$tmp\\periscope_update.ps1';
-  final extract = '$tmp\\periscope_update_extract';
   final log = '$tmp\\periscope_update.log';
+  final next = '$appDir.new';
   await _download(asset, zip, token: token, onProgress: onProgress);
   await _verify(zip, asset);
-  // PowerShell string literals: a single quote inside one is doubled, so a
-  // folder such as C:\Users\O'Brien doesn't end the string early.
-  String q(String v) => "'${v.replaceAll("'", "''")}'";
-  await File(script).writeAsString('''
-\$log = ${q(log)}
-function Log(\$m) { "[\$(Get-Date -Format o)] \$m" | Out-File -FilePath \$log -Append -Encoding utf8 }
-Log "waiting for PID $pid"
-\$n = 0
-while ((Get-Process -Id $pid -ErrorAction SilentlyContinue) -and (\$n -lt 200)) { Start-Sleep -Milliseconds 300; \$n++ }
-try {
-  if (Test-Path ${q(extract)}) { Remove-Item ${q(extract)} -Recurse -Force }
-  Expand-Archive -Path ${q(zip.path)} -DestinationPath ${q(extract)} -Force
-  \$src = Join-Path ${q(extract)} 'Periscope'
-  if (-not (Test-Path \$src)) { \$src = ${q(extract)} }
-  Copy-Item (Join-Path \$src '*') -Destination ${q(appDir)} -Recurse -Force
-  Start-Process -FilePath (Join-Path ${q(appDir)} ${q(exe)}) -WorkingDirectory ${q(appDir)}
-  Log "done"
-} catch {
-  Log "ERROR: \$_"
-}
-Remove-Item ${q(zip.path)} -Force -ErrorAction SilentlyContinue
-Remove-Item ${q(extract)} -Recurse -Force -ErrorAction SilentlyContinue
-''');
-  // Through `cmd /c start`, so the helper outlives this process and stays in
-  // the user's session (the relaunched window has to appear there).
-  await Process.start('cmd.exe', <String>[
-    '/c',
-    'start',
-    '',
-    'powershell',
+  // Unpacked now, while this build still runs: a failure here changes nothing.
+  final unpack = await Process.run('powershell', <String>[
     '-NoProfile',
     '-ExecutionPolicy',
     'Bypass',
-    '-WindowStyle',
-    'Hidden',
-    '-File',
-    script,
-  ], mode: ProcessStartMode.detached);
+    '-Command',
+    windowsUnpackCommand(zip: zip.path, next: next, exe: exe),
+  ]);
+  try {
+    await zip.delete();
+  } catch (_) {}
+  if (unpack.exitCode != 0) {
+    throw StateError(
+      unpack.exitCode == 3
+          ? tr.updateErrorWrongFile
+          : tr.updateErrorCantWrite(next),
+    );
+  }
+  await File(script).writeAsString(
+    windowsSwapScript(
+      appDir: appDir,
+      exe: exe,
+      pid: pid,
+      log: log,
+      note: windowsUpdateNotePath(tmp),
+    ),
+  );
+  // Through `cmd /c start`, so the helper outlives this process and stays in
+  // the user's session (the relaunched window has to appear there); from the
+  // temp folder, since a process inside the app's folder would hold it.
+  await Process.start(
+    'cmd.exe',
+    <String>[
+      '/c',
+      'start',
+      '',
+      'powershell',
+      '-NoProfile',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-WindowStyle',
+      'Hidden',
+      '-File',
+      script,
+    ],
+    workingDirectory: tmp,
+    mode: ProcessStartMode.detached,
+  );
   exit(0);
+}
+
+/// PowerShell string literals: a single quote inside one is doubled, so a
+/// folder such as C:\Users\O'Brien doesn't end the string early.
+String _q(String v) => "'${v.replaceAll("'", "''")}'";
+
+/// Unpacks [zip] to [next] (beside the app's folder), checking [exe] is in it.
+/// Exits 0 when it's ready, 2 when it couldn't be written, 3 when it isn't a
+/// Periscope build.
+@visibleForTesting
+String windowsUnpackCommand({
+  required String zip,
+  required String next,
+  required String exe,
+}) =>
+    '''
+\$ErrorActionPreference = 'Stop'
+try {
+  if (Test-Path -LiteralPath ${_q(next)}) { Remove-Item -LiteralPath ${_q(next)} -Recurse -Force }
+  \$x = ${_q('$next.unzip')}
+  if (Test-Path -LiteralPath \$x) { Remove-Item -LiteralPath \$x -Recurse -Force }
+  Expand-Archive -LiteralPath ${_q(zip)} -DestinationPath \$x -Force
+  \$src = Join-Path \$x 'Periscope'
+  if (-not (Test-Path -LiteralPath \$src)) { \$src = \$x }
+  Move-Item -LiteralPath \$src -Destination ${_q(next)}
+  if (Test-Path -LiteralPath \$x) { Remove-Item -LiteralPath \$x -Recurse -Force }
+} catch { exit 2 }
+if (-not (Test-Path -LiteralPath (Join-Path ${_q(next)} ${_q(exe)}))) { Remove-Item -LiteralPath ${_q(next)} -Recurse -Force -ErrorAction SilentlyContinue; exit 3 }
+exit 0
+''';
+
+/// Where the helper leaves what happened, for the next start.
+String windowsUpdateNotePath(String tmp) =>
+    '$tmp${Platform.pathSeparator}periscope_update_result.txt';
+
+/// What the helper does, as steps on a file system: the plan
+/// [windowsSwapScript] writes out in PowerShell, kept here so it can be
+/// tested without Windows.
+abstract class SwapSystem {
+  /// Whether process [pid] has gone within [limit].
+  Future<bool> exited(int pid, Duration limit);
+
+  /// Renames a folder, trying for a few seconds (a scanner may hold a file in
+  /// it for a moment). Whether it was renamed.
+  Future<bool> rename(String from, String to);
+  Future<void> remove(String path);
+  Future<void> start(String exe, String dir);
+  Future<void> note(String what);
+}
+
+/// The swap: wait for the old build to leave, move its folder aside, move the
+/// new one in, start it; on any failure put the old one back and start it,
+/// so there is always a Periscope to open. Returns what it noted.
+Future<String> windowsSwap(
+  SwapSystem fs, {
+  required String appDir,
+  required String exe,
+  required int pid,
+}) async {
+  final next = '$appDir.new', old = '$appDir.old';
+  final run = '$appDir\\$exe';
+  Future<String> done(String what) async {
+    await fs.note(what);
+    return what;
+  }
+
+  if (!await fs.exited(pid, const Duration(seconds: 60))) {
+    // Still running: nothing was touched, and it's there to use.
+    await fs.remove(next);
+    return done('failed: still-running');
+  }
+  await fs.remove(old);
+  if (!await fs.rename(appDir, old)) {
+    await fs.remove(next);
+    await fs.start(run, appDir);
+    return done('failed: in-use');
+  }
+  if (!await fs.rename(next, appDir)) {
+    if (!await fs.rename(old, appDir)) return done('failed: lost');
+    await fs.remove(next);
+    await fs.start(run, appDir);
+    return done('failed: swap');
+  }
+  await fs.start(run, appDir);
+  await fs.remove(old);
+  return done('ok');
+}
+
+/// [windowsSwap] in PowerShell, step for step.
+@visibleForTesting
+String windowsSwapScript({
+  required String appDir,
+  required String exe,
+  required int pid,
+  required String log,
+  required String note,
+}) {
+  final next = '$appDir.new', old = '$appDir.old';
+  final run = '$appDir\\$exe';
+  return '''
+Set-Location -LiteralPath \$env:TEMP
+\$log = ${_q(log)}
+function Log(\$m) { "[\$(Get-Date -Format o)] \$m" | Out-File -FilePath \$log -Append -Encoding utf8 }
+function Note(\$m) { \$m | Out-File -FilePath ${_q(note)} -Encoding utf8; Log \$m }
+function Rename(\$from, \$to) {
+  for (\$i = 0; \$i -lt 10; \$i++) {
+    try { Rename-Item -LiteralPath \$from -NewName (Split-Path \$to -Leaf) -ErrorAction Stop; return \$true } catch { Log "rename \${from}: \$_"; Start-Sleep -Seconds 1 }
+  }
+  return \$false
+}
+function Remove(\$p) { if (Test-Path -LiteralPath \$p) { Remove-Item -LiteralPath \$p -Recurse -Force -ErrorAction SilentlyContinue } }
+function Run() { Start-Process -FilePath ${_q(run)} -WorkingDirectory ${_q(appDir)} }
+Log "waiting for PID $pid"
+\$n = 0
+while ((Get-Process -Id $pid -ErrorAction SilentlyContinue) -and (\$n -lt 200)) { Start-Sleep -Milliseconds 300; \$n++ }
+if (Get-Process -Id $pid -ErrorAction SilentlyContinue) { Remove ${_q(next)}; Note 'failed: still-running'; exit }
+Remove ${_q(old)}
+if (-not (Rename ${_q(appDir)} ${_q(old)})) { Remove ${_q(next)}; Run; Note 'failed: in-use'; exit }
+if (-not (Rename ${_q(next)} ${_q(appDir)})) {
+  if (-not (Rename ${_q(old)} ${_q(appDir)})) { Note 'failed: lost'; exit }
+  Remove ${_q(next)}; Run; Note 'failed: swap'; exit
+}
+Run
+Remove ${_q(old)}
+Note 'ok'
+''';
+}
+
+/// What the last Windows update's helper noted, in words (null when it went
+/// well or there's nothing), and the note gone. The app's start shows it.
+Future<String?> takeWindowsUpdateNote({Directory? tmp}) async {
+  if (!Platform.isWindows && tmp == null) return null;
+  try {
+    final dir = tmp ?? await getTemporaryDirectory();
+    final f = File(windowsUpdateNotePath(dir.path));
+    if (!await f.exists()) return null;
+    final what = await f.readAsString();
+    await f.delete();
+    return windowsUpdateNoteWords(what);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Words for a helper's note: null when the update went in.
+@visibleForTesting
+String? windowsUpdateNoteWords(String what) {
+  final w = what.replaceAll('\uFEFF', '').trim();
+  if (!w.startsWith('failed')) return null;
+  return switch (w) {
+    'failed: still-running' => tr.updateWinStillRunning,
+    'failed: lost' => tr.updateWinLost,
+    _ => tr.updateWinInUse,
+  };
 }

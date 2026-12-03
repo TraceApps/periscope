@@ -5368,6 +5368,42 @@ abstract class AppLocalizations {
   /// **'The download isn\'t a Periscope build for this computer. Your current version was kept.'**
   String get updateErrorWrongFile;
 
+  /// No description provided for @updateErrorQuiet.
+  ///
+  /// In en, this message translates to:
+  /// **'nothing arrived for a minute'**
+  String get updateErrorQuiet;
+
+  /// No description provided for @updateErrorCantWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t write next to the app ({path}), so it can\'t update itself here. Your current version was kept. Download the new version from the release page, or move Periscope to a folder you can write to.'**
+  String updateErrorCantWrite(String path);
+
+  /// No description provided for @updateErrorFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The update couldn\'t be installed. Your current version was kept. Download the new version from the release page.'**
+  String get updateErrorFailed;
+
+  /// No description provided for @updateWinInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'The last update couldn\'t replace Periscope\'s folder (something was still using a file in it), so this version was started again. Try Install again, or download the new version from the release page.'**
+  String get updateWinInUse;
+
+  /// No description provided for @updateWinStillRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'The last update didn\'t install because Periscope didn\'t close in time. Try Install again.'**
+  String get updateWinStillRunning;
+
+  /// No description provided for @updateWinLost.
+  ///
+  /// In en, this message translates to:
+  /// **'The last update couldn\'t finish and Periscope\'s folder may be incomplete. Download the new version from the release page and unpack it in its place.'**
+  String get updateWinLost;
+
   /// No description provided for @diagnosticsTitle.
   ///
   /// In en, this message translates to:

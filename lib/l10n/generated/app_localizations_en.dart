@@ -3170,6 +3170,30 @@ class AppLocalizationsEn extends AppLocalizations {
       'The download isn\'t a Periscope build for this computer. Your current version was kept.';
 
   @override
+  String get updateErrorQuiet => 'nothing arrived for a minute';
+
+  @override
+  String updateErrorCantWrite(String path) {
+    return 'Couldn\'t write next to the app ($path), so it can\'t update itself here. Your current version was kept. Download the new version from the release page, or move Periscope to a folder you can write to.';
+  }
+
+  @override
+  String get updateErrorFailed =>
+      'The update couldn\'t be installed. Your current version was kept. Download the new version from the release page.';
+
+  @override
+  String get updateWinInUse =>
+      'The last update couldn\'t replace Periscope\'s folder (something was still using a file in it), so this version was started again. Try Install again, or download the new version from the release page.';
+
+  @override
+  String get updateWinStillRunning =>
+      'The last update didn\'t install because Periscope didn\'t close in time. Try Install again.';
+
+  @override
+  String get updateWinLost =>
+      'The last update couldn\'t finish and Periscope\'s folder may be incomplete. Download the new version from the release page and unpack it in its place.';
+
+  @override
   String get diagnosticsTitle => 'Diagnostics';
 
   @override

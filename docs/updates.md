@@ -6,9 +6,14 @@ About**, under Updates.
 - **Android** downloads the new APK and hands it to Android's installer. The
   first time, Android asks you to allow Periscope to install apps.
 - **Linux** replaces the AppImage you're running and restarts it.
-- **Windows** replaces its own folder (installed or portable) and restarts.
+- **Windows** unpacks the new version beside its own folder first (a damaged
+  download or a folder it can't write next to is said then, and nothing
+  changes), then swaps the two folders as it closes and restarts. If the swap
+  can't happen (something still holds a file in the folder), the version you
+  had is started again and Updates says what happened on the next start.
 
-Your hosts, passwords, keys and settings are kept.
+A download that goes a minute without a byte stops with Try Again rather than
+waiting for good. Your hosts, passwords, keys and settings are kept.
 
 ## Private releases
 
