@@ -4265,6 +4265,9 @@ function wireFiles() {
     (plain ? Promise.resolve(plain) : walk(entries)).then(list => pasteThere(list, at)).catch(() => {});
   });
   return { show, pick: () => pick.click(), attach, get ready() { return !!link; },
+    // Where a file made here goes (a recording): written as it comes, to
+    // disk where the browser allows (see saver).
+    saver,
     clipboardImage: blob => link ? link.clipboardImage(blob) : Promise.reject(new Error('no files')),
     // Copied here and pasted there with Ctrl+V: the keys are the caller's.
     pasteFiles: list => pasteThere(list.map(f => ({ file: f, rel: f.name })), null, false) };
@@ -5038,7 +5041,7 @@ async function open(ready, bridge = useBridge) {
     c.media.addTrack(e.track);
     (e.track.kind === 'audio' ? c.sound : c.picture).addTrack(e.track);
     // A new connection is a new stream: what was being recorded is saved first.
-    if (conn === c) { if (recorder) stopRecording(); attach(c); }
+    if (conn === c) { if (recorder) recordAgain(c); attach(c); }
   };
   let answer, offerSdp;
   if (bridge) {
@@ -5273,6 +5276,10 @@ async function takeOver(next) {
   const old = conn;
   conn = next;
   attach(next);
+  // Recording: what was recorded is saved, and it goes on from the new
+  // connection's picture (a recorder can't follow a stream it didn't start
+  // on), in a file of its own.
+  if (recorder) recordAgain(next);
   old?.pc.close();
   everLive = true;
   say('');
@@ -5565,61 +5572,98 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && co
 // is saved here, never sent anywhere. The computer is told, so whoever is
 // at it knows.
 let recorder = null;
-let recordedChunks = [];
 let recordStart = 0;
 let recordTick = null;
 const recordedFor = () => {
   const s = Math.floor((Date.now() - recordStart) / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
-function startRecording() {
+// Each recording's chunks, written as they come (to disk where the browser
+// allows, as downloads are: see files.saver), never all held in the tab.
+async function startRecording({ from = conn, again = false } = {}) {
   // The whole stream, picture and sound.
-  const stream = conn?.media;
+  const stream = from?.media;
   if (!stream || typeof MediaRecorder === 'undefined') return notice("This browser can't record.");
   const type = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
     .find(t => MediaRecorder.isTypeSupported(t));
+  let rec;
   try {
-    recorder = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 8_000_000 });
+    rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 8_000_000 });
   } catch (e) {
     return notice(`Couldn't start recording (${e?.message || e}).`);
   }
-  recordedChunks = [];
-  recorder.ondataavailable = e => { if (e.data?.size) recordedChunks.push(e.data); };
-  recorder.onstop = () => {
-    const mime = recorder?.mimeType || 'video/webm';
-    const blob = new Blob(recordedChunks, { type: mime });
-    recordedChunks = [];
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-    a.download = `${COMPUTER} ${stamp}.${mime.includes('mp4') ? 'mp4' : 'webm'}`;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    recorder = null;
+  const mime = rec.mimeType || 'video/webm';
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+  const name = `${COMPUTER} ${stamp}.${mime.includes('mp4') ? 'mp4' : 'webm'}`;
+  // Taken before any await, so a second Record Session doesn't start two.
+  recorder = rec;
+  const out = await files.saver(name).catch(() => null);
+  if (!out) {
+    // Backed out of where to save it; or, going on after a reconnect,
+    // nowhere to: over, and said so at the computer.
+    if (recorder === rec) {
+      if (again) recordingOver();
+      else recorder = null;
+    }
+    return;
+  }
+  let writing = Promise.resolve();
+  rec.ondataavailable = e => {
+    if (!e.data?.size) return;
+    const part = e.data;
+    writing = writing.then(async () => out.write(new Uint8Array(await part.arrayBuffer())));
   };
-  recorder.start(1000);
-  recordStart = Date.now();
-  send('R 1');
+  // However it stopped (Stop Recording, the connection it was on gone, the
+  // tab closing): saved once, and if it stopped by itself, said so here
+  // and at the computer.
+  rec.onstop = () => {
+    writing.then(() => out.done()).catch(e => notice(`The recording couldn't be saved (${e?.message || e}).`));
+    if (recorder === rec) recordingOver();
+  };
+  rec.start(1000);
+  if (!again) {
+    recordStart = Date.now();
+    send('R 1');
+  }
   const pill = document.getElementById('rec');
   pill.hidden = false;
   document.body.classList.add('recording');
   // A recording dot, then the words, as the app's and the web console's.
-  pill.innerHTML = '<i aria-hidden="true"></i><span></span>';
-  const said = pill.querySelector('span');
-  recordTick = setInterval(() => { said.textContent = `Recording ${recordedFor()}`; }, 500);
-  said.textContent = 'Recording 0:00';
-  notice('Recording. The computer shows a notice that you are. Stop it from the More menu; the file is saved on this device.');
+  if (!again || !pill.querySelector('span')) {
+    pill.innerHTML = '<i aria-hidden="true"></i><span></span>';
+    const said = pill.querySelector('span');
+    clearInterval(recordTick);
+    recordTick = setInterval(() => { said.textContent = `Recording ${recordedFor()}`; }, 500);
+    said.textContent = 'Recording 0:00';
+  }
+  notice(again ? 'The connection changed, so the recording goes on in a new file.'
+    : 'Recording. The computer shows a notice that you are. Stop it from the More menu; the file is saved on this device.');
 }
-function stopRecording() {
-  if (!recorder) return;
+// Recording no more: the pill and its count go, and the computer is told.
+function recordingOver() {
+  recorder = null;
   clearInterval(recordTick);
   document.getElementById('rec').hidden = true;
   document.body.classList.remove('recording');
-  try { recorder.stop(); } catch { recorder = null; }
   send('R 0');
 }
+function stopRecording() {
+  const rec = recorder;
+  if (!rec) return;
+  recordingOver();
+  try { rec.stop(); } catch {}
+}
+// A new connection's picture: this part saved, the next begun on it.
+function recordAgain(c) {
+  const rec = recorder;
+  if (!rec || rec.stream === c.media) return;
+  recorder = null;
+  try { rec.stop(); } catch {}
+  startRecording({ from: c, again: true });
+}
+// Closing the tab while recording: the browser asks first (what's recorded
+// is saved only once Stop Recording ends it).
+addEventListener('beforeunload', e => { if (recorder) { e.preventDefault(); e.returnValue = ''; } });
 addEventListener('pagehide', () => { if (recorder) stopRecording(); });
 
 // Served by a Periscope Server that keeps computer pictures, a small one of

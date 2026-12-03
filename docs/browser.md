@@ -226,8 +226,12 @@ as browsers allow clipboard access only there.
 **Record Session** in the More menu saves what you see and hear to a WebM
 file on your own computer when you stop it (nothing is sent anywhere), with a
 red **REC** timer below the toolbar at the left while it runs. The computer shows a notice that the session
-is being recorded, and another when it stops, so whoever is there knows. A
-connection that's made again saves the recording first. WebM files from a
+is being recorded, and another when it stops, so whoever is there knows. It's
+written to disk as it goes where the browser allows (Chrome, Edge and
+Firefox), not held in the tab. When the connection is made again (a network
+change), what was recorded is saved and the recording goes on in a new file;
+if the connection ends, it's saved and the timer and the computer's notice
+go. Closing the tab while recording asks first. WebM files from a
 browser don't show their length in some players until they are played or
 converted.
 
