@@ -3191,7 +3191,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateWinLost =>
-      'The last update couldn\'t finish and Periscope\'s folder may be incomplete. Download the new version from the release page and unpack it in its place.';
+      'The last update couldn\'t finish, so this copy was started from Periscope\'s old folder (its name ends in .old). Download the new version from the release page and install it.';
+
+  @override
+  String get updateWinCrashed =>
+      'The new version closed as soon as it started, so the version you had was put back. Download the new version from the release page to try it again.';
 
   @override
   String get diagnosticsTitle => 'Diagnostics';
@@ -7747,11 +7751,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncDeleteBody =>
-      'Remove every version kept for you and stop syncing on every device. Each device keeps its own connections.';
+      'Remove every version kept for you and stop syncing on every device. Each device keeps its own connections; your hosts in the web console and copies in server backups aren\'t touched.';
 
   @override
   String get syncDeleteSure =>
-      'Every version of your connections kept on the server is deleted. Syncing stops on this device now and on your other devices at their next sync, so nothing puts it back. The connections on your devices stay.';
+      'Every version of your connections kept on the server is deleted. Syncing stops on this device now and on your other devices at their next sync, so nothing puts it back. The connections on your devices stay. Not deleted: your hosts in the web console (Show My Hosts in the Web Console keeps those; delete them there), and the copies inside the server\'s own backups, until an admin removes those backups.';
 
   @override
   String get syncDeleted =>
@@ -7787,7 +7791,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncChangePassphraseBody =>
-      'Encrypt what the server keeps with a new passphrase. Your other devices ask for it at their next sync.';
+      'Encrypt what the server keeps with a new passphrase. Your other devices ask for it at their next sync. Earlier versions on the server are deleted, since the old passphrase opens them.';
 
   @override
   String get syncCurrentPassphrase => 'Current Sync Passphrase';

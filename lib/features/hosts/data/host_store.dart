@@ -1,5 +1,5 @@
-import 'dart:convert';
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -43,7 +43,51 @@ class HostStore extends ChangeNotifier {
 
   late final JsonFile _json = JsonFile(_file);
 
+  /// Hosts deleted here on purpose that the synced copy hasn't been told of
+  /// yet, by id and when (milliseconds). Kept in a file beside the hosts, so
+  /// a delete the app closed on (or made offline, or while syncing was off)
+  /// still reaches the other devices as a delete, not as hosts gone missing.
+  late final JsonFile _removedJson = JsonFile(() async {
+    final f = await _file();
+    return File('${f.parent.path}${Platform.pathSeparator}hosts_removed.json');
+  });
+  Map<String, int> _removed = const <String, int>{};
+
+  /// The hosts deleted here on purpose, not yet sent (see [forgetRemoved]).
+  Map<String, int> get removedIds => Map<String, int>.unmodifiable(_removed);
+
+  /// Marks [ids] as deleted on purpose here, now or at the times in [at].
+  Future<void> markRemoved(Iterable<String> ids, {Map<String, int>? at}) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _removed = <String, int>{
+      ..._removed,
+      for (final id in ids) id: at?[id] ?? now,
+    };
+    await _removedJson.write(() => _removed);
+  }
+
+  /// [ids] reached the server marked as deleted: no need to keep them.
+  Future<void> forgetRemoved(Iterable<String> ids) async {
+    final drop = ids.toSet();
+    if (!_removed.keys.any(drop.contains)) return;
+    _removed = <String, int>{
+      for (final e in _removed.entries)
+        if (!drop.contains(e.key)) e.key: e.value,
+    };
+    await _removedJson.write(() => _removed);
+  }
+
   Future<void> load() async {
+    try {
+      final raw = await _removedJson.read();
+      _removed = <String, int>{
+        if (raw is Map)
+          for (final e in raw.entries)
+            if (e.value is num) '${e.key}': (e.value as num).toInt(),
+      };
+    } catch (_) {
+      _removed = const <String, int>{};
+    }
     try {
       final raw = await _json.read();
       // No file is no hosts: a fresh install, or after everything was erased.
@@ -205,12 +249,10 @@ class HostStore extends ChangeNotifier {
     return copy;
   }
 
-  /// Hosts deleted here on purpose since syncing last took them, so the
-  /// other devices are told they were deleted (not just missing).
-  final Set<String> removedIds = <String>{};
-
   Future<void> remove(String id) async {
-    removedIds.add(id);
+    // Marked first (its file written alongside the hosts'), so a host gone
+    // from the file is never one the next sync doesn't know was deleted.
+    unawaited(markRemoved(<String>[id]));
     _hosts = _hosts.where((h) => h.id != id).toList(growable: false);
     notifyListeners();
     await _persist();
@@ -226,9 +268,23 @@ class HostStore extends ChangeNotifier {
   }
 
   /// Brings in hosts from a backup: [incoming] replaces a host with the same
-  /// id and adds the rest, or with [replace] becomes the whole list.
-  Future<void> restore(List<Host> incoming, {bool replace = false}) async {
+  /// id and adds the rest, or with [replace] becomes the whole list. With
+  /// [markRemoved] (a person's Restore that replaces), the hosts it drops
+  /// count as deleted on purpose, for syncing.
+  Future<void> restore(
+    List<Host> incoming, {
+    bool replace = false,
+    bool markRemoved = false,
+  }) async {
     incoming = incoming.map(_tidy).toList(growable: false);
+    if (replace && markRemoved) {
+      final keep = <String>{for (final h in incoming) h.id};
+      final gone = <String>[
+        for (final h in _hosts)
+          if (!keep.contains(h.id)) h.id,
+      ];
+      if (gone.isNotEmpty) await this.markRemoved(gone);
+    }
     if (replace) {
       _hosts = List<Host>.unmodifiable(incoming);
     } else {

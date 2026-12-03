@@ -1156,16 +1156,21 @@ undone) and refuses a push made from an out-of-date copy, so two devices
 don't overwrite each other. A forgotten passphrase can't be recovered. The
 person can delete what's kept from the same screen (**Delete from the
 Server**): syncing stops on that device and, at their next sync, on their
-other devices, so none of them puts it back. **Change Sync Passphrase**
-encrypts what's kept with a new one; the other devices then say where and when
-it was changed and ask for it. `PERISCOPE_SYNC_MAX_MB` limits a version's size.
+other devices, so none of them puts it back. Their hosts in the web console
+(Show My Hosts in the Web Console) and the copies inside the server's own
+backups aren't touched; the dialog says so. **Change Sync Passphrase**
+encrypts what's kept with a new one and deletes the versions kept under the old
+one; the other devices then say where and when it was changed and ask for it. `PERISCOPE_SYNC_MAX_MB` limits a version's size.
 
 A device set not to sync passwords and keys sends the ones already on the
 server back unchanged, so the devices that sync them keep them. Restoring the
 server from a backup gives its data a new identity: each app then merges what
 it holds with what came back (nothing missing from the server counts as
-deleted), so connections added since the backup aren't lost, and puts the
-result back. Hosts gone from the server all at once without word from another
+deleted, a host held two ways waits in Changes to Review, and hosts deleted on
+purpose stay deleted), so connections added since the backup aren't lost, and
+puts the result back. **Update the Periscope apps before restoring:** once a
+server has been restored (or someone used Delete from the Server), an app from
+before this release can't sync to it and says to update. Hosts gone from the server all at once without word from another
 device that they were deleted stay on a device too (it says so under Synced
 Connections).
 
@@ -1380,10 +1385,11 @@ running server, so nothing stops while it's made.
   are cleared, so none ended since works again); computers reconnect by
   themselves. What was ended since the backup otherwise comes back as it was
   then: deploy keys, share links, invites and people removed since. Apps that
-  sync connections merge theirs back in. The restore is in the restored
-  server's Activity. It first checks there is room on the server's disk (about
-  four times the backup plus twice the database) and says how much is missing
-  if not. **It needs the server to start itself again**: it exits with code
+  sync connections merge theirs back in (update them first: older apps are
+  turned away from a restored server's sync). The restore is in the restored
+  server's Activity. It first checks there is room (about four times the
+  backup on the data folder's disk, and twice the database, journal included,
+  where backups are kept) and says how much is missing if not. **It needs the server to start itself again**: it exits with code
   75, so Docker's `restart: unless-stopped` (as in `compose.yml`) and a
   systemd unit with `Restart=on-failure` both bring it back.
 - **A new server restores too:** on the first-run page, **Restore from a

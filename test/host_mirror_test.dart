@@ -748,6 +748,29 @@ void main() {
     expect(app.hosts.hosts.map((h) => h.label), isNot(contains('Added since')));
   });
 
+  test('a bulk delete on the web console sticks when the server says its epoch',
+      () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final web = _Web()..epoch = 'e1';
+    final app = _App(web, dir);
+    await app.start();
+    for (var i = 0; i < 6; i++) {
+      await app.hosts.add(
+        label: 'Host $i',
+        address: '192.0.2.${i + 1}',
+        protocol: Protocol.ssh,
+      );
+    }
+    await app.run();
+    // Five of six deleted on the web console, on purpose.
+    final keep = app.hosts.hosts.first.id;
+    web.hosts.removeWhere((id, _) => id != keep);
+    await app.run();
+    expect(app.hosts.hosts.map((h) => h.id), [keep]);
+    expect(web.hosts.keys, [keep]);
+  });
+
   test('another server never reads as every host deleted', () async {
     final dir = Directory.systemTemp.createTempSync('periscope-mirror');
     addTearDown(() => dir.deleteSync(recursive: true));

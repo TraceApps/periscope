@@ -5401,8 +5401,14 @@ abstract class AppLocalizations {
   /// No description provided for @updateWinLost.
   ///
   /// In en, this message translates to:
-  /// **'The last update couldn\'t finish and Periscope\'s folder may be incomplete. Download the new version from the release page and unpack it in its place.'**
+  /// **'The last update couldn\'t finish, so this copy was started from Periscope\'s old folder (its name ends in .old). Download the new version from the release page and install it.'**
   String get updateWinLost;
+
+  /// No description provided for @updateWinCrashed.
+  ///
+  /// In en, this message translates to:
+  /// **'The new version closed as soon as it started, so the version you had was put back. Download the new version from the release page to try it again.'**
+  String get updateWinCrashed;
 
   /// No description provided for @diagnosticsTitle.
   ///
@@ -12559,13 +12565,13 @@ abstract class AppLocalizations {
   /// No description provided for @syncDeleteBody.
   ///
   /// In en, this message translates to:
-  /// **'Remove every version kept for you and stop syncing on every device. Each device keeps its own connections.'**
+  /// **'Remove every version kept for you and stop syncing on every device. Each device keeps its own connections; your hosts in the web console and copies in server backups aren\'t touched.'**
   String get syncDeleteBody;
 
   /// No description provided for @syncDeleteSure.
   ///
   /// In en, this message translates to:
-  /// **'Every version of your connections kept on the server is deleted. Syncing stops on this device now and on your other devices at their next sync, so nothing puts it back. The connections on your devices stay.'**
+  /// **'Every version of your connections kept on the server is deleted. Syncing stops on this device now and on your other devices at their next sync, so nothing puts it back. The connections on your devices stay. Not deleted: your hosts in the web console (Show My Hosts in the Web Console keeps those; delete them there), and the copies inside the server\'s own backups, until an admin removes those backups.'**
   String get syncDeleteSure;
 
   /// No description provided for @syncDeleted.
@@ -12607,7 +12613,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncChangePassphraseBody.
   ///
   /// In en, this message translates to:
-  /// **'Encrypt what the server keeps with a new passphrase. Your other devices ask for it at their next sync.'**
+  /// **'Encrypt what the server keeps with a new passphrase. Your other devices ask for it at their next sync. Earlier versions on the server are deleted, since the old passphrase opens them.'**
   String get syncChangePassphraseBody;
 
   /// No description provided for @syncCurrentPassphrase.

@@ -494,6 +494,7 @@ class BackupSettings extends StatelessWidget {
       }
       if (!context.mounted) return;
     }
+    final removedHere = scope.hosts.removedIds.keys.toSet();
     final sealed = await _withProgress(context, l.backupWorking, () async {
       final mine = await collectBackup(
         hosts: scope.hosts,
@@ -505,16 +506,16 @@ class BackupSettings extends StatelessWidget {
         snippets: scope.snippets,
       );
       // Passwords and keys (or settings) left out here stay as the server
-      // has them, for the devices that sync them.
+      // has them, for the devices that sync them, and so do its marks of
+      // hosts deleted on purpose, with this device's own deletes added.
       return codec.encode(
-        there == null
-            ? mine
-            : carryThrough(
-                mine,
-                there,
-                withSecrets: choice.secrets,
-                withSettings: choice.settings,
-              ),
+        carryThrough(
+          mine,
+          there ?? Backup(created: mine.created, hosts: const []),
+          withSecrets: choice.secrets || there == null,
+          withSettings: choice.settings || there == null,
+          removedHere: removedHere,
+        ),
         choice.password,
       );
     });
@@ -536,6 +537,7 @@ class BackupSettings extends StatelessWidget {
         await scope.settings.setSyncSettings(choice.settings);
         await scope.vault.setSecret(_syncSecret, choice.password);
         await sync?.rememberPushed(sealed, version, status);
+        await scope.hosts.forgetRemoved(removedHere);
         if (sync == null) await scope.settings.setSyncVersion(version);
         messenger.showSnackBar(
           SnackBar(content: Text(l.syncBackedUp(version))),

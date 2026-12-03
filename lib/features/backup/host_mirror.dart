@@ -495,7 +495,14 @@ Future<Set<String>> mirrorHosts({
     for (final h in hosts.hosts)
       if (MirrorHost.mirrors(h)) h.id: MirrorHost.of(h),
   };
-  final decided = mergeMirror(base, local, remote);
+  // A server that says its epoch, and a base that knows it: what's gone from
+  // the web was deleted there (a restore shows as a new epoch instead).
+  final decided = mergeMirror(
+    base,
+    local,
+    remote,
+    guard: epoch == null || baseEpoch == null || baseEpoch != epoch,
+  );
   final settled = decided.hosts;
   var notes = decided.notes;
   // The system a host runs travels with whichever copy is kept: this device's

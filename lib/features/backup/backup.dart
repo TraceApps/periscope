@@ -320,7 +320,7 @@ Future<void> restoreBackup(
         h.copyWith(clearSshKey: true)
       else
         h,
-  ], replace: replace);
+  ], replace: replace, markRemoved: replace);
   final s = backup.settings;
   if (includeSettings && s != null) await settings.restore(s);
   if (backup.snippets.isNotEmpty || replace) {

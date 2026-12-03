@@ -183,12 +183,24 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     _running = true;
     notifyListeners();
     try {
-      if (settings.syncAuto) await _pass();
+      // The web mirror runs whether or not the encrypted sync gets through
+      // (a wrong passphrase there mustn't stop the web console's list).
+      Object? failed;
+      StackTrace? where;
+      if (settings.syncAuto) {
+        try {
+          await _pass();
+        } on Object catch (e, st) {
+          failed = e;
+          where = st;
+        }
+      }
       if (settings.syncWeb) {
         await _mirror();
       } else {
         await shared?.clear();
       }
+      if (failed != null) Error.throwWithStackTrace(failed, where!);
       _error = null;
       _lastSynced = DateTime.now();
     } on ServerException catch (e) {
@@ -373,37 +385,41 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
       known = 0;
     }
 
-    // The server's data was restored from a backup (a new epoch), or its
-    // versions went back: what this device last synced with is not what's
-    // there, so nothing missing there is read as deleted (a union, then pushed).
-    final seenEpoch = settings.syncEpoch;
-    final restored =
-        (status.epoch != null &&
-            seenEpoch != null &&
-            seenEpoch != status.epoch) ||
-        (known > 0 &&
-            status.latest != null &&
-            status.latest!.version < known);
-    if (restored) {
-      known = 0;
-      _held.clear();
-    } else {
-      // Deleted from the server on another device since this one synced:
-      // this device stops too, rather than putting it all back.
-      final mark = status.mark;
-      final seenMark = settings.syncMark;
-      if (mark != null && seenMark != null && seenMark != mark) {
-        await _stopDeletedElsewhere();
-        return;
-      }
-    }
-    final union = restored;
     final mark = status.mark;
     final epoch = status.epoch;
+    final seenEpoch = settings.syncEpoch;
+    // The server's data was restored from a backup: a new epoch.
+    final newEpoch = epoch != null && seenEpoch != null && seenEpoch != epoch;
+    // Deleted from the server on another device since this one synced (and
+    // maybe started afresh there since): this device stops too, rather than
+    // putting it all back. Checked first: a new copy after a delete starts at
+    // version 1, which is not a restore.
+    final seenMark = settings.syncMark;
+    if (!newEpoch && mark != null && seenMark != null && seenMark != mark) {
+      await _stopDeletedElsewhere();
+      return;
+    }
+    // A restore (or, from a server that doesn't say epochs, versions that went
+    // back): what this device last synced with is not what's there. It's set
+    // aside (so nothing missing there reads as deleted, and a host held
+    // differently is a conflict to review), keeping the deletes it knew of.
+    final wentBack =
+        known > 0 && status.latest != null && status.latest!.version < known;
+    if (newEpoch || wentBack) {
+      await hosts.markRemoved(base.removed.keys, at: base.removed);
+      await forgetBase();
+      base = Backup(
+        created: DateTime.fromMillisecondsSinceEpoch(0),
+        hosts: const <Host>[],
+      );
+      known = 0;
+      _held.clear();
+    }
 
     for (var attempt = 0; attempt < 4; attempt++) {
       final local = await _collect(withSecrets);
-      final removedHere = <String>{...hosts.removedIds};
+      final removedAt = hosts.removedIds;
+      final removedHere = removedAt.keys.toSet();
       final latest = status!.latest;
       Backup next;
       var pushBase = latest?.version ?? 0;
@@ -425,28 +441,12 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
         }
         // Only this device changed: the server's copy is the base, and what
         // this device doesn't sync goes back up as it is there.
-        final carried = carryThrough(
+        next = carryThrough(
           local,
           base,
           withSecrets: withSecrets,
           withSettings: withSettings,
-        );
-        next = Backup(
-          created: carried.created,
-          hosts: carried.hosts,
-          keys: carried.keys,
-          keyPems: carried.keyPems,
-          passwords: carried.passwords,
-          passphrases: carried.passphrases,
-          gatewayPasswords: carried.gatewayPasswords,
-          knownHosts: carried.knownHosts,
-          knownCertificates: carried.knownCertificates,
-          settings: carried.settings,
-          snippets: carried.snippets,
-          removed: removedMarks(base.removed, <String>{
-            for (final id in removedHere)
-              if (!local.hosts.any((h) => h.id == id)) id,
-          }),
+          removedHere: removedHere,
         );
       } else {
         final sealed = await server.syncPull(latest.version);
@@ -460,9 +460,9 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
           withSecrets: withSecrets,
           withSettings: withSettings,
           conflicts: found,
-          union: union,
           held: held,
           removedHere: removedHere,
+          removedBefore: removedAt,
         );
         // Until the next merge says otherwise.
         _held
@@ -486,7 +486,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
           // Nothing of this device's to add: it's the server's copy now.
           await baseFile.writeAsBytes(sealed);
           await settings.setSyncVersion(latest.version);
-          hosts.removedIds.removeAll(removedHere);
+          await hosts.forgetRemoved(removedHere);
           await _settled(epoch: epoch, mark: mark);
           return;
         }
@@ -502,7 +502,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
         );
         await baseFile.writeAsBytes(sealed);
         await settings.setSyncVersion(version);
-        hosts.removedIds.removeAll(removedHere);
+        await hosts.forgetRemoved(removedHere);
         await _settled(epoch: epoch, mark: mark);
         return;
       } on SyncDeletedElsewhere {

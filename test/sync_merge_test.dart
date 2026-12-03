@@ -154,6 +154,24 @@ void main() {
     expect(m.passwords, {'a': 'y'});
   });
 
+  test('Sync Now by hand keeps the server\'s delete marks and adds its own', () {
+    final now = DateTime(2026, 12, 3);
+    final server = Backup(
+      created: DateTime(2026),
+      hosts: [a],
+      removed: {'gone-elsewhere': now.millisecondsSinceEpoch - 1000},
+    );
+    final pushed = carryThrough(
+      backup([a]),
+      server,
+      withSecrets: true,
+      withSettings: true,
+      removedHere: {'b'},
+      now: now,
+    );
+    expect(pushed.removed.keys.toSet(), {'gone-elsewhere', 'b'});
+  });
+
   test('snippets merge the same way', () {
     const s1 = Snippet(id: 's1', name: 'Up', command: 'uptime');
     const s2 = Snippet(id: 's2', name: 'Df', command: 'df -h');

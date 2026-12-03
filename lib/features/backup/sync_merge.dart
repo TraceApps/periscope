@@ -24,10 +24,11 @@ class HostConflict {
 /// and is added to the list for someone to decide; without one, this device's
 /// version is kept beside the server's.
 ///
-/// With [union] (the server's data is not what this device last synced with:
-/// it was restored from a backup, or its versions went back), nothing is
-/// judged deleted: [base] is set aside, everything on either side stays, and a
-/// host both sides hold differently keeps its more recently edited copy.
+/// After the server's data was restored from a backup, [base] is empty (what
+/// this device last synced with isn't what's there): nothing counts as
+/// deleted, and a host both sides hold differently is a conflict to review.
+/// [removedBefore] are the deletes this device knew of before that: a host
+/// only the server has, deleted on purpose after its last edit, stays deleted.
 ///
 /// Hosts gone from the server all at once without word that they were deleted
 /// (two or more, and at least half of this device's) are not deleted here:
@@ -42,11 +43,10 @@ Backup mergeBackups(
   DateTime? now,
   List<HostConflict>? conflicts,
   bool withSettings = false,
-  bool union = false,
   List<String>? held,
   Set<String> removedHere = const <String>{},
+  Map<String, int> removedBefore = const <String, int>{},
 }) {
-  if (union) base = Backup(created: base.created, hosts: const <Host>[]);
   final hosts = mergeById<Host>(
     {for (final h in base.hosts) h.id: h},
     {for (final h in local.hosts) h.id: h},
@@ -58,13 +58,21 @@ Backup mergeBackups(
         (l.lastConnected ?? DateTime(0)).isAfter(r.lastConnected ?? DateTime(0))
         ? l
         : r,
-    newer: union
-        ? (l, r) =>
-              (r.modified ?? DateTime(0)).isAfter(l.modified ?? DateTime(0))
-              ? r
-              : l
-        : null,
   );
+  // Only on the server, and new to this device's base, but deleted here on
+  // purpose (since the last sync, or before a restore brought it back): it
+  // stays deleted, unless it was edited after that.
+  final marks = <String, int>{...removedBefore, ...base.removed};
+  final baseIds = <String>{for (final h in base.hosts) h.id};
+  final localIds = <String>{for (final h in local.hosts) h.id};
+  for (final r in remote.hosts) {
+    if (baseIds.contains(r.id) || localIds.contains(r.id)) continue;
+    final edited = r.modified?.millisecondsSinceEpoch ?? 0;
+    final at = marks[r.id];
+    if (removedHere.contains(r.id) || (at != null && at > edited)) {
+      hosts.items.remove(r.id);
+    }
+  }
   // Gone from the server while unedited here, and not said to be deleted.
   final gone = <String>[
     for (final b in base.hosts)
@@ -85,7 +93,6 @@ Backup mergeBackups(
     {for (final s in local.snippets) s.id: s},
     {for (final s in remote.snippets) s.id: s},
     same: (a, b) => jsonEncode(a.toJson()) == jsonEncode(b.toJson()),
-    newer: union ? (l, r) => l : null,
   );
 
   // This device's copy of a host both sides edited, beside the server's.
@@ -121,7 +128,6 @@ Backup mergeBackups(
       {for (final k in local.keys) k.id: k},
       {for (final k in remote.keys) k.id: k},
       same: (a, b) => jsonEncode(a.toJson()) == jsonEncode(b.toJson()),
-      newer: union ? (l, r) => l : null,
     );
     keys = k.items.values.toList();
     keyPems = <String, String>{
@@ -180,7 +186,10 @@ Backup mergeBackups(
     settings: withSettings
         ? mergeSettings(local.settings, remote.settings)
         : remote.settings,
-    removed: removedMarks(remote.removed, <String>{
+    removed: removedMarks(<String, int>{
+      ...removedBefore,
+      ...remote.removed,
+    }, <String>{
       for (final id in removedHere)
         if (!merged.any((h) => h.id == id)) id,
     }, now: now),
@@ -219,13 +228,21 @@ Map<String, String> _forHosts(Map<String, String> secrets, List<Host> hosts) {
 /// and keys (or settings): what [server] holds of those is carried through
 /// unchanged, so other devices keep them. [server] is what this device last
 /// synced, which is the server's copy when only this device changed.
+///
+/// What it says was deleted on purpose is [server]'s marks with [removedHere]
+/// (the hosts deleted on this device, gone from [mine]) added: never fewer.
 Backup carryThrough(
   Backup mine,
   Backup server, {
   required bool withSecrets,
   required bool withSettings,
+  Set<String> removedHere = const <String>{},
+  DateTime? now,
 }) {
-  if (withSecrets && withSettings) return mine;
+  final removed = removedMarks(server.removed, <String>{
+    for (final id in removedHere)
+      if (!mine.hosts.any((h) => h.id == id)) id,
+  }, now: now);
   return Backup(
     created: mine.created,
     hosts: mine.hosts,
@@ -244,7 +261,7 @@ Backup carryThrough(
     knownCertificates: mine.knownCertificates,
     settings: withSettings ? mine.settings : server.settings,
     snippets: mine.snippets,
-    removed: mine.removed,
+    removed: removed,
   );
 }
 
@@ -339,16 +356,12 @@ class Merged<T> {
   final List<String> conflicts;
 }
 
-/// With [newer], an item new on both sides and different there is no
-/// conflict: [newer] picks which stays (a merge after the server's data was
-/// restored, where neither side's copy is an edit of the other's).
 Merged<T> mergeById<T>(
   Map<String, T> base,
   Map<String, T> local,
   Map<String, T> remote, {
   required bool Function(T, T) same,
   T Function(T local, T remote)? pick,
-  T Function(T local, T remote)? newer,
 }) {
   final items = <String, T>{};
   final fromLocal = <String>{};
@@ -366,9 +379,6 @@ Merged<T> mergeById<T>(
       if (l != null && r != null) {
         if (same(l, r)) {
           keep(id, pick?.call(l, r) ?? l, mine: true);
-        } else if (newer != null) {
-          final chosen = newer(l, r);
-          keep(id, chosen, mine: identical(chosen, l));
         } else {
           keep(id, r, mine: false);
           conflicts.add(id);

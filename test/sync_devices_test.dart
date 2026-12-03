@@ -79,6 +79,13 @@ class _Cloud {
   Map<String, Object?>? rekeyed;
   int pushes = 0;
 
+  /// Runs once as a push arrives, before it's judged: another device
+  /// pushing in between.
+  void Function()? beforePut;
+
+  /// Times the web mirror was asked for.
+  int mirrorGets = 0;
+
   http.Response answer(http.Request r) {
     if (r.url.path == '/api/me') {
       return http.Response(
@@ -98,7 +105,14 @@ class _Cloud {
       rekeyed = null;
       return http.Response(jsonEncode({'ok': true, 'mark': mark}), 200);
     }
+    if (r.url.path == '/api/hosts/mirror') {
+      if (r.method == 'GET') mirrorGets++;
+      return http.Response(jsonEncode({'hosts': [], 'epoch': epoch}), 200);
+    }
     if (r.url.path == '/api/me/sync' && r.method == 'PUT') {
+      final hook = beforePut;
+      beforePut = null;
+      hook?.call();
       final q = r.url.queryParameters;
       if (q['mark'] != null && q['mark'] != mark) {
         return http.Response(jsonEncode({'deleted': true}), 410);
@@ -359,15 +373,26 @@ void main() {
     await b.syncNow();
     await a.syncNow();
     await b.syncNow();
-    expect(a.labels, want);
-    expect(b.labels, want);
+    // Every host is there. The one renamed since the backup is held two ways
+    // (the restored name and the newer one): the server's is in place and the
+    // newer one waits for review, on each device, rather than either being
+    // dropped by whichever clock is ahead.
+    final restoredWant = [
+      for (final l in want) l == 'Old 1 renamed' ? 'Old 1' : l,
+    ]..sort();
+    expect(a.labels, restoredWant);
+    expect(b.labels, restoredWant);
+    for (final d in [a, b]) {
+      expect(d.sync.conflicts.map((c) => c.local.label), ['Old 1 renamed']);
+      expect(d.sync.conflicts.single.remote.label, 'Old 1');
+    }
     for (var i = 0; i < 3; i++) {
       expect(await a.vault.password(a.host('Desk new $i').id), 'pw$i');
       expect(await b.vault.password(b.host('Desk new $i').id), 'pw$i');
     }
     // The server has it all again, and the versions carry on from there.
     final latest = await _codec.decode(cloud.versions.last.$2, _passphrase);
-    expect([for (final h in latest.hosts) h.label]..sort(), want);
+    expect([for (final h in latest.hosts) h.label]..sort(), restoredWant);
     // Both settle: nothing more to push.
     final pushes = cloud.pushes;
     await a.syncNow();
@@ -514,5 +539,139 @@ void main() {
     await a.syncNow();
     expect(a.labels, ['Four']);
     expect(a.sync.held, isEmpty);
+  });
+
+  test('deletes the app closed on before syncing still reach the others as '
+      'deletes', () async {
+    final cloud = _Cloud();
+    final [a, b] = await devices(cloud, [('Desk', true), ('Phone', true)]);
+    for (final n in ['One', 'Two', 'Three', 'Four']) {
+      await a.add(n);
+    }
+    await a.syncNow();
+    await b.syncNow();
+    // Three deleted on the phone, then the app closed before the pass ran.
+    for (final n in ['One', 'Two', 'Three']) {
+      await b.hosts.remove(b.host(n).id);
+    }
+    final reopened = HostStore(directoryOverride: b.dir);
+    await reopened.load();
+    expect(reopened.removedIds.length, 3);
+    // Started again (a new HostStore from the same folder) and synced.
+    final again = _Device('Phone', cloud, secrets: true);
+    addTearDown(() => again.dir.deleteSync(recursive: true));
+    for (final f in b.dir.listSync()) {
+      if (f is File) f.copySync('${again.dir.path}/${f.uri.pathSegments.last}');
+    }
+    again.keychain.addAll(b.keychain);
+    await again.start();
+    await again.syncNow();
+    expect(again.hosts.removedIds, isEmpty);
+    await a.syncNow();
+    expect(a.labels, ['Four']);
+    expect(a.sync.held, isEmpty);
+  });
+
+  test('a new copy started after Delete from the Server stops a device '
+      'still on the old one, before it can union it back', () async {
+    final cloud = _Cloud();
+    final [a, b] = await devices(cloud, [('Desk', true), ('Phone', true)]);
+    await a.add('Home');
+    for (var i = 0; i < 3; i++) {
+      await a.add('Extra $i');
+      await a.syncNow();
+      await b.syncNow();
+    }
+    expect(b.settings.syncVersion, greaterThan(1));
+    // A deletes everything kept, turns sync on again, and pushes version 1.
+    final mark = await a.server.syncDelete();
+    await a.settings.setSyncAuto(false);
+    await a.sync.forgetBase();
+    await a.settings.setSyncMark(mark);
+    for (final h in [...a.hosts.hosts]) {
+      if (h.label != 'Home') await a.hosts.remove(h.id);
+    }
+    await a.settings.setSyncAuto(true);
+    await a.syncNow();
+    expect(cloud.versions.single.$1, 1);
+    // B, offline meanwhile: version 1 is below what it knows, but a new mark
+    // explains it. It stops, and the new copy is left as it is.
+    final pushes = cloud.pushes;
+    await b.sync.syncNow();
+    expect(b.settings.syncAuto, isFalse);
+    expect(cloud.pushes, pushes);
+    final kept = await _codec.decode(cloud.versions.last.$2, _passphrase);
+    expect([for (final h in kept.hosts) h.label], ['Home']);
+  });
+
+  test('a push refused during a restore merge never falls back to the '
+      'version from before the restore', () async {
+    final cloud = _Cloud();
+    final [a, b] = await devices(cloud, [('Desk', true), ('Phone', true)]);
+    await a.add('Kept');
+    await a.syncNow();
+    await b.syncNow();
+    final backup = cloud.snapshot();
+    await a.add('Second');
+    await a.syncNow();
+    await a.add('Third');
+    await a.syncNow();
+    final before = a.settings.syncVersion;
+    cloud.restore(backup);
+    // Another device pushes twice while A merges, bringing the server back to
+    // A's old version number, with a host A hasn't seen.
+    cloud.beforePut = () {
+      final latest = cloud.versions.last;
+      final plain = jsonDecode(utf8.decode(latest.$2.sublist(6 + _passphrase.length))) as Map<String, Object?>;
+      final elsewhere = Map<String, Object?>.of(plain);
+      elsewhere['hosts'] = <Object?>[
+        ...(plain['hosts'] as List),
+        Host(id: 'elsewhere', label: 'From elsewhere', address: '192.0.2.99', port: 22, protocol: Protocol.ssh).toJson(),
+      ];
+      final sealed = Uint8List.fromList(<int>[
+        ...utf8.encode('PSCB${_passphrase.length.toString().padLeft(2, '0')}$_passphrase'),
+        ...utf8.encode(jsonEncode(elsewhere)),
+      ]);
+      while (cloud.versions.last.$1 < before) {
+        cloud.versions.add((cloud.versions.last.$1 + 1, sealed, 'Laptop'));
+      }
+    };
+    await a.syncNow();
+    expect(a.labels, contains('From elsewhere'));
+    final latest = await _codec.decode(cloud.versions.last.$2, _passphrase);
+    expect([for (final h in latest.hosts) h.label]..sort(), ['From elsewhere', 'Kept', 'Second', 'Third']);
+  });
+
+  test('a restore never brings back a host deleted on purpose', () async {
+    final cloud = _Cloud();
+    final [a, b] = await devices(cloud, [('Desk', true), ('Phone', true)]);
+    for (final n in ['Keep', 'Gone', 'Other']) {
+      await a.add(n);
+    }
+    await a.syncNow();
+    await b.syncNow();
+    final backup = cloud.snapshot();
+    await a.hosts.remove(a.host('Gone').id);
+    await a.syncNow();
+    await b.syncNow();
+    expect(b.labels, ['Keep', 'Other']);
+    cloud.restore(backup);
+    await b.syncNow();
+    await a.syncNow();
+    await b.syncNow();
+    expect(a.labels, ['Keep', 'Other']);
+    expect(b.labels, ['Keep', 'Other']);
+  });
+
+  test('the web mirror runs even when the encrypted sync fails', () async {
+    final cloud = _Cloud();
+    final [a] = await devices(cloud, [('Desk', true)]);
+    await a.settings.setSyncAppSettings(false);
+    await a.settings.setSyncWeb(true);
+    await a.add('Home');
+    await a.vault.setSecret(syncPassphraseSecret, null);
+    await a.sync.syncNow();
+    expect(a.sync.error, isNotNull);
+    expect(cloud.mirrorGets, 1);
   });
 }

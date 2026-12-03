@@ -213,11 +213,17 @@ bool _same(Object? a, Object? b) => jsonEncode(a) == jsonEncode(b);
 /// last edited it), or the web console's when that can't be told, since it is the
 /// one copy every device shares. The loser is noted with both values, so
 /// nothing is lost and it can be turned around.
+///
+/// [guard] holds back many hosts gone from the web at once (see below). It's
+/// for a server that doesn't say its data epoch: one that does says a restore
+/// by a new epoch (and the base is then set aside), so a bulk delete on the
+/// web console is a delete.
 MirrorMerge mergeMirror(
   Map<String, MirrorHost> base,
   Map<String, MirrorHost> local,
   Map<String, MirrorHost> remote, {
   DateTime? now,
+  bool guard = true,
 }) {
   final at = now ?? DateTime.now();
   final out = <String, MirrorHost>{};
@@ -322,7 +328,9 @@ MirrorMerge mergeMirror(
   // restored from an older backup, not that many deletions: they stay here (and
   // go back up to it), and it's said. A few really are deleted there.
   final flood =
-      goneFromWeb.length >= 2 && goneFromWeb.length * 2 >= local.length;
+      guard &&
+      goneFromWeb.length >= 2 &&
+      goneFromWeb.length * 2 >= local.length;
   if (flood) {
     for (final id in goneFromWeb) {
       out[id] = local[id]!;
