@@ -92,22 +92,13 @@
   </label>
 
   {#if touchScreen}
-    <!-- As the app's Show Key Bar: the key row in a terminal and a remote
-         desktop's Special Keys, open from the start. Only a touch screen
-         has them open by itself. -->
-    <label class="setting">
-      <span class="what"><span class="label">{t('settingsShowKeyBar')}</span>
-        <span class="hint">{t('settingsShowKeyBarBody')}</span></span>
-      <input type="checkbox" role="switch" class="switch" checked={terminalPrefs.specialKeys}
-        onchange={(e) => setSpecialKeys(e.currentTarget.checked)}>
-    </label>
+    <!-- The app's touch choices, in its order (tests/touch-order.test.mjs). -->
     <div class="setting column">
       <span class="what"><span class="label">{t('settingsTouchMode')}</span>
         <span class="hint">{touch === 'direct' ? t('settingsTouchDirectBody') : t('settingsTouchTrackpadBody')}</span></span>
       <Select variant="inline" label={t('settingsTouchMode')} value={touch} options={touches}
         onchange={(v) => { touch = v; keep('periscope-viewer-touch', v); }} />
     </div>
-    <!-- The rest of the app's touch choices, in its order. -->
     <div class="setting">
       <span class="what"><label class="label" for="pointer-speed">{t('settingsPointerSpeed')}</label>
         <span class="hint">{t('settingsPointerSpeedBody')}</span></span>
@@ -130,6 +121,15 @@
         <span class="hint">{t('settingsNaturalScrollBody')}</span></span>
       <input type="checkbox" role="switch" class="switch" checked={natural}
         onchange={(e) => { natural = e.currentTarget.checked; sessionPrefs.keep(sessionPrefs.KEYS.naturalScroll, natural ? '1' : '0'); }}>
+    </label>
+    <!-- As the app's Show Key Bar: the key row in a terminal and a remote
+         desktop's Special Keys, open from the start. Only a touch screen
+         has them open by itself. -->
+    <label class="setting">
+      <span class="what"><span class="label">{t('settingsShowKeyBar')}</span>
+        <span class="hint">{t('settingsShowKeyBarBody')}</span></span>
+      <input type="checkbox" role="switch" class="switch" checked={terminalPrefs.specialKeys}
+        onchange={(e) => setSpecialKeys(e.currentTarget.checked)}>
     </label>
   {/if}
 </section>
