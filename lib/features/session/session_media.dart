@@ -85,6 +85,51 @@ String recordingName(String host, DateTime started) {
       '${two(s.hour)}-${two(s.minute)}-${two(s.second)}.mp4';
 }
 
+/// A recording's start, which takes a moment (its file's place found, the
+/// recorder started): a second Record meanwhile does nothing, and a stop
+/// that comes meanwhile (the session ending, the screen closing) wins, as
+/// the browser viewer's startRecording.
+class RecordingStart {
+  bool _starting = false;
+  bool _stopped = false;
+
+  /// Whether a start is under way.
+  bool get starting => _starting;
+
+  /// A stop: true when a start was under way, which then gives up (and
+  /// there is nothing else to stop).
+  bool stop() {
+    if (_starting) _stopped = true;
+    return _starting;
+  }
+
+  /// [prepare] (where it goes), then [begin] with it, unless a stop came
+  /// meanwhile; one that comes during [begin] has [undo] take it back. What
+  /// [prepare] gave once it's recording; null when it isn't (one was
+  /// starting already, or it was stopped). [begin]'s error is thrown.
+  Future<T?> run<T extends Object>(
+    Future<T> Function() prepare,
+    Future<void> Function(T what) begin,
+    Future<void> Function(T what) undo,
+  ) async {
+    if (_starting) return null;
+    _starting = true;
+    _stopped = false;
+    try {
+      final what = await prepare();
+      if (_stopped) return null;
+      await begin(what);
+      if (_stopped) {
+        await undo(what);
+        return null;
+      }
+      return what;
+    } finally {
+      _starting = false;
+    }
+  }
+}
+
 /// Send Microphone's tooltip, as the web desktop page's: muted here, on
 /// (the computer asked and is listening), or waiting for it to ask.
 String microphoneTooltip(

@@ -1011,6 +1011,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   int? _recordingTexture;
   String _recordingHost = '';
   Timer? _recordingTick;
+
+  /// A recording being started: a second Record does nothing, a stop wins.
+  final RecordingStart _recordingStart = RecordingStart();
   final ValueNotifier<Duration> _recordedFor = ValueNotifier<Duration>(
     Duration.zero,
   );
@@ -3475,22 +3478,41 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// at it knows.
   Future<void> _startRecording() async {
     final id = _textureId;
-    if (id == null || _recording) return;
+    // A second Record while one is starting does nothing.
+    if (id == null || _recording || _recordingStart.starting) return;
     final messenger = ScaffoldMessenger.of(context);
     final l = context.l10n;
     final settings = AppScope.of(context).settings;
     final started = DateTime.now();
-    final dir = await getTemporaryDirectory();
-    final path =
-        '${dir.path}${Platform.pathSeparator}periscope-recording-${started.microsecondsSinceEpoch}.mp4';
+    final String? path;
     try {
-      await recording.startSessionRecording(textureId: id, path: path);
-    } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(l.sessionRecordingFailed('$e'))),
+      // The session ending (or the screen closing) while this starts
+      // wins: it never starts, or is stopped at once and its file goes,
+      // nothing kept and nothing said (see _finishRecording).
+      path = await _recordingStart.run<String>(
+        () async {
+          final dir = await getTemporaryDirectory();
+          return '${dir.path}${Platform.pathSeparator}periscope-recording-${started.microsecondsSinceEpoch}.mp4';
+        },
+        (path) => recording.startSessionRecording(textureId: id, path: path),
+        (path) async {
+          try {
+            await recording.stopSessionRecording(textureId: id);
+          } catch (_) {}
+          try {
+            await File(path).delete();
+          } catch (_) {}
+        },
       );
+    } catch (e) {
+      if (mounted && !_disposed) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l.sessionRecordingFailed('$e'))),
+        );
+      }
       return;
     }
+    if (path == null) return;
     _recordingMessenger = messenger;
     _recordingWords = l;
     _recordingSettings = settings;
@@ -3526,6 +3548,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// ended by itself (a drop, the screen closing) and nothing is asked. The
   /// recording is never deleted. Nothing when not recording.
   Future<void> _finishRecording({bool asked = false}) async {
+    // Still starting: it gives up (see _startRecording).
+    if (_recordingStart.stop()) return;
     final id = _recordingTexture;
     final path = _recordingPath;
     final started = _recordingSince;

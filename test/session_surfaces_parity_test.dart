@@ -70,6 +70,17 @@ void main() {
     expect(viewer, contains("Promise.race([saved, new Promise(ok => setTimeout(ok, 10000))])\n      .then(() => setTimeout(() => location.assign('/devices'), 150));"));
   });
 
+  test('a stop while a recording starts wins, and a second Record does '
+      'nothing, on every side', () {
+    // The app (session_media_test.dart runs RecordingStart) and the
+    // viewer (web/tests/viewer-recording.test.mjs runs startRecording).
+    // The web desktop page starts at once, with nothing to wait for.
+    expect(app, contains('if (id == null || _recording || _recordingStart.starting) return;'));
+    expect(app, contains('if (_recordingStart.stop()) return;'));
+    expect(viewer, contains('if (r.starting) return r.saved;'));
+    expect(web, contains('  function startRecording() {'));
+  });
+
   test('a phone\'s bar keeps Chat while its panel is open', () {
     expect(app, contains('_chatUnread > 0 || _chatShown ? chatBtn : null'));
     expect(viewer, contains('#bar #chatBtn:not([data-unread]):not([data-open]), #bar.watching #chatBtn { display: none; }'));

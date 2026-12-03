@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/core/theme/theme.dart';
@@ -39,6 +41,51 @@ void main() {
     expect(VideoPref.h264.label(l), 'H.264');
     expect(VideoPref.h265.label(l), 'H.265');
     expect(VideoPref.h264.about(l), 'Works everywhere.');
+  });
+
+  test('a stop while a recording starts wins, and a second Record then '
+      'does nothing, as the browser viewer\'s', () async {
+    // As the screen: its file's place found, then the recorder started.
+    final start = RecordingStart();
+    final log = <String>[];
+    var place = Completer<String>();
+    var begun = Completer<void>();
+    Future<String?> run() => start.run<String>(
+      () => place.future,
+      (p) {
+        log.add('begin $p');
+        return begun.future;
+      },
+      (p) async => log.add('undo $p'),
+    );
+
+    // The session ends while the file's place is found: never begun.
+    var going = run();
+    expect(start.starting, isTrue);
+    expect(await run(), isNull, reason: 'a second Record does nothing');
+    expect(start.stop(), isTrue, reason: 'nothing else to stop');
+    place.complete('a.mp4');
+    expect(await going, isNull);
+    expect(log, isEmpty);
+    expect(start.starting, isFalse);
+
+    // It ends while the recorder starts: stopped at once, its file taken back.
+    place = Completer<String>();
+    going = run();
+    place.complete('b.mp4');
+    await Future<void>.delayed(Duration.zero);
+    expect(log, <String>['begin b.mp4']);
+    expect(start.stop(), isTrue);
+    begun.complete();
+    expect(await going, isNull);
+    expect(log, <String>['begin b.mp4', 'undo b.mp4']);
+
+    // Unstopped: it records, and a stop then is the recording's own.
+    place = Completer<String>()..complete('c.mp4');
+    begun = Completer<void>()..complete();
+    expect(await run(), 'c.mp4');
+    expect(start.stop(), isFalse);
+    expect(log.last, 'begin c.mp4');
   });
 
   test('a recording\'s time and file name read as the browser\'s', () {
