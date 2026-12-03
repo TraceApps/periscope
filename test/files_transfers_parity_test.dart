@@ -178,8 +178,15 @@ void main() {
     // A save picker's file goes when the download stops or fails.
     expect(viewer, contains('await handle.remove?.()'));
     expect(viewer, contains('await dir.removeEntry(key)'));
-    // A copied file saved into a folder goes on any failure.
-    expect(viewer, contains("try { await dir.removeEntry(parts.at(-1)); } catch {}\n            if (stopped) break;"));
+    // A copied file saved into a folder goes on any failure: always one
+    // the save made, under a name free there (agent_files_test.dart and
+    // web/tests/uploads.test.mjs run both).
+    expect(viewer, contains('try { await dir.removeEntry(parts.at(-1)); } catch {}\n      throw e;'));
+    expect(viewer, contains('const tops = root ? await freeNames(root, files.map(f => f.name))'));
+    expect(viewer, contains('await writeInto(root, f.rel.split(\'/\'),'));
+    final agentFiles = File('lib/features/files/agent_files.dart').readAsStringSync();
+    expect(agentFiles, contains('_freeName(dir, safeFileName(p.posix.basename(there)), claimed)'));
+    expect(agentFiles, contains('await File(here).create(exclusive: true)'));
     // One part name everywhere, left out of listings.
     // Hidden, the agent's part name, with the upload's own tag (two at once
     // to one place never share one), on the app's SFTP and the web terminal's.

@@ -3927,6 +3927,36 @@ function wireFiles() {
     });
     t.onStop = () => { link.cancel(id); out.discard(); };
   }
+  // <save-into> Files from the computer saved into a folder chosen here
+  // (Choose Where to Save): the app's AgentFiles.fetchInto does the same,
+  // and web/tests/uploads.test.mjs runs these.
+  // Names for [names] in the folder [root] that write over nothing there,
+  // nor each other: "name (2).ext" and so on, as every other download.
+  async function freeNames(root, names) {
+    const there = [];
+    for await (const [name, h] of root.entries()) there.push({ name, dir: h.kind === 'directory' });
+    const taken = folderNames(there, true);
+    return names.map(name => { const free = taken.free(name); taken.add(free); return free; });
+  }
+  // A file written at [parts] under [root] (its folders made as needed) by
+  // [fill](write). Stopped or failed part way, the half-written file goes:
+  // always one this made, since its name was free (see freeNames).
+  async function writeInto(root, parts, fill) {
+    let dir = root;
+    for (const d of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(d, { create: true });
+    const out = await (await dir.getFileHandle(parts.at(-1), { create: true })).createWritable();
+    let writing = Promise.resolve();
+    try {
+      await fill(b => { writing = writing.then(() => out.write(b)); });
+      await writing;
+      await out.close();
+    } catch (e) {
+      try { await out.abort?.(); } catch {}
+      try { await dir.removeEntry(parts.at(-1)); } catch {}
+      throw e;
+    }
+  }
+  // </save-into>
   // <upload-conflicts> The web console's folderNames and uploadConflicts
   // (web/src/lib/uploads.js), word for word in what they decide: its test
   // runs these too.
@@ -4188,14 +4218,16 @@ function wireFiles() {
       for (const e of entries) await collect({ path: joinPath(f.path, e.name), dir: e.dir, size: e.size }, `${rel}/${e.name}`);
     };
     try {
-      for (const f of files) await collect(f, f.name);
       // A folder chosen here, where the browser can write to one: the
-      // files in their folders. Otherwise each saved as a download.
+      // files in their folders, each under a name free there. Otherwise
+      // each saved as a download.
       let root = null;
       if (asksWhere() && window.showDirectoryPicker) {
         try { root = await showDirectoryPicker({ mode: 'readwrite' }); }
         catch (e) { if (e.name === 'AbortError') return; }
       }
+      const tops = root ? await freeNames(root, files.map(f => f.name)) : files.map(f => f.name);
+      for (const [i, f] of files.entries()) await collect(f, tops[i]);
       let n = 0;
       let stopped = false;
       let reading = null;
@@ -4205,19 +4237,9 @@ function wireFiles() {
         n++;
         going(`Saving ${n} of ${all.length}`, stop);
         if (root) {
-          const parts = f.rel.split('/');
-          let dir = root;
-          for (const d of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(d, { create: true });
-          const out = await (await dir.getFileHandle(parts.at(-1), { create: true })).createWritable();
-          let writing = Promise.resolve();
           try {
-            await link.readAll(f.path, b => { writing = writing.then(() => out.write(b)); }, s => { reading = s; });
-            await writing;
-            await out.close();
+            await writeInto(root, f.rel.split('/'), write => link.readAll(f.path, write, s => { reading = s; }));
           } catch (e) {
-            // Stopped or failed part way: the half-written file goes.
-            try { await out.abort?.(); } catch {}
-            try { await dir.removeEntry(parts.at(-1)); } catch {}
             if (stopped) break;
             throw e;
           }

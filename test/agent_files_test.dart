@@ -1,0 +1,124 @@
+// Files fetched from a Periscope Agent's computer into a folder here
+// (Choose Where to Save, files copied there): never over what's in the
+// folder, and Cancel removes only what the transfer made. The agent is a
+// fake behind the Rust bridge.
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:periscope/features/files/agent_files.dart';
+import 'package:periscope/features/files/transfer_cancel.dart';
+import 'package:periscope/src/rust/api/agent.dart';
+import 'package:periscope/src/rust/frb_generated.dart';
+
+/// A computer's files: [files] by path, folders made of their paths.
+class _FakeAgent implements RustLibApi {
+  final files = <String, List<int>>{};
+  final reads = <int, List<Uint8List>>{};
+  final cancelled = <int>[];
+  var _next = 1;
+
+  @override
+  Future<String> crateApiAgentAgentFilesAsk({required int textureId, required String request}) async {
+    final r = jsonDecode(request) as Map<String, dynamic>;
+    if (r['op'] != 'list') throw 'unexpected ${r['op']}';
+    final dir = r['path'] as String;
+    final names = <String, bool>{};
+    for (final path in files.keys) {
+      if (!path.startsWith('$dir/')) continue;
+      final rest = path.substring(dir.length + 1).split('/');
+      names[rest.first] = rest.length > 1;
+    }
+    return jsonEncode({
+      'entries': [
+        for (final e in names.entries) {'name': e.key, 'dir': e.value, 'size': 0},
+      ],
+    });
+  }
+
+  @override
+  Future<AgentFileRead> crateApiAgentAgentFilesStartRead({required int textureId, required String path}) async {
+    final bytes = files[path]!;
+    final id = _next++;
+    reads[id] = [
+      for (var i = 0; i < bytes.length; i += 4)
+        Uint8List.fromList(bytes.sublist(i, (i + 4).clamp(0, bytes.length))),
+    ];
+    return AgentFileRead(id: id, size: bytes.length);
+  }
+
+  @override
+  Future<Uint8List?> crateApiAgentAgentFilesReadChunk({required int textureId, required int id}) async {
+    final left = reads[id]!;
+    return left.isEmpty ? null : left.removeAt(0);
+  }
+
+  @override
+  void crateApiAgentAgentFilesCancel({required int textureId, required int id}) => cancelled.add(id);
+
+  @override
+  bool crateApiAgentAgentFilesStoppedThere({required String error}) => false;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  final agent = _FakeAgent();
+  setUpAll(() => RustLib.initMock(api: agent));
+  late Directory dir;
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('agent-files-');
+    agent.files.clear();
+  });
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  String read(String name) => File(p.join(dir.path, name)).readAsStringSync();
+
+  test('a name already in the folder gets the next free one, never written over', () async {
+    File(p.join(dir.path, 'report.pdf')).writeAsStringSync("the person's own");
+    File(p.join(dir.path, 'report (2).pdf')).writeAsStringSync('an older copy');
+    Directory(p.join(dir.path, 'Photos')).createSync();
+    File(p.join(dir.path, 'Photos', 'a.jpg')).writeAsStringSync('mine');
+    agent.files['/home/jo/report.pdf'] = utf8.encode('from the computer');
+    agent.files['/home/jo/Photos/a.jpg'] = utf8.encode('theirs');
+    agent.files['/srv/report.pdf'] = utf8.encode('another one');
+
+    final here = await AgentFiles(1).fetchInto(
+      ['/home/jo/report.pdf', '/home/jo/Photos', '/srv/report.pdf'],
+      dir.path,
+    );
+
+    expect(here.map(p.basename), ['report (3).pdf', 'Photos (2)', 'report (4).pdf']);
+    expect(read('report.pdf'), "the person's own");
+    expect(read('report (2).pdf'), 'an older copy');
+    expect(read(p.join('Photos', 'a.jpg')), 'mine');
+    expect(read('report (3).pdf'), 'from the computer');
+    expect(read(p.join('Photos (2)', 'a.jpg')), 'theirs');
+    expect(read('report (4).pdf'), 'another one');
+  });
+
+  test("Cancel part way removes only the transfer's own file", () async {
+    File(p.join(dir.path, 'movie.mkv')).writeAsStringSync("the person's own");
+    agent.files['/home/jo/movie.mkv'] = List<int>.filled(64, 65);
+    final cancel = TransferCancel();
+
+    await expectLater(
+      AgentFiles(1).fetchInto(
+        ['/home/jo/movie.mkv'],
+        dir.path,
+        cancel: cancel,
+        onProgress: (done) {
+          if (done >= 8) cancel.cancel();
+        },
+      ),
+      throwsA(isA<TransferCancelled>()),
+    );
+
+    expect(read('movie.mkv'), "the person's own");
+    expect(dir.listSync().map((e) => p.basename(e.path)), ['movie.mkv']);
+    expect(agent.cancelled, isNotEmpty);
+  });
+}

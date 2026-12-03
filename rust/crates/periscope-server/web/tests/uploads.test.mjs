@@ -112,3 +112,55 @@ test(`${side}: Replace for the rest still asks about a folder in the way`, async
   assert.equal(asked.length, 2);
 });
 }
+
+// The viewer's Choose Where to Save for files copied on the computer: a
+// folder chosen here is written into as the browser's File System Access
+// does it (a file made at once by getFileHandle, its bytes in place only on
+// close), with the same cases as the app's test/agent_files_test.dart.
+const saveBlock = viewerSource.slice(viewerSource.indexOf('// <save-into>'), viewerSource.indexOf('// </save-into>'));
+const saveInto = new Function(`${viewerBlock}\n${saveBlock}\nreturn { freeNames, writeInto };`)();
+class FakeFolder {
+  kind = 'directory';
+  items = new Map();
+  async *entries() { for (const [name, item] of this.items) yield [name, item]; }
+  async getDirectoryHandle(name, { create = false } = {}) {
+    if (!this.items.has(name)) { if (!create) throw new Error('NotFoundError'); this.items.set(name, new FakeFolder()); }
+    return this.items.get(name);
+  }
+  async getFileHandle(name, { create = false } = {}) {
+    if (!this.items.has(name)) { if (!create) throw new Error('NotFoundError'); this.items.set(name, { kind: 'file', text: '' }); }
+    const file = this.items.get(name);
+    return {
+      async createWritable() {
+        let swap = '';
+        return { async write(b) { swap += b; }, async close() { file.text = swap; }, async abort() { swap = ''; } };
+      },
+    };
+  }
+  async removeEntry(name) { this.items.delete(name); }
+  file(name, text) { this.items.set(name, { kind: 'file', text }); return this; }
+}
+
+test("the viewer: a name already in the chosen folder gets the next free one, never written over", async () => {
+  const root = new FakeFolder().file('report.pdf', "the person's own").file('report (2).pdf', 'an older copy');
+  root.items.set('Photos', new FakeFolder().file('a.jpg', 'mine'));
+  const tops = await saveInto.freeNames(root, ['report.pdf', 'Photos', 'report.pdf', 'notes.txt']);
+  assert.deepEqual(tops, ['report (3).pdf', 'Photos (2)', 'report (4).pdf', 'notes.txt']);
+  await saveInto.writeInto(root, [tops[0]], async write => write('from the computer'));
+  await saveInto.writeInto(root, [tops[1], 'a.jpg'], async write => write('theirs'));
+  assert.equal(root.items.get('report.pdf').text, "the person's own");
+  assert.equal(root.items.get('report (2).pdf').text, 'an older copy');
+  assert.equal(root.items.get('Photos').items.get('a.jpg').text, 'mine');
+  assert.equal(root.items.get('report (3).pdf').text, 'from the computer');
+  assert.equal(root.items.get('Photos (2)').items.get('a.jpg').text, 'theirs');
+  // A Windows or Mac disk ignores capitals: so do the names picked.
+  assert.deepEqual(await saveInto.freeNames(new FakeFolder().file('Notes.TXT', ''), ['notes.txt']), ['notes (2).txt']);
+});
+
+test("the viewer: Cancel part way removes only the transfer's own file", async () => {
+  const root = new FakeFolder().file('movie.mkv', "the person's own");
+  const [name] = await saveInto.freeNames(root, ['movie.mkv']);
+  await assert.rejects(saveInto.writeInto(root, [name], async write => { write('part'); throw new Error('Canceled'); }), /Canceled/);
+  assert.deepEqual([...root.items.keys()], ['movie.mkv']);
+  assert.equal(root.items.get('movie.mkv').text, "the person's own");
+});

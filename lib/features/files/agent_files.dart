@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
+import '../../core/file_names.dart';
 import '../../src/rust/api/agent.dart' as agent;
 import 'sftp_browser.dart';
 import 'transfer_cancel.dart';
@@ -229,10 +230,12 @@ class AgentFiles implements RemoteFiles {
   }
 
   /// Files and folders on the computer ([paths] there) fetched into [dir]
-  /// here, folders whole: what's here now. Everything in them is found
-  /// first, so [onFile] can say which file of how many is coming (as the
-  /// browser viewer's "Saving 2 of 5"), and [onProgress] hears the bytes of
-  /// all of them.
+  /// here, folders whole: what's here now. A name already in [dir] (or
+  /// taken by an earlier one of [paths]) gets the next free one, "name (2)"
+  /// as every other download, so nothing there is written over. Everything
+  /// in them is found first, so [onFile] can say which file of how many is
+  /// coming (as the browser viewer's "Saving 2 of 5"), and [onProgress]
+  /// hears the bytes of all of them.
   Future<List<String>> fetchInto(
     List<String> paths,
     String dir, {
@@ -249,7 +252,7 @@ class AgentFiles implements RemoteFiles {
       if (entry != null && entry.isDirectory) {
         folders.add(here);
         for (final child in await list(there)) {
-          await find(child.path, p.join(here, child.name));
+          await find(child.path, p.join(here, safeFileName(child.name)));
         }
         return;
       }
@@ -257,8 +260,12 @@ class AgentFiles implements RemoteFiles {
     }
 
     final out = <String>[];
+    final claimed = <String>{};
     for (final there in paths) {
-      final here = p.join(dir, p.posix.basename(there));
+      final here = p.join(
+        dir,
+        _freeName(dir, safeFileName(p.posix.basename(there)), claimed),
+      );
       await find(there, here);
       out.add(here);
     }
@@ -270,7 +277,9 @@ class AgentFiles implements RemoteFiles {
       cancel?.check();
       onFile?.call(i + 1, files.length);
       await Directory(p.dirname(here)).create(recursive: true);
-      final file = File(here);
+      // Made new here (its name was free): never a file that was there,
+      // so the one removed below is always this transfer's own.
+      final file = await File(here).create(exclusive: true);
       final sink = file.openWrite();
       try {
         final before = done;
@@ -293,6 +302,30 @@ class AgentFiles implements RemoteFiles {
       await sink.close();
     }
     return out;
+  }
+
+  /// [name], or "name (2)" and so on, free in [dir] and not in [claimed]
+  /// (which it joins).
+  static String _freeName(String dir, String name, Set<String> claimed) {
+    final ext = p.extension(name);
+    final stem = ext.isEmpty
+        ? name
+        : name.substring(0, name.length - ext.length);
+    var candidate = name;
+    for (
+      var n = 2;
+      claimed.contains(candidate.toLowerCase()) ||
+          FileSystemEntity.typeSync(
+                p.join(dir, candidate),
+                followLinks: false,
+              ) !=
+              FileSystemEntityType.notFound;
+      n++
+    ) {
+      candidate = '$stem ($n)$ext';
+    }
+    claimed.add(candidate.toLowerCase());
+    return candidate;
   }
 
   @override

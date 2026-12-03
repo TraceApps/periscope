@@ -100,7 +100,9 @@ remote computer go, from RDP or Periscope Agent alike:
 
 **Choose Where to Save** asks for a place each time instead, and **Choose
 Where to Send** does the same for files sent to a computer with Periscope
-Agent.
+Agent. Saving never replaces what's already in the folder: a file or folder
+by the same name is saved under a numbered one (`report (2).pdf`), and
+**Cancel** removes only the part-saved copy.
 
 Screenshots and recordings from a session go the same way: the Files Folder,
 with a notice saying where, or a place you're asked for with **Choose Where
