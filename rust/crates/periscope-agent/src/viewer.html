@@ -2598,6 +2598,9 @@ function unmute() {
 // Set again only for a new connection: setting it reloads the video, which
 // would stall the picture as the sound track comes in.
 function attach(c) {
+  // Recording: its sound follows to this connection (its picture follows
+  // the page's).
+  if (rec && c === conn) recordSound(c);
   if (video.srcObject !== c.picture) video.srcObject = c.picture;
   video.play().catch(() => {});
   if (sound.srcObject !== c.sound) sound.srcObject = c.sound;
@@ -2819,8 +2822,20 @@ function signIn(dc, code, name, giveUp) {
       // person says. Another tab of this browser: Use This Tab. Another
       // device or person: Connect Anyway (the app's and the web console's
       // words, sessionInUse*). Backing out leaves them be, with Connect Here.
-      const same = list === '1';
+      // One who may do less there than they may waits for them to leave
+      // (sessionInUseWait), and is let in then.
+      const flags = Number(list) || 0;
+      const same = (flags & 1) === 1;
+      const locked = (flags & 2) === 2;
       const who = line.split(' ').slice(3).join(' ');
+      if (locked) {
+        card.innerHTML = html`<h2>${COMPUTER} Is In Use</h2>
+          <p>${who} is connected to ${COMPUTER}, and can do more there than you can, so you can't take over. You're connected once they leave.</p>
+          <div class="actions"><button type="button" id="b">Cancel</button></div>`;
+        card.querySelector('#b').onclick = () => giveUp(`${who} is connected to ${COMPUTER}.`);
+        card.querySelector('#b').focus();
+        return;
+      }
       card.innerHTML = same
         ? html`<h2>${COMPUTER} Is Open in Another Tab</h2>
           <p>${COMPUTER} is open in another tab. Using this tab ends the session there.</p>
@@ -3023,8 +3038,8 @@ function wireMore(send, pcNow, files) {
       ? { label: 'Unmute', icon: 'speaker-high', act: () => { unmute(); send('a 1'); } }
       : { label: 'Mute', icon: 'speaker-slash', act: () => { sound.muted = true; send('a 0'); } },
     { label: 'Save Screenshot', icon: 'camera', act: screenshot },
-    { label: recorder ? 'Stop Recording' : 'Record Session', icon: recorder ? 'video-camera-slash' : 'video-camera',
-      act: () => (recorder ? stopRecording() : startRecording()) },
+    { label: rec ? 'Stop Recording' : 'Record Session', icon: rec ? 'video-camera-slash' : 'video-camera',
+      act: () => (rec ? stopRecording() : startRecording()) },
     { label: stats.hidden ? 'Show Performance' : 'Hide Performance', icon: stats.hidden ? 'chart-line-up' : 'chart-line-up-fill',
       act: () => showStats(stats.hidden) },
     { label: 'Session Info', icon: 'article', act: () => sessionInfo(pcNow()) },
@@ -4280,9 +4295,8 @@ function wireFiles() {
     (plain ? Promise.resolve(plain) : walk(entries)).then(list => pasteThere(list, at)).catch(() => {});
   });
   return { show, pick: () => pick.click(), attach, get ready() { return !!link; },
-    // Where a file made here goes (a recording): written as it comes, to
-    // disk where the browser allows (see saver).
-    saver,
+    // A question on the page's card (a recording left unsaved).
+    question,
     clipboardImage: blob => link ? link.clipboardImage(blob) : Promise.reject(new Error('no files')),
     // Copied here and pasted there with Ctrl+V: the keys are the caller's.
     pasteFiles: list => pasteThere(list.map(f => ({ file: f, rel: f.name })), null, false) };
@@ -4429,26 +4443,25 @@ let INSTANCE = (() => {
   } catch { return made(); }
 })();
 // The person said to take over from whoever is watching (Connect Here, Use
-// This Tab, Connect Anyway in the web console): said on the connections made
-// until one is let in, never on one made again by itself, so a tab another
-// took over from never takes the computer back on its own.
+// This Tab, Connect Anyway): said on the connections made until one is let
+// in, never on one made again by itself, so a tab another took over from
+// never takes the computer back on its own. From the web console's Connect
+// Anyway, only as it said a moment ago in this browser's own storage (a
+// link can't say it for the person).
 let takeNext = false;
 try {
-  const url = new URL(location.href);
-  if (url.searchParams.get('take') === '1') {
-    takeNext = true;
-    url.searchParams.delete('take');
-    history.replaceState(history.state, '', url);
-  }
+  const key = `periscope-take-${CONFIG.device}`;
+  const said = Number(localStorage.getItem(key) || 0);
+  if (CONFIG.device && Date.now() - said < 30000) takeNext = true;
+  localStorage.removeItem(key);
 } catch {}
-// The input channel's name: the monitor chosen before (connecting again),
-// this tab, and whether to take over.
+// The input channel's name: this tab, whether to take over, and the monitor
+// chosen before (connecting again) last, after its own "?", which is where
+// an agent from before tab names reads it.
 function inputLabel() {
-  const params = [];
-  if (shownScreen >= 0) params.push(`o=${shownScreen}`);
-  params.push(`i=${INSTANCE}`);
+  const params = [`i=${INSTANCE}`];
   if (takeNext) params.push('take=1');
-  return `input?${params.join('&')}`;
+  return `input?${params.join('&')}${shownScreen >= 0 ? `?o=${shownScreen}` : ''}`;
 }
 // The computer didn't let this browser in (said no, or no answer in time),
 // or the person backed out: over, not tried again some other way (through
@@ -4877,7 +4890,7 @@ async function open(ready, bridge = useBridge) {
       // connection made again by itself, never taken; said, with Connect
       // Here. Otherwise the person is asked (see signIn).
       else if (line.startsWith('h busy ') && everLive && (conn === c || pendingPc === pc)) {
-        const same = line.split(' ')[2] === '1';
+        const same = (Number(line.split(' ')[2]) & 1) === 1;
         const who = line.split(' ').slice(3).join(' ');
         retryRound++;
         reconnecting = false;
@@ -4920,6 +4933,11 @@ async function open(ready, bridge = useBridge) {
       // one's place: over, and not taken back by connecting again by
       // itself; Connect Here takes it back when the person says so. Said on
       // a connection made again, too, while the other still watches.
+      // Waited beside another (its In Use question, or for them to leave),
+      // and nobody answered in time: said so, with Try Again.
+      else if (line === 'e unanswered' && (conn === c || pendingPc === pc)) {
+        joinEnded(c, "Nobody answered in time, so you weren't connected.");
+      }
       else if ((line === 'e replaced' || line.startsWith('e replaced ')) && (conn === c || pendingPc === pc)) {
         retryRound++;
         reconnecting = false;
@@ -5056,7 +5074,7 @@ async function open(ready, bridge = useBridge) {
     c.media.addTrack(e.track);
     (e.track.kind === 'audio' ? c.sound : c.picture).addTrack(e.track);
     // A new connection is a new stream: what was being recorded is saved first.
-    if (conn === c) { if (recorder) recordAgain(c); attach(c); }
+    if (conn === c) attach(c);
   };
   let answer, offerSdp;
   if (bridge) {
@@ -5291,10 +5309,6 @@ async function takeOver(next) {
   const old = conn;
   conn = next;
   attach(next);
-  // Recording: what was recorded is saved, and it goes on from the new
-  // connection's picture (a recorder can't follow a stream it didn't start
-  // on), in a file of its own.
-  if (recorder) recordAgain(next);
   old?.pc.close();
   everLive = true;
   say('');
@@ -5586,100 +5600,204 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && co
 // Recording what the browser is showing (and hearing) into a WebM file that
 // is saved here, never sent anywhere. The computer is told, so whoever is
 // at it knows.
-let recorder = null;
 let recordStart = 0;
 let recordTick = null;
 const recordedFor = () => {
   const s = Math.floor((Date.now() - recordStart) / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
-// Each recording's chunks, written as they come (to disk where the browser
-// allows, as downloads are: see files.saver), never all held in the tab.
-async function startRecording({ from = conn, again = false } = {}) {
-  // The whole stream, picture and sound.
-  const stream = from?.media;
-  if (!stream || typeof MediaRecorder === 'undefined') return notice("This browser can't record.");
+// One recording for the whole session, however often the connection is
+// made again: it records what the page shows (the picture drawn onto a
+// canvas of its own, the computer's sound through one of its own), so a
+// new connection taking over is only a new source, never a new file. Its
+// chunks go to the page's own storage on disk as they come, in parts kept
+// as they fill (never all held in the tab), and the whole is handed to the
+// browser as one download when it stops. A part left by a tab that closed
+// mid-recording is offered on the next visit.
+let rec = null;
+const REC_ROOT = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('periscope-recordings', { create: true });
+const REC_PART_CHUNKS = 30;
+const REC_ROOM = 256 << 20;
+const handOverBlob = (blob, name) => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10 * 60 * 1000);
+};
+// The computer's sound, from [c], into the recording's own.
+function recordSound(c) {
+  if (!rec?.audio || !c?.sound?.getAudioTracks().length) return;
+  try { rec.source?.disconnect(); } catch {}
+  try {
+    rec.source = rec.audio.createMediaStreamSource(c.sound);
+    rec.source.connect(rec.mix);
+  } catch {}
+}
+async function startRecording() {
+  if (rec || !conn?.media || typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) return notice("This browser can't record.");
   const type = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
     .find(t => MediaRecorder.isTypeSupported(t));
-  let rec;
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth || 1280;
+  canvas.height = video.videoHeight || 720;
+  const g = canvas.getContext('2d');
+  const r = { canvas, parts: [], chunks: 0, writing: Promise.resolve(), failed: null };
+  rec = r;
+  // The picture as shown, whichever connection it comes on (throttled to a
+  // frame a second while the tab is out of sight, as browsers do).
+  r.draw = setInterval(() => {
+    if (!video.videoWidth) return;
+    if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+    }
+    g.drawImage(video, 0, 0, canvas.width, canvas.height);
+  }, 1000 / 30);
+  const tracks = canvas.captureStream(30).getVideoTracks();
   try {
-    rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 8_000_000 });
+    r.audio = new AudioContext();
+    r.mix = r.audio.createMediaStreamDestination();
+    recordSound(conn);
+    tracks.push(...r.mix.stream.getAudioTracks());
+  } catch { r.audio = null; }
+  let recorder;
+  try {
+    recorder = new MediaRecorder(new MediaStream(tracks), { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 8_000_000 });
   } catch (e) {
+    endRecorder(r);
+    rec = null;
     return notice(`Couldn't start recording (${e?.message || e}).`);
   }
-  const mime = rec.mimeType || 'video/webm';
+  r.recorder = recorder;
+  const mime = recorder.mimeType || 'video/webm';
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-  const name = `${COMPUTER} ${stamp}.${mime.includes('mp4') ? 'mp4' : 'webm'}`;
-  // Taken before any await, so a second Record Session doesn't start two.
-  recorder = rec;
-  const out = await files.saver(name).catch(() => null);
-  if (!out) {
-    // Backed out of where to save it; or, going on after a reconnect,
-    // nowhere to: over, and said so at the computer.
-    if (recorder === rec) {
-      if (again) recordingOver();
-      else recorder = null;
-    }
-    return;
-  }
-  let writing = Promise.resolve();
-  rec.ondataavailable = e => {
-    if (!e.data?.size) return;
-    const part = e.data;
-    writing = writing.then(async () => out.write(new Uint8Array(await part.arrayBuffer())));
+  r.name = `${COMPUTER} ${stamp}.${mime.includes('mp4') ? 'mp4' : 'webm'}`;
+  r.mime = mime;
+  // Where its parts go: a folder of its own on disk, held (by a lock in its
+  // name) while this tab lives; or, where the page has no storage, memory.
+  try {
+    const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    r.dir = await (await REC_ROOT()).getDirectoryHandle(id, { create: true });
+    r.id = id;
+    navigator.locks?.request(`periscope-recording-${id}`, () => new Promise(done => { r.unlock = done; }));
+    await r.dir.getFileHandle('name', { create: true }).then(async h => { const w = await h.createWritable(); await w.write(r.name); await w.close(); });
+  } catch { r.dir = null; r.memory = []; }
+  const fail = e => {
+    if (r.failed) return;
+    r.failed = e?.name === 'QuotaExceededError' ? "This browser's storage for the page is full." : `It couldn't be written (${e?.message || e?.name || e}).`;
+    if (rec === r) stopRecording(`The recording stopped: ${r.failed} What was recorded until now is saved.`);
   };
-  // However it stopped (Stop Recording, the connection it was on gone, the
-  // tab closing): saved once, and if it stopped by itself, said so here
-  // and at the computer.
-  rec.onstop = () => {
-    writing.then(() => out.done()).catch(e => notice(`The recording couldn't be saved (${e?.message || e}).`));
-    if (recorder === rec) recordingOver();
+  // A part kept: closed, so it's on disk whatever happens to the tab.
+  const closePart = () => {
+    const part = r.part;
+    r.part = null;
+    if (part) r.writing = r.writing.then(() => part.close()).catch(fail);
   };
-  rec.start(1000);
-  if (!again) {
-    recordStart = Date.now();
-    send('R 1');
-  }
+  recorder.ondataavailable = e => {
+    if (!e.data?.size || r.failed) return;
+    const blob = e.data;
+    if (!r.dir) { r.memory.push(blob); return; }
+    r.writing = r.writing.then(async () => {
+      if (!r.part) {
+        const n = String(r.parts.length).padStart(5, '0');
+        const handle = await r.dir.getFileHandle(`${n}.part`, { create: true });
+        r.parts.push(handle);
+        r.part = await handle.createWritable();
+      }
+      await r.part.write(blob);
+    }).catch(fail);
+    if (++r.chunks % REC_PART_CHUNKS === 0) closePart();
+  };
+  recorder.onstop = () => {
+    closePart();
+    r.writing.then(async () => {
+      if (!r.dir) { handOverBlob(new Blob(r.memory, { type: r.mime }), r.name); r.memory = []; return; }
+      const files = [];
+      for (const h of r.parts) files.push(await h.getFile());
+      // One file, read from disk as the browser saves it.
+      handOverBlob(new Blob(files, { type: r.mime }), r.name);
+      await r.dir.getFileHandle('.done', { create: true });
+    }).catch(e => notice(`The recording couldn't be saved (${e?.message || e}).`)).finally(() => r.unlock?.());
+  };
+  // Room on disk, looked at as it goes: stopped (and saved) before it runs out.
+  r.room = setInterval(async () => {
+    try {
+      const { quota = 0, usage = 0 } = await navigator.storage.estimate();
+      if (quota && quota - usage < REC_ROOM && rec === r) stopRecording("The recording stopped: this browser's storage for the page is nearly full. What was recorded is saved.");
+    } catch {}
+  }, 15000);
+  recorder.start(1000);
+  recordStart = Date.now();
+  send('R 1');
   const pill = document.getElementById('rec');
   pill.hidden = false;
   document.body.classList.add('recording');
   // A recording dot, then the words, as the app's and the web console's.
-  if (!again || !pill.querySelector('span')) {
-    pill.innerHTML = '<i aria-hidden="true"></i><span></span>';
-    const said = pill.querySelector('span');
-    clearInterval(recordTick);
-    recordTick = setInterval(() => { said.textContent = `Recording ${recordedFor()}`; }, 500);
-    said.textContent = 'Recording 0:00';
-  }
-  notice(again ? 'The connection changed, so the recording goes on in a new file.'
-    : 'Recording. The computer shows a notice that you are. Stop it from the More menu; the file is saved on this device.');
+  pill.innerHTML = '<i aria-hidden="true"></i><span></span>';
+  const said = pill.querySelector('span');
+  clearInterval(recordTick);
+  recordTick = setInterval(() => { said.textContent = `Recording ${recordedFor()}`; }, 500);
+  said.textContent = 'Recording 0:00';
+  notice('Recording. The computer shows a notice that you are. Stop it from the More menu; the file is saved on this device.');
+}
+function endRecorder(r) {
+  clearInterval(r.draw);
+  clearInterval(r.room);
+  try { r.source?.disconnect(); } catch {}
+  try { r.audio?.close(); } catch {}
 }
 // Recording no more: the pill and its count go, and the computer is told.
-function recordingOver() {
-  recorder = null;
+// [why]: said, when it wasn't the person who stopped it.
+function stopRecording(why = '') {
+  const r = rec;
+  if (!r) return;
+  rec = null;
   clearInterval(recordTick);
   document.getElementById('rec').hidden = true;
   document.body.classList.remove('recording');
   send('R 0');
-}
-function stopRecording() {
-  const rec = recorder;
-  if (!rec) return;
-  recordingOver();
-  try { rec.stop(); } catch {}
-}
-// A new connection's picture: this part saved, the next begun on it.
-function recordAgain(c) {
-  const rec = recorder;
-  if (!rec || rec.stream === c.media) return;
-  recorder = null;
-  try { rec.stop(); } catch {}
-  startRecording({ from: c, again: true });
+  endRecorder(r);
+  try { r.recorder.stop(); } catch {}
+  if (why) notice(why);
 }
 // Closing the tab while recording: the browser asks first (what's recorded
-// is saved only once Stop Recording ends it).
-addEventListener('beforeunload', e => { if (recorder) { e.preventDefault(); e.returnValue = ''; } });
-addEventListener('pagehide', () => { if (recorder) stopRecording(); });
+// so far is kept on disk, and offered on the next visit if it goes anyway).
+addEventListener('beforeunload', e => { if (rec) { e.preventDefault(); e.returnValue = ''; } });
+// A recording a tab left behind (closed while recording): offered, once
+// nobody holds it; one handed over already goes once it's old.
+(async () => {
+  try {
+    if (!navigator.locks) return;
+    const root = await REC_ROOT();
+    for await (const [id, dir] of root.entries()) {
+      if (dir.kind !== 'directory') continue;
+      const free = await navigator.locks.request(`periscope-recording-${id}`, { ifAvailable: true }, held => !!held);
+      if (!free) continue;
+      const entries = new Map();
+      for await (const [k, h] of dir.entries()) entries.set(k, h);
+      const done = entries.get('.done');
+      if (done) {
+        if (Date.now() - (await done.getFile()).lastModified > 10 * 60 * 1000) await root.removeEntry(id, { recursive: true }).catch(() => {});
+        continue;
+      }
+      const parts = [...entries.keys()].filter(k => k.endsWith('.part')).sort();
+      const name = entries.get('name') ? await (await entries.get('name').getFile()).text() : `${COMPUTER}.webm`;
+      if (!parts.length) { await root.removeEntry(id, { recursive: true }).catch(() => {}); continue; }
+      const keep = await files.question({ title: 'Unsaved Recording', body: `${name} was being recorded when its tab closed. Save what was recorded?`, confirm: 'Save' });
+      if (keep) {
+        const blobs = [];
+        for (const k of parts) blobs.push(await entries.get(k).getFile());
+        handOverBlob(new Blob(blobs, { type: 'video/webm' }), name);
+        await dir.getFileHandle('.done', { create: true });
+      } else await root.removeEntry(id, { recursive: true }).catch(() => {});
+    }
+  } catch { /* no storage of its own here */ }
+})();
+// Going: what's being written is closed, so it's kept (and offered next time).
+addEventListener('pagehide', () => { try { rec?.part?.close(); } catch {} });
 
 // Served by a Periscope Server that keeps computer pictures, a small one of
 // this screen goes to it: soon after it shows, every minute, and as this

@@ -306,6 +306,27 @@ impl Farewell {
     }
 }
 
+/// What the viewer watching is told as another is let in in its place:
+/// "replaced", or "replaced tab" for another tab of the same browser (or
+/// session of the same app); nothing for the same tab back on a new
+/// connection, or one that already left on purpose (Disconnect, its page
+/// closed), which is neither told nor kept from coming back.
+fn farewell_word(old: &Viewer, new_key: &str, new_fingerprint: &str) -> Option<&'static str> {
+    if old.left || old.key() == new_key {
+        return None;
+    }
+    Some(if old.fingerprint == new_fingerprint { "replaced tab" } else { "replaced" })
+}
+
+/// The same tab trying again (once its channel says which tab it is) has
+/// given up on its earlier try: that one goes, and is given back.
+fn earlier_try(joining: &mut Vec<Joining>) -> Option<Joining> {
+    let newest = joining.iter().rposition(|j| j.instance.is_some())?;
+    let key = joining[newest].key();
+    let i = joining[..newest].iter().position(|j| j.instance.is_some() && j.key() == key)?;
+    Some(joining.remove(i))
+}
+
 /// A new viewer: its end of the link, its certificate's fingerprint, and
 /// the server's word for it, when the server sent it.
 struct Arrival {
@@ -1744,6 +1765,7 @@ fn stream(
                     key,
                     fingerprint: &v.fingerprint,
                     who: now.as_deref().unwrap_or("A viewer"),
+                    rights: v.rights,
                 });
                 match joining[i].step(wait, approvals.as_ref(), watching) {
                     Step::Waiting => i += 1,
@@ -1758,10 +1780,7 @@ fn stream(
                 }
             }
             // The same tab trying again has given up on its earlier try.
-            if let Some(newest) = joining.iter().rposition(|j| j.instance.is_some())
-                && let Some(i) = joining[..newest].iter().position(|j| j.instance.is_some() && j.key() == joining[newest].key())
-            {
-                let before = joining.remove(i);
+            if let Some(before) = earlier_try(&mut joining) {
                 logln!("viewer trying again: its earlier try gives way ({})", before.trail());
             }
         }
@@ -1807,12 +1826,11 @@ fn stream(
                 // itself (only by its person's Connect Here). The same tab
                 // back on a new connection needn't be told.
                 let old_key = old.key();
-                if let Some(j) = j.as_ref().filter(|j| j.key() != old_key) {
+                if let Some(j) = j.as_ref()
+                    && let Some(why) = farewell_word(&old, &j.key(), &j.viewer.fingerprint)
+                {
                     crate::joining::forget(&old_key);
                     crate::joining::mark_replaced(&old_key);
-                    // "replaced tab": another tab of the same browser (or
-                    // session of the same app), said as such.
-                    let why = if j.viewer.fingerprint == old.fingerprint { "replaced tab" } else { "replaced" };
                     farewells.push(Farewell::new(old.peer, old.channel, input::ended_message(why)));
                 }
             }
@@ -3018,5 +3036,57 @@ mod sound_clock_tests {
         assert_eq!(sound_clock_at(48_000, 48_000 + 144_123), 192_000);
         // Started over (Linux's capture again): never back.
         assert_eq!(sound_clock_at(0, 1_000_000), 999_840);
+    }
+}
+
+#[cfg(test)]
+mod give_way_tests {
+    use super::*;
+    use crate::joining::Joining;
+
+    fn peer() -> Peer {
+        Peer::new("127.0.0.1", None).unwrap()
+    }
+
+    fn viewer(fingerprint: &str, instance: &str) -> Viewer {
+        let mut v = Viewer::new(peer());
+        v.fingerprint = fingerprint.into();
+        v.instance = instance.into();
+        v
+    }
+
+    #[test]
+    fn the_one_watching_is_told_unless_it_is_the_same_tab_or_left() {
+        let old = viewer("fp-a", "tab-1");
+        // Another device.
+        assert_eq!(farewell_word(&old, &crate::joining::key_of("fp-b", "x"), "fp-b"), Some("replaced"));
+        // Another tab of the same browser.
+        assert_eq!(farewell_word(&old, &crate::joining::key_of("fp-a", "tab-2"), "fp-a"), Some("replaced tab"));
+        // The same tab back on a new connection: not a word.
+        assert_eq!(farewell_word(&old, &old.key(), "fp-a"), None);
+        // Left on purpose (Disconnect, "L 2"): neither told nor kept out.
+        let mut gone = viewer("fp-a", "tab-1");
+        gone.left = true;
+        assert_eq!(farewell_word(&gone, &crate::joining::key_of("fp-b", "x"), "fp-b"), None);
+    }
+
+    #[test]
+    fn the_same_tab_trying_again_replaces_its_earlier_try() {
+        let mut joining = vec![
+            Joining::new(peer(), "fp".into(), "agent".into(), None, "s1".into()),
+            Joining::new(peer(), "fp".into(), "agent".into(), None, "s2".into()),
+            Joining::new(peer(), "fp".into(), "agent".into(), None, "s3".into()),
+        ];
+        // Channels not open yet: nobody knows which tab is which.
+        assert!(earlier_try(&mut joining).is_none());
+        joining[0].instance = Some("tab-1".into());
+        joining[1].instance = Some("tab-2".into());
+        // Two tabs of one browser: both kept.
+        assert!(earlier_try(&mut joining).is_none());
+        joining[2].instance = Some("tab-1".into());
+        // Tab 1 again: its earlier try goes; tab 2's stays.
+        assert!(earlier_try(&mut joining).is_some());
+        assert_eq!(joining.len(), 2);
+        assert_eq!(joining.iter().filter_map(|j| j.instance.clone()).collect::<Vec<_>>(), ["tab-2", "tab-1"]);
     }
 }

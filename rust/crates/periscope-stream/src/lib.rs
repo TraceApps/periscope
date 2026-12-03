@@ -252,18 +252,36 @@ pub struct Me {
 
 /// The name of the input channel: the monitor chosen before (connecting
 /// again), this session ([Me::instance]) and whether to take over.
+/// The monitor goes last, after its own "?": agents from before tab names
+/// read everything after "?o=" as the monitor.
 pub fn input_label(monitor: Option<Option<u16>>, instance: &str, take: bool) -> String {
     let mut params = Vec::new();
-    if let Some(Some(n)) = monitor {
-        params.push(format!("o={n}"));
-    }
     if !instance.is_empty() {
         params.push(format!("i={instance}"));
     }
     if take {
         params.push("take=1".to_owned());
     }
-    if params.is_empty() { "input".to_owned() } else { format!("input?{}", params.join("&")) }
+    let mut label = if params.is_empty() { "input".to_owned() } else { format!("input?{}", params.join("&")) };
+    if let Some(Some(n)) = monitor {
+        label.push_str(&format!("?o={n}"));
+    }
+    label
+}
+
+#[cfg(test)]
+mod label_tests {
+    use super::*;
+
+    #[test]
+    fn an_agent_from_before_tab_names_still_finds_the_monitor() {
+        assert_eq!(input_label(None, "", false), "input");
+        assert_eq!(input_label(Some(Some(1)), "", false), "input?o=1");
+        let label = input_label(Some(Some(2)), "k3f9", true);
+        assert_eq!(label, "input?i=k3f9&take=1?o=2");
+        // How an agent before tab names read it.
+        assert_eq!(label.split_once("?o=").and_then(|(_, n)| n.parse::<i32>().ok()), Some(2));
+    }
 }
 
 /// File data queued on its channel at most.
@@ -417,6 +435,15 @@ pub const NO_SCREEN: &str = "the computer couldn't share its screen";
 /// Why a session ends when another device connected in its place.
 pub const REPLACED: &str = "another device connected to the computer";
 
+/// Why a session connecting again by itself ends when someone else is on
+/// now (who follows), or this device's other session ([BUSY_SAME]).
+pub const BUSY: &str = "someone else is connected: ";
+pub const BUSY_SAME: &str = "this computer is open in another session here";
+
+/// Why a session ends when it waited beside another (its In Use question,
+/// or for them to leave) and nobody answered in time.
+pub const UNANSWERED: &str = "nobody answered in time";
+
 /// How long a dropped session tries to connect again in place before it
 /// says it's over: a minute and a half, as the browser viewer tries.
 const RECONNECT_FOR: Duration = Duration::from_secs(90);
@@ -488,7 +515,11 @@ fn session(
     let mut sound_on = carried.sound_on;
     // The monitor chosen before, when connecting again: in the channel's
     // name, so the agent's first picture is of it.
-    api.add_channel(input_label(carried.monitor, &me.instance, me.take && !carried.connected_before));
+    // Connected before in this session: this is a connection made again by
+    // itself, which never says to take over, and which ends (Connect Here)
+    // rather than asks if someone else is on now.
+    let again = carried.connected_before;
+    api.add_channel(input_label(carried.monitor, &me.instance, me.take && !again));
     carried.connected_before = true;
     let (offer, pending) = api.apply().context("couldn't make an offer")?;
 
@@ -816,6 +847,8 @@ fn session(
                             wire::AgentMessage::Ended(why) => {
                                 return Ok(Some(if why == "replaced" {
                                     REPLACED.to_owned()
+                                } else if why == "unanswered" {
+                                    UNANSWERED.to_owned()
                                 } else {
                                     format!("the computer ended the session: {why}")
                                 }));
@@ -879,10 +912,18 @@ fn session(
                             // Someone else is watching: the person is asked
                             // whether to take over ("busy", with who, and
                             // "same" when it's this device).
-                            wire::AgentMessage::Hello(wire::Hello::Busy { same, who }) => {
+                            wire::AgentMessage::Hello(wire::Hello::Busy { same, locked, who }) => {
+                                // Connecting again by itself: never asks
+                                // mid-session; over, with Connect Here.
+                                if again {
+                                    return Ok(Some(if same { BUSY_SAME.to_owned() } else { format!("{BUSY}{who}") }));
+                                }
                                 let mut said = vec![who];
                                 if same {
                                     said.push("same".to_owned());
+                                }
+                                if locked {
+                                    said.push("locked".to_owned());
                                 }
                                 on_update(auth("busy", &said));
                             }

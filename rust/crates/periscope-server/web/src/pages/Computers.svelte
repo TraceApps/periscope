@@ -44,7 +44,7 @@
   import { has, matches, matchesHost, parse, shows, tagToken, toggle } from '../lib/filter.js';
   import { notForShortcuts } from '../lib/shortcuts.js';
   import { openSession } from '../lib/pwa.js';
-  import { connectChoice, tabOpenFor } from '../lib/session-tabs.js';
+  import { connectChoice, sayTakeOver, tabOpenFor } from '../lib/session-tabs.js';
   import InUseAsk from '../lib/InUseAsk.svelte';
   import { systemName } from '../lib/os.js';
   import { computerOwnerLine, hostOwnerLine } from '../lib/owner.js';
@@ -1068,10 +1068,11 @@
   <HelpSomeone onClose={() => { helping = false; loadDevices(); }} />
 {/if}
 
+{#if inUse}
+  <InUseAsk device={inUse} onCancel={() => (inUse = null)} onConnect={() => { const d = inUse; inUse = null; sayTakeOver(d.id); openSession(`/connect/${d.id}`, d.id); }} />
+{/if}
+
 {#if addingComputer}
-  {#if inUse}
-    <InUseAsk device={inUse} onCancel={() => (inUse = null)} onConnect={() => { const d = inUse; inUse = null; openSession(`/connect/${d.id}?take=1`, d.id); }} />
-  {/if}
   <AddDevice {user} start={addingWhere} onConnect={(id) => openSession(`/connect/${id}`, id)}
     onClose={() => { addingComputer = false; addingWhere = 'this'; loadDevices(); }} />
 {/if}

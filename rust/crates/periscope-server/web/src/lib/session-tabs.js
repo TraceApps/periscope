@@ -31,5 +31,13 @@ export function connectChoice(device, ownTab) {
   return device?.online && device.viewer && !ownTab ? 'ask' : 'open';
 }
 
+/** Connect Anyway: the session about to open for computer [id] takes over
+ *  from whoever is using it, as the person just said. Said in this
+ *  browser's own storage, which the viewer reads once within half a minute,
+ *  never in the address (a link anyone could send). */
+export function sayTakeOver(id, store = globalThis.localStorage) {
+  try { store?.setItem(`periscope-take-${id}`, String(Date.now())); } catch {}
+}
+
 /** The window name a computer's session opens in: one tab per computer. */
 export const sessionWindow = (id) => `periscope-session-${id}`;

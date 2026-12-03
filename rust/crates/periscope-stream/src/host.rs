@@ -570,8 +570,16 @@ impl Session {
         let v = Self::viewer_of(a);
         // Someone watching: the newcomer waits beside them (see [next]).
         if self.viewer.as_ref().is_some_and(|old| old.stage == Stage::In) {
-            if self.next.replace(v).is_some() {
+            if let Some(mut before) = self.next.replace(v) {
                 tracing::info!("help: a newer connection in place of one still waiting");
+                send(&mut before, &wire::ended_message("replaced"));
+                // The person was being asked about that one: the question
+                // goes, rather than an answer to it going nowhere.
+                if before.stage == Stage::Asking
+                    && let Some(w) = self.viewer.as_ref()
+                {
+                    self.emit(HostEvent::Watching(Some(w.by.clone()), w.rights & rights::CONTROL == 0));
+                }
             }
             return;
         }
@@ -653,7 +661,15 @@ impl Session {
                 return self.next_gone();
             }
         };
-        if (n.connected && n.peer.silent_for() > SILENT) || n.since.elapsed() > JOINING_WITHIN {
+        if n.connected && n.peer.silent_for() > SILENT {
+            return self.next_gone();
+        }
+        // Waited too long beside the one watching: told so (nobody
+        // answered), not dropped without a word.
+        if n.since.elapsed() > JOINING_WITHIN {
+            tracing::info!("help: a newcomer waited too long");
+            send(n, &wire::ended_message("unanswered"));
+            let _ = n.peer.run_until(Instant::now() + Duration::from_millis(200));
             return self.next_gone();
         }
         let mut decide = false;
@@ -708,19 +724,26 @@ impl Session {
         self.replaced.retain(|(_, at)| at.elapsed() < REPLACED_FOR);
         let key = (n.fingerprint.clone(), n.by.clone(), n.instance.clone());
         let was_replaced = self.replaced.iter().any(|(k, _)| *k == key);
-        match newcomer(&old.fingerprint, &old.by, &old.instance, &n.fingerprint, &n.by, &n.instance, n.take, was_replaced) {
+        let locked = !may_take_over(n.rights, old.rights);
+        match newcomer(&old.fingerprint, &old.by, &old.instance, &n.fingerprint, &n.by, &n.instance, n.take, was_replaced, locked) {
             Newcomer::Back => {
                 tracing::info!("help: the helper back on a new connection");
                 let n = self.next.take().unwrap();
                 self.give_way(false);
                 self.take_in(n);
             }
-            Newcomer::Ask { same } => {
+            Newcomer::Ask { same, locked } => {
                 if !n.busy_told {
                     n.busy_told = true;
                     let who = old.by.clone();
-                    send(n, &wire::hello_message(&Hello::Busy { same, who }));
+                    send(n, &wire::hello_message(&Hello::Busy { same, locked, who }));
                 }
+            }
+            Newcomer::Refused => {
+                tracing::info!("help: an older viewer that may not take over: turned away");
+                send(n, &wire::hello_message(&Hello::Denied));
+                let _ = n.peer.run_until(Instant::now() + Duration::from_millis(200));
+                self.next = None;
             }
             Newcomer::Replaced { same } => {
                 tracing::info!("help: one taken over from connected again by itself: told so");
@@ -1190,7 +1213,7 @@ fn label_says(label: &str) -> (String, bool) {
     let mut instance = String::new();
     let mut take = false;
     if let Some((_, query)) = label.split_once('?') {
-        for pair in query.split('&') {
+        for pair in query.split(['&', '?']) {
             match pair.split_once('=') {
                 Some(("i", id)) if id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') => instance = id.to_owned(),
                 Some(("take", "1")) => take = true,
@@ -1208,8 +1231,12 @@ enum Newcomer {
     /// stuck picture): in at once, in place of the old, nobody told.
     Back,
     /// Someone else, or the same helper's other tab: its person is asked
-    /// first (Hello::Busy), [same] when it's the same device.
-    Ask { same: bool },
+    /// first (Hello::Busy), [same] when it's the same device; [locked]
+    /// when it may do less than the one watching, and waits for them.
+    Ask { same: bool, locked: bool },
+    /// A viewer from before tab names (it can't be asked) that may do less
+    /// than the one watching: turned away.
+    Refused,
     /// One taken over from lately, connecting again by itself: told again.
     Replaced { same: bool },
     /// Its person said to take over: through its door (the person here
@@ -1217,19 +1244,30 @@ enum Newcomer {
     Door,
 }
 
+/// Whether a newcomer may take over from the helper watching: never one
+/// who may do less there (watching only over control, no files over files).
+fn may_take_over(new_rights: u8, watcher_rights: u8) -> bool {
+    watcher_rights & !new_rights & (rights::CONTROL | rights::FILES) == 0
+}
+
 #[allow(clippy::too_many_arguments)]
-fn newcomer(old_fp: &str, old_by: &str, old_instance: &str, fp: &str, by: &str, instance: &str, take: bool, was_replaced: bool) -> Newcomer {
+fn newcomer(old_fp: &str, old_by: &str, old_instance: &str, fp: &str, by: &str, instance: &str, take: bool, was_replaced: bool, locked: bool) -> Newcomer {
     let same = old_fp == fp;
     if same && old_by == by && old_instance == instance {
         return Newcomer::Back;
     }
-    if take {
+    // From before tab names: it can't be asked, so it takes over as it
+    // always did, where it may.
+    if instance.is_empty() {
+        return if locked { Newcomer::Refused } else { Newcomer::Door };
+    }
+    if take && !locked {
         return Newcomer::Door;
     }
-    if was_replaced {
+    if was_replaced && !take {
         return Newcomer::Replaced { same };
     }
-    Newcomer::Ask { same }
+    Newcomer::Ask { same, locked }
 }
 
 /// The time a viewer let in lately ([fingerprint], [by]) left, so being let
@@ -1650,22 +1688,143 @@ mod back_tests {
     fn the_same_helper_back_on_a_new_connection_is_let_straight_in() {
         // (a), (b): a network blip or a quiet reconnect beside a working
         // connection: the same device, person and tab.
-        assert_eq!(newcomer("fp", "Jo", "t1", "fp", "Jo", "t1", false, false), Newcomer::Back);
+        assert_eq!(newcomer("fp", "Jo", "t1", "fp", "Jo", "t1", false, false, false), Newcomer::Back);
         // An app that names no session: the same, as before.
-        assert_eq!(newcomer("fp", "Jo", "", "fp", "Jo", "", false, false), Newcomer::Back);
+        assert_eq!(newcomer("fp", "Jo", "", "fp", "Jo", "", false, false, false), Newcomer::Back);
     }
 
     #[test]
     fn someone_else_waits_beside_the_helper_until_their_person_says() {
         // (c): another device, or the helper's other tab, never drops the
         // one watching by connecting; its person is asked first.
-        assert_eq!(newcomer("fp", "Jo", "t1", "fp2", "Al", "x", false, false), Newcomer::Ask { same: false });
-        assert_eq!(newcomer("fp", "Jo", "t1", "fp", "Jo", "t2", false, false), Newcomer::Ask { same: true });
-        assert_eq!(newcomer("fp", "Jo", "t1", "fp2", "Al", "x", true, false), Newcomer::Door);
+        assert_eq!(newcomer("fp", "Jo", "t1", "fp2", "Al", "x", false, false, false), Newcomer::Ask { same: false, locked: false });
+        assert_eq!(newcomer("fp", "Jo", "t1", "fp", "Jo", "t2", false, false, false), Newcomer::Ask { same: true, locked: false });
+        assert_eq!(newcomer("fp", "Jo", "t1", "fp2", "Al", "x", true, false, false), Newcomer::Door);
         // Taken over from, and connecting again by itself: told again.
-        assert_eq!(newcomer("fp2", "Al", "x", "fp", "Jo", "t1", false, true), Newcomer::Replaced { same: false });
+        assert_eq!(newcomer("fp2", "Al", "x", "fp", "Jo", "t1", false, true, false), Newcomer::Replaced { same: false });
         // Its person's Connect Here goes through.
-        assert_eq!(newcomer("fp2", "Al", "x", "fp", "Jo", "t1", true, true), Newcomer::Door);
+        assert_eq!(newcomer("fp2", "Al", "x", "fp", "Jo", "t1", true, true, false), Newcomer::Door);
+        // May do less than the one watching: asked to wait, take or not.
+        assert!(!may_take_over(0, rights::CONTROL));
+        assert_eq!(newcomer("fp", "Jo", "t1", "fp2", "Al", "x", true, false, true), Newcomer::Ask { same: false, locked: true });
+        // From before tab names: as it always did, where it may.
+        assert_eq!(newcomer("fp", "Jo", "t1", "fp2", "Al", "", false, false, false), Newcomer::Door);
+        assert_eq!(newcomer("fp", "Jo", "t1", "fp2", "Al", "", false, false, true), Newcomer::Refused);
+    }
+
+    /// A help session with no phone behind it, and what it says.
+    fn session() -> (Session, mpsc::Receiver<HostEvent>) {
+        let (_tx, commands) = mpsc::channel();
+        let (events, heard) = mpsc::channel();
+        let s = Session::new(commands, events, Default::default(), Arc::new(AtomicBool::new(false)), About::default(), "own".into(), None);
+        (s, heard)
+    }
+
+    fn arrival(fingerprint: &str, by: &str, rights: u8) -> Arrival {
+        Arrival { peer: Peer::new("127.0.0.1", None).unwrap(), fingerprint: fingerprint.into(), by: by.into(), ask: true, rights, session: "s".into() }
+    }
+
+    /// A helper let in and watching.
+    fn watching(s: &mut Session, fingerprint: &str, by: &str, instance: &str) {
+        s.arrive(arrival(fingerprint, by, rights::CONTROL | rights::FILES));
+        let v = s.viewer.as_mut().unwrap();
+        v.instance = instance.into();
+        v.stage = Stage::In;
+    }
+
+    fn said(heard: &mpsc::Receiver<HostEvent>) -> Vec<HostEvent> {
+        heard.try_iter().collect()
+    }
+
+    #[test]
+    fn someone_else_waits_beside_the_helper_and_deny_leaves_them_watching() {
+        let (mut s, heard) = session();
+        watching(&mut s, "fp-jo", "Jo", "t1");
+        // Another device: beside the helper, who goes on watching.
+        s.arrive(arrival("fp-al", "Al", rights::CONTROL | rights::FILES));
+        assert!(s.next.is_some());
+        assert_eq!(s.viewer.as_ref().unwrap().by, "Jo");
+        s.next.as_mut().unwrap().instance = "x".into();
+        s.decide_next();
+        assert!(s.next.as_ref().unwrap().busy_told, "its person is asked first");
+        assert!(said(&heard).is_empty(), "nobody is asked here yet");
+        // Its person says to take over: the person here is asked.
+        s.next.as_mut().unwrap().take = true;
+        s.decide_next();
+        assert!(matches!(said(&heard).as_slice(), [HostEvent::Asking { by, .. }] if by == "Al"));
+        // Deny: Al goes; Jo is still watching, and the question comes down.
+        s.answered(Allow::No);
+        assert!(s.next.is_none());
+        assert_eq!(s.viewer.as_ref().unwrap().by, "Jo");
+        assert_eq!(said(&heard), [HostEvent::Watching(Some("Jo".into()), false)]);
+    }
+
+    #[test]
+    fn allowed_the_newcomer_takes_the_helper_s_place() {
+        let (mut s, heard) = session();
+        watching(&mut s, "fp-jo", "Jo", "t1");
+        s.arrive(arrival("fp-al", "Al", rights::CONTROL | rights::FILES));
+        let n = s.next.as_mut().unwrap();
+        n.instance = "x".into();
+        n.take = true;
+        s.decide_next();
+        let _ = said(&heard);
+        s.answered(Allow::Yes);
+        assert!(s.next.is_none());
+        let v = s.viewer.as_ref().unwrap();
+        assert_eq!((v.by.as_str(), v.stage), ("Al", Stage::In));
+        // Jo is kept from taking it back by connecting again by itself.
+        assert!(s.replaced.iter().any(|((f, by, i), _)| f == "fp-jo" && by == "Jo" && i == "t1"));
+    }
+
+    #[test]
+    fn the_same_helper_back_takes_its_own_place_at_once() {
+        let (mut s, heard) = session();
+        watching(&mut s, "fp-jo", "Jo", "t1");
+        let came = Instant::now();
+        s.lately.push_back(("fp-jo".into(), "Jo".into(), rights::CONTROL, came));
+        s.arrive(arrival("fp-jo", "Jo", rights::CONTROL | rights::FILES));
+        let n = s.next.as_mut().unwrap();
+        n.instance = "t1".into();
+        // Its input channel open, as when its channel's name was read.
+        n.channel = Some(n.peer.rtc.direct_api().create_data_channel(Default::default()));
+        s.decide_next();
+        assert!(s.next.is_none());
+        assert!(s.replaced.is_empty(), "not told it was replaced");
+        // Let back in as it was (rights narrowed to before), not asked.
+        let v = s.viewer.as_ref().unwrap();
+        assert_eq!(v.rights, rights::CONTROL);
+        assert!(!said(&heard).iter().any(|e| matches!(e, HostEvent::Asking { .. })));
+    }
+
+    #[test]
+    fn one_who_may_do_less_waits_for_the_helper_to_leave() {
+        let (mut s, _heard) = session();
+        watching(&mut s, "fp-jo", "Jo", "t1");
+        s.arrive(arrival("fp-al", "Al", 0));
+        let n = s.next.as_mut().unwrap();
+        n.instance = "x".into();
+        n.take = true;
+        s.decide_next();
+        // Held, take or not; Jo goes on.
+        assert_eq!(s.next.as_ref().unwrap().stage, Stage::Joining);
+        assert_eq!(s.viewer.as_ref().unwrap().by, "Jo");
+    }
+
+    #[test]
+    fn a_newcomer_waiting_too_long_goes_and_a_newer_one_takes_the_question_down() {
+        let (mut s, heard) = session();
+        watching(&mut s, "fp-jo", "Jo", "t1");
+        s.arrive(arrival("fp-al", "Al", rights::CONTROL));
+        s.next.as_mut().unwrap().since = Instant::now() - JOINING_WITHIN - Duration::from_secs(1);
+        s.step_next();
+        assert!(s.next.is_none());
+        // One being asked about, replaced by a newer: the question goes.
+        s.arrive(arrival("fp-al", "Al", rights::CONTROL));
+        s.next.as_mut().unwrap().stage = Stage::Asking;
+        let _ = said(&heard);
+        s.arrive(arrival("fp-al", "Al", rights::CONTROL));
+        assert_eq!(said(&heard), [HostEvent::Watching(Some("Jo".into()), false)]);
     }
 
     #[test]

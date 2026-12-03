@@ -1582,6 +1582,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   static const String _agentReplaced =
       'another device connected to the computer';
 
+  /// Why a session connecting again by itself ends when someone else is
+  /// on now (who follows), or this device's other session
+  /// (periscope_stream::BUSY, BUSY_SAME); and when it waited beside another
+  /// and nobody answered (UNANSWERED).
+  static const String _agentBusy = 'someone else is connected: ';
+  static const String _agentBusySame =
+      'this computer is open in another session here';
+  static const String _agentUnanswered = 'nobody answered in time';
+
   /// How an agent session's end starts when the computer let this device in
   /// but couldn't share its screen (periscope_stream::NO_SCREEN); why, in
   /// the agent's words, follows.
@@ -1978,6 +1987,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             onCode: (code) =>
                 act(() => agent.agentOneTimeCode(textureId: id, code: code)),
             onTake: () => act(() => agent.agentTake(textureId: id)),
+            onBusyCancel: () {
+              final said = _agentAuth.value?.methods ?? const <String>[];
+              final who = said.isEmpty ? '' : said.first;
+              _endWithConnectHere(
+                said.contains('same')
+                    ? context.l10n.sessionOpenHereNow(_host.label)
+                    : context.l10n.sessionInUseNow(who, _host.label),
+                close: true,
+              );
+            },
           );
         },
       ).then((cancelled) {
@@ -1985,6 +2004,22 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         if (cancelled == true && mounted) closeSession(context);
       }),
     );
+  }
+
+  /// Not connected because someone else is: the session ends (its
+  /// connection closed when [close]) with [why] and Connect Here, which
+  /// takes over when the person says so.
+  void _endWithConnectHere(String why, {bool close = false}) {
+    if (close) _teardown();
+    if (!mounted) return;
+    setState(() {
+      _replaced = true;
+      _resuming = false;
+      _hasFrame = false;
+      _ended = true;
+      _status = why;
+      _technical = null;
+    });
   }
 
   void _closeAgentAuth() {
@@ -2362,6 +2397,31 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         }
         // Another device took over: said, and not connected again, which
         // would take it back.
+        // Someone else on when it connected again by itself: over, with
+        // Connect Here, as the browser viewer says it (never asked
+        // mid-session).
+        if (reason != null &&
+            (reason.startsWith(_agentBusy) || reason == _agentBusySame)) {
+          _endWithConnectHere(
+            reason == _agentBusySame
+                ? context.l10n.sessionOpenHereNow(_host.label)
+                : context.l10n.sessionInUseNow(
+                    reason.substring(_agentBusy.length),
+                    _host.label,
+                  ),
+          );
+          return;
+        }
+        if (reason == _agentUnanswered) {
+          setState(() {
+            _resuming = false;
+            _hasFrame = false;
+            _ended = true;
+            _status = context.l10n.sessionUnanswered;
+            _technical = null;
+          });
+          return;
+        }
         if (reason == _agentReplaced) {
           setState(() {
             _replaced = true;

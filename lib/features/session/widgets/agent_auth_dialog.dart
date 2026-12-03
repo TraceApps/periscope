@@ -29,6 +29,7 @@ class AgentAuthDialog extends StatefulWidget {
     required this.onPassword,
     required this.onCode,
     required this.onTake,
+    required this.onBusyCancel,
     super.key,
   });
 
@@ -42,6 +43,10 @@ class AgentAuthDialog extends StatefulWidget {
 
   /// Connect Anyway: take over from whoever is watching.
   final VoidCallback onTake;
+
+  /// Cancel while someone else is watching: not connected, and the session
+  /// ends with Connect Here (as the browser viewer's does), not closed.
+  final VoidCallback onBusyCancel;
 
   @override
   State<AgentAuthDialog> createState() => _AgentAuthDialogState();
@@ -62,8 +67,13 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
     widget.auth.addListener(_onAuth);
   }
 
-  /// Pairing: the computer shows a code now, for typing here.
+  /// Pairing: the computer shows a code now, for typing here. Someone
+  /// else watching (after a password or code was sent): a new question,
+  /// with its buttons ready.
   void _onAuth() {
+    if (widget.auth.value?.state == 'busy' && _sent) {
+      setState(() => _sent = false);
+    }
     if (widget.auth.value?.state == 'enter' && _entry != _Entry.pair) {
       setState(() {
         _entry = _Entry.pair;
@@ -259,31 +269,41 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
     final l = context.l10n;
     final who = said.isEmpty ? '' : said.first;
     final same = said.contains('same');
+    // May do less there than they may: it waits for them to leave.
+    final locked = said.contains('locked');
     return AlertDialog(
       title: Text(
-        same
+        same && !locked
             ? l.sessionOpenHereTitle(widget.host)
             : l.sessionInUseTitle(widget.host),
       ),
       content: Text(
-        same
+        locked
+            ? l.sessionInUseWait(who, widget.host)
+            : same
             ? l.sessionOpenHereBody(widget.host)
             : l.sessionInUseBody(who, widget.host),
       ),
       actions: <Widget>[
         TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
+          onPressed: () {
+            widget.onBusyCancel();
+            Navigator.of(context).pop(false);
+          },
           child: Text(l.commonCancel),
         ),
-        FilledButton(
-          onPressed: _sent
-              ? null
-              : () {
-                  setState(() => _sent = true);
-                  widget.onTake();
-                },
-          child: Text(l.sessionConnectAnyway),
-        ),
+        if (!locked)
+          FilledButton(
+            onPressed: _sent
+                ? null
+                : () {
+                    setState(() => _sent = true);
+                    widget.onTake();
+                  },
+            // This device's other session: connect here instead; someone
+            // else's: connect anyway.
+            child: Text(same ? l.sessionConnectHere : l.sessionConnectAnyway),
+          ),
       ],
     );
   }

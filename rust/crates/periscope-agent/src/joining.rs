@@ -60,7 +60,9 @@ pub struct Label {
 pub fn parse_label(label: &str) -> Label {
     let mut out = Label::default();
     let Some((_, query)) = label.split_once('?') else { return out };
-    for pair in query.split('&') {
+    // "?o=" comes last, after its own "?", so agents from before tab names
+    // (which read everything after "?o=" as the monitor) still find it.
+    for pair in query.split(['&', '?']) {
         match pair.split_once('=') {
             Some(("o", n)) => {
                 if let Ok(n) = n.parse::<i32>() {
@@ -109,6 +111,38 @@ pub struct Watching<'a> {
     pub key: &'a str,
     pub fingerprint: &'a str,
     pub who: &'a str,
+    /// What they may do there (see [rights]).
+    pub rights: u8,
+}
+
+/// A share link's guest, by the name the server lets it in as.
+fn is_guest(who: &str) -> bool {
+    who.starts_with("Guest (link ")
+}
+
+/// Whether a newcomer may take over from whoever is watching, as its person
+/// says: never someone who may do less there than they may (a share link's
+/// guest over anyone else, watching only over control, no files over
+/// files), however it asks. It waits for them to leave instead.
+pub fn may_take_over(new_rights: u8, new_guest: bool, watcher_rights: u8, watcher_guest: bool) -> bool {
+    if new_guest && !watcher_guest {
+        return false;
+    }
+    watcher_rights & !new_rights & rights::ALL == 0
+}
+
+/// How long a viewer held while another watches may wait (its person
+/// deciding, or waiting for them to leave), before it's let go with word
+/// that nobody answered.
+const HELD_FOR: Duration = Duration::from_secs(600);
+
+/// Who's watching, as a joining viewer keeps it.
+#[derive(Clone)]
+struct Busy {
+    key: String,
+    fingerprint: String,
+    who: String,
+    rights: u8,
 }
 
 /// Devices let in lately, by [key_of] (device and tab).
@@ -308,7 +342,7 @@ pub struct Joining {
     /// take over ("T 1") or they leave.
     held: bool,
     /// Who's watching now, as of this step.
-    busy: Option<(String, String, String)>,
+    busy: Option<Busy>,
 }
 
 pub enum Step {
@@ -353,22 +387,40 @@ impl Joining {
 
     /// Someone else watching now (not this tab back), and not taking over
     /// from them as its person said to.
-    fn someone_else(&self) -> Option<(String, String, String)> {
+    fn someone_else(&self) -> Option<Busy> {
         let me = self.key();
-        self.busy.clone().filter(|(key, ..)| *key != me)
+        self.busy.clone().filter(|b| b.key != me)
+    }
+
+    /// Whether it may take over from [b], as its person says (see
+    /// [may_take_over]).
+    fn may_take(&self, b: &Busy) -> bool {
+        let guest = self.vouched.as_ref().is_some_and(|v| is_guest(&v.by));
+        may_take_over(self.viewer.rights, guest, b.rights, is_guest(&b.who))
     }
 
     /// Through its door: in, unless someone else is watching, when its
-    /// person is asked first (taking over ends the other's session).
+    /// person is asked first (taking over ends the other's session), or,
+    /// when it may not take over from them, it waits for them to leave.
+    /// A viewer from before tab names (no "i=" in its channel's name) can't
+    /// be asked: it takes over as it always did, where it may.
     fn admit(&mut self) -> Option<Step> {
-        if !self.take
-            && let Some((_, fingerprint, who)) = self.someone_else()
-        {
-            logln!("viewer may come in, but {who} is watching: asking it first");
-            self.held = true;
-            let same = fingerprint == self.fingerprint;
-            self.say(&Hello::Busy { same, who });
-            return None;
+        if let Some(b) = self.someone_else() {
+            let may = self.may_take(&b);
+            let named = self.instance.as_deref().is_some_and(|i| !i.is_empty());
+            if !named && !may {
+                self.turn_away("in use by someone it may not take over from");
+                return None;
+            }
+            if named && !(self.take && may) {
+                if !self.held {
+                    logln!("viewer may come in, but {} is watching: {}", b.who, if may { "asking it first" } else { "it waits for them to leave" });
+                }
+                self.held = true;
+                let same = b.fingerprint == self.fingerprint;
+                self.say(&Hello::Busy { same, locked: !may, who: b.who });
+                return None;
+            }
         }
         self.held = false;
         self.say(&Hello::Ok);
@@ -464,7 +516,14 @@ impl Joining {
         if self.leaving.is_some_and(|t| t.elapsed() > Duration::from_secs(2)) {
             return Step::Gone;
         }
-        self.busy = watching.map(|w| (w.key.to_owned(), w.fingerprint.to_owned(), w.who.to_owned()));
+        self.busy = watching.map(|w| Busy { key: w.key.to_owned(), fingerprint: w.fingerprint.to_owned(), who: w.who.to_owned(), rights: w.rights });
+        // Held while another watched, for long: let go with word that it
+        // went unanswered (or they never left), not that it was refused.
+        if self.held && self.leaving.is_none() && self.since.elapsed() > HELD_FOR {
+            logln!("viewer held while another watched: nobody answered");
+            self.send(false, wire::ended_message("unanswered").as_bytes());
+            self.leaving = Some(Instant::now());
+        }
         // Held while someone else watched, and they've gone: in.
         if self.held && self.leaving.is_none() && self.someone_else().is_none() {
             logln!("viewer held while another watched: in now that they've gone");
@@ -472,7 +531,7 @@ impl Joining {
                 return step;
             }
         }
-        if self.leaving.is_none() && self.since.elapsed() > WAIT {
+        if self.leaving.is_none() && !self.held && self.since.elapsed() > WAIT {
             logln!("viewer took too long to get in ({})", self.trail());
             self.turn_away("took too long");
         }
@@ -575,7 +634,7 @@ impl Joining {
                     clear_replaced(&key);
                 } else if was_replaced(&key) && self.someone_else().is_some() {
                     logln!("viewer another took over from connected again by itself: told so");
-                    let same = self.busy.as_ref().is_some_and(|(_, fingerprint, _)| *fingerprint == self.fingerprint);
+                    let same = self.busy.as_ref().is_some_and(|b| b.fingerprint == self.fingerprint);
                     self.send(false, wire::ended_message(if same { "replaced tab" } else { "replaced" }).as_bytes());
                     self.leaving = Some(Instant::now());
                     return None;
@@ -628,7 +687,7 @@ impl Joining {
                 if text.lines().any(|l| l == wire::TAKE) {
                     self.take = true;
                     if self.held && self.leaving.is_none() {
-                        logln!("viewer takes over, as its person said to");
+                        logln!("viewer's person said to take over");
                         if let Some(step) = self.admit() {
                             return Some(step);
                         }
@@ -957,6 +1016,16 @@ mod tab_tests {
         j
     }
 
+    fn busy(fingerprint: &str, instance: &str, who: &str, rights: u8) -> Option<Busy> {
+        Some(Busy { key: key_of(fingerprint, instance), fingerprint: fingerprint.into(), who: who.into(), rights })
+    }
+
+    /// A channel of its own, as the viewer's input channel opening.
+    fn open(j: &mut Joining, label: &str) -> Option<Step> {
+        let id = j.viewer.peer.rtc.direct_api().create_data_channel(Default::default());
+        j.event(Event::ChannelOpen(id, label.to_owned()), None)
+    }
+
     #[test]
     fn the_channel_name_says_the_monitor_the_tab_and_taking_over() {
         assert_eq!(parse_label("input"), Label::default());
@@ -964,6 +1033,11 @@ mod tab_tests {
         assert_eq!(parse_label("input?o=-1").monitor, Some(None));
         let all = parse_label("input?o=2&i=k3f9-a&take=1");
         assert_eq!(all, Label { monitor: Some(Some(2)), instance: "k3f9-a".into(), take: true });
+        // As viewers write it now: "?o=" last, after its own "?", which an
+        // agent from before tab names still reads as the monitor.
+        let now = "input?i=k3f9-a&take=1?o=2";
+        assert_eq!(parse_label(now), all);
+        assert_eq!(now.split_once("?o=").and_then(|(_, n)| n.parse::<i32>().ok()), Some(2));
         // A name that isn't one is no name (it can't reach the log or a key).
         assert_eq!(parse_label("input?i=a%20b\u{1e}").instance, "");
         assert_eq!(parse_label(&format!("input?i={}", "a".repeat(65))).instance, "");
@@ -982,7 +1056,7 @@ mod tab_tests {
     #[test]
     fn someone_else_watching_is_asked_about_first() {
         let mut b = joining("fp-ask", "tab-b");
-        b.busy = Some((key_of("fp-ask", "tab-a"), "fp-ask".into(), "Alex (Chrome on Linux)".into()));
+        b.busy = busy("fp-ask", "tab-a", "Alex (Chrome on Linux)", rights::ALL);
         // Through its door, but another tab watches: held, not in.
         assert!(b.admit().is_none());
         assert!(b.held);
@@ -991,7 +1065,7 @@ mod tab_tests {
         assert!(matches!(b.admit(), Some(Step::In)));
         // The same tab back (a network change) is never asked.
         let mut a = joining("fp-ask", "tab-a");
-        a.busy = Some((key_of("fp-ask", "tab-a"), "fp-ask".into(), "Alex".into()));
+        a.busy = busy("fp-ask", "tab-a", "Alex", rights::ALL);
         assert!(matches!(a.admit(), Some(Step::In)));
         // Nobody watching: in.
         let mut c = joining("fp-other", "x");
@@ -1001,19 +1075,59 @@ mod tab_tests {
     #[test]
     fn a_held_viewer_comes_in_once_the_other_has_gone() {
         let mut b = joining("fp-held", "tab-b");
-        b.busy = Some((key_of("fp-held", "tab-a"), "fp-held".into(), "Alex".into()));
+        b.busy = busy("fp-held", "tab-a", "Alex", rights::ALL);
         assert!(b.admit().is_none());
         assert!(matches!(b.step(Duration::ZERO, None, None), Step::In));
     }
 
     #[test]
-    fn one_taken_over_from_is_kept_from_taking_it_back_by_itself() {
+    fn who_may_do_less_never_takes_over_however_it_asks() {
+        // A share link's guest over anyone else; watching over control; no
+        // files over files.
+        assert!(!may_take_over(0, true, rights::ALL, false));
+        assert!(!may_take_over(rights::ALL, true, rights::ALL, false));
+        assert!(!may_take_over(0, false, rights::CONTROL, false));
+        assert!(!may_take_over(rights::CONTROL, false, rights::CONTROL | rights::FILES, false));
+        // The same, or more: it may (Block Input isn't compared).
+        assert!(may_take_over(rights::ALL, false, rights::ALL | rights::BLOCK, false));
+        assert!(may_take_over(rights::ALL, false, 0, true));
+        assert!(may_take_over(0, true, 0, true));
+        // A guest with take=1 (a crafted link) and its "T 1": held, waiting
+        // for the owner to leave, never in while they watch.
+        let peer = periscope_stream::peer::Peer::new("127.0.0.1", None).unwrap();
+        let mut g = Joining::new(peer, "fp-guest".into(), "agent".into(), Some(Vouched { by: "Guest (link 3fK2)".into(), ask: false, rights: 0 }), "s".into());
+        g.busy = busy("fp-owner", "t", "Jay (Chrome on Linux)", rights::ALL | rights::BLOCK);
+        assert!(open(&mut g, "input?i=g1&take=1").is_none());
+        assert!(g.held);
+        assert!(g.admit().is_none());
+        // The owner leaves: in.
+        assert!(matches!(g.step(Duration::ZERO, None, None), Step::In));
+    }
+
+    #[test]
+    fn a_viewer_from_before_tab_names_isnt_asked() {
+        // No "i=": it can't be asked, so it takes over as it always did.
+        let mut old = joining("fp-old", "");
+        old.busy = busy("fp-other", "t", "Jay", rights::ALL);
+        assert!(matches!(old.admit(), Some(Step::In)));
+    }
+
+    #[test]
+    fn one_taken_over_from_connecting_again_by_itself_is_told_again() {
         let key = key_of("fp-replaced", "tab-a");
-        assert!(!was_replaced(&key));
         mark_replaced(&key);
+        let peer = periscope_stream::peer::Peer::new("127.0.0.1", None).unwrap();
+        let mut a = Joining::new(peer, "fp-replaced".into(), "agent".into(), Some(Vouched { by: "Jay".into(), ask: false, rights: rights::ALL }), "s".into());
+        a.busy = busy("fp-new", "x", "Alex", rights::ALL);
+        // By itself (no take=1): told it was replaced, and let go.
+        assert!(open(&mut a, "input?i=tab-a").is_none());
+        assert!(a.leaving.is_some());
         assert!(was_replaced(&key));
-        // Its person's Connect Here clears it.
-        clear_replaced(&key);
+        // Its person's Connect Here (take=1): the mark goes, and it's in.
+        let peer = periscope_stream::peer::Peer::new("127.0.0.1", None).unwrap();
+        let mut b = Joining::new(peer, "fp-replaced".into(), "agent".into(), Some(Vouched { by: "Jay".into(), ask: false, rights: rights::ALL }), "s".into());
+        b.busy = busy("fp-new", "x", "Alex", rights::ALL);
+        assert!(matches!(open(&mut b, "input?i=tab-a&take=1"), Some(Step::In)));
         assert!(!was_replaced(&key));
     }
 }

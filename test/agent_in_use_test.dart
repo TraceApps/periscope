@@ -34,6 +34,7 @@ void main() {
           onPassword: (_, _) {},
           onCode: (_) {},
           onTake: () => took++,
+          onBusyCancel: () {},
         ),
       ),
     );
@@ -47,10 +48,57 @@ void main() {
     expect(took, 0);
     await t.tap(find.text('Connect Anyway'));
     expect(took, 1);
-    // This device's other session: said as such.
+    // This device's other session: said as such, and it's Connect Here.
     auth.value = (state: 'busy', methods: <String>['Alex', 'same'], code: '');
     await t.pump();
     expect(find.text('Desk Is Already Open'), findsOneWidget);
+    expect(find.text('Connect Here'), findsOneWidget);
+    // One who may do less there waits: no way to take over.
+    auth.value = (state: 'busy', methods: <String>['Alex', 'locked'], code: '');
+    await t.pump();
+    expect(find.text('Connect Anyway'), findsNothing);
+    expect(find.textContaining("can't take over"), findsOneWidget);
+  });
+
+  // A password sent, then someone else is watching: the question's buttons
+  // work (they stayed greyed out, as if the password were still on its way).
+  testWidgets('after a password, In Use can still be answered', (t) async {
+    var took = 0;
+    var canceled = 0;
+    final auth = ValueNotifier<AgentAuthState?>((
+      state: 'ask',
+      methods: <String>['password'],
+      code: '',
+    ));
+    await t.pumpWidget(
+      _app(
+        AgentAuthDialog(
+          host: 'Desk',
+          auth: auth,
+          onPair: () {},
+          onPairCode: (_) {},
+          onOnce: () {},
+          onPassword: (_, _) {},
+          onCode: (_) {},
+          onTake: () => took++,
+          onBusyCancel: () => canceled++,
+        ),
+      ),
+    );
+    await t.tap(find.text('Password'));
+    await t.pump();
+    await t.enterText(find.byType(TextField), 'hunter2');
+    await t.tap(find.text('Connect'));
+    await t.pump();
+    auth.value = (state: 'busy', methods: <String>['Alex'], code: '');
+    await t.pump();
+    await t.tap(find.text('Connect Anyway'));
+    expect(took, 1);
+    // Cancel: not connected, and the session ends with Connect Here.
+    auth.value = (state: 'busy', methods: <String>['Alex'], code: '');
+    await t.pump();
+    await t.tap(find.text('Cancel'));
+    expect(canceled, 1);
   });
 
   // Taken over by another: the ended page offers Connect Here, not

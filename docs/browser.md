@@ -227,11 +227,12 @@ as browsers allow clipboard access only there.
 file on your own computer when you stop it (nothing is sent anywhere), with a
 red **REC** timer below the toolbar at the left while it runs. The computer shows a notice that the session
 is being recorded, and another when it stops, so whoever is there knows. It's
-written to disk as it goes where the browser allows (Chrome, Edge and
-Firefox), not held in the tab. When the connection is made again (a network
-change), what was recorded is saved and the recording goes on in a new file;
-if the connection ends, it's saved and the timer and the computer's notice
-go. Closing the tab while recording asks first. WebM files from a
+one recording for the whole session, however often the connection is made
+again (a network change), saved as one file. It's written to the page's own
+storage on disk as it goes where the browser allows (Chrome, Edge and
+Firefox), not held in the tab, and stops and saves before that storage runs
+out. Closing the tab while recording asks first; if it closes anyway, what
+was recorded is offered the next time the viewer opens. WebM files from a
 browser don't show their length in some players until they are played or
 converted.
 
@@ -279,4 +280,6 @@ another tab of this browser asks first ("Desk Is Open in Another Tab", with
 **Use This Tab**), and one someone else is using asks too ("Alex is
 connected to Desk. Connecting here ends their session.", **Connect
 Anyway**). If another device or tab takes the computer over, this tab says
-so and stays off, with **Connect Here** to take it back when you choose.
+so and stays off, with **Connect Here** to take it back when you choose. A share link's guest, or someone the computer is shared with to watch
+only, can't take over from someone who may do more there: they're told it's
+in use, and connected once that person leaves.

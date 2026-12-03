@@ -24,7 +24,7 @@
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { deviceUp } from '../lib/wake.js';
   import { openSession, sessionTarget } from '../lib/pwa.js';
-  import { connectChoice, tabOpenFor } from '../lib/session-tabs.js';
+  import { connectChoice, sayTakeOver, tabOpenFor } from '../lib/session-tabs.js';
   import InUseAsk from '../lib/InUseAsk.svelte';
   import { aboutSections, computerWakeBy } from '../lib/facts.js';
   import { computerPowerHost } from '../lib/power.js';
@@ -694,7 +694,7 @@
 {/if}
 
 {#if inUse}
-  <InUseAsk device={inUse} onCancel={() => (inUse = null)} onConnect={() => { const it = inUse; inUse = null; openSession(`/connect/${it.id}?take=1`, it.id); }} />
+  <InUseAsk device={inUse} onCancel={() => (inUse = null)} onConnect={() => { const it = inUse; inUse = null; sayTakeOver(it.id); openSession(`/connect/${it.id}`, it.id); }} />
 {/if}
 {#if wakeFlow && d}
   <WakeFlow host={{ id: d.id, label: d.name }} path={`/devices/${d.id}/wake`} mode="connect" onDone={wakeDone} />
