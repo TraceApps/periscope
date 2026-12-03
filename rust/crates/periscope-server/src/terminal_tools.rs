@@ -76,6 +76,44 @@ impl Live {
 }
 
 /// Takes the session off the list however its function is left.
+/// Web terminals and file sessions one person may have open (or opening)
+/// at once: each holds an outbound SSH connection and server tasks, and a
+/// script or a page looping on Reconnect could otherwise hold hundreds.
+pub const MOST_PER_PERSON: usize = 20;
+
+/// What a person past [MOST_PER_PERSON] is told.
+pub const TOO_MANY: &str = "You have 20 terminals and file sessions open. Close one to open another.";
+
+/// Sessions being opened, by person: counted with the open ones, so many
+/// opened at once can't all slip past the limit while they connect.
+static OPENING: Mutex<Option<HashMap<i64, usize>>> = Mutex::new(None);
+
+/// A place for one more of a person's sessions while it opens; given back
+/// when dropped (once the session is in [App::terminals], or it failed).
+pub struct Slot(i64);
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        let mut opening = OPENING.lock().unwrap();
+        if let Some(n) = opening.as_mut().and_then(|m| m.get_mut(&self.0)) {
+            *n = n.saturating_sub(1);
+        }
+    }
+}
+
+/// A place for one more terminal or file session of [user]'s, or None when
+/// they have [MOST_PER_PERSON] open or opening already.
+pub fn slot(app: &App, user: i64) -> Option<Slot> {
+    let open = app.terminals.lock().unwrap().values().filter(|l| l.user == user).count();
+    let mut opening = OPENING.lock().unwrap();
+    let n = opening.get_or_insert_with(HashMap::new).entry(user).or_default();
+    if open + *n >= MOST_PER_PERSON {
+        return None;
+    }
+    *n += 1;
+    Some(Slot(user))
+}
+
 pub struct Forget(pub Arc<App>, pub String);
 
 impl Drop for Forget {
@@ -666,5 +704,21 @@ mod tests {
         assert_eq!(name_of("/home/jay/notes.txt"), "notes.txt");
         assert_eq!(name_of("/home/jay/"), "jay");
         assert_eq!(urlencode("a b&é"), "a%20b%26%C3%A9");
+    }
+}
+
+#[cfg(test)]
+mod slot_tests {
+    use super::*;
+
+    #[test]
+    fn one_person_has_twenty_at_most_and_others_are_not_held() {
+        let app = crate::test_app(&std::env::temp_dir().join(format!("periscope-slots-{}", std::process::id())));
+        let held: Vec<Slot> = (0..MOST_PER_PERSON).map(|_| slot(&app, 7).expect("a place")).collect();
+        assert!(slot(&app, 7).is_none(), "a twenty-first");
+        // Someone else isn't held by it.
+        assert!(slot(&app, 8).is_some());
+        drop(held);
+        assert!(slot(&app, 7).is_some(), "given back once closed");
     }
 }

@@ -1377,6 +1377,11 @@ async fn run(
         say(&mut socket, json!({ "type": "error", "error": "This host has no username to sign in with." })).await;
         return Ok(());
     }
+    // Twenty open at most per person (terminals and file sessions together).
+    let Some(slot) = crate::terminal_tools::slot(&app, user.id) else {
+        say(&mut socket, json!({ "type": "error", "error": crate::terminal_tools::TOO_MANY })).await;
+        return Ok(());
+    };
     let creds = Credentials { username: username.clone(), password: start.password.clone(), key: start.key.clone(), passphrase: start.passphrase.clone(), trust: start.trust.clone() };
     let (session, trusted_now) = match open_ssh(&address, port, known.clone(), &creds, &mut SocketAsker(&mut socket)).await {
         Ok(opened) => opened,
@@ -1408,6 +1413,8 @@ async fn run(
     let token = crate::auth::token(16);
     let live = Arc::new(crate::terminal_tools::Live::new(user.id, label.clone(), session.clone(), os.clone(), (start.key.trim().is_empty() && !start.password.is_empty()).then(|| start.password.clone())));
     app.terminals.lock().unwrap().insert(token.clone(), live.clone());
+    // Counted among the open ones now.
+    drop(slot);
     let _forget = crate::terminal_tools::Forget(app.clone(), token.clone());
     let mut channel = session.channel_open_session().await?;
     channel.request_pty(false, "xterm-256color", start.cols.unwrap_or(80), start.rows.unwrap_or(24), 0, 0, &[]).await?;
@@ -1675,6 +1682,10 @@ async fn run_files(
         say(&mut socket, json!({ "type": "error", "error": "This host has no username to sign in with." })).await;
         return Ok(());
     }
+    let Some(slot) = crate::terminal_tools::slot(&app, user.id) else {
+        say(&mut socket, json!({ "type": "error", "error": crate::terminal_tools::TOO_MANY })).await;
+        return Ok(());
+    };
     let creds = Credentials { username: username.clone(), password: start.password, key: start.key, passphrase: start.passphrase, trust: start.trust };
     let (session, trusted_now) = match open_ssh(&address, port, known.clone(), &creds, &mut SocketAsker(&mut socket)).await {
         Ok(opened) => opened,
@@ -1702,6 +1713,8 @@ async fn run_files(
     // No password kept: there's no power menu here, only files.
     let live = Arc::new(crate::terminal_tools::Live::new(user.id, label.clone(), session.clone(), os, None));
     app.terminals.lock().unwrap().insert(token.clone(), live.clone());
+    // Counted among the open ones now.
+    drop(slot);
     let _forget = crate::terminal_tools::Forget(app.clone(), token.clone());
     activity::record(&app.db.lock().unwrap(), Actor::User(&user), "files_opened", None, json!({ "host": label, "address": format!("{address}:{port}"), "as": username }), &ip);
     touch_host(&app, id);
