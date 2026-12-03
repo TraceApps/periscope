@@ -79,6 +79,24 @@ mod sys {
     }
 }
 
+/// Why the last capture ended by itself, when it said (a PipeWire stream
+/// that failed, a picture the graphics card can't read), and whether taking
+/// the screen again can't help ([last]): for the viewer, who would
+/// otherwise watch a black or frozen picture with no word why.
+static ENDED: Mutex<Option<(String, bool)>> = Mutex::new(None);
+
+/// The capture is over by itself, for [why]; [last]: taken again, it would
+/// end the same way.
+pub(crate) fn ended(why: String, last: bool) {
+    logln!("capture ended: {why}");
+    *ENDED.lock().unwrap() = Some((why, last));
+}
+
+/// Why the last capture ended, once (see [ended]).
+pub(crate) fn take_ended() -> Option<(String, bool)> {
+    ENDED.lock().unwrap().take()
+}
+
 /// One captured frame: BGRx, [stride] bytes a row, or on the GPU.
 pub struct Frame {
     /// The pixels, when they came through shared memory; empty for [gpu].

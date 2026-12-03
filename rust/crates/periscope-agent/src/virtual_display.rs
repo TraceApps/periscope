@@ -156,7 +156,7 @@ impl VirtualDisplay {
         display.set_up();
         let (quit, quit_rx) = pipewire::channel::channel::<()>();
         std::thread::Builder::new().name("pipewire virtual".into()).spawn(move || {
-            if let Err(e) = crate::capture::run_pipewire(None, vec![(node, latest)], cursor, quit_rx) {
+            if let Err(e) = crate::capture::run_pipewire(None, vec![(node, latest)], cursor, quit_rx, Arc::new(std::sync::atomic::AtomicBool::new(true))) {
                 logln!("virtual display capture stopped: {e:#}");
             }
         })?;

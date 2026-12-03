@@ -416,6 +416,10 @@ impl Drop for Stopper {
     }
 }
 
+/// Pictures in a row that can't be read before the capture gives up: a few
+/// seconds' worth (each is tried once a frame).
+const GIVE_UP: u32 = 180;
+
 fn grab(
     gpu: &'static crate::gpu::Gpu,
     cards: Vec<Card>,
@@ -430,7 +434,18 @@ fn grab(
     let tick = Duration::from_micros(1_000_000 / u64::from(rate));
     let mut next = Instant::now();
     let mut failures = 0u32;
+    // Each monitor's pictures that couldn't be read one after another, and
+    // why the last couldn't: once no monitor's can be (past [GIVE_UP] each),
+    // the capture ends and the viewer is told, rather than shown black for
+    // good.
+    let mut in_a_row: Vec<u32> = watched.iter().map(|_| 0).collect();
+    let mut why = String::new();
     while alive.load(Ordering::Relaxed) {
+        if in_a_row.iter().all(|n| *n >= GIVE_UP) {
+            crate::capture::ended(std::mem::take(&mut why), true);
+            alive.store(false, Ordering::Relaxed);
+            break;
+        }
         for (i, w) in watched.iter_mut().enumerate() {
             let card = &cards[w.card];
             let mut c = CrtcInfo { crtc_id: w.crtc, ..Default::default() };
@@ -449,6 +464,8 @@ fn grab(
                         Ok(fb) => fb,
                         Err(e) => {
                             failures += 1;
+                            in_a_row[i] += 1;
+                            why = format!("the screen's picture couldn't be read ({e:#})");
                             if failures <= 3 {
                                 logln!("DRM capture: {e:#}");
                             }
@@ -459,6 +476,8 @@ fn grab(
                         Ok(s) => s,
                         Err(e) => {
                             failures += 1;
+                            in_a_row[i] += 1;
+                            why = format!("the graphics card can't read the screen's picture here ({} modifier {:#x})", fourcc(fb.format), fb.modifier);
                             if failures <= 3 {
                                 logln!("DRM capture: the GPU can't take this buffer ({} modifier {:#x}): {e:#}", fourcc(fb.format), fb.modifier);
                             }
@@ -491,6 +510,7 @@ fn grab(
                 captured: Instant::now(),
                 gpu: Some(vec![crate::gpu::Placed { frame: Arc::new(dst), size, at: (0, 0) }]),
             });
+            in_a_row[i] = 0;
             w.last_fb = c.fb_id;
             w.last_put = Instant::now();
             w.size = size;

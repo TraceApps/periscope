@@ -1627,6 +1627,65 @@ fn put_screen(
     }
 }
 
+/// The screen taken again under the one watching: how many times in a row
+/// it has ended or couldn't be taken, and why the last time, so a capture
+/// that can't go on is said to the viewer rather than shown black or still.
+#[derive(Default)]
+struct Retakes {
+    /// Ends and failed tries since the screen last stayed up a while.
+    tries: u32,
+    /// When the screen was last taken.
+    taken_at: Option<Instant>,
+    why: Option<String>,
+}
+
+impl Retakes {
+    /// Tries before the viewer is told.
+    const MOST: u32 = 3;
+    /// Up this long, it counts as having worked.
+    const STAYED: Duration = Duration::from_secs(30);
+
+    fn taken(&mut self) {
+        self.taken_at = Some(Instant::now());
+    }
+
+    /// The capture ended, [said] why (and whether taking it again can't
+    /// help): Some(why) when the viewer should be told now.
+    fn ended(&mut self, said: Option<(String, bool)>) -> Option<String> {
+        if self.taken_at.is_some_and(|t| t.elapsed() > Self::STAYED) {
+            self.tries = 0;
+        }
+        let last = said.as_ref().is_some_and(|(_, last)| *last);
+        if let Some((why, _)) = said {
+            self.why = Some(why);
+        }
+        self.tries += 1;
+        (last || self.tries > Self::MOST).then(|| self.why_now())
+    }
+
+    /// Taking it again failed for [why]: Some(why) when the viewer should
+    /// be told now.
+    fn failed(&mut self, why: String) -> Option<String> {
+        self.why = Some(why);
+        self.tries += 1;
+        (self.tries > Self::MOST).then(|| self.why_now())
+    }
+
+    fn why_now(&mut self) -> String {
+        self.tries = 0;
+        self.why.take().unwrap_or_else(|| "the screen kept stopping".to_owned())
+    }
+}
+
+/// The one watching can't be shown the screen any more: told why ("couldn't
+/// share its screen"), as one being let in is, and let go.
+fn end_for_screen(viewer: &mut Option<Viewer>, farewells: &mut Vec<Farewell>, status: &Mutex<settings::Status>, why: &str) {
+    let Some(v) = viewer.take() else { return };
+    logln!("the screen can't be shown: {why}");
+    set_viewer(status, None);
+    farewells.push(Farewell::new(v.peer, v.channel, input::no_screen_message(why)));
+}
+
 /// The viewer let in while the screen is being taken: its connection
 /// looked after (what it says kept for when it's in), or let go if it drops.
 fn step_waiting(waiting: &mut Option<Joining>) {
@@ -1693,6 +1752,9 @@ fn stream(
     // the viewer let in that waits for it.
     let mut taking: Option<crate::taking::Taking<capture::Capture>> = None;
     let mut waiting: Option<Joining> = None;
+    // The screen taken again under the one watching, and how it's going:
+    // see Retakes.
+    let mut retakes = Retakes::default();
     let mut source = Source::default();
     let mut view = View::All;
     let start = Instant::now();
@@ -1848,6 +1910,7 @@ fn stream(
             taking = None;
             match done {
                 Ok(c) => {
+                    retakes.taken();
                     put_screen(c, &mut slot, &mut input, &mut source, &mut view, viewer.as_mut());
                     if let Some(w) = waiting.take() {
                         match &admitted {
@@ -1858,6 +1921,14 @@ fn stream(
                 }
                 Err(e) => {
                     logln!("couldn't take the screen: {e:#}");
+                    // Under the one watching: past a few tries, it's told why
+                    // rather than left on a still picture.
+                    if waiting.is_none()
+                        && viewer.is_some()
+                        && let Some(why) = retakes.failed(format!("{e:#}"))
+                    {
+                        end_for_screen(&mut viewer, &mut farewells, &status, &why);
+                    }
                     // Told why, so its page says so and stops, rather
                     // than a bare drop it would try again for a minute
                     // and a half (each try asking at the computer).
@@ -2018,6 +2089,13 @@ fn stream(
         // kept until the new one is ready, and the viewer stepped meanwhile.
         if slot.as_ref().is_some_and(|c| !c.alive()) && taking.is_none() && retaken.is_none_or(|t| t.elapsed() > Duration::from_secs(1)) {
             retaken = Some(Instant::now());
+            // Why it ended, when it said: one taking it again can't mend (a
+            // picture the graphics card can't read), or one that keeps
+            // ending, is told to the viewer instead of a black picture.
+            if let Some(why) = retakes.ended(capture::take_ended()) {
+                end_for_screen(&mut viewer, &mut farewells, &status, &why);
+                continue;
+            }
             logln!("taking the screen again");
             taking = Some(crate::taking::Taking::start(move || take_screen(pattern)));
         }
@@ -3144,5 +3222,37 @@ mod give_way_tests {
         assert!(earlier_try(&mut joining).is_some());
         assert_eq!(joining.len(), 2);
         assert_eq!(joining.iter().filter_map(|j| j.instance.clone()).collect::<Vec<_>>(), ["tab-2", "tab-1"]);
+    }
+}
+
+#[cfg(test)]
+mod retake_tests {
+    use super::*;
+
+    #[test]
+    fn a_capture_that_cant_go_on_is_said_not_shown_black() {
+        // Said it can't be mended: told at once.
+        let mut r = Retakes::default();
+        assert_eq!(r.ended(Some(("the graphics card can't read it".into(), true))).as_deref(), Some("the graphics card can't read it"));
+        // A stream that ends: taken again, three times, then told why.
+        let mut r = Retakes::default();
+        for _ in 0..Retakes::MOST {
+            assert_eq!(r.ended(Some(("the screen's stream failed".into(), false))), None);
+            r.taken();
+        }
+        assert_eq!(r.ended(None).as_deref(), Some("the screen's stream failed"));
+        // Taking it again keeps failing: told the last reason.
+        let mut r = Retakes::default();
+        assert_eq!(r.ended(None), None);
+        assert_eq!(r.failed("no Remote Desktop portal".into()), None);
+        assert_eq!(r.failed("no Remote Desktop portal".into()), None);
+        assert_eq!(r.failed("no Remote Desktop portal".into()).as_deref(), Some("no Remote Desktop portal"));
+        // One that stayed up a while starts the count again.
+        let mut r = Retakes::default();
+        for _ in 0..Retakes::MOST {
+            r.ended(None);
+        }
+        r.taken_at = Some(Instant::now() - Retakes::STAYED - Duration::from_secs(1));
+        assert_eq!(r.ended(None), None);
     }
 }

@@ -199,6 +199,7 @@ fn save_token(name: &str, token: &str) -> Result<()> {
 fn spawn_pipewire(
     fd: OwnedFd,
     streams: Vec<(u32, (i32, i32), (u32, u32))>,
+    alive: Arc<AtomicBool>,
 ) -> Result<(Arc<Vec<Monitor>>, Arc<CursorSlot>, pw::channel::Sender<()>)> {
     let monitors: Vec<Monitor> = streams
         .into_iter()
@@ -219,7 +220,17 @@ fn spawn_pipewire(
     std::thread::Builder::new()
         .name("pipewire".into())
         .spawn(move || {
-            if let Err(e) = run_pipewire(Some(fd), sinks, cursor_sink, quit_rx) {
+            // Ended other than by being let go (the connection to PipeWire
+            // failed, a stream did): the capture is over, so it's taken
+            // again or the viewer is told, never left a still picture.
+            let ended = run_pipewire(Some(fd), sinks, cursor_sink, quit_rx, alive.clone());
+            if alive.swap(false, Ordering::Relaxed) {
+                let why = match ended {
+                    Err(e) => format!("the screen's stream stopped ({e:#})"),
+                    Ok(()) => "the screen's stream stopped".to_owned(),
+                };
+                crate::capture::ended(why, false);
+            } else if let Err(e) = ended {
                 logln!("capture stopped: {e:#}");
             }
         })?;
@@ -353,14 +364,14 @@ pub fn start_remote() -> Result<Capture> {
     for (i, (node, (x, y), (w, h))) in streams.iter().enumerate() {
         logln!("monitor {}: {w}x{h} at {x},{y} (node {node})", i + 1);
     }
-    let (monitors, cursor, quit) = spawn_pipewire(fd, streams)?;
+    let alive = Arc::new(AtomicBool::new(true));
+    let (monitors, cursor, quit) = spawn_pipewire(fd, streams, alive.clone())?;
     let view = Arc::new(Mutex::new(View::All));
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<InputEvent>();
     let (stop, mut stopped) = tokio::sync::oneshot::channel::<()>();
     let (task_monitors, task_view) = (monitors.clone(), view.clone());
     let virtual_display = Arc::new(Mutex::new(None));
     let task_virtual = virtual_display.clone();
-    let alive = Arc::new(AtomicBool::new(true));
     let alive_task = alive.clone();
     // Portal calls go one after another, in order, on the runtime; the
     // session lives as long as this task, which also hears when the desktop
@@ -554,14 +565,15 @@ pub fn start() -> Result<Capture> {
         anyhow::Ok((session, fd, placement(&stream)))
     })?;
 
-    let (monitors, cursor, quit) = spawn_pipewire(fd, vec![stream])?;
+    let alive = Arc::new(AtomicBool::new(true));
+    let (monitors, cursor, quit) = spawn_pipewire(fd, vec![stream], alive.clone())?;
     Ok(Capture {
         monitors,
         cursor,
         view: Arc::new(Mutex::new(View::All)),
         input: None,
         virtual_display: Arc::default(),
-        alive: Arc::new(AtomicBool::new(true)),
+        alive,
         _session: Box::new(PortalSession {
             quit: Some(quit),
             stop: None,
@@ -578,6 +590,35 @@ struct StreamState {
     sink: Arc<Latest>,
     cursor: Arc<CursorSlot>,
     gpu: Option<GpuCapture>,
+    /// The capture's: false once this stream has failed.
+    alive: Arc<AtomicBool>,
+    /// The graphics card's buffers that couldn't be read, one after another.
+    gpu_misses: u32,
+}
+
+/// The graphics card's buffers that can't be read in a row before the
+/// capture asks for shared memory instead (taken again without them).
+const GPU_GIVE_UP: u32 = 30;
+
+/// Set once the graphics card's buffers couldn't be read: every capture
+/// after asks for shared memory only (AGENT_NO_DMABUF, found out).
+static NO_DMABUF: AtomicBool = AtomicBool::new(false);
+
+/// A stream's GPU buffer that couldn't be read: past [GPU_GIVE_UP] in a row,
+/// the capture ends, to be taken again in shared memory, rather than show
+/// nothing for good.
+fn gpu_missed(state: &mut StreamState, why: &str) {
+    state.gpu_misses += 1;
+    if state.gpu_misses <= 3 {
+        logln!("GPU frame failed: {why}");
+    }
+    if state.gpu_misses < GPU_GIVE_UP {
+        return;
+    }
+    NO_DMABUF.store(true, Ordering::Relaxed);
+    if state.alive.swap(false, Ordering::Relaxed) {
+        crate::capture::ended(format!("the graphics card's picture couldn't be read ({why}); taking it again in memory"), false);
+    }
 }
 
 /// The Meta param that asks for cursor metadata big enough for a
@@ -694,6 +735,7 @@ pub(crate) fn run_pipewire(
     sinks: Vec<(u32, Arc<Latest>)>,
     cursor: Arc<CursorSlot>,
     quit: pw::channel::Receiver<()>,
+    alive: Arc<AtomicBool>,
 ) -> Result<()> {
     pw::init();
     let mainloop = pw::main_loop::MainLoopRc::new(None)?;
@@ -711,7 +753,7 @@ pub(crate) fn run_pipewire(
     // Kept for as long as the loop runs: dropping them stops the streams.
     let mut kept = Vec::new();
     for (node, sink) in sinks {
-        kept.push(connect_stream(&core, node, sink, cursor.clone())?);
+        kept.push(connect_stream(&core, node, sink, cursor.clone(), alive.clone())?);
     }
     mainloop.run();
     drop(kept);
@@ -728,6 +770,7 @@ fn connect_stream<'c>(
     node: u32,
     sink: Arc<Latest>,
     cursor: Arc<CursorSlot>,
+    alive: Arc<AtomicBool>,
 ) -> Result<Connected<'c>> {
     let stream = pw::stream::StreamBox::new(
         &core,
@@ -744,9 +787,27 @@ fn connect_stream<'c>(
         sink,
         cursor,
         gpu: None,
+        alive,
+        gpu_misses: 0,
     };
     let listener = stream
         .add_local_listener_with_user_data(state)
+        // A stream the desktop or PipeWire has failed (or disconnected
+        // under it) delivers nothing more: the capture is over, so it's
+        // taken again (or the viewer told) rather than left a still or black
+        // picture.
+        .state_changed(|_, state, old, new| {
+            let failed = match &new {
+                pw::stream::StreamState::Error(why) => Some(format!("the screen's stream failed ({why})")),
+                pw::stream::StreamState::Unconnected if !matches!(old, pw::stream::StreamState::Unconnected) => Some("the screen's stream was disconnected".to_owned()),
+                _ => None,
+            };
+            if let Some(why) = failed
+                && state.alive.swap(false, Ordering::Relaxed)
+            {
+                crate::capture::ended(why, false);
+            }
+        })
         .param_changed(|stream, state, id, param| {
             let Some(param) = param else { return };
             if id != spa::param::ParamType::Format.as_raw() {
@@ -831,7 +892,7 @@ fn connect_stream<'c>(
                     match GpuCapture::new(gpu) {
                         Ok(g) => state.gpu = Some(g),
                         Err(e) => {
-                            logln!("no GPU capture: {e:#}");
+                            gpu_missed(state, &format!("no GPU capture: {e:#}"));
                             return;
                         }
                     }
@@ -843,7 +904,9 @@ fn connect_stream<'c>(
                 let fd = data.fd() as i64;
                 let modifier = state.format.modifier();
                 match state.gpu.as_mut().unwrap().frame(fd, (w, h), stride, offset, modifier) {
-                    Ok(frame) => state.sink.put(Frame {
+                    Ok(frame) => {
+                        state.gpu_misses = 0;
+                        state.sink.put(Frame {
                         data: Vec::new(),
                         width: w,
                         height: h,
@@ -854,8 +917,11 @@ fn connect_stream<'c>(
                             size: (w, h),
                             at: (0, 0),
                         }]),
-                    }),
-                    Err(e) => logln!("GPU frame failed: {e:#}"),
+                        })
+                    }
+                    Err(e) => {
+                        gpu_missed(state, &format!("{e:#}"));
+                    }
                 }
                 return;
             }
@@ -940,7 +1006,7 @@ fn connect_stream<'c>(
     .into_inner();
     // GPU buffers first, where this machine's GPU can take them (see
     // crate::gpu), shared memory after. AGENT_NO_DMABUF=1 forces memory.
-    let gpu = (std::env::var_os("AGENT_NO_DMABUF").is_none() && crate::gpu::gpu().is_some())
+    let gpu = (std::env::var_os("AGENT_NO_DMABUF").is_none() && !NO_DMABUF.load(Ordering::Relaxed) && crate::gpu::gpu().is_some())
         .then(dmabuf_format_param)
         .flatten();
     let mut params: Vec<&spa::pod::Pod> = gpu
