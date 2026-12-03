@@ -5750,7 +5750,8 @@ async function startRecording() {
   canvas.width = video.videoWidth || 1280;
   canvas.height = video.videoHeight || 720;
   const g = canvas.getContext('2d');
-  const r = { canvas, parts: [], chunks: 0, writing: Promise.resolve(), failed: null };
+  // [starting]: until it's under way; a stop that comes meanwhile wins.
+  const r = { canvas, parts: [], chunks: 0, writing: Promise.resolve(), failed: null, starting: true };
   // Settled once what was recorded is handed to the browser (or couldn't be).
   r.saved = new Promise(done => { r.savedDone = done; });
   rec = r;
@@ -5788,11 +5789,21 @@ async function startRecording() {
   // name) while this tab lives; or, where the page has no storage, memory.
   try {
     const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    r.dir = await (await REC_ROOT()).getDirectoryHandle(id, { create: true });
+    r.root = await REC_ROOT();
+    r.dir = await r.root.getDirectoryHandle(id, { create: true });
     r.id = id;
-    navigator.locks?.request(`periscope-recording-${id}`, () => new Promise(done => { r.unlock = done; }));
+    navigator.locks?.request(`periscope-recording-${id}`, () => (rec === r ? new Promise(done => { r.unlock = done; }) : null));
     await r.dir.getFileHandle('name', { create: true }).then(async h => { const w = await h.createWritable(); await w.write(r.name); await w.close(); });
   } catch { r.dir = null; r.memory = []; }
+  // Stopped while its folder was being made: it never starts (nothing
+  // recorded, nothing said to the computer, no pill), and its folder goes.
+  if (rec !== r) {
+    r.unlock?.();
+    if (r.id) r.root.removeEntry(r.id, { recursive: true }).catch(() => {});
+    r.savedDone();
+    return;
+  }
+  r.starting = false;
   const fail = e => {
     if (r.failed) return;
     r.failed = e?.name === 'QuotaExceededError' ? "This browser's storage for the page is full." : `It couldn't be written (${e?.message || e?.name || e}).`;
@@ -5864,11 +5875,13 @@ function stopRecording(why = '') {
   const r = rec;
   if (!r) return Promise.resolve();
   rec = null;
+  endRecorder(r);
+  // Still starting: startRecording sees it and starts nothing.
+  if (r.starting) return r.saved;
   clearInterval(recordTick);
   document.getElementById('rec').hidden = true;
   document.body.classList.remove('recording');
   send('R 0');
-  endRecorder(r);
   try { r.recorder.stop(); } catch { r.savedDone(); }
   if (why) notice(why);
   return r.saved;
