@@ -150,6 +150,32 @@ void main() {
     },
   );
 
+  test(
+    'names inside a folder that are one name here each get a free one, '
+    'the whole folder saved',
+    () async {
+      // `a:b` is saved as `a_b` here; README and readme are one file on a
+      // Windows or Mac disk (and so are taken as one everywhere, as the
+      // browser viewer, which can't tell).
+      agent.files['/home/jo/Docs/a:b'] = utf8.encode('colon');
+      agent.files['/home/jo/Docs/a_b'] = utf8.encode('underscore');
+      agent.files['/home/jo/Docs/README'] = utf8.encode('upper');
+      agent.files['/home/jo/Docs/readme'] = utf8.encode('lower');
+      agent.files['/home/jo/Docs/Sub/x.txt'] = utf8.encode('sub');
+      agent.files['/home/jo/Docs/sub'] = utf8.encode('a file');
+
+      await AgentFiles(1).fetchInto(['/home/jo/Docs'], dir.path);
+
+      expect(read(p.join('Docs', 'a_b')), 'colon');
+      expect(read(p.join('Docs', 'a_b (2)')), 'underscore');
+      expect(read(p.join('Docs', 'README')), 'upper');
+      expect(read(p.join('Docs', 'readme (2)')), 'lower');
+      expect(read(p.join('Docs', 'Sub', 'x.txt')), 'sub');
+      expect(read(p.join('Docs', 'sub (2)')), 'a file');
+      expect(Directory(p.join(dir.path, 'Docs')).listSync(), hasLength(6));
+    },
+  );
+
   test("Cancel part way removes only the transfer's own file", () async {
     File(p.join(dir.path, 'movie.mkv')).writeAsStringSync("the person's own");
     agent.files['/home/jo/movie.mkv'] = List<int>.filled(64, 65);

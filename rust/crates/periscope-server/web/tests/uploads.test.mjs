@@ -118,7 +118,7 @@ test(`${side}: Replace for the rest still asks about a folder in the way`, async
 // does it (a file made at once by getFileHandle, its bytes in place only on
 // close), with the same cases as the app's test/agent_files_test.dart.
 const saveBlock = viewerSource.slice(viewerSource.indexOf('// <save-into>'), viewerSource.indexOf('// </save-into>'));
-const saveInto = new Function(`${viewerBlock}\n${saveBlock}\nreturn { freeNames, writeInto };`)();
+const saveInto = new Function(`${viewerBlock}\n${saveBlock}\nreturn { freeNames, writeInto, innerNames };`)();
 class FakeFolder {
   kind = 'directory';
   items = new Map();
@@ -155,6 +155,13 @@ test("the viewer: a name already in the chosen folder gets the next free one, ne
   assert.equal(root.items.get('Photos (2)').items.get('a.jpg').text, 'theirs');
   // A Windows or Mac disk ignores capitals: so do the names picked.
   assert.deepEqual(await saveInto.freeNames(new FakeFolder().file('Notes.TXT', ''), ['notes.txt']), ['notes (2).txt']);
+});
+
+test("the viewer: names inside a folder that are one name but for capitals each get a free one", async () => {
+  // As the app's test: README and readme are one file on a Windows or Mac
+  // disk; a file and a folder of one name too.
+  assert.deepEqual(saveInto.innerNames(['README', 'readme', 'Sub', 'sub', 'a.txt', 'A.TXT', 'a (2).txt']),
+    ['README', 'readme (2)', 'Sub', 'sub (2)', 'a.txt', 'A (2).TXT', 'a (2) (2).txt']);
 });
 
 test("the viewer: Cancel part way removes only the transfer's own file", async () => {

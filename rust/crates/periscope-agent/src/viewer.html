@@ -3956,6 +3956,14 @@ function wireFiles() {
     const taken = folderNames(there, true);
     return names.map(name => { const free = taken.free(name); taken.add(free); return free; });
   }
+  // Names for what's in one of the computer's folders, in a folder made
+  // here: one that's another's but for capitals (README and readme from
+  // Linux, one file on a Windows or Mac disk) gets the next free one, so
+  // neither is written over (the app's AgentFiles.fetchInto does the same).
+  function innerNames(names) {
+    const taken = folderNames([], true);
+    return names.map(name => { const free = taken.free(name); taken.add(free); return free; });
+  }
   // A file written at [parts] under [root] (its folders made as needed) by
   // [fill](write). Stopped or failed part way, the half-written file goes:
   // always one this made, since its name was free (see freeNames).
@@ -4243,12 +4251,14 @@ function wireFiles() {
   document.getElementById('copiedSave').addEventListener('click', async () => {
     copiedCard.hidden = true;
     const files = copied;
-    // Everything in them, folders walked.
+    // Everything in them, folders walked: inside each, a name that's
+    // another's but for capitals gets a free one (see innerNames).
     const all = [];
     const collect = async (f, rel) => {
       if (!f.dir) { all.push({ path: f.path, rel, size: f.size }); return; }
       const { entries } = await link.ask('list', { path: f.path });
-      for (const e of entries) await collect({ path: joinPath(f.path, e.name), dir: e.dir, size: e.size }, `${rel}/${e.name}`);
+      const names = innerNames(entries.map(e => e.name));
+      for (const [i, e] of entries.entries()) await collect({ path: joinPath(f.path, e.name), dir: e.dir, size: e.size }, `${rel}/${names[i]}`);
     };
     try {
       // A folder chosen here, where the browser can write to one: the

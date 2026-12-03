@@ -245,8 +245,11 @@ class AgentFiles implements RemoteFiles {
   /// Files and folders on the computer ([paths] there) fetched into [dir]
   /// here, folders whole: what's here now. A name already in [dir] (or
   /// taken by an earlier one of [paths]) gets the next free one, "name (2)"
-  /// as every other download, so nothing there is written over. Everything
-  /// in them is found first, so [onFile] can say which file of how many is
+  /// as every other download, so nothing there is written over; so does a
+  /// name inside a folder that lands on another one there once made safe
+  /// here (`a:b` and `a_b`) or by capitals alone (`README`, `readme`), as
+  /// the browser viewer's save into a folder. Everything in them is found
+  /// first, so [onFile] can say which file of how many is
   /// coming (as the browser viewer's "Saving 2 of 5"), and [onProgress]
   /// hears the bytes of all of them.
   Future<List<String>> fetchInto(
@@ -264,8 +267,13 @@ class AgentFiles implements RemoteFiles {
       final entry = entries.where((e) => e.path == there).firstOrNull;
       if (entry != null && entry.isDirectory) {
         folders.add(here);
+        // Names free in this folder, as at the top.
+        final claimed = <String>{};
         for (final child in await list(there)) {
-          await find(child.path, p.join(here, safeFileName(child.name)));
+          await find(
+            child.path,
+            p.join(here, _freeName(here, safeFileName(child.name), claimed)),
+          );
         }
         return;
       }
