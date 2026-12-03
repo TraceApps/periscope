@@ -118,7 +118,7 @@ test(`${side}: Replace for the rest still asks about a folder in the way`, async
 // does it (a file made at once by getFileHandle, its bytes in place only on
 // close), with the same cases as the app's test/agent_files_test.dart.
 const saveBlock = viewerSource.slice(viewerSource.indexOf('// <save-into>'), viewerSource.indexOf('// </save-into>'));
-const saveInto = new Function(`${viewerBlock}\n${saveBlock}\nreturn { freeNames, writeInto, innerNames, folderAt };`)();
+const saveInto = new Function(`${viewerBlock}\n${saveBlock}\nreturn { freeNames, writeInto, innerNames, folderAt, safeFileName };`)();
 class FakeFolder {
   kind = 'directory';
   items = new Map();
@@ -167,6 +167,22 @@ test("the viewer: names inside a folder that are one name but for capitals each 
   // disk; a file and a folder of one name too.
   assert.deepEqual(saveInto.innerNames(['README', 'readme', 'Sub', 'sub', 'a.txt', 'A.TXT', 'a (2).txt']),
     ['README', 'readme (2)', 'Sub', 'sub (2)', 'a.txt', 'A (2).TXT', 'a (2) (2).txt']);
+});
+
+// The app's safeFileName and AgentFiles.savedName are held to the same
+// cases (test/file_names_test.dart, test/agent_files_test.dart).
+const nameCases = JSON.parse(readFileSync(new URL('../../../../../design/file-name-cases.json', import.meta.url), 'utf8'));
+test('the viewer: names from the computer are made safe as in the app', () => {
+  for (const [name, saved] of nameCases.safe) assert.equal(saveInto.safeFileName(name), saved, JSON.stringify(name));
+});
+
+test('the viewer: names made safe, then each given a free one, as in the app', async () => {
+  for (const [names, saved] of nameCases.free) {
+    assert.deepEqual(saveInto.innerNames(names), saved, JSON.stringify(names));
+    assert.deepEqual(await saveInto.freeNames(new FakeFolder(), names), saved, JSON.stringify(names));
+  }
+  // Into a folder that has the safe name already.
+  assert.deepEqual(await saveInto.freeNames(new FakeFolder().file('a_b', ''), ['a:b']), ['a_b (2)']);
 });
 
 test("the viewer: Cancel part way removes only the transfer's own file", async () => {

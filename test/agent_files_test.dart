@@ -179,6 +179,22 @@ void main() {
     },
   );
 
+  test('names in a folder are made safe, then each given a free one, as '
+      'in the browser viewer (design/file-name-cases.json)', () {
+    final cases =
+        jsonDecode(File('design/file-name-cases.json').readAsStringSync())
+            as Map<String, dynamic>;
+    for (final c in cases['free'] as List) {
+      final [names as List, saved as List] = c as List;
+      final claimed = <String>{};
+      expect(
+        [for (final n in names) AgentFiles.savedName(dir.path, n as String, claimed)],
+        saved,
+        reason: jsonEncode(names),
+      );
+    }
+  });
+
   test("Cancel part way removes only the transfer's own file", () async {
     File(p.join(dir.path, 'movie.mkv')).writeAsStringSync("the person's own");
     agent.files['/home/jo/movie.mkv'] = List<int>.filled(64, 65);

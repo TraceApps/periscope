@@ -1,0 +1,29 @@
+{
+  "_doc": "A name from a computer made one file in one folder here, one set of cases for both sides: test/file_names_test.dart (the app, lib/core/file_names.dart safeFileName) and web/tests/uploads.test.mjs (the browser viewer's safeFileName in rust/crates/periscope-agent/src/viewer.html). Path separators keep only the last part, what Windows refuses in a name (and control characters) becomes \"_\", spaces at the ends go, and nothing left (or . or ..) is \"file\". safe: [name, saved as]. free: names in one folder saved into an empty one, each after it's made safe and given the next free name (\"name (2)\"), capitals ignored.",
+  "safe": [
+    ["report.pdf", "report.pdf"],
+    ["Café ☕.txt", "Café ☕.txt"],
+    ["../../.bashrc", ".bashrc"],
+    ["/etc/passwd", "passwd"],
+    ["..\\..\\Windows\\evil.dll", "evil.dll"],
+    ["dir/", "file"],
+    ["..", "file"],
+    [".", "file"],
+    ["", "file"],
+    ["   ", "file"],
+    ["  spaced out.txt  ", "spaced out.txt"],
+    ["a:b", "a_b"],
+    ["a:b?.txt", "a_b_.txt"],
+    ["what*\"<>|.txt", "what_____.txt"],
+    ["tab\there", "tab_here"],
+    ["line\nbreak", "line_break"],
+    ["192.0.2.5:3390", "192.0.2.5_3390"],
+    [".hidden", ".hidden"]
+  ],
+  "free": [
+    [["a:b", "a_b", "A_B"], ["a_b", "a_b (2)", "A_B (3)"]],
+    [["README", "readme", "Readme.md"], ["README", "readme (2)", "Readme.md"]],
+    [["x?.txt", "x*.txt", "x_.txt"], ["x_.txt", "x_ (2).txt", "x_ (3).txt"]],
+    [["..", "", "file"], ["file", "file (2)", "file (3)"]]
+  ]
+}

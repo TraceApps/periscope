@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/core/file_names.dart';
 
@@ -11,6 +14,18 @@ void main() {
     expect(safeFileName(''), 'file');
     expect(safeFileName('a:b?.txt'), 'a_b_.txt');
     expect(safeFileName('dir/'), 'file');
+  });
+
+  // The browser viewer's safeFileName is held to the same cases
+  // (web/tests/uploads.test.mjs).
+  test('names from a computer are made safe as in the browser viewer', () {
+    final cases =
+        jsonDecode(File('design/file-name-cases.json').readAsStringSync())
+            as Map<String, dynamic>;
+    for (final c in cases['safe'] as List) {
+      final [name as String, saved as String] = c as List;
+      expect(safeFileName(name), saved, reason: jsonEncode(name));
+    }
   });
 
   // The same cases as the web console's tests/uploads.test.mjs.

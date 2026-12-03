@@ -221,8 +221,8 @@ void main() {
     expect(viewer, contains('const tops = root ? await freeNames(root, files.map(f => f.name))'));
     expect(viewer, contains('await writeInto(root, f.rel.split(\'/\'),'));
     final agentFiles = File('lib/features/files/agent_files.dart').readAsStringSync();
-    expect(agentFiles, contains('_freeName(dir, safeFileName(p.posix.basename(there)), claimed)'));
-    expect(agentFiles, contains('_freeName(here, safeFileName(child.name), claimed)'));
+    expect(agentFiles, contains('savedName(dir, p.posix.basename(there), claimed)'));
+    expect(agentFiles, contains('savedName(here, child.name, claimed)'));
     expect(agentFiles, contains('await File(here).create(exclusive: true)'));
     // One part name everywhere, left out of listings.
     // Hidden, the agent's part name, with the upload's own tag (two at once

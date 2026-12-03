@@ -274,7 +274,7 @@ class AgentFiles implements RemoteFiles {
         for (final child in await list(there)) {
           await find(
             child.path,
-            p.join(here, _freeName(here, safeFileName(child.name), claimed)),
+            p.join(here, savedName(here, child.name, claimed)),
           );
         }
         return;
@@ -287,7 +287,7 @@ class AgentFiles implements RemoteFiles {
     for (final there in paths) {
       final here = p.join(
         dir,
-        _freeName(dir, safeFileName(p.posix.basename(there)), claimed),
+        savedName(dir, p.posix.basename(there), claimed),
       );
       await find(there, here);
       out.add(here);
@@ -347,6 +347,13 @@ class AgentFiles implements RemoteFiles {
     }
     return out;
   }
+
+  /// What a file or folder the computer calls [name] is saved as in [dir]:
+  /// made one file here ([safeFileName]), then the next free name after
+  /// those in [claimed] (which it joins), as the browser viewer's
+  /// freeNames and innerNames (design/file-name-cases.json).
+  static String savedName(String dir, String name, Set<String> claimed) =>
+      _freeName(dir, safeFileName(name), claimed);
 
   /// [name], or "name (2)" and so on, free in [dir] and not in [claimed]
   /// (which it joins).

@@ -3806,6 +3806,8 @@ function wireFiles() {
   });
   let stashed = 0;
   async function saver(name, size = 0) {
+    // One file here, whatever the computer calls it (as the app saves it).
+    name = safeFileName(name);
     const handOver = blob => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -3949,21 +3951,31 @@ function wireFiles() {
       discard: async () => { try { await writing; } catch {} try { await file.abort?.(); } catch {} await drop(); },
     };
   };
-  // Names for [names] in the folder [root] that write over nothing there,
-  // nor each other: "name (2).ext" and so on, as every other download.
+  // A name from the computer made one file in one folder here, as the
+  // app's safeFileName (design/file-name-cases.json, both sides' tests):
+  // only the last part of a path, what Windows refuses in a name as "_",
+  // no spaces at the ends, and "file" for nothing left.
+  function safeFileName(name) {
+    const cleaned = String(name ?? '').split(/[/\\]/).pop().replace(/[\x00-\x1f:*?"<>|]/g, '_').trim();
+    return !cleaned || cleaned === '.' || cleaned === '..' ? 'file' : cleaned;
+  }
+  // Names for [names] in the folder [root], each made safe here, that
+  // write over nothing there, nor each other: "name (2).ext" and so on, as
+  // every other download.
   async function freeNames(root, names) {
     const there = [];
     for await (const [name, h] of root.entries()) there.push({ name, dir: h.kind === 'directory' });
     const taken = folderNames(there, true);
-    return names.map(name => { const free = taken.free(name); taken.add(free); return free; });
+    return names.map(name => { const free = taken.free(safeFileName(name)); taken.add(free); return free; });
   }
   // Names for what's in one of the computer's folders, in a folder made
-  // here: one that's another's but for capitals (README and readme from
-  // Linux, one file on a Windows or Mac disk) gets the next free one, so
-  // neither is written over (the app's AgentFiles.fetchInto does the same).
+  // here, each made safe: one that's then another's (a:b and a_b), or is
+  // but for capitals (README and readme from Linux, one file on a Windows
+  // or Mac disk), gets the next free one, so neither is written over (the
+  // app's AgentFiles.fetchInto does the same).
   function innerNames(names) {
     const taken = folderNames([], true);
-    return names.map(name => { const free = taken.free(name); taken.add(free); return free; });
+    return names.map(name => { const free = taken.free(safeFileName(name)); taken.add(free); return free; });
   }
   // The folder at [parts] under [root], made where it isn't there; what
   // this made, [parent, name] outermost first, for taking back.
