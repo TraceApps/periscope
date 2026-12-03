@@ -87,6 +87,7 @@ static ENDED: Mutex<Option<(String, bool)>> = Mutex::new(None);
 
 /// The capture is over by itself, for [why]; [last]: taken again, it would
 /// end the same way.
+#[cfg_attr(windows, allow(dead_code))]
 pub(crate) fn ended(why: String, last: bool) {
     logln!("capture ended: {why}");
     *ENDED.lock().unwrap() = Some((why, last));

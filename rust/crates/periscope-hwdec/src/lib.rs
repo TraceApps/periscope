@@ -31,6 +31,10 @@ use std::ptr;
 
 use ffmpeg_next::ffi::*;
 
+/// errno's EAGAIN, the same on Linux and Windows (FFmpeg's AVERROR(EAGAIN):
+/// no picture yet).
+const EAGAIN: std::ffi::c_int = 11;
+
 /// The interface's version, for the app to check before using it.
 pub const PHD_VERSION: u32 = 2;
 
@@ -244,7 +248,18 @@ impl Decoder {
                 return Err(format!("a unit wasn't taken ({})", error_text(sent)));
             }
             let mut got = false;
-            while avcodec_receive_frame(self.ctx, self.frame) >= 0 {
+            loop {
+                let r = avcodec_receive_frame(self.ctx, self.frame);
+                // Nothing more yet: what a unit with no picture says.
+                if r == AVERROR(EAGAIN) || r == AVERROR_EOF {
+                    break;
+                }
+                // The decoder itself failed (a driver that stopped working
+                // answers EIO): said, so the caller leaves the card rather
+                // than take it as no picture yet, for good.
+                if r < 0 {
+                    return Err(format!("the decoder failed ({})", error_text(r)));
+                }
                 if (*self.frame).format == HW_FORMAT as i32 {
                     av_frame_unref(self.newest);
                     av_frame_move_ref(self.newest, self.frame);

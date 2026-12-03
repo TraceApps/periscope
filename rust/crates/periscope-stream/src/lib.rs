@@ -1715,6 +1715,24 @@ fn spawn_decoder(
                                 hevc = None;
                                 failed_in_a_row = 0;
                             }
+                            // H.264 that still makes no picture on the card
+                            // after keyframes (a driver that stopped, a
+                            // picture the card won't take): through memory
+                            // from here, whose own decoder falls back to
+                            // software, rather than a still picture for good.
+                            if video == Video::H264 && card_gives_up(failed_in_a_row) {
+                                tracing::warn!("H.264 isn't decoding on the graphics card; through memory instead");
+                                card_off = true;
+                                failed_in_a_row = 0;
+                                shared.want_keyframe.store(true, Ordering::Relaxed);
+                                if on_card {
+                                    on_card = false;
+                                    shared.on_card.store(false, Ordering::Relaxed);
+                                    sink.gpu_pictures_stopped();
+                                    let _ = updates.send(StreamUpdate::PicturesOnCard(false));
+                                }
+                                continue;
+                            }
                             let Some(picture) = picture else { continue };
                             shared.stats.lock().unwrap().0 += 1;
                             use periscope_core::GpuPicture as _;
@@ -1836,6 +1854,13 @@ fn spawn_decoder(
             }
         })?;
     Ok((jobs_tx, updates_rx))
+}
+
+/// Whether H.264 on the graphics card has made no picture for long enough,
+/// keyframes asked for all the while, to leave the card: as H.265 does.
+#[cfg(any(target_os = "linux", windows))]
+fn card_gives_up(failed_in_a_row: u32) -> bool {
+    failed_in_a_row >= 30
 }
 
 /// The part of a decoded [w] x [h] picture to show: the agent's [screen]
@@ -2211,6 +2236,14 @@ fn post_offer(agent: SocketAddr, sdp: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(any(target_os = "linux", windows))]
+    #[test]
+    fn h264_on_the_card_gives_up_as_h265_does() {
+        // A few misses only ask for a keyframe; thirty in a row leave the card.
+        assert!(!card_gives_up(3) && !card_gives_up(29));
+        assert!(card_gives_up(30));
+    }
 
     #[test]
     fn a_late_report_is_not_an_agent_gone() {
