@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,10 +7,17 @@ import 'package:periscope/features/updates/app_installer.dart';
 import 'package:periscope/features/updates/app_updates.dart';
 
 /// A Windows file system and process list in memory, for the update's swap.
+/// Files are `folder\name` strings; a folder is there while it's in [folders].
 class _Fs implements SwapSystem {
-  _Fs(this.folders);
+  _Fs(this.folders, {Set<String>? files}) : files = files ?? <String>{};
   final Set<String> folders;
+  final Set<String> files;
   bool stillRunning = false;
+
+  /// Builds that exit as soon as they start (by folder they're started from
+  /// when it held them: the new one).
+  bool newCrashes = false;
+  String? crashingFrom;
 
   /// Folders a rename can't move (a file held open in them).
   final Set<String> held = {};
@@ -20,20 +28,39 @@ class _Fs implements SwapSystem {
   Future<bool> exited(int pid, Duration limit) async => !stillRunning;
 
   @override
+  Future<bool> copyInstallerFiles(String from, String to) async {
+    for (final f in files.where((f) => f.startsWith('$from\\unins')).toList()) {
+      files.add('$to\\${f.split('\\').last}');
+    }
+    return true;
+  }
+
+  @override
   Future<bool> rename(String from, String to) async {
     if (held.contains(from) || !folders.contains(from)) return false;
     folders
       ..remove(from)
       ..add(to);
+    for (final f in files.where((f) => f.startsWith('$from\\')).toList()) {
+      files
+        ..remove(f)
+        ..add('$to\\${f.substring(from.length + 1)}');
+    }
+    if (from.endsWith('.new')) crashingFrom = to;
     return true;
   }
 
   @override
-  Future<void> remove(String path) async => folders.remove(path);
+  Future<void> remove(String path) async {
+    folders.remove(path);
+    files.removeWhere((f) => f.startsWith('$path\\'));
+  }
 
   @override
-  Future<void> start(String exe, String dir) async {
-    if (folders.contains(dir)) started.add(dir);
+  Future<bool> start(String exe, String dir) async {
+    if (!folders.contains(dir)) return false;
+    started.add(dir);
+    return !(newCrashes && crashingFrom == dir && files.contains('$dir\\new-build'));
   }
 
   @override
@@ -46,11 +73,30 @@ void main() {
       windowsSwap(fs, appDir: app, exe: 'periscope.exe', pid: 42);
 
   group('Windows update swap (the plan the helper script follows)', () {
-    test('goes in: the new folder takes the old one\'s place and starts', () async {
-      final fs = _Fs({app, '$app.new'});
+    test('goes in: the new folder takes the old one\'s place and starts, '
+        'keeping the uninstaller', () async {
+      final fs = _Fs(
+        {app, '$app.new'},
+        files: {'$app\\unins000.exe', '$app\\unins000.dat', '$app\\old.dll', '$app.new\\periscope.exe'},
+      );
       expect(await swap(fs), 'ok');
       expect(fs.folders, {app});
       expect(fs.started, [app]);
+      // Settings > Apps can still remove Periscope; the old build's files are gone.
+      expect(fs.files, {'$app\\unins000.exe', '$app\\unins000.dat', '$app\\periscope.exe'});
+    });
+
+    test('a new build that closes at once: the old one is put back and started',
+        () async {
+      final fs = _Fs(
+        {app, '$app.new'},
+        files: {'$app\\periscope.exe', '$app.new\\new-build'},
+      )..newCrashes = true;
+      expect(await swap(fs), 'failed: crashed');
+      expect(fs.folders, {app});
+      expect(fs.files, {'$app\\periscope.exe'});
+      expect(fs.started, [app, app]);
+      expect(windowsUpdateNoteWords('failed: crashed'), contains('put back'));
     });
 
     test('a folder held open: the old build stays and is started again',
@@ -83,8 +129,23 @@ void main() {
       final fs = _Fs({app, '$app.new'})
         ..held.addAll({'$app.new', '$app.old'});
       expect(await swap(fs), 'failed: lost');
+      // Started from where the old build still is.
+      expect(fs.started, ['$app.old']);
       expect(windowsUpdateNoteWords('failed: lost'), contains('release page'));
     });
+  });
+
+  test('the helper script is written so PowerShell 5.1 reads any name', () {
+    final script = windowsSwapScript(
+      appDir: r'C:\Users\Zoë\AppData\Local\Programs\Periscope',
+      exe: 'periscope.exe',
+      pid: 7,
+      log: r'C:\Users\Zoë\AppData\Local\Temp\periscope_update.log',
+      note: r'C:\Users\Zoë\AppData\Local\Temp\periscope_update_result.txt',
+    );
+    final bytes = utf8.encode(windowsScriptBytes(script));
+    expect(bytes.take(3), [0xEF, 0xBB, 0xBF]);
+    expect(utf8.decode(bytes.skip(3).toList()), contains(r'C:\Users\Zoë\AppData'));
   });
 
   test('the helper script does the same steps, in order, quoted', () {
@@ -103,16 +164,20 @@ void main() {
 
     // Never a copy over the running folder; the old one kept until the new
     // one has started.
-    expect(script, isNot(contains('Copy-Item')));
+    expect(script, isNot(contains(RegExp(r'Copy-Item \(Join-Path'))));
+    // Only the installer's own files are copied, into the new folder.
+    expect(RegExp('Copy-Item').allMatches(script).length, 1);
+    expect(script, contains("-Filter 'unins*'"));
     final steps = [
       'Get-Process -Id 42',
       "Note 'failed: still-running'",
+      r"Installer 'C:\Users\O''Brien\Periscope' 'C:\Users\O''Brien\Periscope.new'",
       r"Rename 'C:\Users\O''Brien\Periscope' 'C:\Users\O''Brien\Periscope.old'",
       "Note 'failed: in-use'",
       r"Rename 'C:\Users\O''Brien\Periscope.new' 'C:\Users\O''Brien\Periscope'",
       "Note 'failed: swap'",
-      "\nRun\n",
-      r"Remove 'C:\Users\O''Brien\Periscope.old'" "\nNote 'ok'",
+      r"if (Run 'C:\Users\O''Brien\Periscope') { Remove 'C:\Users\O''Brien\Periscope.old'; Note 'ok'",
+      "Note 'failed: crashed'",
     ];
     for (var i = 1; i < steps.length; i++) {
       expect(at(steps[i - 1]), lessThan(at(steps[i])), reason: steps[i]);

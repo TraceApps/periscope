@@ -8,9 +8,11 @@ About**, under Updates.
 - **Linux** replaces the AppImage you're running and restarts it.
 - **Windows** unpacks the new version beside its own folder first (a damaged
   download or a folder it can't write next to is said then, and nothing
-  changes), then swaps the two folders as it closes and restarts. If the swap
-  can't happen (something still holds a file in the folder), the version you
-  had is started again and Updates says what happened on the next start.
+  changes), then swaps the two folders as it closes and restarts, keeping the
+  installer's uninstaller so Settings > Apps can still remove it. If the swap
+  can't happen (something still holds a file in the folder), or the new
+  version closes as soon as it starts, the version you had is put back and
+  started again, and Updates says what happened on the next start.
 
 A download that goes a minute without a byte stops with Try Again rather than
 waiting for good. Your hosts, passwords, keys and settings are kept.

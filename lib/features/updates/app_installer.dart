@@ -53,10 +53,12 @@ Future<void> cleanUpdateArtifacts(String currentVersion) async {
   if (Platform.isWindows) {
     // A Windows update's old folder, when its helper couldn't remove it.
     final appDir = File(Platform.resolvedExecutable).parent.path;
-    try {
-      final old = Directory('$appDir.old');
-      if (await old.exists()) await old.delete(recursive: true);
-    } catch (_) {}
+    for (final leftover in <String>['$appDir.old', '$appDir.failed']) {
+      try {
+        final d = Directory(leftover);
+        if (await d.exists()) await d.delete(recursive: true);
+      } catch (_) {}
+    }
     return;
   }
   if (!Platform.isAndroid) return;
@@ -364,12 +366,14 @@ Future<void> _installWindowsZip(
     );
   }
   await File(script).writeAsString(
-    windowsSwapScript(
-      appDir: appDir,
-      exe: exe,
-      pid: pid,
-      log: log,
-      note: windowsUpdateNotePath(tmp),
+    windowsScriptBytes(
+      windowsSwapScript(
+        appDir: appDir,
+        exe: exe,
+        pid: pid,
+        log: log,
+        note: windowsUpdateNotePath(tmp),
+      ),
     ),
   );
   // Through `cmd /c start`, so the helper outlives this process and stays in
@@ -436,24 +440,33 @@ abstract class SwapSystem {
   /// Whether process [pid] has gone within [limit].
   Future<bool> exited(int pid, Duration limit);
 
+  /// Copies the installer's own files (its uninstaller, `unins*`) from the
+  /// app's folder into [to], so Settings > Apps can still remove Periscope.
+  /// Whether it worked (there being none is fine).
+  Future<bool> copyInstallerFiles(String from, String to);
+
   /// Renames a folder, trying for a few seconds (a scanner may hold a file in
   /// it for a moment). Whether it was renamed.
   Future<bool> rename(String from, String to);
   Future<void> remove(String path);
-  Future<void> start(String exe, String dir);
+
+  /// Starts [exe]; whether it's still running a little later (a build that
+  /// can't start on this computer exits at once).
+  Future<bool> start(String exe, String dir);
   Future<void> note(String what);
 }
 
-/// The swap: wait for the old build to leave, move its folder aside, move the
-/// new one in, start it; on any failure put the old one back and start it,
-/// so there is always a Periscope to open. Returns what it noted.
+/// The swap: wait for the old build to leave, bring the installer's files
+/// over, move the old folder aside, move the new one in, start it and see it
+/// keep running; on any failure put the old one back and start it, so there
+/// is always a Periscope to open. Returns what it noted.
 Future<String> windowsSwap(
   SwapSystem fs, {
   required String appDir,
   required String exe,
   required int pid,
 }) async {
-  final next = '$appDir.new', old = '$appDir.old';
+  final next = '$appDir.new', old = '$appDir.old', failed = '$appDir.failed';
   final run = '$appDir\\$exe';
   Future<String> done(String what) async {
     await fs.note(what);
@@ -466,23 +479,44 @@ Future<String> windowsSwap(
     return done('failed: still-running');
   }
   await fs.remove(old);
+  await fs.remove(failed);
+  if (!await fs.copyInstallerFiles(appDir, next)) {
+    await fs.remove(next);
+    await fs.start(run, appDir);
+    return done('failed: installer');
+  }
   if (!await fs.rename(appDir, old)) {
     await fs.remove(next);
     await fs.start(run, appDir);
     return done('failed: in-use');
   }
   if (!await fs.rename(next, appDir)) {
-    if (!await fs.rename(old, appDir)) return done('failed: lost');
+    if (!await fs.rename(old, appDir)) {
+      // The old build is still whole, under its other name: started from there.
+      await fs.start('$old\\$exe', old);
+      return done('failed: lost');
+    }
     await fs.remove(next);
     await fs.start(run, appDir);
     return done('failed: swap');
   }
-  await fs.start(run, appDir);
-  await fs.remove(old);
-  return done('ok');
+  if (await fs.start(run, appDir)) {
+    await fs.remove(old);
+    return done('ok');
+  }
+  // The new build didn't keep running: the old one back in its place.
+  if (await fs.rename(appDir, failed) && await fs.rename(old, appDir)) {
+    await fs.remove(failed);
+    await fs.start(run, appDir);
+    return done('failed: crashed');
+  }
+  await fs.start('$old\\$exe', old);
+  return done('failed: lost');
 }
 
-/// [windowsSwap] in PowerShell, step for step.
+/// [windowsSwap] in PowerShell, step for step. Written with a byte order mark
+/// (see [windowsScriptBytes]): Windows PowerShell 5.1 reads a file without one
+/// in the system's ANSI code page, which mangles a path such as C:\Users\Zoë.
 @visibleForTesting
 String windowsSwapScript({
   required String appDir,
@@ -491,8 +525,7 @@ String windowsSwapScript({
   required String log,
   required String note,
 }) {
-  final next = '$appDir.new', old = '$appDir.old';
-  final run = '$appDir\\$exe';
+  final next = '$appDir.new', old = '$appDir.old', failed = '$appDir.failed';
   return '''
 Set-Location -LiteralPath \$env:TEMP
 \$log = ${_q(log)}
@@ -505,22 +538,37 @@ function Rename(\$from, \$to) {
   return \$false
 }
 function Remove(\$p) { if (Test-Path -LiteralPath \$p) { Remove-Item -LiteralPath \$p -Recurse -Force -ErrorAction SilentlyContinue } }
-function Run() { Start-Process -FilePath ${_q(run)} -WorkingDirectory ${_q(appDir)} }
+function Installer(\$from, \$to) {
+  try { Get-ChildItem -LiteralPath \$from -Filter 'unins*' -File -ErrorAction Stop | Copy-Item -Destination \$to -Force -ErrorAction Stop; return \$true } catch { Log "installer files: \$_"; return \$false }
+}
+function Run(\$dir) {
+  try { \$p = Start-Process -FilePath (Join-Path \$dir ${_q(exe)}) -WorkingDirectory \$dir -PassThru -ErrorAction Stop } catch { Log "start: \$_"; return \$false }
+  Start-Sleep -Seconds 15
+  return -not \$p.HasExited
+}
 Log "waiting for PID $pid"
 \$n = 0
 while ((Get-Process -Id $pid -ErrorAction SilentlyContinue) -and (\$n -lt 200)) { Start-Sleep -Milliseconds 300; \$n++ }
 if (Get-Process -Id $pid -ErrorAction SilentlyContinue) { Remove ${_q(next)}; Note 'failed: still-running'; exit }
 Remove ${_q(old)}
-if (-not (Rename ${_q(appDir)} ${_q(old)})) { Remove ${_q(next)}; Run; Note 'failed: in-use'; exit }
+Remove ${_q(failed)}
+if (-not (Installer ${_q(appDir)} ${_q(next)})) { Remove ${_q(next)}; Run ${_q(appDir)} | Out-Null; Note 'failed: installer'; exit }
+if (-not (Rename ${_q(appDir)} ${_q(old)})) { Remove ${_q(next)}; Run ${_q(appDir)} | Out-Null; Note 'failed: in-use'; exit }
 if (-not (Rename ${_q(next)} ${_q(appDir)})) {
-  if (-not (Rename ${_q(old)} ${_q(appDir)})) { Note 'failed: lost'; exit }
-  Remove ${_q(next)}; Run; Note 'failed: swap'; exit
+  if (-not (Rename ${_q(old)} ${_q(appDir)})) { Run ${_q(old)} | Out-Null; Note 'failed: lost'; exit }
+  Remove ${_q(next)}; Run ${_q(appDir)} | Out-Null; Note 'failed: swap'; exit
 }
-Run
-Remove ${_q(old)}
-Note 'ok'
+if (Run ${_q(appDir)}) { Remove ${_q(old)}; Note 'ok'; exit }
+if ((Rename ${_q(appDir)} ${_q(failed)}) -and (Rename ${_q(old)} ${_q(appDir)})) { Remove ${_q(failed)}; Run ${_q(appDir)} | Out-Null; Note 'failed: crashed'; exit }
+Run ${_q(old)} | Out-Null
+Note 'failed: lost'
 ''';
 }
+
+/// A PowerShell script as it's written to disk: UTF-8 with a byte order mark,
+/// which Windows PowerShell 5.1 needs to read anything but ASCII correctly.
+@visibleForTesting
+String windowsScriptBytes(String script) => '\uFEFF$script';
 
 /// What the last Windows update's helper noted, in words (null when it went
 /// well or there's nothing), and the note gone. The app's start shows it.
@@ -546,6 +594,7 @@ String? windowsUpdateNoteWords(String what) {
   return switch (w) {
     'failed: still-running' => tr.updateWinStillRunning,
     'failed: lost' => tr.updateWinLost,
+    'failed: crashed' => tr.updateWinCrashed,
     _ => tr.updateWinInUse,
   };
 }
