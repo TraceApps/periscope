@@ -1787,7 +1787,15 @@ function edgeStep() {
   }
   edgeFrame = requestAnimationFrame(edgeStep);
 }
-video.addEventListener('pointerleave', () => { edgeAt = null; });
+// Pushing against the top edge reaches the toolbar (and opens it): the
+// edge keeps going over it and its tab, as the app's and the web console's.
+// Anywhere else (a panel, a menu, out of the window) it stops.
+const barUnder = el => !!el?.closest?.('#bar, #tab');
+video.addEventListener('pointerleave', e => { if (!barUnder(e.relatedTarget)) edgeAt = null; });
+for (const el of [tab, bar]) {
+  el.addEventListener('pointermove', e => { if (pointsAsMouse(e, false) && !captured()) edgeFollow(e); });
+  el.addEventListener('pointerleave', e => { if (e.relatedTarget !== video && !barUnder(e.relatedTarget)) edgeAt = null; });
+}
 
 // The drawn pointer, for trackpad mode: the computer's own image when it
 // has sent one, an arrow until then.

@@ -2750,6 +2750,28 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   Offset? _edgeAt;
   int? _edgeFrame;
   final Stopwatch _edgeClock = Stopwatch();
+  final GlobalKey _desktopKey = GlobalKey();
+  final GlobalKey _barKey = GlobalKey();
+  final GlobalKey _barHandleKey = GlobalKey();
+
+  /// Whether [global] is over the toolbar or its handle.
+  bool _overBar(Offset global) => <GlobalKey>[_barKey, _barHandleKey].any((
+    k,
+  ) {
+    final box = k.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return false;
+    return (box.localToGlobal(Offset.zero) & box.size).contains(global);
+  });
+
+  /// Pushing against the top edge reaches the toolbar (and opens it): the
+  /// edge keeps going over it and its handle, as the web console's and the
+  /// viewer's. Anywhere else (a panel, out of the window) it stops.
+  void _edgeOverBar(PointerEvent e) {
+    if (e.kind != PointerDeviceKind.mouse || _mouseCaptured) return;
+    final box = _desktopKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached) return;
+    _edgeFollow(box.globalToLocal(e.position));
+  }
 
   void _edgeFollow(Offset local) {
     if (!_viewport.overflows || _monitorShown != null) {
@@ -5446,12 +5468,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                               duration: motion,
                               opacity: showChrome ? 1 : 0,
                               child: MouseRegion(
+                                key: _barKey,
                                 onEnter: (_) {
                                   _toolbarHovered = true;
                                   _barFold.hold();
                                 },
+                                onHover: _edgeOverBar,
                                 onExit: (_) {
                                   _toolbarHovered = false;
+                                  // Back on the desktop, its own hover
+                                  // takes the edge up again.
+                                  _edgeAt = null;
                                   _pokeChrome();
                                 },
                                 child: SessionToolbar(
@@ -5536,33 +5563,38 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                       left: 0,
                       right: 0,
                       child: Center(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _pokeChrome,
-                          child: Semantics(
-                            button: true,
-                            label: l.sessionShowToolbar,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: Tk.s5,
-                              ),
-                              // A recessed band of the connection's color at the
-                              // top edge, as the browser viewer's collapsed tab.
-                              child: Container(
-                                width: 72,
-                                height: 9,
-                                decoration: BoxDecoration(
-                                  color: switch (_quality) {
-                                    final q? => _qualityColor(
-                                      c,
-                                      q.level,
-                                    ).withValues(alpha: 0.9),
-                                    null => c.textPrimary.withValues(
-                                      alpha: 0.55,
+                        child: MouseRegion(
+                          key: _barHandleKey,
+                          onHover: _edgeOverBar,
+                          onExit: (_) => _edgeAt = null,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _pokeChrome,
+                            child: Semantics(
+                              button: true,
+                              label: l.sessionShowToolbar,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: Tk.s5,
+                                ),
+                                // A recessed band of the connection's color at the
+                                // top edge, as the browser viewer's collapsed tab.
+                                child: Container(
+                                  width: 72,
+                                  height: 9,
+                                  decoration: BoxDecoration(
+                                    color: switch (_quality) {
+                                      final q? => _qualityColor(
+                                        c,
+                                        q.level,
+                                      ).withValues(alpha: 0.9),
+                                      null => c.textPrimary.withValues(
+                                        alpha: 0.55,
+                                      ),
+                                    },
+                                    borderRadius: const BorderRadius.vertical(
+                                      bottom: Radius.circular(Tk.radiusSm),
                                     ),
-                                  },
-                                  borderRadius: const BorderRadius.vertical(
-                                    bottom: Radius.circular(Tk.radiusSm),
                                   ),
                                 ),
                               ),
@@ -5701,13 +5733,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   : SystemMouseCursors.none,
               // Captured or only watching, the pointer's drawn where the
               // computer has it.
-              onExit: (_) {
-                _edgeAt = null;
+              onExit: (e) {
+                if (!_overBar(e.position)) _edgeAt = null;
                 if (!_mouseCaptured && !_viewOnly) _mouseAt.value = null;
               },
               child: child,
             ),
             child: Listener(
+              key: _desktopKey,
               behavior: HitTestBehavior.opaque,
               onPointerDown: (e) {
                 if (_overlayPointers.contains(e.pointer)) return;

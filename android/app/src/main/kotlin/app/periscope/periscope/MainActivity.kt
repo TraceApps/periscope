@@ -595,69 +595,80 @@ class MainActivity : FlutterFragmentActivity() {
     override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
         if (padsWatch) notePad(event.device, event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK))
         if (padsOn && padMotion(event)) return true
-        val mouse = asMouse(event) ?: return super.dispatchGenericMotionEvent(event)
-        try {
-            return super.dispatchGenericMotionEvent(mouse)
-        } finally {
-            mouse.recycle()
-        }
+        return asMouse(event) { super.dispatchGenericMotionEvent(it) }
     }
 
-    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
-        val mouse = asMouse(event) ?: return super.dispatchTouchEvent(event)
-        try {
-            return super.dispatchTouchEvent(mouse)
-        } finally {
-            mouse.recycle()
-        }
-    }
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean =
+        asMouse(event) { super.dispatchTouchEvent(it) }
+
+    private val fingerMouse = FingerMouse()
 
     /**
      * A pointing device that Android reports as a mouse whose pointer is a
      * finger (a keyboard cover's touchpad, such as Samsung's Book Cover
-     * Keyboard, and some Bluetooth mice) reaches Flutter as touch, because
-     * Flutter takes the kind from the tool type alone (and drops the
-     * buttons of anything not a mouse): its hover then moved the computer's
-     * pointer while its clicks went where the trackpad cursor was, and a
-     * right click was lost. The same event as a mouse's, buttons kept, so
-     * it points and clicks as a mouse does whatever Touch Mode is set.
-     *
-     * Android's own two-finger swipe on a touchpad comes the same way, as
-     * one finger dragging with no button (classified TWO_FINGER_SWIPE):
-     * as a finger it moved the trackpad cursor (or dragged, in Direct)
-     * rather than scrolling. As a mouse with no button, Flutter makes it a
-     * trackpad's pan (as on a Chromebook), which the session scrolls with,
-     * as a laptop's touchpad does on a computer. Its other gestures (a
-     * pinch, which has two pointers and already zooms as fingers do; three
-     * and four-finger swipes, the system's) stay as Android sends them.
-     * Null when the event is left as it is.
+     * Keyboard, and some Bluetooth mice) reached Flutter as touch: its
+     * hover moved the computer's pointer while its clicks went where the
+     * trackpad cursor was, and its right button was lost. Its gestures go
+     * to [send] as a mouse's where FingerMouse says so (a click, Android
+     * 14's two-finger swipe, which Flutter then scrolls with as a
+     * trackpad's pan), buttons and batched moves kept; the rest as they
+     * came.
      */
-    private fun asMouse(e: android.view.MotionEvent): android.view.MotionEvent? {
-        if (!e.isFromSource(android.view.InputDevice.SOURCE_MOUSE) ||
-            e.isFromSource(android.view.InputDevice.SOURCE_TOUCHSCREEN)
-        ) return null
-        if (e.pointerCount != 1 || e.getToolType(0) != android.view.MotionEvent.TOOL_TYPE_FINGER) return null
-        if (android.os.Build.VERSION.SDK_INT >= 29 &&
-            e.classification != android.view.MotionEvent.CLASSIFICATION_NONE &&
-            e.classification != android.view.MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE
-        ) return null
-        when (e.actionMasked) {
-            android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE,
-            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL,
+    private inline fun asMouse(e: android.view.MotionEvent, send: (android.view.MotionEvent) -> Boolean): Boolean {
+        val action = when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> FingerMouse.Action.DOWN
+            android.view.MotionEvent.ACTION_MOVE -> FingerMouse.Action.MOVE
+            android.view.MotionEvent.ACTION_UP -> FingerMouse.Action.UP
+            android.view.MotionEvent.ACTION_CANCEL -> FingerMouse.Action.CANCEL
+            android.view.MotionEvent.ACTION_POINTER_DOWN -> FingerMouse.Action.POINTER_DOWN
+            android.view.MotionEvent.ACTION_POINTER_UP -> FingerMouse.Action.POINTER_UP
             android.view.MotionEvent.ACTION_HOVER_ENTER, android.view.MotionEvent.ACTION_HOVER_MOVE,
-            android.view.MotionEvent.ACTION_HOVER_EXIT, android.view.MotionEvent.ACTION_SCROLL -> {}
-            else -> return null
+            android.view.MotionEvent.ACTION_HOVER_EXIT -> FingerMouse.Action.HOVER
+            android.view.MotionEvent.ACTION_SCROLL -> FingerMouse.Action.SCROLL
+            else -> FingerMouse.Action.OTHER
         }
+        val classification = if (android.os.Build.VERSION.SDK_INT >= 29) e.classification else 0
+        val verdict = fingerMouse.decide(
+            action = action,
+            fingerMouse = e.isFromSource(android.view.InputDevice.SOURCE_MOUSE) &&
+                !e.isFromSource(android.view.InputDevice.SOURCE_TOUCHSCREEN),
+            pointers = e.pointerCount,
+            finger = e.getToolType(0) == android.view.MotionEvent.TOOL_TYPE_FINGER,
+            buttons = e.buttonState,
+            // MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE (Android 14).
+            swipe = classification == 3,
+            classified = classification != 0 && classification != 3,
+            deviceId = e.deviceId,
+            downTime = e.downTime,
+        )
+        return when (verdict) {
+            FingerMouse.Verdict.PASS -> send(e)
+            FingerMouse.Verdict.DROP -> true
+            FingerMouse.Verdict.MOUSE -> mouseCopy(e, e.action).let { try { send(it) } finally { it.recycle() } }
+            FingerMouse.Verdict.CANCEL_MOUSE ->
+                mouseCopy(e, android.view.MotionEvent.ACTION_CANCEL).let { try { send(it) } finally { it.recycle() } }
+        }
+    }
+
+    /** [e]'s first pointer as a mouse's, with [action], buttons and every
+     * batched sample kept. */
+    private fun mouseCopy(e: android.view.MotionEvent, action: Int): android.view.MotionEvent {
         val props = android.view.MotionEvent.PointerProperties()
         e.getPointerProperties(0, props)
         props.toolType = android.view.MotionEvent.TOOL_TYPE_MOUSE
-        val coords = android.view.MotionEvent.PointerCoords()
-        e.getPointerCoords(0, coords)
-        return android.view.MotionEvent.obtain(
-            e.downTime, e.eventTime, e.action, 1, arrayOf(props), arrayOf(coords),
-            e.metaState, e.buttonState, e.xPrecision, e.yPrecision,
+        val history = if (action == android.view.MotionEvent.ACTION_CANCEL) 0 else e.historySize
+        fun at(h: Int) = android.view.MotionEvent.PointerCoords().also {
+            if (h < history) e.getHistoricalPointerCoords(0, h, it) else e.getPointerCoords(0, it)
+        }
+        val copy = android.view.MotionEvent.obtain(
+            e.downTime, if (history > 0) e.getHistoricalEventTime(0) else e.eventTime, action, 1,
+            arrayOf(props), arrayOf(at(0)), e.metaState, e.buttonState, e.xPrecision, e.yPrecision,
             e.deviceId, e.edgeFlags, e.source, e.flags,
         )
+        for (h in 1..history) {
+            copy.addBatch(if (h < history) e.getHistoricalEventTime(h) else e.eventTime, arrayOf(at(h)), e.metaState)
+        }
+        return copy
     }
 
     private var mouse: MethodChannel? = null

@@ -1014,6 +1014,12 @@
     edgeFrame = requestAnimationFrame(edgeStep);
   }
   onDestroy(() => cancelAnimationFrame(edgeFrame));
+  // Pushing against the top edge reaches the toolbar (and opens it): the
+  // edge keeps going over it and its tab, as the app's and the viewer's.
+  // Anywhere else (a panel, a menu, out of the window) it stops.
+  const barUnder = (el) => !!el?.closest?.('.viewer .bar, .viewer .tab');
+  function barEdgeMove(e) { if (pointsAsMouse(e, false) && !mouseCaptured) edgeFollow(e); }
+  function barEdgeLeave(e) { if (!holder?.contains(e.relatedTarget) && !barUnder(e.relatedTarget)) edgeAt = null; }
   // The toolbar, as the viewer's and the app's: its tab opens it (a click,
   // or the mouse reaching it at the top edge), and it folds away 3 s after
   // the pointer leaves it, or at a press on the picture. Not while its menu
@@ -1085,9 +1091,11 @@
     };
     node.addEventListener('pointerenter', enter);
     node.addEventListener('pointerleave', leave);
+    node.addEventListener('pointermove', barEdgeMove);
+    node.addEventListener('pointerleave', barEdgeLeave);
     node.addEventListener('keydown', keys);
     node.addEventListener('focusout', out);
-    return { destroy: () => { node.removeEventListener('pointerenter', enter); node.removeEventListener('pointerleave', leave); node.removeEventListener('keydown', keys); node.removeEventListener('focusout', out); overBar = false; } };
+    return { destroy: () => { node.removeEventListener('pointerenter', enter); node.removeEventListener('pointerleave', leave); node.removeEventListener('pointermove', barEdgeMove); node.removeEventListener('pointerleave', barEdgeLeave); node.removeEventListener('keydown', keys); node.removeEventListener('focusout', out); overBar = false; } };
   }
   function pointerDown(e) {
     if (barOpen && pictured) closeBar();
@@ -1888,7 +1896,7 @@
     onkeydown={(e) => kbKey(e, true)} onkeyup={(e) => kbKey(e, false)} onpaste={paste}></textarea>
   <div class="holder" bind:this={holder} role="presentation"
     onpointerdown={pointerDown} onpointermove={pointerMove} onpointerup={pointerUp} onpointercancel={pointerUp}
-    onpointerleave={() => { edgeAt = null; }} oncontextmenu={(e) => e.preventDefault()}>
+    onpointerleave={(e) => { if (!barUnder(e.relatedTarget)) edgeAt = null; }} oncontextmenu={(e) => e.preventDefault()}>
     <canvas
       bind:this={canvas}
       tabindex="0"
@@ -1932,7 +1940,8 @@
   {#if stage === 'screen' && pictured}
     <button class="tab" type="button" aria-label={barOpen ? t('sessionHideToolbar') : t('sessionShowToolbar')} aria-expanded={barOpen}
       onpointerenter={(e) => { if (e.pointerType === 'mouse') openBar(); }}
-      onpointerleave={() => { if (barOpen && !menuOpen) barLater(); }}
+      onpointermove={barEdgeMove}
+      onpointerleave={(e) => { barEdgeLeave(e); if (barOpen && !menuOpen) barLater(); }}
       onclick={() => { if (barOpen) closeBar(); else openBar(); backToDesktop(); }}></button>
     {#if barOpen}
       <div class="bar" role="toolbar" aria-label={t('settingsRemoteDesktop')} bind:this={barEl} use:barEvents use:afterPress>

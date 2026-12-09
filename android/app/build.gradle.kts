@@ -76,4 +76,6 @@ dependencies {
     // The app lock's fingerprint prompt (local_auth) needs an AppCompat
     // theme, or it crashes on Android 8.
     implementation("androidx.appcompat:appcompat:1.7.1")
+    // FingerMouseTest (./gradlew :app:testDebugUnitTest).
+    testImplementation("junit:junit:4.13.2")
 }

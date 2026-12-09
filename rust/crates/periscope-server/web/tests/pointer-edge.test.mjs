@@ -79,3 +79,15 @@ test('the web desktop page and the viewer use them', () => {
   assert.match(viewerSource, /pointsAsMouse\(e, touched\.has\(e\.pointerId\)\)/);
   assert.match(viewerSource, /edgePush\(/);
 });
+
+test('the toolbar over the top edge keeps the edge going, on the web desktop page and in the viewer', () => {
+  // The edge state is only let go when the pointer leaves for something
+  // that isn't the toolbar or its tab.
+  assert.match(screen, /onpointerleave=\{\(e\) => \{ if \(!barUnder\(e\.relatedTarget\)\) edgeAt = null; \}\}/);
+  assert.match(screen, /const barUnder = \(el\) => !!el\?\.closest\?\.\('\.viewer \.bar, \.viewer \.tab'\);/);
+  assert.match(screen, /node\.addEventListener\('pointermove', barEdgeMove\);/);
+  assert.match(screen, /onpointermove=\{barEdgeMove\}/);
+  assert.match(viewerSource, /const barUnder = el => !!el\?\.closest\?\.\('#bar, #tab'\);/);
+  assert.match(viewerSource, /video\.addEventListener\('pointerleave', e => \{ if \(!barUnder\(e\.relatedTarget\)\) edgeAt = null; \}\);/);
+  assert.match(viewerSource, /for \(const el of \[tab, bar\]\) \{\n  el\.addEventListener\('pointermove', e => \{ if \(pointsAsMouse\(e, false\) && !captured\(\)\) edgeFollow\(e\); \}\);/);
+});
