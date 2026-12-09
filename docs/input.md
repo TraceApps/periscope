@@ -54,7 +54,11 @@ mouse left the pointer, when you use a finger again.
 Zoomed in, the picture stays still while the mouse moves over it, so zooming
 in makes the mouse more precise. To see more of the desktop, push the pointer
 against an edge of the screen: the picture scrolls that way, faster the
-closer to the edge. The same goes for the web console and the browser viewer.
+closer to the edge. Where the desktop doesn't reach the window's edge (the tab
+strip and sidebar on a tablet, a desktop app in a window), pushing on past it
+keeps scrolling at full speed until the pointer comes back over the desktop,
+you click something out there, or it leaves the window. The same goes for the
+web console and the browser viewer.
 
 **Remote Keyboard Layout** should match the layout the remote machine uses
 (US, German, French and eight more), so symbols land where the keycaps say.

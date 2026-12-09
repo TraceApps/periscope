@@ -1129,6 +1129,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       if (!_focus.hasFocus) _releaseHeldKeys();
     });
     FullScreen.instance.addListener(_updateKeyCapture);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_edgeBeyond);
     PictureInPicture.instance.addListener(_onPictureInPicture);
     unawaited(
       PictureInPicture.instance.supported.then((supported) {
@@ -1304,6 +1305,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _disposed = true;
     final edge = _edgeFrame;
     if (edge != null) WidgetsBinding.instance.cancelFrameCallbackWithId(edge);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_edgeBeyond);
     _captured.dispose();
     // Closed on purpose: the agent needn't keep anything (a virtual
     // display) for this session to come back to.
@@ -2737,6 +2739,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     // Reaching for the top edge is how the toolbar is asked for.
     if (local.dy < 36) _pokeChrome();
     _mousePoints(local);
+    _edgeArmed = true;
     _edgeFollow(local);
     final input = _input;
     if (input == null) return;
@@ -2771,6 +2774,59 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final box = _desktopKey.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.attached) return;
     _edgeFollow(box.globalToLocal(e.position));
+  }
+
+  /// The mouse was last on the desktop: gone on past its edge (a tab strip,
+  /// a sidebar, the rest of a window the desktop doesn't fill), it still
+  /// pushes against that edge, until it presses out there or leaves the
+  /// window.
+  bool _edgeArmed = false;
+
+  /// Where [global] is over the desktop, or null when the desktop isn't
+  /// laid out. Outside its bounds when the mouse is past an edge.
+  Offset? _onDesktop(Offset global) {
+    final box = _desktopKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box.globalToLocal(global);
+  }
+
+  bool _beyondDesktop(Offset global) {
+    final box = _desktopKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return false;
+    return !(Offset.zero & box.size).contains(box.globalToLocal(global));
+  }
+
+  /// Every pointer event in the window (a global route): the mouse past the
+  /// desktop's edge keeps the edge scroll going. Never claims anything, so
+  /// a tab or a sidebar takes its clicks as ever; a press there, leaving the
+  /// window or a dialog or menu on top stops it.
+  void _edgeBeyond(PointerEvent e) {
+    if (e.kind != PointerDeviceKind.mouse || !mounted) return;
+    if (e is PointerRemovedEvent) {
+      _edgeArmed = false;
+      _edgeAt = null;
+      return;
+    }
+    final beyond = _beyondDesktop(e.position);
+    if (e is PointerDownEvent) {
+      // Anything pressed waits for the mouse back over the desktop (a drag
+      // from the desktop is the desktop's own); out here it stops now.
+      _edgeArmed = false;
+      if (beyond) _edgeAt = null;
+      return;
+    }
+    if (e is! PointerHoverEvent && e is! PointerMoveEvent) return;
+    // Over the desktop, its own handlers have it.
+    if (!beyond || !_edgeArmed) return;
+    final local = _onDesktop(e.position);
+    if (local == null ||
+        _mouseCaptured ||
+        !isSessionVisible(context) ||
+        !(ModalRoute.isCurrentOf(context) ?? true)) {
+      _edgeAt = null;
+      return;
+    }
+    _edgeFollow(local);
   }
 
   void _edgeFollow(Offset local) {
@@ -5734,7 +5790,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               // Captured or only watching, the pointer's drawn where the
               // computer has it.
               onExit: (e) {
-                if (!_overBar(e.position)) _edgeAt = null;
+                // Past the edge, [_edgeBeyond] keeps it going.
+                if (!_overBar(e.position) && !_beyondDesktop(e.position)) {
+                  _edgeAt = null;
+                }
                 if (!_mouseCaptured && !_viewOnly) _mouseAt.value = null;
               },
               child: child,

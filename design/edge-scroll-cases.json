@@ -1,5 +1,5 @@
 {
-  "_doc": "A zoomed desktop under a mouse, one set of cases for every side: test/desktop_view_test.dart (the app), web/tests/pointer-edge.test.mjs (the web console and the browser viewer's copy). push: how far the picture moves in dt seconds with the pointer at, in an area (8% of the shorter side, at least 24 px, is the margin; 20 margins a second at the very edge; a frame counts at most 50 ms; the toolbar over the top edge doesn't stop it: the pointer over the toolbar or its tab still pushes). scroll: a DesktopView of remote in area at zoom, centered on center, after one edge scroll from the pointer at: its origin, whether it moved, and the remote pixel under the pointer.",
+  "_doc": "A zoomed desktop under a mouse, one set of cases for every side: test/desktop_view_test.dart (the app), web/tests/pointer-edge.test.mjs (the web console and the browser viewer's copy). push: how far the picture moves in dt seconds with the pointer at, in an area (8% of the shorter side, at least 24 px, is the margin; 20 margins a second at the very edge; a frame counts at most 50 ms; the toolbar over the top edge doesn't stop it: the pointer over the toolbar or its tab still pushes, and so does a mouse gone on past the desktop's edge, over a tab strip, a sidebar or the rest of the page, until it presses there or leaves the window). scroll: a DesktopView of remote in area at zoom, centered on center, after one edge scroll from the pointer at: its origin, whether it moved, and the remote pixel under the pointer.",
   "push": [
     { "name": "away from the edges, the picture stays still", "area": [1280, 800], "at": [640, 400], "dt": 0.016, "push": [0, 0] },
     { "name": "at the left edge, full speed right", "area": [1280, 800], "at": [0, 400], "dt": 0.016, "push": [20.48, 0] },
@@ -9,6 +9,7 @@
     { "name": "in the bottom right corner, both ways", "area": [1280, 800], "at": [1279, 799], "dt": 0.016, "push": [-20.48, -20.48] },
     { "name": "half way into the right margin", "area": [1280, 800], "at": [1247, 400], "dt": 0.016, "push": [-10.24, 0] },
     { "name": "past the edge counts as at it", "area": [1280, 800], "at": [-10, 400], "dt": 0.016, "push": [20.48, 0] },
+    { "name": "out over a tab strip and a sidebar, past the top left corner, full speed both ways", "area": [1280, 800], "at": [-300, -80], "dt": 0.016, "push": [20.48, 20.48] },
     { "name": "a stall never makes it jump", "area": [1280, 800], "at": [0, 400], "dt": 1, "push": [64, 0] },
     { "name": "a small window's margin is at least 24 px", "area": [200, 150], "at": [100, 0], "dt": 0.05, "push": [0, 24] }
   ],
