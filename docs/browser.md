@@ -107,6 +107,12 @@ On a touch screen it behaves like the app:
 A hardware keyboard sends every key to the computer, shortcuts included,
 except while you're typing in the page's own fields.
 
+A mouse, or a tablet keyboard cover's touchpad, points where it is and clicks
+there, whatever Touch Mode is set, as in the app; the trackpad cursor hides
+while it's used. Zoomed in, the picture stays still under the pointer and
+scrolls only when you push the pointer against an edge, faster the closer to
+the edge.
+
 ## Chat
 
 **Chat** in the toolbar talks to whoever's at the computer: say you're

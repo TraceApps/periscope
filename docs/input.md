@@ -45,8 +45,16 @@ tap Ctrl, then C, for Ctrl+C.
 ## Hardware keyboards and mice
 
 A Bluetooth or USB keyboard works as it would on a computer, shortcuts
-included, and hides the on-screen key bars. A mouse clicks, right-clicks and
-scrolls directly.
+included, and hides the on-screen key bars. A mouse, or a tablet keyboard
+cover's touchpad, points where it is and clicks there, whatever **Touch Mode**
+is set: left, right and middle buttons, and its wheel or two-finger scrolling.
+The trackpad cursor hides while the mouse is used and comes back, where the
+mouse left the pointer, when you use a finger again.
+
+Zoomed in, the picture stays still while the mouse moves over it, so zooming
+in makes the mouse more precise. To see more of the desktop, push the pointer
+against an edge of the screen: the picture scrolls that way, faster the
+closer to the edge. The same goes for the web console and the browser viewer.
 
 **Remote Keyboard Layout** should match the layout the remote machine uses
 (US, German, French and eight more), so symbols land where the keycaps say.

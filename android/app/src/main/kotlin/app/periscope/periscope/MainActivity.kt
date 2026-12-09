@@ -595,7 +595,69 @@ class MainActivity : FlutterFragmentActivity() {
     override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
         if (padsWatch) notePad(event.device, event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK))
         if (padsOn && padMotion(event)) return true
-        return super.dispatchGenericMotionEvent(event)
+        val mouse = asMouse(event) ?: return super.dispatchGenericMotionEvent(event)
+        try {
+            return super.dispatchGenericMotionEvent(mouse)
+        } finally {
+            mouse.recycle()
+        }
+    }
+
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        val mouse = asMouse(event) ?: return super.dispatchTouchEvent(event)
+        try {
+            return super.dispatchTouchEvent(mouse)
+        } finally {
+            mouse.recycle()
+        }
+    }
+
+    /**
+     * A pointing device that Android reports as a mouse whose pointer is a
+     * finger (a keyboard cover's touchpad, such as Samsung's Book Cover
+     * Keyboard, and some Bluetooth mice) reaches Flutter as touch, because
+     * Flutter takes the kind from the tool type alone (and drops the
+     * buttons of anything not a mouse): its hover then moved the computer's
+     * pointer while its clicks went where the trackpad cursor was, and a
+     * right click was lost. The same event as a mouse's, buttons kept, so
+     * it points and clicks as a mouse does whatever Touch Mode is set.
+     *
+     * Android's own two-finger swipe on a touchpad comes the same way, as
+     * one finger dragging with no button (classified TWO_FINGER_SWIPE):
+     * as a finger it moved the trackpad cursor (or dragged, in Direct)
+     * rather than scrolling. As a mouse with no button, Flutter makes it a
+     * trackpad's pan (as on a Chromebook), which the session scrolls with,
+     * as a laptop's touchpad does on a computer. Its other gestures (a
+     * pinch, which has two pointers and already zooms as fingers do; three
+     * and four-finger swipes, the system's) stay as Android sends them.
+     * Null when the event is left as it is.
+     */
+    private fun asMouse(e: android.view.MotionEvent): android.view.MotionEvent? {
+        if (!e.isFromSource(android.view.InputDevice.SOURCE_MOUSE) ||
+            e.isFromSource(android.view.InputDevice.SOURCE_TOUCHSCREEN)
+        ) return null
+        if (e.pointerCount != 1 || e.getToolType(0) != android.view.MotionEvent.TOOL_TYPE_FINGER) return null
+        if (android.os.Build.VERSION.SDK_INT >= 29 &&
+            e.classification != android.view.MotionEvent.CLASSIFICATION_NONE &&
+            e.classification != android.view.MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE
+        ) return null
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE,
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL,
+            android.view.MotionEvent.ACTION_HOVER_ENTER, android.view.MotionEvent.ACTION_HOVER_MOVE,
+            android.view.MotionEvent.ACTION_HOVER_EXIT, android.view.MotionEvent.ACTION_SCROLL -> {}
+            else -> return null
+        }
+        val props = android.view.MotionEvent.PointerProperties()
+        e.getPointerProperties(0, props)
+        props.toolType = android.view.MotionEvent.TOOL_TYPE_MOUSE
+        val coords = android.view.MotionEvent.PointerCoords()
+        e.getPointerCoords(0, coords)
+        return android.view.MotionEvent.obtain(
+            e.downTime, e.eventTime, e.action, 1, arrayOf(props), arrayOf(coords),
+            e.metaState, e.buttonState, e.xPrecision, e.yPrecision,
+            e.deviceId, e.edgeFlags, e.source, e.flags,
+        )
     }
 
     private var mouse: MethodChannel? = null

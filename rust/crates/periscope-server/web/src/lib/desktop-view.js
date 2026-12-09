@@ -5,6 +5,8 @@
 // The desktop is drawn at scale = fitScale * zoom with its top-left corner at
 // origin. zoom 1 is "fit": the whole desktop visible, letterboxed.
 
+import { edgePush } from './pointer-edge.js';
+
 export const MAX_ZOOM = 8;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -152,12 +154,16 @@ export class DesktopView {
     if (dx || dy) this.panBy(dx, dy);
   }
 
-  /** Places a zoomed desktop so the pointer's place in the viewer matches
-   *  its place on the desktop: a mouse needs no other way to pan. */
-  followPointer(x, y) {
-    const s = this.scale;
-    const axis = (pos, len, content) => (content <= len ? (len - content) / 2 : -(content - len) * clamp(pos / len, 0, 1));
-    this.origin = { x: axis(x, this.area.width, this.remote.width * s), y: axis(y, this.area.height, this.remote.height * s) };
+  /** A mouse at [x], [y] for [dt] seconds: zoomed in, the desktop scrolls
+   *  only while the pointer pushes against an edge (pointer-edge.js), so it
+   *  moves one to one over what shows. Whether the view moved, which puts
+   *  the pointer over another part of the desktop. */
+  edgeScroll(x, y, dt) {
+    if (!this.overflows) return false;
+    const before = this.origin;
+    const d = edgePush(x, y, this.area.width, this.area.height, dt);
+    this.panBy(d.x, d.y);
+    return this.origin.x !== before.x || this.origin.y !== before.y;
   }
 
   /** A desktop smaller than the area is centered; a larger one may not be

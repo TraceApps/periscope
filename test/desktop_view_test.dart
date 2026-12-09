@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -89,18 +91,63 @@ void main() {
       expect(p.dy, lessThanOrEqualTo(460.001));
     });
 
-    test('followPointer shows the far edge when the pointer is at it', () {
+    // The same cases as the web console's and the viewer's
+    // (web/tests/pointer-edge.test.mjs).
+    final cases =
+        jsonDecode(File('design/edge-scroll-cases.json').readAsStringSync())
+            as Map<String, dynamic>;
+    Offset at(List<dynamic> p) =>
+        Offset((p[0] as num).toDouble(), (p[1] as num).toDouble());
+    Size size(List<dynamic> p) =>
+        Size((p[0] as num).toDouble(), (p[1] as num).toDouble());
+    for (final c in (cases['push'] as List).cast<Map<String, dynamic>>()) {
+      test('edge push: ${c['name']}', () {
+        final p = DesktopView.edgePush(
+          at(c['at'] as List),
+          size(c['area'] as List),
+          (c['dt'] as num).toDouble(),
+        );
+        final want = at(c['push'] as List);
+        expect(p.dx, closeTo(want.dx, 0.001));
+        expect(p.dy, closeTo(want.dy, 0.001));
+      });
+    }
+    for (final c in (cases['scroll'] as List).cast<Map<String, dynamic>>()) {
+      test('edge scroll: ${c['name']}', () {
+        final v =
+            DesktopView(
+                remote: size(c['remote'] as List),
+                area: size(c['area'] as List),
+              )
+              ..setZoom((c['zoom'] as num).toDouble())
+              ..centerOn(at(c['center'] as List));
+        final pointer = at(c['at'] as List);
+        expect(v.edgeScroll(pointer, (c['dt'] as num).toDouble()), c['moved']);
+        final origin = at(c['origin'] as List);
+        expect(v.origin.dx, closeTo(origin.dx, 0.001));
+        expect(v.origin.dy, closeTo(origin.dy, 0.001));
+        final under = v.toRemote(pointer);
+        final want = at(c['under'] as List);
+        expect(under.dx, closeTo(want.dx, 0.001));
+        expect(under.dy, closeTo(want.dy, 0.001));
+      });
+    }
+
+    test('zoomed in, the pointer moves one to one over what shows', () {
       final v =
           DesktopView(
-              remote: const Size(1000, 1000),
-              area: const Size(500, 500),
+              remote: const Size(1920, 1080),
+              area: const Size(1280, 720),
             )
-            ..setZoom(2)
-            ..followPointer(const Offset(500, 500));
-      expect(v.contentRect.right, 500);
-      expect(v.contentRect.bottom, 500);
-      v.followPointer(Offset.zero);
-      expect(v.origin, Offset.zero);
+            ..setZoom(4)
+            ..centerOn(const Offset(960, 540));
+      final before = v.origin;
+      final a = v.toRemote(const Offset(400, 360));
+      final b = v.toRemote(const Offset(500, 360));
+      // 100 screen pixels at 8/3 screen pixels a desktop pixel.
+      expect(b.dx - a.dx, closeTo(37.5, 0.001));
+      expect(v.edgeScroll(const Offset(500, 360), 0.016), isFalse);
+      expect(v.origin, before);
     });
 
     test('actual size maps one remote pixel to one physical pixel', () {

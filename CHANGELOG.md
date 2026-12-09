@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **A tablet keyboard cover's touchpad clicks where its pointer is,** in the app: a touchpad (such as Samsung's Book Cover Keyboard) or mouse that Android reports as a finger used to click where the trackpad cursor was, so a click only worked after dragging a finger to the spot first, and its right button did nothing. It now points, clicks (left, right and middle) and scrolls as a mouse. In the browser viewer and the web desktop page, the computer's pointer now follows such a touchpad between clicks, where Chrome on Android says it's touch.
+
+### Changed
+
+- **A mouse points as a mouse whatever Touch Mode is set,** in the app, the browser viewer and the web desktop page: the drawn trackpad cursor hides once a mouse moves, and comes back where the mouse left the pointer when a finger is used.
+- **Zoomed in, the picture stays still while the mouse moves over it,** one to one, so zooming in makes the mouse more precise (it used to slide the whole picture with every move, several pixels a pixel at 4x). It scrolls only when the pointer pushes against an edge, faster the closer to the edge, as Microsoft's Remote Desktop does. In the app, the browser viewer and the web desktop page.
+
 ## [1.0.0-dev16] - 2026-12-03
 
 ### Security

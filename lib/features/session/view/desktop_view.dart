@@ -164,21 +164,44 @@ class DesktopView {
     if (dx != 0 || dy != 0) panBy(Offset(dx, dy));
   }
 
-  /// Positions a zoomed desktop so the pointer's place in the window matches
-  /// its place on the desktop: at the right edge of the window, the right edge
-  /// of the desktop is showing. A mouse needs no other way to pan.
-  void followPointer(Offset screen) {
-    final content = _remote * scale;
-    double axis(double pos, double areaLen, double contentLen) {
-      if (contentLen <= areaLen) return (areaLen - contentLen) / 2;
-      final t = (pos / areaLen).clamp(0.0, 1.0);
-      return -(contentLen - areaLen) * t;
+  /// How far in from each edge a zoomed desktop scrolls under a mouse: 8%
+  /// of the shorter side, at least 24 pixels.
+  static double edgeMargin(Size area) =>
+      math.max(24, 0.08 * math.min(area.width, area.height));
+
+  /// How far to move a zoomed desktop in [dt] seconds with a mouse at
+  /// [pointer] in [area]: toward the edge pushed against, 20 margins a
+  /// second at the very edge, less the less deep into the margin, nothing
+  /// away from the edges. A positive dx moves the desktop right, to show
+  /// more of its left. A frame counts at most 50 ms, so a stall never makes
+  /// it jump. The web console's and the viewer's pointer-edge.js, held to
+  /// the same cases (design/edge-scroll-cases.json).
+  static Offset edgePush(Offset pointer, Size area, double dt) {
+    final m = edgeMargin(area);
+    double depth(double p, double len) {
+      final near = math.max(0.0, p), far = math.max(0.0, len - 1 - p);
+      if (near < m) return (m - near) / m;
+      if (far < m) return -(m - far) / m;
+      return 0;
     }
 
-    _origin = Offset(
-      axis(screen.dx, _area.width, content.width),
-      axis(screen.dy, _area.height, content.height),
+    final step = 20 * m * dt.clamp(0.0, 0.05);
+    return Offset(
+      depth(pointer.dx, area.width) * step,
+      depth(pointer.dy, area.height) * step,
     );
+  }
+
+  /// A mouse at [pointer] for [dt] seconds: zoomed in, the desktop stays
+  /// still while the pointer moves over it, one to one (which is what
+  /// zooming in is for), and scrolls only while the pointer pushes against
+  /// an edge, as Microsoft's Remote Desktop does. Whether the view moved,
+  /// which puts the pointer over another part of the desktop.
+  bool edgeScroll(Offset pointer, double dt) {
+    if (!overflows) return false;
+    final before = _origin;
+    panBy(edgePush(pointer, _area, dt));
+    return _origin != before;
   }
 
   /// A desktop smaller than the area is centered; a larger one may not be

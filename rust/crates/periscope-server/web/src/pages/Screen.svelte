@@ -22,6 +22,7 @@
   import Reconnecting from '../lib/Reconnecting.svelte';
   import HostKeyAsk from '../lib/HostKeyAsk.svelte';
   import { DesktopView, minimap } from '../lib/desktop-view.js';
+  import { pointsAsMouse } from '../lib/pointer-edge.js';
   import { TouchInterpreter } from '../lib/touch.js';
   import { capture as captureKeyboard } from '../lib/soft-keyboard.js';
   import { LAYOUTS, guessLayout, strokeFor, ALT_GR, SHIFT } from '../lib/keyboard-layouts.js';
@@ -245,6 +246,8 @@
   const canCapture = typeof document !== 'undefined' && 'requestPointerLock' in Element.prototype
     && typeof matchMedia === 'function' && matchMedia('(any-pointer: fine)').matches;
   let mouseCaptured = $state(false);
+  // A mouse (or a touchpad) pointed last, not a finger: no trackpad cursor.
+  let mouseNow = $state(false);
   // Power and Browse Files go through SSH to the same machine.
   let powerOpen = $state(false);
   let sendInput = $state(null);
@@ -943,8 +946,10 @@
     return { x: Math.round(q.x), y: Math.round(q.y) };
   }
 
-  // The mouse (and a pen) as before: where it is, with its buttons. A zoomed
-  // desktop pans to follow it, as the app's does.
+  // The mouse (and a pen, and a touchpad hovering) as before: where it is,
+  // with its buttons, whatever Touch Mode is set. Zoomed in, the desktop
+  // stays still under it and scrolls only while it pushes against an edge
+  // (pointer-edge.js), as the app's and the viewer's.
   function mouse(e) {
     if (mouseCaptured) {
       // Captured: by how far it moved, one to one with what is on screen.
@@ -965,11 +970,10 @@
       send({ t: 'm', dx, dy, x: Math.round(virtual.x), y: Math.round(virtual.y), b: buttons });
       return;
     }
-    if (!view.isFitted) {
-      const p = local(e);
-      view.followPointer(p.x, p.y);
-      applyView();
-    }
+    // The trackpad cursor goes while a mouse points, and comes back where
+    // it left the computer's pointer when a finger moves it again.
+    mouseNow = true;
+    edgeFollow(e);
     if (viewOnly) return;
     buttons = e.buttons;
     // Where a captured mouse starts from.
@@ -977,6 +981,39 @@
     virtual = p;
     send({ t: 'p', ...p, b: e.buttons });
   }
+  // Where a mouse is while it may push against an edge of a zoomed
+  // desktop; a frame at a time, the desktop slides under it, and the
+  // computer's pointer goes where it now is.
+  let edgeAt = null, edgeFrame = 0, edgeLast = 0;
+  function edgeFollow(e) {
+    if (!view.overflows) { edgeAt = null; return; }
+    edgeAt = local(e);
+    if (edgeFrame) return;
+    edgeLast = performance.now();
+    edgeFrame = requestAnimationFrame(edgeStep);
+  }
+  function edgeStep() {
+    edgeFrame = 0;
+    if (!edgeAt || mouseCaptured) return;
+    const now = performance.now();
+    const dt = (now - edgeLast) / 1000;
+    edgeLast = now;
+    const moved = view.edgeScroll(edgeAt.x, edgeAt.y, dt);
+    // Away from the edges, or at the desktop's own: nothing until the mouse
+    // moves again. (A frame straight after the move, the clock not yet on,
+    // tries again.)
+    if (!moved && dt > 0) return;
+    if (moved) {
+      applyView();
+      if (!viewOnly) {
+        const q = view.toRemote(edgeAt.x, edgeAt.y);
+        virtual = { x: Math.round(q.x), y: Math.round(q.y) };
+        send({ t: 'p', ...virtual, b: buttons });
+      }
+    }
+    edgeFrame = requestAnimationFrame(edgeStep);
+  }
+  onDestroy(() => cancelAnimationFrame(edgeFrame));
   // The toolbar, as the viewer's and the app's: its tab opens it (a click,
   // or the mouse reaching it at the top edge), and it folds away 3 s after
   // the pointer leaves it, or at a press on the picture. Not while its menu
@@ -1056,6 +1093,7 @@
     if (barOpen && pictured) closeBar();
     menuOpen = false;
     if (e.pointerType === 'touch') {
+      mouseNow = false;
       // Taps belong to the desktop: the phone's keyboard stays up.
       e.preventDefault();
       if (!kbFocused) canvas?.focus({ preventScroll: true });
@@ -1069,7 +1107,9 @@
     mouse(e);
   }
   function pointerMove(e) {
-    if (e.pointerType === 'touch') return touch(e);
+    // A finger goes as touch; a touchpad that says it's touch while it
+    // hovers (a tablet's keyboard cover) points, as a mouse.
+    if (e.pointerType === 'touch' && !pointsAsMouse(e, interp.touches.has(e.pointerId))) return touch(e);
     if (e.target !== canvas) return;
     mouse(e);
   }
@@ -1848,7 +1888,7 @@
     onkeydown={(e) => kbKey(e, true)} onkeyup={(e) => kbKey(e, false)} onpaste={paste}></textarea>
   <div class="holder" bind:this={holder} role="presentation"
     onpointerdown={pointerDown} onpointermove={pointerMove} onpointerup={pointerUp} onpointercancel={pointerUp}
-    oncontextmenu={(e) => e.preventDefault()}>
+    onpointerleave={() => { edgeAt = null; }} oncontextmenu={(e) => e.preventDefault()}>
     <canvas
       bind:this={canvas}
       tabindex="0"
@@ -1863,7 +1903,7 @@
       onblur={letGo}
       onpaste={paste}
     ></canvas>
-    {#if stage === 'screen' && size.width && ((touchy && touchMode === 'trackpad' && !viewOnly) || mouseCaptured)}
+    {#if stage === 'screen' && size.width && ((touchy && touchMode === 'trackpad' && !viewOnly && !mouseNow) || mouseCaptured)}
       <!-- The trackpad cursor, and a captured mouse's: the computer's
            pointer picture, or an arrow. -->
       {#if cursorShape}

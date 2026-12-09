@@ -1,0 +1,20 @@
+{
+  "_doc": "A zoomed desktop under a mouse, one set of cases for every side: test/desktop_view_test.dart (the app), web/tests/pointer-edge.test.mjs (the web console and the browser viewer's copy). push: how far the picture moves in dt seconds with the pointer at, in an area (8% of the shorter side, at least 24 px, is the margin; 20 margins a second at the very edge; a frame counts at most 50 ms). scroll: a DesktopView of remote in area at zoom, centered on center, after one edge scroll from the pointer at: its origin, whether it moved, and the remote pixel under the pointer.",
+  "push": [
+    { "name": "away from the edges, the picture stays still", "area": [1280, 800], "at": [640, 400], "dt": 0.016, "push": [0, 0] },
+    { "name": "at the left edge, full speed right", "area": [1280, 800], "at": [0, 400], "dt": 0.016, "push": [20.48, 0] },
+    { "name": "half way into the margin, half speed", "area": [1280, 800], "at": [32, 400], "dt": 0.016, "push": [10.24, 0] },
+    { "name": "at the margin's inner edge, nothing", "area": [1280, 800], "at": [64, 400], "dt": 0.016, "push": [0, 0] },
+    { "name": "in the bottom right corner, both ways", "area": [1280, 800], "at": [1279, 799], "dt": 0.016, "push": [-20.48, -20.48] },
+    { "name": "half way into the right margin", "area": [1280, 800], "at": [1247, 400], "dt": 0.016, "push": [-10.24, 0] },
+    { "name": "past the edge counts as at it", "area": [1280, 800], "at": [-10, 400], "dt": 0.016, "push": [20.48, 0] },
+    { "name": "a stall never makes it jump", "area": [1280, 800], "at": [0, 400], "dt": 1, "push": [64, 0] },
+    { "name": "a small window's margin is at least 24 px", "area": [200, 150], "at": [100, 0], "dt": 0.05, "push": [0, 24] }
+  ],
+  "scroll": [
+    { "name": "inside, nothing moves", "remote": [1920, 1080], "area": [1280, 720], "zoom": 4, "center": [960, 540], "at": [640, 360], "dt": 0.016, "moved": false, "origin": [-1920, -1080], "under": [960, 540] },
+    { "name": "at the left edge it scrolls left", "remote": [1920, 1080], "area": [1280, 720], "zoom": 4, "center": [960, 540], "at": [0, 360], "dt": 0.016, "moved": true, "origin": [-1901.568, -1080], "under": [713.088, 540] },
+    { "name": "at the desktop's own edge, no further", "remote": [1920, 1080], "area": [1280, 720], "zoom": 4, "center": [0, 0], "at": [0, 0], "dt": 0.016, "moved": false, "origin": [0, 0], "under": [0, 0] },
+    { "name": "fitted, the edges do nothing", "remote": [1920, 1080], "area": [1280, 720], "zoom": 1, "center": [960, 540], "at": [0, 360], "dt": 0.016, "moved": false, "origin": [0, 0], "under": [0, 540] }
+  ]
+}

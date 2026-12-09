@@ -1718,22 +1718,76 @@ document.getElementById('fitBtn').addEventListener('click', () => { if (video.vi
 const keepActual = () => { if (view.actual && view.s !== 1) { const z = actualZoom(); view.min = Math.min(1, z); zoomAt(z / view.s, { x: fitted().W / 2, y: fitted().H / 2 }); } };
 video.addEventListener('resize', keepActual);
 addEventListener('resize', keepActual);
-// A zoomed picture follows the mouse, as the app's: where the pointer is
-// in the window is where it is on the picture, so at the window's right
-// edge the picture's right edge shows. A mouse needs no other way to pan.
-// (Before the input's own handler, which reads where the pointer lands.)
-video.addEventListener('pointermove', e => {
-  if (e.pointerType === 'touch' || view.s === 1 || document.pointerLockElement === video) return;
-  const { W, H, pw, ph, ox, oy } = fitted();
-  const axis = (pos, area, len, off) => {
-    const shown = len * view.s;
-    if (shown <= area) return (area - shown) / 2 - off * view.s;
-    return -(shown - area) * Math.min(1, Math.max(0, pos / area)) - off * view.s;
+// A mouse, as the app's and the web console's: a copy of the web console's
+// pointer-edge.js (kept the same by its test). Zoomed in, the picture stays
+// still while the pointer moves over it, one to one, and scrolls only while
+// the pointer pushes against an edge, a frame at a time, faster the deeper
+// into the edge's margin.
+// <pointer-edge>
+/** How far in from each edge a zoomed picture scrolls: 8% of the shorter
+ *  side, at least 24 pixels. */
+function edgeMargin(width, height) {
+  return Math.max(24, 0.08 * Math.min(width, height));
+}
+
+/** How far to move a zoomed picture in [dt] seconds with the pointer at
+ *  [x], [y] in an area [width] by [height]: toward the edge pushed against,
+ *  20 margins a second at the very edge, less the less deep into the margin,
+ *  nothing away from the edges. A positive x moves the picture right, to
+ *  show more of its left. A frame counts at most 50 ms, so a stall never
+ *  makes it jump. */
+function edgePush(x, y, width, height, dt) {
+  const m = edgeMargin(width, height);
+  const depth = (p, len) => {
+    const near = Math.max(0, p), far = Math.max(0, len - 1 - p);
+    if (near < m) return (m - near) / m;
+    if (far < m) return -(m - far) / m;
+    return 0;
   };
-  view.x = axis(e.clientX, W, pw, ox);
-  view.y = axis(e.clientY, H, ph, oy);
-  applyView();
-});
+  const step = 20 * m * Math.min(Math.max(0, dt), 0.05);
+  return { x: depth(x, width) * step, y: depth(y, height) * step };
+}
+
+/** Whether a pointer event moves the computer's pointer as a mouse's
+ *  does: a mouse or pen, or a "touch" with no button and no finger down
+ *  ([fingerDown] says whether this pointer has one), which is a touchpad
+ *  hovering. */
+function pointsAsMouse(e, fingerDown) {
+  return e.pointerType !== 'touch' || (!e.buttons && !fingerDown);
+}
+// </pointer-edge>
+// Where the mouse is while it may be pushing against an edge, and what to
+// do once the picture has slid under it (wireInput sends its new place).
+let edgeAt = null, edgeFrame = 0, edgeLast = 0, onEdgeScroll = () => {};
+function edgeFollow(e) {
+  if (view.s <= 1.001 || document.pointerLockElement === video) { edgeAt = null; return; }
+  edgeAt = { clientX: e.clientX, clientY: e.clientY };
+  if (edgeFrame) return;
+  edgeLast = performance.now();
+  edgeFrame = requestAnimationFrame(edgeStep);
+}
+function edgeStep() {
+  edgeFrame = 0;
+  if (!edgeAt || view.s <= 1.001 || document.pointerLockElement === video) return;
+  const now = performance.now();
+  const { W, H } = fitted();
+  const dt = (now - edgeLast) / 1000;
+  const d = edgePush(edgeAt.clientX, edgeAt.clientY, W, H, dt);
+  edgeLast = now;
+  if (d.x || d.y) {
+    const x = view.x, y = view.y;
+    panBy(d);
+    // At the desktop's own edge: no further.
+    if (view.x === x && view.y === y) return;
+    onEdgeScroll(edgeAt);
+  } else if (dt > 0) {
+    // Away from the edges: nothing until the mouse moves again. (A frame
+    // straight after the move, the clock not yet on, tries again.)
+    return;
+  }
+  edgeFrame = requestAnimationFrame(edgeStep);
+}
+video.addEventListener('pointerleave', () => { edgeAt = null; });
 
 // The drawn pointer, for trackpad mode: the computer's own image when it
 // has sent one, an arrow until then.
@@ -2286,6 +2340,8 @@ function wireTouch(send) {
       }
       touch.move(e.pointerId, { x: e.clientX, y: e.clientY });
     },
+    // A finger down on this pointer (a touchpad hovering has none).
+    has(id) { return touch.touches.has(id); },
     up(e) { if (e.pointerId === loupeFinger) hideLoupe(); touch.up(e.pointerId); },
     cancel(e) { if (e.pointerId === loupeFinger) hideLoupe(); touch.cancel(e.pointerId); },
   };
@@ -2322,11 +2378,28 @@ function wireInput(send, backlog, files) {
     }
     held = now;
   };
+  // The picture slid under a still mouse: it's over another spot now.
+  onEdgeScroll = e => {
+    const p = spot(e);
+    if (!p || captured()) return;
+    move = p;
+    if (!viewOnly) { const [x, y] = p.split(' ').map(Number); cursor = { x, y }; }
+    if (!scheduled) { scheduled = true; requestAnimationFrame(tick); }
+  };
   video.addEventListener('pointermove', e => {
-    if (e.pointerType === 'touch') { touched.move(e); return; }
-    // The mouse points for itself; trackpad mode's drawn pointer goes
-    // (captured, the drawn one is the computer's, and stays).
+    // A finger goes as touch; a touchpad that says it's touch while it
+    // hovers (a tablet's keyboard cover) points, as a mouse.
+    if (e.pointerType === 'touch' && !pointsAsMouse(e, touched.has(e.pointerId))) { touched.move(e); return; }
+    // The mouse points for itself, whatever Touch Mode is set; trackpad
+    // mode's drawn pointer goes, to come back where the mouse left the
+    // computer's pointer when a finger moves it again (captured, the drawn
+    // one is the computer's, and stays).
     if (pointerShown && !captured() && !viewOnly) { pointerShown = false; drawPointer(); }
+    if (!captured()) {
+      const r = !viewOnly && pictureRect();
+      if (r) cursor = { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.w)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.h)) };
+      edgeFollow(e);
+    }
     if (captured()) {
       // As the mouse moved, unscaled, as games want it; and a button
       // pressed or let go while another's held, which comes as a move.

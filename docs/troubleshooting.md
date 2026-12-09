@@ -217,6 +217,11 @@ backup, or someone used **Delete from the Server**, and an app from before
 1.0.0-dev16 can't sync to it without undoing that. Update the app on every
 device; update them before restoring a server.
 
+**A tablet's touchpad or mouse only clicks after a finger drag.** Apps up to
+1.0.0-dev16 took a keyboard cover's touchpad (such as
+Samsung's Book Cover Keyboard), and mice that Android reports as a finger,
+for a finger. Update the app: they now point and click as a mouse.
+
 **"The sync passphrase was changed on …"** Another device used **Change Sync
 Passphrase**. Turn syncing off and on again on this device with the new
 passphrase.

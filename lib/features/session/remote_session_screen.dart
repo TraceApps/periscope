@@ -1302,6 +1302,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   @override
   void dispose() {
     _disposed = true;
+    final edge = _edgeFrame;
+    if (edge != null) WidgetsBinding.instance.cancelFrameCallbackWithId(edge);
     _captured.dispose();
     // Closed on purpose: the agent needn't keep anything (a virtual
     // display) for this session to come back to.
@@ -2720,22 +2722,74 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   // Mouse --------------------------------------------------------------------
 
+  /// A mouse (or a touchpad) points where it is, whatever Touch Mode is
+  /// set: the trackpad cursor goes, and comes back where the mouse left the
+  /// computer's pointer when a finger moves it again.
+  void _mousePoints(Offset local) {
+    if (_viewOnly) return;
+    _cursor = _viewport.toRemote(local);
+    if (_cursorShown) setState(() => _cursorShown = false);
+  }
+
   void _mouseMove(Offset local) {
     // Only watching, the drawn pointer is the computer's, where it has it.
     if (!_viewOnly) _mouseAt.value = local;
     // Reaching for the top edge is how the toolbar is asked for.
     if (local.dy < 36) _pokeChrome();
+    _mousePoints(local);
+    _edgeFollow(local);
     final input = _input;
     if (input == null) return;
-    if (!_viewport.isFitted && _monitorShown == null) {
-      // A zoomed desktop pans with the pointer; see DesktopView.followPointer.
-      setState(() => _viewport.followPointer(local));
-    }
     input.moveTo(_viewport.toRemote(local));
+  }
+
+  // Zoomed in, the desktop stays still under the mouse, which moves one to
+  // one over what shows, and scrolls only while the pointer pushes against
+  // an edge, a frame at a time (DesktopView.edgeScroll), as the web
+  // console's and the viewer's.
+  Offset? _edgeAt;
+  int? _edgeFrame;
+  final Stopwatch _edgeClock = Stopwatch();
+
+  void _edgeFollow(Offset local) {
+    if (!_viewport.overflows || _monitorShown != null) {
+      _edgeAt = null;
+      return;
+    }
+    _edgeAt = local;
+    if (_edgeFrame != null) return;
+    _edgeClock
+      ..reset()
+      ..start();
+    _edgeFrame = WidgetsBinding.instance.scheduleFrameCallback(_edgeStep);
+  }
+
+  void _edgeStep(Duration _) {
+    _edgeFrame = null;
+    final at = _edgeAt;
+    if (!mounted || at == null || _mouseCaptured) return;
+    final dt = _edgeClock.elapsedMicroseconds / 1e6;
+    _edgeClock
+      ..reset()
+      ..start();
+    final moved = _viewport.edgeScroll(at, dt);
+    // Away from the edges, or at the desktop's own: nothing until the mouse
+    // moves again. (A frame straight after the move, the clock not yet on,
+    // tries again.)
+    if (!moved && dt > 0) return;
+    if (moved) {
+      setState(() {});
+      _pokeMinimap();
+      // The desktop slid under a still pointer: it's over another spot now.
+      _mousePoints(at);
+      _input?.moveTo(_viewport.toRemote(at));
+    }
+    _edgeFrame = WidgetsBinding.instance.scheduleFrameCallback(_edgeStep);
   }
 
   void _mouseButtons(PointerEvent e) {
     if (!_viewOnly) _mouseAt.value = e.localPosition;
+    _mousePoints(e.localPosition);
     final input = _input;
     if (input == null) return;
     // Some mice (and Android's injected clicks) press without saying which
@@ -5648,6 +5702,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               // Captured or only watching, the pointer's drawn where the
               // computer has it.
               onExit: (_) {
+                _edgeAt = null;
                 if (!_mouseCaptured && !_viewOnly) _mouseAt.value = null;
               },
               child: child,
