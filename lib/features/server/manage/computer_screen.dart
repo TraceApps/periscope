@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/route_front.dart';
 import '../../../core/widgets/periscope_mark.dart';
 
 import 'package:flutter/services.dart';
@@ -69,7 +70,7 @@ class _ComputerScreenState extends State<ComputerScreen>
       final state = WidgetsBinding.instance.lifecycleState;
       final shown =
           (state == null || state == AppLifecycleState.resumed) &&
-          (ModalRoute.of(context)?.isCurrent ?? true);
+          routeInFront(context);
       final fast =
           _running(data) ||
           (AppScope.of(context).server?.updatingAgent(widget.id) ?? false);

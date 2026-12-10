@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **Computers and a computer's page wait under a dialog again** on a wide window, in the app: with pages beside the sidebar, their checks went on behind an open dialog.
 - **Add This Computer belongs to the account it was made for,** in the app: after signing out, or into another account or server, Computers no longer keeps showing the old install command and asking after its link every 2 s. It also stops asking while the app is in the background or another place is showing (in the web console, while the tab is hidden), and starts again on coming back.
 - **"Continue here?" in an app session can be dismissed:** the notice offering a computer handed over through Periscope Help stays up to an hour, and now has an X, as the browser viewer's card does.
 - **A tablet keyboard cover's touchpad clicks where its pointer is,** in the app: a touchpad (such as Samsung's Book Cover Keyboard) or mouse that Android reports as a finger used to click where the trackpad cursor was, so a click only worked after dragging a finger to the spot first, and its right button did nothing. It now points, clicks (left, right and middle) and scrolls as a mouse. In the browser viewer and the web desktop page, the computer's pointer now follows such a touchpad between clicks, where Chrome on Android says it's touch.

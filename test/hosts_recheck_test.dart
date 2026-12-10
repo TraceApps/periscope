@@ -1,6 +1,7 @@
 // The app's saved hosts are checked again while their list is in sight (each
 // minute, on coming back to the app, on coming back to the page), as the web
 // console's are, and not while nobody can see the answer.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -68,6 +69,7 @@ void main() {
     WidgetTester tester, {
     bool automatic = true,
     ValueNotifier<int>? place,
+    bool beside = false,
   }) async {
     final probe = _Probe();
     final made = await tester.runAsync(() async {
@@ -95,7 +97,16 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: buildTheme(Brightness.dark),
-          home: place == null
+          home: beside
+              // As beside the sidebar: in the shell's own navigator, while
+              // dialogs open on the app's.
+              ? Navigator(
+                  pages: const <Page<Object?>>[
+                    MaterialPage<void>(child: HostsScreen()),
+                  ],
+                  onDidRemovePage: (_) {},
+                )
+              : place == null
               ? const HostsScreen()
               : ValueListenableBuilder<int>(
                   valueListenable: place,
@@ -188,6 +199,29 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(probe.rounds, 2);
+  });
+
+  testWidgets('not under a dialog, beside the sidebar too', (tester) async {
+    for (final beside in <bool>[false, true]) {
+      final probe = await open(tester, beside: beside);
+      expect(probe.rounds, 1);
+      final page = tester.element(find.byType(HostsScreen));
+      unawaited(
+        showDialog<void>(
+          context: page,
+          useRootNavigator: true,
+          builder: (_) => const AlertDialog(content: Text('Over it')),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(minutes: 3));
+      expect(probe.rounds, 1, reason: beside ? 'beside' : 'alone');
+      Navigator.of(page, rootNavigator: true).pop();
+      await tester.pump();
+      await tester.pump(const Duration(minutes: 1));
+      expect(probe.rounds, 2, reason: beside ? 'beside' : 'alone');
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('never by itself with Check Hosts Automatically off', (

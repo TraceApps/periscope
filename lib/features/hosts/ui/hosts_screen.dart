@@ -21,6 +21,7 @@ import '../../files/files_host.dart';
 import '../os_detection.dart';
 import '../../../app/app_commands.dart';
 import '../../../app/app_scope.dart';
+import '../../../core/widgets/route_front.dart';
 import '../../../core/widgets/edge_fade.dart';
 import '../../../core/widgets/settings_widgets.dart' show sectionHeadingStyle;
 import '../../../core/theme/theme.dart';
@@ -139,7 +140,7 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
   void _recheck({Duration after = Duration.zero}) {
     if (!mounted || !_inFront || !_shown || _probing) return;
     if (!AppScope.of(context).settings.probeOnLaunch) return;
-    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    if (!routeInFront(context)) return;
     final last = _checkedAt;
     if (last != null && clock.now().difference(last) < after) return;
     unawaited(_refresh(server: false));
