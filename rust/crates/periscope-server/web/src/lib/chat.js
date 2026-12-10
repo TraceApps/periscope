@@ -100,3 +100,24 @@ export function seenToSend(messages, lastSent) {
   }
   return null;
 }
+
+let audio = null;
+/// A soft two-note chime for a message (E5, then A5), quiet, as the app's
+/// and the viewer's. Browsers allow it once the page has been used.
+export function chime() {
+  try {
+    audio ??= new AudioContext();
+    const t0 = audio.currentTime;
+    for (const [start, len, hz] of [[0, 0.18, 659.25], [0.11, 0.3, 880]]) {
+      const o = audio.createOscillator();
+      const g = audio.createGain();
+      o.frequency.value = hz;
+      g.gain.setValueAtTime(0, t0 + start);
+      g.gain.linearRampToValueAtTime(0.14, t0 + start + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + start + len);
+      o.connect(g).connect(audio.destination);
+      o.start(t0 + start);
+      o.stop(t0 + start + len + 0.02);
+    }
+  } catch { /* no sound here */ }
+}
