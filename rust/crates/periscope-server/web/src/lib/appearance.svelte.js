@@ -51,12 +51,27 @@ export function resolvedTheme() {
   return darkQuery?.matches === false ? 'light' : 'dark';
 }
 
+// A remote desktop on the page: dark around the picture whatever the
+// theme, as the app's session and the browser viewer are (a light bar
+// glares over a desktop). See sessionDark.
+let sessionOn = false;
+
+/** A remote desktop session took the page ([on]) or left it: the page goes
+ *  dark meanwhile, the person's accent with it, and Pure Black where their
+ *  own theme is dark with it chosen. */
+export function sessionDark(on) {
+  if (sessionOn === on) return;
+  sessionOn = on;
+  apply();
+}
+
 /** The choices on the page: its theme, accent, black, size, spacing, motion. */
 export function apply() {
   const root = document.documentElement;
-  const theme = resolvedTheme();
+  const own = resolvedTheme();
+  const theme = sessionOn ? 'dark' : own;
   root.dataset.theme = theme;
-  root.toggleAttribute('data-black', theme === 'dark' && appearance.black);
+  root.toggleAttribute('data-black', own === 'dark' && appearance.black);
   root.toggleAttribute('data-compact', appearance.compact);
   root.toggleAttribute('data-calm', appearance.calm);
   root.style.zoom = appearance.scale === 1 ? '' : String(appearance.scale);

@@ -23,6 +23,7 @@
   import HostKeyAsk from '../lib/HostKeyAsk.svelte';
   import { DesktopView, minimap } from '../lib/desktop-view.js';
   import { pointsAsMouse } from '../lib/pointer-edge.js';
+  import { ARROW } from '../lib/cursor.g.js';
   import { TouchInterpreter } from '../lib/touch.js';
   import { capture as captureKeyboard } from '../lib/soft-keyboard.js';
   import { LAYOUTS, guessLayout, strokeFor, ALT_GR, SHIFT } from '../lib/keyboard-layouts.js';
@@ -37,8 +38,9 @@
   import { filesHostFor } from '../lib/power.js';
   import { sendPicture, smallPicture } from '../lib/picture.js';
   import { toast } from '../lib/toast.svelte.js';
+  import { sessionDark } from '../lib/appearance.svelte.js';
   import { menuKeys } from '../lib/menu-keys.js';
-  import { toolbarChord, barStep } from '../lib/bar-keys.js';
+  import { toolbarChord, cadChord, barStep } from '../lib/bar-keys.js';
   import { throughServer, rttText, rttLevel } from '../lib/round-trip.js';
   import * as sessionPrefs from '../lib/session-prefs.js';
   import DisconnectConfirm from '../lib/DisconnectConfirm.svelte';
@@ -82,6 +84,11 @@
   // page that says so, first try or a drop, as the app's (mayBeAsleep).
   let asleep = $state(false);
   let stage = $state('form');
+  // Dark around the picture (connecting, the desktop, why it ended),
+  // whatever the page's theme, as the app's session and the viewer are; the
+  // sign-in form before it is the console's own page.
+  $effect(() => sessionDark(stage !== 'form'));
+  onDestroy(() => sessionDark(false));
   let username = $state('');
   let password = $state('');
   let domain = $state('');
@@ -1043,6 +1050,25 @@
   // the pointer leaves it, or at a press on the picture. Not while its menu
   // is open, or while the pointer is on it.
   let overBar = false;
+  // More: under its button, its right edge on the button's, as the app's
+  // and the viewer's; on a phone, a sheet up from above the special keys.
+  let menuAt = $state(null);
+  let kbBarHeight = $state(0);
+  function toggleMenu() {
+    if (!menuOpen && moreBtn && viewerEl) {
+      const b = moreBtn.getBoundingClientRect();
+      const v = viewerEl.getBoundingClientRect();
+      menuAt = { top: Math.round(b.bottom - v.top + 8), right: Math.max(8, Math.round(v.right - b.right - 5)) };
+    }
+    menuOpen = !menuOpen;
+  }
+  // The bar slides down and fades in, and back up as it goes, as the
+  // app's; at once with less motion.
+  function barSlide(node) {
+    const calm = document.documentElement.hasAttribute('data-calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return { duration: calm ? 0 : 240, easing: (x) => 1 - (1 - x) ** 3,
+      css: (x) => `opacity: ${x}; transform: translate(-50%, ${(1 - x) * -60}px)` };
+  }
   function openBar() {
     clearTimeout(barTimer);
     barOpen = true;
@@ -1363,8 +1389,14 @@
     document.addEventListener('pointerlockchange', changed);
     return () => document.removeEventListener('pointerlockchange', changed);
   });
+  let cadEnd = false;
   function key(e, down) {
     if (down && toolbarChord(e) && pictured) { e.preventDefault(); barFromKeys(); return; }
+    // Ctrl+Alt+End: Ctrl+Alt+Del on the computer, which Windows keeps from
+    // every page, as in the app and Microsoft's Remote Desktop. Its End
+    // isn't the computer's when it's let go either.
+    if (down && cadChord(e) && pictured) { e.preventDefault(); cadEnd = true; if (!viewOnly) ctrlAltDel(); return; }
+    if (!down && cadEnd && (e.code === 'End' || e.key === 'End')) { e.preventDefault(); cadEnd = false; return; }
     // The page's own shortcuts stay with the page only when it isn't focused.
     if (viewOnly) { e.preventDefault(); return; }
     const k = { id: e.code || e.key, sym: keysym(e), code: scancode(e) };
@@ -1539,6 +1571,7 @@
     // The keyboard's own Shift: the characters already carry their case.
     if (e.key === 'Shift' || e.key === 'CapsLock') return;
     if (toolbarChord(e) && pictured) { e.preventDefault(); barFromKeys(); return; }
+    if (cadChord(e) && pictured) { e.preventDefault(); if (!viewOnly) ctrlAltDel(); return; }
     // AltGr's characters (Ctrl+Alt to Windows) are text, taken from the
     // field; so are Option's on a Mac or an iPad's keyboard (@, the euro
     // sign and brackets on German and French layouts), where Option is that
@@ -1616,7 +1649,7 @@
     document.addEventListener('paste', onPaste);
     return () => document.removeEventListener('paste', onPaste);
   });
-  function say(text, ms = 3500) {
+  function say(text, ms = 4000) {
     notice = text;
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(() => (notice = ''), ms);
@@ -1936,8 +1969,10 @@
         <img class="cursor" src={cursorShape.url} alt="" width={cursorShape.w} height={cursorShape.h}
           style:left="{cursorAt.x - cursorShape.hx}px" style:top="{cursorAt.y - cursorShape.hy}px">
       {:else}
-        <svg class="cursor" width="20" height="24" viewBox="0 0 20 24" aria-hidden="true" style:left="{cursorAt.x}px" style:top="{cursorAt.y}px">
-          <path d="M1.5 1.5v18.5l5-4.6 3.2 7 3.3-1.5-3.2-6.9h6.7z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round" />
+        <!-- One arrow on every side (design/cursor.json). -->
+        <svg class="cursor" width={ARROW.width} height={ARROW.height} viewBox="0 0 {ARROW.width} {ARROW.height}" aria-hidden="true"
+          style:left="{cursorAt.x - ARROW.hotX}px" style:top="{cursorAt.y - ARROW.hotY}px">
+          <path d={ARROW.d} fill={ARROW.fill} stroke={ARROW.edge} stroke-width={ARROW.edgeWidth} stroke-linejoin="round" />
         </svg>
       {/if}
     {/if}
@@ -1962,12 +1997,13 @@
       onpointerleave={(e) => { barEdgeLeave(e); if (barOpen && !menuOpen) barLater(); }}
       onclick={() => { if (barOpen) closeBar(); else openBar(); backToDesktop(); }}></button>
     {#if barOpen}
-      <div class="bar" role="toolbar" aria-label={t('settingsRemoteDesktop')} bind:this={barEl} use:barEvents use:afterPress>
+      <div class="bar" class:touch={coarse} role="toolbar" aria-label={t('settingsRemoteDesktop')} bind:this={barEl} use:barEvents use:afterPress transition:barSlide>
         <!-- One order across the app, the viewer and the web console: the
-             computer's name, then the view (View Only, Actual Size, Full
-             Screen), then input (Touch Mode, the keyboard, Special Keys),
-             Picture-in-Picture, the microphone, then More. (This path has no
-             quality indicator or Monitors; those are the agent viewer's.) -->
+             computer's name, View Only while watching, Touch Mode (touch
+             screens), the view (Actual Size, Full Screen), the keyboard and
+             Special Keys, Picture-in-Picture, the microphone, then More.
+             (This path has no signal or Monitors; those are the agent
+             viewer's.) -->
         <span class="host"><i class:live={size.width > 0} aria-hidden="true"></i><span>{host?.label ?? ''}</span></span>
         <span class="divider" aria-hidden="true"></span>
         {#if !wide && micShown && !viewOnly}
@@ -1979,6 +2015,12 @@
           <button class="icon" type="button" title={t('sessionViewOnlyBadge')} aria-label={t('sessionViewOnlyBadge')} aria-pressed="true"
             onclick={() => watchOnly(false)}><Icon name="eyeglasses" size={22} /></button>
         {/if}
+        {#if coarse && wide}
+          <button class="icon" type="button" title={touchMode === 'trackpad' ? t('sessionTouchTrackpad') : t('sessionTouchDirect')}
+            aria-label={touchMode === 'trackpad' ? t('sessionTouchTrackpad') : t('sessionTouchDirect')} onclick={toggleTouch}>
+            <Icon name={touchMode === 'trackpad' ? 'mouse' : 'hand-tap'} size={22} />
+          </button>
+        {/if}
         {#if wide}
         <button class="icon" type="button" title={shown.fitted ? t('sessionActualSize') : t('sessionFitToWindow')} aria-label={shown.fitted ? t('sessionActualSize') : t('sessionFitToWindow')}
           onclick={toggleZoom}><Icon name={shown.fitted ? 'arrows-in' : 'frame-corners'} size={22} /></button>
@@ -1986,12 +2028,6 @@
         {#if canFull && wide}
           <button class="icon" type="button" title={isFull ? t('sessionExitFullScreen') : t('sessionFullScreen')} aria-label={isFull ? t('sessionExitFullScreen') : t('sessionFullScreen')} onclick={fullscreen}>
             <Icon name={isFull ? 'corners-in' : 'corners-out'} size={22} /></button>
-        {/if}
-        {#if coarse && wide}
-          <button class="icon" type="button" title={touchMode === 'trackpad' ? t('sessionTouchTrackpad') : t('sessionTouchDirect')}
-            aria-label={touchMode === 'trackpad' ? t('sessionTouchTrackpad') : t('sessionTouchDirect')} onclick={toggleTouch}>
-            <Icon name={touchMode === 'trackpad' ? 'mouse' : 'hand-tap'} size={22} />
-          </button>
         {/if}
         {#if touchy && !keysOpen && wide}
           <!-- The key row has its own, by the keys. -->
@@ -2006,22 +2042,25 @@
           <button class="icon" type="button" title={t('sessionPictureInPicture')} aria-label={t('sessionPictureInPicture')} onclick={pip}><Icon name="picture-in-picture" size={22} /></button>
         {/if}
         {#if micShown && wide}{@render micButton()}{/if}
-        <button class="icon" type="button" title={t('commonMore')} aria-label={t('commonMore')} aria-haspopup="menu" aria-expanded={menuOpen} bind:this={moreBtn} onclick={() => (menuOpen = !menuOpen)}><Icon name="dots-three-vertical" size={22} /></button>
+        <button class="icon" type="button" title={t('commonMore')} aria-label={t('commonMore')} aria-haspopup="menu" aria-expanded={menuOpen} bind:this={moreBtn} onclick={toggleMenu}><Icon name="dots-three-vertical" size={22} /></button>
       </div>
       {#if menuOpen}
-        <div class="menu" role="menu" tabindex="-1" aria-label={t('commonMore')} use:menuKeys={{ onClose: () => (menuOpen = false), trigger: moreBtn, back: kbUp ? kbEl : canvas }} use:afterPress>
+        {#if !wide}<div class="scrim" aria-hidden="true" style:bottom="{keysOpen ? kbBarHeight : 0}px" onpointerdown={(e) => { e.preventDefault(); menuOpen = false; }}></div>{/if}
+        <div class="menu" class:sheet={!wide} role="menu" tabindex="-1" aria-label={t('commonMore')} style:top={wide && menuAt ? `${menuAt.top}px` : null} style:right={wide && menuAt ? `${menuAt.right}px` : null}
+          style:--kb="{keysOpen ? kbBarHeight : 0}px"
+          use:menuKeys={{ onClose: () => (menuOpen = false), trigger: moreBtn, back: kbUp ? kbEl : canvas }} use:afterPress>
           {#if !wide}
             <!-- On a phone, what the bar leaves out, in the wide bar's order
                  (the view, then input), as the app's and the viewer's. -->
+            {#if coarse}
+              <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; toggleTouch(); }}>
+                <Icon name={touchMode === 'trackpad' ? 'hand-tap' : 'mouse'} size={20} />{touchMode === 'trackpad' ? t('sessionTouchDirect') : t('sessionTouchTrackpad')}</button>
+            {/if}
             <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; toggleZoom(); }}>
               <Icon name={shown.fitted ? 'arrows-in' : 'frame-corners'} size={20} />{shown.fitted ? t('sessionActualSize') : t('sessionFitToWindow')}</button>
             {#if canFull}
               <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; fullscreen(); }}>
                 <Icon name={isFull ? 'corners-in' : 'corners-out'} size={20} />{isFull ? t('sessionExitFullScreen') : t('sessionFullScreen')}</button>
-            {/if}
-            {#if coarse}
-              <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; toggleTouch(); }}>
-                <Icon name={touchMode === 'trackpad' ? 'hand-tap' : 'mouse'} size={20} />{touchMode === 'trackpad' ? t('sessionTouchDirect') : t('sessionTouchTrackpad')}</button>
             {/if}
             {#if touchy && !keysOpen}
               <button class="item" role="menuitem" type="button" onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
@@ -2113,7 +2152,7 @@
     {#if notice}<div class="notice" role="status">{notice}</div>{/if}
     {#if keysOpen}
       <!-- Pressing a key here keeps the phone's keyboard where it is. -->
-      <div class="keybar" role="toolbar" aria-label={t('settingsShowKeyBar')} tabindex="-1"
+      <div class="keybar" role="toolbar" aria-label={t('settingsShowKeyBar')} tabindex="-1" bind:offsetHeight={kbBarHeight}
         onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
         onpointermove={keysEdgeMove} onpointerleave={barEdgeLeave}>
         {#if touchy}
@@ -2227,21 +2266,33 @@
   /* Only watching: a plain arrow, as in the app and the browser viewer. */
   canvas.view-only { cursor: default !important; }
   /* Recording: a badge in the corner below the toolbar, as the app's. */
-  .rec { position: absolute; top: 74px; left: 12px; z-index: 2; padding: var(--s1) 10px; border-radius: 999px; background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); color: var(--danger); font: 600 13px var(--font); font-variant-numeric: tabular-nums; }
+  .rec { position: absolute; top: 68px; left: 12px; z-index: 2; padding: var(--s1) 10px; border-radius: 999px; background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); color: var(--danger); font: 600 13px var(--font); font-variant-numeric: tabular-nums; }
   .rec { display: inline-flex; align-items: center; gap: 6px; }
   .rec i { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
-  /* The toolbar's tab: slim to see, a thumb's height to hit. */
-  .tab { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 88px; height: 44px; padding: 0; border: 0;
-    background: transparent; cursor: pointer; z-index: 2; }
-  .tab::before { content: ''; position: absolute; top: 0; left: 12px; right: 12px; height: 8px; border-radius: 0 0 var(--r-md) var(--r-md);
-    background: color-mix(in srgb, var(--text) 55%, transparent); }
-  /* No quality report here (only an agent sends one), so the band is
-     neutral, as the app's RDP and VNC handle and the viewer's before a report. */
-  .tab:hover::before, .tab:focus-visible::before { background: color-mix(in srgb, var(--text) 80%, transparent); }
-  .bar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: var(--s1);
-    border-radius: var(--r-md); background: color-mix(in srgb, var(--raised) 96%, transparent); border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); z-index: 2; max-width: calc(100vw - 16px); box-sizing: border-box; }
+  /* The toolbar put away: the viewer's tab, a band at the top edge sunk so
+     only a sliver shows, dropping a little under the pointer, in a quiet
+     neutral color (no quality report here; the app's and the viewer's are
+     neutral too). A thumb's height to hit. */
+  .tab { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 100px; height: 24px; padding: 0; border: 0;
+    background: transparent; cursor: pointer; z-index: 2; overflow: hidden; }
+  @media (pointer: coarse) { .tab { width: 112px; height: 44px; } }
+  .tab::before { content: ''; position: absolute; top: 0; left: calc(50% - 38px); width: 76px; height: 24px; border-radius: 0 0 var(--r-md) var(--r-md);
+    background: color-mix(in srgb, var(--text) 55%, transparent); box-shadow: var(--shadow-sm); transform: translateY(-15px);
+    transition: transform var(--quick) cubic-bezier(.2, .7, .2, 1); }
+  .tab:hover::before, .tab:focus-visible::before { transform: translateY(-5px); }
+  @media (prefers-reduced-motion: reduce) { .tab::before { transition: none; } }
+  /* Frosted, as the app's, with 12 px corners and full-strength icons;
+     compact with a mouse (it covers less of the picture), a finger's size on
+     a touch screen. 8 px from the top, as the app's and the viewer's. */
+  .bar { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: var(--s1);
+    border-radius: var(--r-md); background: color-mix(in srgb, var(--raised) 82%, transparent); border: 1px solid color-mix(in srgb, var(--border-strong) 70%, transparent);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--shadow-md); z-index: 2; max-width: calc(100vw - 16px); box-sizing: border-box; }
   .icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-md);
     background: transparent; color: var(--text); cursor: pointer; }
+  .bar .icon { width: 36px; height: 36px; }
+  .bar .icon :global(svg) { width: 20px; height: 20px; }
+  .bar.touch .icon { width: var(--min-tap); height: var(--min-tap); }
+  .bar.touch .icon :global(svg) { width: 22px; height: 22px; }
   .icon:hover, .icon[aria-expanded='true'] { background: var(--high); }
   /* On (the special keys shown, only watching), as the app's selected buttons. */
   .icon[aria-pressed='true'] { color: var(--accent); }
@@ -2249,13 +2300,17 @@
   /* The computer's name first, as on the app's toolbar: a dot that's green
      once the picture is here, then a line before the buttons. */
   .bar .host { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; padding: 0 var(--s2) 0 10px; }
-  .bar .host i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--offline); }
+  /* Before the first picture: a faint neutral grey, as on every side. */
+  .bar .host i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
   .bar .host i.live { background: var(--online); }
-  .bar .host span { min-width: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); font-weight: 600; }
+  .bar .host span { min-width: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+  .bar.touch .host span { font-size: var(--fs-body); }
   .bar .divider { flex: none; width: 1px; height: 22px; margin-right: 2px; background: var(--border-strong); }
   @media (max-width: 519px) { .bar .host span { max-width: 120px; } }
   .icon:focus-visible, .item:focus-visible, .tab:focus-visible, .keybar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .menu { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); min-width: 260px; max-width: calc(100vw - 16px); padding: 6px 0; border-radius: var(--r-md);
+  /* More: under its button, its right edge on the bar's (top and right set
+     as it opens); 20 px icons, 15 px words, 44 px rows. */
+  .menu { position: absolute; top: 60px; right: 8px; min-width: 250px; max-width: calc(100vw - 16px); padding: 6px 0; border-radius: var(--r-md);
     background: var(--raised); border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); z-index: 3; max-height: calc(100dvh - 90px); max-height: min(calc(100dvh - 90px), calc(100% - 76px)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
     padding-bottom: calc(6px + env(safe-area-inset-bottom));
     scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent;
@@ -2266,34 +2321,53 @@
       radial-gradient(farthest-side at 50% 0, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0)) top / 100% 12px no-repeat scroll,
       radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0)) bottom / 100% 12px no-repeat scroll,
       var(--raised); }
-  .item { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 44px; padding: 0 var(--s4); border: 0; background: transparent; color: var(--text);
+  .item { display: flex; align-items: center; justify-content: flex-start; gap: 14px; width: 100%; min-height: 44px; padding: 0 var(--s4); border: 0; background: transparent; color: var(--text);
     font: inherit; font-size: var(--fs-body); text-align: left; cursor: pointer; }
+  .item :global(svg) { flex: none; }
+  /* Not centered by the touch rule for icon buttons (app.css): a row's icon
+     and words start at its left. */
+  .menu .item { justify-content: flex-start; }
+  /* On a phone, a sheet up from the bottom of the picture: the special keys
+     stay below it, a scrim over the rest. */
+  .menu.sheet { top: auto !important; right: 0 !important; left: 0; bottom: var(--kb, 0px); min-width: 0; max-width: none; max-height: min(80%, calc(100% - var(--kb, 0px) - 72px));
+    border-radius: var(--r-lg) var(--r-lg) 0 0; border-bottom: 0; padding-top: 22px; box-shadow: var(--shadow-lg); animation: sheet-up var(--move) var(--ease); }
+  .menu.sheet::before { content: ''; position: absolute; top: 8px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--border-strong); }
+  .scrim { position: absolute; inset: 0; z-index: 3; background: rgb(0 0 0 / 0.5); animation: scrim-in var(--move) var(--ease); }
+  @keyframes sheet-up { from { transform: translateY(100%); } }
+  @keyframes scrim-in { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .menu.sheet, .scrim { animation: none; } }
+  :global([data-calm]) .menu.sheet, :global([data-calm]) .scrim { animation: none; }
   .item:hover:not(:disabled) { background: var(--high); }
   .item:disabled { opacity: 0.4; cursor: default; }
   .menu hr { margin: 6px 0; border: 0; border-top: 1px solid var(--border); }
   /* Performance: frosted, so it reads over a white window as well as a
      dark one, below the toolbar at the left, as the app's. */
-  .perf { position: absolute; left: 12px; top: 74px; z-index: 2; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--s3); border-radius: var(--r-md);
+  .perf { position: absolute; left: 12px; top: 68px; z-index: 2; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--s3); border-radius: var(--r-md);
     background: color-mix(in srgb, var(--raised) 90%, transparent); border: 1px solid var(--border); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); pointer-events: none; }
   /* The minimap: below the toolbar at the right, as the app's; what's off
      screen dimmed, what's on it outlined. */
-  .minimap { position: absolute; right: 12px; top: 74px; z-index: 2; border-radius: var(--r-sm); overflow: hidden; border: 1px solid rgb(255 255 255 / 0.3);
+  .minimap { position: absolute; right: 12px; top: 68px; z-index: 2; border-radius: var(--r-sm); overflow: hidden; border: 1px solid rgb(255 255 255 / 0.3);
     box-shadow: var(--shadow-md); background: #000; opacity: 0; pointer-events: none; transition: opacity var(--move) var(--ease); touch-action: none; cursor: grab; }
   .minimap.on { opacity: 1; pointer-events: auto; }
   .minimap canvas { display: block; width: 100%; height: 100%; }
   .minimap .seen { position: absolute; box-sizing: border-box; border: 1.5px solid var(--accent); border-radius: 3px; box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.45); }
   @media (prefers-reduced-motion: reduce) { .minimap { transition: none; } }
-  .perf.below-rec { top: 110px; }
+  .perf.below-rec { top: 104px; }
   .perf-row { display: flex; align-items: flex-end; gap: var(--s3); }
   .perf .cell { display: flex; flex-direction: column; gap: 1px; }
   .perf .k { font: 600 12px var(--font); color: var(--text-2); }
   .perf .v { display: inline-flex; align-items: center; gap: var(--s1); font: 600 12px var(--font); font-variant-numeric: tabular-nums; color: var(--text); }
-  .perf .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
+  .perf .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); }
   .perf .dot.good { background: var(--online); }
   .perf .dot.fair { background: var(--accent); }
   .perf .dot.poor { background: var(--danger); }
-  .notice { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: var(--s2) 14px; border-radius: var(--r-md);
-    background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); pointer-events: none; z-index: 2; font-size: var(--fs-body); text-align: center; }
+  /* What the session says: a pill at the top center below the toolbar, as
+     the app's and the viewer's. */
+  .notice { position: absolute; top: 68px; left: 50%; transform: translateX(-50%); max-width: min(440px, calc(100vw - 32px)); box-sizing: border-box; padding: var(--s2) 14px; border-radius: var(--r-md);
+    background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); pointer-events: none; z-index: 2; font-size: var(--fs-body); text-align: center;
+    animation: notice-in var(--move) var(--ease); }
+  @keyframes notice-in { from { opacity: 0; transform: translate(-50%, -8px); } }
+  @media (prefers-reduced-motion: reduce) { .notice { animation: none; } }
   .keybar { display: flex; gap: 6px; padding: 6px var(--s2) calc(6px + env(safe-area-inset-bottom)); overflow-x: auto; background: color-mix(in srgb, var(--raised) 94%, transparent);
     border-top: 1px solid var(--border); flex: none; -webkit-overflow-scrolling: touch; }
   .keybar button { flex: none; min-width: 44px; height: 38px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--raised); color: var(--text);
@@ -2301,7 +2375,7 @@
   .keybar button.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); }
   .keybar .sep { flex: none; width: 1px; background: var(--border-strong); margin: var(--s1) 2px; }
   .keybar button.kb { display: inline-flex; align-items: center; justify-content: center; }
-  .files { position: absolute; top: 74px; right: 12px; width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 100px); overflow: auto; z-index: 2;
+  .files { position: absolute; top: 68px; right: 12px; width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 100px); overflow: auto; z-index: 2;
     display: flex; flex-direction: column; gap: 10px; padding: 14px var(--s4); border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--raised); color: var(--text);
     box-shadow: var(--shadow-md); }
   .files-head { display: flex; flex-direction: column; gap: 2px; }
