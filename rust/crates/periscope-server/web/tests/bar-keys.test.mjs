@@ -1,15 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { toolbarChord, barStep } from '../src/lib/bar-keys.js';
+import { toolbarChord, cadChord, barStep } from '../src/lib/bar-keys.js';
 
 // The browser viewer is one page and can't import bar-keys.js: its copy
 // (between the bar-keys marks) is run through the same cases.
 const viewerSource = readFileSync(new URL('../../../periscope-agent/src/viewer.html', import.meta.url), 'utf8');
 const block = viewerSource.slice(viewerSource.indexOf('// <bar-keys>'), viewerSource.indexOf('// </bar-keys>'));
-const viewer = new Function(`${block}\nreturn { toolbarChord, barStep };`)();
+const viewer = new Function(`${block}\nreturn { toolbarChord, cadChord, barStep };`)();
 const ours = readFileSync(new URL('../src/lib/bar-keys.js', import.meta.url), 'utf8');
-const both = [['the web console', { toolbarChord, barStep }], ['the viewer', viewer]];
+const both = [['the web console', { toolbarChord, cadChord, barStep }], ['the viewer', viewer]];
 
 test("the viewer's copy is the web console's, word for word", () => {
   const mine = ours.slice(ours.indexOf('// <bar-keys>'), ours.indexOf('// </bar-keys>'));
@@ -32,6 +32,20 @@ for (const [side, k] of both) {
     const altGr = { ctrlKey: true, altKey: true, key: 'Home', code: 'Home', getModifierState: (m) => m === 'AltGraph' };
     assert.equal(k.toolbarChord(altGr), false);
     assert.equal(k.toolbarChord({ ...altGr, getModifierState: () => false }), true);
+  });
+
+  test(`Ctrl+Alt+End is Ctrl+Alt+Del's, and nothing near it is (${side})`, () => {
+    assert.equal(k.cadChord({ ctrlKey: true, altKey: true, key: 'End', code: 'End' }), true);
+    // The number pad's End (Num Lock off).
+    assert.equal(k.cadChord({ ctrlKey: true, altKey: true, key: 'End', code: 'Numpad1' }), true);
+    assert.equal(k.cadChord({ ctrlKey: true, altKey: false, key: 'End', code: 'End' }), false);
+    assert.equal(k.cadChord({ ctrlKey: false, altKey: true, key: 'End', code: 'End' }), false);
+    assert.equal(k.cadChord({ ctrlKey: true, altKey: true, shiftKey: true, key: 'End', code: 'End' }), false);
+    assert.equal(k.cadChord({ ctrlKey: true, altKey: true, metaKey: true, key: 'End', code: 'End' }), false);
+    assert.equal(k.cadChord({ ctrlKey: true, altKey: true, key: 'Home', code: 'Home' }), false);
+    assert.equal(k.cadChord({ key: 'End', code: 'End' }), false);
+    const altGr = { ctrlKey: true, altKey: true, key: 'End', code: 'End', getModifierState: (m) => m === 'AltGraph' };
+    assert.equal(k.cadChord(altGr), false);
   });
 
   test(`arrows go along the bar and round its ends (${side})`, () => {
