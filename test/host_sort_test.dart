@@ -8,9 +8,9 @@ import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/features/hosts/data/host_sort.dart';
 
 void main() {
-  final cases =
-      jsonDecode(File('design/host-sort-cases.json').readAsStringSync())
-          as Map<String, Object?>;
+  final cases = jsonDecode(
+    File('design/host-sort-cases.json').readAsStringSync(),
+  ) as Map<String, Object?>;
   final machines = <SortKey>[
     for (final m in (cases['machines']! as List).cast<Map<String, Object?>>())
       SortKey(

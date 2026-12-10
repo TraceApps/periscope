@@ -1,7 +1,7 @@
 <!-- A button that opens a short menu of actions, as the app's popup menus
      ("…" on a host or a group heading). Closes on a choice, Escape, or a
      click anywhere else. items: [{ label, icon?, run, danger?, checked? }],
-     '-' between groups; an item with checked (true or false) is a choice,
+     '-' between groups, { heading } over one; an item with checked (true or false) is a choice,
      ticked when it's the one on, and with multi too one of several that can
      be on at once (the menu stays open to pick more). -->
 <script>
@@ -42,9 +42,11 @@
   {#if open}
     <!-- svelte-ignore a11y_interactive_supports_focus -->
     <div class="menu" class:start={align === 'start'} role="menu" aria-label={label} onkeydown={arrows}>
-      {#each items as it, i (it === '-' ? `-${i}` : it.label)}
+      {#each items as it, i (it === '-' ? `-${i}` : it.heading ? `h-${i}` : it.label)}
         {#if it === '-'}
           <hr>
+        {:else if it.heading}
+          <span class="heading" role="presentation">{it.heading}</span>
         {:else if it.checked !== undefined}
           <button type="button" role={it.multi ? 'menuitemcheckbox' : 'menuitemradio'} aria-checked={it.checked}
             onclick={() => { if (!it.multi) open = false; it.run(); }}>
@@ -64,6 +66,7 @@
   .wrap { position: relative; display: inline-flex; }
   .menu.start { right: auto; left: 0; }
   .menu hr { border: 0; border-top: 1px solid var(--border); margin: 6px var(--s1); }
+  .heading { padding: 6px 10px 2px; font-size: var(--fs-caption); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); }
   .tick { display: inline-flex; width: 16px; color: var(--accent); }
   /* A filter that's narrowing the list: tinted, as the chips are. */
   .icon.on, .button.on { background: var(--accent-muted); border-color: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent); }

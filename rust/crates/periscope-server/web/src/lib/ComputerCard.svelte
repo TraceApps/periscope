@@ -115,10 +115,12 @@
 {/snippet}
 
 {#snippet pick()}
-  {#if onPick}
+  <!-- Rows: the box only while choosing, as the app's (Select in a card's
+       menu starts it); a card's, also on hover. -->
+  {#if onPick && (view === 'grid' || selecting || picked)}
     <!-- The label is the box's tap area on a touch screen (44 px). -->
     <label class="pickhit"><input class="pick" type="checkbox" aria-label={t('computersSelectOne', { name: item.name })} checked={picked} onchange={(e) => onPick(e.currentTarget.checked)}></label>
-  {:else if slot && view !== 'grid'}
+  {:else if slot && selecting && view !== 'grid'}
     <span class="pick" aria-hidden="true"></span>
   {/if}
 {/snippet}
@@ -177,10 +179,10 @@
   <!-- Dragging is the mouse's shortcut; the keyboard has Move to Group in
        its menu and the selection. -->
   <!-- svelte-ignore a11y_interactive_supports_focus -->
-  <div class="compact" class:picked role="row" draggable={drag ? 'true' : undefined}
+  <div class="compact" class:picked class:selecting role="row" draggable={drag ? 'true' : undefined}
     ondragstart={drag ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.name); drag.start(); } : undefined}
     ondragend={drag ? () => drag.end() : undefined}>
-    <span class="c-pick" role="cell">{@render pick()}</span>
+    {#if selecting}<span class="c-pick" role="cell">{@render pick()}</span>{/if}
     <span class="c-name" role="cell">{@render mark(22)}<span class="c-stack">{@render name()}{#if item.owner}<span class="owner">{item.owner}</span>{/if}</span></span>
     <span class="kind-word" role="cell">{@render syncMark(12)}{KINDS[item.kind] ?? item.kind}</span>
     <span class="meta" role="cell">{meta}</span>
@@ -246,7 +248,8 @@
   .card .pickhit { position: absolute; top: 8px; left: 8px; z-index: 1; }
   .card .pick { opacity: 0; }
   .card:hover .pick, .card:focus-within .pick, .card.selecting .pick, .card.picked .pick { opacity: 1; }
-  @media (hover: none) { .card .pick { opacity: 1; } }
+  /* A touch screen has no hover: only while choosing. */
+  @media (hover: none) { .card:not(.selecting):not(.picked) .pickhit { display: none; } }
   .pickhit { position: relative; display: inline-flex; flex: none; cursor: pointer; }
   @media (pointer: coarse) { .pickhit::after { content: ''; position: absolute; inset: -13px; } }
   .card.picked .lens { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-muted); }
@@ -305,7 +308,11 @@
   /* Compact: one line, the columns the old table had. */
   .compact { display: grid; grid-template-columns: 26px minmax(200px, 2.4fr) 64px minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(80px, 0.8fr) 140px;
     align-items: center; gap: 14px; min-height: 52px; padding: 0 14px; border-bottom: 1px solid var(--border); font-size: var(--fs-body); }
+  /* No box column until choosing, as the app's. */
+  .compact:not(.selecting) { grid-template-columns: minmax(200px, 2.4fr) 64px minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(80px, 0.8fr) 140px; }
   .compact.picked { background: var(--accent-muted); }
+  /* Its kind as a pill, as the app's. */
+  .compact .kind-word { justify-self: start; padding: 1px 7px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); color: var(--text-2); }
   .compact .meta { margin-left: 0; }
   .c-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .c-status { display: flex; min-width: 0; }
@@ -313,7 +320,9 @@
   .compact .acts { justify-content: flex-end; }
   @media (max-width: 900px) {
     .compact { grid-template-columns: 24px minmax(0, 1fr) auto; }
-    .compact > :nth-child(3), .compact > :nth-child(4), .compact > :nth-child(6) { display: none; }
-    .compact > :nth-child(5) { grid-column: 2; }
+    .compact:not(.selecting) { grid-template-columns: minmax(0, 1fr) auto auto; }
+    .compact.selecting > :nth-child(3), .compact.selecting > :nth-child(4), .compact.selecting > :nth-child(6) { display: none; }
+    .compact.selecting > :nth-child(5) { grid-column: 2; }
+    .compact:not(.selecting) > :nth-child(2), .compact:not(.selecting) > :nth-child(3), .compact:not(.selecting) > :nth-child(5) { display: none; }
   }
 </style>

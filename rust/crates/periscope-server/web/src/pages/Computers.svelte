@@ -147,6 +147,9 @@
   // ---- Choices, this browser's ----
   const remembered = (k, fallback) => { try { return localStorage.getItem(k) ?? fallback; } catch { return fallback; } };
   const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
+  const STATUS = [['all', t('statusAll')], ['online', t('statusOnline')], ['in-use', t('statusInUse')], ['asleep', t('statusAsleep')], ['offline', t('statusOffline')]];
+  // Up to how many tags show as chips, as the app's (tagChipsMax).
+  const TAG_CHIPS = 8;
   const SORTS = [['recent', t('hostsSortRecent')], ['name', t('hostsSortName')], ['status', t('hostsSortStatus')], ['added', t('hostsSortAdded')]];
   const VIEWS = [['auto', t('commonAutomatic'), 'arrows-out-simple'], ['grid', t('settingsGrid'), 'grid-four'], ['list', t('settingsList'), 'rows'], ['compact', t('settingsListDense'), 'list-dashes']];
   // The kinds in the app's order, each with the icon its cards have; the
@@ -324,6 +327,13 @@
       .filter(Boolean).join(', ');
   });
   const nothing = $derived(devices && hosts && !devices.length && !hosts.length);
+
+  const filtering = $derived(searching || tagsOn > 0);
+  const sortItems = () => SORTS.map(([k, label]) => ({ label, checked: sort === k, run: () => { sort = k; remember('periscope-host-sort', k); } }));
+  const viewItems = () => [...VIEWS.map(([k, label, icon]) => ({ label, icon, checked: viewChoice === k, run: () => { viewChoice = k; remember('periscope-view', k); } })),
+    '-',
+    { label: t('settingsPreviews'), checked: showPreviews, multi: true, run: () => { showPreviews = !showPreviews; remember('periscope-previews', showPreviews ? '1' : '0'); } },
+    { label: t('settingsShowGroups'), checked: showGroups, multi: true, run: () => { showGroups = !showGroups; remember('periscope-groups', showGroups ? '1' : '0'); } }];
 
   function clearFilters() {
     query = '';
@@ -734,8 +744,11 @@
     // as the app's menu: its files (a desktop's over SSH on the same machine)
     // and Power, each signed in to with one's own password. Wake is the
     // owner's: the MAC isn't shown to others.
-    items.push({ label: t('navFiles'), icon: 'folder-open', run: () => openHost(h, 'files') });
-    if (h.mine && h.options?.mac && reach[h.id] !== true) items.push({ label: t('commonWake'), icon: 'lightning', run: () => wakeHost(h) });
+    // An SFTP host opens its files already: no Files of its own, as the app's.
+    if (h.protocol !== 'sftp') items.push({ label: t('navFiles'), icon: 'folder-open', run: () => openHost(h, 'files') });
+    // Yours with no MAC yet: Set Up Wake-on-LAN (its editor), as the app's.
+    if (h.mine && !h.options?.mac) items.push({ label: t('hostSetUpWake'), icon: 'wrench', run: () => (editing = h) });
+    else if (h.mine && h.options?.mac && reach[h.id] !== true) items.push({ label: t('commonWake'), icon: 'lightning', run: () => wakeHost(h) });
     items.push({ label: t('powerMenu'), icon: 'plug-charging', run: () => { poweringDevice = null; powering = h; } });
     if (!h.mine) return items;
     items.push('-',
@@ -848,7 +861,7 @@
 <PageHead title={t('navHosts')} intro={summary}>
   {#snippet actions()}
     {#if wakeReady.length || wakeNotSetUp.length}
-      <button class="button wake-button" type="button" title={t('wakeScreenTitle')} aria-label={t('wakeScreenTitle')} onclick={() => (wakeOpen = true)}><Icon name="lightning" size={18} /></button>
+      <button class="button label-wide" type="button" title={t('wakeScreenTitle')} aria-label={t('commonWake')} onclick={() => (wakeOpen = true)}><Icon name="lightning" size={18} /><span class="label">{t('commonWake')}</span></button>
     {/if}
     <button class="button label-wide" type="button" aria-label={t('serverHelpSomeone')} title={t('serverHelpSomeone')} onclick={() => (helping = true)}><Icon name="headset" size={18} /><span class="label">{t('serverHelpSomeone')}</span></button>
     {#if !nothing}
@@ -886,34 +899,46 @@
       <input type="search" placeholder={t('computersSearch')} bind:value={query}
         title={t('computersSearchTip')}>
     </label>
-    <Segmented label={t('hostsStatus')} value={show} onchange={(v) => (show = v)} small
-      options={[{ value: 'all', label: t('statusAll') }, { value: 'online', label: t('statusOnline') }, { value: 'in-use', label: t('statusInUse') }, { value: 'asleep', label: t('statusAsleep') }, { value: 'offline', label: t('statusOffline') }]} />
+    {#if !narrow}
+      <Segmented label={t('hostsStatus')} value={show} onchange={(v) => (show = v)} small
+        options={STATUS.map(([value, label]) => ({ value, label }))} />
+    {/if}
     <div class="menus">
+      <!-- A phone: Status as a menu, as the app's, so the filters are one row. -->
+      {#if narrow}
+        <MenuButton label={t('hostsStatus')} icon="funnel" text={show === 'all' ? t('hostsStatus') : STATUS.find(([k]) => k === show)[1]} on={show !== 'all'} align="start"
+          items={STATUS.map(([k, label]) => ({ label, checked: show === k, run: () => (show = k) }))} />
+      {/if}
       {#if presentKinds.length > 1}
-        <MenuButton label={t('hostsType')} icon={kinds.length === 1 ? KINDS.find(([k]) => k === kinds[0])[2] : 'shapes'} text={narrow ? '' : kinds.length ? KINDS.filter(([k]) => kinds.includes(k)).map(([, l]) => l).join(', ') : t('hostsType')} on={kinds.length > 0} align="start"
+        <MenuButton label={t('hostsType')} icon={kinds.length === 1 ? KINDS.find(([k]) => k === kinds[0])[2] : 'shapes'} text={kinds.length ? KINDS.filter(([k]) => kinds.includes(k)).map(([, l]) => l).join(', ') : t('hostsType')} on={kinds.length > 0} align="start"
           items={presentKinds.map(([k, label, icon]) => ({ label, icon, checked: kinds.includes(k), multi: true,
             run: () => (kinds = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k]) }))} />
       {/if}
-      {#if allTags.length > 8}
-        <MenuButton label={t('hostsTags')} icon="tag" text={narrow ? '' : tagsOn === 1 ? t('hostsTagFilter', { tag: allTags.find(tagOn) }) : tagsOn ? t('hostsTagsCount', { count: tagsOn }) : t('hostsTags')} on={tagsOn > 0} align="start"
+      <!-- Many tags, or a phone: one Tags menu; a few, chips below. -->
+      {#if allTags.length > TAG_CHIPS || (narrow && allTags.length)}
+        <MenuButton label={t('hostsTags')} icon="tag" text={tagsOn === 1 ? t('hostsTagFilter', { tag: allTags.find(tagOn) }) : tagsOn ? t('hostsTagsCount', { count: tagsOn }) : t('hostsTags')} on={tagsOn > 0} align="start"
           items={[...allTags.map((tag) => ({ label: tag, checked: tagOn(tag), multi: true, run: () => flipTag(tag) })),
             ...(tagsOn ? ['-', { label: t('hostsClearTags'), icon: 'x', run: clearTags }] : [])]} />
       {/if}
-      <MenuButton label={t('hostsSort')} icon="sort-ascending" text={narrow ? '' : SORTS.find(([k]) => k === sort)[1]} align="start"
-        items={SORTS.map(([k, label]) => ({ label, checked: sort === k, run: () => { sort = k; remember('periscope-host-sort', k); } }))} />
-      <MenuButton label={t('hostsView')} icon={VIEWS.find(([k]) => k === viewChoice)[2]} text={narrow ? '' : VIEWS.find(([k]) => k === viewChoice)[1]} align="start"
-        items={[...VIEWS.map(([k, label, icon]) => ({ label, icon, checked: viewChoice === k, run: () => { viewChoice = k; remember('periscope-view', k); } })),
-          '-',
-          { label: t('settingsPreviews'), checked: showPreviews, multi: true, run: () => { showPreviews = !showPreviews; remember('periscope-previews', showPreviews ? '1' : '0'); } },
-          { label: t('settingsShowGroups'), checked: showGroups, multi: true, run: () => { showGroups = !showGroups; remember('periscope-groups', showGroups ? '1' : '0'); } }]} />
-      <!-- On a phone, Recheck All is here (an installed app has no reload,
-           and the app's phone list is pulled down for it). -->
+      {#if narrow}
+        <!-- A phone: Sort and View in one menu, as the app's. -->
+        <MenuButton label={t('hostsSortAndView')} icon="sort-ascending" align="end"
+          items={[{ heading: t('hostsSort') }, ...sortItems(), '-', { heading: t('hostsView') }, ...viewItems()]} />
+      {:else}
+        <MenuButton label={t('hostsSort')} icon="sort-ascending" text={SORTS.find(([k]) => k === sort)[1]} align="start" items={sortItems()} />
+        <MenuButton label={t('hostsView')} icon={VIEWS.find(([k]) => k === viewChoice)[2]} text={VIEWS.find(([k]) => k === viewChoice)[1]} align="start" items={viewItems()} />
+      {/if}
+      <!-- Whenever something narrows the list, the way back to all of it,
+           as the app's. -->
+      {#if filtering}
+        <button type="button" class="button small text" onclick={clearFilters}><Icon name="x" size={16} />{t('hostsClearFilters')}</button>
+      {/if}
+      <!-- Export (Import is under Add, as the app's); on a phone, Recheck
+           All too (an installed app has no reload, and the app's phone list
+           is pulled down for it). -->
       {#if gateway || (narrow && (devices?.length || hosts?.length))}
-        <MenuButton label={t('commonMore')} icon="dots-three-vertical" align="start" items={[
-          ...(gateway ? [
-            { label: t('hostsEmptyImport'), icon: 'tray-arrow-down', run: () => (importing = true) },
-            { label: t('exportHosts'), icon: 'tray-arrow-up', run: exportAll },
-          ] : []),
+        <MenuButton label={t('commonMore')} icon="dots-three-vertical" align="end" items={[
+          ...(gateway ? [{ label: t('exportHosts'), icon: 'tray-arrow-up', run: exportAll }] : []),
           ...(narrow && (devices?.length || hosts?.length) ? [...(gateway ? ['-'] : []), { label: t('hostsRecheckAll'), icon: 'arrow-clockwise', run: recheckAll }] : []),
         ]} />
       {/if}
@@ -926,7 +951,7 @@
     </div>
   </div>
 
-  {#if allTags.length && allTags.length <= 8}
+  {#if !narrow && allTags.length && allTags.length <= TAG_CHIPS}
     <div class="chips" role="group" aria-label={t('hostsTags')}>
       {#each allTags as tag (tag)}
         <button type="button" class="chip" class:on={tagOn(tag)} aria-pressed={tagOn(tag)} onclick={() => flipTag(tag)}>{tag}</button>
@@ -1140,14 +1165,19 @@
   <PowerDialog host={powering} device={poweringDevice} onClose={() => (powering = null)} onDone={(_, text) => { powering = null; if (text) toast(text); loadDevices(); }} />
 {/if}
 <style>
-  /* Wake-on-LAN: square, as the app's header button. */
-  .wake-button { width: 44px; padding: 0; }
   .tools { display: flex; align-items: center; gap: 10px var(--s3); margin-bottom: 14px; flex-wrap: wrap; }
   .search { display: flex; align-items: center; gap: 10px; flex: 1 1 260px; max-width: 420px; height: 40px; padding: 0 14px;
     border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
   .search:focus-within { border-color: var(--accent); }
   .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: var(--fs-body); }
   .menus { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+  /* A phone: the search, then the filters on one row, as the app's. */
+  @media (max-width: 760px) {
+    .tools { gap: 10px 6px; }
+    .search { flex-basis: 100%; max-width: none; }
+    .menus { gap: 6px; }
+    .menus :global(.button.small) { padding: 0 10px; gap: 6px; }
+  }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
   .chip { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border);
     background: var(--raised); color: var(--text); font: inherit; font-size: var(--fs-meta); font-weight: 500; cursor: pointer; }

@@ -788,6 +788,8 @@
   "hostEndHelpSession",
   "hostsAwake",
   "hostsClearFilters",
+  "hostsSortAndView",
+  "hostSetUpWake",
   "hostsDeleteTitle",
   "hostsGroupCollapse",
   "hostsGroupExpand",
