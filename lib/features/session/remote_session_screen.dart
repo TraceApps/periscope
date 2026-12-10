@@ -2863,6 +2863,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     return _monitors[shown];
   }
 
+  /// A zoom or pan of the user's that takes the view off the monitor shown
+  /// (a zoom out past its framing, or the next monitor in sight) shows the
+  /// desktop instead, as Fit does; one inside it keeps it (and its edge
+  /// scroll within it). The agent's picture is the monitor itself, as the
+  /// viewer's: nothing to leave.
+  void _keepMonitor() {
+    final region = _edgeWithin;
+    if (region != null && !_viewport.keepsTo(region)) _monitorShown = null;
+  }
+
   /// What the shown monitor was last framed for (area, desktop, monitor):
   /// framed again only when one changes, so a zoom or an edge scroll inside
   /// it stays.
@@ -2924,7 +2934,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _lastPanZoomScale = e.scale;
     if ((factor - 1).abs() > 0.001) {
       _userZoomed = true;
-      setState(() => _viewport.zoomAt(factor, e.localPosition));
+      setState(() {
+        _viewport.zoomAt(factor, e.localPosition);
+        _keepMonitor();
+      });
       _pokeMinimap();
       return;
     }
@@ -2933,12 +2946,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   // Touch --------------------------------------------------------------------
 
-  bool _isTouch(PointerEvent e) =>
-      e.kind == PointerDeviceKind.touch || e.kind == PointerDeviceKind.stylus;
+  /// A finger, or a pen either end (a stylus, its eraser): never the mouse.
+  bool _isTouch(PointerEvent e) => !DesktopView.pointsAsMouse(e.kind);
 
   void _touchDown(PointerDownEvent e) {
     // A stylus is precise enough to point directly whatever the setting.
-    _touch.mode = e.kind == PointerDeviceKind.stylus
+    _touch.mode = e.kind != PointerDeviceKind.touch
         ? TouchMode.direct
         : AppScope.of(context).settings.touchMode;
     if (_touch.mode == TouchMode.trackpad && !_cursorShown) {
@@ -2970,7 +2983,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       if (!_viewport.isFitted) {
         final before = _viewport.origin;
         _viewport.ensureVisible(_cursor);
-        if (_viewport.origin != before) _pokeMinimap();
+        if (_viewport.origin != before) {
+          _pokeMinimap();
+          _keepMonitor();
+        }
       }
     });
     _input?.moveTo(_cursor);
@@ -3008,7 +3024,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     // with the content following the fingers.
     if (_touch.mode == TouchMode.direct && !_viewport.isFitted) {
       _userZoomed = true;
-      setState(() => _viewport.panBy(delta));
+      setState(() {
+        _viewport.panBy(delta);
+        _keepMonitor();
+      });
       _pokeMinimap();
       return;
     }
@@ -3022,10 +3041,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _userZoomed = true;
     _pokeMinimap();
     setState(() {
-      _monitorShown = null;
       _viewport
         ..zoomAt(scale, focal)
         ..panBy(focalDelta);
+      _keepMonitor();
     });
   }
 
@@ -6014,7 +6033,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                                     : 140,
                                 onMove: (p) {
                                   _userZoomed = true;
-                                  setState(() => _viewport.centerOn(p));
+                                  setState(() {
+                                    _viewport.centerOn(p);
+                                    _keepMonitor();
+                                  });
                                 },
                               ),
                             ),

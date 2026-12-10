@@ -1023,13 +1023,21 @@
   // edge keeps going over it and its tab, as the app's and the viewer's.
   // So does the Special Keys bar below the desktop, past its bottom edge,
   // until a press there (the key still goes) or the mouse leaves the
-  // window; after a press it waits for the mouse back over the desktop.
-  // Anywhere else (a panel, a menu, out of the window) it stops.
+  // window. Anywhere else (a panel, a menu) it stops. After a press
+  // anywhere, or once out of the window, the key bar waits for the mouse
+  // back over the desktop, as the app's.
   const barUnder = (el) => !!el?.closest?.('.viewer .bar, .viewer .tab, .viewer .keybar');
   let edgeArmed = false;
   function barEdgeMove(e) { if (pointsAsMouse(e, false) && !mouseCaptured) edgeFollow(e); }
   function barEdgeLeave(e) { if (!holder?.contains(e.relatedTarget) && !barUnder(e.relatedTarget)) edgeAt = null; }
   function keysEdgeMove(e) { if (edgeArmed) barEdgeMove(e); }
+  $effect(() => {
+    const press = (e) => { edgeArmed = false; if (!holder?.contains(e.target) && !e.target?.closest?.('.viewer .bar, .viewer .tab')) edgeAt = null; };
+    const out = (e) => { if (!e.relatedTarget) { edgeArmed = false; edgeAt = null; } };
+    addEventListener('pointerdown', press, true);
+    document.addEventListener('pointerout', out);
+    return () => { removeEventListener('pointerdown', press, true); document.removeEventListener('pointerout', out); };
+  });
   // The toolbar, as the viewer's and the app's: its tab opens it (a click,
   // or the mouse reaching it at the top edge), and it folds away 3 s after
   // the pointer leaves it, or at a press on the picture. Not while its menu
@@ -2106,7 +2114,7 @@
     {#if keysOpen}
       <!-- Pressing a key here keeps the phone's keyboard where it is. -->
       <div class="keybar" role="toolbar" aria-label={t('settingsShowKeyBar')} tabindex="-1"
-        onpointerdown={(e) => { e.preventDefault(); edgeArmed = false; edgeAt = null; }} onmousedown={(e) => e.preventDefault()}
+        onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
         onpointermove={keysEdgeMove} onpointerleave={barEdgeLeave}>
         {#if touchy}
           <button type="button" class="kb" title={kbUp ? t('keyBarHideKeyboard') : t('keyBarShowKeyboard')} aria-label={kbUp ? t('keyBarHideKeyboard') : t('keyBarShowKeyboard')}

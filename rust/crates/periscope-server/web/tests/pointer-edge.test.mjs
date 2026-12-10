@@ -103,9 +103,13 @@ test('the Special Keys bar below the desktop keeps the bottom edge going until a
   assert.match(screen, /function keysEdgeMove\(e\) \{ if \(edgeArmed\) barEdgeMove\(e\); \}/);
   assert.match(screen, /onpointermove=\{keysEdgeMove\} onpointerleave=\{barEdgeLeave\}>/);
   assert.match(viewerSource, /keyRow\.addEventListener\('pointermove', e => \{ if \(edgeArmed && pointsAsMouse\(e, false\) && !captured\(\)\) edgeFollow\(e\); \}\);/);
-  // A press there (a key) stops it, and it waits for the desktop again.
-  assert.match(screen, /onpointerdown=\{\(e\) => \{ e\.preventDefault\(\); edgeArmed = false; edgeAt = null; \}\}/);
-  assert.match(viewerSource, /keyRow\.addEventListener\('pointerdown', \(\) => \{ edgeArmed = false; edgeAt = null; \}\);/);
+  // A press anywhere waits for the desktop again; out there (a key, a
+  // sidebar) it stops now. So does leaving the window, as the app's.
+  assert.match(screen, /const press = \(e\) => \{ edgeArmed = false; if \(!holder\?\.contains\(e\.target\) && !e\.target\?\.closest\?\.\('\.viewer \.bar, \.viewer \.tab'\)\) edgeAt = null; \};/);
+  assert.match(screen, /const out = \(e\) => \{ if \(!e\.relatedTarget\) \{ edgeArmed = false; edgeAt = null; \} \};/);
+  assert.match(screen, /addEventListener\('pointerdown', press, true\);\n\s+document\.addEventListener\('pointerout', out\);/);
+  assert.match(viewerSource, /addEventListener\('pointerdown', e => \{ edgeArmed = false; if \(e\.target !== video && !e\.target\?\.closest\?\.\('#bar, #tab'\)\) edgeAt = null; \}, true\);/);
+  assert.match(viewerSource, /document\.addEventListener\('pointerout', e => \{ if \(!e\.relatedTarget\) \{ edgeArmed = false; edgeAt = null; \} \}\);/);
   assert.match(screen, /edgeArmed = true;\n\s+edgeFollow\(e\);/);
   assert.match(viewerSource, /edgeArmed = true;\n\s+edgeFollow\(e\);/);
 });

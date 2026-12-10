@@ -1792,9 +1792,10 @@ function edgeStep() {
 // Pushing against the top edge reaches the toolbar (and opens it): the
 // edge keeps going over it and its tab, as the app's and the web console's.
 // So does the Special Keys bar below the picture, past its bottom edge,
-// until a press there (the key still goes) or the mouse leaves the window;
-// after a press it waits for the mouse back over the picture.
-// Anywhere else (a panel, a menu, out of the window) it stops.
+// until a press there (the key still goes) or the mouse leaves the window.
+// Anywhere else (a panel, a menu) it stops. After a press anywhere, or once
+// out of the window, the key bar waits for the mouse back over the picture,
+// as the app's.
 const barUnder = el => !!el?.closest?.('#bar, #tab, #keybar');
 const keyRow = document.getElementById('keybar');
 let edgeArmed = false;
@@ -1804,7 +1805,8 @@ for (const el of [tab, bar]) {
   el.addEventListener('pointerleave', e => { if (e.relatedTarget !== video && !barUnder(e.relatedTarget)) edgeAt = null; });
 }
 keyRow.addEventListener('pointermove', e => { if (edgeArmed && pointsAsMouse(e, false) && !captured()) edgeFollow(e); });
-keyRow.addEventListener('pointerdown', () => { edgeArmed = false; edgeAt = null; });
+addEventListener('pointerdown', e => { edgeArmed = false; if (e.target !== video && !e.target?.closest?.('#bar, #tab')) edgeAt = null; }, true);
+document.addEventListener('pointerout', e => { if (!e.relatedTarget) { edgeArmed = false; edgeAt = null; } });
 keyRow.addEventListener('pointerleave', e => { if (e.relatedTarget !== video && !barUnder(e.relatedTarget)) edgeAt = null; });
 
 // The drawn pointer, for trackpad mode: the computer's own image when it

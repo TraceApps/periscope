@@ -282,6 +282,61 @@ void main() {
       }
     });
 
+    test('the view keeps to the monitor until a zoom or pan leaves it', () {
+      // Just framed, and in a window the other way round (letterboxed).
+      expect(framed().keepsTo(right), isTrue);
+      expect(
+        (DesktopView(
+          remote: const Size(3840, 1080),
+          area: const Size(900, 1600),
+        )..showRegion(right)).keepsTo(right),
+        isTrue,
+      );
+      // Pinched in, and edge scrolled inside it as far as it goes.
+      final v = framed()..zoomAt(2, const Offset(800, 450));
+      expect(v.keepsTo(right), isTrue);
+      for (var i = 0; i < 400; i++) {
+        v.edgeScroll(const Offset(0, 0), 0.05, within: right);
+      }
+      expect(v.keepsTo(right), isTrue);
+      // A pan (two fingers, the trackpad cursor) into the left monitor.
+      expect((v..panBy(const Offset(200, 0))).keepsTo(right), isFalse);
+      // Zoomed out past its framing: the left monitor shows too.
+      expect((framed()..zoomAt(0.8, const Offset(800, 450))).keepsTo(right), isFalse);
+      // The minimap centering the view on the left monitor.
+      expect((framed()..centerOn(const Offset(960, 540))).keepsTo(right), isFalse);
+      // Pinched in on its left edge: still all inside it, until a pan.
+      expect((framed()..zoomAt(2, const Offset(0, 450))).keepsTo(right), isTrue);
+      expect(
+        (framed()
+              ..zoomAt(2, const Offset(0, 450))
+              ..panBy(const Offset(50, 0)))
+            .keepsTo(right),
+        isFalse,
+      );
+    });
+
+    test('every zoom or pan of the session screen asks whether the monitor '
+        'still shows; a pen either end is never the mouse', () {
+      final src = File(
+        'lib/features/session/remote_session_screen.dart',
+      ).readAsStringSync();
+      for (final call in <String>[
+        '_viewport.zoomAt(factor, e.localPosition);\n        _keepMonitor();',
+        '_pokeMinimap();\n          _keepMonitor();',
+        '_viewport.panBy(delta);\n        _keepMonitor();',
+        '..panBy(focalDelta);\n      _keepMonitor();',
+        '_viewport.centerOn(p);\n                                    _keepMonitor();',
+      ]) {
+        expect(src, contains(call));
+      }
+      expect(src, isNot(contains('PointerDeviceKind.stylus')));
+      expect(
+        src,
+        contains('bool _isTouch(PointerEvent e) => !DesktopView.pointsAsMouse(e.kind);'),
+      );
+    });
+
     test('the session screen lets a shown monitor scroll, and frames it '
         'again only when the window, desktop or monitor changes', () {
       final src = File(

@@ -55,7 +55,9 @@ Zoomed in, the picture stays still while the mouse moves over it, so zooming
 in makes the mouse more precise. To see more of the desktop, push the pointer
 against an edge of the screen: the picture scrolls that way, faster the
 closer to the edge. With one monitor of several shown, zoomed in past it, it
-scrolls as far as that monitor's edges. Past the desktop's edge (the
+scrolls as far as that monitor's edges; zooming out past it, or panning
+another monitor into view, goes back to all of them on RDP and VNC (a
+Periscope computer sends only the monitor chosen, so it stays). Past the desktop's edge (the
 **Special Keys** bar below it, and in the app the tab strip and sidebar on a
 tablet or a desktop app in a window), pushing on keeps scrolling at full speed
 until the pointer comes back over the desktop, you click something out there

@@ -145,6 +145,32 @@ class DesktopView {
     _clamp();
   }
 
+  /// Whether the view still shows [region] (one monitor framed with
+  /// [showRegion]): zoomed at least as far as its framing, all of it on
+  /// screen along a side where it fits, and nothing beyond it along a side
+  /// where it doesn't. An edge scroll inside it (edgeScroll's within) keeps
+  /// it; a zoom out, or a pan or zoom that shows the next monitor, doesn't.
+  bool keepsTo(Rect region) {
+    if (region.isEmpty || _area.isEmpty || _remote.isEmpty) return false;
+    final framed = math
+        .min(
+          _area.width / (region.width * fitScale),
+          _area.height / (region.height * fitScale),
+        )
+        .clamp(_minZoom, maxZoom);
+    if (_zoom < framed - 0.001) return false;
+    final s = scale;
+    const slack = 0.5;
+    bool axis(double o, double lo, double hi, double len) {
+      final a = o + lo * s, b = o + hi * s;
+      if (b - a <= len + slack) return a >= -slack && b <= len + slack;
+      return a <= slack && b >= len - slack;
+    }
+
+    return axis(_origin.dx, region.left, region.right, _area.width) &&
+        axis(_origin.dy, region.top, region.bottom, _area.height);
+  }
+
   void panBy(Offset delta) {
     _origin += delta;
     _clamp();
