@@ -1133,7 +1133,7 @@ it for an hour (so you can reconnect or confirm its key), keeps it out of the li
 and the app's hosts, and then forgets it.
 
 **The app's hosts in the web console:** in the app, **Account >
-Sync > Show My Hosts in the Web Console** keeps your SSH, VNC
+Synced Connections > Show My Hosts in the Web Console** keeps your SSH, VNC
 and RDP hosts and the ones saved here the same list, both ways (an add, edit or
 delete on either side reaches the other; edited on both keeps the server's). The
 server sees where each host is and its username, never passwords or keys, so this

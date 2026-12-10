@@ -9763,7 +9763,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsSyncedBody.
   ///
   /// In en, this message translates to:
-  /// **'Your saved hosts are kept in step with the Periscope app (last synced {when}), so changes made here go back to it. Change this in the app, under Account > Sync.'**
+  /// **'Your saved hosts are kept in step with the Periscope app (last synced {when}), so changes made here go back to it. Change this in the app, under Account > Synced Connections.'**
   String hostsSyncedBody(String when);
 
   /// No description provided for @hostsSyncedBodyApp.
@@ -16578,7 +16578,7 @@ abstract class AppLocalizations {
   /// No description provided for @wakeRouterMissing.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{A router from the app is not among your saved hosts here, so it can\'t be used yet.} other{{count} routers from the app are not among your saved hosts here, so they can\'t be used yet.}} In the app, turn on Account > Sync > Show My Hosts in the Web Console, and check the router isn\'t set to Keep Off the Web Console.'**
+  /// **'{count, plural, =1{A router from the app is not among your saved hosts here, so it can\'t be used yet.} other{{count} routers from the app are not among your saved hosts here, so they can\'t be used yet.}} In the app, turn on Account > Synced Connections > Show My Hosts in the Web Console, and check the router isn\'t set to Keep Off the Web Console.'**
   String wakeRouterMissing(int count);
 
   /// No description provided for @wakeRouterNetworksLabel.

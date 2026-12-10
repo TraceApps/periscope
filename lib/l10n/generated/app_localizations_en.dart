@@ -6062,7 +6062,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String hostsSyncedBody(String when) {
-    return 'Your saved hosts are kept in step with the Periscope app (last synced $when), so changes made here go back to it. Change this in the app, under Account > Sync.';
+    return 'Your saved hosts are kept in step with the Periscope app (last synced $when), so changes made here go back to it. Change this in the app, under Account > Synced Connections.';
   }
 
   @override
@@ -10435,7 +10435,7 @@ class AppLocalizationsEn extends AppLocalizations {
           '$count routers from the app are not among your saved hosts here, so they can\'t be used yet.',
       one: 'A router from the app is not among your saved hosts here, so it can\'t be used yet.',
     );
-    return '$_temp0 In the app, turn on Account > Sync > Show My Hosts in the Web Console, and check the router isn\'t set to Keep Off the Web Console.';
+    return '$_temp0 In the app, turn on Account > Synced Connections > Show My Hosts in the Web Console, and check the router isn\'t set to Keep Off the Web Console.';
   }
 
   @override
