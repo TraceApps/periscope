@@ -148,6 +148,7 @@
   summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: var(--min-tap); list-style: none;
     cursor: pointer; color: var(--text); font-weight: 600; font-size: var(--fs-body); }
   summary::-webkit-details-marker { display: none; }
+  summary::before { content: none; }
   summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
   .chev { display: inline-flex; color: var(--text-2); transition: transform var(--quick); }
   details[open] .chev { transform: rotate(180deg); }
