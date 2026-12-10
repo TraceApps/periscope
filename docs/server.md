@@ -958,8 +958,8 @@ where to tap, and nothing is pressed. Pointing needs control on, or
 The chat on the phone is the same as a session's: names and times, links,
 messages of several lines. What they write before you're in, or while
 you're gone after a drop, waits ("Waiting for someone to join", or "Waiting
-for" you), and goes when you're in. Sent, Seen and typing dots aren't on
-the phone's side yet.
+for" you), and goes when you're in. Both sides say Sent, then Seen once
+it's on the other's screen, and show three dots while the other types.
 
 Back on the phone (theirs or yours) puts Periscope behind and the session
 carries on; **Cancel** or **Stop Sharing** ends it. If your connection
