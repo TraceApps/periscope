@@ -2747,6 +2747,37 @@ void main() {
     expect(fake.changes.last.$2, '/api/devices/1/disconnect');
   });
 
+  testWidgets('sessions: a refresh that fails keeps the list, with a banner '
+      'and Try Again, and End asks with how to stop them for good', (
+    tester,
+  ) async {
+    final failing = <String>{};
+    final fake = await open(tester, const _Launcher(), failing: failing);
+    await tester.tap(find.text('Sessions'));
+    await settle(tester);
+    expect(find.text('Pixel'), findsOneWidget);
+    failing.add('/api/sessions');
+    await tester.pump(const Duration(seconds: 5));
+    await settle(tester);
+    expect(find.byType(LoadErrorBanner), findsOneWidget);
+    expect(find.text('Pixel'), findsOneWidget);
+    failing.clear();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(LoadErrorBanner),
+        matching: find.text('Try Again'),
+      ),
+    );
+    await settle(tester);
+    expect(find.byType(LoadErrorBanner), findsNothing);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'End Session'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('To stop someone for good'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'End Session'));
+    await settle(tester);
+    expect(fake.changes.last.$2, '/api/devices/1/disconnect');
+  });
+
   testWidgets('account shows what is set', (tester) async {
     await open(tester, const _Launcher());
     await tester.tap(find.text('Account'));

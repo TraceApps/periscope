@@ -109,7 +109,10 @@ class _SessionsOverviewState extends State<SessionsOverview> {
     if (!await confirmAction(
       context,
       title: l.sessionsEndTitle,
-      body: l.sessionsEndBody('${s['viewer']}', '${s['device']}'),
+      // And how to stop them for good, as the web's says it.
+      body:
+          '${l.sessionsEndBody('${s['viewer']}', '${s['device']}')} '
+          '${l.sessionsEndForGood}',
       action: l.sessionsEnd,
     )) {
       return;
@@ -203,57 +206,68 @@ class _SessionsOverviewState extends State<SessionsOverview> {
                     _length(l, now.difference(at)),
                 ].join(' · '),
                 onTap: () => manager.select(s.id),
-                trailing: IconButton(
-                  tooltip: l.commonDisconnect,
-                  icon: const Icon(PsIcons.plugs, size: 18),
+                // Labeled, as the web's.
+                trailing: OutlinedButton(
                   onPressed: () => unawaited(requestCloseSession(context, s)),
+                  child: Text(l.commonDisconnect),
                 ),
               ),
           ],
         ),
         if (server != null)
-          SettingsGroup(
-            title: admin ? l.sessionsEveryone : l.sessionsOnYourComputers,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              if (_server == null && _error != null)
-                SettingsRow(
-                  icon: PsIcons.warningCircle,
-                  iconColor: c.danger,
-                  title: _error!,
-                  trailing: TextButton(
-                    onPressed: () => unawaited(_load()),
-                    child: Text(l.commonTryAgain),
-                  ),
-                )
-              else if (_server == null)
-                const Padding(
-                  padding: EdgeInsets.all(Tk.s4),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (others.isEmpty)
-                SettingsRow(icon: PsIcons.stack, title: l.sessionsNobodyElse)
-              else
-                for (final s in others)
-                  SettingsRow(
-                    icon: PsIcons.screencast,
-                    title: '${s['viewer']}',
-                    subtitle: <String>[
-                      l.sessionsOn('${s['device']}'),
-                      if (admin) '${s['owner']}',
-                      _length(
-                        l,
-                        now.difference(
-                          DateTime.fromMillisecondsSinceEpoch(
-                            ((s['since'] as num?) ?? 0).toInt() * 1000,
+              // A refresh that failed: said over the list it last had,
+              // with Try Again (the list stays).
+              if (_error != null && _server != null)
+                LoadErrorBanner(
+                  error: _error!,
+                  onRetry: () => unawaited(_load()),
+                ),
+              SettingsGroup(
+                title: admin ? l.sessionsEveryone : l.sessionsOnYourComputers,
+                empty: _server == null
+                    ? (_error != null
+                          ? LoadErrorBanner(
+                              error: _error!,
+                              onRetry: () => unawaited(_load()),
+                            )
+                          : const PageLoading())
+                    : EmptyCard(
+                        compact: true,
+                        icon: PsIcons.stack,
+                        title: l.sessionsNobodyElse,
+                      ),
+                children: <Widget>[
+                  for (final s in others)
+                    SettingsRow(
+                      icon: PsIcons.screencast,
+                      // Their computer's OS, as everywhere else.
+                      leading: serverOsBadge(
+                        s['os'] as String?,
+                        size: 30,
+                      ),
+                      title: '${s['viewer']}',
+                      subtitle: <String>[
+                        l.sessionsOn('${s['device']}'),
+                        if (admin) '${s['owner']}',
+                        _length(
+                          l,
+                          now.difference(
+                            DateTime.fromMillisecondsSinceEpoch(
+                              ((s['since'] as num?) ?? 0).toInt() * 1000,
+                            ),
                           ),
                         ),
+                      ].join(' · '),
+                      trailing: OutlinedButton(
+                        onPressed: () => unawaited(_end(s)),
+                        child: Text(l.sessionsEnd),
                       ),
-                    ].join(' · '),
-                    trailing: TextButton(
-                      onPressed: () => unawaited(_end(s)),
-                      child: Text(l.sessionsEnd),
                     ),
-                  ),
+                ],
+              ),
             ],
           ),
       ],
