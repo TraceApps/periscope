@@ -835,16 +835,27 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
   /// Whether the server at [address] is new and still needs its first
   /// account (set up with the code in its log). False when it can't be
   /// asked.
-  Future<bool> setupNeeded(String address) async {
+  Future<bool> setupNeeded(String address) async =>
+      (await setupInfo(address))?.needed ?? false;
+
+  /// What a server says of itself before anyone signs in: whether it's new
+  /// (no account yet), and its name, where an admin has given it one (the
+  /// web console's sign-in shows it). Null if it doesn't answer.
+  Future<({bool needed, String? name})?> setupInfo(String address) async {
     final uri = Uri.tryParse('${normalize(address)}/api/setup');
-    if (uri == null || uri.host.isEmpty) return false;
+    if (uri == null || uri.host.isEmpty) return null;
     try {
       final r = await _client.get(uri).timeout(const Duration(seconds: 8));
-      if (r.statusCode != 200) return false;
+      if (r.statusCode != 200) return null;
       final body = jsonDecode(r.body);
-      return body is Map && body['needed'] == true;
+      if (body is! Map) return null;
+      final name = body['name'];
+      return (
+        needed: body['needed'] == true,
+        name: name is String && name.trim().isNotEmpty ? name.trim() : null,
+      );
     } on Object {
-      return false;
+      return null;
     }
   }
 
