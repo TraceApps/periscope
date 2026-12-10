@@ -166,10 +166,15 @@ fn main() -> Result<()> {
                     }
                 }
                 HostEvent::Point { x, y } => log(&format!("point: {x:.2} {y:.2}")),
-                HostEvent::Chat { from, text } => {
+                HostEvent::Chat { id, from, text, .. } => {
                     log(&format!("chat from {from}: {text}"));
-                    host.chat("Test Phone".into(), format!("got: {text}"));
+                    host.chat_seen(id.clone());
+                    host.chat(format!("r{id}"), "Test Phone".into(), format!("got: {text}"));
                 }
+                HostEvent::ChatAck { id } => log(&format!("chat {id} sent")),
+                HostEvent::ChatSeen(id) => log(&format!("chat {id} seen")),
+                HostEvent::ChatTyping(on) => log(&format!("helper typing: {on}")),
+                HostEvent::ChatUnsent(id) => log(&format!("chat {id} not sent: nobody watching")),
             }
         }
     }

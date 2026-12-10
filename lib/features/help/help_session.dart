@@ -104,7 +104,9 @@ class HelpBridge {
   );
 
   void answer(String answer) => rust.helpAnswer(answer: answer);
-  void chat(String from, String text) => rust.helpChat(from: from, text: text);
+  void chat(String id, String from, String text) => rust.helpChat(id: id, from: from, text: text);
+  void chatSeen(String id) => rust.helpChatSeen(id: id);
+  void chatTyping(bool on) => rust.helpChatTyping(typing: on);
   void setAbout(String about) => rust.helpSetAbout(aboutJson: about);
   void setFiles(String root, String received, String shared, {required bool writable}) =>
       rust.helpSetFiles(root: root, received: received, shared: shared, writable: writable);
@@ -128,7 +130,12 @@ class HelpSession extends ChangeNotifier {
   }) : _client = client ?? http.Client(),
        _connect = connect ?? ((url, headers) => WebSocket.connect(url.toString(), headers: headers)),
        _device = deviceSupported ?? HelpDevice.supported,
-       _filesDirGiven = filesDir;
+       _filesDirGiven = filesDir {
+    // Seen and typing go to the helper only once theirs says them (live).
+    chat
+      ..onTyping = _bridge.chatTyping
+      ..onSeen = _bridge.chatSeen;
+  }
 
   final http.Client _client;
   final HelpBridge _bridge;
@@ -197,7 +204,20 @@ class HelpSession extends ChangeNotifier {
   /// The conversation with the helper, as a session's chat (ChatThread).
   /// Messages written with nobody watching wait, and go when someone's in.
   final ChatController chat = ChatController();
-  int _heard = 0;
+  int _said = 0;
+
+  /// The helper's viewer says Sent, Seen and typing: from now on so does
+  /// this side (one from before never does, and would leave Sending).
+  void _helperLive() {
+    if (chat.live) return;
+    chat.live = true;
+    chatInSight();
+  }
+
+  /// Whether the conversation is in front of the person now (someone's
+  /// watching and Periscope is what they're looking at): what the helper
+  /// wrote is then Seen. The screen calls it when the app comes and goes.
+  void chatInSight() => chat.shown = watcher != null && !_away;
 
   /// The last helper who watched: "Waiting for {name}" while they're back
   /// to it; before anyone's been in, "Waiting for someone to join".
@@ -508,8 +528,28 @@ class HelpSession extends ChangeNotifier {
             channelName: tr.getHelpAlertsChannel,
           ));
         }
+      case rust.HelpEvent_ChatAck(:final id):
+        _helperLive();
+        chat.acked(id);
+      case rust.HelpEvent_ChatSeen(:final id):
+        _helperLive();
+        chat.seen(id);
+      case rust.HelpEvent_ChatTyping(:final typing):
+        _helperLive();
+        chat.typing(typing);
+      case rust.HelpEvent_ChatUnsent(:final id):
+        // Nobody was watching after all: it waits, and goes when they are.
+        for (final m in chat.messages) {
+          if (m.mine && m.id == id) {
+            m
+              ..acked = false
+              ..waiting = true;
+          }
+        }
+        notifyListeners();
       case rust.HelpEvent_Watching(:final by, :final viewOnly):
         watcher = by;
+        chatInSight();
         // As they were let in: a helper back after a drop keeps what
         // they had, whatever was asked of whoever came between.
         if (by != null) this.viewOnly = viewOnly;
@@ -584,8 +624,15 @@ class HelpSession extends ChangeNotifier {
             ),
         ];
         notifyListeners();
-      case rust.HelpEvent_Chat(:final from, :final text):
-        chat.add(ChatMessage(id: 'h${_heard++}', mine: false, from: from, text: text, at: DateTime.now()));
+      case rust.HelpEvent_Chat(:final id, :final from, :final text, :final at):
+        if (chat.has(id, mine: false)) return;
+        chat.add(ChatMessage(
+          id: id,
+          mine: false,
+          from: from,
+          text: text,
+          at: at > BigInt.zero ? DateTime.fromMillisecondsSinceEpoch(at.toInt() * 1000) : DateTime.now(),
+        ));
         notifyListeners();
         // In another app: a notification, answered where it's read.
         if (_device && _away) {
@@ -810,9 +857,11 @@ class HelpSession extends ChangeNotifier {
     final t = text.trim();
     if (t.isEmpty || _over) return false;
     final ready = watcher != null && stage == HelpStage.watching;
-    if (ready) _bridge.chat(_deviceName, t);
-    // The help host says no Sent or Seen yet (host.rs): sent is all.
-    chat.add(ChatMessage(id: 'm${chat.messages.length}', mine: true, from: _deviceName, text: t, at: DateTime.now(), acked: ready, waiting: !ready));
+    final id = 'm${_said++}';
+    if (ready) _bridge.chat(id, _deviceName, t);
+    // A helper whose viewer says Sent (live): Sending until it does. One
+    // from before: sent is all there is to say.
+    chat.add(ChatMessage(id: id, mine: true, from: _deviceName, text: t, at: DateTime.now(), acked: ready && !chat.live, waiting: !ready));
     notifyListeners();
     return true;
   }
@@ -822,8 +871,8 @@ class HelpSession extends ChangeNotifier {
     final waiting = chat.messages.where((m) => m.mine && m.waiting).toList();
     if (waiting.isEmpty) return;
     for (final m in waiting) {
-      _bridge.chat(_deviceName, m.text);
-      m.acked = true;
+      _bridge.chat(m.id, _deviceName, m.text);
+      m.acked = !chat.live;
     }
     chat.sentWaiting();
   }

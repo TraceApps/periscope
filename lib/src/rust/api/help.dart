@@ -55,9 +55,21 @@ Future<String> helpOpen({
 void helpAnswer({required String answer}) =>
     RustLib.instance.api.crateApiHelpHelpAnswer(answer: answer);
 
-/// A chat message from the person here.
-void helpChat({required String from, required String text}) =>
-    RustLib.instance.api.crateApiHelpHelpChat(from: from, text: text);
+/// A chat message from the person here, [id] made by the app (the same
+/// when it's sent again).
+void helpChat({
+  required String id,
+  required String from,
+  required String text,
+}) => RustLib.instance.api.crateApiHelpHelpChat(id: id, from: from, text: text);
+
+/// The person here was shown the helper's message [id] and all before it.
+void helpChatSeen({required String id}) =>
+    RustLib.instance.api.crateApiHelpHelpChatSeen(id: id);
+
+/// The person here is typing, or stopped (true at most every 3 s).
+void helpChatTyping({required bool typing}) =>
+    RustLib.instance.api.crateApiHelpHelpChatTyping(typing: typing);
 
 /// The person here stops a file on its way: the helper is told.
 void helpStopTransfer({required int id}) =>
@@ -125,8 +137,29 @@ sealed class HelpEvent with _$HelpEvent {
   /// "backspace", "enter", "back", "home", "recents", "notifications",
   /// "quicksettings".
   const factory HelpEvent.key({required String key}) = HelpEvent_Key;
-  const factory HelpEvent.chat({required String from, required String text}) =
-      HelpEvent_Chat;
+
+  /// A chat message from the helper ([at]: seconds since 1970).
+  const factory HelpEvent.chat({
+    required String id,
+    required String from,
+    required String text,
+    required BigInt at,
+  }) = HelpEvent_Chat;
+
+  /// The helper's device got the person's message [id] (Sent).
+  const factory HelpEvent.chatAck({required String id}) = HelpEvent_ChatAck;
+
+  /// The helper was shown the person's message [id] and all before it.
+  const factory HelpEvent.chatSeen({required String id}) = HelpEvent_ChatSeen;
+
+  /// The helper is typing, or stopped.
+  const factory HelpEvent.chatTyping({required bool typing}) =
+      HelpEvent_ChatTyping;
+
+  /// The person's message [id] didn't go: nobody's watching. Keep it and
+  /// send it again once someone is.
+  const factory HelpEvent.chatUnsent({required String id}) =
+      HelpEvent_ChatUnsent;
 
   /// A file the helper sent, whole, at [path].
   const factory HelpEvent.received({required String path}) = HelpEvent_Received;

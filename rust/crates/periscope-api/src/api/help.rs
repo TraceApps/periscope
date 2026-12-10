@@ -51,7 +51,17 @@ pub enum HelpEvent {
     /// "backspace", "enter", "back", "home", "recents", "notifications",
     /// "quicksettings".
     Key { key: String },
-    Chat { from: String, text: String },
+    /// A chat message from the helper ([at]: seconds since 1970).
+    Chat { id: String, from: String, text: String, at: u64 },
+    /// The helper's device got the person's message [id] (Sent).
+    ChatAck { id: String },
+    /// The helper was shown the person's message [id] and all before it.
+    ChatSeen { id: String },
+    /// The helper is typing, or stopped.
+    ChatTyping { typing: bool },
+    /// The person's message [id] didn't go: nobody's watching. Keep it and
+    /// send it again once someone is.
+    ChatUnsent { id: String },
     /// A file the helper sent, whole, at [path].
     Received { path: String },
     /// A file the helper started fetching from [path] ([id] as in
@@ -139,11 +149,28 @@ pub fn help_answer(answer: String) {
     }
 }
 
-/// A chat message from the person here.
+/// A chat message from the person here, [id] made by the app (the same
+/// when it's sent again).
 #[flutter_rust_bridge::frb(sync)]
-pub fn help_chat(from: String, text: String) {
+pub fn help_chat(id: String, from: String, text: String) {
     if let Some(h) = current() {
-        h.chat(from, text);
+        h.chat(id, from, text);
+    }
+}
+
+/// The person here was shown the helper's message [id] and all before it.
+#[flutter_rust_bridge::frb(sync)]
+pub fn help_chat_seen(id: String) {
+    if let Some(h) = current() {
+        h.chat_seen(id);
+    }
+}
+
+/// The person here is typing, or stopped (true at most every 3 s).
+#[flutter_rust_bridge::frb(sync)]
+pub fn help_chat_typing(typing: bool) {
+    if let Some(h) = current() {
+        h.chat_typing(typing);
     }
 }
 
@@ -193,7 +220,11 @@ fn event(e: HostEvent) -> HelpEvent {
     match e {
         HostEvent::Asking { by, code } => HelpEvent::Asking { by, code },
         HostEvent::Watching(by, view_only) => HelpEvent::Watching { by, view_only },
-        HostEvent::Chat { from, text } => HelpEvent::Chat { from, text },
+        HostEvent::Chat { id, from, text, at } => HelpEvent::Chat { id, from, text, at },
+        HostEvent::ChatAck { id } => HelpEvent::ChatAck { id },
+        HostEvent::ChatSeen(id) => HelpEvent::ChatSeen { id },
+        HostEvent::ChatTyping(typing) => HelpEvent::ChatTyping { typing },
+        HostEvent::ChatUnsent(id) => HelpEvent::ChatUnsent { id },
         HostEvent::Received { path } => HelpEvent::Received { path },
         HostEvent::Fetched { id, path } => HelpEvent::Fetched { id, path },
         HostEvent::TransferStopped(id) => HelpEvent::TransferStopped { id },

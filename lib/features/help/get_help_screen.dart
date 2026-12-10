@@ -103,6 +103,8 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
   /// Back from Settings: control may have been turned on.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The conversation's Seen follows whether Periscope is in front.
+    _session.chatInSight();
     if (state != AppLifecycleState.resumed) return;
     unawaited(_session.refreshControl());
     // Back in Periscope: what the notifications said is on screen now; and

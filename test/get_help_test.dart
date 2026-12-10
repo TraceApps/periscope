@@ -14,6 +14,7 @@ import 'package:periscope/core/theme/theme.dart';
 import 'package:periscope/features/help/get_help_screen.dart';
 import 'package:periscope/features/help/help_session.dart';
 import 'package:periscope/l10n/l10n.dart';
+import 'package:periscope/features/chat/chat_logic.dart';
 import 'package:periscope/src/rust/api/help.dart' as rust;
 
 /// The help session's Rust side, played: records what it's told, and sends
@@ -35,7 +36,13 @@ class _Bridge extends HelpBridge {
   void answer(String answer) => calls.add('answer $answer');
 
   @override
-  void chat(String from, String text) => calls.add('chat $text');
+  void chat(String id, String from, String text) => calls.add('chat $text');
+
+  @override
+  void chatSeen(String id) => calls.add('seen $id');
+
+  @override
+  void chatTyping(bool on) => calls.add('typing $on');
 
   @override
   void setAbout(String about) => calls.add('about $about');
@@ -88,6 +95,53 @@ Future<HelpSession> _waiting(_Bridge bridge, {bool device = false}) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test("a helper whose viewer says them gets Sent, Seen and typing both ways; an unsent line waits again", () async {
+    final bridge = _Bridge();
+    final s = await _waiting(bridge);
+    s.away = AppLifecycleState.resumed;
+    bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '123 456'));
+    await pumpEventQueue();
+    await s.answer(allow: true);
+    bridge.events.add(const rust.HelpEvent.watching(by: 'Jo', viewOnly: false));
+    await pumpEventQueue();
+    // Before the helper's viewer has said anything live: sent is all.
+    s.say('Hello');
+    expect(s.chat.delivery, isNull);
+    // Its first ack: from now on Sending, Sent and Seen.
+    bridge.events.add(const rust.HelpEvent.chatAck(id: 'm0'));
+    await pumpEventQueue();
+    expect(s.chat.live, isTrue);
+    s.say('Which button?');
+    expect(s.chat.delivery, Delivery.sending);
+    bridge.events.add(const rust.HelpEvent.chatAck(id: 'm1'));
+    await pumpEventQueue();
+    expect(s.chat.delivery, Delivery.sent);
+    bridge.events.add(const rust.HelpEvent.chatSeen(id: 'm1'));
+    await pumpEventQueue();
+    expect(s.chat.delivery, Delivery.seen);
+    // Theirs while it's on screen: Seen goes back, once.
+    bridge.events.add(rust.HelpEvent.chat(id: 'h9', from: 'Jo', text: 'The blue one', at: BigInt.from(1796940000)));
+    bridge.events.add(rust.HelpEvent.chat(id: 'h9', from: 'Jo', text: 'The blue one', at: BigInt.from(1796940000)));
+    await pumpEventQueue();
+    expect(s.chat.messages.where((m) => !m.mine), hasLength(1));
+    expect(bridge.calls.where((c) => c.startsWith('seen ')), <String>['seen h9']);
+    bridge.events.add(const rust.HelpEvent.chatTyping(typing: true));
+    await pumpEventQueue();
+    expect(s.chat.theyreTyping, isTrue);
+    // The helper dropped just as it went: it waits again, and goes when they're back.
+    s.say('Thanks');
+    bridge.events.add(const rust.HelpEvent.chatUnsent(id: 'm2'));
+    await pumpEventQueue();
+    expect(s.chat.lastWaiting, isTrue);
+    bridge.events.add(const rust.HelpEvent.watching(viewOnly: false));
+    await pumpEventQueue();
+    bridge.events.add(const rust.HelpEvent.watching(by: 'Jo', viewOnly: false));
+    await pumpEventQueue();
+    expect(bridge.calls.where((c) => c == 'chat Thanks'), hasLength(2));
+    expect(s.chat.lastWaiting, isFalse);
+    await s.end();
+  });
 
   test('a message written before the helper is in waits, then goes', () async {
     final bridge = _Bridge();
@@ -185,7 +239,7 @@ void main() {
     expect(s.stage, HelpStage.watching);
     expect(s.watcher, 'Jo (Chrome on Linux)');
 
-    bridge.events.add(const rust.HelpEvent.chat(from: 'Jo', text: 'Tap Settings'));
+    bridge.events.add(rust.HelpEvent.chat(id: 'h1', from: 'Jo', text: 'Tap Settings', at: BigInt.zero));
     await pumpEventQueue();
     expect(s.chat.messages.single.text, 'Tap Settings');
     s.say('Done');
@@ -424,12 +478,12 @@ void main() {
       expect(s.notificationsOff, isTrue);
       // In Periscope: nothing in the notifications.
       s.away = AppLifecycleState.resumed;
-      bridge.events.add(const rust.HelpEvent.chat(from: 'Jo', text: 'tap the blue button'));
+      bridge.events.add(rust.HelpEvent.chat(id: 'h2', from: 'Jo', text: 'tap the blue button', at: BigInt.zero));
       await pumpEventQueue();
       expect(calls, isNot(contains('alert')));
       // In another app: the chat, and a question when they're back.
       s.away = AppLifecycleState.paused;
-      bridge.events.add(const rust.HelpEvent.chat(from: 'Jo', text: 'tap the blue button'));
+      bridge.events.add(rust.HelpEvent.chat(id: 'h3', from: 'Jo', text: 'tap the blue button', at: BigInt.zero));
       bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '123 456'));
       await pumpEventQueue();
       expect(calls.where((c) => c == 'alert'), hasLength(2));
