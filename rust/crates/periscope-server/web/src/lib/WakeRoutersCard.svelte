@@ -1,5 +1,5 @@
-<!-- Account > Wake Routers, as the app's Settings > Wake > Wake Routers
-     (settings_screen.dart _WakeRouter, wake_router.dart) and the same list:
+<!-- Account > Your Data > Wake Routers, as the app's Account (WakeRouterList
+     in settings_screen.dart, wake_router.dart) and the same list:
      your saved SSH hosts that wake machines, each for the networks it serves,
      the first also for machines on none of them. A machine with no agent
      computer on its network, or a server in Docker, is woken through the one
@@ -14,7 +14,6 @@
   import Spinner from './Spinner.svelte';
   import { toast } from './toast.svelte.js';
   import { typed } from './wake.js';
-  import { appearance, save as saveLook, chose } from './appearance.svelte.js';
   import {
     loadRouters, saveRouters, parseNetworkList, servedNetworks, ipv4ToInt, handoff, goTo,
   } from './wake-routers.js';
@@ -184,12 +183,9 @@
 
 <section class="card" aria-labelledby="wake-routers">
   <h2 id="wake-routers">{t('settingsWakeRouters')}</h2>
-  <p class="muted">{t('settingsWakeRouterBody')} {t('wakeRouterSameList')}</p>
-  <label class="setting">
-    <span class="what"><span class="label">{t('settingsConfirmWake')}</span>
-      <span class="hint">{t('settingsConfirmWakeBody')}</span></span>
-    <input type="checkbox" role="switch" class="switch" checked={appearance.confirmWake} onchange={(e) => { appearance.confirmWake = e.currentTarget.checked; saveLook(); chose('confirm_wake'); }}>
-  </label>
+  <!-- The same list as the app's (Account > Your Data there too). Confirm
+       Before Waking is this browser's, under Settings > Wake. -->
+  <p class="muted">{t('settingsWakeRouterBody')}</p>
   {#if !enabled}
     <p class="muted">{user.role === 'admin' ? t('wakeRouterNeedsTerminalAdmin') : t('wakeRouterNeedsTerminalMember')}</p>
   {:else if !routers}
@@ -280,14 +276,7 @@
 {/if}
 
 <style>
-  .setting { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); flex-wrap: wrap; }
-  .what { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
-  .label { font-weight: 600; }
   .hint { font-size: var(--fs-meta); color: var(--text-3); }
-  .switch { appearance: none; position: relative; width: 44px; height: 26px; flex: none; margin: 0; border-radius: var(--r-md); background: var(--border-strong); cursor: pointer; transition: background var(--quick); }
-  .switch::before { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--text); transition: transform var(--quick); }
-  .switch:checked { background: var(--accent-fill); }
-  .switch:checked::before { transform: translateX(18px); background: var(--on-accent); }
   .notice { margin: 0; padding: var(--s3) 14px; border: 1px solid var(--accent); border-radius: var(--r-md); font-size: var(--fs-meta); }
   .card { display: flex; flex-direction: column; gap: 14px; padding: var(--s5); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
   h2 { margin: 0; font-size: var(--fs-name); }

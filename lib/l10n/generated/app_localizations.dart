@@ -6760,6 +6760,12 @@ abstract class AppLocalizations {
   /// **'Wake Routers'**
   String get settingsWakeRouters;
 
+  /// No description provided for @settingsWakeRoutersInAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept with your account, under Account > Your Data.'**
+  String get settingsWakeRoutersInAccount;
+
   /// No description provided for @wakeRouterAdd.
   ///
   /// In en, this message translates to:
@@ -8727,6 +8733,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Signed-In Devices'**
   String get accountDevices;
+
+  /// No description provided for @accountSectionData.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Data'**
+  String get accountSectionData;
 
   /// No description provided for @accountDevicesBody.
   ///
@@ -16532,12 +16544,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'/ or Ctrl+K'**
   String get shortcutsKeysCommandBar;
-
-  /// No description provided for @wakeRouterSameList.
-  ///
-  /// In en, this message translates to:
-  /// **'The same list as the app\'s Settings > Wake.'**
-  String get wakeRouterSameList;
 
   /// No description provided for @wakeRouterNeedsTerminalAdmin.
   ///
