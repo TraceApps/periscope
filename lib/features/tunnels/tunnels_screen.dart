@@ -13,6 +13,7 @@ import '../files/downloads.dart';
 import '../hosts/model/host.dart';
 import 'port_forward.dart';
 import '../../core/widgets/pill_choice.dart';
+import '../../core/widgets/toast.dart';
 
 /// Saved port forwards on one SSH host, each started and stopped here.
 class TunnelsScreen extends StatelessWidget {
@@ -89,7 +90,7 @@ Future<void> _edit(
   if (wasRunning && context.mounted) {
     final problem = await scope.tunnels.start(context, updated, result);
     if (problem != null) {
-      messenger.showSnackBar(SnackBar(content: Text(problem)));
+      messenger.toast(problem, error: true);
     }
   }
 }
@@ -171,7 +172,7 @@ class _ForwardCardState extends State<_ForwardCard> {
     if (on) {
       final problem = await tunnels.start(context, widget.host, widget.forward);
       if (problem != null) {
-        messenger.showSnackBar(SnackBar(content: Text(problem)));
+        messenger.toast(problem, error: true);
       }
     } else {
       await tunnels.stop(widget.host, widget.forward);

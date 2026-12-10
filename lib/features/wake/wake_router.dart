@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/theme/theme.dart';
-import '../../core/theme/tokens.dart';
 import '../../core/settings/settings_store.dart';
 import '../../l10n/l10n.dart';
 import '../hosts/model/host.dart';
@@ -11,6 +10,7 @@ import '../hosts/ui/host_editor.dart';
 import '../terminal/ssh_client_service.dart';
 import '../terminal/ssh_connect_flow.dart';
 import 'router_networks.dart';
+import '../../core/widgets/toast.dart';
 
 /// The routers machines wake through, with their saved hosts, in order (the
 /// first is the default). Routers whose host has been deleted are left out.
@@ -111,19 +111,12 @@ Future<void> detectRouterNetworks(BuildContext context, Host router) async {
   // Shown at once (an earlier result would queue it), and cleared below
   // by hiding what's current, which is this.
   messenger?.clearSnackBars();
-  messenger?.showSnackBar(
-    SnackBar(
-      duration: const Duration(minutes: 1),
-      content: Row(
-        children: <Widget>[
-          const SizedBox.square(
-            dimension: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          const SizedBox(width: Tk.s3),
-          Expanded(child: Text(l.wakeRouterReading(router.label))),
-        ],
-      ),
+  messenger?.toast(
+    l.wakeRouterReading(router.label),
+    duration: const Duration(minutes: 1),
+    leading: const SizedBox.square(
+      dimension: 16,
+      child: CircularProgressIndicator(strokeWidth: 2),
     ),
   );
   List<RouterInterface> interfaces;
@@ -144,17 +137,13 @@ Future<void> detectRouterNetworks(BuildContext context, Host router) async {
   if (nets.isNotEmpty) {
     await _setNetworks(scope.settings, router.id, nets, manual: false);
   }
-  messenger?.showSnackBar(
-    SnackBar(
-      content: Text(
-        nets.isEmpty
-            ? l.wakeRouterNoNetworks(router.label)
-            : l.wakeRouterNetworksFound(
-                router.label,
-                nets.map((n) => '$n').join(', '),
-              ),
-      ),
-    ),
+  messenger?.toast(
+    nets.isEmpty
+        ? l.wakeRouterNoNetworks(router.label)
+        : l.wakeRouterNetworksFound(
+            router.label,
+            nets.map((n) => '$n').join(', '),
+          ),
   );
 }
 

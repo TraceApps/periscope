@@ -17,6 +17,7 @@ import '../../../l10n/l10n.dart';
 import '../../lock/app_lock.dart';
 import '../periscope_server.dart';
 import 'manage_common.dart';
+import '../../../core/widgets/toast.dart';
 
 /// A log read from the server, newest at the bottom: fetched once when it
 /// opens (and again with Refresh), with a filter box, and Copy, Share or
@@ -151,13 +152,9 @@ class _LogScreenState extends State<LogScreen> {
     }
     try {
       await Clipboard.setData(ClipboardData(text: text));
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(part ? l.serverLogCopiedPart : l.serverLogCopied),
-        ),
-      );
+      messenger.toast(part ? l.serverLogCopiedPart : l.serverLogCopied);
     } on PlatformException {
-      messenger.showSnackBar(SnackBar(content: Text(l.serverLogCopyFailed)));
+      messenger.toast(l.serverLogCopyFailed, error: true);
     }
   }
 
@@ -181,7 +178,7 @@ class _LogScreenState extends State<LogScreen> {
         ),
       );
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(l.serverLogShareFailed)));
+      messenger.toast(l.serverLogShareFailed, error: true);
     }
   }
 
@@ -197,9 +194,9 @@ class _LogScreenState extends State<LogScreen> {
         extension: widget.extension,
       );
       if (saved == null) return;
-      messenger.showSnackBar(SnackBar(content: Text(l.serverLogSaved(saved))));
+      messenger.toast(l.serverLogSaved(saved));
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(l.serverLogSaveFailed)));
+      messenger.toast(l.serverLogSaveFailed, error: true);
     }
   }
 

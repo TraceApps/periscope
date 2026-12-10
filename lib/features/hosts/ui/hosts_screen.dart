@@ -58,6 +58,7 @@ import '../../import/import_flow.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../model/same_machine.dart';
 import '../../../core/widgets/pill_choice.dart';
+import '../../../core/widgets/toast.dart';
 
 class HostsScreen extends StatefulWidget {
   const HostsScreen({super.key});
@@ -354,7 +355,7 @@ class _HostsScreenState extends State<HostsScreen>
       if (host == null) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(context.l10n.shortcutHostGone)));
+        ).toast(context.l10n.shortcutHostGone, error: true);
         continue;
       }
       switch (kind) {
@@ -377,7 +378,7 @@ class _HostsScreenState extends State<HostsScreen>
     debugPrint('LINK $link -> ${target ?? 'unreadable'}');
     if (parsed == null) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(context.l10n.linkUnreadable)));
+          .toast(context.l10n.linkUnreadable, error: true);
       return;
     }
     final protocol = parsed.protocol;
@@ -445,9 +446,7 @@ class _HostsScreenState extends State<HostsScreen>
       if (host.canWake || !mounted) continue;
       final learned = await learnMacQuietly(scope, host);
       if (learned == null || !mounted) continue;
-      messenger.showSnackBar(
-        SnackBar(content: Text(l.wakeLearnedMac(learned.label))),
-      );
+      messenger.toast(l.wakeLearnedMac(learned.label));
     }
   }
 
@@ -515,16 +514,19 @@ class _HostsScreenState extends State<HostsScreen>
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       state == Reachability.reachable
-          ? SnackBar(
-              content: Text(l.hostsAwake(host.label)),
+          ? toastBar(
+              messenger.context,
+              l.hostsAwake(host.label),
               action: SnackBarAction(
                 label: l.commonConnect,
                 onPressed: () => _connect(host),
               ),
             )
-          : SnackBar(
+          : toastBar(
+              messenger.context,
+              l.hostsNotAwake(host.label),
+              error: true,
               duration: const Duration(seconds: 10),
-              content: Text(l.hostsNotAwake(host.label)),
               action: SnackBarAction(
                 label: l.hostsWakeAgain,
                 onPressed: () => _wakeAny(host),
@@ -571,15 +573,15 @@ class _HostsScreenState extends State<HostsScreen>
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       late.isEmpty
-          ? SnackBar(content: Text(l.bulkWakeAwake(mine.length)))
-          : SnackBar(
-              duration: const Duration(seconds: 10),
-              content: Text(
-                l.bulkWakeLate(
-                  andList(late.map((h) => h.label).toList()),
-                  late.length,
-                ),
+          ? toastBar(messenger.context, l.bulkWakeAwake(mine.length))
+          : toastBar(
+              messenger.context,
+              l.bulkWakeLate(
+                andList(late.map((h) => h.label).toList()),
+                late.length,
               ),
+              error: true,
+              duration: const Duration(seconds: 10),
               action: SnackBarAction(
                 label: l.hostsWakeAgain,
                 onPressed: () => unawaited(
@@ -656,11 +658,7 @@ class _HostsScreenState extends State<HostsScreen>
   Future<void> _connect(Host host) async {
     if (host.protocol.overSsh &&
         (host.username == null || host.username!.isEmpty)) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(context.l10n.hostsNeedsUsername)),
-        );
+      ScaffoldMessenger.of(context).toast(context.l10n.hostsNeedsUsername, error: true);
       return;
     }
 
@@ -1390,7 +1388,7 @@ class _HostsScreenState extends State<HostsScreen>
       unawaited(server.refresh());
     } else {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(moved)));
+          .toast(moved);
     }
     return true;
   }
@@ -1640,7 +1638,7 @@ class _HostsScreenState extends State<HostsScreen>
                 TextButton.icon(
                   style: TextButton.styleFrom(foregroundColor: c.textFaint),
                   onPressed: () => ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: Text(l.bulkMixedRemove))),
+                      .toast(l.bulkMixedRemove, error: true),
                   icon: const Icon(PsIcons.minusCircle, size: 18),
                   label: Text(l.bulkRemove),
                 )
@@ -1762,19 +1760,12 @@ class _HostsScreenState extends State<HostsScreen>
             () => _status[copy.id] = _status[host.id] ?? Reachability.unknown,
           );
           // Said, with Edit for the copy, as the web console says it.
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                content: Text(context.l10n.computersDuplicated(copy.label)),
-                action: SnackBarAction(
+          ScaffoldMessenger.of(context).toast(context.l10n.computersDuplicated(copy.label), action: SnackBarAction(
                   label: context.l10n.commonEdit,
                   onPressed: () => unawaited(
                     _act(copy, HostAction.edit),
                   ),
-                ),
-              ),
-            );
+                ));
         }
       case HostAction.power:
         // A server's computer through its own agent, or over a saved SSH
@@ -1794,7 +1785,7 @@ class _HostsScreenState extends State<HostsScreen>
         final messenger = ScaffoldMessenger.of(context);
         final failed = context.l10n.hostAddToHomeFailed;
         if (!await LauncherShortcuts.pin(host, context.l10n)) {
-          messenger.showSnackBar(SnackBar(content: Text(failed)));
+          messenger.toast(failed, error: true);
         }
       case HostAction.share when host.fromServer:
         final server = scope.server;
@@ -1828,11 +1819,7 @@ class _HostsScreenState extends State<HostsScreen>
         });
         await scope.hosts.restore(<Host>[copy]);
         if (!mounted) return;
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(content: Text(context.l10n.hostSavedCopy(host.label))),
-          );
+        ScaffoldMessenger.of(context).toast(context.l10n.hostSavedCopy(host.label));
       case HostAction.select:
         _toggle(host);
       case HostAction.updateAgent:

@@ -25,6 +25,7 @@ import 'plain_http.dart';
 import 'manage/backups_screen.dart' show askBackupPassphrase;
 import '../lock/app_lock.dart' show leavingBriefly;
 import 'sso_flow.dart';
+import '../../core/widgets/toast.dart';
 
 /// Account, signed out: signing in to a Periscope Server.
 class ServerSettings extends StatelessWidget {
@@ -768,8 +769,7 @@ class _JoinDialogState extends State<_JoinDialog> {
       // The password is set, and the server wants it signed in with (two-
       // step verification): not an error. Said, and the dialog closes.
       if (e.data?['sign_in'] == true) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        ScaffoldMessenger.of(context).toast(e.message, error: true);
         Navigator.of(context).pop(false);
         return;
       }
@@ -821,8 +821,7 @@ class _JoinDialogState extends State<_JoinDialog> {
       final back = await widget.server.answersAgain(widget.address!);
       if (!mounted) return;
       if (back) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l.bkRestored)));
+        ScaffoldMessenger.of(context).toast(l.bkRestored);
         Navigator.of(context).pop(false);
         return;
       }

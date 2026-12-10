@@ -48,12 +48,14 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showToast(
 }
 
 /// The [SnackBar] [showToast] shows, for a caller that shows it itself.
+/// [leading]: in place of the warning icon (a spinner while it works).
 SnackBar toastBar(
   BuildContext context,
   String message, {
   bool error = false,
   SnackBarAction? action,
   Duration? duration,
+  Widget? leading,
 }) {
   final c = PsColors.of(context);
   final width = MediaQuery.sizeOf(context).width;
@@ -72,8 +74,8 @@ SnackBar toastBar(
   return SnackBar(
     content: Row(
       children: <Widget>[
-        if (error) ...<Widget>[
-          Icon(PsIcons.warningCircle, size: 18, color: c.danger),
+        if (leading != null || error) ...<Widget>[
+          leading ?? Icon(PsIcons.warningCircle, size: 18, color: c.danger),
           const SizedBox(width: 10),
         ],
         Expanded(child: Text(message)),
@@ -91,4 +93,28 @@ SnackBar toastBar(
           )
         : null,
   );
+}
+
+/// [showToast] from a messenger held across an await, as most callers
+/// keep one: `messenger.toast(l.saved)`, `messenger.toast(why, error: true)`.
+extension Toasts on ScaffoldMessengerState {
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason> toast(
+    String message, {
+    bool error = false,
+    SnackBarAction? action,
+    Duration? duration,
+    Widget? leading,
+  }) {
+    hideCurrentSnackBar();
+    return showSnackBar(
+      toastBar(
+        context,
+        message,
+        error: error,
+        action: action,
+        duration: duration,
+        leading: leading,
+      ),
+    );
+  }
 }

@@ -8,6 +8,7 @@ import '../../l10n/l10n.dart';
 import '../vault/vault.dart';
 import 'app_lock.dart';
 import 'lock_screen.dart';
+import '../../core/widgets/toast.dart';
 
 /// Settings, Security: turning the app lock on and off, and how it behaves.
 class AppLockSettings extends StatelessWidget {
@@ -47,8 +48,9 @@ class AppLockSettings extends StatelessWidget {
     try {
       await lock.setPin(pin);
     } on VaultUnavailable {
-      messenger.showSnackBar(
-        SnackBar(content: Text(l.lockCouldntSetPin(l.keychainUnavailableWhy))),
+      messenger.toast(
+        l.lockCouldntSetPin(l.keychainUnavailableWhy),
+        error: true,
       );
     }
   }

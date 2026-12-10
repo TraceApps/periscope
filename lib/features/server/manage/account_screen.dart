@@ -26,6 +26,7 @@ import '../sso_flow.dart';
 import '../server_settings.dart';
 import 'manage_common.dart';
 import 'signed_in.dart';
+import '../../../core/widgets/toast.dart';
 
 class _Account {
   const _Account(this.me, this.sso, this.sessions);
@@ -132,18 +133,10 @@ class _AccountScreenState extends State<AccountScreen>
     await attempt(context, () async {
       if (session == null) {
         final r = await _server.api('DELETE', '/me/sessions') as Map;
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              l.accountDevicesEnded((r['ended'] as num?)?.toInt() ?? 0),
-            ),
-          ),
-        );
+        messenger.toast(l.accountDevicesEnded((r['ended'] as num?)?.toInt() ?? 0));
       } else {
         await _server.api('DELETE', '/me/sessions/${session['id']}');
-        messenger.showSnackBar(
-          SnackBar(content: Text(l.accountDeviceEnded(name))),
-        );
+        messenger.toast(l.accountDeviceEnded(name));
       }
     });
     await reload();
@@ -184,7 +177,7 @@ class _AccountScreenState extends State<AccountScreen>
     if (png == null) {
       setState(() => _photoBusy = false);
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l.accountPhotoUnreadable)));
+          .toast(l.accountPhotoUnreadable, error: true);
       return;
     }
     final picture = png;
@@ -354,15 +347,9 @@ class _AccountScreenState extends State<AccountScreen>
       builder: (_) => _ChangePassword(_server),
     );
     if (signedOut != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            signedOut
+      ScaffoldMessenger.of(context).toast(signedOut
                 ? l.accountPasswordChanged
-                : l.accountPasswordChangedAlone,
-          ),
-        ),
-      );
+                : l.accountPasswordChangedAlone);
     }
   }
 
@@ -394,7 +381,7 @@ class _AccountScreenState extends State<AccountScreen>
     if (signedOut == null || !mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(l.accountPasswordSetDone)));
+    ).toast(l.accountPasswordSetDone);
     await reload();
   }
 
@@ -593,7 +580,7 @@ class _AccountScreenState extends State<AccountScreen>
     if (!added || !mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(l.accountSignInAdded(name))));
+    ).toast(l.accountSignInAdded(name));
     await reload();
   }
 

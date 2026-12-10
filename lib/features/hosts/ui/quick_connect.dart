@@ -12,6 +12,7 @@ import '../../sessions/session_manager.dart';
 import '../../vault/vault.dart';
 import '../model/host.dart';
 import '../../../core/widgets/pill_choice.dart';
+import '../../../core/widgets/toast.dart';
 
 /// What someone typed to reach a machine: `198.51.100.159`, `desk.local:3390`,
 /// `pi@10.0.0.5`, `rdp://[fe80::1]:3389` and the like.
@@ -278,13 +279,7 @@ class _QuickConnectState extends State<_QuickConnect> {
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
     if (unkept) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            l.savedWithoutPassword(host.label, l.keychainUnavailableWhy),
-          ),
-        ),
-      );
+      messenger.toast(l.savedWithoutPassword(host.label, l.keychainUnavailableWhy), error: true);
     }
     scope.sessions.open(
       host,

@@ -19,6 +19,7 @@ import '../terminal/ssh_connect_flow.dart';
 import '../vault/vault.dart';
 import 'key_store.dart';
 import '../lock/app_lock.dart';
+import '../../core/widgets/toast.dart';
 
 /// Lists, creates and imports SSH keys, and installs them on hosts.
 class KeysScreen extends StatelessWidget {
@@ -75,13 +76,9 @@ class KeysScreen extends StatelessWidget {
     if (label == null) return;
     try {
       final key = await store.generate(label);
-      messenger.showSnackBar(
-        SnackBar(content: Text(tr.keysCreated(key.label))),
-      );
+      messenger.toast(tr.keysCreated(key.label));
     } on VaultUnavailable {
-      messenger.showSnackBar(
-        SnackBar(content: Text(tr.keysCouldntSave(tr.keychainUnavailableWhy))),
-      );
+      messenger.toast(tr.keysCouldntSave(tr.keychainUnavailableWhy), error: true);
     }
   }
 
@@ -99,19 +96,15 @@ class KeysScreen extends StatelessWidget {
     while (true) {
       try {
         final key = await store.import(label, pem, passphrase: passphrase);
-        messenger.showSnackBar(
-          SnackBar(content: Text(tr.keysImported(key.label))),
-        );
+        messenger.toast(tr.keysImported(key.label));
         return;
       } on VaultUnavailable {
-        messenger.showSnackBar(
-          SnackBar(content: Text(tr.keysCouldntSave(tr.keychainUnavailableWhy))),
-        );
+        messenger.toast(tr.keysCouldntSave(tr.keychainUnavailableWhy), error: true);
         return;
       } on KeyImportException catch (e) {
         if (!context.mounted) return;
         if (!e.needsPassphrase) {
-          messenger.showSnackBar(SnackBar(content: Text(e.message)));
+          messenger.toast(e.message, error: true);
           return;
         }
         passphrase = await promptPassword(
@@ -302,7 +295,7 @@ class _KeyCard extends StatelessWidget {
     switch (action) {
       case _KeyAction.copy:
         await Clipboard.setData(ClipboardData(text: sshKey.publicKey));
-        messenger.showSnackBar(SnackBar(content: Text(tr.keysCopied)));
+        messenger.toast(tr.keysCopied);
       case _KeyAction.install:
         await _install(context);
       case _KeyAction.rename:
@@ -356,9 +349,7 @@ class _KeyCard extends StatelessWidget {
         .toList();
     final messenger = ScaffoldMessenger.of(context);
     if (hosts.isEmpty) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(context.l10n.keysInstallNoHosts)),
-      );
+      messenger.toast(context.l10n.keysInstallNoHosts, error: true);
       return;
     }
     final host = await showModalBottomSheet<Host>(
@@ -392,9 +383,7 @@ class _KeyCard extends StatelessWidget {
     if (host == null || !context.mounted) return;
     final username = host.username;
     if (username == null || username.isEmpty) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(context.l10n.keysInstallNoUser)),
-      );
+      messenger.toast(context.l10n.keysInstallNoUser, error: true);
       return;
     }
 
@@ -411,17 +400,13 @@ class _KeyCard extends StatelessWidget {
     final problem = await ssh.installKey(client, sshKey.publicKey);
     client.close();
     if (problem != null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(tr.keysInstallFailed(problem))),
-      );
+      messenger.toast(tr.keysInstallFailed(problem), error: true);
       return;
     }
     if (host.sshKeyId != sshKey.id) {
       await scope.hosts.update(host.copyWith(sshKeyId: sshKey.id));
     }
-    messenger.showSnackBar(
-      SnackBar(content: Text(tr.keysInstalled(host.label))),
-    );
+    messenger.toast(tr.keysInstalled(host.label));
   }
 }
 

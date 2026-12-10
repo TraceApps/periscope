@@ -19,6 +19,7 @@ import 'manage_common.dart';
 import '../strength_meter.dart';
 import '../../backup/recovery_key.dart';
 import '../../../core/widgets/pill_choice.dart';
+import '../../../core/widgets/toast.dart';
 import '../../lock/app_lock.dart' show leavingBriefly;
 import '../../../core/theme/theme.dart' show monoFont;
 
@@ -217,7 +218,7 @@ class _BackupsScreenState extends State<BackupsScreen>
     });
     if (!mounted || saved == null) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(l.bkSaved(saved!))));
+        .toast(l.bkSaved(saved!));
   }
 
   Future<void> _delete(Map<String, Object?> b) async {
@@ -263,14 +264,12 @@ class _BackupsScreenState extends State<BackupsScreen>
       setState(() => _phase = l.bkRestarting);
       final back = await _whenBack();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(back ? l.bkRestored : l.bkNotBack)),
-      );
+      ScaffoldMessenger.of(context).toast(back ? l.bkRestored : l.bkNotBack);
       if (back) Navigator.of(context).pop();
     } on ServerException catch (e) {
       if (mounted && !(refused?.call(e) ?? false)) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+            .toast(e.message, error: true);
       }
     }
     if (mounted) setState(() => _phase = null);

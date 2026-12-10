@@ -17,6 +17,7 @@ import '../periscope_server.dart';
 import 'install_command.dart';
 import 'manage_common.dart';
 import '../../../core/widgets/pill_choice.dart';
+import '../../../core/widgets/toast.dart';
 
 /// The agent builds the server holds, which computers are behind them (and
 /// the button that brings them up), and the deploy keys scripts use to add
@@ -53,13 +54,8 @@ class _DeployScreenState extends State<DeployScreen>
           ) as Map;
         }) &&
         mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            l.deployUpdateSent((sent?['sent'] as num?)?.toInt() ?? 0),
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .toast(l.deployUpdateSent((sent?['sent'] as num?)?.toInt() ?? 0));
       await reload();
     }
   }

@@ -20,6 +20,7 @@ import '../wake/wake_job.dart' show computerWakeAddress;
 import 'power.dart';
 import '../hosts/model/same_machine.dart';
 import '../server/same_computer.dart';
+import '../../core/widgets/toast.dart';
 
 /// Sleep, Restart or Shut Down for [host]'s machine: picks the action in a
 /// panel, then carries it out. One of the server's computers ([device], or
@@ -119,9 +120,7 @@ Future<PowerAction?> showPower(
   if (running == null) return null;
   final tried = await running;
   if (tried.failure case final failure? when stable.mounted) {
-    ScaffoldMessenger.of(stable)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(failure)));
+    ScaffoldMessenger.of(stable).toast(failure, error: true);
   }
   return tried.done ? attempt.action : null;
 }
@@ -652,9 +651,7 @@ Future<_Tried> _run(BuildContext context, Host host, PowerAction a, TrustedKey k
   final route = powerRouteFor(scope.hosts.hosts, host, key: key);
   if (route == null) return backedOut;
 
-  void finish(String message) => messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+  void finish(String message) => messenger.toast(message);
 
   final client = await openSshClient(context, route);
   if (client == null) {
@@ -772,9 +769,7 @@ Future<_Tried> _runThroughAgent(
   final l = context.l10n;
   final server = scope.server;
   if (server == null) return (done: false, failure: null);
-  void finish(String message) => messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+  void finish(String message) => messenger.toast(message);
   final Object? answer;
   try {
     answer = await server.api(

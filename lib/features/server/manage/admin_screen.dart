@@ -23,6 +23,7 @@ import 'people_screen.dart';
 import 'server_log_screen.dart';
 import 'sso.dart';
 import '../../../core/widgets/pill_choice.dart';
+import '../../../core/widgets/toast.dart';
 
 class _Admin {
   const _Admin(this.settings, this.email, this.sso, this.alerts, this.health);
@@ -236,7 +237,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
       if (mail != null && mail != 'sent') l.adminAlertsTestEmailFailed('$mail'),
     ];
     final text = failed.isEmpty ? l.adminAlertsTestSent : failed.join(' ');
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context).toast(text, error: failed.isNotEmpty);
   }
 
   Future<void> _passwordLogin(bool on) async {
@@ -897,8 +898,7 @@ class _EmailDialogState extends State<_EmailDialog> {
     await _run(() async {
       await widget.server.api('PUT', '/email', body: _form);
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l.adminEmailSaved)));
+        ScaffoldMessenger.of(context).toast(l.adminEmailSaved);
         Navigator.of(context).pop(true);
       }
     }, action: 'save');
@@ -1167,8 +1167,7 @@ class _ProviderDialogState extends State<_ProviderDialog> {
         body: body,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l.adminSsoSaved)));
+        ScaffoldMessenger.of(context).toast(l.adminSsoSaved);
         Navigator.of(context).pop(true);
       }
     } on ServerException catch (e) {

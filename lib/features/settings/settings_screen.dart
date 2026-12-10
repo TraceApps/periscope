@@ -45,6 +45,7 @@ import '../../l10n/l10n.dart';
 import 'support_screen.dart';
 import '../updates/updates_screen.dart';
 import 'trusted_identities_screen.dart';
+import '../../core/widgets/toast.dart';
 
 /// The version shown before the running one has been read.
 const String _fallbackVersion = '1.0.0';
@@ -1113,9 +1114,7 @@ class _SectionBody extends StatelessWidget {
               if (snap.data != true ||
                   !await LauncherShortcuts.addTile(l.tileDefault)) {
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(l.settingsTileAddBody)));
+                ScaffoldMessenger.of(context).toast(l.settingsTileAddBody);
               }
             },
           ),

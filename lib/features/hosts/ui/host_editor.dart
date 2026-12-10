@@ -31,6 +31,7 @@ import '../../../core/widgets/ps_select.dart';
 import '../../server/manage/computer_bulk.dart';
 import '../../server/manage/manage_common.dart' show confirmAction;
 import '../../vault/vault.dart';
+import '../../../core/widgets/toast.dart';
 
 /// Add or edit a host. Returns true when something was saved or deleted.
 /// Edits [existing], or adds a new host, optionally pre-filled from
@@ -538,11 +539,7 @@ class _HostEditorState extends State<_HostEditor> {
       await keep(() => scope.vault.setGatewayPassword(id, _gatewayPassword.text));
     }
     if (lost) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(l.savedWithoutPassword(label, l.keychainUnavailableWhy)),
-        ),
-      );
+      messenger.toast(l.savedWithoutPassword(label, l.keychainUnavailableWhy), error: true);
     }
 
     if (mounted) Navigator.of(context).pop(true);

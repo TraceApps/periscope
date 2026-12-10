@@ -10,6 +10,7 @@ import '../../l10n/l10n.dart';
 import '../backup/host_mirror.dart';
 import '../hosts/model/host.dart';
 import 'importers.dart';
+import '../../core/widgets/toast.dart';
 
 /// [hosts] as a Periscope host list, the file the web console's Export Hosts
 /// writes (see host-import.js there): each host with the app's field names
@@ -78,7 +79,7 @@ Future<void> exportHostsToFile(BuildContext context) async {
       if (!h.fromServer && !h.sharedWithMe) h,
   ];
   if (hosts.isEmpty) {
-    messenger.showSnackBar(SnackBar(content: Text(l.exportHostsNone)));
+    messenger.toast(l.exportHostsNone);
     return;
   }
   final go = await showDialog<bool>(
@@ -109,10 +110,8 @@ Future<void> exportHostsToFile(BuildContext context) async {
       extension: 'json',
     );
     if (saved == null) return;
-    messenger.showSnackBar(
-      SnackBar(content: Text(l.exportHostsSaved(hosts.length))),
-    );
+    messenger.toast(l.exportHostsSaved(hosts.length));
   } catch (_) {
-    messenger.showSnackBar(SnackBar(content: Text(l.exportHostsFailed)));
+    messenger.toast(l.exportHostsFailed, error: true);
   }
 }

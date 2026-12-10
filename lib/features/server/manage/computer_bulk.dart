@@ -12,6 +12,7 @@ import '../periscope_server.dart';
 import 'install_command.dart';
 import 'manage_common.dart';
 import '../../../core/widgets/pill_choice.dart';
+import '../../../core/widgets/toast.dart';
 
 /// Add Computer: an install link to run on it, and a wait for it to join.
 Future<void> showAddComputer(BuildContext context, PeriscopeServer server) =>
@@ -77,13 +78,8 @@ Future<bool> runBulk(
   final failed = results.length - went;
   if (failed == 0) {
     final changed = results.where((r) => r.changed).length;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          summary?.call(changed, went) ?? done ?? l.bulkAllDone(went),
-        ),
-      ),
-    );
+    ScaffoldMessenger.of(context)
+        .toast(summary?.call(changed, went) ?? done ?? l.bulkAllDone(went));
     return true;
   }
   await showDialog<void>(

@@ -14,6 +14,7 @@ import '../server/manage/ping_view.dart';
 import 'wake_and_wait.dart';
 import 'wake_job.dart';
 import '../../l10n/l10n.dart';
+import '../../core/widgets/toast.dart';
 
 /// Wakes [host] and waits for it, showing progress, to connect once it's
 /// up.
@@ -411,9 +412,7 @@ class _WakeDialogState extends State<WakeDialog> with TickerProviderStateMixin {
                     await Clipboard.setData(
                       ClipboardData(text: '${lines.join('\n')}\n'),
                     );
-                    messenger?.showSnackBar(
-                      SnackBar(content: Text(l.wakeDetailsCopied)),
-                    );
+                    messenger?.toast(l.wakeDetailsCopied);
                   },
                   icon: const Icon(PsIcons.copy, size: 16),
                   label: Text(l.wakeDetailsCopy),

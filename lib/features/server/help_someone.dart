@@ -16,6 +16,7 @@ import '../hosts/model/host.dart';
 import '../sessions/session_manager.dart';
 import 'manage/manage_common.dart' show untilText;
 import 'periscope_server.dart';
+import '../../core/widgets/toast.dart';
 
 /// Helping someone who isn't on the server, as the web console does it: a
 /// code to read out (they type it at the server's help page), or a link to
@@ -130,8 +131,7 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
   Future<void> _copy(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (mounted) {
-      ScaffoldMessenger.maybeOf(context)
-          ?.showSnackBar(SnackBar(content: Text(context.l10n.helpCopied)));
+      ScaffoldMessenger.maybeOf(context)?.toast(context.l10n.helpCopied);
     }
   }
 

@@ -11,6 +11,7 @@ import '../hosts/model/host.dart';
 import 'known_hosts.dart';
 import 'ssh_client_service.dart';
 import '../../l10n/l10n.dart';
+import '../../core/widgets/toast.dart';
 
 /// Connects to an SSH host for something other than a terminal (file
 /// browsing, installing a key), walking the user through host key checks and
@@ -31,7 +32,7 @@ Future<SSHClient?> openSshClient(
   final messenger = ScaffoldMessenger.of(context);
   final username = host.username;
   if (username == null || username.isEmpty) {
-    messenger.showSnackBar(SnackBar(content: Text(tr.sshSetUsername)));
+    messenger.toast(tr.sshSetUsername, error: true);
     return null;
   }
   final (reached, jump) = await openJumpFor(context, host, through: through);
@@ -71,12 +72,12 @@ Future<(bool, SSHClient?)> openJumpFor(
       .where((h) => h.id == jumpId)
       .firstOrNull;
   if (jump == null) {
-    messenger.showSnackBar(SnackBar(content: Text(tr.sessionTunnelHostGone)));
+    messenger.toast(tr.sessionTunnelHostGone, error: true);
     return (false, null);
   }
   // A chain that comes back to a host already in it would never end.
   if (through.contains(jump.id) || jump.id == host.id) {
-    messenger.showSnackBar(SnackBar(content: Text(tr.sshJumpLoop(jump.label))));
+    messenger.toast(tr.sshJumpLoop(jump.label), error: true);
     return (false, null);
   }
   final client = await openSshClient(
@@ -160,9 +161,7 @@ Future<SSHClient?> _signIn(
       case SshCanceled():
         return null;
       case SshFailed(:final message):
-        messenger.showSnackBar(
-          SnackBar(content: Text(tr.sshConnectFailed(message))),
-        );
+        messenger.toast(tr.sshConnectFailed(message), error: true);
         return null;
     }
   }

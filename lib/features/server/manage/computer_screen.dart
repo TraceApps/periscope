@@ -35,6 +35,7 @@ import 'computer_bulk.dart';
 import 'share_folder.dart';
 import '../../../core/widgets/ps_select.dart';
 import '../../../core/widgets/pill_choice.dart';
+import '../../../core/widgets/toast.dart';
 
 /// One computer: what it is, who can reach it and how, and what its owner
 /// or an admin can do (rename, tag, share, wake, update, log, remove).
@@ -261,19 +262,23 @@ class _ComputerScreenState extends State<ComputerScreen>
     if (!mounted) return;
     setState(() => _waking = false);
     await reload();
+    if (!mounted) return;
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       up
-          ? SnackBar(
-              content: Text(l.hostsAwake(name)),
+          ? toastBar(
+              context,
+              l.hostsAwake(name),
               action: SnackBarAction(
                 label: l.commonConnect,
                 onPressed: () => unawaited(_connect()),
               ),
             )
-          : SnackBar(
+          : toastBar(
+              context,
+              l.hostsNotAwake(name),
+              error: true,
               duration: const Duration(seconds: 10),
-              content: Text(l.hostsNotAwake(name)),
               action: SnackBarAction(
                 label: l.hostsWakeAgain,
                 onPressed: () => unawaited(_wake()),
@@ -1604,12 +1609,12 @@ class _ShareLinksState extends State<_ShareLinks> {
       await Clipboard.setData(ClipboardData(text: url));
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(context.l10n.shareLinkCopied)));
+          .toast(context.l10n.shareLinkCopied);
       await _load();
     } on ServerException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+            .toast(e.message, error: true);
       }
     }
   }
@@ -1618,15 +1623,13 @@ class _ShareLinksState extends State<_ShareLinks> {
     try {
       await widget.server.api('DELETE', '/share-links/$token');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.shareLinkTurnedOff)),
-        );
+        ScaffoldMessenger.of(context).toast(context.l10n.shareLinkTurnedOff);
       }
       await _load();
     } on ServerException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+            .toast(e.message, error: true);
       }
     }
   }

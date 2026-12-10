@@ -16,6 +16,7 @@ import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/password_field.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
+import '../../../core/widgets/toast.dart';
 import '../server_settings.dart' show showServerSignIn;
 
 /// Runs [action] and says what happened: [done] as a note when it worked, the
@@ -29,11 +30,11 @@ Future<bool> attempt(
   try {
     await action();
     if (done != null) {
-      messenger?.showSnackBar(SnackBar(content: Text(done)));
+      messenger?.toast(done);
     }
     return true;
   } on ServerException catch (e) {
-    messenger?.showSnackBar(SnackBar(content: Text(e.message)));
+    messenger?.toast(e.message, error: true);
     return false;
   }
 }
@@ -266,7 +267,7 @@ Future<void> copyText(BuildContext context, String text) async {
   await Clipboard.setData(ClipboardData(text: text));
   if (context.mounted) {
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(context.l10n.manageCopied)));
+        .toast(context.l10n.manageCopied);
   }
 }
 
