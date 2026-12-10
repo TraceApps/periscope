@@ -5667,6 +5667,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                                 : const Offset(0, -1.6),
                             child: AnimatedOpacity(
                               duration: motion,
+                              curve: Tk.ease,
                               opacity: showChrome ? 1 : 0,
                               child: MouseRegion(
                                 key: _barKey,

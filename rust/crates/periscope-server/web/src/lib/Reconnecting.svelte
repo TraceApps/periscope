@@ -3,6 +3,7 @@
      Reconnect Now, over the picture as it was (grayed by the page). at: when
      the next try starts (ms), 0 while one is under way. -->
 <script>
+  import { fadeIn, fadeOut } from './motion.js';
   import { onDestroy } from 'svelte';
   import { t } from './i18n.js';
 
@@ -15,7 +16,7 @@
   const left = $derived(at ? Math.max(1, Math.ceil((at - Math.max(now, Date.now())) / 1000)) : 0);
 </script>
 
-<div class="reconnecting" role="status">
+<div class="reconnecting" role="status" in:fadeIn|global out:fadeOut|global>
   <p><span class="spinner small" aria-hidden="true"></span>
     <span>{left ? t('sessionReconnectingIn', { seconds: left, attempt, max }) : t('sessionReconnectingNow', { attempt, max })}</span></p>
   <div class="actions">

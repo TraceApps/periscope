@@ -1054,23 +1054,34 @@ class _SshScreenState extends State<SshScreen> {
                       ),
                     // Back after a drop: the terminal as it was, dimmed,
                     // under the note counting down to the next try.
-                    if (_retrying)
-                      Positioned.fill(
-                        child: SessionStateOverlay(
-                          stage: SessionStage.reconnecting,
-                          retrying: true,
-                          hostLabel: _host.label,
-                          endpoint: _host.endpoint,
-                          detail: _state,
-                          os: _host.os,
-                          onReconnect: () {
-                            _reconnectTimer?.cancel();
-                            unawaited(_connect());
-                          },
-                          onStopRetrying: _stopRetrying,
-                          onClose: () => closeSession(context),
-                        ),
+                    // Fading in and out on the move token, as the web
+                    // console's card and dimming.
+                    Positioned.fill(
+                      child: AnimatedSwitcher(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : Tk.move,
+                        switchInCurve: Tk.ease,
+                        switchOutCurve: Tk.exitReverse,
+                        child: !_retrying
+                            ? const SizedBox.shrink()
+                            : SessionStateOverlay(
+                                stage: SessionStage.reconnecting,
+                                retrying: true,
+                                dimOver: colors.background,
+                                hostLabel: _host.label,
+                                endpoint: _host.endpoint,
+                                detail: _state,
+                                os: _host.os,
+                                onReconnect: () {
+                                  _reconnectTimer?.cancel();
+                                  unawaited(_connect());
+                                },
+                                onStopRetrying: _stopRetrying,
+                                onClose: () => closeSession(context),
+                              ),
                       ),
+                    ),
                   ],
                 );
 }

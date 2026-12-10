@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:periscope/core/theme/ps_icons.g.dart';
 
 import 'tokens.dart';
+import '../widgets/motion.dart';
 
 /// The interface typeface, drawn so lookalikes (I, l, 1; O, 0) can't be
 /// mistaken: codes and addresses get read aloud. Bundled; see pubspec.yaml.
@@ -113,10 +114,10 @@ ThemeData buildTheme(
     extensions: <ThemeExtension<dynamic>>[ps],
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: <TargetPlatform, PageTransitionsBuilder>{
-        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
-        TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
-        TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
-        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.android: PsPageTransitionsBuilder(),
+        TargetPlatform.linux: PsPageTransitionsBuilder(),
+        TargetPlatform.windows: PsPageTransitionsBuilder(),
+        TargetPlatform.macOS: PsPageTransitionsBuilder(),
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
       },
     ),

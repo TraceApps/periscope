@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:periscope/core/theme/ps_icons.g.dart';
 
 import 'dart:async';
@@ -48,6 +49,7 @@ class SessionStateOverlay extends StatefulWidget {
     this.retrying = false,
     this.againLabel,
     this.backdrop,
+    this.dimOver,
     this.os,
     super.key,
   });
@@ -55,6 +57,11 @@ class SessionStateOverlay extends StatefulWidget {
   /// The desktop as last seen, drawn softly behind while connecting: the
   /// picture on the host's card, carried into its session.
   final Uint8List? backdrop;
+
+  /// Reconnecting over something still shown (a terminal): it stays, grayed
+  /// and dimmed toward this color (its background), rather than covered,
+  /// as the web console dims its terminal.
+  final Color? dimOver;
 
   /// What the machine runs; its logo stands in for Periscope's.
   final HostOs? os;
@@ -269,7 +276,19 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
       child: Stack(
         fit: StackFit.expand,
         children: <Widget>[
-          ColoredBox(color: c.surround),
+          if (widget.dimOver case final dim? when backdrop == null)
+            // The web's .stale: grayscale, at 45% over its own background.
+            BackdropFilter(
+              filter: const ColorFilter.matrix(<double>[
+                0.2126, 0.7152, 0.0722, 0, 0, //
+                0.2126, 0.7152, 0.0722, 0, 0, //
+                0.2126, 0.7152, 0.0722, 0, 0, //
+                0, 0, 0, 1, 0,
+              ]),
+              child: ColoredBox(color: dim.withValues(alpha: 0.55)),
+            )
+          else
+            ColoredBox(color: c.surround),
           // The picture as it was, held still, grayed and softened, so it
           // reads as not live (the web console and the browser viewer do the
           // same).
@@ -889,7 +908,10 @@ class ReconnectingCard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: <Widget>[
-                      TextButton(onPressed: onCancel, child: Text(l.commonCancel)),
+                      TextButton(
+                        onPressed: onCancel,
+                        child: Text(l.commonCancel),
+                      ),
                       if (onNow != null)
                         TextButton(
                           onPressed: onNow,
@@ -998,14 +1020,17 @@ class SessionNoticeView extends StatelessWidget {
           duration: motion,
           switchInCurve: Tk.ease,
           switchOutCurve: Tk.exitReverse,
-          transitionBuilder: (child, a) => FadeTransition(
-            opacity: a,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, -0.25),
-                end: Offset.zero,
-              ).animate(a),
-              child: child,
+          // Down 8 into place as it fades in, back up as it goes, and a new
+          // one crossing the old: the web console's and the viewer's.
+          transitionBuilder: (child, a) => AnimatedBuilder(
+            animation: a,
+            child: child,
+            builder: (context, child) => Opacity(
+              opacity: a.value,
+              child: Transform.translate(
+                offset: Offset(0, -8 * (1 - a.value)),
+                child: child,
+              ),
             ),
           ),
           child: bar == null

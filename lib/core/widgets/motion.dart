@@ -69,3 +69,42 @@ class _Layer extends StatelessWidget {
     );
   }
 }
+
+/// Opening a page (a computer's, a server page, Discovery) and going back,
+/// as the web console's: the new page fades in over the one it opens from
+/// (Tk.move on Tk.ease); going back, it fades away quickly over the one
+/// below (Tk.quick on Tk.exit). At once with motion turned down. iOS keeps
+/// its own slide, for the edge swipe back.
+class PsPageTransitionsBuilder extends PageTransitionsBuilder {
+  const PsPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => Tk.move;
+
+  @override
+  Duration get reverseTransitionDuration => Tk.quick;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, child) {
+        final going = animation.status == AnimationStatus.reverse;
+        final double opacity = still
+            ? (going ? 0 : 1)
+            : going
+            ? Tk.exitReverse.transform(animation.value)
+            : Tk.ease.transform(animation.value);
+        return Opacity(opacity: opacity, child: child);
+      },
+    );
+  }
+}

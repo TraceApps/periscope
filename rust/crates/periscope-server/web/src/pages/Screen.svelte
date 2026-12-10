@@ -7,6 +7,7 @@
   import Select from '../lib/Select.svelte';
   import { api } from '../lib/api.js';
   import { t } from '../lib/i18n.js';
+  import { ms, ease, exit, fadeIn, fadeOut } from '../lib/motion.js';
   import { describeRdpError, mayBeAsleep } from '../lib/net-errors.js';
   import { bytes } from '../lib/health.js';
   import PasswordInput from '../lib/PasswordInput.svelte';
@@ -1070,11 +1071,18 @@
     menuOpen = !menuOpen;
   }
   // The bar slides down and fades in, and back up as it goes, as the
-  // app's; at once with less motion.
+  // app's: 1.6 times its own height, over the move token on its ease; at
+  // once with less motion.
+  // A notice comes down 8 into place as it fades in and goes back up as it
+  // fades out (move, on ease then exit); a new one crosses the old. As the
+  // app's and the viewer's.
+  const noticeIn = () => ({ duration: ms('move'), easing: ease,
+    css: (x) => `opacity: ${x}; transform: translate(-50%, ${(1 - x) * -8}px)` });
+  const noticeOut = () => ({ duration: ms('move'), easing: exit,
+    css: (x) => `opacity: ${x}; transform: translate(-50%, ${(1 - x) * -8}px)` });
   function barSlide(node) {
-    const calm = document.documentElement.hasAttribute('data-calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
-    return { duration: calm ? 0 : 240, easing: (x) => 1 - (1 - x) ** 3,
-      css: (x) => `opacity: ${x}; transform: translate(-50%, ${(1 - x) * -60}px)` };
+    return { duration: ms('move'), easing: ease,
+      css: (x) => `opacity: ${x}; transform: translate(-50%, ${(1 - x) * -160}%)` };
   }
   function openBar() {
     clearTimeout(barTimer);
@@ -2158,7 +2166,7 @@
       </div>
     {/if}
     {#if reconnecting}<Reconnecting attempt={Math.max(1, attempts)} at={retryAt} onCancel={stopRetrying} onNow={retryNow} />{/if}
-    {#if notice}<div class="notice" role="status">{notice}</div>{/if}
+    {#key notice}{#if notice}<div class="notice" role="status" in:noticeIn out:noticeOut>{notice}</div>{/if}{/key}
     {#if keysOpen}
       <!-- Pressing a key here keeps the phone's keyboard where it is. -->
       <div class="keybar" role="toolbar" aria-label={t('settingsShowKeyBar')} tabindex="-1" bind:offsetHeight={kbBarHeight}
@@ -2292,7 +2300,10 @@
   .loupe canvas { display: block; width: 100%; height: 100%; }
   canvas.hidden { display: none; }
   /* The picture as it was while it reconnects: still, grayed, softened. */
-  canvas.stale { filter: grayscale(1) brightness(0.5) blur(4px); transition: filter var(--move); }
+  /* Reconnecting: the picture grays and blurs as the card fades in, as the
+     app's retry view; at once with less motion. */
+  canvas.stale { filter: grayscale(1) brightness(0.5) blur(4px); transition: filter var(--move) var(--ease); }
+  @media (prefers-reduced-motion: reduce) { canvas.stale { transition: none; } }
   /* Only watching: a plain arrow, as in the app and the browser viewer. */
   canvas.view-only { cursor: default !important; }
   /* Recording: a badge in the corner below the toolbar, as the app's. */
@@ -2395,9 +2406,7 @@
      the app's and the viewer's. */
   .notice { position: absolute; top: 68px; left: 50%; transform: translateX(-50%); max-width: min(440px, calc(100vw - 32px)); box-sizing: border-box; padding: var(--s2) 14px; border-radius: var(--r-md);
     background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); pointer-events: none; z-index: 2; font-size: var(--fs-body); text-align: center;
-    animation: notice-in var(--move) var(--ease); }
-  @keyframes notice-in { from { opacity: 0; transform: translate(-50%, -8px); } }
-  @media (prefers-reduced-motion: reduce) { .notice { animation: none; } }
+ }
   .keybar { display: flex; gap: 6px; padding: 6px var(--s2) calc(6px + env(safe-area-inset-bottom)); overflow-x: auto; background: color-mix(in srgb, var(--raised) 94%, transparent);
     border-top: 1px solid var(--border); flex: none; -webkit-overflow-scrolling: touch; }
   .keybar button { flex: none; min-width: 44px; height: 38px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--raised); color: var(--text);

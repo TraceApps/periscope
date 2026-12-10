@@ -215,6 +215,21 @@ details[open] > summary::before { transform: rotate(45deg); }
 ::view-transition-group(lens) { animation-duration: var(--reveal); animation-timing-function: var(--ease); }
 ::view-transition-old(lens), ::view-transition-new(lens) { animation-duration: var(--reveal); height: 100%; object-fit: cover; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--quick); }
+/* A page change within the console (lib/motion.js pageChange), as the app's
+   routes: between places a cross-fade over --move; a page opened from one
+   fades in over it (--move, --ease); going back, it fades away over the one
+   below (--quick, --exit). Plain layers, not the browser's blended
+   cross-fade, as the app draws them. */
+:root[data-vt]::view-transition-old(root), :root[data-vt]::view-transition-new(root) { mix-blend-mode: normal; animation-fill-mode: both; }
+:root[data-vt='place']::view-transition-old(root) { animation: vt-out var(--move) var(--ease) both; }
+:root[data-vt='place']::view-transition-new(root) { animation: vt-in var(--move) var(--ease) both; }
+:root[data-vt='push']::view-transition-old(root) { animation: none; }
+:root[data-vt='push']::view-transition-new(root) { animation: vt-in var(--move) var(--ease) both; }
+:root[data-vt='back']::view-transition-old(root) { z-index: 1; animation: vt-out var(--quick) var(--exit) both; }
+:root[data-vt='back']::view-transition-new(root) { animation: none; }
+:root[data-vt]::view-transition-group(root) { animation-duration: var(--move); }
+@keyframes vt-in { from { opacity: 0; } }
+@keyframes vt-out { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

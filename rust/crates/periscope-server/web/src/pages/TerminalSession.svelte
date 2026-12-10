@@ -888,5 +888,6 @@
     font-family: var(--mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   .button.small { height: 30px; padding: 0 var(--s3); font-size: var(--fs-meta); white-space: nowrap; }
   /* The terminal as it was while it reconnects: grayed under the note. */
-  .wrap.stale .screen { filter: grayscale(1); opacity: 0.45; transition: opacity var(--move); }
+  .wrap.stale .screen { filter: grayscale(1); opacity: 0.45; transition: opacity var(--move) var(--ease); }
+  @media (prefers-reduced-motion: reduce) { .wrap.stale .screen { transition: none; } }
 </style>

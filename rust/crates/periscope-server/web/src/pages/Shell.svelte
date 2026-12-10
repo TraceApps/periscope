@@ -9,6 +9,7 @@
   import Avatar from '../lib/Avatar.svelte';
   import { untrack } from 'svelte';
   import { t } from '../lib/i18n.js';
+  import { pageChange, pageKind } from '../lib/motion.js';
   import { mayLeave } from '../lib/uploads.js';
   import { leave, holding } from '../lib/leave-guard.js';
   import { gatewayRetryIn } from '../lib/hosts-gateway.js';
@@ -237,7 +238,8 @@
     // A saved host's desktop or terminal, from its card: the lens grows
     // into it.
     if (/^\/hosts\/\d+\/(screen|terminal)$/.test(to)) withLens(change);
-    else change();
+    else if (sessionPath(path)) change();
+    else pageChange(pageKind(path, to, isPlace), change);
   }
 
   $effect(() => {
@@ -250,10 +252,14 @@
         leave(() => history.back());
         return;
       }
-      pageState = history.state;
-      navigated = true;
-      path = location.pathname;
-      filesFrom = history.state?.from ?? '/devices';
+      const change = () => {
+        pageState = history.state;
+        navigated = true;
+        path = location.pathname;
+        filesFrom = history.state?.from ?? '/devices';
+      };
+      if (sessionPath(path) || sessionPath(location.pathname)) change();
+      else pageChange(pageKind(path, location.pathname, isPlace, true), change);
     };
     addEventListener('popstate', back);
     return () => removeEventListener('popstate', back);
@@ -266,16 +272,12 @@
     if (!navigated) return;
     navigated = false;
     mainEl?.focus({ preventScroll: true });
-    // The new page fades in, as the app's routes move (the quick motion
-    // token). Opacity only: a transform here would unpin the session
-    // screens' fixed layers, and those have the lens instead. Not with
-    // motion turned down.
-    const calm = document.documentElement.hasAttribute('data-calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!calm && !screenId && !terminalId && mainEl?.animate) {
-      const quick = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--quick')) || 160;
-      mainEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: quick, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
-    }
+    // (How it moves: goNow and Back, through lib/motion.js pageChange.)
   });
+  // A sidebar place (Computers, Sessions, Settings ...), or a page opened
+  // from one; the session pages have the lens instead.
+  const isPlace = (p) => mine.some((m) => m.path === p) || shown.some((x) => x.path === p);
+  const sessionPath = (p) => /^\/hosts\/\d+\/(screen|terminal)$/.test(p);
 
   // The address names the page shown: one this person can't open (an admin
   // place, for a member) becomes the one they get, and You, wider than a

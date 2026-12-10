@@ -3,6 +3,7 @@
 // design/tokens.json (motion.g.js), and "less motion" is the browser's
 // reduced-motion setting or Settings' Reduce Motion (data-calm), as the
 // app's MediaQuery.disableAnimations folds in its own Reduce Motion.
+import { tick } from 'svelte';
 import { MS, EASE, EXIT } from './motion.g.js';
 
 /** Whether motion is turned down, by the browser or in Settings. */
@@ -61,4 +62,27 @@ export function fadeIn(node, { duration = ms('move') } = {}) {
 /** Its way out (Tk.exit). */
 export function fadeOut(node, { duration = ms('move') } = {}) {
   return { duration, easing: exit, css: (x) => `opacity: ${x}` };
+}
+
+/** Which way a page change goes, as the app's routes: between two places
+ *  (the sidebar's) a cross-fade, as its FadeIndexedStack; into a page
+ *  opened from one, it fades in over it (PsPageTransitionsBuilder); back
+ *  out of one, it fades away over the page below. */
+export function pageKind(from, to, isPlace, back = false) {
+  if (isPlace(from) && isPlace(to)) return 'place';
+  if (back || isPlace(to)) return 'back';
+  return 'push';
+}
+
+/** Changes the page on that motion (app.css, html[data-vt]): a view
+ *  transition of the whole page, the sidebar unchanged in it. At once with
+ *  less motion, or where View Transitions don't run. */
+export function pageChange(kind, change) {
+  if (calm() || typeof document.startViewTransition !== 'function') return change();
+  const root = document.documentElement;
+  root.dataset.vt = kind;
+  const vt = document.startViewTransition(async () => { await change(); await tick(); });
+  vt.ready.catch(() => {});
+  vt.updateCallbackDone.catch(() => {});
+  vt.finished.catch(() => {}).finally(() => { if (root.dataset.vt === kind) delete root.dataset.vt; });
 }

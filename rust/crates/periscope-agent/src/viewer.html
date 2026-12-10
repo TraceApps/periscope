@@ -273,10 +273,8 @@
      the app's and the web console's. */
   #notice { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 68px); left: 50%; transform: translateX(-50%); max-width: min(440px, calc(100vw - 32px));
     box-sizing: border-box; padding: var(--s2) 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid var(--border-strong);
-    box-shadow: var(--shadow-md); pointer-events: none; z-index: 2; font-size: var(--fs-body); line-height: 22px; text-align: center;
-    transition: opacity var(--move), transform var(--move) var(--ease); }
-  @starting-style { #notice { opacity: 0; transform: translate(-50%, -8px); } }
-  #notice.gone { opacity: 0; transform: translate(-50%, -8px); }
+    box-shadow: var(--shadow-md); pointer-events: none; z-index: 2; font-size: var(--fs-body); line-height: 22px; text-align: center; }
+  /* (Its motion: noticeShow and noticeHide.) */
   /* A notice with Cancel takes the click. */
   #notice.acts { pointer-events: auto; display: flex; align-items: center; gap: var(--s2); }
   #notice.acts[hidden] { display: none; }
@@ -289,8 +287,10 @@
     border: 1px solid color-mix(in srgb, var(--border-strong) 70%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
     box-shadow: var(--shadow-md); opacity: 1;
     transition: opacity var(--move) var(--ease), transform var(--move) var(--ease), display var(--move) allow-discrete; }
-  @starting-style { #bar { opacity: 0; transform: translate(-50%, -60px); } }
-  #bar[hidden] { opacity: 0; transform: translate(-50%, -60px); }
+  /* 1.6 times its own height up, as the app's AnimatedSlide, so it's clear
+     of the top whatever its size. */
+  @starting-style { #bar { opacity: 0; transform: translate(-50%, -160%); } }
+  #bar[hidden] { opacity: 0; transform: translate(-50%, -160%); }
   @media (prefers-reduced-motion: reduce) { #bar { transition: none; } }
   #bar .icon { width: 36px; height: 36px; }
   #bar .icon svg { width: 20px; height: 20px; }
@@ -344,7 +344,7 @@
     border-bottom: 0; padding-top: 22px; box-shadow: var(--shadow-lg); transition: transform var(--move) var(--ease); }
   @starting-style { .menu.sheet { transform: translateY(100%); } }
   .menu.sheet::before { content: ""; position: absolute; top: 8px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--border-strong); }
-  #menuScrim { position: fixed; left: 0; right: 0; top: 0; z-index: 4; background: rgb(0 0 0 / 0.5); transition: opacity var(--move); }
+  #menuScrim { position: fixed; left: 0; right: 0; top: 0; z-index: 4; background: rgb(0 0 0 / 0.5); transition: opacity var(--move) var(--ease); }
   @starting-style { #menuScrim { opacity: 0; } }
   #menuScrim[hidden] { display: none; }
   @media (prefers-reduced-motion: reduce) { .menu.sheet, #menuScrim { transition: none; } }
@@ -443,7 +443,12 @@
   #retry .actions { display: flex; justify-content: flex-end; gap: var(--s1); }
   #retry button { font: inherit; font-size: var(--fs-body); font-weight: 600; padding: var(--s2) var(--s3); border: 0; border-radius: var(--r-sm); background: transparent; color: var(--accent); cursor: pointer; }
   #retry button[hidden] { display: none; }
-  video.stale { filter: grayscale(1) brightness(0.5) blur(4px); transition: filter var(--move); }
+  video.stale { filter: grayscale(1) brightness(0.5) blur(4px); transition: filter var(--move) var(--ease); }
+  @media (prefers-reduced-motion: reduce) { video.stale { transition: none; } }
+  /* The reconnecting card fades in and out (--move), as the app's and the console's. */
+  #retry:not([hidden]) { animation: retry-in var(--move) var(--ease); }
+  @keyframes retry-in { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #retry { animation: none !important; } }
   /* Nothing of the session's own over it. */
   body.stated #bar, body.stated #tab, body.stated #keybar, body.stated #stats, body.stated #status { display: none !important; }
   #info dl { display: grid; grid-template-columns: auto 1fr; gap: var(--s2) var(--s4); margin: 0 0 var(--s4); }
@@ -1234,16 +1239,41 @@ const ms = v => v == null ? '–' : v < 1 ? '<1 ms' : `${v} ms`;
 // Bandwidth as the app writes it (stats_overlay.dart's formatKbps).
 const kbpsText = k => k >= 1000 ? `${(k / 1000).toFixed(k >= 10000 ? 0 : 1)} Mb/s` : `${Math.round(k)} kb/s`;
 let noticeTimer;
-function notice(text) {
+// A notice comes down 8 into place as it fades in (--move on --ease) and
+// goes back up as it fades out (--exit); a new one crosses the one showing,
+// as the app's and the web console's. [render] fills it.
+let noticeOut = null;
+const noticeAt = y => `translate(-50%, ${y}px)`;
+function noticeShow(render, again = true) {
   const n = document.getElementById('notice');
-  n.textContent = text;
+  const ms = motionMs('move');
+  const was = !n.hidden && !noticeOut;
+  noticeOut?.cancel();
+  noticeOut = null;
+  if (ms && was && again) {
+    // Its id kept for its looks; after the real one, never the one found.
+    const ghost = n.cloneNode(true);
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.removeAttribute('role');
+    n.after(ghost);
+    ghost.animate({ opacity: [1, 0], transform: [noticeAt(0), noticeAt(-8)] }, { duration: ms, easing: motionCurve('exit'), fill: 'forwards' })
+      .finished.finally(() => ghost.remove());
+  }
+  render(n);
   n.hidden = false;
-  n.classList.remove('gone');
+  if (ms && (!was || again)) n.animate({ opacity: [0, 1], transform: [noticeAt(-8), noticeAt(0)] }, { duration: ms, easing: motionCurve('ease') });
+}
+function noticeHide() {
+  const n = document.getElementById('notice');
+  const ms = motionMs('move');
+  if (!ms || n.hidden) { n.hidden = true; return; }
+  const a = noticeOut = n.animate({ opacity: [1, 0], transform: [noticeAt(0), noticeAt(-8)] }, { duration: ms, easing: motionCurve('exit'), fill: 'forwards' });
+  a.finished.then(() => { if (noticeOut === a) { noticeOut = null; n.hidden = true; a.cancel(); } }).catch(() => {});
+}
+function notice(text) {
+  noticeShow(n => { n.textContent = text; n.classList.remove('acts'); });
   clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => {
-    n.classList.add('gone');
-    noticeTimer = setTimeout(() => { n.hidden = true; }, 300);
-  }, 4000);
+  noticeTimer = setTimeout(noticeHide, 4000);
 }
 // A computer that never reports how the connection is leaves the dimmed bars
 // for a while and then none.
@@ -4725,20 +4755,20 @@ function wireFiles() {
   // A word while files go: how far along, then done; with Cancel when
   // [stop] is given (as the app's notice has).
   const going = (text, stop) => {
-    const n = document.getElementById('notice');
     clearTimeout(noticeTimer);
-    n.textContent = text;
-    if (stop) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'button text small';
-      b.textContent = 'Cancel';
-      b.addEventListener('click', stop);
-      n.append(' ', b);
-    }
-    n.classList.toggle('acts', !!stop);
-    n.hidden = false;
-    n.classList.remove('gone');
+    // How far along: the same notice, its words changing in place.
+    noticeShow(n => {
+      n.textContent = text;
+      if (stop) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'button text small';
+        b.textContent = 'Cancel';
+        b.addEventListener('click', stop);
+        n.append(' ', b);
+      }
+      n.classList.toggle('acts', !!stop);
+    }, false);
   };
 
   // Files pasted on the computer, as a copy in a file manager is: sent to
@@ -6067,7 +6097,7 @@ const tabs = (() => {
 // A dialog put away fades out quickly (--quick on --exit), as the app's
 // and the console's, rather than vanishing: a copy of how it looked, over
 // the page as it now is, taken out after. Not with less motion.
-function dialogFades(el) {
+function dialogFades(el, token = 'quick') {
   let shown = !el.hidden;
   let last = null;
   new MutationObserver(() => {
@@ -6075,7 +6105,7 @@ function dialogFades(el) {
     if (now === shown) return;
     shown = now;
     if (shown) return;
-    const ms = motionMs('quick');
+    const ms = motionMs(token);
     if (!ms || !last) return;
     const ghost = last;
     ghost.hidden = false;
@@ -6093,6 +6123,7 @@ function dialogFades(el) {
     .observe(el, { attributes: true, childList: true, subtree: true, characterData: true });
 }
 for (const id of ['info', 'auth', 'leaveAsk', 'fileAsk', 'powerAsk']) dialogFades(document.getElementById(id));
+dialogFades(document.getElementById('retry'), 'move');
 
 // The state page's parts.
 const stateEl = document.getElementById('ended');
