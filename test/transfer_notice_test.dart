@@ -1,22 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/features/session/widgets/session_overlay.dart';
 import 'package:periscope/features/files/transfer_cancel.dart';
 import 'package:periscope/features/files/transfer_notice.dart';
 
 void main() {
-  late ScaffoldMessengerState messenger;
+  late SessionNotices messenger;
 
+  // The session's notices: the pill below its toolbar.
   Future<void> pumpHost(WidgetTester tester) async {
+    messenger = SessionNotices();
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) {
-              messenger = ScaffoldMessenger.of(context);
-              return const SizedBox.expand();
-            },
-          ),
-        ),
+        theme: buildTheme(Brightness.dark),
+        home: Scaffold(body: SessionNoticeView(notices: messenger)),
       ),
     );
   }

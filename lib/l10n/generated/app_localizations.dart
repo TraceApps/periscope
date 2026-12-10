@@ -15286,6 +15286,12 @@ abstract class AppLocalizations {
   /// **'The connection was lost.'**
   String get sessionConnectionLost;
 
+  /// No description provided for @sessionConnectionLostReconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection lost. Reconnecting'**
+  String get sessionConnectionLostReconnecting;
+
   /// No description provided for @sessionDomainOptional.
   ///
   /// In en, this message translates to:

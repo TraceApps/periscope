@@ -3731,6 +3731,7 @@
   "sessionClipboardEmpty": "Your clipboard has no text.",
   "sessionClipboardSent": "Clipboard sent. Paste on the computer with Ctrl+V.",
   "sessionConnectionLost": "The connection was lost.",
+  "sessionConnectionLostReconnecting": "Connection lost. Reconnecting",
   "sessionDomainOptional": "Domain (Optional)",
   "sessionEndedDetail": "The session ended.",
   "sessionExitFullScreen": "Exit Full Screen",
