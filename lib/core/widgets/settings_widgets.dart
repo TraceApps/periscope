@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
+import 'pill_choice.dart';
 
 /// A group's heading, in Title Case as written and the quiet secondary
 /// color: the accent is for what's live or chosen, never for labels. One
@@ -21,8 +22,12 @@ class SettingsGroup extends StatelessWidget {
     this.title,
     this.footer,
     this.action,
+    this.empty,
     super.key,
   });
+
+  /// In place of the card, while there are no [children]: an [EmptyCard].
+  final Widget? empty;
 
   final String? title;
   final String? footer;
@@ -61,24 +66,27 @@ class SettingsGroup extends StatelessWidget {
                 ],
               ),
             ),
-          Material(
-            color: c.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(Tk.radius),
-              side: BorderSide(color: c.border),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                for (var i = 0; i < children.length; i++) ...<Widget>[
-                  if (i > 0)
-                    Divider(indent: Tk.s4 + 36, height: 1, color: c.border),
-                  children[i],
+          if (children.isEmpty && empty != null)
+            empty!
+          else
+            Material(
+              color: c.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(Tk.radius),
+                side: BorderSide(color: c.border),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  for (var i = 0; i < children.length; i++) ...<Widget>[
+                    if (i > 0)
+                      Divider(indent: Tk.s4 + 36, height: 1, color: c.border),
+                    children[i],
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
           if (footer != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(Tk.s1, Tk.s2, Tk.s1, 0),
@@ -361,14 +369,12 @@ class SettingsChoice<T> extends StatelessWidget {
         subtitle: subtitle,
         below: Align(
           alignment: Alignment.centerLeft,
-          child: SegmentedButton<T>(
-            segments: <ButtonSegment<T>>[
-              for (final e in options.entries)
-                ButtonSegment<T>(value: e.key, label: Text(e.value)),
+          child: PillChoice<T>(
+            options: <PillOption<T>>[
+              for (final e in options.entries) PillOption<T>(e.key, e.value),
             ],
-            selected: <T>{value},
-            showSelectedIcon: false,
-            onSelectionChanged: (s) => onChanged(s.first),
+            value: value,
+            onChanged: (s) => onChanged(s),
           ),
         ),
       );

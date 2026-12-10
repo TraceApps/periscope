@@ -308,6 +308,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonClose => 'Close';
 
   @override
+  String get commonLoading => 'Loading…';
+
+  @override
   String get sessionsGoToHosts => 'Go to Computers';
 
   @override
@@ -10363,6 +10366,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsWebIntro =>
       'How Periscope looks and works in this browser.';
+
+  @override
+  String get settingsIntro => 'How Periscope looks and works on this device.';
 
   @override
   String settingsLicensesIntro(int count) {

@@ -3,12 +3,15 @@
      a button) calls onClose, for the page to take it away. wide: room for
      a log or a list. held(): true while closing would lose something (an
      edited form); the X and Escape then call onHeld (to ask first) instead,
-     and close(true) closes anyway. -->
+     and close(true) closes anyway. closeX: false for a dialog with its own
+     Close (the wake beacon's), as the app's. phoneFull: the whole screen on a
+     phone, as the app's host editor, with headAction (its Save) at the top
+     right and the X at the top left. -->
 <script>
   import Icon from './Icon.svelte';
   import { t } from './i18n.js';
 
-  let { title, onClose, children, footer, wide = false, held = null, onHeld = () => {} } = $props();
+  let { title, onClose, children, footer, wide = false, held = null, onHeld = () => {}, closeX = true, phoneFull = false, headAction } = $props();
   let dialog;
   const id = `modal-${Math.random().toString(36).slice(2)}`;
   const close = (anyway = false) => {
@@ -48,10 +51,11 @@
   });
 </script>
 
-<dialog bind:this={dialog} class:wide onclose={onClose} oncancel={cancel} onkeydown={keydown} aria-labelledby={id}>
+<dialog bind:this={dialog} class:wide class:phone-full={phoneFull} onclose={onClose} oncancel={cancel} onkeydown={keydown} aria-labelledby={id}>
   <header>
     <h2 {id}>{title}</h2>
-    <button class="x" type="button" aria-label={t('commonClose')} onclick={() => close()}><Icon name="x" /></button>
+    {#if headAction}<div class="head-action">{@render headAction(close)}</div>{/if}
+    {#if closeX}<button class="x" type="button" aria-label={t('commonClose')} onclick={() => close()}><Icon name="x" /></button>{/if}
   </header>
   <div class="body">{@render children(close)}</div>
   {#if footer}<footer>{@render footer(close)}</footer>{/if}
@@ -69,4 +73,17 @@
   .body { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s4) var(--s5) 0; }
   footer { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; padding: var(--s5); }
   .body:last-child { padding-bottom: var(--s5); }
+  .head-action { display: none; }
+  /* A phone: the whole screen, its X at the top left and its main action
+     (Save) at the top right, the header staying while the form scrolls. */
+  @media (max-width: 760px) {
+    dialog.phone-full { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0;
+      background: var(--canvas); }
+    dialog.phone-full header { position: sticky; top: 0; z-index: 2; gap: var(--s2); padding: calc(6px + env(safe-area-inset-top)) var(--s3) 6px var(--s1);
+      min-height: 56px; background: var(--canvas); border-bottom: 1px solid var(--border); }
+    dialog.phone-full header h2 { flex: 1; min-width: 0; font-size: var(--fs-name); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    dialog.phone-full .x { order: -1; margin-right: 0; width: var(--min-tap); height: var(--min-tap); }
+    dialog.phone-full .head-action { display: flex; }
+    dialog.phone-full .body { padding: var(--s4) var(--s4) calc(var(--s5) + env(safe-area-inset-bottom)); }
+  }
 </style>

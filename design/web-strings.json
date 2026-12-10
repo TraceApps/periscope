@@ -167,6 +167,8 @@
   "sessionDetails",
   "sessionHideDetails",
   "commonClose",
+  "commonLoading",
+  "sessionsGoToHosts",
   "sessionBackToComputers",
   "sessionChangeSignIn",
   "sessionReconnectingIn",

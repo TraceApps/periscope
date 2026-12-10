@@ -161,12 +161,10 @@ ThemeData buildTheme(
       floatingLabelBehavior: FloatingLabelBehavior.always,
       fillColor: ps.mono,
       isDense: true,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: Tk.s3,
-        vertical: 14,
-      ),
-      hintStyle: t(14, FontWeight.w400, ps.textFaint),
-      labelStyle: t(13.5, FontWeight.w500, ps.textSecondary),
+      // 44 tall with one line of body text in it, as the web console's.
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      hintStyle: r(TypeRoles.body, ps.textFaint),
+      labelStyle: r(TypeRoles.meta, ps.textSecondary, w: FontWeight.w600),
       // The accent only on the field being typed in; a filled field at rest is
       // not the one in focus.
       floatingLabelStyle: WidgetStateTextStyle.resolveWith(
@@ -180,8 +178,10 @@ ThemeData buildTheme(
               : ps.textSecondary,
         ),
       ),
-      helperStyle: t(12, FontWeight.w400, ps.textSecondary, h: 1.4),
-      errorStyle: t(12, FontWeight.w500, ps.danger),
+      helperStyle: r(TypeRoles.meta, ps.textFaint),
+      helperMaxLines: 4,
+      errorStyle: r(TypeRoles.meta, ps.danger, w: FontWeight.w500),
+      errorMaxLines: 4,
       prefixIconColor: ps.textFaint,
       suffixIconColor: ps.textFaint,
       border: field(ps.border),
@@ -247,8 +247,8 @@ ThemeData buildTheme(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Tk.radiusSm),
       ),
-      labelStyle: t(12.5, FontWeight.w500, ps.textPrimary),
-      secondaryLabelStyle: t(12.5, FontWeight.w600, ps.accent),
+      labelStyle: r(TypeRoles.meta, ps.textPrimary, w: FontWeight.w500),
+      secondaryLabelStyle: r(TypeRoles.meta, ps.accent, w: FontWeight.w600),
       iconTheme: IconThemeData(color: ps.textSecondary, size: 16),
       checkmarkColor: ps.accent,
       padding: const EdgeInsets.symmetric(horizontal: Tk.s1),
@@ -315,8 +315,11 @@ ThemeData buildTheme(
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: ps.surfaceHigh,
-      contentTextStyle: t(13.5, FontWeight.w500, ps.textPrimary, h: 1.4),
+      contentTextStyle: r(TypeRoles.meta, ps.textPrimary, w: FontWeight.w500),
       actionTextColor: ps.accent,
+      // Every message can be put away, as the web console's.
+      showCloseIcon: true,
+      closeIconColor: ps.textSecondary,
       behavior: SnackBarBehavior.floating,
       elevation: 0,
       insetPadding: const EdgeInsets.all(Tk.s4),
@@ -329,8 +332,8 @@ ThemeData buildTheme(
       backgroundColor: ps.surfaceRaised,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      titleTextStyle: t(18, FontWeight.w600, ps.textPrimary, ls: -0.2),
-      contentTextStyle: t(14, FontWeight.w400, ps.textSecondary, h: 1.5),
+      titleTextStyle: r(TypeRoles.title, ps.textPrimary),
+      contentTextStyle: r(TypeRoles.body, ps.textSecondary),
       shape: RoundedRectangleBorder(
         borderRadius: radiusLg,
         side: BorderSide(color: ps.border),
@@ -350,9 +353,9 @@ ThemeData buildTheme(
       surfaceTintColor: Colors.transparent,
       elevation: 8,
       shadowColor: Colors.black.withValues(alpha: dark ? 0.5 : 0.12),
-      textStyle: t(13.5, FontWeight.w500, ps.textPrimary),
+      textStyle: r(TypeRoles.body, ps.textPrimary, w: FontWeight.w500),
       labelTextStyle: WidgetStatePropertyAll<TextStyle>(
-        t(13.5, FontWeight.w500, ps.textPrimary),
+        r(TypeRoles.body, ps.textPrimary, w: FontWeight.w500),
       ),
       menuPadding: const EdgeInsets.symmetric(vertical: Tk.s1),
       shape: RoundedRectangleBorder(
@@ -387,13 +390,15 @@ ThemeData buildTheme(
     listTileTheme: ListTileThemeData(
       iconColor: ps.textSecondary,
       textColor: ps.textPrimary,
-      titleTextStyle: t(14.5, FontWeight.w500, ps.textPrimary),
-      subtitleTextStyle: t(12.5, FontWeight.w400, ps.textFaint, h: 1.4),
+      // A row's name, then its details, from the type roles (name 16/600,
+      // meta 13), as the web console's rows.
+      titleTextStyle: r(TypeRoles.name, ps.textPrimary),
+      subtitleTextStyle: r(TypeRoles.meta, ps.textSecondary),
       minVerticalPadding: Tk.s3,
       shape: RoundedRectangleBorder(borderRadius: radius),
     ),
     navigationRailTheme: NavigationRailThemeData(
-      backgroundColor: ps.canvas,
+      backgroundColor: ps.surface,
       indicatorColor: ps.accentMuted,
       indicatorShape: RoundedRectangleBorder(borderRadius: radius),
       selectedIconTheme: IconThemeData(color: ps.accent, size: 22),
@@ -412,7 +417,7 @@ ThemeData buildTheme(
         (s) => t(
           12,
           s.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
-          s.contains(WidgetState.selected) ? ps.textPrimary : ps.textSecondary,
+          s.contains(WidgetState.selected) ? ps.accent : ps.textSecondary,
         ),
       ),
       iconTheme: WidgetStateProperty.resolveWith(
@@ -428,8 +433,8 @@ ThemeData buildTheme(
       indicatorColor: ps.accent,
       indicatorSize: TabBarIndicatorSize.label,
       dividerColor: ps.border,
-      labelStyle: t(13.5, FontWeight.w600, ps.textPrimary),
-      unselectedLabelStyle: t(13.5, FontWeight.w500, ps.textFaint),
+      labelStyle: r(TypeRoles.body, ps.textPrimary, w: FontWeight.w600),
+      unselectedLabelStyle: r(TypeRoles.body, ps.textFaint, w: FontWeight.w500),
     ),
     badgeTheme: BadgeThemeData(
       backgroundColor: ps.accentFill,
@@ -476,7 +481,7 @@ ButtonStyle dangerButtonStyle(BuildContext context) {
 
 TextStyle monoStyle(
   BuildContext context, {
-  double size = 12.5,
+  double size = 13,
   FontWeight weight = FontWeight.w500,
   Color? color,
 }) {
