@@ -377,6 +377,11 @@ pub enum BridgeEvent {
     AgentChat { id: String, from: String, text: String, at: i64 },
     /// A chat message sent from here got there (its id).
     AgentChatAck { id: String },
+    /// Whoever's at the agent's computer was shown the message [id] from
+    /// here, and every one before it (an agent with chat_live).
+    AgentChatSeen { id: String },
+    /// Whoever's at the agent's computer is typing, or stopped.
+    AgentChatTyping { typing: bool },
     /// The remote's microphone channel is taking audio (it asked for the
     /// microphone and a program there is listening), or stopped.
     Microphone { open: bool },
@@ -412,6 +417,8 @@ pub enum BridgeEvent {
         virtual_display: bool,
         /// Chat with whoever's at it.
         chat: bool,
+        /// Its chat says Sent, Seen and typing (and takes them from here).
+        chat_live: bool,
         /// Game Mode there.
         game_mode: bool,
         /// Blocking the keyboard and mouse there, for this viewer.

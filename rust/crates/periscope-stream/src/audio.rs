@@ -236,3 +236,81 @@ mod tests {
         assert_eq!(out, vec![0.1, 0.2, 0.0, 0.0]);
     }
 }
+
+/// The chat chime's sample at [t] seconds: two soft notes (E5 then A5),
+/// each fading in and out, quiet; silent after [CHIME_SECONDS].
+pub(crate) fn chime_sample(t: f32) -> f32 {
+    let note = |start: f32, len: f32, hz: f32| {
+        let at = t - start;
+        if !(0.0..len).contains(&at) {
+            return 0.0;
+        }
+        let fade = (at / 0.012).min(1.0) * (1.0 - at / len).powi(2);
+        (at * hz * std::f32::consts::TAU).sin() * fade
+    };
+    0.14 * (note(0.0, 0.18, 659.25) + note(0.11, 0.30, 880.0))
+}
+
+pub(crate) const CHIME_SECONDS: f32 = 0.42;
+
+/// Plays the chat chime through the default output, and returns when it's
+/// done (call it off the caller's thread). Quietly nothing without one.
+pub fn chime() {
+    let play = || -> Result<()> {
+        let device = cpal::default_host().default_output_device().context("no sound output")?;
+        let config = device.default_output_config()?;
+        let (rate, channels) = (config.sample_rate() as f32, config.channels() as usize);
+        let stream_config: cpal::StreamConfig = config.clone().into();
+        let mut n = 0usize;
+        let mut next = move || {
+            let s = chime_sample(n as f32 / rate);
+            n += 1;
+            s
+        };
+        let error = |e| tracing::debug!("chime: {e}");
+        let stream = match config.sample_format() {
+            cpal::SampleFormat::F32 => device.build_output_stream(
+                &stream_config,
+                move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
+                    for frame in data.chunks_mut(channels) {
+                        let s = next();
+                        frame.fill(s);
+                    }
+                },
+                error,
+                None,
+            )?,
+            cpal::SampleFormat::I16 => device.build_output_stream(
+                &stream_config,
+                move |data: &mut [i16], _: &cpal::OutputCallbackInfo| {
+                    for frame in data.chunks_mut(channels) {
+                        let s = (next() * 32767.0) as i16;
+                        frame.fill(s);
+                    }
+                },
+                error,
+                None,
+            )?,
+            other => bail!("sound output takes {other:?}, which isn't handled"),
+        };
+        stream.play()?;
+        std::thread::sleep(std::time::Duration::from_secs_f32(CHIME_SECONDS + 0.15));
+        Ok(())
+    };
+    if let Err(e) = play() {
+        tracing::debug!("chime: {e:#}");
+    }
+}
+
+#[cfg(test)]
+mod chime_tests {
+    use super::*;
+
+    #[test]
+    fn the_chime_is_soft_and_ends() {
+        let peak = (0..(48_000.0 * CHIME_SECONDS) as usize).map(|i| chime_sample(i as f32 / 48_000.0).abs()).fold(0.0, f32::max);
+        assert!(peak > 0.05 && peak < 0.3, "{peak}");
+        assert_eq!(chime_sample(CHIME_SECONDS + 0.01), 0.0);
+        assert_eq!(chime_sample(0.0), 0.0);
+    }
+}

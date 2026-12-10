@@ -214,6 +214,28 @@ void agentChat({
   text: text,
 );
 
+/// Whoever's at the computer's chat message [id], and every one before it,
+/// was shown to the person here (the chat open, the window in front). Said
+/// only to an agent whose About has chat_live; otherwise nothing.
+void agentChatSeen({required PlatformInt64 textureId, required String id}) =>
+    RustLib.instance.api.crateApiAgentAgentChatSeen(
+      textureId: textureId,
+      id: id,
+    );
+
+/// The person here is typing a chat message, or stopped (chat_live only).
+void agentChatTyping({
+  required PlatformInt64 textureId,
+  required bool typing,
+}) => RustLib.instance.api.crateApiAgentAgentChatTyping(
+  textureId: textureId,
+  typing: typing,
+);
+
+/// A soft two-note chime for a chat message, through this device's sound
+/// output (nothing where there's none).
+Future<void> chatChime() => RustLib.instance.api.crateApiAgentChatChime();
+
 /// Disconnecting on purpose, just before the session's closed (see
 /// [Control::Leave]).
 void agentLeave({required PlatformInt64 textureId}) =>

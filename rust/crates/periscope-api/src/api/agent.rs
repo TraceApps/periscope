@@ -242,6 +242,26 @@ pub fn agent_chat(texture_id: i64, id: String, text: String) -> Result<(), Strin
     control(texture_id, Control::Chat { id, text: text.chars().take(2000).collect() })
 }
 
+/// Whoever's at the computer's chat message [id], and every one before it,
+/// was shown to the person here (the chat open, the window in front). Said
+/// only to an agent whose About has chat_live; otherwise nothing.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_chat_seen(texture_id: i64, id: String) -> Result<(), String> {
+    control(texture_id, Control::ChatSeen(id))
+}
+
+/// The person here is typing a chat message, or stopped (chat_live only).
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_chat_typing(texture_id: i64, typing: bool) -> Result<(), String> {
+    control(texture_id, Control::ChatTyping(typing))
+}
+
+/// A soft two-note chime for a chat message, through this device's sound
+/// output (nothing where there's none).
+pub fn chat_chime() {
+    std::thread::spawn(periscope_stream::chat_chime);
+}
+
 /// Disconnecting on purpose, just before the session's closed (see
 /// [Control::Leave]).
 #[flutter_rust_bridge::frb(sync)]
@@ -427,6 +447,8 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
         StreamUpdate::Handoff(device) => BridgeEvent::AgentHandoff { device },
         StreamUpdate::Chat(m) => BridgeEvent::AgentChat { id: m.id, from: m.from, text: m.text, at: m.at as i64 },
         StreamUpdate::ChatAck(id) => BridgeEvent::AgentChatAck { id },
+        StreamUpdate::ChatSeen(id) => BridgeEvent::AgentChatSeen { id },
+        StreamUpdate::ChatTyping(typing) => BridgeEvent::AgentChatTyping { typing },
         StreamUpdate::Pointer(at) => {
             let (x, y) = at.unwrap_or_default();
             BridgeEvent::AgentPointer { x: f64::from(x), y: f64::from(y), shown: at.is_some() }
@@ -503,6 +525,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             gamepads: a.gamepads,
             virtual_display: a.virtual_display,
             chat: a.chat,
+            chat_live: a.chat_live,
             game_mode: a.game_mode,
             block_input: a.block_input,
             lock_on_disconnect: a.lock_on_disconnect,
