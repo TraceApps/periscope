@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Chat at the computer is a card, not a notification:** a message opens a small chat card at the bottom right, above other windows, with a soft sound, and without taking the keyboard from whatever you're typing in. It shows who's connected and from which device, the whole conversation, Sending, Sent and Seen under your reply, and when they're typing; it minimizes to a pill that counts new messages, and closes a few seconds after they disconnect, saying so. The tray icon's **Chat** opens it, on Linux and Windows alike. **Chat Sound** on the agent's settings page turns the sound off. Where no card can be made (the Windows service, no desktop session), notifications and the chat page stand in, as before, and on Wayland desktops other than KDE Plasma, which may put the card behind other windows, a notification comes too.
+
+### Fixed
+
+- A burst of chat messages on Linux no longer leaves only the last one in its notification: it says how many came ("3 new messages") with the latest line.
+- A line typed in a help session's terminal before the helper connected was dropped; it now waits and goes when they connect, and each line says **Sent** once their device has it.
+- On Windows, the tray icon's **Chat** and a chat notice's balloon both open the chat card, and a help session no longer stacks a message box for every chat message.
+
 ## [1.0.0-dev17] - 2026-12-10
 
 ### Security

@@ -284,8 +284,10 @@ Its menu has:
 - **Settings…** opens the agent's settings page in your browser (also at
   `http://127.0.0.1:8740/settings`, from the computer only): who's connected
   now, paired devices (and unpairing them), Ask Every Time, Connection
-  Notices, the password,
+  Notices, Chat Sound, the password,
   one-time codes and this computer's details.
+- **Chat…** (while someone's connected) opens the chat card (see
+  [At the computer](#at-the-computer)).
 - **One-Time Code…** makes a code and shows it in a notification.
 - **Uninstall…** opens the settings page at its Uninstall section.
 - **Quit** stops the agent until you start it again from the app menu, or
@@ -451,12 +453,35 @@ turns it off on Linux.)
 
 ## At the computer
 
-Someone connected can send a **chat message**: it shows as a notification
-with a reply box in it (KDE Plasma), and **Open Chat** shows the
-conversation in the agent's settings page, where you can also write first
-(the tray icon's **Chat**, while someone's connected). A help session's
-agent shows messages in its terminal window, and takes a reply typed there.
-The conversation goes when they disconnect; it's never logged.
+Someone connected can send a **chat message**. It opens a small **chat
+card** at the bottom right of the screen, above other windows, with a soft
+sound. The card doesn't take the keyboard, so whatever you're typing in
+stays put: click its reply box to answer (Enter sends, Shift+Enter starts a
+new line). It shows who's connected and from which device, the whole
+conversation, whether your reply is Sending, Sent or Seen, and when they're
+typing. **Minimize** (or closing it) makes it a small pill with the latest
+line; a new message then updates the pill and counts it, rather than
+opening the card again, and a click on the pill brings the card back. When
+they disconnect, the card says so ("Jodie disconnected.") and closes a few
+seconds later. The conversation goes with them and is never logged; if the
+same person reconnects within a minute, it carries on.
+
+You can write first too: the tray icon's **Chat** (while someone's
+connected) opens the card with the keyboard in its reply box. **Chat Sound**
+on the settings page turns the sound off.
+
+The card is kept above other windows on Windows, on X11 desktops and on
+KDE Plasma (Wayland). On other Wayland desktops, which place windows
+themselves, it may open behind others, so a notification also comes for
+each message there. Where no card can be made (the agent installed as the
+system service on Windows, or no desktop session), messages show as
+notifications, and their **Open** shows the conversation on a page in your
+browser instead. Notifications never hide earlier messages: a burst says
+how many ("3 new messages") with the latest line.
+
+A help session's agent shows messages in its terminal window and takes a
+reply typed there: a line typed before the helper connects waits and goes
+when they do, and each line says **Sent** once their device has it.
 
 When someone starts sending files to the computer or downloading them from
 it, a notification says so ("Jay is sending report.pdf to this computer."):
@@ -564,6 +589,7 @@ same way as `AGENT_DEBUG` above (on Windows, on the service's environment):
 | `PERISCOPE_GPU_PATH=0` | Windows: turns the GPU path (NVIDIA's encoder fed straight from the screen) off, as a `no-gpu-path` file in the settings folder does. |
 | `AGENT_NO_DMABUF=1` | Linux: takes the screen through shared memory rather than GPU buffers. |
 | `PERISCOPE_CAPTURE=drm` | Linux, run as root: reads the display's framebuffers directly (DRM/KMS), for trying that way beside a desktop session. |
+| `PERISCOPE_NO_CHAT_CARD=1` | No chat card: chat messages show as notifications, with the conversation on a page in your browser. |
 | `PERISCOPE_DRY_LOCK=1` | For testing only: Lock on Disconnect only logs what it would do (see above). |
 | `PERISCOPE_POWER_DRY_RUN=1` | For testing only: Sleep, Restart and Shut Down only log what they would run, and answer as if they had. |
 | `AGENT_PATTERN=<fps>` | Streams a moving test picture at that many frames a second instead of the screen; `AGENT_PATTERN_MONITORS=2` adds a still second monitor. |
