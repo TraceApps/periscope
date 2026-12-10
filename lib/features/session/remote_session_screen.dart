@@ -3,6 +3,7 @@ import 'package:periscope/core/widgets/adaptive.dart';
 
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:dartssh2/dartssh2.dart';
 import 'package:desktop_drop/desktop_drop.dart';
@@ -50,6 +51,7 @@ import 'session_media.dart';
 import 'session_info_text.dart';
 import 'view/desktop_view.dart';
 import 'widgets/chat_panel.dart';
+import 'widgets/cursor_arrow.g.dart';
 import 'widgets/file_clip_card.dart';
 import 'widgets/key_bar.dart';
 import 'widgets/remote_cursor.dart';
@@ -119,13 +121,53 @@ bool releaseNotHeld(
   KeyEvent event,
 ) => event is KeyUpEvent && !held.containsKey(event.physicalKey);
 
-class RemoteSessionScreen extends StatefulWidget {
+/// Dark around the remote picture whatever the app's theme, as MSRDC,
+/// Parsec and the browser viewer are: a light bar glares over a desktop.
+/// The person's accent stays, and Pure Black where they chose it.
+@visibleForTesting
+ThemeData sessionTheme(BuildContext context) {
+  final settings = AppScope.of(context).settings;
+  return buildTheme(
+    Brightness.dark,
+    accent: settings.accent,
+    amoled:
+        settings.amoled && Theme.of(context).brightness == Brightness.dark,
+    compact: settings.compact,
+  );
+}
+
+class RemoteSessionScreen extends StatelessWidget {
   const RemoteSessionScreen({
     required this.host,
     this.passwordOverride,
     this.autoTrustCertificate = false,
     this.startInFiles = false,
     super.key,
+  });
+
+  final Host host;
+  final bool startInFiles;
+  final String? passwordOverride;
+  final bool autoTrustCertificate;
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: sessionTheme(context),
+    child: _RemoteSession(
+      host: host,
+      passwordOverride: passwordOverride,
+      autoTrustCertificate: autoTrustCertificate,
+      startInFiles: startInFiles,
+    ),
+  );
+}
+
+class _RemoteSession extends StatefulWidget {
+  const _RemoteSession({
+    required this.host,
+    this.passwordOverride,
+    this.autoTrustCertificate = false,
+    this.startInFiles = false,
   });
 
   final Host host;
@@ -142,12 +184,17 @@ class RemoteSessionScreen extends StatefulWidget {
   final bool autoTrustCertificate;
 
   @override
-  State<RemoteSessionScreen> createState() => _RemoteSessionScreenState();
+  State<_RemoteSession> createState() => _RemoteSessionScreenState();
 }
 
-class _RemoteSessionScreenState extends State<RemoteSessionScreen>
+class _RemoteSessionScreenState extends State<_RemoteSession>
     implements TouchActions {
   final FocusNode _focus = FocusNode(debugLabel: 'session');
+
+  /// What the session says (saved, copied, couldn't): a pill at the top
+  /// center below the toolbar, as the browsers say it; the app's own
+  /// messages at the bottom once it has closed.
+  final SessionNotices _notices = SessionNotices();
 
   /// The toolbar's, for the keyboard: Ctrl+Alt+Home puts focus on its first
   /// button, Escape gives it back to the desktop (see [_barFromKeys]).
@@ -404,7 +451,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       _lockOnLeave(choice);
     } else if (was != null && was != now && mounted) {
       final l = context.l10n;
-      ScaffoldMessenger.of(context)
+      _notices
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
@@ -438,7 +485,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       _ => why,
     };
     if (say == null || say.isEmpty) return;
-    ScaffoldMessenger.of(context)
+    _notices
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(say)));
   }
@@ -475,7 +522,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
     if (quiet) return;
     final l = context.l10n;
-    ScaffoldMessenger.of(context)
+    _notices
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
@@ -571,7 +618,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (_chatShown) return;
     setState(() => _chatUnread++);
     final l = context.l10n;
-    ScaffoldMessenger.of(context)
+    _notices
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
@@ -651,7 +698,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
     _virtualWanted = true;
     _askVirtual();
-    ScaffoldMessenger.of(context)
+    _notices
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(content: Text(context.l10n.sessionVirtualDisplayMaking)),
@@ -687,7 +734,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     });
     final text = say;
     if (text == null) return;
-    ScaffoldMessenger.of(context)
+    _notices
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
   }
@@ -773,7 +820,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
     final l = context.l10n;
     final name = _host.label;
-    ScaffoldMessenger.of(context)
+    _notices
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
@@ -889,7 +936,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     mouseCaptured.value = _mouseCaptured && !Platform.isAndroid;
     if (!on) return;
     final l = context.l10n;
-    ScaffoldMessenger.of(context)
+    _notices
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
@@ -1023,7 +1070,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   /// Where a recording's notes go, and in which words, kept from when it
   /// started: it can finish as this screen goes.
-  ScaffoldMessengerState? _recordingMessenger;
+  SessionNotices? _recordingMessenger;
   AppLocalizations? _recordingWords;
   SettingsStore? _recordingSettings;
 
@@ -1230,6 +1277,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     // Kept so dispose, which cannot look up the tree, can still save one.
     _previews = AppScope.of(context).previews;
     _hostStore = AppScope.of(context).hosts;
+    _notices.fallback = ScaffoldMessenger.maybeOf(context);
     _followWindowSize();
     // Also runs when this tab is shown or hidden: only the tab in front
     // polls the clipboard.
@@ -1303,6 +1351,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   @override
   void dispose() {
     _disposed = true;
+    _notices.dispose();
     final edge = _edgeFrame;
     if (edge != null) WidgetsBinding.instance.cancelFrameCallbackWithId(edge);
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_edgeBeyond);
@@ -2270,7 +2319,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _controlLimited = limited;
           if (limited) {
             if (!_viewOnly) _setViewOnly(true);
-            ScaffoldMessenger.of(context)
+            _notices
               ..hideCurrentSnackBar()
               ..showSnackBar(
                 SnackBar(
@@ -2398,7 +2447,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         setState(() => _micFailed = true);
         // Said, not only in the button's tooltip: a phone has no hover,
         // and a crossed-out microphone alone says nothing of why.
-        ScaffoldMessenger.of(context)
+        _notices
           ..hideCurrentSnackBar()
           ..showSnackBar(
             SnackBar(content: Text(context.l10n.sessionMicUnavailable)),
@@ -3128,7 +3177,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         server.deviceFor(host)?.handedFrom != here) {
       return;
     }
-    ScaffoldMessenger.of(context)
+    _notices
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
@@ -3170,10 +3219,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   Future<void> _learnMac() async {
     final scope = AppScope.of(context);
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    final messenger = _notices;
     final learned = await learnMacQuietly(scope, _host);
     if (learned == null) return;
-    messenger?.showSnackBar(
+    messenger.showSnackBar(
       SnackBar(content: Text(tr.wakeLearnedMac(learned.label))),
     );
   }
@@ -3206,7 +3255,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     unawaited(SystemKeyCapture.instance.claim(this, onKey: _onCapturedKey));
     if (!_keysHinted) {
       _keysHinted = true;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      _notices.showSnackBar(
         SnackBar(
           content: Text(context.l10n.sessionSystemKeysTaken(_host.label)),
         ),
@@ -3279,7 +3328,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   void _giveKeysBack() {
     _keysGivenBack = true;
     _updateKeyCapture();
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+    _notices.showSnackBar(
       SnackBar(content: Text(context.l10n.sessionSystemKeysReturned)),
     );
   }
@@ -3657,7 +3706,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final id = _textureId;
     // A second Record while one is starting does nothing.
     if (id == null || _recording || _recordingStart.starting) return;
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = _notices;
     final l = context.l10n;
     final settings = AppScope.of(context).settings;
     final started = DateTime.now();
@@ -3791,7 +3840,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _clip.remoteChanged(text);
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
+    _notices
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(context.l10n.sessionCopied)));
   }
@@ -3805,7 +3854,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     await settings.setFramePacing(next.name);
     if (!mounted) return;
     final l = context.l10n;
-    ScaffoldMessenger.of(context)
+    _notices
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
@@ -3822,7 +3871,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     // A recording keeps the pictures as they come, in one format: the
     // change waits until it's saved (the browser re-encodes, so it needn't).
     if (_recording) {
-      ScaffoldMessenger.of(context)
+      _notices
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(content: Text(context.l10n.sessionVideoWhileRecording)),
@@ -3835,7 +3884,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     await settings.setVideoCodec(next.name);
     if (!mounted) return;
     final l = context.l10n;
-    ScaffoldMessenger.of(context)
+    _notices
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
@@ -3899,7 +3948,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     } else {
       _mouseAt.value = null;
     }
-    ScaffoldMessenger.of(context)
+    _notices
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
@@ -3964,7 +4013,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
         if (!mounted) return;
         if (text == null || text.isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          _notices.showSnackBar(
             SnackBar(content: Text(context.l10n.sessionNoClipboardText)),
           );
           return;
@@ -4038,7 +4087,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   }
 
   Future<void> _onTransferFinished(rust.BridgeTransfer done) async {
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = _notices;
     final l = context.l10n;
     debugPrint(
       'FILES ${done.upload ? 'sent' : 'saved'} ${done.filesDone}/'
@@ -4180,7 +4229,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// computer's clipboard, as a copy there would: pasted with its own Paste,
   /// wherever.
   Future<void> _agentCopy(int id, List<String> paths) async {
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = _notices;
     final l = context.l10n;
     if (_sizeOf(paths) > _copyMost) {
       messenger.showSnackBar(
@@ -4233,7 +4282,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// Files dropped on the agent's picture: sent, then pasted where they
   /// were dropped, as a drop into that folder (or the desktop) would.
   Future<void> _agentDrop(int id, List<String> paths, Offset at) async {
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = _notices;
     final l = context.l10n;
     final input = _input;
     if (input == null) return;
@@ -4291,7 +4340,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (ClipboardFiles.supported && _sharingClipboard && small) {
       // Fetched with how far along and Cancel, as any transfer; stopped or
       // failed, it says so and the card offers to save them instead.
-      final messenger = ScaffoldMessenger.of(context);
+      final messenger = _notices;
       final l = context.l10n;
       final total = files.fold<int>(0, (n, f) => n + (f.size ?? 0));
       final cancel = TransferCancel();
@@ -4355,7 +4404,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final files = _agentCopied;
     if (id == null || files.isEmpty) return;
     setState(() => _remoteFilesDismissed = true);
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = _notices;
     final l = context.l10n;
     final choose = AppScope.of(context).settings.chooseSaveFolder;
     // With Cancel, as the browser viewer's notice: what's half saved goes.
@@ -4438,7 +4487,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       _agentFilesScreen(id, uploads: picked);
       return;
     }
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = _notices;
     final l = context.l10n;
     // Picked files on a phone may be content the app can only read once
     // (not a path), so they are copied somewhere the session can reopen.
@@ -4468,7 +4517,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// Says files are on the remote's clipboard, with a button that pastes
   /// them where the remote's focus is.
   void _readyToPaste(
-    ScaffoldMessengerState messenger,
+    SessionNotices messenger,
     AppLocalizations l,
     int count,
   ) {
@@ -4512,7 +4561,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     rdp.offerRdpFiles(textureId: id, paths: paths);
     // Pasted where they were dropped once the server has the list (see
     // [_filesOffered]); a server that doesn't say so leaves it to the user.
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = _notices;
     final l = context.l10n;
     _dropAt = details.localPosition;
     _dropTimeout?.cancel();
@@ -4538,7 +4587,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (!ok) {
       debugPrint('FILES dropped: the server refused the list');
       final l = context.l10n;
-      ScaffoldMessenger.of(context).showSnackBar(
+      _notices.showSnackBar(
         SnackBar(content: Text(l.fileClipFailed(l.fileDropRefused))),
       );
       return;
@@ -4675,7 +4724,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   Future<void> _saveScreenshot() async {
     final id = _textureId;
     if (id == null) return;
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = _notices;
     final l = context.l10n;
     try {
       final shot = await tex.snapshotTexture(textureId: id, maxWidth: 8192);
@@ -4784,7 +4833,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       text = l.sessionFullQuality;
     }
     if (text == null) return;
-    ScaffoldMessenger.of(context)
+    _notices
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
@@ -4960,6 +5009,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   ? PsIcons.rectangleDashed
                   : PsIcons.rectangle,
             ),
+            position: PopupMenuPosition.under,
             // Open, it holds the bar up, as More does.
             onOpened: () => _toolbarHovered = true,
             onCanceled: () => _toolbarHovered = false,
@@ -5012,39 +5062,32 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               (_chatUnread > 0 || _chatShown ? chatBtn : null) ??
               micBtn
         : null;
-    final more = PopupMenuButton<_SessionAction>(
-      tooltip: l.commonMore,
-      enabled: _hasFrame,
-      onOpened: () => _toolbarHovered = true,
-      onCanceled: () => _toolbarHovered = false,
-      onSelected: (a) {
-        _toolbarHovered = false;
-        unawaited(_onAction(a));
-      },
-      itemBuilder: (_) {
-        PopupMenuItem<_SessionAction> item(
+    // More's rows, built when it opens (what's on changes with the session).
+    List<List<_MoreRow>> moreGroups() {
+        _MoreRow item(
           _SessionAction a,
           IconData icon,
           String label,
-        ) => PopupMenuItem<_SessionAction>(
-          value: a,
-          child: Row(
-            children: <Widget>[
-              Icon(icon, size: 18),
-              const SizedBox(width: Tk.s3),
-              Text(label),
-            ],
-          ),
-        );
+        ) => _MoreRow(a, icon, label);
         final settings = AppScope.of(context).settings;
         // In groups: keys, files, what you see, the machine, and leaving.
-        final groups = <List<PopupMenuEntry<_SessionAction>>>[
+        final groups = <List<_MoreRow>>[
           // On a phone, what the bar leaves out (it has room for the
           // quality, one button for the moment, Special Keys and More), in
           // the wide bar's order: the view, then input, then Chat. The web
           // console and the browser viewer list them the same.
           if (narrow)
-            <PopupMenuEntry<_SessionAction>>[
+            <_MoreRow>[
+              if (touchBtn != null)
+                item(
+                  _SessionAction.touchMode,
+                  touchMode == TouchMode.trackpad
+                      ? PsIcons.handTap
+                      : PsIcons.mouse,
+                  touchMode == TouchMode.trackpad
+                      ? l.sessionTouchDirect
+                      : l.sessionTouchTrackpad,
+                ),
               if (monitorsBtn != null)
                 item(
                   _SessionAction.monitors,
@@ -5067,16 +5110,6 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   FullScreen.instance.value
                       ? l.fullScreenExit
                       : l.fullScreenEnter,
-                ),
-              if (touchBtn != null)
-                item(
-                  _SessionAction.touchMode,
-                  touchMode == TouchMode.trackpad
-                      ? PsIcons.handTap
-                      : PsIcons.mouse,
-                  touchMode == TouchMode.trackpad
-                      ? l.sessionTouchDirect
-                      : l.sessionTouchTrackpad,
                 ),
               if (keyboardBtn != null)
                 item(
@@ -5107,8 +5140,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           // A phone's own buttons, being helped (Back, Home and Recent
           // Apps on the bar where there's room).
           if (_isPhone && !_viewOnly)
-            <PopupMenuEntry<_SessionAction>>[
-              if (narrow) ...<PopupMenuEntry<_SessionAction>>[
+            <_MoreRow>[
+              if (narrow) ...<_MoreRow>[
                 item(_SessionAction.phoneBack, PsIcons.arrowLeft, l.sessionPhoneBack),
                 item(_SessionAction.phoneHome, PsIcons.houseSimple, l.sessionPhoneHome),
                 item(_SessionAction.phoneRecents, PsIcons.cardsThree, l.sessionPhoneRecents),
@@ -5116,7 +5149,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               item(_SessionAction.phoneNotifications, PsIcons.bellSimple, l.sessionPhoneNotifications),
               item(_SessionAction.phoneQuickSettings, PsIcons.fadersHorizontal, l.sessionPhoneQuickSettings),
             ],
-          <PopupMenuEntry<_SessionAction>>[
+          <_MoreRow>[
             if (!_controlLimited)
             item(
               _SessionAction.viewOnly,
@@ -5130,7 +5163,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 _mouseCaptured ? l.sessionReleaseMouse : l.sessionCaptureMouse,
               ),
             // Keys that would go nowhere while only watching.
-            if (!_viewOnly) ...<PopupMenuEntry<_SessionAction>>[
+            if (!_viewOnly) ...<_MoreRow>[
               // Nothing to a phone.
               if (!_isPhone)
                 item(
@@ -5156,19 +5189,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             // Only the computer's owner or an admin with control (the agent
             // says it to them alone): the computer locks when this leaves.
             if (_isAgent && _agentLockOnLeave != null)
-              PopupMenuItem<_SessionAction>(
-                value: _SessionAction.lockOnLeave,
-                child: Row(
-                  children: <Widget>[
-                    const Icon(PsIcons.lockKey, size: 18),
-                    const SizedBox(width: Tk.s3),
-                    Expanded(child: Text(l.sessionLockOnLeave)),
-                    if (_agentLockOnLeave == true) ...<Widget>[
-                      const SizedBox(width: Tk.s3),
-                      const Icon(PsIcons.check, size: 18),
-                    ],
-                  ],
-                ),
+              _MoreRow(
+                _SessionAction.lockOnLeave,
+                PsIcons.lockKey,
+                l.sessionLockOnLeave,
+                checked: _agentLockOnLeave == true,
               ),
             // While only watching too: it's a copy here, not input there.
             if (_remoteClipboard?.isNotEmpty ?? false)
@@ -5178,7 +5203,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 l.sessionCopyRemoteClipboard,
               ),
           ],
-          <PopupMenuEntry<_SessionAction>>[
+          <_MoreRow>[
             if ((_isAgent ? _agentFiles : !_isVnc && _filesSupported) &&
                 !_viewOnly)
               item(
@@ -5203,22 +5228,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 l.sessionSharedFiles,
               ),
           ],
-          <PopupMenuEntry<_SessionAction>>[
+          <_MoreRow>[
             if (_isAgent && _agentGameMode && !_viewOnly)
               // An icon like every other item, and a check while it's on.
-              PopupMenuItem<_SessionAction>(
-                value: _SessionAction.gameMode,
-                child: Row(
-                  children: <Widget>[
-                    const Icon(PsIcons.joystick, size: 18),
-                    const SizedBox(width: Tk.s3),
-                    Expanded(child: Text(l.sessionGameMode)),
-                    if (_gameMode) ...<Widget>[
-                      const SizedBox(width: Tk.s3),
-                      const Icon(PsIcons.check, size: 18),
-                    ],
-                  ],
-                ),
+              _MoreRow(
+                _SessionAction.gameMode,
+                PsIcons.joystick,
+                l.sessionGameMode,
+                checked: _gameMode,
               ),
             if (_soundSwitchable)
               item(
@@ -5249,7 +5266,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           // the browser viewer's. H.265 is decoded on Android and on the
           // graphics card on Linux and Windows.
           if (_isAgent)
-            <PopupMenuEntry<_SessionAction>>[
+            <_MoreRow>[
               item(
                 _SessionAction.framePacing,
                 PsIcons.gauge,
@@ -5265,25 +5282,29 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 ),
             ],
           if (!_host.id.startsWith('quick:'))
-            <PopupMenuEntry<_SessionAction>>[
+            <_MoreRow>[
               item(_SessionAction.power, PsIcons.plugCharging, l.powerMenu),
             ],
-          <PopupMenuEntry<_SessionAction>>[
+          <_MoreRow>[
             item(_SessionAction.disconnect, PsIcons.plugs, l.commonDisconnect),
           ],
         ];
-        return <PopupMenuEntry<_SessionAction>>[
-          for (final (i, g)
-              in groups.indexed) ...<PopupMenuEntry<_SessionAction>>[
-            if (i > 0) const PopupMenuDivider(),
-            ...g,
-          ],
+        return <List<_MoreRow>>[
+          for (final g in groups)
+            if (g.isNotEmpty) g,
         ];
-      },
+    }
+    final more = IconButton(
+      key: _moreKey,
+      tooltip: l.commonMore,
+      icon: const Icon(PsIcons.dotsThreeVertical),
+      onPressed: _hasFrame ? () => unawaited(_openMore(moreGroups())) : null,
     );
     if (narrow) return <Widget>[?qualityBtn, ?contextual, keysBtn, more];
-    // One order across the app, the viewer and the web console: status, then
-    // the view (Monitors first), then input, then Chat, then More.
+    // One order across the app, the viewer and the web console: the signal,
+    // View Only while watching, Touch Mode (touch screens), the view
+    // (Monitors, Fit, Full Screen), the keyboard and Special Keys, then
+    // Picture-in-Picture, Chat, the microphone and More.
     // A phone's buttons on the bar too, where there's room: helping on a
     // phone, they're how one gets around.
     final phone = _isPhone && !_viewOnly
@@ -5295,12 +5316,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         : const <Widget>[];
     return <Widget>[
       ?qualityBtn,
-      ?monitorsBtn,
-      ...phone,
       ?viewOnlyBtn,
+      ?touchBtn,
+      ...phone,
+      ?monitorsBtn,
       fitBtn,
       if (!_isTouchPlatform) const FullScreenButton(),
-      ?touchBtn,
       ?keyboardBtn,
       keysBtn,
       if (_pipSupported)
@@ -5313,6 +5334,65 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       ?micBtn,
       more,
     ];
+  }
+
+  /// More's button, for its menu to hang under it.
+  final GlobalKey _moreKey = GlobalKey();
+
+  /// More as a sheet on a phone, open: its rows.
+  List<List<_MoreRow>>? _moreSheet;
+
+  /// More: under its button, its right edge on the button's (as the web
+  /// console's and the viewer's); on a phone, a sheet from the bottom of the
+  /// picture, above the special keys.
+  Future<void> _openMore(List<List<_MoreRow>> groups) async {
+    if (MediaQuery.sizeOf(context).width < 520) {
+      _toolbarHovered = true;
+      setState(() => _moreSheet = groups);
+      return;
+    }
+    final box = _moreKey.currentContext?.findRenderObject() as RenderBox?;
+    final overlay =
+        Navigator.of(context).overlay?.context.findRenderObject() as RenderBox?;
+    if (box == null || overlay == null) return;
+    final r = Rect.fromPoints(
+      box.localToGlobal(Offset.zero, ancestor: overlay),
+      box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: overlay),
+    );
+    final right = overlay.size.width - r.right;
+    _toolbarHovered = true;
+    final a = await showMenu<_SessionAction>(
+      context: context,
+      // A left further in than the right makes the menu hang from its
+      // right edge (PopupMenu's layout), whichever half the button is in.
+      position: RelativeRect.fromLTRB(
+        math.max(r.left, right + 1),
+        r.bottom + Tk.s1,
+        right,
+        overlay.size.height - r.bottom,
+      ),
+      constraints: const BoxConstraints(minWidth: 250, maxWidth: 360),
+      items: <PopupMenuEntry<_SessionAction>>[
+        for (final (i, g) in groups.indexed) ...<PopupMenuEntry<_SessionAction>>[
+          if (i > 0) const PopupMenuDivider(),
+          for (final row in g)
+            PopupMenuItem<_SessionAction>(
+              value: row.action,
+              height: _MoreRow.height,
+              padding: const EdgeInsets.symmetric(horizontal: Tk.s4),
+              child: _MoreRowView(row: row),
+            ),
+        ],
+      ],
+    );
+    _toolbarHovered = false;
+    if (a != null && mounted) unawaited(_onAction(a));
+  }
+
+  void _closeMoreSheet([_SessionAction? a]) {
+    _toolbarHovered = false;
+    setState(() => _moreSheet = null);
+    if (a != null) unawaited(_onAction(a));
   }
 
   /// Only watching a phone: a click or tap (not a drag or a long press)
@@ -5433,7 +5513,6 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       _updatePipOffer();
       _updateAgentStream();
     });
-    final c = PsColors.of(context);
     final l = context.l10n;
     final id = _textureId;
     final touchMode = AppScope.of(context).settings.touchMode;
@@ -5585,6 +5664,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                                 child: SessionToolbar(
                                   hostLabel: _host.label,
                                   live: _hasFrame,
+                                  touch: _isTouchPlatform,
                                   focus: _barScope,
                                   onEscape: _barAway,
                                   actions: _toolbarActions(context, touchMode),
@@ -5656,92 +5736,69 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                       ),
                     ),
                   // A handle says where the toolbar went, on every session
-                  // and every screen, as the viewer's tab: in the
-                  // connection's color with an agent, quiet without one.
+                  // and every screen: the browsers' tab, a quiet band at the
+                  // top edge that drops a little under the pointer.
                   if (stage == SessionStage.live && !showChrome)
                     Positioned(
-                      top: top - Tk.s1,
+                      top: MediaQuery.paddingOf(context).top,
                       left: 0,
                       right: 0,
                       child: Center(
-                        child: MouseRegion(
+                        child: SessionBarTab(
                           key: _barHandleKey,
+                          label: l.sessionShowToolbar,
+                          touch: _isTouchPlatform,
+                          onOpen: _pokeChrome,
                           onHover: _edgeOverBar,
                           onExit: (_) => _edgeAt = null,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: _pokeChrome,
-                            child: Semantics(
-                              button: true,
-                              label: l.sessionShowToolbar,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: Tk.s5,
-                                ),
-                                // A recessed band of the connection's color at the
-                                // top edge, as the browser viewer's collapsed tab.
-                                child: Container(
-                                  width: 72,
-                                  height: 9,
-                                  decoration: BoxDecoration(
-                                    color: switch (_quality) {
-                                      final q? => _qualityColor(
-                                        c,
-                                        q.level,
-                                      ).withValues(alpha: 0.9),
-                                      null => c.textPrimary.withValues(
-                                        alpha: 0.55,
-                                      ),
-                                    },
-                                    borderRadius: const BorderRadius.vertical(
-                                      bottom: Radius.circular(Tk.radiusSm),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
+                        ),
+                      ),
+                    ),
+                  // Connecting again in place: the last picture stays, grayed
+                  // and softened, under the browsers' card (Cancel gives up,
+                  // as theirs does).
+                  if (_resuming && stage == SessionStage.live)
+                    Positioned.fill(
+                      child: BackdropFilter(
+                        filter: ui.ImageFilter.compose(
+                          outer: ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4),
+                          inner: const ColorFilter.matrix(<double>[
+                            0.106, 0.358, 0.036, 0, 0, //
+                            0.106, 0.358, 0.036, 0, 0, //
+                            0.106, 0.358, 0.036, 0, 0, //
+                            0, 0, 0, 1, 0,
+                          ]),
+                        ),
+                        child: Center(
+                          child: ReconnectingCard(
+                            key: const ValueKey<String>('agent-resuming'),
+                            text: l.sessionConnectionLostReconnecting,
+                            onCancel: _stopRetrying,
                           ),
                         ),
                       ),
                     ),
-                  // Connecting again in place: the last picture stays, and a
-                  // note says why it isn't moving.
-                  if (_resuming && stage == SessionStage.live)
-                    Positioned(
-                      top: top + Tk.s5,
-                      left: 0,
-                      right: 0,
-                      child: IgnorePointer(
-                        child: Center(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.72),
-                              borderRadius: BorderRadius.circular(Tk.radius),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: Tk.s4,
-                                vertical: Tk.s2,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  const SizedBox.square(
-                                    dimension: 14,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  const SizedBox(width: Tk.s2),
-                                  Text(
-                                    context.l10n.sessionStageReconnecting,
-                                    style: const TextStyle(color: Colors.white),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+                  // What the session says, below the toolbar.
+                  Positioned(
+                    top: top + 60,
+                    left: Tk.s4,
+                    right: Tk.s4,
+                    child: SessionNoticeView(notices: _notices),
+                  ),
+                  if (_moreSheet case final groups?)
+                    Positioned.fill(
+                      child: PopScope(
+                        canPop: false,
+                        onPopInvokedWithResult: (popped, _) {
+                          if (!popped) _closeMoreSheet();
+                        },
+                        child: _MoreSheet(
+                          groups: groups,
+                          onPick: _closeMoreSheet,
+                          onClose: _closeMoreSheet,
+                          bottomInset: _keysVisible
+                              ? 0
+                              : MediaQuery.paddingOf(context).bottom,
                         ),
                       ),
                     ),
@@ -6080,13 +6137,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   );
 }
 
-/// The arrow drawn for trackpad mode, tip at the widget origin.
+/// The arrow drawn for trackpad mode and a captured mouse when the computer
+/// hasn't sent its pointer's picture: one shape on every side
+/// (design/cursor.json), its tip at [cursorArrowHotspot].
 class _TrackpadCursor extends StatelessWidget {
   const _TrackpadCursor();
 
   @override
   Widget build(BuildContext context) {
-    return const CustomPaint(size: Size(18, 26), painter: _ArrowPainter());
+    return const CustomPaint(size: cursorArrowSize, painter: _ArrowPainter());
   }
 }
 
@@ -6095,30 +6154,165 @@ class _ArrowPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..moveTo(0, 0)
-      ..lineTo(0, 20)
-      ..lineTo(5, 15.5)
-      ..lineTo(8.5, 23.5)
-      ..lineTo(11.5, 22.2)
-      ..lineTo(8, 14.5)
-      ..lineTo(14.5, 14.5)
-      ..close();
+    final path = cursorArrowPath();
     canvas
       ..drawShadow(path, Colors.black, 2, false)
-      ..drawPath(path, Paint()..color = Colors.white)
+      ..drawPath(path, Paint()..color = cursorArrowFill)
       ..drawPath(
         path,
         Paint()
-          ..color = Colors.black
+          ..color = cursorArrowEdge
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2
+          ..strokeWidth = cursorArrowEdgeWidth
           ..strokeJoin = StrokeJoin.round,
       );
   }
 
   @override
   bool shouldRepaint(_ArrowPainter oldDelegate) => false;
+}
+
+/// A row of More: what it does, its icon and words, and a check when it's
+/// a choice that's on.
+class _MoreRow {
+  const _MoreRow(this.action, this.icon, this.label, {this.checked = false});
+
+  final _SessionAction action;
+  final IconData icon;
+  final String label;
+  final bool checked;
+
+  /// 44 px rows, 20 px icons, 15 px words, on every side.
+  static const double height = 44;
+}
+
+class _MoreRowView extends StatelessWidget {
+  const _MoreRowView({required this.row});
+
+  final _MoreRow row;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return Row(
+      children: <Widget>[
+        Icon(row.icon, size: 20, color: c.textPrimary),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Text(
+            row.label,
+            style: TextStyle(fontSize: 15, height: 22 / 15, color: c.textPrimary),
+          ),
+        ),
+        if (row.checked) ...<Widget>[
+          const SizedBox(width: Tk.s3),
+          Icon(PsIcons.check, size: 20, color: c.accent),
+        ],
+      ],
+    );
+  }
+}
+
+/// More on a phone: a sheet up from the bottom of the picture (the special
+/// keys stay below it), its rows in groups, a scrim over the rest.
+class _MoreSheet extends StatelessWidget {
+  const _MoreSheet({
+    required this.groups,
+    required this.onPick,
+    required this.onClose,
+    required this.bottomInset,
+  });
+
+  final List<List<_MoreRow>> groups;
+  final ValueChanged<_SessionAction> onPick;
+  final VoidCallback onClose;
+  final double bottomInset;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final motion = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : Tk.move;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: motion,
+      curve: Tk.ease,
+      builder: (context, t, child) => Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onClose,
+              child: ColoredBox(color: Colors.black.withValues(alpha: 0.5 * t)),
+            ),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: FractionalTranslation(
+              translation: Offset(0, 1 - t),
+              child: child,
+            ),
+          ),
+        ],
+      ),
+      child: LayoutBuilder(
+        builder: (context, box) => ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: box.maxHeight * 0.8),
+          child: Material(
+            key: const ValueKey<String>('session-more-sheet'),
+            color: c.surfaceRaised,
+            shape: RoundedRectangleBorder(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(Tk.radiusLg),
+              ),
+              side: BorderSide(color: c.borderStrong),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.only(top: Tk.s2, bottom: Tk.s1),
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: c.borderStrong,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    padding: EdgeInsets.only(bottom: Tk.s2 + bottomInset),
+                    children: <Widget>[
+                      for (final (i, g) in groups.indexed) ...<Widget>[
+                        if (i > 0)
+                          Divider(height: Tk.s3, thickness: 1, color: c.border),
+                        for (final row in g)
+                          InkWell(
+                            onTap: () => onPick(row.action),
+                            child: Container(
+                              height: _MoreRow.height,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: Tk.s4,
+                              ),
+                              child: _MoreRowView(row: row),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 enum _SessionAction {
