@@ -237,24 +237,32 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Path(token): Path<Str
             continue;
         }
         let meta = e.metadata();
+        let link = e.file_type().is_symlink();
         let mut dir = e.file_type().is_dir();
         let mut size = meta.len();
         let mut modified = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs());
         // A link is what it points at.
-        if e.file_type().is_symlink()
+        if link
             && let Ok(target) = s.metadata(e.path()).await
         {
             dir = target.file_type().is_dir();
             size = target.len();
             modified = target.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs());
         }
-        entries.push(json!({ "name": name, "dir": dir, "size": if dir { Value::Null } else { json!(size) }, "modified": modified }));
+        entries.push(entry_json(&name, dir, link, size, modified));
     }
     entries.sort_by(|a, b| {
         let (da, db) = (a["dir"].as_bool().unwrap_or(false), b["dir"].as_bool().unwrap_or(false));
         db.cmp(&da).then_with(|| a["name"].as_str().unwrap_or("").to_lowercase().cmp(&b["name"].as_str().unwrap_or("").to_lowercase()))
     });
     Ok(Json(json!({ "path": path, "entries": entries, "upload_most": UPLOAD_MAX })))
+}
+
+/// One entry as a folder's list sends it, as the computer's agent sends its
+/// own (files.rs): a link says so, and both sides draw a linked folder with
+/// its own icon. A folder has no size.
+fn entry_json(name: &str, dir: bool, link: bool, size: u64, modified: Option<u64>) -> Value {
+    json!({ "name": name, "dir": dir, "link": link, "size": if dir { Value::Null } else { json!(size) }, "modified": modified })
 }
 
 fn urlencode(s: &str) -> String {
@@ -743,6 +751,14 @@ mod tests {
         assert!(periscope_stream::host_files::is_part(name_of(&part_path("/a/b.txt", &part_tag()))));
         // Each upload its own: two at once to one place don't share one.
         assert_ne!(part_path("/a/b.txt", &part_tag()), part_path("/a/b.txt", &part_tag()));
+    }
+
+    #[test]
+    fn a_linked_folder_says_it_is_a_link() {
+        let linked = entry_json("projects", true, true, 4096, Some(7));
+        assert_eq!(linked, json!({ "name": "projects", "dir": true, "link": true, "size": null, "modified": 7 }));
+        let file = entry_json("notes.txt", false, false, 3, None);
+        assert_eq!(file, json!({ "name": "notes.txt", "dir": false, "link": false, "size": 3, "modified": null }));
     }
 
     #[test]
