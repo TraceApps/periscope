@@ -59,7 +59,8 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
     super.didUpdateWidget(old);
     if (widget.errorGeneration != old.errorGeneration) {
       _pin = '';
-      _shake.forward(from: 0);
+      // With less motion, no shake: the dots empty and the words say why.
+      if (!MediaQuery.disableAnimationsOf(context)) _shake.forward(from: 0);
       HapticFeedback.heavyImpact();
     }
   }
@@ -144,7 +145,10 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
                   children: <Widget>[
                     for (var i = 0; i < dots; i++)
                       AnimatedContainer(
-                        duration: Tk.quick,
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : Tk.quick,
+                        curve: Tk.ease,
                         margin: const EdgeInsets.symmetric(horizontal: 7),
                         width: 14,
                         height: 14,

@@ -203,7 +203,9 @@ class _LockScreenState extends State<LockScreen> {
         Text(l.lockTitle, style: t.headlineSmall, textAlign: TextAlign.center),
         const SizedBox(height: Tk.s2),
         AnimatedSwitcher(
-          duration: Tk.quick,
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Tk.quick,
+          switchInCurve: Tk.ease,
+          switchOutCurve: Tk.exitReverse,
           child: Text(
             message,
             key: ValueKey<String>(message),

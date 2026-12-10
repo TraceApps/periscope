@@ -140,7 +140,9 @@ class _FlashState extends State<_Flash> with SingleTickerProviderStateMixin {
       await Scrollable.ensureVisible(
         context,
         alignment: 0.3,
-        duration: const Duration(milliseconds: 350),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 350),
         curve: Tk.ease,
       );
       if (mounted) unawaited(_fade.forward());
@@ -156,12 +158,16 @@ class _FlashState extends State<_Flash> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final accent = PsColors.of(context).accent;
+    // With less motion it stays lit for the same time, then goes at once.
+    final still = MediaQuery.disableAnimationsOf(context);
     return AnimatedBuilder(
       animation: _fade,
       builder: (context, child) => DecoratedBox(
         decoration: BoxDecoration(
           color: accent.withValues(
-            alpha: 0.22 * (1 - Curves.easeIn.transform(_fade.value)),
+            alpha: still
+                ? (_fade.value < 1 ? 0.22 : 0)
+                : 0.22 * (1 - Curves.easeIn.transform(_fade.value)),
           ),
         ),
         child: child,

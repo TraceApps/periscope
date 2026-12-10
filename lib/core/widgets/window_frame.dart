@@ -220,7 +220,8 @@ class _WindowButtonState extends State<_WindowButton> {
         child: GestureDetector(
           onTap: () => widget.onPressed(),
           child: AnimatedContainer(
-            duration: Tk.quick,
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Tk.quick,
+            curve: Tk.ease,
             width: _buttonWidth,
             height: windowBarHeight,
             color: red

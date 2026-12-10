@@ -183,7 +183,8 @@ class _WebHostsOfferState extends State<WebHostsOffer> {
     final c = PsColors.of(context);
     final l = context.l10n;
     return AnimatedSize(
-      duration: Tk.quick,
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Tk.quick,
+      curve: Tk.ease,
       alignment: Alignment.topCenter,
       child: !_shown
           ? const SizedBox(width: double.infinity)

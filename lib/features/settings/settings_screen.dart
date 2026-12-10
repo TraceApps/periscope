@@ -201,7 +201,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       VerticalDivider(width: 1, color: c.border),
                       Expanded(
                         child: AnimatedSwitcher(
-                          duration: Tk.move,
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : Tk.move,
+                          switchInCurve: Tk.ease,
+                          switchOutCurve: Tk.exitReverse,
                           child: _Pane(
                             key: ValueKey<String>('$_selected $_shown'),
                             child: _SectionBody(
