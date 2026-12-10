@@ -390,6 +390,11 @@ class SettingsStore extends ChangeNotifier {
     return path is String ? path : null;
   }
 
+  /// How file browsers order a folder ("size:desc"; see FileSort), as the
+  /// web console and the viewer keep it in the browser.
+  String get filesSort => _get('filesSort', 'name:asc');
+  Future<void> setFilesSort(String v) => _set('filesSort', v, filesSort);
+
   /// Computers with Periscope Agent last used in Game Mode, by host id:
   /// it's on again the next time.
   bool gameModeFor(String hostId) =>

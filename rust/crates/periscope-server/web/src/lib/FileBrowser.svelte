@@ -6,10 +6,12 @@
   import { t } from './i18n.js';
   import { ago } from './time.js';
   import { bytes } from './health.js';
+  import { sortRows, nextSort, parseSort, fileIcon, crumbsOf, rowMeta } from './file-rows.js';
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
   import MenuButton from './MenuButton.svelte';
   import Spinner from './Spinner.svelte';
+  import TransferRow from './TransferRow.svelte';
   import { toast } from './toast.svelte.js';
   import { hasSeparator, overLimit, watchTransfers, folderNames, uploadConflicts, isWindowsPath } from './uploads.js';
   import { onDestroy, untrack } from 'svelte';
@@ -17,7 +19,9 @@
   // [base] is where its calls go (under /api): a computer's by default, or a
   // terminal session's files; [openNow] skips the button that opens it.
   // [at]: the folder to open first (a terminal's shell's), else home.
-  let { id, name, base = `/devices/${id}/browse`, openNow = false, at = '' } = $props();
+  // [page]: it is the page (a computer's or a host's files), so on a phone it
+  // takes the page's whole width, as the app's.
+  let { id, name, base = `/devices/${id}/browse`, openNow = false, at = '', page = false } = $props();
   let open = $state(false);
   let path = $state('');
   let entries = $state([]);
@@ -48,16 +52,39 @@
     if (windows && cut === 2 && trimmed[1] === ':') return trimmed.slice(0, 3);
     return trimmed.slice(0, cut);
   });
-  const crumbs = $derived.by(() => {
-    const parts = path.split(/[\\/]+/).filter(Boolean);
-    const out = [];
-    let acc = windows ? '' : '/';
-    for (const [i, p] of parts.entries()) {
-      acc = i === 0 && windows ? `${p}\\` : join(acc, p);
-      out.push({ label: p, to: acc });
-    }
-    return out;
+  // The path as steps back to the top (file-rows.js, as the app's and the
+  // viewer's): one line that scrolls, the deepest folder in sight.
+  const crumbs = $derived(crumbsOf(path).crumbs);
+  let crumbLine = $state(null);
+  // Longer than its line: the steps scrolled off fade at its left edge.
+  let crumbsOver = $state(false);
+  $effect(() => {
+    void crumbs; void width;
+    if (!crumbLine) return;
+    crumbLine.scrollLeft = crumbLine.scrollWidth;
+    crumbsOver = crumbLine.scrollWidth > crumbLine.clientWidth;
   });
+
+  // The folder's order, kept in this browser: folders first, then by the
+  // column chosen (a click on a column's name; on a phone, Sort).
+  let sort = $state(parseSort(stored('periscope-files-sort')));
+  function stored(key, value) {
+    try {
+      if (value !== undefined) localStorage.setItem(key, value);
+      return localStorage.getItem(key);
+    } catch { return null; }
+  }
+  function sortBy(key) {
+    sort = nextSort(sort, key);
+    stored('periscope-files-sort', `${sort.key}:${sort.dir}`);
+  }
+  const rows = $derived(sortRows(entries, sort));
+  const SORTS = $derived([['name', t('filesName')], ['size', t('filesSize')], ['modified', t('filesModified')]]);
+  // Columns (Name, Size, Modified) where there's room for them, two lines
+  // a row on a phone; labeled buttons where there's room for those.
+  let width = $state(0);
+  const columns = $derived(width >= 420);
+  const labeled = $derived(width >= 600);
 
   // A folder that wouldn't open: said in place of the list with Try
   // Again, as the app says it (the folder shown stays the last that opened).
@@ -75,20 +102,6 @@
       openFailed = { to, why: t('filesOpenFailed', { path: to || t('filesHome'), error: e.message }) };
     }
     busy = false;
-  }
-
-  // A file's icon by its kind, as the app's file list draws it.
-  const KINDS = [
-    [['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'], 'file-image'],
-    [['mp4', 'mkv', 'mov', 'webm'], 'file-video'],
-    [['mp3', 'flac', 'ogg', 'wav', 'm4a'], 'music-note'],
-    [['zip', 'gz', 'xz', 'zst', 'tar', '7z'], 'file-zip'],
-    [['sh', 'py', 'rs', 'dart', 'js', 'ts', 'c', 'go'], 'code'],
-    [['pdf'], 'file-pdf'],
-  ];
-  function fileIcon(name) {
-    const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
-    return KINDS.find(([exts]) => exts.includes(ext))?.[1] ?? 'file';
   }
 
   // A file saved here, from its row's menu as from its name.
@@ -130,6 +143,8 @@
 
   // In powers of 1024, as the app's formatBytes.
   const size = (n) => (n == null ? '' : bytes(n));
+  const when = (at) => (at ? ago(at, false) : '');
+  const meta = (e) => rowMeta(e, { bytes, ago: when });
 
   // The name of a new folder is asked in a row of its own.
   let making = $state(false);
@@ -140,7 +155,7 @@
     if (!leaf) return;
     if (hasSeparator(leaf)) { error = t('filesNameNoSlash'); return; }
     if (shownNames().has(leaf)) { error = t('filesNameTaken'); return; }
-    await change({ op: 'mkdir', path: join(path, leaf) });
+    if (!(await change({ op: 'mkdir', path: join(path, leaf) }, (error) => t('filesMkdirFailed', { error })))) return;
     making = false;
     madeName = '';
   }
@@ -148,15 +163,20 @@
   // The names listed now (Windows folders ignore capitals).
   const shownNames = () => folderNames(entries, isWindowsPath(path));
 
-  async function change(body) {
+  // A change asked of the computer; one that fails is said in the app's
+  // words ([failed]'s: "Couldn't rename: ..."), as a note that stays a
+  // little longer. Whether it went.
+  async function change(body, failed) {
     busy = true;
     error = '';
     try {
       await api('POST', `${base}/op`, body);
       await load(path);
+      return true;
     } catch (e) {
-      error = e.message;
+      toast(failed(e.message), { error: true });
       busy = false;
+      return false;
     }
   }
 
@@ -172,14 +192,12 @@
     // agent uses (over SFTP the server would replace a file, or fail with
     // a bare "Failure").
     if (shownNames().takenBy(leaf, renaming.name)) { error = t('filesNameTaken'); return; }
-    await change({ op: 'rename', from: join(path, renaming.name), to: join(path, leaf) });
-    renaming = null;
+    if (await change({ op: 'rename', from: join(path, renaming.name), to: join(path, leaf) }, (error) => t('filesRenameFailed', { error }))) renaming = null;
   }
 
   async function remove(entry, close) {
     close();
-    await change({ op: 'delete', path: join(path, entry.name) });
-    if (!error) toast(t('computersHostDeleted', { name: entry.name }));
+    if (await change({ op: 'delete', path: join(path, entry.name) }, (error) => t('filesDeleteFailed', { error }))) toast(t('computersHostDeleted', { name: entry.name }));
   }
 
   // One file into [folder], on its row. Cancel aborts it, and the server
@@ -304,34 +322,110 @@
   }
 </script>
 
-<section class="card" class:dropping aria-labelledby="files-title" ondragover={dragOver} ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) dropping = false; }} ondrop={drop}>
+<!-- One surface on a wide screen (the path and buttons along its top, then
+     the columns, the rows, and the transfers docked under them); full width
+     with no box of its own on a phone, as the app's. -->
+<section class="browser" class:dropping class:columns class:phone={!columns} class:bleed={page && !columns} aria-label={t('filesTitle', { host: name })}
+  bind:clientWidth={width} ondragover={dragOver} ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) dropping = false; }} ondrop={drop}>
   {#if dropping}<div class="drop" aria-hidden="true"><Icon name="upload-simple" size={28} />{t('filesDropHere', { host: name })}</div>{/if}
-  <h2 id="files-title">{t('navFiles')}</h2>
   {#if !open}
-    <p class="muted small">{t('filesBrowseIntro', { name })}</p>
-    <div><button class="button small" type="button" onclick={start}><Icon name="folder-open" size={16} />{t('hostCardBrowseFiles')}</button></div>
+    <div class="intro">
+      <p class="muted small">{t('filesBrowseIntro', { name })}</p>
+      <div><button class="button small" type="button" onclick={start}><Icon name="folder-open" size={16} />{t('hostCardBrowseFiles')}</button></div>
+    </div>
   {:else}
-    <nav class="crumbs" aria-label={t('filesFolder')}>
+    <div class="top">
       <!-- From the top, as the app's and the viewer's: / then each folder
-           (a "Home" first read as the start of the path: "Home / home"). -->
-      {#if !windows}<button type="button" class="link" onclick={() => load('/')}>/</button>{/if}
-      {#each crumbs as c, i (c.to)}{#if i > 0}<span aria-hidden="true">{sep}</span>{/if}<button type="button" class="link" onclick={() => load(c.to)}>{c.label}</button>{/each}
-    </nav>
-    <div class="bar">
-      {#if parent}<button class="button small" type="button" onclick={() => load(parent)} disabled={busy}><Icon name="arrow-elbow-left-up" size={16} />{t('filesUp')}</button>{/if}
-      <!-- The app's order: Upload, New Folder, Refresh. -->
-      <button class="button small" type="button" onclick={() => fileInput.click()} disabled={busy}><Icon name="upload-simple" size={16} />{t('filesUpload')}</button>
-      <input bind:this={fileInput} type="file" multiple hidden onchange={(e) => { upload(e.currentTarget.files); e.currentTarget.value = ''; }}>
-      <button class="button small" type="button" onclick={() => (making = !making)} disabled={busy}><Icon name="folder-plus" size={16} />{t('filesNewFolder')}</button>
-      <button class="button small" type="button" onclick={() => load(path)} disabled={busy}><Icon name="arrow-clockwise" size={16} />{t('filesRefresh')}</button>
+           (a Windows path from its drive), the folder open last and plain. -->
+      <nav class="crumbs" class:over={crumbsOver} aria-label={t('filesFolder')} bind:this={crumbLine}>
+        {#each crumbs as c, i (c.to)}
+          {#if i > 0 && !(i === 1 && !windows)}<span class="sep" aria-hidden="true">{sep}</span>{/if}
+          {#if i === crumbs.length - 1}<span class="here" aria-current="location">{c.label}</span>{:else}<button type="button" class="crumb" onclick={() => load(c.to)}>{c.label}</button>{/if}
+        {/each}
+      </nav>
+      <div class="actions">
+        {#if !columns}
+          <MenuButton label={t('hostsSort')} icon="sort-ascending" items={SORTS.map(([key, word]) => ({ label: word, checked: sort.key === key, run: () => sortBy(key) }))} />
+        {/if}
+        <!-- The app's order: Upload, New Folder, Refresh; words where there's room, as the app's. -->
+        <button class={labeled ? 'button small' : 'icon'} type="button" title={t('filesUpload')} aria-label={labeled ? null : t('filesUpload')} onclick={() => fileInput.click()} disabled={busy}><Icon name="upload-simple" size={labeled ? 16 : 20} />{#if labeled}{t('filesUpload')}{/if}</button>
+        <input bind:this={fileInput} type="file" multiple hidden onchange={(e) => { upload(e.currentTarget.files); e.currentTarget.value = ''; }}>
+        <button class={labeled ? 'button small' : 'icon'} type="button" title={t('filesNewFolder')} aria-label={labeled ? null : t('filesNewFolder')} onclick={() => (making = !making)} disabled={busy}><Icon name="folder-plus" size={labeled ? 16 : 20} />{#if labeled}{t('filesNewFolder')}{/if}</button>
+        <button class={labeled ? 'button small' : 'icon'} type="button" title={t('filesRefresh')} aria-label={labeled ? null : t('filesRefresh')} onclick={() => load(openFailed?.to ?? path)} disabled={busy}><Icon name="arrow-clockwise" size={labeled ? 16 : 20} />{#if labeled}{t('filesRefresh')}{/if}</button>
+      </div>
     </div>
     {#if making}
       <form class="inline" onsubmit={makeFolder}>
         <input aria-label={t('filesFolderName')} placeholder={t('filesFolderNameHint')} bind:value={madeName} maxlength="200" required>
-        <button class="button small text" type="button" onclick={() => { making = false; madeName = ''; }}>{t('commonCancel')}</button>
+        <button class="button small text" type="button" onclick={() => { making = false; madeName = ''; error = ''; }}>{t('commonCancel')}</button>
         <button class="button primary small">{t('filesCreate')}</button>
       </form>
     {/if}
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    <!-- Refreshing: a thin bar over the list still shown, as the app's. -->
+    <div class="loading" class:on={busy && (entries.length > 0 || openFailed)} aria-hidden="true"></div>
+    {#if openFailed}
+      <div class="failed" role="alert">
+        <Icon name="folder-dashed" size={36} />
+        <p>{openFailed.why}</p>
+        <button class="button small" type="button" onclick={() => load(openFailed.to)} disabled={busy}><Icon name="arrow-counter-clockwise" size={16} />{t('commonTryAgain')}</button>
+      </div>
+    {:else if busy && !entries.length}
+      <div class="first"><Spinner /></div>
+    {:else}
+    <div class="list" role="table" aria-label={t('filesFolder')} aria-busy={busy}>
+      {#if columns}
+        <div class="row head" role="row">
+          {#each SORTS as [key, word] (key)}
+            <span class="cell {key}" role="columnheader" aria-sort={sort.key === key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+              <button type="button" class:sorted={sort.key === key} onclick={() => sortBy(key)}>{word}{#if sort.key === key}<Icon name={sort.dir === 'asc' ? 'sort-ascending' : 'sort-descending'} size={14} />{/if}</button>
+            </span>
+          {/each}
+          <span class="cell menu" aria-hidden="true"></span>
+        </div>
+      {/if}
+      <!-- Up a level is the list's first row, as the app's and the viewer's. -->
+      {#if parent}
+        <div class="row up" role="row">
+          <button type="button" class="name" role="cell" onclick={() => load(parent)} disabled={busy}><Icon name="arrow-elbow-left-up" size={20} /><span>{t('filesUp')}</span></button>
+        </div>
+      {/if}
+      {#each rows as e (e.name)}
+        <div class="row" role="row">
+          {#if renaming?.name === e.name}
+            <form class="inline grow" onsubmit={rename}>
+              <input aria-label={t('filesNewName')} bind:value={newName} maxlength="200" required>
+              <button class="button small text" type="button" onclick={() => { renaming = null; error = ''; }}>{t('commonCancel')}</button>
+              <button class="button primary small">{t('filesRename')}</button>
+            </form>
+          {:else}
+            {#if e.dir}
+              <button type="button" class="name dir" role="cell" onclick={() => load(join(path, e.name))}><Icon name={e.link ? 'folder-star' : 'folder'} size={20} /><span class="text"><span class="label">{e.name}</span>{#if !columns}<span class="meta">{meta(e)}</span>{/if}</span></button>
+            {:else}
+              <a class="name" role="cell" href="/api{base}/download?path={encodeURIComponent(join(path, e.name))}" download={e.name}><Icon name={fileIcon(e.name)} size={20} /><span class="text"><span class="label">{e.name}</span>{#if !columns}<span class="meta">{meta(e)}</span>{/if}</span></a>
+            {/if}
+            {#if columns}
+              <span class="cell size" role="cell">{e.dir ? '' : size(e.size)}</span>
+              <span class="cell modified" role="cell">{when(e.modified)}</span>
+            {/if}
+            <!-- A row's menu, as the app's: Download and Rename, then Delete apart, in red. -->
+            <span class="cell menu" role="cell">
+              <MenuButton label={t('filesActionsFor', { name: e.name })} icon="dots-three-vertical" items={[
+                ...(e.dir ? [] : [{ label: t('filesDownload'), icon: 'download-simple', run: () => download(e) }]),
+                { label: t('filesRename'), icon: 'pencil-simple', run: () => { renaming = e; newName = e.name; error = ''; } },
+                '-',
+                { label: t('commonDelete'), icon: 'trash', danger: true, run: () => (confirming = e) },
+              ]} />
+            </span>
+          {/if}
+        </div>
+      {:else}
+        <p class="empty">{t('filesEmptyFolder')}</p>
+      {/each}
+    </div>
+    {/if}
+    <!-- Transfers, docked under the list (at most 180 px, then they
+         scroll), as the app's and the viewer's. -->
     {#if transfers.length}
       <section class="transfers" aria-label={t('filesTransfers')}>
         <div class="transfers-head">
@@ -339,57 +433,9 @@
           {#if transfers.every(settled)}<button class="button small text" type="button" onclick={() => (transfers = [])}>{t('commonClear')}</button>{/if}
         </div>
         {#each transfers as x, i (i)}
-          <div class="transfer {x.state}" title={x.why || null}>
-            <Icon name={x.state === 'failed' ? 'warning-circle' : x.state === 'canceled' || x.state === 'stopped' ? 'x-circle' : x.state === 'done' ? 'check-circle' : 'upload-simple'} size={18} />
-            <div class="what">
-              <span class="name">{x.name}</span>
-              <div class="meter" aria-hidden="true"><span style="width: {x.total ? Math.min(1, x.done / x.total) * 100 : (x.state === 'done' ? 100 : 0)}%"></span></div>
-            </div>
-            <span class="amount">{x.state === 'failed' ? t('filesFailed') : x.state === 'canceled' ? t('filesCanceled') : x.state === 'stopped' ? t('filesStopped') : x.state === 'waiting' ? t('filesWaiting') : size(x.done)}</span>
-            {#if !settled(x)}
-              <button class="icon-button" type="button" title={t('filesCancelTransfer', { name: x.name })} aria-label={t('filesCancelTransfer', { name: x.name })} onclick={() => cancel(x)}><Icon name="x" size={16} /></button>
-            {/if}
-          </div>
+          <TransferRow name={x.name} state={x.state} done={x.done} total={x.total} why={x.why} onCancel={() => cancel(x)} />
         {/each}
       </section>
-    {/if}
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
-    {#if openFailed}
-      <div class="failed" role="alert">
-        <Icon name="folder-dashed" size={36} />
-        <p>{openFailed.why}</p>
-        <button class="button small" type="button" onclick={() => load(openFailed.to)} disabled={busy}><Icon name="arrow-counter-clockwise" size={16} />{t('commonTryAgain')}</button>
-      </div>
-    {:else}
-    <ul class="list">
-      {#each entries as e (e.name)}
-        <li>
-          {#if renaming?.name === e.name}
-            <form class="inline grow" onsubmit={rename}>
-              <input aria-label={t('filesNewName')} bind:value={newName} maxlength="200" required>
-              <button class="button small text" type="button" onclick={() => (renaming = null)}>{t('commonCancel')}</button>
-              <button class="button primary small">{t('filesRename')}</button>
-            </form>
-          {:else}
-            {#if e.dir}
-              <button type="button" class="name dir" onclick={() => load(join(path, e.name))}><Icon name="folder" size={16} /><span>{e.name}</span></button>
-            {:else}
-              <a class="name" href="/api{base}/download?path={encodeURIComponent(join(path, e.name))}" download={e.name}><Icon name={fileIcon(e.name)} size={16} /><span>{e.name}</span></a>
-            {/if}
-            <span class="meta muted small">{e.dir ? '' : size(e.size)}{e.modified ? ` ${e.dir ? '' : '· '}${ago(e.modified, false)}` : ''}</span>
-            <!-- A row's menu, as the app's: Rename, then Delete apart, in red. -->
-            <MenuButton label={t('filesActionsFor', { name: e.name })} icon="dots-three-vertical" items={[
-              ...(e.dir ? [] : [{ label: t('filesDownload'), icon: 'download-simple', run: () => download(e) }]),
-              { label: t('filesRename'), icon: 'pencil-simple', run: () => { renaming = e; newName = e.name; } },
-              '-',
-              { label: t('commonDelete'), icon: 'trash', danger: true, run: () => (confirming = e) },
-            ]} />
-          {/if}
-        </li>
-      {:else}
-        <li class="muted">{#if busy}<Spinner small />{:else}{t('filesEmptyFolder')}{/if}</li>
-      {/each}
-    </ul>
     {/if}
   {/if}
 </section>
@@ -403,7 +449,7 @@
       {/snippet}
       {#snippet footer()}
         <button class="button text" type="button" onclick={() => answerConflict(conflict.n, 'skip')}>{t('filesSkip')}</button>
-        <button class="button" type="button" onclick={() => answerConflict(conflict.n, 'keepBoth')}>{t('filesKeepBoth')}</button>
+        <button class="button text" type="button" onclick={() => answerConflict(conflict.n, 'keepBoth')}>{t('filesKeepBoth')}</button>
         {#if conflict.canReplace}<button class="button danger" type="button" onclick={() => answerConflict(conflict.n, 'replace')}>{t('filesReplace')}</button>{/if}
       {/snippet}
     </Modal>
@@ -423,58 +469,88 @@
 {/if}
 
 <style>
-  .card { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s5); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); min-width: 0; position: relative; }
-  .card.dropping { border-color: var(--accent); }
-  .drop { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  /* Wide: one card, the path and buttons along its top. */
+  .browser { position: relative; display: flex; flex-direction: column; min-width: 0; }
+  .browser.columns { border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+  /* A phone: the page's own width, edge to edge, as the app's list. */
+  @media (max-width: 760px) { .browser.bleed { margin-inline: calc(-1 * var(--s4)); } }
+  .drop { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
     border-radius: inherit; background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--accent); font-weight: 600;
     border: 2px dashed var(--accent); pointer-events: none; }
-  h2 { margin: 0; font-size: var(--fs-caption); font-weight: 600; color: var(--text-3); }
-  /* A finger's worth on a touch screen: the path's folders, and a row's
-     name the row's full height. */
-  @media (pointer: coarse) {
-    .crumbs .link { min-height: var(--min-tap); min-width: var(--min-tap); }
-    .list li { padding-block: 0; }
-    .list .name { min-height: var(--min-tap); }
-  }
-  .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); font-size: var(--fs-body); color: var(--text-3); }
-  .link { background: none; border: 0; padding: 2px var(--s1); color: var(--accent); font: inherit; cursor: pointer; border-radius: 4px; }
-  .bar { display: flex; flex-wrap: wrap; gap: var(--s2); }
-  .inline { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
-  .inline.grow { flex: 1; min-width: 0; }
+  .intro { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s5); }
+  .top { display: flex; align-items: center; gap: var(--s3); min-height: 56px; padding: var(--s2) var(--s2) var(--s2) var(--s4); border-bottom: 1px solid var(--border); }
+  .phone .top { gap: var(--s1); padding: 0 var(--s2) 0 var(--s4); min-height: 52px; }
+  .crumbs { display: flex; flex: 1; min-width: 0; align-items: center; overflow-x: auto; scrollbar-width: none; white-space: nowrap;
+    font-size: var(--fs-meta); color: var(--text-3); }
+  .crumbs.over { mask-image: linear-gradient(to right, transparent, #000 16px); }
+  .crumbs::-webkit-scrollbar { display: none; }
+  .crumb { flex: none; background: none; border: 0; padding: 4px 3px; border-radius: 4px; color: inherit; font: inherit; cursor: pointer; }
+  .crumb:hover { color: var(--text); background: var(--high); }
+  .crumb:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .sep { flex: none; padding: 0 1px; opacity: 0.7; }
+  .here { flex: none; padding: 4px 3px; color: var(--text); font-weight: 500; }
+  .actions { flex: none; display: flex; align-items: center; gap: var(--s2); }
+  .phone .actions { gap: 0; }
+  .icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-sm);
+    background: transparent; color: var(--text-2); cursor: pointer; }
+  .icon:hover:not(:disabled) { background: var(--high); color: var(--text); }
+  .icon:disabled { opacity: 0.5; cursor: default; }
+  .actions :global(.wrap > .icon) { width: 40px; height: 40px; color: var(--text-2); }
+  .inline { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; padding: var(--s2) var(--s4); border-bottom: 1px solid var(--border); }
+  .inline.grow { flex: 1; min-width: 0; padding: 0; border: 0; }
   .inline input { flex: 1; min-width: 140px; height: 34px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--field); color: var(--text); font-size: var(--fs-body); }
   .inline input:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
-  .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); max-height: 460px; overflow: auto; }
-  /* One line a row, on a phone too: the name takes what's left (most of
-     it), the size and time give way first, and the menu stays at the end
-     (it sat alone on a second line). */
-  .list li { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); min-width: 0; }
-  .list li:last-child { border-bottom: 0; }
-  .name { flex: 1 1 0; min-width: 45%; display: inline-flex; align-items: center; gap: var(--s2); color: var(--text); text-decoration: none; font-size: var(--fs-body); text-align: left; }
-  .name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .name :global(svg) { flex: none; color: var(--text-3); }
-  a.name:hover, .dir:hover { color: var(--accent); }
-  .dir { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; cursor: pointer; }
-  .meta { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .transfers { display: flex; flex-direction: column; gap: var(--s1); padding-top: var(--s2); border-top: 1px solid var(--border); }
-  .transfers-head { display: flex; align-items: center; justify-content: space-between; }
-  .transfers h3 { margin: 0; font-size: var(--fs-body); }
-  .transfer { display: flex; align-items: center; gap: var(--s2); color: var(--accent); }
-  .transfer.done { color: var(--online); }
-  .transfer.failed { color: var(--danger); }
-  .transfer.canceled, .transfer.stopped { color: var(--text-3); }
-  .transfer .what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; color: var(--text); }
-  /* Not the file list's .name (a 200px flex basis, which in this column
-     made each row 200px tall). */
-  .transfer .name { flex: none; display: block; font-size: var(--fs-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .transfer .meter { height: 3px; }
-  .transfer .amount { font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-3); }
-  .icon-button { display: inline-flex; padding: var(--s1); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); cursor: pointer; }
-  .icon-button:hover { background: var(--high); }
-  .failed { display: flex; flex-direction: column; align-items: center; gap: var(--s3); padding: var(--s5); text-align: center; color: var(--text-3); }
-  .failed p { margin: 0; color: var(--text-2); }
-  .meter { height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
-  .meter span { display: block; height: 100%; background: var(--accent-fill); }
+  .error { margin: 0; padding: var(--s2) var(--s4); }
+  /* Refreshing: a thin bar along the top of the list, as the app's. */
+  .loading { height: 2px; margin-bottom: -2px; position: relative; z-index: 1; overflow: hidden; }
+  .loading.on::after { content: ''; position: absolute; inset: 0; width: 40%; background: var(--accent-fill); animation: slide 1.1s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  @media (prefers-reduced-motion: reduce) { .loading.on::after { animation: none; width: 100%; opacity: 0.5; } }
+  .first { display: grid; place-items: center; padding: var(--s7) 0; }
+  .list { display: flex; flex-direction: column; min-width: 0; }
+  .row { display: flex; align-items: center; gap: var(--s3); min-height: 44px; padding: 0 var(--s1) 0 var(--s4); border-bottom: 1px solid var(--border); min-width: 0; }
+  .row:last-child { border-bottom: 0; }
+  .row:not(.head):hover { background: color-mix(in srgb, var(--high) 60%, transparent); }
+  .phone .row { min-height: 60px; }
+  .phone .row.up { min-height: 52px; }
+  .head { min-height: 36px; font-size: var(--fs-meta); color: var(--text-3); }
+  .head .cell button { display: inline-flex; align-items: center; gap: 4px; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+  .head .cell button:hover, .head .cell button.sorted { color: var(--text); }
+  .head .cell.name { flex: 1; min-width: 0; padding-left: 32px; }
+  .head .cell.size button { margin-left: auto; }
+  .cell { flex: none; font-size: var(--fs-meta); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cell.size { width: 88px; text-align: right; display: flex; justify-content: flex-end; }
+  .cell.modified { width: 120px; }
+  .cell.menu { width: 40px; display: flex; justify-content: center; }
+  .name { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: var(--s3); align-self: stretch; padding: 0; border: 0; background: none;
+    color: var(--text); text-decoration: none; font: inherit; font-size: var(--fs-body); font-weight: 400; text-align: left; cursor: pointer; }
+  .name :global(svg) { flex: none; color: var(--text-2); }
+  .dir :global(svg) { color: var(--accent); }
+  .up .name { color: var(--text-2); }
+  .up .name :global(svg) { color: var(--text-2); }
+  a.name:hover .label, .dir:hover .label { color: var(--accent); }
+  .name:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-sm); }
+  .text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .label, .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { font-size: var(--fs-meta); color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .empty { margin: 0; padding: var(--s7) var(--s5); text-align: center; color: var(--text-2); }
+  .failed { display: flex; flex-direction: column; align-items: center; gap: var(--s3); padding: var(--s7) var(--s5); text-align: center; color: var(--text-3); }
+  .failed p { margin: 0; max-width: 520px; color: var(--text-2); overflow-wrap: anywhere; }
+  .transfers { position: sticky; bottom: 0; z-index: 2; max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+    padding: var(--s2) var(--s2) var(--s2) var(--s4); border-top: 1px solid var(--border-strong); background: var(--surface);
+    border-radius: 0 0 var(--r-md) var(--r-md); }
+  .phone .transfers { border-radius: 0; }
+  /* Above a phone's tab bar, where there is one. */
+  @media (max-width: 760px) { :global(.shell:not(.immersive):has(.items a + a)) .bleed .transfers { bottom: calc(69px + env(safe-area-inset-bottom)); } }
+  .transfers-head { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+  .transfers h3 { margin: 0; font-size: var(--fs-body); font-weight: 600; }
   .rest { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s3); font-size: var(--fs-body); cursor: pointer; }
   .small { font-size: var(--fs-meta); }
-  .button.small { height: 30px; padding: 0 var(--s3); font-size: var(--fs-meta); white-space: nowrap; }
+  .button.small { height: 34px; padding: 0 var(--s3); font-size: var(--fs-meta); white-space: nowrap; }
+  /* A finger's worth on a touch screen. */
+  @media (pointer: coarse) {
+    .crumbs .crumb { min-height: var(--min-tap); min-width: var(--min-tap); display: inline-flex; align-items: center; justify-content: center; }
+    .crumbs .here { min-height: var(--min-tap); display: inline-flex; align-items: center; }
+    .icon, .actions :global(.wrap > .icon) { width: var(--min-tap); height: var(--min-tap); }
+  }
 </style>

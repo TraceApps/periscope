@@ -182,7 +182,7 @@
   <SessionState inline kind="connecting" name={host.label} {endpoint} status={t('filesConnecting')} onCancel={cancelPrompts} />
 {:else if stage === 'files' && session}
   {#key session}
-    <FileBrowser id={0} name={host.label} base={`/terminal/${session}/files`} openNow />
+    <FileBrowser id={0} name={host.label} base={`/terminal/${session}/files`} openNow page />
   {/key}
 {:else if stage === 'ended' || stage === 'failed'}
   <!-- The terminal's page for the same moments: what happened (Details

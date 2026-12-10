@@ -2890,6 +2890,18 @@ abstract class AppLocalizations {
   /// **'Name'**
   String get filesName;
 
+  /// No description provided for @filesSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get filesSize;
+
+  /// No description provided for @filesModified.
+  ///
+  /// In en, this message translates to:
+  /// **'Modified'**
+  String get filesModified;
+
   /// No description provided for @filesNewFolder.
   ///
   /// In en, this message translates to:
@@ -13708,12 +13720,6 @@ abstract class AppLocalizations {
   /// **'On {server}'**
   String filesHomeServer(String server);
 
-  /// No description provided for @filesHomeServerBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Opens its files over a session with it'**
-  String get filesHomeServerBody;
-
   /// No description provided for @hostAlsoSaved.
   ///
   /// In en, this message translates to:
@@ -15441,12 +15447,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This browser didn\'t share what you copied, so {host} pastes what it had. Type Clipboard Text (in More) types it instead.'**
   String sessionPasteNotShared(String host);
-
-  /// No description provided for @sessionSendingFile.
-  ///
-  /// In en, this message translates to:
-  /// **'Sending {name}: {done} of {total}'**
-  String sessionSendingFile(String name, String done, String total);
 
   /// No description provided for @sessionSharedFilesBody.
   ///

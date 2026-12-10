@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/core/theme/ps_icons.g.dart';
+import 'package:periscope/core/theme/tokens.dart';
 import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/core/theme/theme.dart';
 import 'package:periscope/core/widgets/settings_widgets.dart' show SettingsGroup, SettingsRow;
@@ -1836,6 +1837,15 @@ void main() {
         .where((d) => d == 'Desk' || d == 'Laptop')
         .toList();
     expect(order, <String>['Desk', 'Laptop']);
+    // One readable list, as the web's: its system said whole in the normal
+    // font (not "Opens its files over a session with …" in mono), a caret
+    // on the one that opens, none on the one that can't.
+    final sub = tester.widget<Text>(find.text('Arch Linux'));
+    expect(sub.style?.fontFamily, isNot(Tk.monoFont));
+    expect(sub.overflow, isNot(TextOverflow.ellipsis));
+    expect(desk.trailing, isA<Icon>().having((i) => i.icon, 'icon', PsIcons.caretRight));
+    expect(laptop.trailing, isNull);
+    expect(tester.getSize(find.byType(ListTile).first).width, lessThanOrEqualTo(760));
   });
 
   testWidgets('a saved host and its server computer offer each other', (

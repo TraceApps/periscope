@@ -88,7 +88,7 @@
             <span class="sub"><StatusDot status={d.viewer ? 'in-use' : d.online ? 'online' : 'offline'} size={8} announce={false} />
               {blocked || systemName(d.about) || t('sessionInfoComputer')}</span>
           </span>
-          {#if !blocked}<Icon name="folder-open" />{/if}
+          {#if !blocked}<Icon name="caret-right" />{/if}
         </button>
       </li>
     {/each}
@@ -107,7 +107,7 @@
             <span class="name">{h.label}</span>
             <span class="sub"><StatusDot status={hostStatus(h)} size={8} announce={false} />{#if h.protocol === 'ssh' || h.protocol === 'sftp'}{h.username ? `${h.username}@` : ''}{h.address}{:else}{t('filesHomeOverSsh', { address: h.address })}{/if}</span>
           </span>
-          <Icon name="folder-open" />
+          <Icon name="caret-right" />
         </button>
       </li>
     {/each}

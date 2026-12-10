@@ -10,9 +10,12 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/format.dart';
+import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../files/downloads.dart';
+import '../files/file_rows.dart' show fileIcon;
+import '../files/transfer_row.dart';
 import '../files/transfer_cancel.dart';
 import '../files/upload_conflicts.dart';
 import '../lock/app_lock.dart';
@@ -340,12 +343,43 @@ class _SharedFilesState extends State<_SharedFiles> {
     }
   }
 
+  /// Asks first, as every other Delete of a file; says why when it can't.
   Future<void> _delete(File file) async {
+    final l = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final name = p.basename(file.path);
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.filesDeleteFileTitle),
+        content: Text(l.filesDeleteFileBody(name, l.sharedTitle)),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l.commonCancel),
+          ),
+          FilledButton(
+            style: dangerButtonStyle(ctx),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l.commonDelete),
+          ),
+        ],
+      ),
+    );
+    if (go != true) return;
     try {
       await file.delete();
-    } catch (_) {}
-    await _load();
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l.filesDeleteFailed(_why(e)))),
+      );
+    }
+    if (mounted) await _load();
   }
+
+  /// What went wrong, in words: a file system error's own message.
+  static String _why(Object e) =>
+      e is FileSystemException ? (e.osError?.message ?? e.message) : '$e';
 
   @override
   Widget build(BuildContext context) {
@@ -393,37 +427,23 @@ class _SharedFilesState extends State<_SharedFiles> {
               ],
             ),
             const SizedBox(height: Tk.s3),
-            // The one going, with how far along, then those waiting.
+            // The one going, with how far along, then those waiting: the
+            // file browser's transfer rows.
             for (final s in <_Sending>[?_current, ..._waiting])
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      s == _current
-                          ? l.sessionSendingFile(
-                              s.name,
-                              formatBytes(s.done),
-                              formatBytes(s.total),
-                            )
-                          : '${s.name}: ${l.filesWaiting}',
-                      overflow: TextOverflow.ellipsis,
-                      style: t.bodySmall?.copyWith(
-                        color: s == _current ? null : c.textSecondary,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      s.cancel.cancel();
-                      if (s != _current) setState(() => _waiting.remove(s));
-                    },
-                    child: Text(
-                      l.commonCancel,
-                      semanticsLabel: l.filesCancelTransfer(s.name),
-                    ),
-                  ),
-                ],
+              TransferRow(
+                name: s.name,
+                state: s == _current
+                    ? TransferState.going
+                    : TransferState.waiting,
+                done: s.done,
+                total: s.total,
+                onCancel: () {
+                  s.cancel.cancel();
+                  if (s != _current) setState(() => _waiting.remove(s));
+                },
               ),
+            if (_current != null || _waiting.isNotEmpty)
+              const SizedBox(height: Tk.s2),
             Expanded(
               child: _files.isEmpty
                   ? Center(
@@ -442,7 +462,7 @@ class _SharedFilesState extends State<_SharedFiles> {
                         final stat = f.statSync();
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
-                          leading: const Icon(PsIcons.file),
+                          leading: Icon(fileIcon(p.basename(f.path)), color: c.textSecondary),
                           title: Text(
                             f.uri.pathSegments.last,
                             overflow: TextOverflow.ellipsis,

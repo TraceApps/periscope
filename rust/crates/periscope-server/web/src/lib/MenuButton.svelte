@@ -73,7 +73,9 @@
   .icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 6; display: flex; flex-direction: column; min-width: 200px; padding: 6px;
     border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--raised); box-shadow: var(--shadow-md); }
-  .menu button { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text);
+  /* Its words at the start, never centered (a touch screen's rule for an
+     icon button would center a choice with an icon). */
+  .menu button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 9px 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text);
     font: inherit; font-size: var(--fs-body); text-align: left; cursor: pointer; white-space: nowrap; }
   .menu button:hover, .menu button:focus-visible { background: var(--high); outline: 0; }
   .menu button :global(svg) { color: var(--text-3); flex: none; }

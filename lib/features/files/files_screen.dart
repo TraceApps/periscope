@@ -15,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app/app_scope.dart';
 import '../../l10n/l10n.dart';
 import '../../core/widgets/adaptive.dart';
+import '../../core/widgets/dashed_border.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../hosts/model/host.dart';
@@ -27,6 +28,8 @@ import 'agent_files.dart';
 import '../../core/format.dart';
 import 'sftp_browser.dart';
 import 'transfer_cancel.dart';
+import 'transfer_row.dart';
+import 'file_rows.dart';
 import 'upload_conflicts.dart';
 import '../lock/app_lock.dart';
 import '../../core/file_names.dart';
@@ -47,8 +50,12 @@ class FilesScreen extends StatefulWidget {
     this.uploads = const <XFile>[],
     this.chooseFolder = false,
     @visibleForTesting this.localStart,
+    @visibleForTesting this.testFiles,
     super.key,
   });
+
+  /// A computer's files for tests, browsed as an agent session's are.
+  final AgentFiles? testFiles;
 
   /// Where this device's side starts, for tests (the home folder otherwise).
   final String? localStart;
@@ -78,6 +85,12 @@ class FilesScreen extends StatefulWidget {
 
 /// Width from which both panes show: the same point the side rail appears.
 const double _twoPaneWidth = 600;
+
+/// A list this wide or wider has columns (Name, Size, Modified); a pane
+/// this wide or wider has its buttons' words. The web console's and the
+/// viewer's are the same.
+const double _columnsFrom = 420;
+const double _labelsFrom = 600;
 
 class _Transfer {
   _Transfer({required this.name, required this.upload, required this.total});
@@ -189,6 +202,13 @@ class _FilesScreenState extends State<FilesScreen> {
 
   bool get _going => _transfers.any((t) => !t.settled);
 
+  /// How both panes order a folder, kept as the web console keeps it.
+  FileSort get _sort => FileSort.parse(AppScope.of(context).settings.filesSort);
+  void _sortBy(FileSortKey key) {
+    unawaited(AppScope.of(context).settings.setFilesSort(_sort.next(key).text));
+    setState(() {});
+  }
+
   bool get _phone => Platform.isAndroid || Platform.isIOS;
 
   @override
@@ -268,7 +288,9 @@ class _FilesScreenState extends State<FilesScreen> {
   /// [reopen]: the folder to come back to (Reconnect).
   Future<void> _connect({String? reopen}) async {
     final session = widget.agentSession;
-    if (session != null) return _connectAgent(session);
+    if (session != null || widget.testFiles != null) {
+      return _connectAgent(session ?? 0);
+    }
     final client = await openSshClient(context, widget.host);
     if (!mounted) {
       client?.close();
@@ -297,9 +319,9 @@ class _FilesScreenState extends State<FilesScreen> {
       // Gone later (sleep, a network change, the server restarting): said,
       // with Reconnect, rather than every folder failing to open.
       unawaited(
-        client.done.then((_) {}, onError: (_) {}).whenComplete(
-          () => _connectionLost(client),
-        ),
+        client.done
+            .then((_) {}, onError: (_) {})
+            .whenComplete(() => _connectionLost(client)),
       );
       final first = reopen ?? widget.initialPath;
       await _open(first ?? home);
@@ -349,7 +371,7 @@ class _FilesScreenState extends State<FilesScreen> {
   /// Over the agent session: its home, or its Downloads for files sent
   /// there, which then go.
   Future<void> _connectAgent(int session) async {
-    final browser = AgentFiles(session);
+    final browser = widget.testFiles ?? AgentFiles(session);
     try {
       final start =
           widget.initialPath ??
@@ -755,9 +777,9 @@ class _FilesScreenState extends State<FilesScreen> {
     return transfer.finished ? name : null;
   }
 
-  static Stream<Uint8List> _read(String path) => File(path).openRead().map(
-    (chunk) => chunk is Uint8List ? chunk : Uint8List.fromList(chunk),
-  );
+  static Stream<Uint8List> _read(String path) => File(path)
+      .openRead()
+      .map((chunk) => chunk is Uint8List ? chunk : Uint8List.fromList(chunk));
 
   /// Copies a folder with everything in it across, as one transfer: one
   /// row that counts its files ("214 of 2,000"), and one Cancel that stops
@@ -1211,7 +1233,6 @@ class _FilesScreenState extends State<FilesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = PsColors.of(context);
     final ready = _browser != null;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1256,28 +1277,39 @@ class _FilesScreenState extends State<FilesScreen> {
           },
           child: Scaffold(
             appBar: AppBar(
-              title: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    context.l10n.filesTitle(widget.host.label),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (!_twoPane)
-                    Text(
-                      _path,
-                      overflow: TextOverflow.ellipsis,
-                      style: monoStyle(context, size: 12, color: c.textFaint),
-                    ),
-                ],
+              title: Text(
+                context.l10n.filesTitle(widget.host.label),
+                overflow: TextOverflow.ellipsis,
               ),
+              // A phone: where it is, as steps that open, under the title,
+              // with Sort at its end (a wide pane has them in its header).
+              bottom: _twoPane
+                  ? null
+                  : PreferredSize(
+                      preferredSize: const Size.fromHeight(40),
+                      child: Padding(
+                        padding: const EdgeInsets.only(
+                          left: Tk.s3,
+                          right: Tk.s1,
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: _Breadcrumbs(path: _path, onOpen: _open),
+                            ),
+                            _SortButton(sort: _sort, onSort: _sortBy),
+                          ],
+                        ),
+                      ),
+                    ),
               actions: <Widget>[
-                IconButton(
-                  tooltip: context.l10n.filesUpload,
-                  icon: const Icon(PsIcons.uploadSimple),
-                  onPressed: ready ? _upload : null,
-                ),
+                // Two panes: the host's buttons are on its pane.
                 if (!_twoPane) ...<Widget>[
+                  IconButton(
+                    tooltip: context.l10n.filesUpload,
+                    icon: const Icon(PsIcons.uploadSimple),
+                    onPressed: ready ? _upload : null,
+                  ),
                   IconButton(
                     tooltip: context.l10n.filesNewFolder,
                     icon: const Icon(PsIcons.folderPlus),
@@ -1417,6 +1449,8 @@ class _FilesScreenState extends State<FilesScreen> {
     atRoot: atRoot,
     showHeader: _twoPane,
     draggable: _twoPane,
+    sort: _sort,
+    onSort: _sortBy,
     onUp: () => _open(SftpBrowser.parent(_path)),
     onRefresh: () => _lost ? _reconnect() : _open(_failedPath ?? _path),
     retryLabel: _lost ? context.l10n.sessionReconnect : null,
@@ -1427,16 +1461,22 @@ class _FilesScreenState extends State<FilesScreen> {
     actionsFor: (e) => _actionsFor(_Side.remote, e),
     actionLabel: _actionLabel,
     onAction: (e, a) => _act(_Side.remote, e, a),
-    headerActions: <Widget>[
-      IconButton(
-        tooltip: context.l10n.filesNewFolder,
-        icon: const Icon(PsIcons.folderPlus, size: 20),
-        onPressed: _browser == null ? null : () => _newFolder(_Side.remote),
+    // The web console's order: Upload Files, New Folder, Refresh.
+    headerActions: <_PaneAction>[
+      _PaneAction(
+        context.l10n.filesUpload,
+        PsIcons.uploadSimple,
+        _browser == null ? null : _upload,
       ),
-      IconButton(
-        tooltip: context.l10n.filesRefresh,
-        icon: const Icon(PsIcons.arrowClockwise, size: 20),
-        onPressed: _browser == null ? null : () => _open(_path),
+      _PaneAction(
+        context.l10n.filesNewFolder,
+        PsIcons.folderPlus,
+        _browser == null ? null : () => _newFolder(_Side.remote),
+      ),
+      _PaneAction(
+        context.l10n.filesRefresh,
+        PsIcons.arrowClockwise,
+        _browser == null ? null : () => _open(_path),
       ),
     ],
   );
@@ -1453,6 +1493,8 @@ class _FilesScreenState extends State<FilesScreen> {
     atRoot: atRoot,
     showHeader: true,
     draggable: true,
+    sort: _sort,
+    onSort: _sortBy,
     onUp: () => _openLocal(_local!.parent(_localPath)),
     onRefresh: () => _openLocal(_localFailedPath ?? _localPath),
     onOpenFolder: (e) => _openLocal(e.path),
@@ -1467,22 +1509,22 @@ class _FilesScreenState extends State<FilesScreen> {
     actionsFor: (e) => _actionsFor(_Side.local, e),
     actionLabel: _actionLabel,
     onAction: (e, a) => _act(_Side.local, e, a),
-    headerActions: <Widget>[
+    headerActions: <_PaneAction>[
       if (_phone)
-        IconButton(
-          tooltip: context.l10n.sharedAdd,
-          icon: const Icon(PsIcons.uploadSimple, size: 20),
-          onPressed: _local == null ? null : _addLocal,
+        _PaneAction(
+          context.l10n.sharedAdd,
+          PsIcons.uploadSimple,
+          _local == null ? null : _addLocal,
         ),
-      IconButton(
-        tooltip: context.l10n.filesNewFolder,
-        icon: const Icon(PsIcons.folderPlus, size: 20),
-        onPressed: _local == null ? null : () => _newFolder(_Side.local),
+      _PaneAction(
+        context.l10n.filesNewFolder,
+        PsIcons.folderPlus,
+        _local == null ? null : () => _newFolder(_Side.local),
       ),
-      IconButton(
-        tooltip: context.l10n.filesRefresh,
-        icon: const Icon(PsIcons.arrowClockwise, size: 20),
-        onPressed: _local == null ? null : () => _openLocal(_localPath),
+      _PaneAction(
+        context.l10n.filesRefresh,
+        PsIcons.arrowClockwise,
+        _local == null ? null : () => _openLocal(_localPath),
       ),
     ],
   );
@@ -1568,6 +1610,11 @@ class _NameDialogState extends State<_NameDialog> {
 
 /// One side's list: a header naming it (two-pane only), Up, then its
 /// folders and files. Takes drops from the other side.
+///
+/// Where there's room (from [_columnsFrom] wide), a row is one line of
+/// columns (Name, Size, Modified) sorted by a click on a column's name; a
+/// narrower one has two lines, the details under the name, and Sort in its
+/// header. The web console's and the viewer's are the same (file-rows).
 class _Pane extends StatelessWidget {
   const _Pane({
     required this.side,
@@ -1581,6 +1628,8 @@ class _Pane extends StatelessWidget {
     required this.atRoot,
     required this.showHeader,
     required this.draggable,
+    required this.sort,
+    required this.onSort,
     required this.onUp,
     required this.onRefresh,
     this.retryLabel,
@@ -1606,6 +1655,8 @@ class _Pane extends StatelessWidget {
   final bool atRoot;
   final bool showHeader;
   final bool draggable;
+  final FileSort sort;
+  final void Function(FileSortKey) onSort;
   final VoidCallback onUp;
   final Future<void> Function() onRefresh;
 
@@ -1624,69 +1675,107 @@ class _Pane extends StatelessWidget {
   final List<_EntryAction> Function(RemoteEntry) actionsFor;
   final String Function(_EntryAction) actionLabel;
   final void Function(RemoteEntry, _EntryAction) onAction;
-  final List<Widget> headerActions;
+
+  /// The pane's buttons, labeled when [_labelsFrom] wide (else icons).
+  final List<_PaneAction> headerActions;
 
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
-    return DragTarget<_Dragged>(
-      onWillAcceptWithDetails: (d) => ready && d.data.side != side,
-      onAcceptWithDetails: (d) => onDrop(d.data),
-      builder: (context, candidates, _) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: candidates.isEmpty ? null : c.accent.withValues(alpha: 0.08),
-          border: candidates.isEmpty
-              ? null
-              : Border.all(color: c.accent, width: 2),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            if (showHeader)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s2, Tk.s1, 0),
-                child: Row(
-                  children: <Widget>[
-                    Icon(icon, size: 18, color: c.accent),
-                    const SizedBox(width: Tk.s2),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = box.maxWidth >= _columnsFrom;
+        final labeled = box.maxWidth >= _labelsFrom;
+        return DragTarget<_Dragged>(
+          onWillAcceptWithDetails: (d) => ready && d.data.side != side,
+          onAcceptWithDetails: (d) => onDrop(d.data),
+          builder: (context, candidates, _) => CustomPaint(
+            foregroundPainter: candidates.isEmpty
+                ? null
+                : DashedBorderPainter(color: c.accent),
+            child: ColoredBox(
+              color: candidates.isEmpty
+                  ? Colors.transparent
+                  : c.accent.withValues(alpha: 0.08),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  if (showHeader)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Tk.s4,
+                        Tk.s2,
+                        Tk.s2,
+                        Tk.s1,
+                      ),
+                      child: Row(
                         children: <Widget>[
-                          Text(
-                            title,
-                            style: t.titleSmall,
-                            overflow: TextOverflow.ellipsis,
+                          Icon(icon, size: 18, color: c.accent),
+                          const SizedBox(width: Tk.s2),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  title,
+                                  style: t.titleSmall,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                _Breadcrumbs(
+                                  path: path,
+                                  onOpen: onOpenPath,
+                                  canOpen: canOpenPath,
+                                ),
+                              ],
+                            ),
                           ),
-                          _Breadcrumbs(
-                            path: path,
-                            onOpen: onOpenPath,
-                            canOpen: canOpenPath,
-                          ),
+                          if (!columns) _SortButton(sort: sort, onSort: onSort),
+                          for (final a in headerActions)
+                            labeled
+                                ? Padding(
+                                    padding: const EdgeInsets.only(left: Tk.s1),
+                                    child: OutlinedButton.icon(
+                                      onPressed: a.onPressed,
+                                      icon: Icon(a.icon, size: 16),
+                                      label: Text(a.label),
+                                    ),
+                                  )
+                                : IconButton(
+                                    tooltip: a.label,
+                                    icon: Icon(a.icon, size: 20),
+                                    onPressed: a.onPressed,
+                                  ),
                         ],
                       ),
                     ),
-                    ...headerActions,
-                  ],
-                ),
+                  if (showHeader) Divider(height: 1, color: c.border),
+                  if (columns &&
+                      error == null &&
+                      ready &&
+                      !(loading && entries.isEmpty))
+                    _ColumnHeads(sort: sort, onSort: onSort),
+                  // Refreshing: a thin bar over the list still shown.
+                  SizedBox(
+                    height: 2,
+                    child: loading
+                        ? const LinearProgressIndicator(minHeight: 2)
+                        : null,
+                  ),
+                  Expanded(child: _list(context, columns)),
+                ],
               ),
-            SizedBox(
-              height: 2,
-              child: loading
-                  ? const LinearProgressIndicator(minHeight: 2)
-                  : null,
             ),
-            Expanded(child: _list(context)),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _list(BuildContext context) {
+  Widget _list(BuildContext context, bool columns) {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
+    final l = context.l10n;
     final error = this.error;
     if (error != null) {
       return Center(
@@ -1710,7 +1799,7 @@ class _Pane extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: onRefresh,
                 icon: const Icon(PsIcons.arrowCounterClockwise, size: 18),
-                label: Text(retryLabel ?? context.l10n.commonTryAgain),
+                label: Text(retryLabel ?? l.commonTryAgain),
               ),
             ],
           ),
@@ -1722,64 +1811,106 @@ class _Pane extends StatelessWidget {
       return const Center(child: CircularProgressIndicator());
     }
     final touch = Platform.isAndroid || Platform.isIOS;
+    final rows = sortRows(entries, sort);
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView.builder(
         // Up one level, then the entries, or a word that there are none.
-        itemCount: (entries.isEmpty ? 1 : entries.length) + (atRoot ? 0 : 1),
+        itemCount: (rows.isEmpty ? 1 : rows.length) + (atRoot ? 0 : 1),
         itemBuilder: (context, i) {
           if (!atRoot && i == 0) {
-            return ListTile(
-              leading: Icon(PsIcons.arrowElbowLeftUp, color: c.textSecondary),
-              title: Text(context.l10n.filesUp),
+            return _Row(
+              columns: columns,
+              icon: Icon(PsIcons.arrowElbowLeftUp, color: c.textSecondary),
+              name: Text(
+                l.filesUp,
+                style: t.bodyLarge?.copyWith(color: c.textSecondary),
+              ),
               onTap: onUp,
             );
           }
-          if (entries.isEmpty) {
+          if (rows.isEmpty) {
             return Padding(
-              padding: const EdgeInsets.all(Tk.s6),
+              padding: const EdgeInsets.symmetric(
+                horizontal: Tk.s5,
+                vertical: Tk.s7,
+              ),
               child: Text(
-                context.l10n.filesEmptyFolder,
+                l.filesEmptyFolder,
                 textAlign: TextAlign.center,
-                style: t.bodyMedium?.copyWith(color: c.textSecondary),
+                style: t.bodyMedium,
               ),
             );
           }
-          final e = entries[atRoot ? i : i - 1];
-          final meta = <String>[
-            if (!e.isDirectory && e.size != null) formatBytes(e.size!),
-            // "5 min ago", as the web console's list says it.
-            if (e.modified != null) timeAgo(e.modified!, context.l10n),
-          ].join('  ·  ');
+          final e = rows[atRoot ? i : i - 1];
+          String when(DateTime d) => timeAgo(d, l);
+          final details = t.bodySmall?.copyWith(
+            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+          );
           final actions = actionsFor(e);
-          final Widget tile = ListTile(
-            leading: Icon(
+          final Widget tile = _Row(
+            columns: columns,
+            icon: Icon(
               e.isDirectory
                   ? (e.isLink ? PsIcons.folderStar : PsIcons.folder)
-                  : _iconFor(e.name),
+                  : fileIcon(e.name),
               color: e.isDirectory ? c.accent : c.textSecondary,
             ),
-            title: Text(e.name, overflow: TextOverflow.ellipsis),
-            subtitle: meta.isEmpty
+            name: Text(
+              e.name,
+              overflow: TextOverflow.ellipsis,
+              style: t.bodyLarge,
+            ),
+            // "5 min ago", as the web console's list says it.
+            meta: columns
                 ? null
                 : Text(
-                    meta,
-                    style: monoStyle(context, size: 12, color: c.textFaint),
+                    rowMeta(e, bytes: formatBytes, ago: when),
+                    overflow: TextOverflow.ellipsis,
+                    style: details,
                   ),
+            size: columns
+                ? Text(
+                    e.isDirectory || e.size == null ? '' : formatBytes(e.size!),
+                    textAlign: TextAlign.right,
+                    style: details,
+                  )
+                : null,
+            modified: columns
+                ? Text(
+                    e.modified == null ? '' : when(e.modified!),
+                    overflow: TextOverflow.ellipsis,
+                    style: details,
+                  )
+                : null,
             onTap: () => e.isDirectory ? onOpenFolder(e) : onFile(e),
-            trailing: PopupMenuButton<_EntryAction>(
-              tooltip: context.l10n.filesActions,
+            // Its menu, as the web console's: icons, Delete apart and red.
+            menu: PopupMenuButton<_EntryAction>(
+              tooltip: l.filesActionsFor(e.name),
+              icon: const Icon(PsIcons.dotsThreeVertical),
               onSelected: (a) => onAction(e, a),
               itemBuilder: (_) => <PopupMenuEntry<_EntryAction>>[
                 for (final a in actions) ...<PopupMenuEntry<_EntryAction>>[
                   if (a == _EntryAction.delete) const PopupMenuDivider(),
                   PopupMenuItem(
                     value: a,
-                    child: Text(
-                      actionLabel(a),
-                      style: a == _EntryAction.delete
-                          ? TextStyle(color: c.danger)
-                          : null,
+                    child: Row(
+                      children: <Widget>[
+                        Icon(
+                          _actionIcon(a),
+                          size: 20,
+                          color: a == _EntryAction.delete
+                              ? c.danger
+                              : c.textSecondary,
+                        ),
+                        const SizedBox(width: Tk.s3),
+                        Text(
+                          actionLabel(a),
+                          style: a == _EntryAction.delete
+                              ? TextStyle(color: c.danger)
+                              : null,
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -1800,12 +1931,12 @@ class _Pane extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Icon(
-                    e.isDirectory ? PsIcons.folder : _iconFor(e.name),
+                    e.isDirectory ? PsIcons.folder : fileIcon(e.name),
                     size: 18,
                     color: c.accent,
                   ),
                   const SizedBox(width: Tk.s2),
-                  Text(e.name, style: t.bodyMedium),
+                  Text(e.name, style: t.bodyLarge),
                 ],
               ),
             ),
@@ -1832,27 +1963,217 @@ class _Pane extends StatelessWidget {
     );
   }
 
-  /// The time for today, the day for this year, the date before that: as
-  /// a file manager says when something changed.
+  static IconData _actionIcon(_EntryAction a) => switch (a) {
+    _EntryAction.download => PsIcons.downloadSimple,
+    _EntryAction.upload => PsIcons.uploadSimple,
+    _EntryAction.open => PsIcons.arrowSquareOut,
+    _EntryAction.saveToDownloads => PsIcons.downloadSimple,
+    _EntryAction.rename => PsIcons.pencilSimple,
+    _EntryAction.delete => PsIcons.trash,
+  };
+}
 
-  static IconData _iconFor(String name) {
-    final ext = name.contains('.') ? name.split('.').last.toLowerCase() : '';
-    return switch (ext) {
-      'png' || 'jpg' || 'jpeg' || 'gif' || 'webp' || 'svg' => PsIcons.fileImage,
-      'mp4' || 'mkv' || 'mov' || 'webm' => PsIcons.fileVideo,
-      'mp3' || 'flac' || 'ogg' || 'wav' || 'm4a' => PsIcons.musicNote,
-      'zip' || 'gz' || 'xz' || 'zst' || 'tar' || '7z' => PsIcons.fileZip,
-      'sh' ||
-      'py' ||
-      'rs' ||
-      'dart' ||
-      'js' ||
-      'ts' ||
-      'c' ||
-      'go' => PsIcons.code,
-      'pdf' => PsIcons.filePdf,
-      _ => PsIcons.file,
-    };
+/// A pane's button: labeled where there's room, an icon with its name as a
+/// tooltip where there isn't.
+class _PaneAction {
+  const _PaneAction(this.label, this.icon, this.onPressed);
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+}
+
+/// Widths of a row's columns, the same as the web console's and the
+/// viewer's.
+const double _sizeColumn = 88;
+const double _modifiedColumn = 120;
+const double _menuColumn = 44;
+
+/// One row of a pane: an icon and a name, then its size and when it
+/// changed in columns (wide) or a line of details under the name (narrow),
+/// and its menu.
+class _Row extends StatelessWidget {
+  const _Row({
+    required this.columns,
+    required this.icon,
+    required this.name,
+    required this.onTap,
+    this.meta,
+    this.size,
+    this.modified,
+    this.menu,
+  });
+
+  final bool columns;
+  final Widget icon;
+  final Widget name;
+  final Widget? meta;
+  final Widget? size;
+  final Widget? modified;
+  final Widget? menu;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        constraints: BoxConstraints(
+          minHeight: columns ? 44 : (meta == null ? 52 : 60),
+        ),
+        padding: const EdgeInsets.only(left: Tk.s4, right: Tk.s1),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: c.border, width: 0.5)),
+        ),
+        child: Row(
+          children: <Widget>[
+            IconTheme.merge(data: const IconThemeData(size: 20), child: icon),
+            const SizedBox(width: Tk.s3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  name,
+                  if (meta case final m?) ...<Widget>[
+                    const SizedBox(height: 2),
+                    m,
+                  ],
+                ],
+              ),
+            ),
+            if (columns) ...<Widget>[
+              const SizedBox(width: Tk.s3),
+              SizedBox(width: _sizeColumn, child: size),
+              const SizedBox(width: Tk.s3),
+              SizedBox(width: _modifiedColumn, child: modified),
+            ],
+            SizedBox(width: _menuColumn, child: menu),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The columns' names over a wide list, each sorting by its column when
+/// clicked (again, the other way round), the one sorted by marked.
+class _ColumnHeads extends StatelessWidget {
+  const _ColumnHeads({required this.sort, required this.onSort});
+
+  final FileSort sort;
+  final void Function(FileSortKey) onSort;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final l = context.l10n;
+    Widget head(FileSortKey key, String label, {bool end = false}) {
+      final on = sort.key == key;
+      return Semantics(
+        sortKey: null,
+        selected: on,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(Tk.radiusSm),
+          onTap: () => onSort(key),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: Tk.s2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: end
+                  ? MainAxisAlignment.end
+                  : MainAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  label,
+                  style: t.labelMedium?.copyWith(
+                    color: on ? c.textPrimary : c.textFaint,
+                  ),
+                ),
+                if (on) ...<Widget>[
+                  const SizedBox(width: 4),
+                  Icon(
+                    sort.ascending
+                        ? PsIcons.sortAscending
+                        : PsIcons.sortDescending,
+                    size: 14,
+                    color: c.textPrimary,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.only(left: Tk.s4 + 20 + Tk.s3, right: Tk.s1),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.border, width: 0.5)),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: head(FileSortKey.name, l.filesName),
+            ),
+          ),
+          const SizedBox(width: Tk.s3),
+          SizedBox(
+            width: _sizeColumn,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: head(FileSortKey.size, l.filesSize, end: true),
+            ),
+          ),
+          const SizedBox(width: Tk.s3),
+          SizedBox(
+            width: _modifiedColumn,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: head(FileSortKey.modified, l.filesModified),
+            ),
+          ),
+          const SizedBox(width: _menuColumn),
+        ],
+      ),
+    );
+  }
+}
+
+/// Sort, where a list has no columns to click: Name, Size or Modified,
+/// the one chosen again turning it around.
+class _SortButton extends StatelessWidget {
+  const _SortButton({required this.sort, required this.onSort});
+
+  final FileSort sort;
+  final void Function(FileSortKey) onSort;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return PopupMenuButton<FileSortKey>(
+      tooltip: l.hostsSort,
+      icon: Icon(
+        sort.ascending ? PsIcons.sortAscending : PsIcons.sortDescending,
+      ),
+      onSelected: onSort,
+      itemBuilder: (_) => <PopupMenuEntry<FileSortKey>>[
+        for (final (key, label) in <(FileSortKey, String)>[
+          (FileSortKey.name, l.filesName),
+          (FileSortKey.size, l.filesSize),
+          (FileSortKey.modified, l.filesModified),
+        ])
+          CheckedPopupMenuItem<FileSortKey>(
+            value: key,
+            checked: sort.key == key,
+            child: Text(label),
+          ),
+      ],
+    );
   }
 }
 
@@ -1947,97 +2268,46 @@ class _TransferPanel extends StatelessWidget {
                 ],
               ),
               for (final x in transfers)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Tk.s1),
-                  child: Row(
-                    children: <Widget>[
-                      Icon(
-                        x.error != null
-                            ? PsIcons.warningCircle
-                            : x.cancelled || x.stoppedThere
-                            ? PsIcons.xCircle
-                            : x.finished
-                            ? PsIcons.checkCircle
-                            : x.files != null
-                            ? PsIcons.folder
-                            : (x.upload
-                                  ? PsIcons.uploadSimple
-                                  : PsIcons.downloadSimple),
-                        size: 18,
-                        color: x.error != null
-                            ? c.danger
-                            : x.cancelled || x.stoppedThere
-                            ? c.textFaint
-                            : (x.finished ? c.reachable : c.accent),
-                      ),
-                      const SizedBox(width: Tk.s2),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              x.name,
-                              overflow: TextOverflow.ellipsis,
-                              style: t.bodySmall,
-                            ),
-                            const SizedBox(height: 2),
-                            LinearProgressIndicator(
-                              minHeight: 3,
-                              value: x.waiting
-                                  ? 0
-                                  : x.files != null && x.total == 0
-                                  ? (x.files == 0
-                                        ? (x.finished ? 1.0 : 0.0)
-                                        : x.filesDone / x.files!)
-                                  : x.total == null || x.total == 0
-                                  ? (x.finished ? 1 : null)
-                                  : (x.done / x.total!).clamp(0.0, 1.0),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: Tk.s2),
-                      Tooltip(
-                        // Who stopped it, or why it failed, as the
-                        // browser's row says.
-                        message: x.stoppedThere
-                            ? context.l10n.filesStoppedThere
-                            : x.error ?? '',
-                        child: Text(
-                          x.error != null && !x.partial
-                              ? context.l10n.filesFailed
-                              : x.cancelled
-                              ? context.l10n.filesCanceled
-                              : x.stoppedThere
-                              ? context.l10n.filesStopped
-                              : x.waiting
-                              ? context.l10n.filesWaiting
-                              : x.counting
-                              ? context.l10n.filesCounting
-                              : x.files != null
-                              ? context.l10n.filesCountOf(
-                                  formatCount(x.filesDone, context.l10n),
-                                  formatCount(x.files!, context.l10n),
-                                )
-                              : formatBytes(x.done),
-                          style: monoStyle(
-                            context,
-                            size: 12,
-                            color: c.textFaint,
-                          ),
-                        ),
-                      ),
-                      // While it runs: stopped here, the other end told,
-                      // and nothing half-written left (as in the browser).
-                      if (!x.settled)
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          tooltip: context.l10n.filesCancelTransfer(x.name),
-                          icon: const Icon(PsIcons.x, size: 16),
-                          onPressed: () => onCancel(x),
-                        ),
-                    ],
-                  ),
+                TransferRow(
+                  name: x.name,
+                  upload: x.upload,
+                  folder: x.files != null,
+                  state: x.error != null
+                      ? TransferState.failed
+                      : x.cancelled
+                      ? TransferState.canceled
+                      : x.stoppedThere
+                      ? TransferState.stopped
+                      : x.finished
+                      ? TransferState.done
+                      : x.waiting
+                      ? TransferState.waiting
+                      : TransferState.going,
+                  done: x.done,
+                  total: x.total,
+                  // A folder's bar counts its files until its bytes are known.
+                  progress: x.files != null && x.total == 0
+                      ? (x.files == 0
+                            ? (x.finished ? 1.0 : 0.0)
+                            : x.filesDone / x.files!)
+                      : null,
+                  amount: x.error != null && !x.partial
+                      ? null
+                      : x.counting
+                      ? context.l10n.filesCounting
+                      : x.files != null
+                      ? context.l10n.filesCountOf(
+                          formatCount(x.filesDone, context.l10n),
+                          formatCount(x.files!, context.l10n),
+                        )
+                      : null,
+                  // Who stopped it, or why it failed, as the browser's row says.
+                  why: x.stoppedThere
+                      ? context.l10n.filesStoppedThere
+                      : x.error,
+                  // While it runs: stopped here, the other end told, and
+                  // nothing half-written left (as in the browser).
+                  onCancel: () => onCancel(x),
                 ),
             ],
           ),
@@ -2057,32 +2327,36 @@ class _DropHere extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.surface.withValues(alpha: 0.88),
-        border: Border.all(color: c.accent, width: 2),
-        borderRadius: BorderRadius.circular(Tk.radius),
-      ),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(PsIcons.uploadSimple, size: 28, color: c.accent),
-            const SizedBox(height: Tk.s2),
-            Text(
-              context.l10n.filesDropHere(host),
-              style: TextStyle(color: c.accent, fontWeight: FontWeight.w600),
-            ),
-          ],
+    return CustomPaint(
+      foregroundPainter: DashedBorderPainter(color: c.accent),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.surface.withValues(alpha: 0.88),
+          borderRadius: BorderRadius.circular(Tk.radius),
+        ),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(PsIcons.uploadSimple, size: 28, color: c.accent),
+              const SizedBox(height: Tk.s2),
+              Text(
+                context.l10n.filesDropHere(host),
+                style: TextStyle(color: c.accent, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Where a folder is, as steps back to the top that open when tapped; a
-/// path that isn't made of slashes (a Windows drive) as plain text.
-class _Breadcrumbs extends StatelessWidget {
+/// Where a folder is, as steps back to the top that open when tapped
+/// (a Windows path's too, from its drive): one line that scrolls, the
+/// deepest folder in sight, small and faint with the folder open plain, as
+/// the web console's and the viewer's (crumbsOf, file_rows.dart).
+class _Breadcrumbs extends StatefulWidget {
   const _Breadcrumbs({required this.path, required this.onOpen, this.canOpen});
 
   final String path;
@@ -2092,43 +2366,87 @@ class _Breadcrumbs extends StatelessWidget {
   final bool Function(String)? canOpen;
 
   @override
+  State<_Breadcrumbs> createState() => _BreadcrumbsState();
+}
+
+class _BreadcrumbsState extends State<_Breadcrumbs> {
+  /// Longer than the line: the steps scrolled off fade at its left edge.
+  bool _over = false;
+
+  @override
   Widget build(BuildContext context) {
+    final path = widget.path;
+    final canOpen = widget.canOpen;
+    final onOpen = widget.onOpen;
     final c = PsColors.of(context);
-    final style = monoStyle(context, size: 12, color: c.textFaint);
-    if (!path.startsWith('/')) {
-      return Text(path, overflow: TextOverflow.ellipsis, style: style);
-    }
-    final parts = path.split('/').where((p) => p.isNotEmpty).toList();
-    Widget crumb(String label, String target, {bool last = false}) => InkWell(
+    final style = Theme.of(context).textTheme.bodySmall!;
+    final (:sep, :crumbs) = crumbsOf(path);
+    final windows = sep != '/';
+    Widget crumb(Crumb step, {required bool last}) => InkWell(
       borderRadius: BorderRadius.circular(4),
-      onTap: last || !(canOpen?.call(target) ?? true)
+      onTap: last || !(canOpen?.call(step.to) ?? true)
           ? null
-          : () => onOpen(target),
+          : () => onOpen(step.to),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
         child: Text(
-          label,
-          style: last ? style.copyWith(color: c.textSecondary) : style,
+          step.label,
+          style: last
+              ? style.copyWith(
+                  color: c.textPrimary,
+                  fontWeight: FontWeight.w500,
+                )
+              : style,
         ),
       ),
     );
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      // The deepest folder in sight, the rest scrolled off to the left.
-      reverse: true,
-      child: Row(
-        children: <Widget>[
-          crumb('/', '/', last: parts.isEmpty),
-          for (var i = 0; i < parts.length; i++) ...<Widget>[
-            if (i > 0) Text('/', style: style),
-            crumb(
-              parts[i],
-              '/${parts.sublist(0, i + 1).join('/')}',
-              last: i == parts.length - 1,
+    final line = NotificationListener<ScrollMetricsNotification>(
+      onNotification: (n) {
+        final over = n.metrics.maxScrollExtent > 0;
+        if (over != _over) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) setState(() => _over = over);
+          });
+        }
+        return false;
+      },
+      child: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          // The deepest folder in sight, the rest scrolled off to the left;
+          // a short path starts at the left.
+          reverse: true,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: box.maxWidth),
+            child: Row(
+              children: <Widget>[
+                for (var i = 0; i < crumbs.length; i++) ...<Widget>[
+                  if (i > 0 && !(i == 1 && !windows))
+                    Text(
+                      sep,
+                      style: style.copyWith(
+                        color: c.textFaint.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  crumb(crumbs[i], last: i == crumbs.length - 1),
+                ],
+              ],
             ),
-          ],
-        ],
+          ),
+        ),
       ),
+    );
+    // Always the same tree, so the line keeps where it's scrolled to.
+    return ShaderMask(
+      shaderCallback: (r) => LinearGradient(
+        colors: <Color>[
+          Color(_over ? 0x00000000 : 0xFF000000),
+          const Color(0xFF000000),
+        ],
+        stops: const <double>[0, 0.06],
+      ).createShader(r),
+      blendMode: BlendMode.dstIn,
+      child: line,
     );
   }
 }
