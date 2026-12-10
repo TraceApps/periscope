@@ -11,7 +11,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app/app_scope.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_field.dart';
-import '../../core/widgets/person_avatar.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import 'help_someone.dart';
@@ -91,70 +90,60 @@ Future<void> confirmServerSignOut(
   if (go == true) await server.signOut();
 }
 
-/// Account's groups for the server you're signed in to: who you are there
-/// and its addresses, your synced connections, Help Someone and the web
-/// console. (Sign Out is the page's last group: [serverSignOutGroup].)
-List<Widget> serverAccountGroups(BuildContext context, PeriscopeServer server) {
+/// Account's first word while this device's sign-in has run out: Sign In
+/// Again. Nothing otherwise.
+Widget serverSignedOutBanner(BuildContext context, PeriscopeServer server) {
   final l = context.l10n;
-  return <Widget>[
-    SettingsGroup(
-      children: <Widget>[
-        if (server.needsSignIn)
-          SettingsRow(
-            icon: PsIcons.clockCountdown,
-            iconColor: Theme.of(context).colorScheme.error,
-            title: l.serverSignedOutTitle,
-            subtitle: l.serverSignedOutBody(server.url ?? ''),
-            trailing: FilledButton(
-              onPressed: () => unawaited(showServerSignIn(context, server)),
-              child: Text(l.serverSignInAgain),
-            ),
-          ),
-        SettingsRow(
-          icon: PsIcons.user,
-          // Your photo where you have one, as beside your name everywhere.
-          leading: PersonAvatar(
-            name: server.accountName ?? server.username ?? '',
-            id: server.accountId,
-            picture: server.accountPicture,
-            radius: 16,
-          ),
-          title: server.accountName ?? server.username ?? '',
-          subtitle: l.serverAccountOn(server.username ?? '', server.title),
+  if (!server.needsSignIn) return const SizedBox.shrink();
+  return SettingsGroup(
+    children: <Widget>[
+      SettingsRow(
+        icon: PsIcons.clockCountdown,
+        iconColor: Theme.of(context).colorScheme.error,
+        title: l.serverSignedOutTitle,
+        subtitle: l.serverSignedOutBody(server.url ?? ''),
+        trailing: FilledButton(
+          onPressed: () => unawaited(showServerSignIn(context, server)),
+          child: Text(l.serverSignInAgain),
         ),
-        SettingsLink(
-          icon: PsIcons.mapPin,
-          title: l.serverAddressesTitle,
-          subtitle: server.url,
-          badge: ServerAddressPill(server),
-          onTap: () => unawaited(showServerAddresses(context, server)),
-        ),
-      ],
-    ),
-    const BackupSettings().serverSyncGroup(context, server),
-    SettingsGroup(
-      title: l.serverGroup,
-      children: <Widget>[
-        SettingsLink(
-          icon: PsIcons.headset,
-          title: l.serverHelpSomeone,
-          subtitle: l.serverHelpSomeoneBody,
-          onTap: () => unawaited(showHelpSomeone(context, server)),
-        ),
-        SettingsLink(
-          icon: PsIcons.browser,
-          title: l.serverOpenInBrowser,
-          subtitle: l.serverOpenInBrowserBody,
-          onTap: () => unawaited(
-            launchUrl(
-              Uri.parse(server.url!),
-              mode: LaunchMode.externalApplication,
-            ),
+      ),
+    ],
+  );
+}
+
+/// Account's group for the server itself, the app's alone (a browser is
+/// already at it): where it is, Help Someone and the web console.
+Widget serverLinksGroup(BuildContext context, PeriscopeServer server) {
+  final l = context.l10n;
+  return SettingsGroup(
+    title: l.serverGroup,
+    children: <Widget>[
+      SettingsLink(
+        icon: PsIcons.mapPin,
+        title: l.serverAddressesTitle,
+        subtitle: server.url,
+        badge: ServerAddressPill(server),
+        onTap: () => unawaited(showServerAddresses(context, server)),
+      ),
+      SettingsLink(
+        icon: PsIcons.headset,
+        title: l.serverHelpSomeone,
+        subtitle: l.serverHelpSomeoneBody,
+        onTap: () => unawaited(showHelpSomeone(context, server)),
+      ),
+      SettingsLink(
+        icon: PsIcons.browser,
+        title: l.serverOpenInBrowser,
+        subtitle: l.serverOpenInBrowserBody,
+        onTap: () => unawaited(
+          launchUrl(
+            Uri.parse(server.url!),
+            mode: LaunchMode.externalApplication,
           ),
         ),
-      ],
-    ),
-  ];
+      ),
+    ],
+  );
 }
 
 /// Account's last group: signing out of [server].
@@ -181,11 +170,9 @@ Future<bool> showServerSignIn(
         builder: (_) => _SignInDialog(server),
       ) ??
       false;
-  // A new device on a server that keeps this person's connections.
-  if (signedIn && context.mounted) {
-    await offerServerRestore(context);
-    if (context.mounted) await offerWebHosts(context);
-  }
+  // A new device on a server that keeps this person's connections. (Showing
+  // its hosts in the web console is offered on Account, as a card.)
+  if (signedIn && context.mounted) await offerServerRestore(context);
   return signedIn;
 }
 
