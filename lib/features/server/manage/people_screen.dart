@@ -12,10 +12,11 @@ import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
+import 'admin_words.dart';
 import 'manage_common.dart';
 import 'person_screen.dart';
 import '../../../core/widgets/person_avatar.dart';
-import '../../../core/widgets/pill_choice.dart';
+import '../../../core/widgets/choice_cards.dart';
 
 class _People {
   const _People(this.people, this.invites);
@@ -115,13 +116,25 @@ class _PeopleScreenState extends State<PeopleScreen>
               ),
             )
           else ...<Widget>[
+            // Invites waiting, then everyone, each the page's width: the
+            // web console's order and layout.
             if (p.invites.isNotEmpty)
-              SettingsGroup(
-                title: l.peopleInvites,
-                children: <Widget>[for (final i in p.invites) _inviteRow(l, i)],
+              FullWidth(
+                child: SettingsGroup(
+                  title: l.peopleInvites,
+                  children: <Widget>[
+                    for (final i in p.invites) _inviteRow(l, i),
+                  ],
+                ),
               ),
-            SettingsGroup(
-              children: <Widget>[for (final x in p.people) _row(l, x)],
+            FullWidth(
+              child: LayoutBuilder(
+                builder: (context, box) => box.maxWidth >= peopleTableWidth
+                    ? _table(l, p.people)
+                    : SettingsGroup(
+                        children: <Widget>[for (final x in p.people) _row(l, x)],
+                      ),
+              ),
             ),
           ],
         ],
@@ -129,69 +142,68 @@ class _PeopleScreenState extends State<PeopleScreen>
     );
   }
 
-  /// "Just now" and "Yesterday" in lower case inside a sentence.
-  static String _midSentence(AppLocalizations l, String ago) =>
-      ago == l.timeJustNow || ago == l.timeYesterday ? ago.toLowerCase() : ago;
+  /// When they were last about, for the table: "5 min ago", "Never".
+  String _lastActive(AppLocalizations l, Map<String, Object?> p) {
+    final last = (p['last_active'] as num?)?.toInt();
+    return last == null ? l.manageNever : agoText(context, last);
+  }
 
-  /// A person: their initial, name and when they were last about, their
-  /// role as a pill, and their page a tap away (the web's list the same).
+  /// Their name with You and Two-step on as pills, and (on a phone) their
+  /// role beside it, as the web console's list shows them.
+  Widget _name(AppLocalizations l, Map<String, Object?> p, {bool role = false}) {
+    final c = PsColors.of(context);
+    return Wrap(
+      spacing: Tk.s2,
+      runSpacing: Tk.s1,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        Text('${p['name']}', style: TypeRoles.name.style(c.textPrimary)),
+        if (role) RolePill(admin: p['role'] == 'admin'),
+        if (p['you'] == true) Pill(l.peopleYou, accent: true),
+        if (p['two_step'] == true)
+          Pill(
+            l.peopleTwoStep,
+            icon: PsIcons.shieldCheck,
+            tooltip: l.peopleTwoStepLabel,
+          ),
+      ],
+    );
+  }
+
+  Widget _avatar(Map<String, Object?> p) => PersonAvatar(
+    name: '${p['name']}',
+    id: (p['id'] as num?)?.toInt(),
+    picture: (p['picture'] as num?)?.toInt(),
+    radius: 19,
+  );
+
+  /// A person on a phone: their initial, name with their role beside it,
+  /// and their username, computers and when they were last about; their
+  /// page a tap away (the web's list the same).
   Widget _row(AppLocalizations l, Map<String, Object?> p) {
     final c = PsColors.of(context);
-    final t = Theme.of(context).textTheme;
-    final name = '${p['name']}';
-    final last = (p['last_active'] as num?)?.toInt();
     return InkWell(
       onTap: () => unawaited(_person(p)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Tk.s4, vertical: Tk.s3),
         child: Row(
           children: <Widget>[
-            PersonAvatar(
-              name: name,
-              id: (p['id'] as num?)?.toInt(),
-              picture: (p['picture'] as num?)?.toInt(),
-              radius: 19,
-            ),
+            _avatar(p),
             const SizedBox(width: Tk.s3),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  // Their name, with You and Two-step on as pills, as the
-                  // web console's list shows them.
-                  Wrap(
-                    spacing: Tk.s2,
-                    runSpacing: Tk.s1,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: <Widget>[
-                      Text(name, style: t.titleSmall),
-                      if (p['you'] == true) Pill(l.peopleYou, accent: true),
-                      if (p['two_step'] == true)
-                        Pill(
-                          l.peopleTwoStep,
-                          icon: PsIcons.shieldCheck,
-                          tooltip: l.peopleTwoStepLabel,
-                        ),
-                    ],
-                  ),
-                  // Username, computers, last about ("Never" when never).
+                  _name(l, p, role: true),
+                  const SizedBox(height: 2),
+                  // Username, computers, last about ("never" when never).
                   Text(
-                    <String>[
-                      '${p['username']}',
-                      l.hostsCount((p['computers'] as num?)?.toInt() ?? 0),
-                      if (last == null)
-                        l.peopleLastActive(l.manageNever.toLowerCase())
-                      else
-                        l.peopleLastActive(
-                          _midSentence(l, agoText(context, last)),
-                        ),
-                    ].join(', '),
-                    style: t.bodySmall?.copyWith(color: c.textSecondary),
+                    personLine(l, p),
+                    style: TypeRoles.meta.style(c.textSecondary),
                   ),
                 ],
               ),
             ),
-            RolePill(admin: p['role'] == 'admin'),
             const SizedBox(width: Tk.s2),
             Icon(PsIcons.caretRight, size: 18, color: c.textFaint),
           ],
@@ -200,32 +212,151 @@ class _PeopleScreenState extends State<PeopleScreen>
     );
   }
 
-  Widget _inviteRow(AppLocalizations l, Map<String, Object?> i) => SettingsRow(
-    icon: PsIcons.userPlus,
-    title: l.peopleInviteFor(
-      i['role'] == 'admin' ? l.evRoleAdmin : l.evRoleMember,
-    ),
-    subtitle: l.peopleInviteExpires(
-      '${i['by']}',
-      untilText(context, (i['expires'] as num?)?.toInt() ?? 0),
-    ),
-    trailing: Row(
-      mainAxisSize: MainAxisSize.min,
+  /// Everyone on a wide page, as the web console's table: Person, Role,
+  /// Computers, Last Active, each row opening their page.
+  Widget _table(AppLocalizations l, List<Map<String, Object?>> people) {
+    final c = PsColors.of(context);
+    Widget cells(List<Widget> four, {Widget? end}) => Row(
       children: <Widget>[
-        IconButton(
-          tooltip: l.manageCopy,
-          icon: const Icon(PsIcons.copy, size: 20),
-          onPressed: () => unawaited(copyText(context, '${i['url']}')),
-        ),
-        IconButton(
-          tooltip: l.peopleInviteCancel,
-          icon: const Icon(PsIcons.userMinus, size: 20),
-          onPressed: () => unawaited(_cancelInvite(i)),
-        ),
+        Expanded(flex: 24, child: four[0]),
+        const SizedBox(width: Tk.s4),
+        Expanded(flex: 12, child: four[1]),
+        const SizedBox(width: Tk.s4),
+        Expanded(flex: 10, child: four[2]),
+        const SizedBox(width: Tk.s4),
+        Expanded(flex: 10, child: four[3]),
+        SizedBox(width: 40, child: end),
       ],
-    ),
-  );
+    );
+    final caption = TypeRoles.caption.style(c.textFaint);
+    final meta = TypeRoles.meta.style(c.textSecondary);
+    return Material(
+      color: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Tk.radius),
+        side: BorderSide(color: c.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          ExcludeSemantics(
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              alignment: Alignment.centerLeft,
+              child: cells(<Widget>[
+                Text(l.peoplePerson, style: caption),
+                Text(l.peopleRole, style: caption),
+                Text(l.peopleComputersLabel, style: caption),
+                Text(l.peopleLastActiveLabel, style: caption),
+              ]),
+            ),
+          ),
+          for (final p in people) ...<Widget>[
+            Divider(height: 1, color: c.border),
+            InkWell(
+              onTap: () => unawaited(_person(p)),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 72),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: Tk.s3),
+                alignment: Alignment.centerLeft,
+                child: cells(
+                  <Widget>[
+                    Row(
+                      children: <Widget>[
+                        _avatar(p),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              _name(l, p),
+                              const SizedBox(height: 2),
+                              Text('${p['username']}', style: meta),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: RolePill(admin: p['role'] == 'admin'),
+                    ),
+                    Semantics(
+                      label: l.peopleComputersLabel,
+                      child: Text('${p['computers'] ?? 0}', style: meta),
+                    ),
+                    Semantics(
+                      label: l.peopleLastActiveLabel,
+                      child: Text(_lastActive(l, p), style: meta),
+                    ),
+                  ],
+                  end: Align(
+                    alignment: Alignment.centerRight,
+                    child: Icon(PsIcons.caretRight, size: 18, color: c.textFaint),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// An invite still waiting: who it's for and until when, then Copy (its
+  /// link, which nobody reads by eye) and Cancel Invite, labeled where
+  /// there's room and icons on a phone.
+  Widget _inviteRow(AppLocalizations l, Map<String, Object?> i) =>
+      LayoutBuilder(
+        builder: (context, box) {
+          final wide = box.maxWidth >= pageHeaderCompactWidth;
+          final url = '${i['url']}';
+          return SettingsRow(
+            icon: PsIcons.userPlus,
+            title: l.peopleInviteFor(
+              i['role'] == 'admin' ? l.evRoleAdmin : l.evRoleMember,
+            ),
+            subtitle: l.peopleInviteExpires(
+              '${i['by']}',
+              untilText(context, (i['expires'] as num?)?.toInt() ?? 0),
+            ),
+            trailing: wide
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      CopyButton(value: url, label: l.peopleCopyLink),
+                      const SizedBox(width: Tk.s2),
+                      OutlinedButton(
+                        onPressed: () => unawaited(_cancelInvite(i)),
+                        child: Text(l.peopleInviteCancel),
+                      ),
+                    ],
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      IconButton(
+                        tooltip: l.peopleCopyLink,
+                        icon: const Icon(PsIcons.copy, size: 20),
+                        onPressed: () => unawaited(copyText(context, url)),
+                      ),
+                      IconButton(
+                        tooltip: l.peopleInviteCancel,
+                        icon: const Icon(PsIcons.userMinus, size: 20),
+                        onPressed: () => unawaited(_cancelInvite(i)),
+                      ),
+                    ],
+                  ),
+          );
+        },
+      );
 }
+
+/// From this width a page of people is the table (Person, Role, Computers,
+/// Last Active); below it, a row per person.
+const double peopleTableWidth = 720;
 
 class _InviteDialog extends StatefulWidget {
   const _InviteDialog(this.server);
@@ -309,20 +440,24 @@ class _InviteDialogState extends State<_InviteDialog> {
               Text(l.peopleInviteBody),
               const SizedBox(height: Tk.s4),
               if (made == null) ...<Widget>[
-                PillChoice<String>(
-                  options: <PillOption<String>>[
-                    PillOption<String>('member', l.peopleRoleMember),
-                    PillOption<String>('admin', l.peopleRoleAdmin),
+                // Each role with what it means, both in view, as the
+                // web's.
+                ChoiceCards<String>(
+                  legend: l.peopleRole,
+                  options: <ChoiceCardOption<String>>[
+                    ChoiceCardOption<String>(
+                      'member',
+                      l.peopleRoleMember,
+                      l.peopleRoleMemberBody,
+                    ),
+                    ChoiceCardOption<String>(
+                      'admin',
+                      l.peopleRoleAdmin,
+                      l.peopleRoleAdminBody,
+                    ),
                   ],
                   value: _role,
                   onChanged: (v) => setState(() => _role = v),
-                ),
-                const SizedBox(height: Tk.s2),
-                Text(
-                  _role == 'admin'
-                      ? l.peopleRoleAdminBody
-                      : l.peopleRoleMemberBody,
-                  style: Theme.of(context).textTheme.bodySmall,
                 ),
                 if (_canEmail) ...<Widget>[
                   const SizedBox(height: Tk.s3),

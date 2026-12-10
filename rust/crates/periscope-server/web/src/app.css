@@ -82,6 +82,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .button.text:hover { background: var(--high); border-color: transparent; color: var(--accent); }
 .button:disabled { opacity: 0.5; cursor: default; }
 .button:disabled:hover { filter: none; }
+/* An action as only its icon (a phone's row): a finger's size, quiet. */
+.icon-button { display: inline-flex; align-items: center; justify-content: center; width: var(--min-tap); height: var(--min-tap); padding: 0;
+  border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); cursor: pointer; flex: none; }
+.icon-button:hover { background: var(--high); color: var(--text); }
+.icon-button:disabled { opacity: 0.5; cursor: default; }
 
 /* Every control shows where the keyboard is. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
