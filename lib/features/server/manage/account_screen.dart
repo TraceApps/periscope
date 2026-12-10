@@ -462,7 +462,7 @@ class _AccountScreenState extends State<AccountScreen>
   Future<void> _showCodes(List<String> codes) => showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(ctx.l10n.accountRecoveryTitle),
+      title: DialogTitle(ctx.l10n.accountRecoveryTitle),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -927,9 +927,7 @@ class _ChangePasswordState extends State<_ChangePassword> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AlertDialog(
-      title: Text(
-        widget.first ? l.accountPasswordSetTitle : l.accountPasswordChange,
-      ),
+      title: DialogTitle(widget.first ? l.accountPasswordSetTitle : l.accountPasswordChange),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1072,7 +1070,7 @@ class _TwoStepSetupState extends State<_TwoStepSetup> {
     final l = context.l10n;
     final setup = _setup;
     return AlertDialog(
-      title: Text(l.accountTwoStepSetup),
+      title: DialogTitle(l.accountTwoStepSetup),
       content: DialogWidth(
         child: setup == null
             ? Padding(

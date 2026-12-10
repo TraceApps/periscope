@@ -89,6 +89,10 @@ Host gamma
     IdentityFile ${dir.path}/missing
     IdentityFile ${dir.path}/dup
 ''');
+      // Tall enough that the preview builds all three hosts.
+      t.view.physicalSize = const Size(1000, 1400);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
       await t.pumpWidget(
         AppScope(
           hosts: hosts,

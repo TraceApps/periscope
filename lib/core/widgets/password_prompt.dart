@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'password_field.dart';
 import '../../l10n/l10n.dart';
+import 'page_parts.dart';
 
 /// Asks for a password or passphrase. Resolves null when canceled.
 Future<String?> promptPassword(
@@ -54,7 +55,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
   Widget build(BuildContext context) {
     final message = widget.message;
     return AlertDialog(
-      title: Text(widget.title),
+      title: DialogTitle(widget.title),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

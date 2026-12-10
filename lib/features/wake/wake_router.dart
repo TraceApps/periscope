@@ -11,6 +11,7 @@ import '../terminal/ssh_client_service.dart';
 import '../terminal/ssh_connect_flow.dart';
 import 'router_networks.dart';
 import '../../core/widgets/toast.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// The routers machines wake through, with their saved hosts, in order (the
 /// first is the default). Routers whose host has been deleted are left out.
@@ -46,7 +47,7 @@ Future<Host?> addWakeRouter(BuildContext context, {String? near}) async {
     final picked = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: Text(l.wakeRouterAddTitle),
+        title: DialogTitle(l.wakeRouterAddTitle),
         children: <Widget>[
           SimpleDialogOption(
             onPressed: () => Navigator.of(context).pop(''),
@@ -254,7 +255,7 @@ class _NetworksDialogState extends State<_NetworksDialog> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AlertDialog(
-      title: Text(l.wakeRouterNetworksTitle(widget.router.label)),
+      title: DialogTitle(l.wakeRouterNetworksTitle(widget.router.label)),
       content: TextField(
         controller: _text,
         autofocus: true,

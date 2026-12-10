@@ -17,6 +17,7 @@ import '../sessions/session_manager.dart';
 import 'manage/manage_common.dart' show untilText;
 import 'periscope_server.dart';
 import '../../core/widgets/toast.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Helping someone who isn't on the server, as the web console does it: a
 /// code to read out (they type it at the server's help page), or a link to
@@ -181,7 +182,9 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
     );
 
     return AlertDialog(
-      title: Text(ready != null ? l.helpReadyTitle(ready.label) : l.helpTitle),
+      title: DialogTitle(
+        ready != null ? l.helpReadyTitle(ready.label) : l.helpTitle,
+      ),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(

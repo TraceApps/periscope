@@ -411,7 +411,9 @@ class DialogTitle extends StatelessWidget {
         Transform.translate(
           offset: const Offset(Tk.s2, -2),
           child: IconButton(
-            tooltip: context.l10n.commonClose,
+            // Material's own word, so a dialog shown where the app's
+            // strings aren't (a test, an early prompt) still has it.
+            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
             icon: Icon(PsIcons.x, color: c.textSecondary),
             visualDensity: VisualDensity.compact,
             onPressed: onClose ?? () => Navigator.of(context).maybePop(),

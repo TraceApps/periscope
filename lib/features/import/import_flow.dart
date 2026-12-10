@@ -18,6 +18,7 @@ import '../keys/key_store.dart';
 import '../lock/app_lock.dart';
 import 'importers.dart';
 import '../../core/widgets/toast.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Picks `.rdp` files, Remmina profiles, an aRDP export or a Periscope host
 /// list, and offers what they hold for import.
@@ -490,7 +491,7 @@ class _ImportDialogState extends State<_ImportDialog> {
     final passwords = widget.found.any((h) => h.password != null);
     return AlertDialog(
       icon: const Icon(PsIcons.trayArrowDown),
-      title: Text(l.importTitle),
+      title: DialogTitle(l.importTitle),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,

@@ -36,6 +36,7 @@ import 'share_folder.dart';
 import '../../../core/widgets/ps_select.dart';
 import '../../../core/widgets/pill_choice.dart';
 import '../../../core/widgets/toast.dart';
+import '../../../core/widgets/page_parts.dart';
 
 /// One computer: what it is, who can reach it and how, and what its owner
 /// or an admin can do (rename, tag, share, wake, update, log, remove).
@@ -1332,7 +1333,7 @@ Future<bool> removeComputer(
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(l.deviceRemoveTitle(name)),
+      title: DialogTitle(l.deviceRemoveTitle(name)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1481,7 +1482,7 @@ class _ShareDialogState extends State<_ShareDialog> {
     final l = context.l10n;
     final people = _people;
     return AlertDialog(
-      title: Text(l.shareTitle(widget.device['name'] as String)),
+      title: DialogTitle(l.shareTitle(widget.device['name'] as String)),
       content: DialogWidth(
         child: people == null
             ? Padding(
@@ -1730,7 +1731,7 @@ class _LinkDialogState extends State<_LinkDialog> {
       10080: l.shareFor7d,
     };
     return AlertDialog(
-      title: Text(l.shareLinkMake),
+      title: DialogTitle(l.shareLinkMake),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,

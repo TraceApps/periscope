@@ -299,7 +299,7 @@ class _InviteDialogState extends State<_InviteDialog> {
     final l = context.l10n;
     final made = _made;
     return AlertDialog(
-      title: Text(l.peopleInvite),
+      title: DialogTitle(l.peopleInvite),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(

@@ -14,6 +14,7 @@ import '../hosts/model/host.dart';
 import 'port_forward.dart';
 import '../../core/widgets/pill_choice.dart';
 import '../../core/widgets/toast.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Saved port forwards on one SSH host, each started and stopped here.
 class TunnelsScreen extends StatelessWidget {
@@ -370,11 +371,9 @@ class _ForwardDialogState extends State<_ForwardDialog> {
       ForwardKind.dynamic => context.l10n.tunnelsDynamicBody,
     };
     return AlertDialog(
-      title: Text(
-        widget.existing == null
+      title: DialogTitle(widget.existing == null
             ? context.l10n.tunnelsAdd
-            : context.l10n.tunnelsEditTitle,
-      ),
+            : context.l10n.tunnelsEditTitle),
       content: DialogWidth(
         child: Form(
           key: _form,

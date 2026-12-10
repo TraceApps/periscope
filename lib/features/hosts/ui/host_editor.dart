@@ -32,6 +32,7 @@ import '../../server/manage/computer_bulk.dart';
 import '../../server/manage/manage_common.dart' show confirmAction;
 import '../../vault/vault.dart';
 import '../../../core/widgets/toast.dart';
+import '../../../core/widgets/page_parts.dart';
 
 /// Add or edit a host. Returns true when something was saved or deleted.
 /// Edits [existing], or adds a new host, optionally pre-filled from
@@ -289,7 +290,7 @@ class _HostEditorState extends State<_HostEditor> {
       final discard = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text(l.editorDiscardTitle),
+          title: DialogTitle(l.editorDiscardTitle),
           content: Text(l.editorDiscardBody),
           actions: <Widget>[
             TextButton(

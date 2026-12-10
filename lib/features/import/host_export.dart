@@ -11,6 +11,7 @@ import '../backup/host_mirror.dart';
 import '../hosts/model/host.dart';
 import 'importers.dart';
 import '../../core/widgets/toast.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// [hosts] as a Periscope host list, the file the web console's Export Hosts
 /// writes (see host-import.js there): each host with the app's field names
@@ -86,7 +87,7 @@ Future<void> exportHostsToFile(BuildContext context) async {
     context: context,
     builder: (ctx) => AlertDialog(
       icon: const Icon(PsIcons.trayArrowUp),
-      title: Text(ctx.l10n.exportHosts),
+      title: DialogTitle(ctx.l10n.exportHosts),
       content: Text(ctx.l10n.exportHostsBody(hosts.length)),
       actions: <Widget>[
         TextButton(

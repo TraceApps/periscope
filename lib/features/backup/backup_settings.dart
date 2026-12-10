@@ -29,6 +29,7 @@ import 'host_mirror.dart';
 import 'mirror_history.dart';
 import 'recovery_key.dart';
 import '../../core/widgets/toast.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Restores from a backup file: picks it, asks for its password, shows what
 /// it holds and brings it in. For places other than Settings (the Hosts
@@ -89,7 +90,7 @@ Future<void> offerServerRestore(BuildContext context) async {
     context: context,
     builder: (ctx) => AlertDialog(
       icon: const Icon(PsIcons.cloudArrowDown),
-      title: Text(l.syncOfferTitle),
+      title: DialogTitle(l.syncOfferTitle),
       content: Text(
         l.syncOfferBody(
           latest.device,
@@ -136,7 +137,7 @@ Future<void> offerWebHosts(BuildContext context) async {
   final yes = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(l.syncWebOfferTitle),
+      title: DialogTitle(l.syncWebOfferTitle),
       content: Text(l.syncWebOfferBody),
       actions: <Widget>[
         TextButton(
@@ -542,7 +543,7 @@ class BackupSettings extends StatelessWidget {
         final overwrite = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: Text(l.syncConflictTitle),
+            title: DialogTitle(l.syncConflictTitle),
             content: Text(
               l.syncConflictBody(
                 latest?.device ?? '',
@@ -696,7 +697,7 @@ class BackupSettings extends StatelessWidget {
     final sure = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(l.syncDelete),
+        title: DialogTitle(l.syncDelete),
         content: Text(l.syncDeleteSure),
         actions: <Widget>[
           TextButton(
@@ -901,7 +902,7 @@ class _BackupDialogState extends State<_BackupDialog> {
         _confirm.text.isNotEmpty && _password.text != _confirm.text;
     return AlertDialog(
       icon: const Icon(PsIcons.archive),
-      title: Text(widget.title ?? l.backupCreate),
+      title: DialogTitle(widget.title ?? l.backupCreate),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
@@ -1050,7 +1051,7 @@ class _ChangePassphraseDialogState extends State<_ChangePassphraseDialog> {
     final mismatch = _confirm.text.isNotEmpty && _next.text != _confirm.text;
     return AlertDialog(
       icon: const Icon(PsIcons.keyhole),
-      title: Text(l.syncChangePassphrase),
+      title: DialogTitle(l.syncChangePassphrase),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
@@ -1277,7 +1278,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
     final l = context.l10n;
     return AlertDialog(
       icon: const Icon(PsIcons.boxArrowUp),
-      title: Text(l.backupOpenTitle),
+      title: DialogTitle(l.backupOpenTitle),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1359,7 +1360,7 @@ class _RestoreDialogState extends State<_RestoreDialog> {
     ];
     return AlertDialog(
       icon: const Icon(PsIcons.boxArrowUp),
-      title: Text(l.backupRestore),
+      title: DialogTitle(l.backupRestore),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
@@ -1449,7 +1450,7 @@ class _VersionsDialogState extends State<_VersionsDialog> {
     final when = DateFormat.yMMMd().add_jm();
     return AlertDialog(
       icon: const Icon(PsIcons.cloudArrowDown),
-      title: Text(l.syncRestore),
+      title: DialogTitle(l.syncRestore),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: RadioGroup<int>(

@@ -11,6 +11,7 @@ import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import 'app_updates.dart';
 import 'update_controller.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Updates on a page of its own, where the update banner leads.
 class UpdatesScreen extends StatelessWidget {
@@ -326,7 +327,7 @@ class _TokenGroupState extends State<UpdateTokenGroup> {
     final saved = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(l.updateTokenTitle),
+        title: DialogTitle(l.updateTokenTitle),
         content: DialogWidth(
           child: Column(
             mainAxisSize: MainAxisSize.min,

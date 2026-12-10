@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
 import 'periscope_server.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// "Home" or "Remote": which of the server's two addresses is in use now.
 /// Nothing when it has one address, where there is no choice to report.
@@ -122,7 +123,7 @@ class _AddressesDialogState extends State<_AddressesDialog> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AlertDialog(
-      title: Text(l.serverAddressesTitle),
+      title: DialogTitle(l.serverAddressesTitle),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

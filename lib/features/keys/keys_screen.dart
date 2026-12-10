@@ -20,6 +20,7 @@ import '../vault/vault.dart';
 import 'key_store.dart';
 import '../lock/app_lock.dart';
 import '../../core/widgets/toast.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Lists, creates and imports SSH keys, and installs them on hosts.
 class KeysScreen extends StatelessWidget {
@@ -139,7 +140,7 @@ Future<String?> _askLabel(
         }
 
         return AlertDialog(
-          title: Text(title),
+          title: DialogTitle(title),
           content: TextField(
             controller: controller,
             autofocus: true,
@@ -313,7 +314,7 @@ class _KeyCard extends StatelessWidget {
         final go = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: Text(context.l10n.keysDeleteTitle),
+            title: DialogTitle(context.l10n.keysDeleteTitle),
             content: Text(
               users.isEmpty
                   ? context.l10n.keysDeleteBody
@@ -444,7 +445,7 @@ class _ImportDialogState extends State<_ImportDialog> {
   Widget build(BuildContext context) {
     final ready = _pem.text.trim().isNotEmpty && _label.text.trim().isNotEmpty;
     return AlertDialog(
-      title: Text(context.l10n.keysImportKey),
+      title: DialogTitle(context.l10n.keysImportKey),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(

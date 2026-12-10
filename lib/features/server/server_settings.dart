@@ -26,6 +26,7 @@ import 'manage/backups_screen.dart' show askBackupPassphrase;
 import '../lock/app_lock.dart' show leavingBriefly;
 import 'sso_flow.dart';
 import '../../core/widgets/toast.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Account, signed out: signing in to a Periscope Server.
 class ServerSettings extends StatelessWidget {
@@ -73,7 +74,7 @@ Future<void> confirmServerSignOut(
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(l.serverSignOutTitle),
+      title: DialogTitle(l.serverSignOutTitle),
       content: Text(l.serverSignOutBody(server.title)),
       actions: <Widget>[
         TextButton(
@@ -335,7 +336,7 @@ class _SignInDialogState extends State<_SignInDialog> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text(l.serverForgotTitle),
+          title: DialogTitle(l.serverForgotTitle),
           content: DialogWidth(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -474,7 +475,7 @@ class _SignInDialogState extends State<_SignInDialog> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AlertDialog(
-      title: Text(_asking ? l.serverTwoStepTitle : l.serverSignInTitle),
+      title: DialogTitle(_asking ? l.serverTwoStepTitle : l.serverSignInTitle),
       // Scrolls on a short screen (a phone on its side, a small window).
       content: DialogWidth(
         child: AutofillGroup(
@@ -880,7 +881,7 @@ class _JoinDialogState extends State<_JoinDialog> {
     final l = context.l10n;
     final asking = !_setup && _found == null;
     return AlertDialog(
-      title: Text(
+      title: DialogTitle(
         _setup
             ? l.serverSetupTitle
             : _reset
@@ -1118,7 +1119,7 @@ class _ForgotDialogState extends State<_ForgotDialog> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AlertDialog(
-      title: Text(l.serverForgotTitle),
+      title: DialogTitle(l.serverForgotTitle),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,

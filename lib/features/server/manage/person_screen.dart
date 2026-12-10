@@ -18,6 +18,7 @@ import 'manage_common.dart';
 import 'removal.dart';
 import '../../../core/widgets/person_avatar.dart';
 import '../../../core/widgets/toast.dart';
+import '../../../core/widgets/page_parts.dart';
 
 class _Person {
   const _Person(
@@ -177,7 +178,7 @@ class _PersonScreenState extends State<PersonScreen>
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(l.peopleResetTitle),
+        title: DialogTitle(l.peopleResetTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

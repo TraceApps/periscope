@@ -359,7 +359,7 @@ class _NewKeyState extends State<_NewKey> {
     final l = context.l10n;
     final made = _made;
     return AlertDialog(
-      title: Text(made == null ? l.deployKeyNew : l.deployKeyReady),
+      title: DialogTitle(made == null ? l.deployKeyNew : l.deployKeyReady),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(

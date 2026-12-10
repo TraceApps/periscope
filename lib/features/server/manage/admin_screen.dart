@@ -921,7 +921,7 @@ class _EmailDialogState extends State<_EmailDialog> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AlertDialog(
-      title: Text(l.adminEmail),
+      title: DialogTitle(l.adminEmail),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
@@ -1200,7 +1200,7 @@ class _ProviderDialogState extends State<_ProviderDialog> {
     // The web's order: where to register it, which provider, the four
     // fields, the two switches, then More (scopes, admin claim, On).
     return AlertDialog(
-      title: Text(_adding ? l.adminSsoAdd : l.adminSsoEdit),
+      title: DialogTitle(_adding ? l.adminSsoAdd : l.adminSsoEdit),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(

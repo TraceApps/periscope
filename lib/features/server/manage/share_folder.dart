@@ -11,6 +11,7 @@ import '../../../l10n/l10n.dart';
 import '../../hosts/model/host.dart';
 import '../periscope_server.dart';
 import '../../../core/widgets/person_avatar.dart';
+import '../../../core/widgets/page_parts.dart';
 
 /// Who a folder of this person's hosts is shared with on the server's web
 /// console: everyone, or chosen people. They open every host in it, now or
@@ -161,7 +162,7 @@ class _ShareDialogState extends State<_ShareDialog> {
     final people = _people;
     final error = Theme.of(context).colorScheme.error;
     return AlertDialog(
-      title: Text(widget.title),
+      title: DialogTitle(widget.title),
       content: DialogWidth(
         child: people == null
             ? Padding(

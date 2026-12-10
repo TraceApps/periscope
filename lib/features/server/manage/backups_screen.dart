@@ -20,6 +20,7 @@ import '../strength_meter.dart';
 import '../../backup/recovery_key.dart';
 import '../../../core/widgets/pill_choice.dart';
 import '../../../core/widgets/toast.dart';
+import '../../../core/widgets/page_parts.dart';
 import '../../lock/app_lock.dart' show leavingBriefly;
 import '../../../core/theme/theme.dart' show monoFont;
 
@@ -129,7 +130,7 @@ class _BackupsScreenState extends State<BackupsScreen>
           final short = pass.text.isNotEmpty && pass.text.characters.length < bkMinPassphrase;
           final ready = pass.text.isEmpty || (!short && pass.text == again.text);
           return AlertDialog(
-            title: Text(l.bkDownloadTitle),
+            title: DialogTitle(l.bkDownloadTitle),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -379,7 +380,7 @@ class _BackupsScreenState extends State<BackupsScreen>
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(l.bkPullMadeTitle),
+        title: DialogTitle(l.bkPullMadeTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -641,7 +642,7 @@ Future<String?> askBackupPassphrase(BuildContext context, {String? why}) {
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setInner) => AlertDialog(
-        title: Text(l.bkLockedTitle),
+        title: DialogTitle(l.bkLockedTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

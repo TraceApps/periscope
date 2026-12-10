@@ -13,6 +13,7 @@ import 'install_command.dart';
 import 'manage_common.dart';
 import '../../../core/widgets/pill_choice.dart';
 import '../../../core/widgets/toast.dart';
+import '../../../core/widgets/page_parts.dart';
 
 /// Add Computer: an install link to run on it, and a wait for it to join.
 Future<void> showAddComputer(BuildContext context, PeriscopeServer server) =>
@@ -85,7 +86,7 @@ Future<bool> runBulk(
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(l.bulkResultTitle(went, went + failed, failed)),
+      title: DialogTitle(l.bulkResultTitle(went, went + failed, failed)),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
@@ -129,7 +130,7 @@ Future<bool> bulkRemove(
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(l.bulkRemoveTitle(ids.length)),
+      title: DialogTitle(l.bulkRemoveTitle(ids.length)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,7 +180,7 @@ Future<bool> endHelpSession(
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(l.computerEndHelpAsk(name)),
+      title: DialogTitle(l.computerEndHelpAsk(name)),
       content: Text(l.computerEndHelpAskBody),
       actions: <Widget>[
         TextButton(
@@ -309,7 +310,7 @@ class _AddComputerState extends State<_AddComputer> {
     final link = _link;
     final url = link?['url'] as String?;
     return AlertDialog(
-      title: Text(l.computersAdd),
+      title: DialogTitle(l.computersAdd),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(

@@ -21,6 +21,7 @@ import 'power.dart';
 import '../hosts/model/same_machine.dart';
 import '../server/same_computer.dart';
 import '../../core/widgets/toast.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Sleep, Restart or Shut Down for [host]'s machine: picks the action in a
 /// panel, then carries it out. One of the server's computers ([device], or
@@ -614,11 +615,9 @@ Future<bool> _confirm(BuildContext context, Host host, PowerAction a) async {
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(
-        a == PowerAction.restart
+      title: DialogTitle(a == PowerAction.restart
             ? l.powerRestartTitle(host.label)
-            : l.powerShutDownTitle(host.label),
-      ),
+            : l.powerShutDownTitle(host.label)),
       content: Text(l.powerConfirmBody),
       actions: <Widget>[
         TextButton(

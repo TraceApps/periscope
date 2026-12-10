@@ -12,6 +12,7 @@ import '../../core/widgets/periscope_mark.dart';
 import '../files/downloads.dart' show formatBytes;
 import '../../l10n/l10n.dart';
 import 'help_session.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Opens Get Help: this phone shared with someone helping. [link]: from a
 /// server's /help page (periscope://help?link=...), straight to who it's from.
@@ -146,7 +147,7 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
         builder: (ctx) {
           _askContext = ctx;
           return AlertDialog(
-            title: Text(l.getHelpAskTitle(by)),
+            title: DialogTitle(l.getHelpAskTitle(by)),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,

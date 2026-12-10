@@ -2159,7 +2159,7 @@ class _CustomColorDialogState extends State<CustomColorDialog> {
     final hex = _hexOf(color);
     final l = context.l10n;
     return AlertDialog(
-      title: Text(context.l10n.settingsAccentCustomTitle),
+      title: DialogTitle(context.l10n.settingsAccentCustomTitle),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,

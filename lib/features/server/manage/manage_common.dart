@@ -113,7 +113,7 @@ class _AskTextState extends State<_AskText> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AlertDialog(
-      title: Text(widget.title),
+      title: DialogTitle(widget.title),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -198,7 +198,7 @@ class _AskPasswordState extends State<_AskPassword> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.title),
+      title: DialogTitle(widget.title),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -244,7 +244,7 @@ Future<bool> confirmAction(
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(title),
+      title: DialogTitle(title),
       content: Text(body),
       actions: <Widget>[
         TextButton(

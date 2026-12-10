@@ -9,6 +9,7 @@ import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
 import 'snippets.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// The snippets: tap one to send it to [onSend]'s terminal, or manage them
 /// when opened from Settings (no [onSend]).
@@ -270,7 +271,7 @@ class _SnippetEditorState extends State<_SnippetEditor> {
     final ready =
         _name.text.trim().isNotEmpty && _command.text.trim().isNotEmpty;
     return AlertDialog(
-      title: Text(widget.existing == null ? l.snippetsNew : l.snippetsEdit),
+      title: DialogTitle(widget.existing == null ? l.snippetsNew : l.snippetsEdit),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(

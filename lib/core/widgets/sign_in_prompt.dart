@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n/l10n.dart';
+import 'page_parts.dart';
 
 /// Whether [prompt] asks for a one-time code (an authenticator app, Duo, a
 /// text message) rather than a password: those get a number pad and the
@@ -64,7 +65,7 @@ class _SignInDialogState extends State<_SignInDialog> {
     final name = r.name.trim();
     final instruction = r.instruction.trim();
     return AlertDialog(
-      title: Text(name.isEmpty ? l.sshSignInTo(widget.host) : name),
+      title: DialogTitle(name.isEmpty ? l.sshSignInTo(widget.host) : name),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,

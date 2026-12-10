@@ -9,6 +9,7 @@ import '../../core/widgets/settings_widgets.dart';
 import '../../core/widgets/trust_dialog.dart';
 import '../terminal/known_hosts.dart';
 import '../../l10n/l10n.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// SSH host keys and RDP certificates the user has accepted, each one
 /// forgettable. Forgetting one means the next connection asks again, which is
@@ -50,7 +51,7 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(context.l10n.trustedForgetTitle(endpoint)),
+        title: DialogTitle(context.l10n.trustedForgetTitle(endpoint)),
         content: Text(context.l10n.trustedForgetBody),
         actions: <Widget>[
           TextButton(

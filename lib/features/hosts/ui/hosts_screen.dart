@@ -1049,7 +1049,7 @@ class _HostsScreenState extends State<HostsScreen>
     final choice = await showDialog<(bool, String?)>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: Text(title),
+        title: DialogTitle(title),
         children: <Widget>[
           for (final g in _allGroups())
             _GroupOption(
@@ -1475,7 +1475,7 @@ class _HostsScreenState extends State<HostsScreen>
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(l.bulkDeleteTitle(_what(0, own.length))),
+        title: DialogTitle(l.bulkDeleteTitle(_what(0, own.length))),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1697,7 +1697,7 @@ class _HostsScreenState extends State<HostsScreen>
             : await showDialog<Host>(
                 context: context,
                 builder: (ctx) => SimpleDialog(
-                  title: Text(context.l10n.hostAlsoSaved),
+                  title: DialogTitle(context.l10n.hostAlsoSaved),
                   children: <Widget>[
                     for (final h in local)
                       SimpleDialogOption(
@@ -3443,7 +3443,7 @@ class _GroupNameDialogState extends State<_GroupNameDialog> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AlertDialog(
-      title: Text(widget.title),
+      title: DialogTitle(widget.title),
       content: TextField(
         controller: _name,
         autofocus: true,
