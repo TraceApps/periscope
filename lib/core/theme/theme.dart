@@ -352,6 +352,9 @@ ThemeData buildTheme(
         borderRadius: BorderRadius.vertical(top: Radius.circular(Tk.radiusLg)),
       ),
     ),
+    // Menus open and close at once, as the web console's and MenuAnchor's
+    // (every PopupMenuButton and showMenu passes AnimationStyle.noAnimation;
+    // the theme can't).
     popupMenuTheme: PopupMenuThemeData(
       color: ps.surfaceRaised,
       surfaceTintColor: Colors.transparent,

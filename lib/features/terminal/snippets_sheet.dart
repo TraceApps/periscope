@@ -180,6 +180,7 @@ class _SnippetsState extends State<_Snippets> {
                                       onSend!(s);
                                     },
                               trailing: PopupMenuButton<String>(
+                                popUpAnimationStyle: AnimationStyle.noAnimation,
                                 tooltip: l.commonMore,
                                 onSelected: (v) {
                                   if (v == 'edit') _edit(context, store, s);

@@ -1820,25 +1820,22 @@ class _ProviderDialogState extends State<_ProviderDialog> {
                 const SizedBox(height: Tk.s3),
                 LabeledField(
                   label: l.adminSsoPreset,
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _preset,
-                    style: Theme.of(context).textTheme.bodyLarge,
-                    decoration: InputDecoration(),
-                    items: <DropdownMenuItem<String>>[
+                  // The app's own select, as every other: its menu opens
+                  // at once, as the web console's.
+                  child: PsSelect<String>(
+                    value: _preset,
+                    label: l.adminSsoPreset,
+                    options: <(String, String)>[
                       for (final (name, _) in ssoPresets)
-                        DropdownMenuItem<String>(
-                          value: name,
-                          child: Text(
-                            name == ssoPresetOther
-                                ? l.adminSsoPresetOther
-                                : name,
-                          ),
+                        (
+                          name,
+                          name == ssoPresetOther ? l.adminSsoPresetOther : name,
                         ),
                     ],
                     onChanged: _busy
                         ? null
                         : (v) => setState(() {
-                            _preset = v ?? _preset;
+                            _preset = v;
                             _name.text = ssoNameAfterPick(_name.text, _preset);
                           }),
                   ),

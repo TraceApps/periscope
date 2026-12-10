@@ -3146,6 +3146,7 @@ class _SortButton extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(right: Tk.s2),
       child: PopupMenuButton<HostSort>(
+        popUpAnimationStyle: AnimationStyle.noAnimation,
         tooltip: l.hostsSort,
         initialValue: value,
         onSelected: onChanged,
@@ -3209,6 +3210,7 @@ class _ViewButton extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(right: Tk.s2),
       child: PopupMenuButton<VoidCallback>(
+        popUpAnimationStyle: AnimationStyle.noAnimation,
         tooltip: withSort ? l.hostsSortAndView : l.hostsView,
         onSelected: (apply) => apply(),
         itemBuilder: (_) => <PopupMenuEntry<VoidCallback>>[
@@ -3530,6 +3532,7 @@ class _GroupHeader extends StatelessWidget {
                 Expanded(child: Divider(color: c.border, height: 1)),
                 if (onRename != null || onMoveAll != null)
                   PopupMenuButton<VoidCallback>(
+                    popUpAnimationStyle: AnimationStyle.noAnimation,
                     tooltip: l.commonMore,
                     icon: Icon(
                       PsIcons.dotsThreeVertical,
@@ -3782,6 +3785,7 @@ class _StatusButton extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(right: Tk.s2),
       child: PopupMenuButton<_Show>(
+        popUpAnimationStyle: AnimationStyle.noAnimation,
         tooltip: context.l10n.hostsStatus,
         initialValue: value,
         onSelected: onChanged,

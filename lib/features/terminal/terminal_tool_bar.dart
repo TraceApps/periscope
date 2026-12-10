@@ -140,6 +140,7 @@ class TerminalToolBar extends StatelessWidget {
           ),
           // A picker showing the scheme in use, as the web's select does.
           PopupMenuButton<TerminalTheme>(
+            popUpAnimationStyle: AnimationStyle.noAnimation,
             tooltip: l.terminalColorScheme,
             initialValue: theme,
             onSelected: onTheme,

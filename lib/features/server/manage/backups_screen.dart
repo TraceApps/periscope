@@ -582,6 +582,7 @@ class _BackupsScreenState extends State<BackupsScreen>
                   },
                 ].join(', '),
                 trailing: PopupMenuButton<String>(
+                  popUpAnimationStyle: AnimationStyle.noAnimation,
                   icon: const Icon(PsIcons.dotsThreeVertical),
                   enabled: !busy,
                   onSelected: (v) => unawaited(switch (v) {

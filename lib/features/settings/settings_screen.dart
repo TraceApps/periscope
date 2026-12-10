@@ -1678,6 +1678,7 @@ class WakeRouterList extends StatelessWidget {
                       )
                     : entry.networks.join(', '),
                 trailing: PopupMenuButton<int>(
+                  popUpAnimationStyle: AnimationStyle.noAnimation,
                   icon: const Icon(PsIcons.dotsThreeVertical, size: 20),
                   tooltip: l.commonMore,
                   onSelected: (v) => switch (v) {

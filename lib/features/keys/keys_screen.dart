@@ -260,6 +260,7 @@ class _KeyCard extends StatelessWidget {
               ),
             ),
             PopupMenuButton<_KeyAction>(
+              popUpAnimationStyle: AnimationStyle.noAnimation,
               tooltip: context.l10n.keysActions,
               onSelected: (a) => _act(context, a),
               itemBuilder: (_) => <PopupMenuEntry<_KeyAction>>[

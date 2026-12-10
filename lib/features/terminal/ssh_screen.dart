@@ -829,6 +829,7 @@ class _SshScreenState extends State<SshScreen> {
           // the key bar as well).
           if (MediaQuery.sizeOf(context).width < 600)
             PopupMenuButton<VoidCallback>(
+              popUpAnimationStyle: AnimationStyle.noAnimation,
               tooltip: context.l10n.commonMore,
               icon: const Icon(PsIcons.dotsThreeVertical),
               onSelected: (action) => action(),

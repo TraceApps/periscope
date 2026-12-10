@@ -1328,6 +1328,7 @@ class _FilesScreenState extends State<FilesScreen> {
                 // folder open here, from now on.
                 if (widget.agentSession != null && ready)
                   PopupMenuButton<void>(
+                    popUpAnimationStyle: AnimationStyle.noAnimation,
                     icon: const Icon(PsIcons.dotsThreeVertical),
                     tooltip: context.l10n.commonMore,
                     itemBuilder: (context) {
@@ -1889,6 +1890,7 @@ class _Pane extends StatelessWidget {
             onTap: () => e.isDirectory ? onOpenFolder(e) : onFile(e),
             // Its menu, as the web console's: icons, Delete apart and red.
             menu: PopupMenuButton<_EntryAction>(
+              popUpAnimationStyle: AnimationStyle.noAnimation,
               tooltip: l.filesActionsFor(e.name),
               icon: const Icon(PsIcons.dotsThreeVertical),
               onSelected: (a) => onAction(e, a),
@@ -2159,6 +2161,7 @@ class _SortButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return PopupMenuButton<FileSortKey>(
+      popUpAnimationStyle: AnimationStyle.noAnimation,
       tooltip: l.hostsSort,
       icon: Icon(
         sort.ascending ? PsIcons.sortAscending : PsIcons.sortDescending,

@@ -251,6 +251,7 @@ class _ForwardCardState extends State<_ForwardCard> {
                   )
                 : Switch(value: running != null, onChanged: _toggle),
             PopupMenuButton<_ForwardAction>(
+              popUpAnimationStyle: AnimationStyle.noAnimation,
               icon: const Icon(PsIcons.dotsThreeVertical),
               tooltip: context.l10n.tunnelsActions,
               onSelected: (a) async {

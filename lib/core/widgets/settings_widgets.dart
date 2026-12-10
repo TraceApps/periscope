@@ -384,6 +384,7 @@ class SettingsChoice<T> extends StatelessWidget {
       title: title,
       subtitle: subtitle,
       trailing: PopupMenuButton<T>(
+        popUpAnimationStyle: AnimationStyle.noAnimation,
         initialValue: value,
         onSelected: onChanged,
         tooltip: title,

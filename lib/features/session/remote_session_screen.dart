@@ -5015,6 +5015,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     final monitorsBtn =
         _monitors.length > 1 || (_agentVirtualDisplay && !_viewOnly)
         ? PopupMenuButton<int>(
+            popUpAnimationStyle: AnimationStyle.noAnimation,
             tooltip: l.sessionMonitors,
             icon: Icon(
               _monitorShown == null
@@ -5379,6 +5380,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     final right = overlay.size.width - r.right;
     _toolbarHovered = true;
     final a = await showMenu<_SessionAction>(
+      popUpAnimationStyle: AnimationStyle.noAnimation,
       context: context,
       // A left further in than the right makes the menu hang from its
       // right edge (PopupMenu's layout), whichever half the button is in.

@@ -1185,6 +1185,7 @@ class _HostCardState extends State<HostCard>
     final overlay =
         Overlay.of(context).context.findRenderObject()! as RenderBox;
     final action = await showMenu<HostAction>(
+      popUpAnimationStyle: AnimationStyle.noAnimation,
       context: context,
       position: RelativeRect.fromRect(
         position & const Size(1, 1),
@@ -1412,6 +1413,7 @@ class _Menu extends StatelessWidget {
       );
     }
     return PopupMenuButton<HostAction>(
+      popUpAnimationStyle: AnimationStyle.noAnimation,
       tooltip: context.l10n.commonMore,
       style: compact
           ? IconButton.styleFrom(visualDensity: VisualDensity.compact)
