@@ -28,6 +28,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../data/reachability_probe.dart';
 import '../data/host_query.dart';
+import '../data/host_sort.dart';
 import '../data/tags.dart';
 import '../data/owner_line.dart';
 import '../../command/command_bar.dart';
@@ -828,28 +829,25 @@ class _HostsScreenState extends State<HostsScreen>
       Reachability.unreachable => 3,
     };
     // A server's computer: on now is most recent, then when it was last
-    // seen, as the web console sorts it.
-    DateTime? recent(Host h) => switch (_device(h)) {
-      final d? when d.online => DateTime(9999),
-      final d? => d.lastSeen,
-      null => h.lastConnected,
+    // seen, as the web console sorts it (host_sort.dart).
+    int? recent(Host h) => switch (_device(h)) {
+      final d? when d.online => 9999999999,
+      final d? => d.lastSeen == null
+          ? null
+          : d.lastSeen!.millisecondsSinceEpoch ~/ 1000,
+      null => switch (h.lastConnected) {
+        final at? => at.millisecondsSinceEpoch ~/ 1000,
+        null => null,
+      },
     };
-    int compare(Host a, Host b) {
-      // Favorites first, whatever the order below them.
-      if (a.favorite != b.favorite) return a.favorite ? -1 : 1;
-      final byKey = switch (sort) {
-        HostSort.name => a.label.toLowerCase().compareTo(b.label.toLowerCase()),
-        HostSort.recent => switch ((recent(a), recent(b))) {
-          (null, null) => 0,
-          (null, _) => 1,
-          (_, null) => -1,
-          (final x?, final y?) => y.compareTo(x),
-        },
-        HostSort.status => rank(a).compareTo(rank(b)),
-        HostSort.added => 0,
-      };
-      return byKey != 0 ? byKey : added[a.id]!.compareTo(added[b.id]!);
-    }
+    SortKey key(Host h) => SortKey(
+      name: h.label,
+      favorite: h.favorite,
+      recent: recent(h),
+      rank: rank(h),
+      added: added[h.id]!,
+    );
+    int compare(Host a, Host b) => compareMachines(key(a), key(b), sort);
 
     final query = HostQuery.parse(q);
     return hosts.where((h) {

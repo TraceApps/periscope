@@ -42,6 +42,7 @@
   import { deviceUp, isUp } from '../lib/wake.js';
   import { handoff, goTo, routerAddressNear, ROUTER_NOTE } from '../lib/wake-routers.js';
   import { exportHosts } from '../lib/host-import.js';
+  import { sortMachines } from '../lib/host-sort.js';
   import { has, matches, matchesHost, parse, shows, tagToken, toggle } from '../lib/filter.js';
   import { notForShortcuts } from '../lib/shortcuts.js';
   import { openSession } from '../lib/pwa.js';
@@ -207,7 +208,7 @@
       key: `d:${d.id}`, kind: 'agent', name: d.name, favorite: false, status: deviceStatus(d) === 'in-use' ? 'online' : deviceStatus(d),
       waking: waking(d), viewer: d.online ? d.viewer : null, address: '', system: system(d), os: { id: d.about?.id, kernel: d.about?.kernel },
       picture: d.picture ? `/api/devices/${d.id}/picture?t=${d.picture}` : null, owner, tags: d.tags ?? [],
-      lastSeen: ago(d.last_seen, d.online), page: `/devices/${d.id}`, device: d, recent: d.online ? Infinity : d.last_seen ?? 0,
+      lastSeen: ago(d.last_seen, d.online), page: `/devices/${d.id}`, device: d, recent: d.online ? 9999999999 : d.last_seen ?? null,
     };
   }
   function hostItem(h) {
@@ -220,7 +221,7 @@
       // A desktop's last picture, from its web desktop or the app's session (a
       // terminal has none).
       picture: h.picture && h.protocol !== 'ssh' ? `/api/hosts/${h.id}/picture?t=${h.picture}` : null,
-      owner, tags: h.options?.tags ?? [], lastSeen: null, host: h, recent: h.last_used ?? -1,
+      owner, tags: h.options?.tags ?? [], lastSeen: null, host: h, recent: h.last_used ?? null,
       synced: !!synced && h.mine,
     };
   }
@@ -237,15 +238,10 @@
   // As the app's: one still being checked, or a minute's recheck couldn't
   // tell (untold), between asleep and offline.
   const rank = { online: 0, asleep: 1, unknown: 2, untold: 2, offline: 3 };
-  function sorted(list) {
-    const by = {
-      name: (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
-      recent: (a, b) => b.recent - a.recent,
-      status: (a, b) => rank[a.status] - rank[b.status],
-      added: (a, b) => Number(!!a.host) - Number(!!b.host) || (a.device ?? a.host).id - (b.device ?? b.host).id,
-    }[sort];
-    return [...list].sort((a, b) => Number(b.favorite) - Number(a.favorite) || by(a, b) || a.name.localeCompare(b.name));
-  }
+  // Computers before saved hosts where nothing else orders them; the rule
+  // itself is the app's too (host-sort.js).
+  const sorted = (list) => sortMachines(list.map((it) => ({ ...it, rank: rank[it.status],
+    added: it.device ? it.device.id : 1e9 + it.host.id })), sort);
 
   // Help sessions, then your groups (a computer's and a saved host's of the
   // same name are one), then saved hosts in no group, then what others
