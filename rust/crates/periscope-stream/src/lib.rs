@@ -25,6 +25,12 @@ mod audio {
             false
         }
     }
+    pub fn chime() {}
+}
+/// A soft chime for a chat message, through this device's sound output;
+/// returns when it's played (call it off the caller's thread).
+pub fn chat_chime() {
+    audio::chime();
 }
 pub mod adapt;
 pub mod files;
@@ -76,6 +82,11 @@ pub enum StreamUpdate {
     Chat(wire::ChatMessage),
     /// A chat message sent from here got there (its id).
     ChatAck(String),
+    /// Whoever's at the computer was shown the chat message [id] from here,
+    /// and every one before it (an agent with About.chat_live only).
+    ChatSeen(String),
+    /// Whoever's at the computer is typing, or stopped (chat_live only).
+    ChatTyping(bool),
     /// Once a second: frames shown, bitrate, the picture's size, how it's
     /// being decoded ("H.265, hardware", as the browser viewer words it) and
     /// how long a picture took to decode, in milliseconds.
@@ -188,6 +199,11 @@ pub enum Control {
     /// unique) and text. Sent again after a reconnect until it's
     /// acknowledged ([StreamUpdate::ChatAck]).
     Chat { id: String, text: String },
+    /// The computer's chat message [id], and every one before it, was shown
+    /// to the person here. Said only to an agent with About.chat_live.
+    ChatSeen(String),
+    /// The person here is typing, or stopped (chat_live only).
+    ChatTyping(bool),
     /// The refresh rate of the screen the session is on: the most frames a
     /// second worth having.
     DisplayRate(u32),
@@ -672,6 +688,10 @@ fn session(
     let mut told_pads = false;
     let mut chat = carried.chat.clone();
     let mut told_chat = false;
+    // Whether the agent takes ack, seen and typing (its About says), and
+    // its chat messages to say got here once it's known that it does.
+    let mut chat_live = false;
+    let mut chat_acks: Vec<String> = Vec::new();
     let mut game = carried.game;
     // Off is how a connection starts: only on needs saying.
     let mut told_game = !game;
@@ -833,13 +853,16 @@ fn session(
                             wire::AgentMessage::SignInScreen(up) => on_update(StreamUpdate::SignInScreen(up)),
                             wire::AgentMessage::InputBlock(state) => on_update(StreamUpdate::InputBlock(state)),
                             wire::AgentMessage::Handoff(device) => on_update(StreamUpdate::Handoff(device)),
-                            wire::AgentMessage::Chat(m) => on_update(StreamUpdate::Chat(m)),
+                            wire::AgentMessage::Chat(m) => {
+                                chat_acks.push(m.id.clone());
+                                on_update(StreamUpdate::Chat(m));
+                            }
                             wire::AgentMessage::ChatAck(id) => {
                                 chat.retain(|(sent, _)| *sent != id);
                                 on_update(StreamUpdate::ChatAck(id));
                             }
-                            // Not surfaced yet.
-                            wire::AgentMessage::ChatSeen(_) | wire::AgentMessage::ChatTyping(_) => {}
+                            wire::AgentMessage::ChatSeen(id) => on_update(StreamUpdate::ChatSeen(id)),
+                            wire::AgentMessage::ChatTyping(on) => on_update(StreamUpdate::ChatTyping(on)),
                             wire::AgentMessage::Quality(q) => {
                                 beats = true;
                                 on_update(StreamUpdate::Quality(q));
@@ -862,6 +885,10 @@ fn session(
                                 return Ok(Some(if detail.is_empty() { NO_SCREEN.to_owned() } else { format!("{NO_SCREEN}: {detail}") }));
                             }
                             wire::AgentMessage::About(about) => {
+                                chat_live = about.chat_live;
+                                if !chat_live {
+                                    chat_acks.clear();
+                                }
                                 // Files go on a channel of their own, so they
                                 // never hold up input: opened now, once the
                                 // agent says it takes one.
@@ -1234,6 +1261,10 @@ fn session(
                     chat.push((id, text));
                     say
                 }
+                // An agent from before chat_live would take neither.
+                Control::ChatSeen(id) if chat_live => wire::chat_seen(&id),
+                Control::ChatTyping(on) if chat_live => wire::chat_typing(on),
+                Control::ChatSeen(_) | Control::ChatTyping(_) => continue,
                 Control::VirtualDisplay(asked) => {
                     virtual_display = asked;
                     told_virtual = true;
@@ -1367,6 +1398,16 @@ fn session(
             told_chat = chat
                 .iter()
                 .all(|(id, text)| ch.write(false, wire::chat_from_viewer(id, text).as_bytes()).is_ok());
+        }
+        // The computer's chat messages got here (an agent that takes it).
+        if chat_live
+            && !chat_acks.is_empty()
+            && let Some(id) = channel
+            && let Some(mut ch) = peer.rtc.channel(id)
+        {
+            for id in chat_acks.drain(..) {
+                let _ = ch.write(false, wire::chat_ack(&id).as_bytes());
+            }
         }
         // The controllers, whole, on a connection made again or coming back
         // from a pause.

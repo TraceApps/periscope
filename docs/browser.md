@@ -126,12 +126,36 @@ at the edges, as a stylus in the app.
 ## Chat
 
 **Chat** in the toolbar talks to whoever's at the computer: say you're
-about to take over, or ask them to click something. Each message reaches
-them as a notification they can answer right there (on KDE Plasma; on other
-desktops, its **Open Chat** shows the conversation). A message from them
-while the panel's closed shows briefly at the top, with a count on the Chat
-button and a dot on the toolbar's tab. A message sent as the connection
-drops goes when it's back, once. Nothing's kept after you disconnect.
+about to take over, or ask them to click something. It looks and works the
+same in the app and in the browser. On a wide window (720 pixels and up) the
+chat sits beside the picture and the picture makes room for it, so nothing
+on their screen is hidden behind it; on a phone it's a sheet over the lower
+part of the picture, above the keyboard. Enter sends and Shift+Enter starts
+a new line.
+
+Each run of messages has its name and time over it ("Sam, 4:42 PM"). Under
+your last message it says **Sending** until it reaches the computer, then
+**Sent**, then **Seen** once the chat window at the computer has shown it,
+and three dots show while they type. Your chat says Seen and typing to them
+the same way, only while the chat is open and the window is in front. A
+computer whose agent is older than this shows Sending alone, as before.
+
+A web address in a message is a link, shown in full as it was written, and
+opens in a new tab only when you click it. A right click (or a long press)
+on a message offers **Copy Text**.
+
+A message from them while the chat is closed slides down under the toolbar
+for 6 seconds with their name, its first line and **Open**, and Chat counts
+what's unread (up to 9, then 9+), with a dot on the toolbar's tab. A soft
+chime plays for it while the chat is closed or the tab isn't in front,
+unless the sound is muted. In the app on Android, a message while Periscope
+is in the background is a notification you can reply from; the desktop app
+chimes. A message sent as the connection drops goes when it's back, once.
+
+What's kept: on your side the conversation stays for as long as the
+session's tab or screen is open, through reconnects; nothing is written down
+anywhere, and it's gone when you close it. What the computer keeps is in
+[At the computer](agent.md#at-the-computer).
 
 ## Virtual display
 

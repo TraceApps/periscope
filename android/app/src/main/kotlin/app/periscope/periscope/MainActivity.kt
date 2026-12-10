@@ -357,6 +357,32 @@ class MainActivity : FlutterFragmentActivity() {
         }
         HelpCaptureService.onStopped = { runOnUiThread { help?.invokeMethod("captureStopped", null) } }
         HelpAlerts.onReply = { text -> runOnUiThread { help?.invokeMethod("chatReply", text) } }
+        // A session's chat while in the background (ChatAlerts.kt).
+        val chat = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/chat")
+        chat.setMethodCallHandler { call, result ->
+            val a = call.arguments as? Map<*, *> ?: emptyMap<String, Any>()
+            when (call.method) {
+                "show" -> {
+                    ChatAlerts.show(
+                        this,
+                        a["key"] as? String ?: "",
+                        a["title"] as? String ?: "",
+                        a["text"] as? String ?: "",
+                        (a["unread"] as? Number)?.toInt() ?: 1,
+                        a["channel"] as? String ?: "",
+                        a["reply"] as? String ?: "",
+                        a["summary"] as? String ?: "",
+                    )
+                    result.success(null)
+                }
+                "clear" -> {
+                    ChatAlerts.clear(this)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        ChatAlerts.onReply = { key, text -> runOnUiThread { chat.invokeMethod("reply", mapOf("key" to key, "text" to text)) } }
         // Launcher shortcuts and the Wake-on-LAN tile, managed from Dart.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/shortcuts")
             .setMethodCallHandler { call, result ->

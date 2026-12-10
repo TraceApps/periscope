@@ -176,6 +176,8 @@ fn connects_to_a_running_agent() {
             StreamUpdate::VirtualDisplay(at) => println!("virtual display: {at:?}"),
             StreamUpdate::Chat(m) => println!("chat from {}: {}", m.from, m.text),
             StreamUpdate::ChatAck(id) => println!("chat got there: {id}"),
+            StreamUpdate::ChatSeen(id) => println!("chat seen there: {id}"),
+            StreamUpdate::ChatTyping(on) => println!("typing there: {on}"),
             StreamUpdate::ClipboardImage(png) => println!("update: clipboard picture {} bytes", png.len()),
             StreamUpdate::Offer(sdp) => {
                 let answer = post_via(via.as_deref().unwrap(), &std::env::var("TOKEN").unwrap(), &sdp);

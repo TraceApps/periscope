@@ -4494,7 +4494,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sessionChatEmpty(String name) {
-    return 'Messages go to whoever\'s at $name, as a notification they can answer.';
+    return 'Messages go to whoever\'s at $name.';
   }
 
   @override
@@ -4504,7 +4504,58 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionChatSend => 'Send';
 
   @override
-  String get sessionChatSending => 'Sending…';
+  String get sessionChatSending => 'Sending';
+
+  @override
+  String get chatSent => 'Sent';
+
+  @override
+  String get chatSeen => 'Seen';
+
+  @override
+  String chatWaitingFor(String name) {
+    return 'Waiting for $name';
+  }
+
+  @override
+  String get chatWaitingSomeone => 'Waiting for someone to join';
+
+  @override
+  String chatTyping(String name) {
+    return '$name is typing';
+  }
+
+  @override
+  String chatMessageTo(String name) {
+    return 'Message $name';
+  }
+
+  @override
+  String chatReplyTo(String name) {
+    return 'Reply to $name';
+  }
+
+  @override
+  String chatNewMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new messages',
+      one: '1 new message',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatCopy => 'Copy Text';
+
+  @override
+  String get chatCopied => 'Copied.';
+
+  @override
+  String chatPreview(String name) {
+    return 'Message from $name';
+  }
 
   @override
   String get sessionChatYou => 'You';

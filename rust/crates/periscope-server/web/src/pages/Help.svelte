@@ -12,6 +12,8 @@
   import { server } from '../lib/server.svelte.js';
   import { REPO } from '../lib/support.js';
   import { HelpDevice, enrolledWith, osOf } from '../lib/help-device.js';
+  import { toast } from '../lib/toast.svelte.js';
+  import { badgeText, chime, deliveryState, linkParts, metaLine, seenToSend, showMeta, typingAfter, typingShown, typingToSend } from '../lib/chat.js';
 
   let { token: given } = $props();
   let token = $state(given);
@@ -72,8 +74,19 @@
   let starting = $state(false);
   let stream = $state(null);
   let size = $state([16, 9]);
+  // The conversation with the helper, as a session's chat (chat.js): Sent,
+  // Seen and typing both ways; written before anyone's in, it waits.
   let chats = $state([]);
   let typing = $state('');
+  let seenByThem = $state(null);
+  let seenSaid = null;
+  let typingUntil = $state(0);
+  let typingTimer = 0;
+  let typingSaid = { on: false, at: 0 };
+  let lastBy = $state('');
+  let now = $state(Date.now());
+  let unread = $state(0);
+  let chatMenu = $state(null);
   let point = $state(null);
   let panel = $state();
   let popped = $state(false);
@@ -153,7 +166,22 @@
         asking = a;
         by = a.by;
       },
-      chat: (c) => (chats = [...chats, c]),
+      chat: (c) => {
+        chats = [...chats, { ...c, acked: true }];
+        typingUntil = typingAfter(typingUntil, 'message', Date.now());
+        // Out of sight (they're mostly in another window): a soft chime.
+        if (!inSight()) { chime(); unread += 1; }
+        saySeen();
+      },
+      chatAck: (id) => (chats = chats.map((m) => (m.mine && m.id === id ? { ...m, acked: true } : m))),
+      chatSeen: (id) => (seenByThem = id),
+      typing: (on) => {
+        now = Date.now();
+        typingUntil = typingAfter(typingUntil, on ? 'on' : 'off', now);
+        clearTimeout(typingTimer);
+        if (on) typingTimer = setTimeout(() => (now = Date.now()), typingUntil - now + 10);
+      },
+      sent: (ids) => (chats = chats.map((m) => (ids.includes(m.id) ? { ...m, waiting: false } : m))),
       point: (p) => (point = { ...p, n: (point?.n ?? 0) + 1 }),
     });
     try {
@@ -173,9 +201,67 @@
     asking = null;
   }
 
+  // The chat is in sight: this tab in front, or popped out beside their work.
+  const inSight = () => popped || (document.visibilityState === 'visible' && document.hasFocus());
+  function saySeen() {
+    if (!inSight()) return;
+    unread = 0;
+    const id = seenToSend(chats, seenSaid);
+    if (id) { seenSaid = id; device?.seen(id); }
+  }
+  $effect(() => {
+    const front = () => saySeen();
+    document.addEventListener('visibilitychange', front);
+    addEventListener('focus', front);
+    addEventListener('blur', front);
+    return () => { document.removeEventListener('visibilitychange', front); removeEventListener('focus', front); removeEventListener('blur', front); };
+  });
+  // Who's written to, and named while what's written waits for them.
+  $effect(() => { if (by && phase === 'watching') lastBy = by; });
+  const others = $derived(chats.filter((m) => !m.mine));
+  const delivery = $derived(deliveryState(chats, seenByThem, true));
+  const lastMine = $derived(chats.findLastIndex((m) => m.mine));
+  const lastWaiting = $derived(lastMine >= 0 && !!chats[lastMine].waiting);
+  const theyType = $derived(phase === 'watching' && typingShown(typingUntil, now));
+  // Unread while they're in another window: counted in the tab's title.
+  $effect(() => {
+    if (!unread) return;
+    const was = document.title;
+    document.title = `(${badgeText(unread)}) ${was}`;
+    return () => (document.title = was);
+  });
+  const clock = (at) => new Date(at * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+  function chatTyped() {
+    const r = typingToSend(typingSaid, typing, Date.now());
+    typingSaid = r.state;
+    if (r.send !== null) device?.typing(r.send);
+  }
+
   function send(e) {
+    e?.preventDefault();
+    const m = device?.say(typing);
+    if (!m) return;
+    chats = [...chats, { ...m, mine: true, from: '', acked: false }];
+    typing = '';
+    chatTyped();
+  }
+
+  // Enter sends; Shift+Enter is a new line.
+  function keys(e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) send(e);
+  }
+
+  // Copy Text: a right click, or a long press on a phone.
+  function menuFor(e, m) {
+    if (e.target.closest('a')) return;
     e.preventDefault();
-    if (device?.say(typing)) typing = '';
+    chatMenu = { m, x: Math.min(e.clientX, innerWidth - 160), y: Math.min(e.clientY, innerHeight - 56) };
+  }
+  async function copyText() {
+    const text = chatMenu?.m.text;
+    chatMenu = null;
+    try { await navigator.clipboard.writeText(text); toast(t('chatCopied')); } catch { /* not allowed */ }
   }
 
   // While they're asked, the tab says so (it's often behind their work).
@@ -314,20 +400,37 @@
               {/if}
             </div>
           {/if}
-          {#if phase === 'watching' || chats.length}
-            <div class="chat">
-              <div class="messages" bind:this={chatList}>
-                {#each chats as c, i (i)}
-                  <p class="message" class:mine={c.mine}><span class="from">{c.from}</span>{c.text}</p>
+          {#if (device && !ended) || chats.length}
+            <div class="chat" aria-label={t('sessionChat')}>
+              <div class="messages" bind:this={chatList} aria-live="polite">
+                {#each chats as c, i (c.id)}
+                  {#if showMeta(chats[i - 1], c)}
+                    <span class="meta" class:mine={c.mine}>{metaLine(c.mine ? t('sessionChatYou') : c.from, clock(c.at))}</span>
+                  {/if}
+                  <p class="message" class:mine={c.mine} oncontextmenu={(e) => menuFor(e, c)}>{#each linkParts(c.text) as [kind, text, href]}{#if kind === 'a'}<a {href} title={href} target="_blank" rel="noopener noreferrer">{text}</a>{:else}{text}{/if}{/each}</p>
+                  {#if i === lastMine && (lastWaiting || delivery)}
+                    <span class="state" class:seen={!lastWaiting && delivery === 'seen'}>{lastWaiting ? (lastBy ? t('chatWaitingFor', { name: lastBy }) : t('chatWaitingSomeone')) : (delivery === 'seen' ? t('chatSeen') : delivery === 'sent' ? t('chatSent') : t('sessionChatSending'))}</span>
+                  {/if}
                 {:else}
                   <p class="hint">{t('getHelpNoChat')}</p>
                 {/each}
+                {#if theyType}
+                  <span class="dots" role="img" aria-label={t('chatTyping', { name: by })}><i></i><i></i><i></i></span>
+                {/if}
               </div>
               <form class="say" onsubmit={send}>
-                <input aria-label={t('sessionChatHint')} placeholder={t('sessionChatHint')} bind:value={typing} disabled={phase !== 'watching'}>
-                <button class="button" type="submit" aria-label={t('sessionChatSend')} title={t('sessionChatSend')} disabled={phase !== 'watching' || !typing.trim()}><Icon name="paper-plane-right" /></button>
+                <textarea rows="1" maxlength="2000" aria-label={t('chatMessageTo', { name: by || info.inviter })} placeholder={t('chatMessageTo', { name: by || info.inviter })} bind:value={typing} oninput={chatTyped} onkeydown={keys}></textarea>
+                <button class="button send" type="submit" aria-label={t('sessionChatSend')} title={t('sessionChatSend')} disabled={!typing.trim()}><Icon name="paper-plane-right" /></button>
               </form>
             </div>
+            {#if chatMenu}
+              <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+              <div class="menuShade" onclick={() => (chatMenu = null)} oncontextmenu={(e) => { e.preventDefault(); chatMenu = null; }}></div>
+              <div class="chatMenu" role="menu" style="left: {chatMenu.x}px; top: {chatMenu.y}px">
+                <!-- svelte-ignore a11y_autofocus -->
+                <button type="button" role="menuitem" autofocus onclick={copyText} onkeydown={(e) => e.key === 'Escape' && (chatMenu = null)}><Icon name="copy" />{t('chatCopy')}</button>
+              </div>
+            {/if}
           {/if}
           <div class="row">
             {#if pipOk && !popped}
@@ -478,14 +581,36 @@
     box-shadow: 0 0 0 3px rgb(0 0 0 / 0.5), inset 0 0 0 2px rgb(0 0 0 / 0.5); animation: ring 1s ease-out 3; pointer-events: none; }
   @keyframes ring { from { transform: scale(1.8); opacity: 0.2; } 40% { transform: scale(1); opacity: 1; } to { transform: scale(1); opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .ring { animation: none; } }
-  .chat { display: flex; flex-direction: column; gap: var(--s2); }
-  .messages { display: flex; flex-direction: column; gap: var(--s2); max-height: 180px; overflow-y: auto; }
-  .message { margin: 0; padding: var(--s2) var(--s3); border-radius: var(--r-md); background: var(--canvas); overflow-wrap: anywhere; align-self: flex-start; max-width: 85%; }
-  .message.mine { align-self: flex-end; background: var(--accent-muted); }
-  .from { display: block; font-size: var(--fs-meta); color: var(--text-3); }
-  .say { display: flex; gap: var(--s2); }
-  .say input { flex: 1; min-width: 0; height: 40px; padding: 0 var(--s3); border-radius: var(--r-md); border: 1px solid var(--border);
-    background: var(--field); color: var(--text); }
+  /* As the app's and the viewer's chat (ChatThread, #chatPanel). */
+  .chat { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); overflow: hidden; }
+  .messages { display: flex; flex-direction: column; max-height: 320px; min-height: 96px; overflow-y: auto; padding: var(--s3); }
+  .messages .hint { margin: auto 0; }
+  .meta, .state { font-size: 12px; line-height: 16px; color: var(--text-3); margin: var(--s3) var(--s1) var(--s1); align-self: flex-start; }
+  .meta:first-child { margin-top: 0; }
+  .meta.mine, .state { align-self: flex-end; }
+  .state { margin: var(--s1) var(--s1) 0; }
+  .state.seen { color: var(--online); }
+  .message { margin: var(--s1) 0 0; padding: var(--s2) var(--s3); border-radius: 16px 16px 16px 6px; background: var(--high); overflow-wrap: anywhere;
+    white-space: pre-wrap; align-self: flex-start; max-width: 82%; font-size: 14px; line-height: 20px; }
+  .meta + .message { margin-top: 0; }
+  .message.mine { align-self: flex-end; background: var(--accent-muted); border-radius: 16px 16px 6px 16px; }
+  .message a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .dots { align-self: flex-start; display: flex; gap: 4px; padding: 12px 14px; margin-top: var(--s2); background: var(--high); border-radius: 16px 16px 16px 6px; }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); animation: dot 1.2s infinite var(--ease); }
+  .dots i:nth-child(2) { animation-delay: 0.15s; }
+  .dots i:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes dot { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-2px); } }
+  @media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
+  .say { display: flex; gap: var(--s2); align-items: flex-end; padding: 10px var(--s3) var(--s3); border-top: 1px solid var(--border); }
+  .say textarea { flex: 1; min-width: 0; min-height: 40px; max-height: 140px; field-sizing: content; resize: none; box-sizing: border-box; padding: 9px var(--s3);
+    border-radius: var(--r-md); border: 1px solid var(--border-strong); background: var(--field); color: var(--text); font: inherit; font-size: var(--fs-body); }
+  .say .send { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 12px; justify-content: center; background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+  .say .send:disabled { background: var(--high); border-color: var(--high); color: var(--text-3); }
+  .menuShade { position: fixed; inset: 0; z-index: 9; }
+  .chatMenu { position: fixed; z-index: 10; padding: var(--s1); border-radius: var(--r-md); background: var(--raised); border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); }
+  .chatMenu button { display: flex; align-items: center; gap: var(--s3); font: inherit; color: var(--text); background: none; border: 0; padding: var(--s2) var(--s3);
+    border-radius: var(--r-sm); cursor: pointer; min-height: 40px; }
+  .chatMenu button:hover, .chatMenu button:focus-visible { background: var(--high); }
   :global(body.pip) { margin: 0; padding: var(--s4); background: var(--surface); }
   :global(body.pip) .share { gap: var(--s3); }
   @media (max-width: 520px) { .card { padding: 22px 18px; } }

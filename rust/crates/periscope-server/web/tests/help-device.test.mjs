@@ -1,7 +1,7 @@
 // node --test: the browser being helped speaks as a help device does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aboutFor, browserOf, fingerprintOf, level, linesOf, osOf, pairingCode, preferH264, qualityLine, relayAddrs, ufragOf } from '../src/lib/help-device.js';
+import { HelpDevice, aboutFor, browserOf, chatLine, fingerprintOf, level, linesOf, osOf, pairingCode, preferH264, qualityLine, relayAddrs, ufragOf } from '../src/lib/help-device.js';
 
 const WIN_CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36';
 const MAC_SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
@@ -74,4 +74,55 @@ test('H.264 goes first, constrained baseline in packetization mode 1 first of al
 
 test('several lines in one message are each read', () => {
   assert.deepEqual(linesOf('z 1920 1080\nr 30\n'), ['z 1920 1080', 'r 30']);
+});
+
+test('chat: Sent, Seen and typing are read, and said to be taken', () => {
+  assert.equal(aboutFor(WIN_CHROME).chat_live, true);
+  assert.deepEqual(chatLine('c {"ack":"b1"}'), { ack: 'b1' });
+  assert.deepEqual(chatLine('c {"seen":"v2"}'), { seen: 'v2' });
+  assert.deepEqual(chatLine('c {"typing":true}'), { typing: true });
+  assert.deepEqual(chatLine('c {"id":"v3","text":"hi"}'), { id: 'v3', text: 'hi' });
+  assert.equal(chatLine('c {"reaction":"x"}'), null);
+  assert.equal(chatLine('c nonsense'), null);
+});
+
+test('chat: what is written with nobody watching waits, then goes in order', () => {
+  globalThis.Worker ??= class { postMessage() {} };
+  const track = { addEventListener() {}, getSettings: () => ({}) };
+  const heard = { sent: [], chats: [], acks: [], seen: [], typing: [] };
+  const d = new HelpDevice('t', { getVideoTracks: () => [track] }, {
+    state() {}, chat: (c) => heard.chats.push(c), chatAck: (id) => heard.acks.push(id), chatSeen: (id) => heard.seen.push(id),
+    typing: (on) => heard.typing.push(on), sent: (ids) => heard.sent.push(...ids),
+  });
+  const lines = [];
+  const v = { in: false, by: 'Jo', channel: { readyState: 'open', send: (l) => lines.push(l) } };
+  d.viewer = v;
+  assert.equal(d.say('   '), null);
+  const a = d.say('first');
+  const b = d.say('second');
+  assert.equal(a.waiting, true);
+  assert.deepEqual(lines, []);
+  // Someone's in: both go, in order, and the page is told.
+  v.in = true;
+  d.sendWaiting();
+  assert.deepEqual(lines.map((l) => JSON.parse(l.slice(2)).text), ['first', 'second']);
+  assert.deepEqual(heard.sent, [a.id, b.id]);
+  // Now straight away; their ack, seen and typing reach the page.
+  assert.equal(d.say('third').waiting, false);
+  d.line(v, `c ${JSON.stringify({ ack: a.id })}`);
+  d.line(v, `c ${JSON.stringify({ seen: b.id })}`);
+  d.line(v, 'c {"typing":true}');
+  d.line(v, 'c {"id":"v1","text":"hello"}');
+  d.line(v, 'c {"id":"v1","text":"hello"}');
+  assert.deepEqual(heard.acks, [a.id]);
+  assert.deepEqual(heard.seen, [b.id]);
+  assert.deepEqual(heard.typing, [true]);
+  assert.equal(heard.chats.length, 1);
+  assert.equal(heard.chats[0].from, 'Jo');
+  // Each of theirs acknowledged, the second time too (a resend).
+  assert.equal(lines.filter((l) => l === 'c {"ack":"v1"}').length, 2);
+  d.seen('v1');
+  d.typing(false);
+  assert.deepEqual(lines.slice(-2), ['c {"seen":"v1"}', 'c {"typing":false}']);
+  d.ticker = { postMessage() {}, terminate() {} };
 });

@@ -11,6 +11,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/widgets/periscope_mark.dart';
 import '../files/downloads.dart' show formatBytes;
 import '../../l10n/l10n.dart';
+import '../chat/chat_view.dart';
 import 'help_session.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/spinner.dart';
@@ -379,6 +380,9 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
       _notificationsOff(context),
       _control(context),
       const SizedBox(height: Tk.s4),
+      // Written before they're in: it waits, and goes when they join.
+      _chat(context, who),
+      const SizedBox(height: Tk.s4),
       Align(
         alignment: Alignment.centerRight,
         child: TextButton(onPressed: () => unawaited(_leave()), child: Text(l.commonCancel)),
@@ -386,68 +390,57 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
     ];
   }
 
+  /// The conversation with the helper, as a session's chat: names and
+  /// times, multi-line, and what's written with nobody watching waiting.
+  Widget _chat(BuildContext context, String who) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final last = _session.lastWatcher;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: c.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 96, maxHeight: 320),
+            child: ChatThread(
+              controller: _session.chat,
+              empty: l.getHelpNoChat,
+              waiting: last == null ? l.chatWaitingSomeone : l.chatWaitingFor(last),
+              shrinkWrap: true,
+              padding: const EdgeInsets.all(Tk.s3),
+            ),
+          ),
+          Divider(height: 1, color: c.border),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Tk.s3, 10, Tk.s3, Tk.s3),
+            child: ChatComposer(
+              controller: _session.chat,
+              hint: l.chatMessageTo(_session.watcher ?? who),
+              text: _message,
+              onSend: _session.say,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   List<Widget> _watching(BuildContext context) {
     final l = context.l10n;
-    final t = Theme.of(context).textTheme;
-    final c = PsColors.of(context);
     final by = _session.watcher ?? l.getHelpSomeone;
-    void send() {
-      _session.say(_message.text);
-      _message.clear();
-    }
-
     return <Widget>[
       _heading(context, PsIcons.screencast, l.getHelpWatchingTitle(by), '${l.getHelpWatchingBody} ${_session.canControl ? l.getHelpWatchingControl : l.getHelpWatchingViewOnly}'),
       // Turning control on is no use to a helper let in only to watch.
       if (!_session.controlOn && !_session.viewOnly) ...<Widget>[_control(context), const SizedBox(height: Tk.s4)],
       // Without control, pointing is how they show where to tap.
       if (!_session.canControl && !_session.canPoint && HelpDevice.supported) ...<Widget>[_point(context, by), const SizedBox(height: Tk.s4)],
-      // The conversation with the helper, as a session's chat.
-      Container(
-        constraints: const BoxConstraints(minHeight: 120),
-        padding: const EdgeInsets.all(Tk.s3),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(Tk.radius),
-          border: Border.all(color: c.border),
-        ),
-        child: Semantics(
-          liveRegion: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              if (_session.chat.isEmpty)
-                Text(l.getHelpNoChat, style: t.bodyMedium?.copyWith(color: c.textFaint))
-              else
-                for (final m in _session.chat)
-                  Align(
-                    alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: Tk.s2),
-                      padding: const EdgeInsets.symmetric(horizontal: Tk.s3, vertical: Tk.s2),
-                      decoration: BoxDecoration(color: m.mine ? c.accentMuted : c.surfaceHigh, borderRadius: BorderRadius.circular(Tk.radius)),
-                      child: Text(m.text),
-                    ),
-                  ),
-            ],
-          ),
-        ),
-      ),
-      const SizedBox(height: Tk.s2),
-      Row(
-        children: <Widget>[
-          Expanded(
-            child: TextField(
-              controller: _message,
-              decoration: InputDecoration(hintText: l.sessionChatHint),
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => send(),
-            ),
-          ),
-          const SizedBox(width: Tk.s2),
-          IconButton(tooltip: l.sessionChatSend, onPressed: send, icon: const Icon(PsIcons.paperPlaneRight)),
-        ],
-      ),
+      _chat(context, by),
       if (_session.canShareSound) ...<Widget>[
         const SizedBox(height: Tk.s4),
         _sound(context, by),

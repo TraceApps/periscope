@@ -344,6 +344,15 @@ sealed class BridgeEvent with _$BridgeEvent {
   const factory BridgeEvent.agentChatAck({required String id}) =
       BridgeEvent_AgentChatAck;
 
+  /// Whoever's at the agent's computer was shown the message [id] from
+  /// here, and every one before it (an agent with chat_live).
+  const factory BridgeEvent.agentChatSeen({required String id}) =
+      BridgeEvent_AgentChatSeen;
+
+  /// Whoever's at the agent's computer is typing, or stopped.
+  const factory BridgeEvent.agentChatTyping({required bool typing}) =
+      BridgeEvent_AgentChatTyping;
+
   /// The remote's microphone channel is taking audio (it asked for the
   /// microphone and a program there is listening), or stopped.
   const factory BridgeEvent.microphone({required bool open}) =
@@ -393,6 +402,9 @@ sealed class BridgeEvent with _$BridgeEvent {
 
     /// Chat with whoever's at it.
     required bool chat,
+
+    /// Its chat says Sent, Seen and typing (and takes them from here).
+    required bool chatLive,
 
     /// Game Mode there.
     required bool gameMode,

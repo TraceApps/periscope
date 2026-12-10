@@ -46,6 +46,9 @@ export function aboutFor(ua) {
     host: `${browser} on ${os.name}`,
     encoder: browser,
     chat: true,
+    // Sent, Seen and typing both ways (the viewer acknowledges what's
+    // said from here; seen and typing go either way).
+    chat_live: true,
     files: false,
     moves: false,
     points: true,
@@ -161,11 +164,27 @@ export function enrolledWith(token) {
   }
 }
 
+/// A chat line from the viewer ("c" and its JSON), as what it is:
+/// {ack: id} (a message from here got there), {seen: id} (it, and all
+/// before it, was shown to them), {typing: bool}, a message {id, text},
+/// or null for anything else.
+export function chatLine(l) {
+  let c;
+  try { c = JSON.parse(l.slice(2)); } catch { return null; }
+  if (!c || typeof c !== 'object') return null;
+  if (typeof c.ack === 'string') return { ack: c.ack };
+  if (typeof c.seen === 'string') return { seen: c.seen };
+  if (typeof c.typing === 'boolean') return { typing: c.typing };
+  if (typeof c.text === 'string') return { id: typeof c.id === 'string' ? c.id : null, text: c.text };
+  return null;
+}
+
 /// One help session from this browser. [on] gets what the page shows:
 /// state(s) ('connecting', 'waiting', 'asking', 'watching', 'lost',
 /// 'ended-here', 'ended-helper'), ask({by, code}) answered with
-/// answer(true or false), chat({from, text, mine}), point({x, y}), and
-/// error(message).
+/// answer(true or false), chat({id, from, text, at, mine}) for theirs,
+/// chatAck(id), chatSeen(id), typing(on), sent(ids) (messages that waited,
+/// gone now someone's in), point({x, y}), and error(message).
 export class HelpDevice {
   constructor(token, stream, on) {
     this.token = token;
@@ -179,6 +198,8 @@ export class HelpDevice {
     this.stopped = false;
     this.failures = 0;
     this.chats = new Set();
+    // Written with nobody watching: sent, in order, when someone's in.
+    this.waiting = [];
     // Kept sharp (text), at its whole size: the viewer checks the picture's
     // size against what it's told.
     if ('contentHint' in this.track) this.track.contentHint = 'detail';
@@ -387,6 +408,16 @@ export class HelpDevice {
     this.ws?.send(JSON.stringify({ type: 'status', viewer: v.by }));
     this.on.state('watching');
     this.ticker.postMessage('start');
+    this.sendWaiting();
+  }
+
+  /// What was written with nobody watching, sent now someone is.
+  sendWaiting() {
+    const v = this.viewer;
+    if (!v?.in || !this.waiting.length) return;
+    const gone = this.waiting.splice(0);
+    for (const m of gone) this.send(v, `c ${JSON.stringify({ id: m.id, from: this.about.host, text: m.text, at: m.at })}`);
+    this.on.sent?.(gone.map((m) => m.id));
   }
 
   sized(v, width, height) {
@@ -397,15 +428,18 @@ export class HelpDevice {
 
   line(v, l) {
     if (l.startsWith('c ')) {
-      let c;
-      try { c = JSON.parse(l.slice(2)); } catch { return; }
-      if (typeof c.text !== 'string') return;
+      const c = chatLine(l);
+      if (!c) return;
+      if (c.ack) return this.on.chatAck?.(c.ack);
+      if (c.seen) return this.on.chatSeen?.(c.seen);
+      if ('typing' in c) return this.on.typing?.(c.typing);
       // Acknowledged, and shown once: a viewer resends what wasn't
       // acknowledged when it's back.
       if (c.id) this.send(v, `c ${JSON.stringify({ ack: c.id })}`);
       if (c.id && this.chats.has(c.id)) return;
       if (c.id) this.chats.add(c.id);
-      this.on.chat({ from: v.by, text: c.text, mine: false });
+      const id = c.id ?? `v${Date.now().toString(16)}${this.chats.size}`;
+      this.on.chat({ id, from: v.by, text: c.text, at: Math.floor(Date.now() / 1000), mine: false });
     } else if (l.startsWith('u ')) {
       const [x, y] = l.slice(2).split(' ').map(Number);
       if (Number.isFinite(x) && Number.isFinite(y)) this.on.point({ x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) });
@@ -441,15 +475,29 @@ export class HelpDevice {
     if (this.viewer?.in) this.send(this.viewer, `H ${device}`);
   }
 
-  /// A message from the person to the viewer.
+  /// A message from the person to the viewer: sent now, or waiting until
+  /// someone's watching. The message ({id, text, at, waiting}), or null
+  /// for a blank one.
   say(text) {
+    const t = text.trim().slice(0, 2000);
+    if (!t || this.stopped) return null;
     const v = this.viewer;
-    if (!v?.in || !text.trim()) return false;
     const id = `b${Date.now().toString(16)}${this.chats.size}`;
     this.chats.add(id);
-    this.send(v, `c ${JSON.stringify({ id, from: this.about.host, text, at: Math.floor(Date.now() / 1000) })}`);
-    this.on.chat({ from: this.about.host, text, mine: true });
-    return true;
+    const m = { id, text: t, at: Math.floor(Date.now() / 1000), waiting: !v?.in };
+    if (m.waiting) this.waiting.push(m);
+    else this.send(v, `c ${JSON.stringify({ id, from: this.about.host, text: t, at: m.at })}`);
+    return m;
+  }
+
+  /// The person was shown the viewer's message [id] (and all before it).
+  seen(id) {
+    if (this.viewer?.in) this.send(this.viewer, `c ${JSON.stringify({ seen: id })}`);
+  }
+
+  /// The person is typing, or stopped.
+  typing(on) {
+    if (this.viewer?.in) this.send(this.viewer, `c ${JSON.stringify({ typing: on })}`);
   }
 
   send(v, line) {
