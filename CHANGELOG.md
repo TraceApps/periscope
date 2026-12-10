@@ -11,6 +11,10 @@
 - **A mouse points as a mouse whatever Touch Mode is set,** in the app, the browser viewer and the web desktop page: the drawn trackpad cursor hides once a mouse moves, and comes back where the mouse left the pointer when a finger is used.
 - **Zoomed in, the picture stays still while the mouse moves over it,** one to one, so zooming in makes the mouse more precise (it used to slide the whole picture with every move, several pixels a pixel at 4x). It scrolls only when the pointer pushes against an edge, faster the closer to the edge, as Microsoft's Remote Desktop does, with one monitor shown too (as far as its edges; a laptop trackpad's pinch on a monitor shown now stays zoomed in the app), the top edge too while the toolbar opens under the pointer, and on past the desktop over the Special Keys bar (and the app's tab strip or sidebar) until you click there or leave the window. A pen or stylus points directly but isn't the mouse: it leaves the trackpad cursor shown and doesn't scroll at the edges. In the app, the browser viewer and the web desktop page.
 
+### Security
+
+- **Updated serde_json to 1.0.157 and p521 to 0.14.1,** which fix four advisories: a deeply nested message could overflow the stack while being read (RUSTSEC-2026-0650), two JSON reading flaws (RUSTSEC-2026-0649 and 0659), and a possible private key leak in P-521 signing (RUSTSEC-2026-0662). serde moves to 1.0.230, replacing a yanked release.
+
 ## [1.0.0-dev16] - 2026-12-03
 
 ### Security
