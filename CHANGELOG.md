@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **Account's phone editors behave when the window widens,** in the web console: widening past a phone's width with the name or password editor open showed the form twice (in the dialog and in its card); the dialog now closes, its form in the card with what was typed. Cancel on a phone now clears the passwords typed.
 - **An SFTP host's files page says its own port,** in the web console: a network error named port 22 and the address line dropped a custom port and added "SSH", as for a remote desktop's files. The command bar also shows SFTP hosts with their own icon, as the app does.
 - **A Linux folder with a backslash in its name opens and reads right,** in the app, the web console and the browser viewer: any backslash made a path count as Windows, so such a folder's path broke into the wrong steps and its files were joined with backslashes. A path is now a Windows computer's only by its shape (a drive such as C:\\ or C:/, or a network share's \\\\), the same rule on every side.
 - **Holding Ctrl+Alt+End sends Ctrl+Alt+Del once,** in the web console's desktop page, as the browser viewer does; in the app, End's repeats while held no longer reach the computer as End pressed again (with no release to follow).
