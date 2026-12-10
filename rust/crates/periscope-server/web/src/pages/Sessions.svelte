@@ -113,6 +113,8 @@
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
+<!-- Side by side on a wide page, as the app's columns; stacked on a phone. -->
+<div class="cols">
 <section aria-labelledby="yours">
   <h2 id="yours">{t('sessionsYours')}</h2>
   {#if yours.length}
@@ -162,6 +164,7 @@
     <Empty compact icon="stack" title={t('sessionsNobodyElse')} />
   {/if}
 </section>
+</div>
 
 {#if leaving}
   <DisconnectConfirm host={leaving.name} onStay={() => (leaving = null)} onDisconnect={() => { const y = leaving; leaving = null; leave(y, true); }} />
@@ -180,7 +183,9 @@
 {/if}
 
 <style>
-  section { display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; max-width: 760px; }
+  section { display: flex; flex-direction: column; gap: var(--s2); margin-bottom: var(--s5); min-width: 0; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--s5); align-items: start; }
+  @media (min-width: 1240px) { .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   h2 { font-size: var(--fs-meta); font-weight: 600; color: var(--text-2); margin: 0 var(--s1); }
   .list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
   li { display: flex; align-items: center; gap: 14px; padding: var(--s3) 18px; border-bottom: 1px solid var(--border); }

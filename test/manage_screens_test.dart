@@ -2253,6 +2253,20 @@ void main() {
       ),
       findsOneWidget,
     );
+    // One column, top to bottom; extras at the row's end in one order:
+    // where from, then the time (the web's).
+    final groups = find.byType(SettingsGroup);
+    final lefts = {
+      for (final e in groups.evaluate())
+        tester.getTopLeft(find.byWidget(e.widget)).dx,
+    };
+    expect(lefts, hasLength(1));
+    expect(
+      tester.getTopLeft(find.text('from 203.0.113.4')).dx,
+      lessThan(
+        tester.getTopLeft(find.textContaining(RegExp('[AP]M to '))).dx,
+      ),
+    );
   });
 
   testWidgets('detailed logging: for an hour or kept on, from its page', (

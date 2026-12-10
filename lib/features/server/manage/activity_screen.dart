@@ -14,6 +14,7 @@ import '../../../core/widgets/pill_choice.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
+import 'admin_words.dart';
 import 'events.dart';
 import 'manage_common.dart';
 
@@ -222,15 +223,46 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
   Future<void> _undo(Map<String, Object?> e) async {
     final l = context.l10n;
-    if (!await confirmAction(
-      context,
-      title: l.activityUndoTitle,
-      body: l.activityUndoBody,
-      action: l.activityUndo,
-      danger: false,
-    )) {
-      return;
-    }
+    // What's undone, and the change, in view before saying yes (the web's).
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        final c = PsColors.of(ctx);
+        return AlertDialog(
+          title: DialogTitle(l.activityUndoTitle),
+          content: DialogWidth(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  describeEvent(l, e).text,
+                  style: TypeRoles.body.style(c.textPrimary),
+                ),
+                for (final line in diffLines(l, e))
+                  Text(line, style: TypeRoles.meta.style(c.textSecondary)),
+                const SizedBox(height: Tk.s3),
+                Text(
+                  l.activityUndoBody,
+                  style: TypeRoles.body.style(c.textSecondary),
+                ),
+              ],
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l.commonCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(l.activityUndo),
+            ),
+          ],
+        );
+      },
+    );
+    if (go != true) return;
     if (!mounted) return;
     if (await attempt(
       context,
@@ -245,20 +277,51 @@ class _ActivityScreenState extends State<ActivityScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final events = _events;
+    final search = TextField(
+      controller: _query,
+      decoration: InputDecoration(
+        prefixIcon: const Icon(PsIcons.magnifyingGlass),
+        hintText: l.activitySearch,
+      ),
+      onChanged: (_) {
+        _typing?.cancel();
+        _typing = Timer(
+          const Duration(milliseconds: 400),
+          () => unawaited(_load()),
+        );
+      },
+    );
+    final choice = PillChoice<String>(
+      label: l.manageActivity,
+      options: <PillOption<String>>[
+        for (final key in _filters.keys) PillOption<String>(key, _label(l, key)),
+      ],
+      value: _filter,
+      onChanged: (key) {
+        setState(() => _filter = key);
+        unawaited(_load());
+      },
+    );
     final filters = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        TextField(
-          controller: _query,
-          decoration: InputDecoration(
-            prefixIcon: const Icon(PsIcons.magnifyingGlass),
-            hintText: l.activitySearch,
-          ),
-          onChanged: (_) {
-            _typing?.cancel();
-            _typing = Timer(
-              const Duration(milliseconds: 400),
-              () => unawaited(_load()),
+        // The search (340 wide) and the filter on one line on a wide page,
+        // as the web's; stacked on a phone, or where they don't both fit.
+        LayoutBuilder(
+          builder: (context, box) {
+            if (box.maxWidth < pageHeaderCompactWidth) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[search, const SizedBox(height: Tk.s3), choice],
+              );
+            }
+            return Row(
+              children: <Widget>[
+                SizedBox(width: 340, child: search),
+                const SizedBox(width: Tk.s3),
+                // Beside it; where it's short of room, it scrolls sideways.
+                Flexible(child: choice),
+              ],
             );
           },
         ),
@@ -276,19 +339,6 @@ class _ActivityScreenState extends State<ActivityScreen> {
             ),
           ),
         ],
-        const SizedBox(height: Tk.s3),
-        PillChoice<String>(
-          label: l.manageActivity,
-          options: <PillOption<String>>[
-            for (final key in _filters.keys)
-              PillOption<String>(key, _label(l, key)),
-          ],
-          value: _filter,
-          onChanged: (key) {
-            setState(() => _filter = key);
-            unawaited(_load());
-          },
-        ),
       ],
     );
     return Scaffold(
@@ -312,27 +362,43 @@ class _ActivityScreenState extends State<ActivityScreen> {
               else if (events.isEmpty)
                 FullWidth(child: _empty(context, l))
               else ...<Widget>[
-                // By day, as the web console's: Today, Yesterday, then the
-                // date; a run of the same thing is one row with a count.
+                // A reload that failed: said over what it last had.
+                if (_error != null)
+                  FullWidth(
+                    child: LoadErrorBanner(
+                      error: _error!,
+                      onRetry: () => unawaited(_load()),
+                    ),
+                  ),
+                // One column, newest first, by day as the web console's:
+                // Today, Yesterday, then the date; a run of the same thing
+                // is one row with a count.
                 for (final d in _days(context, l, events))
-                  SettingsGroup(
-                    title: d.day,
-                    children: <Widget>[
-                      for (final r in d.rows)
-                        _row(context, l, r.e, count: r.count, oldest: r.oldest),
-                    ],
+                  FullWidth(
+                    child: SettingsGroup(
+                      title: d.day,
+                      children: <Widget>[
+                        for (final r in d.rows)
+                          _row(context, l, r.e, count: r.count, oldest: r.oldest),
+                      ],
+                    ),
                   ),
                 if (_more)
-                  SettingsGroup(
-                    children: <Widget>[
-                      SettingsLink(
-                        icon: PsIcons.caretDoubleDown,
-                        title: l.activityMore,
-                        onTap: _loading
+                  FullWidth(
+                    child: Center(
+                      child: OutlinedButton(
+                        onPressed: _loading
                             ? null
                             : () => unawaited(_load(append: true)),
+                        child: _loading
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : Text(l.activityMore),
                       ),
-                    ],
+                    ),
                   ),
               ],
             ],
@@ -436,7 +502,6 @@ class _ActivityScreenState extends State<ActivityScreen> {
     int? oldest,
   }) {
     final line = describeEvent(l, e);
-    final ip = e['ip'] as String?;
     final diff = diffLines(l, e);
     final at = (e['at'] as num?)?.toInt() ?? 0;
     // The time of day (the day is the group's); a run, from first to last.
@@ -446,24 +511,126 @@ class _ActivityScreenState extends State<ActivityScreen> {
             clockText(context, oldest) != clockText(context, at)
         ? l.timeSpan(clockText(context, oldest), clockText(context, at))
         : clockText(context, at);
-    return SettingsRow(
+    return _ActivityRow(
       icon: line.icon,
-      iconColor: line.warn ? Theme.of(context).colorScheme.error : null,
+      warn: line.warn,
       title: count > 1 ? '${line.text} · ${l.activityTimes(count)}' : line.text,
-      subtitle: <String>[
-        ...diff,
-        <String>[
-          when,
-          if (ip != null && ip.isNotEmpty) l.activityFrom(ip),
-          if (e['undone'] == true) l.activityUndone,
-        ].join(' · '),
-      ].join('\n'),
-      trailing: e['undoable'] == true
-          ? TextButton(
-              onPressed: () => unawaited(_undo(e)),
-              child: Text(l.activityUndo),
-            )
-          : null,
+      diff: diff,
+      extras: activityExtras(l, e, when),
+      onUndo: e['undoable'] == true ? () => unawaited(_undo(e)) : null,
+    );
+  }
+}
+
+/// One thing that happened: its icon in a tile, what happened (and what
+/// changed), then Undo, Undone, where from and when. One line on a wide
+/// page with the extras at the end, as the web's; the extras on a second
+/// line on a phone.
+class _ActivityRow extends StatelessWidget {
+  const _ActivityRow({
+    required this.icon,
+    required this.warn,
+    required this.title,
+    required this.diff,
+    required this.extras,
+    required this.onUndo,
+  });
+
+  final IconData icon;
+  final bool warn;
+  final String title;
+  final List<String> diff;
+  final List<String> extras;
+  final VoidCallback? onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final l = context.l10n;
+    final meta = TypeRoles.meta.style(c.textSecondary);
+    final tile = Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(
+        color: warn ? c.dangerMuted : c.surfaceHigh,
+        borderRadius: BorderRadius.circular(Tk.radiusSm),
+      ),
+      child: Icon(icon, size: 17, color: warn ? c.danger : c.textSecondary),
+    );
+    final undo = onUndo == null
+        ? null
+        : OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+            ),
+            onPressed: onUndo,
+            child: Text(l.activityUndo),
+          );
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(title, style: TypeRoles.body.style(c.textPrimary)),
+        for (final d in diff)
+          Text(d, style: TypeRoles.meta.style(c.textFaint)),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth >= 640;
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Tk.s4,
+              vertical: Tk.s3,
+            ),
+            child: Row(
+              crossAxisAlignment: wide
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
+              children: <Widget>[
+                tile,
+                const SizedBox(width: Tk.s3),
+                if (wide) ...<Widget>[
+                  Expanded(child: text),
+                  const SizedBox(width: Tk.s4),
+                  if (undo != null) ...<Widget>[
+                    undo,
+                    const SizedBox(width: 14),
+                  ],
+                  for (final (i, x) in extras.indexed) ...<Widget>[
+                    if (i > 0) const SizedBox(width: 14),
+                    Text(
+                      x,
+                      style: i == extras.length - 1
+                          ? meta.copyWith(
+                              fontFeatures: const <FontFeature>[
+                                FontFeature.tabularFigures(),
+                              ],
+                            )
+                          : TypeRoles.meta.style(c.textFaint),
+                    ),
+                  ],
+                ] else
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        text,
+                        const SizedBox(height: 2),
+                        Text(extras.join(' · '), style: meta),
+                        if (undo != null) ...<Widget>[
+                          const SizedBox(height: Tk.s2),
+                          undo,
+                        ],
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
