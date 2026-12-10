@@ -219,8 +219,10 @@ The web console and the app are laid out the same way. The sidebar has
 at the foot of the sidebar opens **Account** (you on this server),
 **Settings** (how it looks here, About and Support), **Keyboard Shortcuts** and **Sign Out**.
 On a phone, the first three are tabs along the bottom, and a fourth,
-**You**, lists the rest. **Ctrl+B** opens the sidebar out or slims it to
-icons.
+**You**, lists the rest. On a wide window the sidebar starts open, with
+names beside its icons, and a page opened from another (a computer, a
+person) keeps it, with the way back above the page's title. **Ctrl+B** opens
+the sidebar out or slims it to icons.
 
 ### Server Overview
 
