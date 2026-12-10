@@ -83,7 +83,7 @@ void main() {
   });
 
   test('a phone\'s bar keeps Chat while its panel is open', () {
-    expect(app, contains('_chatUnread > 0 || _chatShown ? chatBtn : null'));
+    expect(app, contains('_chat.unread > 0 || _chatShown ? chatBtn : null'));
     expect(viewer, contains('#bar #chatBtn:not([data-unread]):not([data-open]), #bar.watching #chatBtn { display: none; }'));
     expect(viewer, contains("button.toggleAttribute('data-open', on);"));
   });
