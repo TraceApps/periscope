@@ -39,6 +39,7 @@ import '../../../core/widgets/pill_choice.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/spinner.dart';
+import '../../../core/widgets/loading_bar.dart';
 
 /// One computer: what it is, who can reach it and how, and what its owner
 /// or an admin can do (rename, tag, share, wake, update, log, remove).
@@ -1339,7 +1340,7 @@ class _ComputerScreenState extends State<ComputerScreen>
       iconColor: failed ? Theme.of(context).colorScheme.error : null,
       title: text,
       subtitle: detail.isEmpty ? null : detail,
-      below: running ? const LinearProgressIndicator() : null,
+      below: running ? const PsLoadingBar() : null,
     );
   }
 

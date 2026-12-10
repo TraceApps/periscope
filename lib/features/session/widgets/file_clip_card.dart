@@ -5,6 +5,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../../../src/rust/api/session.dart' as rust;
 import '../../files/downloads.dart';
+import '../../../core/widgets/loading_bar.dart';
 
 /// A small card over the desktop for files on the RDP clipboard: what the
 /// remote copied, with Save, or how a transfer is going.
@@ -124,7 +125,9 @@ class FileClipCard extends StatelessWidget {
                 const SizedBox(height: Tk.s2),
                 Padding(
                   padding: const EdgeInsets.only(right: Tk.s2),
-                  child: LinearProgressIndicator(value: progress),
+                  child: progress == null
+                      ? const PsLoadingBar(height: 4)
+                      : LinearProgressIndicator(value: progress),
                 ),
               ],
             ],

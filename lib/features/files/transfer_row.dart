@@ -4,6 +4,7 @@ import 'downloads.dart' show formatBytes;
 import '../../core/theme/ps_icons.g.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
+import '../../core/widgets/loading_bar.dart';
 
 /// How a transfer stands.
 enum TransferState { going, waiting, done, failed, canceled, stopped }
@@ -96,11 +97,18 @@ class TransferRow extends StatelessWidget {
                 const SizedBox(height: 4),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(
-                    minHeight: 3,
-                    value: value,
-                    color: state == TransferState.done ? c.reachable : null,
-                  ),
+                  // How far unknown while it goes: the sliding bar, as
+                  // the web console's and the viewer's; ended, where it
+                  // got to (none at all when that's unknown).
+                  child: value == null && state == TransferState.going
+                      ? const PsLoadingBar(height: 3)
+                      : LinearProgressIndicator(
+                          minHeight: 3,
+                          value: value ?? 0,
+                          color: state == TransferState.done
+                              ? c.reachable
+                              : null,
+                        ),
                 ),
               ],
             ),

@@ -23,6 +23,7 @@ import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../lock/app_lock.dart' show leavingBriefly;
 import '../../../core/theme/theme.dart' show monoFont;
+import '../../../core/widgets/loading_bar.dart';
 
 /// The server's backups, as the web console's Settings > Backups has them: a
 /// schedule, the last few kept (download, restore, delete), a backup now, and
@@ -481,7 +482,7 @@ class _BackupsScreenState extends State<BackupsScreen>
             SettingsRow(
               icon: PsIcons.boxArrowUp,
               title: _phase!,
-              below: const LinearProgressIndicator(),
+              below: const PsLoadingBar(),
             ),
           ],
         ),

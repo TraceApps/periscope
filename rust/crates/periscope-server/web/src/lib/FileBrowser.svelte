@@ -365,7 +365,7 @@
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <!-- Refreshing: a thin bar over the list still shown, as the app's. -->
-    <div class="loading" class:on={busy && (entries.length > 0 || openFailed)} aria-hidden="true"></div>
+    <div class="loading" class:loadbar={busy && (entries.length > 0 || openFailed)} aria-hidden="true"></div>
     {#if openFailed}
       <div class="failed" role="alert">
         <Icon name="folder-dashed" size={36} />
@@ -505,9 +505,6 @@
   .error { margin: 0; padding: var(--s2) var(--s4); }
   /* Refreshing: a thin bar along the top of the list, as the app's. */
   .loading { height: 2px; margin-bottom: -2px; position: relative; z-index: 1; overflow: hidden; }
-  .loading.on::after { content: ''; position: absolute; inset: 0; width: 40%; background: var(--accent-fill); animation: slide 1.1s ease-in-out infinite; }
-  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-  @media (prefers-reduced-motion: reduce) { .loading.on::after { animation: none; width: 100%; opacity: 0.5; } }
   .first { display: grid; place-items: center; padding: var(--s7) 0; }
   .list { display: flex; flex-direction: column; min-width: 0; }
   .row { display: flex; align-items: center; gap: var(--s3); min-height: 44px; padding: 0 var(--s1) 0 var(--s4); border-bottom: 1px solid var(--border); min-width: 0; }

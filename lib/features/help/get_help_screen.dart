@@ -14,6 +14,7 @@ import '../../l10n/l10n.dart';
 import 'help_session.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/spinner.dart';
+import '../../core/widgets/loading_bar.dart';
 
 /// Opens Get Help: this phone shared with someone helping. [link]: from a
 /// server's /help page (periscope://help?link=...), straight to who it's from.
@@ -636,7 +637,7 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
                 Text(status, style: t.bodySmall?.copyWith(color: c.textFaint)),
                 if (going != null) ...<Widget>[
                   const SizedBox(height: Tk.s1),
-                  LinearProgressIndicator(minHeight: 3, value: size == null || size == 0 ? null : (going.done / size).clamp(0.0, 1.0)),
+                  size == null || size == 0 ? const PsLoadingBar(height: 3) : LinearProgressIndicator(minHeight: 3, value: (going.done / size).clamp(0.0, 1.0)),
                   const SizedBox(height: Tk.s1),
                   Text(
                     size == null ? formatBytes(going.done) : l.fileClipBytes(formatBytes(going.done), formatBytes(size)),

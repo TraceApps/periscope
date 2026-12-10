@@ -519,9 +519,13 @@
   #fileSort { flex: none; }
   /* Refreshing: a thin bar over the list still shown. */
   #filesBusy { height: 2px; margin-bottom: -2px; position: relative; z-index: 1; overflow: hidden; }
-  #filesBusy.on::after { content: ''; position: absolute; inset: 0; width: 40%; background: var(--accent-fill); animation: busy 1.1s ease-in-out infinite; }
-  @keyframes busy { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-  @media (prefers-reduced-motion: reduce) { #filesBusy.on::after { animation: none; width: 100%; opacity: 0.5; } }
+  /* Working, how far unknown, as the console's .loadbar and the app's
+     PsLoadingBar: a short bar sliding along a thin track; still and whole
+     at half strength for less motion. */
+  .loadbar { position: relative; height: 2px; overflow: hidden; background: var(--high); }
+  .loadbar::after { content: ''; position: absolute; inset: 0; width: 40%; background: var(--accent); animation: loadbar 1.1s ease-in-out infinite; }
+  @keyframes loadbar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  @media (prefers-reduced-motion: reduce) { .loadbar::after { animation: none; width: 100%; opacity: 0.5; } }
   /* Settings' Reduce Motion (data-calm, from the console's appearance), as
      the console has it: nothing slides, fades or pulses, and what keeps a
      reduced motion (the periscope's slower pings, the still busy bar) shows
@@ -531,7 +535,7 @@
   :root[data-calm] #stateMark .ping { animation: markPing 6s linear infinite !important; }
   :root[data-calm] #stateMark .ping.p2 { animation-delay: -2s !important; }
   :root[data-calm] #stateMark .ping.p3 { animation-delay: -4s !important; }
-  :root[data-calm] #filesBusy.on::after { width: 100%; opacity: 0.5; }
+  :root[data-calm] .loadbar::after { width: 100%; opacity: 0.5; }
   #fileList { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
   /* A row: two lines (the name, then its size and when it changed), or on
      a panel with room for them, columns of Name, Size and Modified under
@@ -591,10 +595,12 @@
   .transfer.failed .ic svg { fill: var(--danger); }
   .transfer .what { flex: 1; min-width: 0; font-size: var(--fs-meta); }
   .transfer .what div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .transfer progress { display: block; width: 100%; height: 3px; margin-top: 2px; border: 0; background: var(--border-strong); accent-color: var(--accent-fill); }
-  .transfer progress::-webkit-progress-bar { background: var(--border-strong); }
-  .transfer progress::-webkit-progress-value { background: var(--accent-fill); }
-  .transfer.done progress::-webkit-progress-value { background: var(--online); }
+  /* Where it has got to, as the console's TransferRow; how far unknown, the
+     sliding .loadbar. */
+  .transfer .meter { display: block; width: 100%; height: 3px; margin-top: 2px; border-radius: 2px; background: var(--high); overflow: hidden; }
+  .transfer .meter span { display: block; height: 100%; width: 0; background: var(--accent-fill); }
+  .transfer.done .meter span { background: var(--online); }
+  .transfer .meter.loadbar span { display: none; }
   .transfer .amount { font-size: var(--fs-meta); font-variant-numeric: tabular-nums; color: var(--text-3); }
   .transfer.canceled .ic svg, .transfer.stopped .ic svg { fill: var(--text-3); }
   .transfer .stop { display: inline-flex; padding: var(--s1); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); cursor: pointer; }
@@ -3975,7 +3981,7 @@ function wireFiles() {
   let opening = 0;
   async function open(to) {
     const mine = ++opening;
-    busyBar.classList.add('on');
+    busyBar.classList.add('loadbar');
     if (path === null) { path = to; showCrumbs(); }
     try {
       const { entries } = await link.ask('list', { path: to });
@@ -3994,7 +4000,7 @@ function wireFiles() {
       heads.replaceChildren();
       list.replaceChildren(fail);
     } finally {
-      if (mine === opening) busyBar.classList.remove('on');
+      if (mine === opening) busyBar.classList.remove('loadbar');
     }
   }
   function showCrumbs() {
@@ -4221,7 +4227,7 @@ function wireFiles() {
     const t = { name, upload, total, done: 0, state: 'going', stop: false };
     t.el = document.createElement('div');
     t.el.className = 'transfer';
-    t.el.innerHTML = '<span class="ic"></span><div class="what"><div></div><progress max="1"></progress></div><span class="amount"></span><button class="stop" type="button"></button>';
+    t.el.innerHTML = '<span class="ic"></span><div class="what"><div></div><div class="meter" aria-hidden="true"><span></span></div></div><span class="amount"></span><button class="stop" type="button"></button>';
     t.el.querySelector('.what div').textContent = name;
     // Cancel while it runs, as the app's: the computer told to stop (it drops
     // a half-written file), nothing half-saved kept here.
@@ -4242,8 +4248,9 @@ function wireFiles() {
       t.el.className = `transfer ${t.state === 'going' ? '' : t.state}`;
       const icon = { failed: 'warning-circle', canceled: 'x-circle', stopped: 'x-circle', done: 'check-circle' }[t.state];
       t.el.firstChild.innerHTML = svg(icon || (upload ? 'upload-simple' : 'download-simple'));
-      const bar = t.el.querySelector('progress');
-      if (t.total) bar.value = Math.min(1, t.done / t.total); else if (t.state === 'done') bar.value = 1; else bar.removeAttribute('value');
+      const meter = t.el.querySelector('.meter');
+      meter.classList.toggle('loadbar', !t.total && t.state === 'going');
+      meter.firstChild.style.width = `${(t.total ? Math.min(1, t.done / t.total) : t.state === 'done' ? 1 : 0) * 100}%`;
       t.el.querySelector('.amount').textContent = { failed: 'Failed', canceled: 'Canceled', stopped: 'Stopped' }[t.state] ?? (t.waiting ? 'Waiting' : formatBytes(t.done));
       stopBtn.hidden = t.state !== 'going';
       if (t.why) t.el.title = t.why;

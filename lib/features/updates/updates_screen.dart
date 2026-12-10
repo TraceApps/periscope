@@ -12,6 +12,7 @@ import '../../l10n/l10n.dart';
 import 'app_updates.dart';
 import 'update_controller.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/loading_bar.dart';
 
 /// Updates on a page of its own, where the update banner leads.
 class UpdatesScreen extends StatelessWidget {
@@ -259,9 +260,9 @@ class UpdateCheck extends StatelessWidget {
           const SizedBox(height: Tk.s2),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: updates.progress > 0 ? updates.progress : null,
-            ),
+            child: updates.progress > 0
+                ? LinearProgressIndicator(value: updates.progress)
+                : const PsLoadingBar(height: 4),
           ),
         ],
       );

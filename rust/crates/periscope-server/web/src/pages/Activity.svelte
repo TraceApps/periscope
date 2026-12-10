@@ -147,7 +147,7 @@
     <button type="button" class="x" aria-label={t('commonClear')} onclick={clearPerson}><Icon name="x" size={14} /></button></span></div>
 {/if}
 
-{#if loading && events}<div class="refetch" role="status" aria-label={t('activityLoading')}></div>{/if}
+{#if loading && events}<div class="refetch loadbar" role="status" aria-label={t('activityLoading')}></div>{/if}
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 {#if loadError}<LoadError error={loadError} onRetry={() => load()} busy={loading} />{/if}
@@ -206,12 +206,7 @@
 {/if}
 
 <style>
-  .refetch { height: 2px; margin: -16px 0 var(--s4); border-radius: 2px; overflow: hidden;
-    background: color-mix(in srgb, var(--accent) 20%, transparent); }
-  .refetch::after { content: ''; display: block; height: 100%; width: 40%; border-radius: 2px;
-    background: var(--accent); animation: refetch 1.1s ease-in-out infinite; }
-  @keyframes refetch { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
-  :global([data-calm]) .refetch::after { animation: none; width: 100%; opacity: 0.6; }
+  .refetch { margin: -16px 0 var(--s4); }
   .only { margin: -12px 0 20px; }
   .chip { display: inline-flex; align-items: center; gap: var(--s2); min-height: 36px; padding: 0 6px 0 var(--s3); border-radius: 999px;
     border: 1px solid var(--border-strong); background: var(--surface); font-size: var(--fs-body); }

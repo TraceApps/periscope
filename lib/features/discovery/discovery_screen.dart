@@ -18,6 +18,7 @@ import 'network_scan.dart';
 import 'tailscale.dart';
 import '../../l10n/l10n.dart';
 import '../../core/widgets/spinner.dart';
+import '../../core/widgets/loading_bar.dart';
 
 /// Finds hosts to add: on this network, and on the tailnet.
 class DiscoveryScreen extends StatelessWidget {
@@ -189,7 +190,7 @@ class _NetworkTabState extends State<_NetworkTab>
     if (_scanning && found.isEmpty) {
       return Column(
         children: <Widget>[
-          const LinearProgressIndicator(minHeight: 2),
+          const PsLoadingBar(),
           Expanded(
             child: Center(
               child: Padding(
@@ -215,7 +216,7 @@ class _NetworkTabState extends State<_NetworkTab>
 
     return Column(
       children: <Widget>[
-        if (_scanning) const LinearProgressIndicator(minHeight: 2),
+        if (_scanning) const PsLoadingBar(),
         Padding(
           padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s2, Tk.s1),
           child: Row(

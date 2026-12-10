@@ -18,6 +18,7 @@ import 'admin_words.dart';
 import 'events.dart';
 import 'manage_common.dart';
 import '../../../core/widgets/spinner.dart';
+import '../../../core/widgets/loading_bar.dart';
 
 /// What happened on the server, newest first, narrowed to a kind of thing or
 /// to a name. Admins only. The same entries, worded the same, as the web
@@ -423,7 +424,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
               left: 0,
               right: 0,
               top: 0,
-              child: LinearProgressIndicator(minHeight: 2),
+              child: PsLoadingBar(),
             ),
         ],
       ),

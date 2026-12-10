@@ -34,6 +34,7 @@ import 'upload_conflicts.dart';
 import '../lock/app_lock.dart';
 import '../../core/file_names.dart';
 import '../../core/widgets/spinner.dart';
+import '../../core/widgets/loading_bar.dart';
 
 /// Browses an SSH host's files over SFTP.
 ///
@@ -1760,7 +1761,7 @@ class _Pane extends StatelessWidget {
                   SizedBox(
                     height: 2,
                     child: loading
-                        ? const LinearProgressIndicator(minHeight: 2)
+                        ? const PsLoadingBar()
                         : null,
                   ),
                   Expanded(child: _list(context, columns)),
