@@ -1,7 +1,8 @@
 //! The agent's settings, as a page in the browser on this computer only:
-//! who's connected, a chat with them (crate::chat), the paired devices, the
-//! ways in (see crate::access), and diagnostics (crate::diagnostics).
-//! Opened from the tray icon.
+//! who's connected, the paired devices, the ways in (see crate::access),
+//! and diagnostics (crate::diagnostics). Opened from the tray icon. Beside
+//! it, the chat page: the conversation (crate::chat) where the chat card
+//! can't be shown (crate::card).
 //!
 //! Only this computer gets it: the request must come from the loopback
 //! address and name it as its host (so another site in the browser can't
@@ -219,7 +220,7 @@ impl Settings {
                     .with_header(header("Cache-Control", "no-store")),
             );
         }
-        if url == "/api/chat" {
+        if url == "/api/chat" || url == "/api/chat?seen=1" || url == "/api/chat/typing" {
             let token_ok = req
                 .headers()
                 .iter()
@@ -228,7 +229,19 @@ impl Settings {
                 return Some(text(403, "Open the chat from the agent's tray icon."));
             }
             return Some(match req.method() {
-                tiny_http::Method::Get => self.chat_state(),
+                tiny_http::Method::Get => {
+                    // The page is in front of the person: read.
+                    if url.ends_with("?seen=1") {
+                        self.chat.lock().unwrap().shown();
+                    }
+                    self.chat_state()
+                }
+                tiny_http::Method::Post if url == "/api/chat/typing" => {
+                    let mut body = String::new();
+                    let _ = req.as_reader().take(16).read_to_string(&mut body);
+                    self.chat.lock().unwrap().typing(body.trim() == "on", std::time::Instant::now());
+                    self.chat_state()
+                }
                 tiny_http::Method::Post => {
                     let mut body = String::new();
                     let _ = req.as_reader().take(16 * 1024).read_to_string(&mut body);
@@ -306,6 +319,10 @@ impl Settings {
             (tiny_http::Method::Post, "/api/connection-notices") => {
                 access.quiet_connections = body.trim() != "on";
                 ABOUT_CHANGED.store(true, std::sync::atomic::Ordering::Relaxed);
+                true
+            }
+            (tiny_http::Method::Post, "/api/chat-sound") => {
+                access.chat_sound_off = body.trim() != "on";
                 true
             }
             (tiny_http::Method::Post, "/api/password") => {
@@ -406,6 +423,8 @@ impl Settings {
         let chat = self.chat.lock().unwrap();
         let body = json!({
             "with": chat.viewer_name,
+            "delivery": chat.delivery().map(|d| d.word(chat.name())),
+            "typing": chat.typing_now(std::time::Instant::now()),
             "connected": self.status.lock().unwrap().viewer.is_some(),
             "messages": chat.messages,
             "revision": chat.revision,
@@ -466,7 +485,7 @@ impl Settings {
             "server": crate::server::load().map(|e| e.url),
             "diagnosticsMinutes": crate::diagnostics::minutes_left(),
             "diagnosticsKept": crate::diagnostics::kept(),
-            "chatRevision": self.chat.lock().unwrap().revision,
+            "chatSound": !access.chat_sound_off,
             "runsAs": crate::server::runs_as(false),
             "upgradeState": crate::upgrade::progress().state,
             "upgradeDetail": crate::upgrade::progress().detail,

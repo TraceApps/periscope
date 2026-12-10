@@ -34,6 +34,9 @@
     white-space: pre-wrap; overflow-wrap: anywhere; align-self: flex-start; }
   .bubble.here { align-self: flex-end; background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
   .bubble small { display: block; font-size: 12px; opacity: 0.75; margin-bottom: 2px; }
+  .state { align-self: flex-end; font-size: 12px; color: var(--muted); margin: -4px 4px 0; }
+  .state.seen { color: var(--good); }
+  .typing { color: var(--muted); font-size: 13px; min-height: 1.4em; }
   .say { display: flex; gap: 8px; align-items: flex-end; }
   .say textarea { flex: 1; font: inherit; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--line);
     background: var(--card); color: var(--text); resize: none; min-height: 42px; max-height: 140px; }
@@ -47,10 +50,11 @@
 <main>
   <header>
     <h1 id="title">Chat</h1>
-    <p>With whoever is connected to this computer. Nothing here is kept.</p>
+    <p>With whoever is connected to this computer. Nothing here is kept once they disconnect.</p>
   </header>
   <div class="status"><div class="dot" id="dot"></div><span id="now">Nobody is connected now.</span></div>
   <div class="messages" id="messages" aria-live="polite"></div>
+  <div class="typing" id="typing" aria-live="polite"></div>
   <form class="say" id="sayForm">
     <textarea id="say" rows="1" maxlength="2000" placeholder="Nobody is connected now" aria-label="Message" disabled></textarea>
     <button class="primary" id="send" disabled>Send</button>
@@ -72,7 +76,10 @@ async function api(method, path, body) {
 
 let seen = -1;
 async function refresh(force) {
-  const c = await api('GET', '/api/chat');
+  // Read once it's in front of the person (the viewer is told: Seen).
+  const looking = document.visibilityState === 'visible' && document.hasFocus();
+  const c = await api('GET', looking ? '/api/chat?seen=1' : '/api/chat');
+  $('typing').textContent = c.typing && c.with ? `${c.with} is typing` : '';
   $('title').textContent = c.with ? `Chat with ${c.with}` : 'Chat';
   $('dot').classList.toggle('on', c.connected);
   $('now').textContent = c.connected ? (c.with ? `${c.with} is connected.` : 'Someone is connected.') : 'Nobody is connected now.';
@@ -92,9 +99,13 @@ async function refresh(force) {
   list.replaceChildren(...c.messages.map(m => {
     const b = Object.assign(document.createElement('div'), { className: m.here ? 'bubble here' : 'bubble' });
     const when = new Date(m.at * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    b.append(Object.assign(document.createElement('small'), { textContent: `${m.here ? 'You' : m.from} · ${when}` }), m.text);
+    b.append(Object.assign(document.createElement('small'), { textContent: `${m.here ? 'You' : m.from}, ${when}` }), m.text);
     return b;
   }));
+  // Sending, Sent or Seen under the last message from here.
+  if (c.delivery) {
+    list.append(Object.assign(document.createElement('div'), { className: c.delivery === 'Seen' ? 'state seen' : 'state', textContent: c.delivery }));
+  }
   if (atEnd || force) list.scrollTop = list.scrollHeight;
 }
 
@@ -113,7 +124,12 @@ async function send() {
 }
 $('sayForm').onsubmit = e => { e.preventDefault(); send(); };
 $('say').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } };
-$('say').oninput = () => { $('say').style.height = 'auto'; $('say').style.height = `${$('say').scrollHeight}px`; };
+$('say').oninput = () => {
+  $('say').style.height = 'auto';
+  $('say').style.height = `${$('say').scrollHeight}px`;
+  // Typing, said to the viewer (at most every 3 s, see chat.rs).
+  api('POST', '/api/chat/typing', $('say').value.trim() ? 'on' : 'off').catch(() => {});
+};
 
 refresh(true).then(() => $('say').focus()).catch(() => {});
 setInterval(() => { if (!document.hidden) refresh(false).catch(() => {}); }, 1000);

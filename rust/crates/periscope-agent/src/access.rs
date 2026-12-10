@@ -46,10 +46,19 @@ pub struct Access {
     /// server): its session locks when the last viewer controlling it
     /// leaves (see crate::lock_leave). Off unless turned on.
     pub lock_on_disconnect: bool,
+    /// No soft sound at the computer when a chat message arrives (there is
+    /// one, by default).
+    pub chat_sound_off: bool,
     /// The password, hashed (Argon2), when one is set.
     pub password: Option<String>,
     /// A one-time code and when it stops working.
     pub one_time: Option<(String, u64)>,
+}
+
+/// Whether a chat message arriving plays the soft sound here (Chat Sound
+/// in the settings).
+pub fn chat_sound() -> bool {
+    !Access::load().chat_sound_off
 }
 
 /// How long a one-time code works.

@@ -66,16 +66,8 @@
   label.check { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0; }
   label.check input { margin-top: 4px; }
   #uninstall:target { border-color: var(--danger); }
-  #chat:target { border-color: var(--accent); }
-  .messages { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; padding: 4px 0 12px; }
-  .bubble { max-width: 80%; padding: 8px 12px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line);
-    white-space: pre-wrap; overflow-wrap: anywhere; align-self: flex-start; }
-  .bubble.here { align-self: flex-end; background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-  .bubble small { display: block; font-size: 12px; opacity: 0.75; margin-bottom: 2px; }
-  .say { display: flex; gap: 8px; align-items: flex-end; }
   select { font: inherit; font-weight: 600; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line);
     background: var(--bg); color: var(--text); }
-  .say textarea { flex: 1; font: inherit; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--line);
     background: var(--bg); color: var(--text); resize: none; min-height: 42px; max-height: 140px; }
 </style>
 </head>
@@ -89,16 +81,6 @@
   <section>
     <h2>Right Now</h2>
     <div class="status"><div class="dot" id="dot"></div><div id="now">&nbsp;</div></div>
-  </section>
-
-  <section id="chat" hidden>
-    <h2 id="chatTitle">Chat</h2>
-    <div class="messages" id="messages" aria-live="polite"></div>
-    <form class="say" id="sayForm">
-      <textarea id="say" rows="1" maxlength="2000" placeholder="Message" aria-label="Message"></textarea>
-      <button class="primary" id="send">Send</button>
-    </form>
-    <div class="error" id="chatError"></div>
   </section>
 
   <section>
@@ -117,6 +99,11 @@
       <div class="what"><b>Connection Notices</b>
         <span>A notification here when someone connects and leaves. The tray icon shows who's connected either way.</span></div>
       <label class="switch"><input type="checkbox" id="notices"><span></span></label>
+    </div>
+    <div class="row">
+      <div class="what"><b>Chat Sound</b>
+        <span>A soft sound here when someone connected sends a chat message.</span></div>
+      <label class="switch"><input type="checkbox" id="chatSound"><span></span></label>
     </div>
     <div class="row" style="flex-wrap: wrap">
       <div class="what"><b>Password</b>
@@ -280,6 +267,7 @@ function show(s) {
 
   $('ask').checked = s.askEveryTime;
   $('notices').checked = s.connectionNotices;
+  $('chatSound').checked = s.chatSound;
   $('diagnostics').value = s.diagnosticsKept ? 'keep' : s.diagnosticsMinutes > 0 ? 'on' : 'off';
   $('diagnosticsState').textContent = s.diagnosticsKept
     ? `On until turned off. ${a.id === 'windows' ? 'Kept to the last 10 MB.' : 'The system journal limits its size.'}`
@@ -325,50 +313,13 @@ function tick() {
     : 'This code has run out.';
 }
 
-// Chat with whoever's connected: shown while someone is, or while there's a
-// conversation to read; looked at again whenever it changes.
-let chatSeen = -1;
-async function refreshChat(force) {
-  const c = await api('GET', '/api/chat');
-  $('chat').hidden = !c.connected && !c.messages.length;
-  $('chatTitle').textContent = c.with ? `Chat with ${c.with}` : 'Chat';
-  $('say').disabled = $('send').disabled = !c.connected;
-  $('say').placeholder = c.connected ? 'Message' : 'Nobody is connected now';
-  if (!force && c.revision === chatSeen) return;
-  chatSeen = c.revision;
-  const list = $('messages');
-  const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
-  list.replaceChildren(...c.messages.map(m => {
-    const b = Object.assign(document.createElement('div'), { className: m.here ? 'bubble here' : 'bubble' });
-    const when = new Date(m.at * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    b.append(Object.assign(document.createElement('small'), { textContent: `${m.here ? 'You' : m.from} · ${when}` }), m.text);
-    return b;
-  }));
-  if (atEnd || force) list.scrollTop = list.scrollHeight;
-}
-async function sendChat() {
-  const text = $('say').value.trim();
-  if (!text) return;
-  $('chatError').textContent = '';
-  try {
-    await api('POST', '/api/chat', text);
-    $('say').value = '';
-    await refreshChat(true);
-  } catch (e) {
-    $('chatError').textContent = e.message;
-  }
-}
-$('sayForm').onsubmit = e => { e.preventDefault(); sendChat(); };
-// Enter sends; Shift+Enter is a new line.
-$('say').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendChat(); } };
-$('say').oninput = () => { $('say').style.height = 'auto'; $('say').style.height = `${$('say').scrollHeight}px`; };
-
 async function refresh() {
   try { show(await api('GET', '/api/state')); } catch (e) { $('now').textContent = e.message; }
 }
 
 $('ask').onchange = async e => show(await api('POST', '/api/ask-every-time', e.target.checked ? 'on' : 'off'));
 $('notices').onchange = async e => show(await api('POST', '/api/connection-notices', e.target.checked ? 'on' : 'off'));
+$('chatSound').onchange = async e => show(await api('POST', '/api/chat-sound', e.target.checked ? 'on' : 'off'));
 $('diagnostics').onchange = async e => show(await api('POST', '/api/diagnostics', e.target.value));
 // The logs, each to copy or save; the same words as the server's page and
 // the app (the web console's lib/logs.js).
@@ -477,10 +428,7 @@ $('makeCode').onclick = async () => show(await api('POST', '/api/code'));
 $('cancelCode').onclick = async () => show(await api('DELETE', '/api/code'));
 
 refresh();
-refreshChat(true).then(() => { if (location.hash === '#chat') $('say').focus(); }).catch(() => {});
 const polling = setInterval(refresh, 3000);
-// The conversation's quicker: a message is a second away at most.
-setInterval(() => { if (!document.hidden) refreshChat(false).catch(() => {}); }, 1000);
 setInterval(tick, 1000);
 
 // Uninstall: asked once more, then gone (and so is this page's agent).

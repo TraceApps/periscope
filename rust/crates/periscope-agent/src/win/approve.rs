@@ -6,9 +6,10 @@
 //! SYSTEM window (UIPI), as it does the system's own boxes. Where a task
 //! dialog can't be shown, the system's Yes/No box (WTSSendMessage).
 //!
-//! Notices and chat messages are the tray icon's notifications, which a
-//! click opens (the chat, for a message); with no tray (a help session in
-//! its terminal), a box that needn't be answered.
+//! Notices are the tray icon's notifications, which a click opens; with no
+//! tray (a help session in its terminal), a box that needn't be answered.
+//! Chat messages are on the chat card (crate::card); these only where it
+//! can't be shown.
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -93,12 +94,13 @@ impl Approvals {
         rx
     }
 
-    /// A chat message from [from]: a notification that opens the
-    /// conversation ([open]) when clicked. There's no reply box in a
-    /// Windows notification for a program like this, so replies are typed
-    /// in the conversation.
-    pub fn chat(&self, from: &str, text: &str, _reply: Box<dyn Fn(String) + Send + Sync>, open: Option<String>) {
-        let _ = self.questions.send(Question::Tell { title: format!("Message from {from}"), body: text.to_owned(), open, boxed: true });
+    /// Chat messages ([title] and [body] from chat::State::note), where
+    /// the chat card can't be seen: a notification that opens the
+    /// conversation when clicked (the card, or [open], the chat page, where
+    /// there's none). There's no reply box in a Windows notification for a
+    /// program like this, so replies are typed in the conversation.
+    pub fn chat(&self, title: String, body: String, _reply: Box<dyn Fn(String) + Send + Sync>, open: Option<String>) {
+        let _ = self.questions.send(Question::Tell { title, body, open, boxed: true });
     }
 
     /// As [tell]: Windows' notifications go by themselves, so how long

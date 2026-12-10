@@ -120,7 +120,12 @@ impl ksni::Tray for Tray {
                 label: "Chat…".into(),
                 icon_name: "dialog-messages".into(),
                 visible: self.status.viewer.is_some(),
-                activate: Box::new(|t: &mut Self| open(&t.url.replace("/settings", "/chat"))),
+                // The chat card; the chat page where there's none.
+                activate: Box::new(|t: &mut Self| {
+                    if !crate::card::open() {
+                        open(&t.url.replace("/settings", "/chat"));
+                    }
+                }),
                 ..Default::default()
             }
             .into(),

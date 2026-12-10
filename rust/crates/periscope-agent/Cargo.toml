@@ -39,6 +39,9 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync"] 
 tiny_http = "0.12"
 futures-util = { version = "0.3", default-features = false }
 base64 = "0.22"
+# The chat card at the computer (src/card): egui laid out and drawn by the
+# agent itself, on the CPU (no GPU or GL needed), in a winit window.
+egui = "0.38"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # H.264 in software where there's no VA-API (NVIDIA's own driver, most
@@ -60,6 +63,17 @@ zbus = { version = "5", default-features = false, features = ["tokio"] }
 # The tray icon (src/tray.rs), for KDE and the other freedesktop desktops.
 ksni = { version = "0.3", default-features = false, features = ["tokio"] }
 evdev = "0.13.2"
+# The chat card's window (src/card): X11 and Wayland, both loaded at run
+# time, so the agent still starts where neither is installed.
+winit = { version = "0.30", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen"] }
+egui-winit = { version = "0.38", default-features = false, features = ["wayland", "x11"] }
+raw-window-handle = "0.6"
+# Copy and paste in the chat card: arboard on its own connection (egui's
+# own Wayland clipboard shares winit's and can bring the card down).
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+# The card's pixels handed to the Wayland compositor on winit's own
+# connection (src/card/wayland.rs).
+wayland-backend = { version = "0.3", features = ["client_system"] }
 
 # Windows (src/windows/): the screen through DXGI, input through SendInput,
 # sound through WASAPI, the clipboard, the tray and the service, all with
@@ -121,8 +135,16 @@ vigem-client = "0.1"
 png = "0.18"
 # The Virtual Display Driver comes as a zip (display_support.rs).
 zip = { version = "8.6", default-features = false, features = ["deflate"] }
+# The chat card's window (src/card).
+winit = { version = "0.30", default-features = false, features = ["rwh_06"] }
+egui-winit = { version = "0.38", default-features = false, features = ["clipboard"] }
+raw-window-handle = "0.6"
 
 [build-dependencies]
 bindgen = "0.72"
 # The program's name, version and icon on Windows (build.rs).
 embed-resource = "3"
+
+[dev-dependencies]
+# Pictures of the chat card (src/card, the ignored pictures test).
+png = "0.18"

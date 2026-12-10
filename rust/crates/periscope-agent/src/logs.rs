@@ -824,7 +824,7 @@ fn civil(days: i64) -> (i64, u32, u32) {
 
 /// Seconds local time is ahead of UTC at [t].
 #[cfg(target_os = "linux")]
-fn utc_offset(t: SystemTime) -> i64 {
+pub(crate) fn utc_offset(t: SystemTime) -> i64 {
     let at = seconds(t) as libc::time_t;
     // SAFETY: localtime_r only writes the tm given.
     unsafe {
@@ -834,7 +834,7 @@ fn utc_offset(t: SystemTime) -> i64 {
 }
 
 #[cfg(windows)]
-fn utc_offset(_t: SystemTime) -> i64 {
+pub(crate) fn utc_offset(_t: SystemTime) -> i64 {
     use windows::Win32::System::SystemInformation::{GetLocalTime, GetSystemTime};
     // SAFETY: both only return the time.
     let (here, utc) = unsafe { (GetLocalTime(), GetSystemTime()) };
@@ -849,7 +849,7 @@ fn utc_offset(_t: SystemTime) -> i64 {
 }
 
 #[cfg(not(any(target_os = "linux", windows)))]
-fn utc_offset(_t: SystemTime) -> i64 {
+pub(crate) fn utc_offset(_t: SystemTime) -> i64 {
     0
 }
 

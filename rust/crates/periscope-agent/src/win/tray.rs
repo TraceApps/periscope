@@ -524,7 +524,12 @@ fn command(id: usize, status: &Status) {
         return stop_file(*key);
     }
     match id {
-        ID_CHAT => open(&format!("{}#chat", tray.url)),
+        // The chat card; the chat page where there's none.
+        ID_CHAT => {
+            if !crate::card::open() {
+                open(&tray.url.replace("/settings", "/chat"));
+            }
+        }
         ID_SETTINGS => open(&tray.url),
         ID_UNINSTALL => open(&format!("{}#uninstall", tray.url)),
         ID_CODE => {
@@ -591,7 +596,10 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
                 && let Some(t) = TRAY.get()
                 && let Some(url) = t.last_open.lock().unwrap().take()
             {
-                open(&url);
+                // A chat message's: the chat card, where there is one.
+                if !(url.ends_with("/chat") && crate::card::open()) {
+                    open(&url);
+                }
             }
             LRESULT(0)
         }

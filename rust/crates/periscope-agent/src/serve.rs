@@ -82,8 +82,10 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
         Mode::Service { port } => *port,
         Mode::Help { .. } => 0,
     };
-    // Chat with whoever's connected (see crate::chat).
+    // Chat with whoever's connected (see crate::chat), on the chat card
+    // at the computer (crate::card) where a window can be made.
     let chat: crate::chat::Chat = Arc::default();
+    crate::card::init(chat.clone(), crate::access::chat_sound);
     let settings = Arc::new(settings::Settings::new(port, about.clone(), identity.fingerprint(), chat.clone()));
     let status = settings.status.clone();
     let (tx, rx) = channel();
@@ -140,6 +142,7 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
             );
             // A reply typed in this window.
             let typed = chat.clone();
+            let waiting_for = helper.clone();
             std::thread::Builder::new().name("chat".into()).spawn(move || {
                 for line in std::io::stdin().lines().map_while(Result::ok) {
                     // Every file on its way stopped (said when one starts).
@@ -149,8 +152,13 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
                         println!("{}", if going == 0 { "No file is on its way." } else { "Stopped." });
                         continue;
                     }
-                    if typed.lock().unwrap().from_here(&line).is_none() {
-                        continue;
+                    let waiting = {
+                        let mut chat = typed.lock().unwrap();
+                        chat.from_here(&line).is_some() && !chat.connected
+                    };
+                    // Kept until they're here, and said so.
+                    if waiting {
+                        println!("Waiting for {waiting_for}. It goes when they connect.");
                     }
                 }
             })?;
@@ -182,9 +190,31 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
     )
 }
 
+/// A new message from the viewer, shown at the computer: on the chat card,
+/// with a notification as well only where the card may not be seen (none
+/// here, or a desktop that may put it behind other windows). The
+/// notification counts a burst ("3 new messages"), so none is lost by the
+/// next replacing it; its reply box and Open go to the same conversation.
+fn chat_arrived(talk: &Talk, approvals: Option<&approve::Approvals>) {
+    if crate::card::arrived() == crate::card::Shown::Surely {
+        return;
+    }
+    let Some(a) = approvals else { return };
+    let Some((title, body)) = talk.chat.lock().unwrap().note() else { return };
+    let replies = talk.chat.clone();
+    a.chat(
+        title,
+        body,
+        Box::new(move |reply| {
+            replies.lock().unwrap().from_here(&reply);
+        }),
+        talk.page.clone(),
+    );
+}
+
 /// Chat (see crate::chat) as the stream loop has it: the conversation, the
-/// page it's on at the computer (a service's settings page), and whether
-/// it's shown in a terminal (a help session's).
+/// page it's on at the computer (a service's chat page, where there's no
+/// card), and whether it's shown in a terminal (a help session's).
 struct Talk {
     chat: crate::chat::Chat,
     page: Option<String>,
@@ -1733,6 +1763,8 @@ fn stream(
     talk: Talk,
 ) -> Result<()> {
     about.chat = true;
+    // Sent, Seen and typing, both ways (see crate::chat).
+    about.chat_live = true;
     about.game_mode = true;
     boost::picture_thread();
     // Finer timers and full speed while someone's here (see crate::boost).
@@ -2054,6 +2086,8 @@ fn stream(
             }
             *BELL.lock().unwrap() = None;
             boosted = None;
+            // The chat card says they've gone (and goes a few seconds later).
+            talk.chat.lock().unwrap().left();
             // Nobody to hear it, or paste it.
             while sound.as_ref().is_some_and(|s| s.try_recv().is_ok()) {}
             while clipboard.as_ref().is_some_and(|c| c.changes.try_recv().is_ok()) {}
@@ -2327,18 +2361,17 @@ fn stream(
                                 if talk.terminal {
                                     println!("\n{}: {}", m.from, m.text);
                                 }
-                                if let Some(a) = &approvals {
-                                    let replies = talk.chat.clone();
-                                    a.chat(
-                                        &m.from,
-                                        &m.text,
-                                        Box::new(move |reply| {
-                                            replies.lock().unwrap().from_here(&reply);
-                                        }),
-                                        talk.page.clone(),
-                                    );
-                                }
+                                chat_arrived(&talk, approvals.as_ref());
                             }
+                        } else if let InputEvent::ChatAck(id) = ev {
+                            // Sent: the viewer has the message from here.
+                            if talk.chat.lock().unwrap().acked(&id) && talk.terminal {
+                                println!("Sent");
+                            }
+                        } else if let InputEvent::ChatSeen(id) = ev {
+                            talk.chat.lock().unwrap().seen_by_viewer(&id);
+                        } else if let InputEvent::ChatTyping(on) = ev {
+                            talk.chat.lock().unwrap().their_typing(on, Instant::now());
                         } else if let InputEvent::CodecPref(pref) = ev {
                             if pref != v.codec_pref {
                                 logln!("the viewer prefers {pref}");
@@ -2605,6 +2638,15 @@ fn stream(
                 let out = input::ChatMessage { id: m.id.clone(), from: m.from.clone(), text: m.text.clone(), at: m.at };
                 if !matches!(ch.write(false, input::chat_message(&out).as_bytes()), Ok(true)) {
                     chat.to_send.push_front(m);
+                    break;
+                }
+            }
+            // Seen and typing, after the messages they follow.
+            while chat.to_send.is_empty()
+                && let Some(line) = chat.to_say.pop_front()
+            {
+                if !matches!(ch.write(false, line.as_bytes()), Ok(true)) {
+                    chat.to_say.push_front(line);
                     break;
                 }
             }

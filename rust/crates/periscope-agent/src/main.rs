@@ -12,6 +12,7 @@ mod access;
 use periscope_stream::adapt;
 mod capture;
 mod carry;
+mod card;
 mod chat;
 mod power;
 mod decode;

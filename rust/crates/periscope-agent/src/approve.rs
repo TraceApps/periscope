@@ -2,9 +2,9 @@
 //! Deny, through the freedesktop notification service that KDE, GNOME and
 //! the rest provide. Nobody answering within a minute is a no.
 //!
-//! Chat messages come the same way (see crate::chat): with a reply box in
-//! the notification where the desktop has one (KDE Plasma's inline reply),
-//! and Open Chat for the conversation.
+//! Chat messages come the same way where the chat card (crate::card) can't
+//! be seen: with a reply box in the notification where the desktop has one
+//! (KDE Plasma's inline reply), and Open for the conversation.
 
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -47,14 +47,15 @@ struct Question {
 const NOTICE: Duration = Duration::from_secs(10);
 
 /// A chat message shown at the computer: a reply typed in its notification
-/// goes to [reply]; Open Chat opens [open], the conversation.
+/// goes to [reply]; Open opens the chat card, or [open] (the chat page)
+/// where there's none.
 struct ChatNote {
     reply: Box<dyn Fn(String) + Send + Sync>,
     open: Option<String>,
 }
 
 /// The last chat message's notification, replaced by the next, so they
-/// don't pile up.
+/// don't pile up (the next counts them: "3 new messages").
 static LAST_CHAT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 /// The same for files on their way.
 static LAST_FILES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -143,12 +144,13 @@ impl Approvals {
         rx
     }
 
-    /// A chat message from [from] at the computer: a reply typed in its
-    /// notification goes to [reply]; its Open Chat opens [open].
-    pub fn chat(&self, from: &str, text: &str, reply: Box<dyn Fn(String) + Send + Sync>, open: Option<String>) {
+    /// Chat messages at the computer ([title] and [body] from
+    /// chat::State::note): a reply typed in the notification goes to
+    /// [reply]; its Open opens the chat card, or [open] where there's none.
+    pub fn chat(&self, title: String, body: String, reply: Box<dyn Fn(String) + Send + Sync>, open: Option<String>) {
         let _ = self.questions.send(Question {
-            title: format!("Message from {from}"),
-            body: text.to_owned(),
+            title,
+            body,
             code: None,
             answer: None,
             chat: Some(ChatNote { reply, open }),
@@ -310,8 +312,8 @@ async fn files(conn: &zbus::Connection, title: &str, body: &str) -> Result<()> {
     }
 }
 
-/// A chat message as a notification, in place of the last one: a reply box
-/// in it where the desktop has one, Open Chat where there's a page for the
+/// A chat message as a notification, in place of the last one (which it
+/// counts): a reply box in it where the desktop has one, and Open for the
 /// conversation. Listened to until it's closed, or for ten minutes.
 async fn chat(conn: &zbus::Connection, title: &str, body: &str, note: ChatNote) -> Result<()> {
     use std::sync::atomic::Ordering;
@@ -335,9 +337,7 @@ async fn chat(conn: &zbus::Connection, title: &str, body: &str, note: ChatNote) 
     if inline {
         buttons.extend(["inline-reply", "Reply"]);
     }
-    if note.open.is_some() {
-        buttons.extend(["open", "Open Chat"]);
-    }
+    buttons.extend(["open", "Open"]);
     let markup = caps.iter().any(|c| c == "body-markup");
     let body = if markup {
         body.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
@@ -375,7 +375,9 @@ async fn chat(conn: &zbus::Connection, title: &str, body: &str, note: ChatNote) 
             Some(m) = actions.next() => {
                 let (n, key): (u32, String) = m.body().deserialize()?;
                 if n == id && key == "open" {
-                    if let Some(url) = &note.open {
+                    if !crate::card::open()
+                        && let Some(url) = &note.open
+                    {
                         crate::tray::open(url);
                     }
                     return Ok(());

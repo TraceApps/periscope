@@ -1,0 +1,266 @@
+//! The chat card at the computer: a small window the agent draws itself
+//! (egui, on the CPU, see raster.rs), bottom right, above other windows
+//! where the desktop allows it, that never takes the keyboard by itself.
+//! It opens on the first message from the viewer, holds the whole
+//! conversation with a reply box, minimizes to a pill with the latest line
+//! and how many are unread (which new messages update, rather than open
+//! the card again), and closes a few seconds after the viewer leaves,
+//! saying so.
+//!
+//! Where no window can be made (no desktop session, a system service), the
+//! notification and the chat page stand in, as before (see serve.rs).
+
+#[cfg(target_os = "linux")]
+mod kwin;
+mod present;
+pub mod raster;
+mod sound;
+pub mod ui;
+mod window;
+
+use std::sync::{Mutex, OnceLock};
+
+use winit::event_loop::EventLoopProxy;
+
+use crate::chat::Chat;
+use window::Wake;
+
+/// How sure it is that the person here sees a new message.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Shown {
+    /// On the card, which this desktop keeps above other windows.
+    Surely,
+    /// On the card, which may be behind other windows (Wayland desktops
+    /// other than KDE Plasma place and stack it themselves).
+    Maybe,
+    /// No card here: the notification is all there is.
+    No,
+}
+
+enum Avail {
+    NotYet,
+    Running { proxy: EventLoopProxy<Wake>, keeps_above: bool },
+    Gone,
+}
+
+struct Shared {
+    chat: Chat,
+    sound: fn() -> bool,
+    avail: Mutex<Avail>,
+}
+
+static CARD: OnceLock<Shared> = OnceLock::new();
+
+/// The card for [chat], with [sound] saying whether a new message plays
+/// the soft sound. Nothing opens until a message arrives (or the tray's
+/// Chat asks), so an agent with no desktop starts as before.
+pub fn init(chat: Chat, sound: fn() -> bool) {
+    if CARD.set(Shared { chat, sound, avail: Mutex::new(Avail::NotYet) }).is_ok() {
+        crate::chat::on_change(|| {
+            wake(Wake::Changed);
+        });
+    }
+}
+
+fn wake(w: Wake) -> bool {
+    let Some(s) = CARD.get() else { return false };
+    match &*s.avail.lock().unwrap() {
+        Avail::Running { proxy, .. } => proxy.send_event(w).is_ok(),
+        _ => false,
+    }
+}
+
+/// Why no card can be made here, when that's plain without trying.
+fn impossible() -> Option<&'static str> {
+    if std::env::var_os("PERISCOPE_NO_CHAT_CARD").is_some() {
+        return Some("turned off (PERISCOPE_NO_CHAT_CARD)");
+    }
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("DISPLAY").is_none() && std::env::var_os("WAYLAND_DISPLAY").is_none() {
+        return Some("no desktop session here (no DISPLAY or WAYLAND_DISPLAY)");
+    }
+    #[cfg(windows)]
+    if crate::win::paths::service_mode() {
+        return Some("the service has no window in a person's session");
+    }
+    None
+}
+
+/// The card's thread, started the first time: whether the desktop keeps it
+/// above other windows, or None when there's no card here (said once in
+/// the log, with why).
+fn running() -> Option<bool> {
+    let s = CARD.get()?;
+    let mut avail = s.avail.lock().unwrap();
+    match &*avail {
+        Avail::Running { keeps_above, .. } => Some(*keeps_above),
+        Avail::Gone => None,
+        Avail::NotYet => {
+            if let Some(why) = impossible() {
+                logln!("no chat card: {why}; chat messages show as notifications");
+                *avail = Avail::Gone;
+                return None;
+            }
+            match window::start(s.chat.clone(), s.sound) {
+                Ok((proxy, keeps_above)) => {
+                    logln!("chat card ready{}", if keeps_above { "" } else { " (this desktop may put it behind other windows)" });
+                    *avail = Avail::Running { proxy, keeps_above };
+                    Some(keeps_above)
+                }
+                Err(e) => {
+                    logln!("no chat card: {e:#}; chat messages show as notifications");
+                    *avail = Avail::Gone;
+                    None
+                }
+            }
+        }
+    }
+}
+
+/// A new message from the viewer: the card opens without taking the
+/// keyboard (or comes back from its pill), with the soft sound.
+pub fn arrived() -> Shown {
+    match running() {
+        Some(keeps_above) if wake(Wake::Arrived) => {
+            if keeps_above {
+                Shown::Surely
+            } else {
+                Shown::Maybe
+            }
+        }
+        _ => Shown::No,
+    }
+}
+
+/// The person here asked for the conversation (the tray's Chat, a
+/// notification's Open): the card, with the keyboard in its reply box.
+/// False when there's no card here.
+pub fn open() -> bool {
+    running().is_some() && wake(Wake::Open)
+}
+
+/// The card's event loop ended (the desktop went): no card from now on.
+fn stopped() {
+    if let Some(s) = CARD.get() {
+        *s.avail.lock().unwrap() = Avail::Gone;
+    }
+}
+
+/// The card's window couldn't be made: the notifications stand in.
+fn failed() {
+    stopped();
+}
+
+#[cfg(test)]
+/// The card laid out and drawn off screen, at [scale] pixels per point:
+/// for the tests and for pictures of it. [minimized]: the pill.
+pub fn render(view: &ui::View, minimized: bool, draft: &str, scale: f32, time: f64) -> raster::Canvas {
+    let ctx = egui::Context::default();
+    ui::setup(&ctx);
+    let mut canvas = raster::Canvas::default();
+    let mut draft = draft.to_owned();
+    let mut size = egui::vec2(if minimized { ui::pill_width(&ctx, view) } else { ui::WIDTH }, if minimized { ui::PILL_HEIGHT } else { ui::MOST_HEIGHT });
+    // A few passes: the fonts load in the first, and the card's height
+    // follows what it shows.
+    for pass in 0..4 {
+        if minimized {
+            size.x = ui::pill_width(&ctx, view);
+        }
+        let mut input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+            time: Some(time),
+            ..Default::default()
+        };
+        input.viewports.entry(egui::ViewportId::ROOT).or_default().native_pixels_per_point = Some(scale);
+        let mut wants = size.y;
+        let mut output = ctx.run_ui(input, |ui| {
+            let out = if minimized { ui::pill(ui, view) } else { ui::card(ui, view, &mut draft, time) };
+            wants = out.wants;
+        });
+        let (w, h) = ((size.x * scale).round() as usize, (size.y * scale).round() as usize);
+        canvas.begin(w, h);
+        canvas.set_textures(&mut output.textures_delta);
+        let primitives = ctx.tessellate(std::mem::take(&mut output.shapes), output.pixels_per_point);
+        canvas.paint(&primitives, output.pixels_per_point);
+        canvas.free_textures(&mut output.textures_delta);
+        if pass >= 1 && (wants - size.y).abs() < 0.5 {
+            break;
+        }
+        size.y = wants;
+    }
+    canvas
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::chat::{Delivery, Message};
+
+    pub(crate) fn sample(delivery: Option<Delivery>, typing: bool) -> ui::View {
+        let m = |id: &str, here: bool, text: &str, at: u64| Message {
+            id: id.into(),
+            from: if here { "Sam".into() } else { "Jodie Rivera".into() },
+            here,
+            text: text.into(),
+            at,
+            sent: true,
+        };
+        ui::View {
+            name: "Jodie Rivera".into(),
+            device: Some("Jodie's Tab S9 Ultra".into()),
+            connected: true,
+            messages: vec![
+                m("a", false, "Hey, I'm on your screen now. Can you save what you're working on? I need to restart for the update.", 1_765_403_000),
+                m("b", true, "One sec, saving now", 1_765_403_060),
+            ],
+            delivery,
+            typing,
+            unread: 0,
+        }
+    }
+
+    /// The card drawn: something on it, its corners left clear.
+    #[test]
+    fn the_card_draws_with_round_corners() {
+        let canvas = render(&sample(Some(Delivery::Seen), true), false, "", 1.0, 0.3);
+        assert_eq!(canvas.width, 320);
+        assert!(canvas.height >= ui::LEAST_HEIGHT as usize && canvas.height <= ui::MOST_HEIGHT as usize);
+        assert_eq!(canvas.pixels[0][3], 0, "the corner is clear");
+        let middle = canvas.pixels[canvas.height / 2 * canvas.width + 160];
+        assert_eq!(middle[3], 255, "the card is solid");
+        let pill = render(&ui::View { unread: 2, ..sample(None, false) }, true, "", 1.0, 0.0);
+        assert_eq!(pill.height, ui::PILL_HEIGHT as usize);
+        assert!(pill.width > 100 && pill.width < 320);
+    }
+
+    /// Pictures of the card (PERISCOPE_CARD_PNG=dir), to look at.
+    #[test]
+    #[ignore]
+    fn pictures() {
+        let dir = std::path::PathBuf::from(std::env::var("PERISCOPE_CARD_PNG").expect("PERISCOPE_CARD_PNG=dir"));
+        let save = |name: &str, c: &raster::Canvas| {
+            let file = std::fs::File::create(dir.join(name)).unwrap();
+            let mut enc = png::Encoder::new(std::io::BufWriter::new(file), c.width as u32, c.height as u32);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            let mut w = enc.write_header().unwrap();
+            // Unpremultiplied, as PNG keeps it.
+            let data: Vec<u8> = c
+                .pixels
+                .iter()
+                .flat_map(|p| {
+                    let a = p[3];
+                    if a == 0 { [0, 0, 0, 0] } else { [0, 1, 2].map(|k| (u16::from(p[k]) * 255 / u16::from(a)) as u8).into_iter().chain([a]).collect::<Vec<_>>().try_into().unwrap() }
+                })
+                .collect();
+            w.write_image_data(&data).unwrap();
+        };
+        for scale in [1.0, 2.0] {
+            save(&format!("card-seen-typing@{scale}.png"), &render(&sample(Some(Delivery::Seen), true), false, "", scale, 0.3));
+            save(&format!("card-sending@{scale}.png"), &render(&sample(Some(Delivery::Sending), false), false, "Thanks, restarting", scale, 0.0));
+            save(&format!("pill@{scale}.png"), &render(&ui::View { unread: 2, ..sample(None, false) }, true, "", scale, 0.0));
+            let gone = ui::View { connected: false, ..sample(Some(Delivery::Sent), false) };
+            save(&format!("card-gone@{scale}.png"), &render(&gone, false, "", scale, 0.0));
+        }
+    }
+}
