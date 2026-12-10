@@ -4,11 +4,15 @@
 <script>
   import { t } from './i18n.js';
   import { api } from './api.js';
-  import Segmented from './Segmented.svelte';
+  import Select from './Select.svelte';
   import PasswordInput from './PasswordInput.svelte';
   import Spinner from './Spinner.svelte';
   import LoadError from './LoadError.svelte';
   import { toast } from './toast.svelte.js';
+
+  // bare: in a phone's sheet (its title is the sheet's), without the
+  // card; onSaved: after a save, as to close it.
+  let { bare = false, onSaved = null } = $props();
 
   let loaded = $state(false);
   let locked = $state(false);
@@ -66,6 +70,7 @@
       await api('PUT', '/alerts', body);
       toast(t('manageSaved'));
       await load();
+      if (e) onSaved?.();
     } catch (err) {
       error = err.message;
     }
@@ -94,8 +99,8 @@
   }
 </script>
 
-<section class="card panel" aria-labelledby="alerts">
-  <h2 id="alerts">{t('adminAlerts')}</h2>
+<section class={bare ? 'bare' : 'card panel'} aria-labelledby={bare ? null : 'alerts'}>
+  {#if !bare}<h2 id="alerts">{t('adminAlerts')}</h2>{/if}
   <p class="muted">{t('adminAlertsBody')}</p>
   {#if locked}
     <p class="lock" role="status">{t('adminAlertsLocked')}</p>
@@ -114,8 +119,9 @@
         {/if}
       </div>
       <div class="field">
-        <span class="label">{t('adminAlertsFormat')}</span>
-        <Segmented small label={t('adminAlertsFormat')} value={format} disabled={locked} onchange={(v) => (format = v)}
+        <label for="alert-format">{t('adminAlertsFormat')}</label>
+        <!-- A dropdown, as the app's: six don't fit a phone's row. -->
+        <Select id="alert-format" label={t('adminAlertsFormat')} value={format} disabled={locked} onchange={(v) => (format = v)}
           options={[{ value: 'ntfy', label: 'ntfy' }, { value: 'gotify', label: 'Gotify' }, { value: 'apprise', label: 'Apprise' }, { value: 'discord', label: 'Discord' }, { value: 'slack', label: 'Slack' }, { value: 'generic', label: 'JSON' }]} />
       </div>
       {#if format === 'ntfy' || format === 'apprise'}
@@ -159,6 +165,7 @@
 </section>
 
 <style>
+  .bare { display: flex; flex-direction: column; gap: var(--s4); }
   form { display: flex; flex-direction: column; gap: var(--s4); }
   .field { display: flex; flex-direction: column; gap: var(--s2); font-size: var(--fs-meta); font-weight: 600; min-width: 0; }
   .field.narrow { max-width: 260px; }

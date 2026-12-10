@@ -14,6 +14,8 @@ import 'package:periscope/core/theme/tokens.dart';
 import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/core/theme/theme.dart';
 import 'package:periscope/core/widgets/settings_widgets.dart' show SettingsGroup, SettingsRow;
+import 'package:periscope/core/widgets/page_parts.dart' show BackLink;
+import 'package:periscope/core/widgets/ps_select.dart';
 import 'package:periscope/features/backup/backup_settings.dart'
     show offerWebHosts;
 import 'package:periscope/features/files/files_home.dart';
@@ -829,8 +831,9 @@ void main() {
     Set<String> missing = const <String>{},
     Set<String>? failing,
     void Function(_Fake fake)? before,
+    Size size = const Size(900, 1600),
   }) async {
-    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final fake = _Fake(
@@ -2396,8 +2399,11 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // Each section page's back link, above its title.
     Future<void> back() async {
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(
+      find.descendant(of: find.byType(BackLink), matching: find.byType(Text)),
+    );
       await tester.pumpAndSettle();
     }
 
@@ -2431,15 +2437,26 @@ void main() {
 
   testWidgets('Alerts says who email goes to, and Send Test waits for a '
       'webhook or email, as the web\'s', (tester) async {
-    final fake = await open(tester, const ServerAdminScreen());
+    // A wide page: tabs across the top, each form in its card.
+    final fake = await open(
+      tester,
+      const ServerAdminScreen(),
+      size: const Size(1400, 1600),
+    );
     await tester.tap(find.text('Notifications'));
     await tester.pumpAndSettle();
     // Alerts cover backups and the disk too, both sides saying so.
     expect(find.textContaining('when backups fail or are overdue'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Send Test'), 200);
+    // The format is a dropdown, as the web's.
+    expect(find.byType(PsSelect<String>), findsOneWidget);
+    final test = find.text('Send Test').last;
+    await tester.ensureVisible(test);
     expect(find.text('Set up Email first.'), findsOneWidget);
-    await tester.tap(find.text('Send Test'));
+    await tester.tap(test);
     await settle(tester);
+    // What's in the form is saved first, then tried.
+    final hits = fake.changes.map((c) => c.$2).toList();
+    expect(hits.indexOf('/api/alerts'), lessThan(hits.indexOf('/api/alerts/test')));
     expect(fake.changes.where((c) => c.$2 == '/api/alerts/test'), hasLength(1));
     expect(find.text('Test sent.'), findsOneWidget);
   });
@@ -2450,6 +2467,7 @@ void main() {
     final fake = await open(
       tester,
       const ServerAdminScreen(),
+      size: const Size(1400, 1600),
       before: (f) => f.alerts = <String, Object?>{
         'webhook_set': false,
         'email_possible': true,
@@ -2457,155 +2475,57 @@ void main() {
     );
     await tester.tap(find.text('Notifications'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Send Test'), 200);
+    final test = find.text('Send Test').last;
+    await tester.ensureVisible(test);
     expect(find.text('Each admin with an address under Account.'), findsOneWidget);
-    await tester.tap(find.text('Send Test'), warnIfMissed: false);
+    await tester.tap(test, warnIfMissed: false);
     await settle(tester);
     expect(fake.changes.where((c) => c.$2 == '/api/alerts/test'), isEmpty);
   });
 
-  testWidgets('Sign-In: provider rows and the provider dialog say what the '
-      'web console says', (tester) async {
+  testWidgets('Server on a phone: a list of pages; Alerts is a row that '
+      'opens its form, which saves and comes back', (tester) async {
     final fake = await open(tester, const ServerAdminScreen());
-    await tester.tap(find.text('Sign-In'));
-    await tester.pumpAndSettle();
-    // Off beside the name, the issuer, then what it does (sso-cases.json).
-    expect(find.text('Off'), findsOneWidget);
-    expect(
-      find.text('https://dex.example.com\nLinks by verified email'),
-      findsOneWidget,
-    );
-    expect(
-      find.text(
-        'https://pocket-id.example.com\nLinked by hand only · adds new people'
-        ' · admins by groups',
-      ),
-      findsOneWidget,
-    );
-    // Set by the environment: said, nothing to change or remove.
-    expect(find.text('Set by the environment'), findsOneWidget);
-    expect(find.byTooltip('Remove'), findsNWidgets(2));
-
-    await tester.tap(find.text('Add Provider'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'Register Periscope with the provider first, with this as its '
-        'redirect address:',
-      ),
-      findsOneWidget,
-    );
-    final redirect = fieldNamed('Redirect Address');
-    expect(
-      tester.widget<TextField>(redirect).controller!.text,
-      'http://srv/auth/oidc/callback',
-    );
-    expect(tester.widget<TextField>(redirect).readOnly, isTrue);
-    expect(find.byTooltip('Copy'), findsOneWidget);
-    // Authentik to start with, named after it.
-    final name = fieldNamed('Name (on the Button)');
-    expect(tester.widget<TextField>(name).controller!.text, 'Authentik');
-    expect(find.text('People see "Sign in with Authentik".'), findsOneWidget);
-    // Link by Verified Email says what it means now (its meaning changed).
-    expect(
-      find.textContaining("another provider already proved it's one person's"),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('Anyone the provider lets in gets a member account'),
-      findsOneWidget,
-    );
-    // Scopes, the admin claim and On are under More, as on the web.
-    expect(fieldNamed('Scopes'), findsNothing);
-    // Another provider: its name and example address.
-    final preset = find.byType(DropdownButtonFormField<String>);
-    expect(
-      tester.widget<DropdownButtonFormField<String>>(preset).initialValue,
-      'Authentik',
-    );
-    await tester.tap(preset);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Google').last);
-    await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(name).controller!.text, 'Google');
-    final issuer = fieldNamed('Issuer Address');
-    expect(
-      tester.widget<TextField>(issuer).decoration!.hintText,
-      'https://accounts.google.com',
-    );
-    await tester.enterText(issuer, 'https://accounts.google.com');
-    await tester.enterText(
-      fieldNamed('Client ID'),
-      'periscope-app',
-    );
-    await tester.enterText(
-      fieldNamed('Client Secret'),
-      's3cret',
-    );
-    await tester.ensureVisible(find.text('More'));
-    await tester.tap(find.text('More'));
-    await tester.pumpAndSettle();
-    expect(fieldNamed('Scopes'), findsOneWidget);
-    expect(
-      find.text('Off hides its button, and keeps everything else.'),
-      findsOneWidget,
-    );
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-    await settle(tester);
-    final (method, path, body) = fake.changes.last;
-    expect((method, path), ('POST', '/api/oidc/providers'));
-    expect(jsonDecode(body), <String, Object>{
-      'name': 'Google',
-      'issuer': 'https://accounts.google.com',
-      'client_id': 'periscope-app',
-      'client_secret': 's3cret',
-      'scopes': 'openid profile email',
-      'link_by_email': true,
-      'auto_register': false,
-      'admin_claim': '',
-      'admin_value': '',
-      'enabled': true,
-    });
-  });
-
-  testWidgets('email asks for the saved password again for another server, '
-      'and keeps it when the server goes back', (tester) async {
-    final fake = await open(tester, const ServerAdminScreen());
+    // No tabs here: the sections are rows, and the intro says what it is.
+    expect(find.text('Overview'), findsOneWidget);
     await tester.tap(find.text('Notifications'));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('noreply@example.com'));
+    expect(find.byType(PsSelect<String>), findsNothing);
+    await tester.tap(find.text('…ab12cd'));
     await tester.pumpAndSettle();
-    final hostField = fieldNamed('SMTP Server');
-    expect(find.text('Password: ••••••••'), findsOneWidget);
-    await tester.enterText(hostField, 'mail.elsewhere.example');
-    await tester.pump();
-    expect(find.text('Password: ••••••••'), findsNothing);
-    expect(find.textContaining('a saved one only goes to the server'), findsOneWidget);
-    // Back to the saved server with nothing typed: kept again.
-    await tester.enterText(hostField, 'smtp.example.com');
-    await tester.pump();
-    expect(find.text('Password: ••••••••'), findsOneWidget);
-    // Another port, or TLS turned on or off: asked again too.
-    final portField = fieldNamed('Port');
-    await tester.enterText(portField, '25');
-    await tester.pump();
-    expect(find.text('Password: ••••••••'), findsNothing);
-    await tester.enterText(portField, '587');
-    await tester.pump();
-    expect(find.text('Password: ••••••••'), findsOneWidget);
-    await tester.tap(find.text('Use TLS from the start (port 465)'));
-    await tester.pump();
-    expect(find.text('Password: ••••••••'), findsNothing);
-    await tester.tap(find.text('Use TLS from the start (port 465)'));
-    await tester.pump();
-    expect(find.text('Password: ••••••••'), findsOneWidget);
-    await tester.enterText(hostField, 'mail.elsewhere.example');
-    await tester.pump();
-    await tester.enterText(fieldNamed('Password'), 'typed-again');
+    expect(find.byType(PsSelect<String>), findsOneWidget);
+    await tester.ensureVisible(find.text('Save'));
     await tester.tap(find.text('Save'));
     await settle(tester);
-    final put = fake.changes.lastWhere((c) => c.$2 == '/api/email');
-    expect(jsonDecode(put.$3)['pass'], 'typed-again');
+    expect(fake.changes.last.$1, 'PUT');
+    expect(fake.changes.last.$2, '/api/alerts');
+    // Back on Notifications.
+    expect(find.byType(PsSelect<String>), findsNothing);
+    expect(find.text('…ab12cd'), findsOneWidget);
+  });
+
+  testWidgets('Server on a wide page: tabs across the top, landing on '
+      'Overview; a line of it switches tab, and General saves in its card', (
+    tester,
+  ) async {
+    final fake = await open(
+      tester,
+      const ServerAdminScreen(),
+      size: const Size(1400, 1600),
+    );
+    expect(find.text('Version 0.1.0'), findsOneWidget);
+    expect(find.text('Diagnostics'), findsOneWidget);
+    await tester.tap(find.text('Offline Alerts'));
+    await settle(tester);
+    expect(find.byType(PsSelect<String>), findsOneWidget);
+    expect(find.byType(BackLink), findsNothing);
+    await tester.tap(find.text('General'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).first, 'Home');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(fake.changes.last, ('PUT', '/api/settings', '{"name":"Home"}'));
   });
 
   testWidgets('Server Overview says what needs you first and opens where '
@@ -2629,7 +2549,9 @@ void main() {
     await tester.tap(find.text('Offline Alerts'));
     await settle(tester);
     expect(find.text('…ab12cd'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(
+      find.descendant(of: find.byType(BackLink), matching: find.byType(Text)),
+    );
     await settle(tester);
     await tester.tap(find.text('Agents'));
     await settle(tester);

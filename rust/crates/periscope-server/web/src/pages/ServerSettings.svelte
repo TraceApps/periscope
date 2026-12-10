@@ -5,7 +5,7 @@
   import { t } from '../lib/i18n.js';
   import { bytes } from '../lib/health.js';
   import { api } from '../lib/api.js';
-  import { server } from '../lib/server.svelte.js';
+  import { server, ownBack } from '../lib/server.svelte.js';
   import SsoCard from '../lib/SsoCard.svelte';
   import EmailSettings from '../lib/EmailSettings.svelte';
   import AlertSettings from '../lib/AlertSettings.svelte';
@@ -14,6 +14,10 @@
   import ServerOverview from '../lib/ServerOverview.svelte';
   import Spinner from '../lib/Spinner.svelte';
   import LoadError from '../lib/LoadError.svelte';
+  import ChoiceCards from '../lib/ChoiceCards.svelte';
+  import Modal from '../lib/Modal.svelte';
+  import Icon from '../lib/Icon.svelte';
+  import { healthLines } from '../lib/health.js';
   import { toast } from '../lib/toast.svelte.js';
 
   let { onGo } = $props();
@@ -41,26 +45,54 @@
   // The page is a few short tabs rather than one long stack; the choice is
   // in the address, so a link or a reload comes back to it.
   const tabs = [
-    { key: 'overview', label: t('serverSectionOverview') },
-    { key: 'general', label: t('serverSectionGeneral') },
-    { key: 'sign-in', label: t('serverSectionSignIn') },
-    { key: 'notifications', label: t('serverSectionNotifications') },
-    { key: 'features', label: t('serverSectionFeatures') },
-    { key: 'connection', label: t('serverSectionConnection') },
-    { key: 'backups', label: t('manageBackups') },
-    { key: 'diagnostics', label: t('serverSectionDiagnostics') },
+    { key: 'overview', label: t('serverSectionOverview'), icon: 'heartbeat' },
+    { key: 'general', label: t('serverSectionGeneral'), icon: 'hard-drives', body: t('serverSectionGeneralBody') },
+    { key: 'sign-in', label: t('serverSectionSignIn'), icon: 'sign-in', body: t('serverSectionSignInBody') },
+    { key: 'notifications', label: t('serverSectionNotifications'), icon: 'bell-ringing', body: t('serverSectionNotificationsBody') },
+    { key: 'features', label: t('serverSectionFeatures'), icon: 'puzzle-piece', body: t('serverSectionFeaturesBody') },
+    { key: 'connection', label: t('serverSectionConnection'), icon: 'network', body: t('serverSectionConnectionBody') },
+    { key: 'backups', label: t('manageBackups'), icon: 'archive', body: t('manageBackupsBody') },
+    { key: 'diagnostics', label: t('serverSectionDiagnostics'), icon: 'stethoscope', body: t('serverSectionDiagnosticsBody') },
   ];
-  const fromHash = () => tabs.find((t) => `#${t.key}` === location.hash)?.key ?? 'overview';
-  let tab = $state(fromHash());
+  // The section in the address, or none (a phone's list of them).
+  const fromHash = () => tabs.find((t) => `#${t.key}` === location.hash)?.key ?? null;
+  let section = $state(fromHash());
   $effect(() => {
-    const changed = () => (tab = fromHash());
+    const changed = () => (section = fromHash());
     addEventListener('hashchange', changed);
     return () => removeEventListener('hashchange', changed);
   });
+  // A wide page: tabs across the top, landing on Overview. Narrower than
+  // the app's (the same width of page): a list of the sections, each a
+  // page further in with a way back, as the app's.
+  let width = $state(1200);
+  const listed = $derived(width < 920);
+  const tab = $derived(section ?? 'overview');
   function choose(key) {
-    tab = key;
-    history.replaceState(null, '', key === 'overview' ? location.pathname : `#${key}`);
+    section = key;
+    history.replaceState(null, '', key ? `#${key}` : location.pathname);
+    if (listed) scrollTo(0, 0);
   }
+  const current = $derived(tabs.find((x) => x.key === tab));
+  $effect(() => {
+    ownBack.on = listed && !!section;
+    return () => (ownBack.on = false);
+  });
+
+  // The list's Overview line says how it's doing, as the app's.
+  let health = $state(null);
+  $effect(() => { api('GET', '/health').then((h) => (health = h)).catch(() => {}); });
+  const needs = $derived(health ? healthLines(health).filter((l) => l.state === 'attention').length : 0);
+
+  // A phone's rows open their editor: the name, Email, Alerts.
+  let editing = $state(null);
+  let email = $state(null);
+  let alerts = $state(null);
+  function summaries() {
+    api('GET', '/email').then((e) => (email = e)).catch(() => {});
+    api('GET', '/alerts').then((a) => (alerts = a)).catch(() => {});
+  }
+  $effect(() => { if (listed && section === 'notifications') summaries(); });
 
   // Left and Right (Home and End) move between the tabs, as a tab list's do;
   // the picked one follows focus.
@@ -102,6 +134,7 @@
       info.name = name.trim() || null;
       server.name = info.name;
       toast(t('manageSaved'));
+      editing = null;
     } catch (err) {
       error = err.message;
     }
@@ -168,21 +201,50 @@
   });
 </script>
 
-<PageHead title={t('manageServerSettings')} intro={t('serverIntro')} />
+<div class="server" bind:clientWidth={width}>
+{#if listed && section}
+  <!-- A section on a phone: a page of its own, back to the list. -->
+  <PageHead back={t('manageServerSettings')} backHref={location.pathname} onBack={() => choose(null)} title={current.label} />
+{:else}
+  <PageHead title={t('manageServerSettings')} intro={t('serverIntro')} />
+{/if}
 
+{#if listed && !section}
+  <ul class="sections" aria-label={t('manageServerSettings')}>
+    {#each tabs as tb (tb.key)}
+      <li><a href="#{tb.key}" onclick={(e) => { e.preventDefault(); choose(tb.key); }}>
+        <Icon name={tb.icon} />
+        <span class="words"><span class="name">{tb.label}{#if tb.key === 'overview' && needs > 0}<Icon name="warning" size={18} />{/if}</span>
+          <span class="sub">{tb.key === 'overview' ? (health ? (needs > 0 ? t('healthNeedsYou', { count: needs }) : t('healthAllSet')) : '') : tb.body}</span></span>
+        <Icon name="caret-right" />
+      </a></li>
+    {/each}
+  </ul>
+{:else if !listed}
 <div class="tabs" class:more={moreTabs} role="tablist" aria-label={t('manageServerSettings')} bind:this={tabsEl} onscroll={measureTabs} onkeydown={tabKey}>
   {#each tabs as tb (tb.key)}
     <button type="button" role="tab" class="tab" id="tab-{tb.key}" aria-controls="tab-panel" class:on={tab === tb.key} aria-selected={tab === tb.key}
       tabindex={tab === tb.key ? 0 : -1} onclick={() => choose(tb.key)}>{tb.label}</button>
   {/each}
 </div>
+{/if}
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-{#if info}
-  <div class="cards" id="tab-panel" role="tabpanel" aria-labelledby="tab-{tab}">
+{#if info && (section || !listed)}
+  <div class="cards" class:one={listed} id="tab-panel" role={listed ? null : 'tabpanel'} aria-labelledby={listed ? null : `tab-${tab}`}>
     {#if tab === 'overview'}
     <ServerOverview onTab={choose} {onGo} />
+    {:else if tab === 'general' && listed}
+    <!-- A phone: a row that opens the field. -->
+    <ul class="sections">
+      <li><button type="button" onclick={() => { name = info.name ?? ''; editing = 'name'; }}>
+        <Icon name="identification-badge" />
+        <span class="words"><span class="name">{t('adminServerName')}</span></span>
+        <span class="value">{info.name ?? 'Periscope'}</span>
+        <Icon name="caret-right" />
+      </button></li>
+    </ul>
     {:else if tab === 'general'}
     <form class="card panel" onsubmit={save}>
       <h2>{t('adminServerName')}</h2>
@@ -200,20 +262,39 @@
     {:else if tab === 'sign-in'}
     <section class="card panel" aria-labelledby="security">
       <h2 id="security">{t('adminPasswords')}</h2>
-      <fieldset>
-        <legend>{t('adminPolicy')}</legend>
-        <label class="choice" class:on={policy === 'standard'}>
-          <input type="radio" bind:group={policy} value="standard" onchange={() => savePolicy('standard')}>
-          <span><strong>{t('adminPolicyStandard')}</strong><span class="muted">{t('adminPolicyStandardBody')}</span></span>
-        </label>
-        <label class="choice" class:on={policy === 'strong'}>
-          <input type="radio" bind:group={policy} value="strong" onchange={() => savePolicy('strong')}>
-          <span><strong>{t('adminPolicyStrong')}</strong><span class="muted">{t('adminPolicyStrongBody')}</span></span>
-        </label>
-      </fieldset>
+      <!-- Each policy with what it asks for, both in view, as the app's. -->
+      <ChoiceCards legend={t('adminPolicy')} value={policy} onchange={(v) => { policy = v; savePolicy(v); }}
+        options={[{ value: 'standard', title: t('adminPolicyStandard'), body: t('adminPolicyStandardBody') },
+          { value: 'strong', title: t('adminPolicyStrong'), body: t('adminPolicyStrongBody') }]} />
     </section>
 
     <SsoCard />
+    {:else if tab === 'notifications' && listed}
+    <!-- A phone: a row each, that opens its form. -->
+    <section class="group" aria-labelledby="email-row">
+      <h2 id="email-row" class="group-head">{t('adminEmail')}</h2>
+      <ul class="sections">
+        <li><button type="button" onclick={() => (editing = 'email')}>
+          <Icon name="envelope-simple" />
+          <span class="words"><span class="name">{t('adminEmail')}</span>
+            <span class="sub">{email ? (email.enabled ? t('adminEmailOn', { from: email.from }) : t('adminEmailOff')) : ''}</span></span>
+          <Icon name="caret-right" />
+        </button></li>
+      </ul>
+      <p class="foot">{email?.locked ? t('adminEmailLocked') : t('adminEmailBody')}</p>
+    </section>
+    <section class="group" aria-labelledby="alerts-row">
+      <h2 id="alerts-row" class="group-head">{t('adminAlerts')}</h2>
+      <ul class="sections">
+        <li><button type="button" onclick={() => (editing = 'alerts')}>
+          <Icon name="bell-ringing" />
+          <span class="words"><span class="name">{t('adminAlerts')}</span>
+            <span class="sub">{alerts ? (alerts.webhook_set ? alerts.webhook_hint : alerts.email ? t('adminAlertsEmail') : t('adminAlertsWebhookNone')) : ''}</span></span>
+          <Icon name="caret-right" />
+        </button></li>
+      </ul>
+      <p class="foot">{alerts?.locked ? t('adminAlertsLocked') : t('adminAlertsBody')}</p>
+    </section>
     {:else if tab === 'notifications'}
     <EmailSettings />
     <AlertSettings />
@@ -274,8 +355,37 @@
   </div>
 {:else if loadError}
   <LoadError error={loadError} onRetry={load} />
-{:else}
+{:else if !info}
   <Spinner />
+{/if}
+</div>
+
+{#if editing === 'name'}
+  <Modal title={t('adminServerName')} onClose={() => (editing = null)}>
+    {#snippet children()}
+      <form id="name-form" class="sheet" onsubmit={save}>
+        <p class="muted">{t('adminServerNameBody')}</p>
+        <div class="field">
+          <label for="server-name">{t('adminServerNameLabel')}</label>
+          <!-- svelte-ignore a11y_autofocus -->
+          <input id="server-name" bind:value={name} placeholder={t('adminServerNameHint')} maxlength="60" autocomplete="off" autofocus>
+          <span class="hint">{t('adminServerNameEmpty')}</span>
+        </div>
+      </form>
+    {/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button primary" form="name-form" disabled={busy || name.trim() === (info.name ?? '')}>{t('manageSave')}</button>
+    {/snippet}
+  </Modal>
+{:else if editing === 'email'}
+  <Modal title={t('adminEmail')} phoneFull onClose={() => { editing = null; summaries(); }}>
+    {#snippet children()}<EmailSettings bare onSaved={() => { editing = null; summaries(); }} />{/snippet}
+  </Modal>
+{:else if editing === 'alerts'}
+  <Modal title={t('adminAlerts')} phoneFull onClose={() => { editing = null; summaries(); }}>
+    {#snippet children()}<AlertSettings bare onSaved={() => { editing = null; summaries(); }} />{/snippet}
+  </Modal>
 {/if}
 
 <style>
@@ -287,6 +397,24 @@
   .tab.on { color: var(--accent); border-bottom-color: var(--accent); }
   .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-sm); }
   .cards { columns: 440px 2; column-gap: 20px; max-width: 1100px; }
+  .cards.one { columns: auto; max-width: 720px; }
+  /* A phone's list of sections (and a section's rows), as the app's. */
+  .sections { list-style: none; margin: 0 0 20px; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md);
+    background: var(--surface); overflow: hidden; }
+  .group .sections { margin-bottom: var(--s2); }
+  .sections li + li { border-top: 1px solid var(--border); }
+  .sections a, .sections button { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 10px var(--s4); border: 0;
+    background: none; color: var(--text); font: inherit; text-decoration: none; text-align: left; cursor: pointer; box-sizing: border-box; }
+  .sections a:hover, .sections button:hover { background: var(--raised); }
+  .sections :global(svg) { flex: none; color: var(--text-2); }
+  .words { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .name { display: inline-flex; align-items: center; gap: var(--s2); font-size: var(--fs-body); font-weight: 500; }
+  .name :global(svg) { color: var(--accent); }
+  .sub { font-size: var(--fs-meta); color: var(--text-2); overflow-wrap: anywhere; }
+  .value { font-size: var(--fs-body); color: var(--text-2); }
+  .group-head { margin: 0 var(--s1) var(--s2); font-size: var(--fs-meta); font-weight: 600; color: var(--text-2); }
+  .foot { margin: 0 var(--s1) 20px; font-size: var(--fs-meta); color: var(--text-3); }
+  .sheet { display: flex; flex-direction: column; gap: var(--s4); }
   /* Cards of different heights flow down their column, with no gaps between rows. */
   .cards > :global(*) { break-inside: avoid; margin-bottom: 20px; width: 100%; box-sizing: border-box; }
   .card h2 { font-size: var(--fs-name); }
@@ -297,17 +425,9 @@
   dd { display: flex; flex-direction: column; gap: var(--s1); margin: 0; min-width: 0; }
   .mono { font-family: var(--mono); font-size: var(--fs-meta); overflow-wrap: anywhere; }
   .warn { font-size: var(--fs-meta); color: var(--accent); }
-  fieldset { display: flex; flex-direction: column; gap: var(--s2); margin: 0; padding: 0; border: 0; }
-  legend { margin-bottom: var(--s2); font-size: var(--fs-meta); font-weight: 600; }
   /* The switch on the right, as everywhere (the app's too). */
   .switch { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: var(--s3); align-items: flex-start; cursor: pointer; }
   .switch + .switch { margin-top: 18px; }
   .switch .toggle { margin-top: 3px; flex: none; }
   .switch > span { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-body); }
-  .choice { position: relative; display: flex; padding: var(--s3) 14px; border-radius: var(--r-md); border: 1px solid var(--border-strong);
-    background: var(--raised); cursor: pointer; }
-  .choice input { position: absolute; opacity: 0; pointer-events: none; }
-  .choice > span { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-body); }
-  .choice.on { border-color: var(--accent); background: var(--accent-muted); }
-  .choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>

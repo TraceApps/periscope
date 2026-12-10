@@ -39,7 +39,7 @@
   import { commandIntent } from '../lib/command-intent.svelte.js';
   import { withLens } from '../lib/lens.svelte.js';
   import { notForShortcuts } from '../lib/shortcuts.js';
-  import { server } from '../lib/server.svelte.js';
+  import { server, ownBack } from '../lib/server.svelte.js';
   import { syncPrefs } from '../lib/appearance.svelte.js';
 
   let { user, onSignedOut, onRenamed, onChanged } = $props();
@@ -371,8 +371,9 @@
   </nav>
 
   <main id="main" tabindex="-1" bind:this={mainEl}>
-    <!-- A person's page has its own way back, to People. -->
-    {#if underYou && !personId}
+    <!-- A person's page has its own way back, to People (a Server section's,
+         to Server). -->
+    {#if underYou && !personId && !ownBack.on}
       <a class="to-you" href="/you" onclick={(e) => go(e, '/you')}><Icon name="arrow-left" size={18} />{t('navYou')}</a>
     {/if}
     {#if current.path === '/devices' && deviceId}

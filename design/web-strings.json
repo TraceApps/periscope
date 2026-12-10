@@ -1985,5 +1985,15 @@
   "sessionLockOnLeave",
   "snippetsDeleted",
   "wakeTimedOutArpComputer",
-  "wakeTimedOutFirmwareComputer"
+  "wakeTimedOutFirmwareComputer",
+  "manageBackupsBody",
+  "serverSectionGeneralBody",
+  "serverSectionSignInBody",
+  "serverSectionNotificationsBody",
+  "serverSectionFeaturesBody",
+  "serverSectionConnectionBody",
+  "serverSectionDiagnosticsBody",
+  "adminEmailOn",
+  "adminEmailOff",
+  "adminAlertsWebhookNone"
 ]

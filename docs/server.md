@@ -226,8 +226,12 @@ the sidebar out or slims it to icons.
 
 ### Server Overview
 
-**Server** opens on **Overview** in the web console (admins; in the app,
-it's the first of Server's sections and says how many things need you): the server's version, how many
+**Server** (admins) is a row of tabs on a wide window, in the app and the
+web console alike, and opens on **Overview**; on a phone (or a narrow
+window) it's a list of its sections, each a page further in with a way back
+to Server, and Overview's row says how many things need you. On a wide
+window each setting is edited in its card, with **Save**; on a phone a row
+opens it (Server Name, Email and Alerts). **Overview** shows the server's version, how many
 people and how many computers are online, and a line for each thing worth
 checking, what needs you first, each opening where it's fixed:
 
@@ -778,10 +782,10 @@ noted in Activity, since logs name people and addresses. From its row:
 
 ## Alerts
 
-Server > **Alerts** sends a message when a computer you watch has been
+Server > Notifications > **Alerts** sends a message when a computer you watch has been
 offline for a while, and another when it's back: to **ntfy, Gotify or
 Apprise** (the server's address, plus a topic or token as each asks), Discord,
-Slack, or any service that takes a JSON POST and/or **by email to
+Slack, or any service that takes a JSON POST (picked from **Format**) and/or **by email to
 the admins**. A computer is watched when you turn on **Offline Alerts** on
 its page (off by default, so laptops that sleep at night stay quiet). It's
 reported once it's been offline for the wait you set (5 minutes by default,

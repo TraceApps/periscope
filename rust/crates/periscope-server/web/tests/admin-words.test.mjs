@@ -38,3 +38,16 @@ test("a deploy key's group allows what the server does (1 to 40 characters, devi
   const src = readFileSync(new URL('../src/pages/Deploy.svelte', import.meta.url), 'utf8');
   assert.match(src, /id="key-group"[^>]*maxlength="40"/);
 });
+
+test('Server: tabs on a wide page, a list of pages narrower (the app\'s 920), the policy as choice cards, Format a dropdown', async () => {
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync(new URL('../src/pages/ServerSettings.svelte', import.meta.url), 'utf8');
+  assert.match(page, /const listed = \$derived\(width < 920\)/);
+  assert.match(page, /<ChoiceCards legend=\{t\('adminPolicy'\)\}/);
+  // A phone's rows open their editor.
+  assert.match(page, /<EmailSettings bare /);
+  assert.match(page, /<AlertSettings bare /);
+  const alerts = readFileSync(new URL('../src/lib/AlertSettings.svelte', import.meta.url), 'utf8');
+  assert.match(alerts, /<Select id="alert-format"/);
+  assert.doesNotMatch(alerts, /Segmented/);
+});

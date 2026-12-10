@@ -48,7 +48,6 @@ abstract final class PsIcons {
   static const IconData binary = IconData(0xee60, fontFamily: 'PhosphorRegular');
   static const IconData binoculars = IconData(0xea64, fontFamily: 'PhosphorRegular');
   static const IconData boxArrowUp = IconData(0xee54, fontFamily: 'PhosphorRegular');
-  static const IconData bracketsCurly = IconData(0xe860, fontFamily: 'PhosphorRegular');
   static const IconData bridge = IconData(0xea68, fontFamily: 'PhosphorRegular');
   static const IconData broadcast = IconData(0xe0f2, fontFamily: 'PhosphorRegular');
   static const IconData broom = IconData(0xec54, fontFamily: 'PhosphorRegular');
@@ -201,7 +200,6 @@ abstract final class PsIcons {
   static const IconData magnet = IconData(0xe680, fontFamily: 'PhosphorRegular');
   static const IconData magnifyingGlass = IconData(0xe30c, fontFamily: 'PhosphorRegular');
   static const IconData magnifyingGlassPlus = IconData(0xe310, fontFamily: 'PhosphorRegular');
-  static const IconData mailbox = IconData(0xec1e, fontFamily: 'PhosphorRegular');
   static const IconData mapPin = IconData(0xe316, fontFamily: 'PhosphorRegular');
   static const IconData megaphone = IconData(0xe324, fontFamily: 'PhosphorRegular');
   static const IconData microphone = IconData(0xe326, fontFamily: 'PhosphorRegular');
@@ -252,7 +250,6 @@ abstract final class PsIcons {
   static const IconData rewind = IconData(0xe6a8, fontFamily: 'PhosphorRegular');
   static const IconData rocketLaunch = IconData(0xe3fe, fontFamily: 'PhosphorRegular');
   static const IconData rows = IconData(0xe5a2, fontFamily: 'PhosphorRegular');
-  static const IconData rss = IconData(0xe400, fontFamily: 'PhosphorRegular');
   static const IconData screencast = IconData(0xe404, fontFamily: 'PhosphorRegular');
   static const IconData scroll = IconData(0xeb7a, fontFamily: 'PhosphorRegular');
   static const IconData sealCheck = IconData(0xe606, fontFamily: 'PhosphorRegular');
@@ -316,7 +313,6 @@ abstract final class PsIcons {
   static const IconData warning = IconData(0xe4e0, fontFamily: 'PhosphorRegular');
   static const IconData warningCircle = IconData(0xe4e2, fontFamily: 'PhosphorRegular');
   static const IconData waveSine = IconData(0xea9a, fontFamily: 'PhosphorRegular');
-  static const IconData webhooksLogo = IconData(0xecae, fontFamily: 'PhosphorRegular');
   static const IconData wifiHigh = IconData(0xe4ea, fontFamily: 'PhosphorRegular');
   static const IconData wifiHighFill = IconData(0xe4ea, fontFamily: 'PhosphorFill');
   static const IconData wrench = IconData(0xe5d4, fontFamily: 'PhosphorRegular');
