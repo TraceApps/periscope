@@ -46,8 +46,12 @@
       {#if picture}
         <div class="lens">
           <img src={picture} alt="">
-          <svg class="sweep" viewBox="0 0 160 100" preserveAspectRatio="none" aria-hidden="true">
-            <rect x="1" y="1" width="158" height="98" rx="8" ry="8" pathLength="100" />
+          <!-- As the app's: a faint track on the picture's own rounded edge,
+               and a short arc of light running round it, in pixels (no
+               viewBox), so the corners stay the picture's at any width. -->
+          <svg class="sweep" aria-hidden="true">
+            <rect class="track" width="100%" height="100%" rx="20" ry="20" />
+            <rect class="arc" width="100%" height="100%" rx="20" ry="20" pathLength="100" />
           </svg>
           {#if os}<span class="badge"><OsBadge id={os.id} kernel={os.kernel} name={os.name} size={36} /></span>{/if}
         </div>
@@ -101,12 +105,13 @@
   .lens { position: relative; width: min(280px, 100%); aspect-ratio: 16 / 10; }
   .lens img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: var(--r-lg); display: block; }
   .sweep { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  .sweep rect { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke;
-    stroke-dasharray: 18 82; animation: sweep 1.6s linear infinite; }
+  .sweep rect { fill: none; stroke: var(--accent); }
+  .sweep .track { stroke-width: 1.5; stroke-opacity: 0.25; }
+  .sweep .arc { stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 18 82; animation: sweep 1.6s linear infinite; }
   @keyframes sweep { to { stroke-dashoffset: -100; } }
   .badge { position: absolute; right: -10px; bottom: -10px; }
   .broken { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--danger-muted); color: var(--danger); }
-  @media (prefers-reduced-motion: reduce) { .sweep rect { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .sweep .arc { animation: none; } }
   @media (max-width: 400px) {
     .ended .actions { flex-direction: column-reverse; align-items: stretch; width: 100%; }
   }

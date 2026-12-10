@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **The connecting picture's running light is the same everywhere:** in the web console and the browser viewer it now runs on the picture's own rounded edge over a faint track, starting at the same corner at the same moment as the app's. With reduced motion on, the app's connecting periscope keeps pinging slowly (still water) instead of freezing, as the browsers do.
 - **A tablet keyboard cover's touchpad clicks where its pointer is,** in the app: a touchpad (such as Samsung's Book Cover Keyboard) or mouse that Android reports as a finger used to click where the trackpad cursor was, so a click only worked after dragging a finger to the spot first, and its right button did nothing. It now points, clicks (left, right and middle) and scrolls as a mouse. In the browser viewer and the web desktop page, the computer's pointer now follows such a touchpad between clicks, where Chrome on Android says it's touch.
 
 ### Changed

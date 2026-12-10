@@ -60,10 +60,12 @@ class _PeriscopeMarkState extends State<PeriscopeMark>
     _retune();
   }
 
-  /// Runs the clock only while asked to animate and the viewer allows
-  /// motion; with motion turned down the mark stays a still frame.
+  /// Runs the clock while asked to animate. With motion turned down the
+  /// water holds still and the pings go out at half speed, as the web
+  /// console's and the browser viewer's (prefers-reduced-motion): it still
+  /// says it's working.
   void _retune() {
-    final run = widget.animate && !MediaQuery.disableAnimationsOf(context);
+    final run = widget.animate;
     if (run && _clock == null) {
       _clock = AnimationController(vsync: this, duration: _cycle)..repeat();
     } else if (!run && _clock != null) {
@@ -81,12 +83,14 @@ class _PeriscopeMarkState extends State<PeriscopeMark>
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
+    final calm = MediaQuery.disableAnimationsOf(context);
     MarkPainter painter(double? time) => MarkPainter(
       from: c.accent,
       to: c.accentAlt,
       glyph: widget.tile ? Colors.white : (widget.color ?? c.accent),
       tile: widget.tile,
       time: time,
+      calm: calm,
     );
     final clock = _clock;
     return SizedBox.square(
@@ -110,6 +114,7 @@ class MarkPainter extends CustomPainter {
     required this.glyph,
     this.tile = true,
     this.time,
+    this.calm = false,
   });
 
   final Color from;
@@ -119,6 +124,9 @@ class MarkPainter extends CustomPainter {
 
   /// Seconds since the animation began, or null for a still mark.
   final double? time;
+
+  /// Motion turned down: still water, pings at half speed (6 s).
+  final bool calm;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -155,7 +163,7 @@ class MarkPainter extends CustomPainter {
     final t = time;
     // Connecting: the water drifts left, behind the glyph, in the plain frame
     // (the same geometry the web console and browser viewer use).
-    if (t != null) _driftWater(canvas, box, t);
+    if (t != null) _driftWater(canvas, box, calm ? 0 : t);
 
     // Without a tile the lens window is a hole, so the glyph gets its own
     // layer for the hole to be cut from.
@@ -201,7 +209,7 @@ class MarkPainter extends CustomPainter {
         : <(double, double)>[
             for (var i = 0; i < 3; i++)
               () {
-                final p = ((t / 3) + i / 3) % 1.0;
+                final p = ((t / (calm ? 6 : 3)) + i / 3) % 1.0;
                 return (7.5 + p * 37.5, _ping(p));
               }(),
           ];
@@ -315,5 +323,6 @@ class MarkPainter extends CustomPainter {
       old.to != to ||
       old.glyph != glyph ||
       old.time != time ||
+      old.calm != calm ||
       old.tile != tile;
 }

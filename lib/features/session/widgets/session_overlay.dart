@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:periscope/core/theme/ps_icons.g.dart';
 
 import 'dart:async';
@@ -1137,7 +1138,13 @@ class _Sweep extends CustomPainter {
     );
     final metric = (Path()..addRRect(rect)).computeMetrics().first;
     final length = metric.length * 0.18;
-    final start = t * metric.length;
+    // Flutter's rounded rectangle starts low on the left side; an SVG
+    // rect (the web console's and the viewer's) starts at the top-left,
+    // just past the corner. Start there too, so the light is in the same
+    // place at the same moment on every side.
+    const r = Tk.radiusLg;
+    final svgStart = (size.height - 2 * r) + math.pi * r / 2;
+    final start = (t * metric.length + svgStart) % metric.length;
     final arc = Path()
       ..addPath(
         metric.extractPath(start, (start + length).clamp(0, metric.length)),

@@ -401,8 +401,11 @@
   }
   #ended .lens img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: var(--r-lg); display: block; }
   #ended .sweep { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  #ended .sweep rect { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke;
-    stroke-dasharray: 18 82; animation: sweep 1.6s linear infinite; }
+  /* As the app's and the web console's: a faint track on the picture's own
+     rounded edge, an arc of light running round it. */
+  #ended .sweep rect { fill: none; stroke: var(--accent); }
+  #ended .sweep .track { stroke-width: 1.5; stroke-opacity: 0.25; }
+  #ended .sweep .arc { stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 18 82; animation: sweep 1.6s linear infinite; }
   @keyframes sweep { to { stroke-dashoffset: -100; } }
   /* Connecting with no last frame to show: the periscope, its sonar pinging
      outward over water drifting left, in place of the old static mark. */
@@ -419,7 +422,7 @@
   #ended .broken { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--danger-muted); color: var(--danger); }
   #ended .broken svg { width: 30px; height: 30px; }
   #ended [hidden] { display: none !important; }
-  @media (prefers-reduced-motion: reduce) { #ended .sweep rect, #stateMark .layer, #ended .line .spin, .card .wait .spin { animation: none; } #stateMark .ping { animation-duration: 6s; } }
+  @media (prefers-reduced-motion: reduce) { #ended .sweep .arc, #stateMark .layer, #ended .line .spin, .card .wait .spin { animation: none; } #stateMark .ping { animation-duration: 6s; } }
   @media (max-width: 400px) { #ended.done .actions { flex-direction: column-reverse; align-items: stretch; width: 100%; } }
   /* A dropped connection being made again, as the app's note: over the
      picture as it was, grayed. */
@@ -759,7 +762,7 @@
   <img class="backdrop" id="stateBackdrop" alt="" hidden>
   <div class="scrim"></div>
   <div class="body" aria-labelledby="endedTitle">
-    <div class="lens" id="stateLens" hidden><img alt="" id="stateLensImg"><svg class="sweep" viewBox="0 0 160 100" preserveAspectRatio="none" aria-hidden="true"><rect x="1" y="1" width="158" height="98" rx="8" ry="8" pathLength="100" /></svg></div>
+    <div class="lens" id="stateLens" hidden><img alt="" id="stateLensImg"><svg class="sweep" aria-hidden="true"><rect class="track" width="100%" height="100%" rx="20" ry="20" /><rect class="arc" width="100%" height="100%" rx="20" ry="20" pathLength="100" /></svg></div>
     <span id="stateMark" hidden><svg viewBox="0 0 100 100" aria-hidden="true">
       <defs>
         <clipPath id="markFrame"><rect x="0" y="0" width="100" height="100"/></clipPath>
