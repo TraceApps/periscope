@@ -23,6 +23,7 @@ import '../server/same_computer.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/spinner.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// Sleep, Restart or Shut Down for [host]'s machine: picks the action in a
 /// panel, then carries it out. One of the server's computers ([device], or
@@ -94,7 +95,7 @@ Future<PowerAction?> showPower(
             attempt: attempt,
           ),
         )
-      : await showDialog<PowerAction>(
+      : await showPsDialog<PowerAction>(
           context: context,
           builder: (_) => Dialog(
             child: ConstrainedBox(
@@ -613,7 +614,7 @@ class _Notice extends StatelessWidget {
 Future<bool> _confirm(BuildContext context, Host host, PowerAction a) async {
   if (a == PowerAction.sleep) return true;
   final l = context.l10n;
-  final go = await showDialog<bool>(
+  final go = await showPsDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: DialogTitle(a == PowerAction.restart

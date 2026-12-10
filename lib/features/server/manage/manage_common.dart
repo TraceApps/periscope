@@ -20,6 +20,7 @@ import '../../../core/widgets/toast.dart';
 import '../server_settings.dart' show showServerSignIn;
 import '../../hosts/model/host_os.dart';
 import '../../hosts/ui/os_badge.dart';
+import '../../../core/widgets/dialog_motion.dart';
 
 /// Runs [action] and says what happened: [done] as a note when it worked, the
 /// server's own sentence when it didn't. True when it worked.
@@ -54,7 +55,7 @@ Future<String?> askText(
   bool allowEmpty = false,
   TextInputType? keyboard,
   Future<String?> Function(String value)? save,
-}) => showDialog<String>(
+}) => showPsDialog<String>(
   context: context,
   builder: (_) => _AskText(
     title: title,
@@ -199,7 +200,7 @@ Future<String?> askPassword(
   required String body,
   required String confirm,
   bool danger = false,
-}) => showDialog<String>(
+}) => showPsDialog<String>(
   context: context,
   builder: (_) =>
       _AskPassword(title: title, body: body, confirm: confirm, danger: danger),
@@ -282,7 +283,7 @@ Future<bool> confirmAction(
   required String action,
   bool danger = true,
 }) async {
-  final go = await showDialog<bool>(
+  final go = await showPsDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: DialogTitle(title),

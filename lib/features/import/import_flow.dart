@@ -19,6 +19,7 @@ import '../lock/app_lock.dart';
 import 'importers.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// Picks `.rdp` files, Remmina profiles, an aRDP export or a Periscope host
 /// list, and offers what they hold for import.
@@ -54,7 +55,7 @@ Future<void> importFromBytes(
   }
   if (!context.mounted) return;
   if (hosts.isEmpty) {
-    await showDialog<void>(
+    await showPsDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(ctx.l10n.importNothingTitle),
@@ -291,7 +292,7 @@ Future<void> showImportPreview(
   final messenger = ScaffoldMessenger.of(context);
   final l = context.l10n;
   final keyFiles = _keyFilesHere(found);
-  final picked = await showDialog<(List<ImportedHost>, bool)>(
+  final picked = await showPsDialog<(List<ImportedHost>, bool)>(
     context: context,
     builder: (_) => _ImportDialog(
       found: found,

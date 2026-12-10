@@ -29,6 +29,7 @@ import 'manage_common.dart';
 import 'signed_in.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/spinner.dart';
+import '../../../core/widgets/dialog_motion.dart';
 
 class _Account {
   const _Account(this.me, this.sso, this.sessions);
@@ -273,7 +274,7 @@ class _AccountScreenState extends State<AccountScreen>
   Future<void> _password() async {
     final l = context.l10n;
     // True: changed, and other devices signed out; false: changed alone.
-    final signedOut = await showDialog<bool>(
+    final signedOut = await showPsDialog<bool>(
       context: context,
       builder: (_) => _ChangePassword(_server),
     );
@@ -306,7 +307,7 @@ class _AccountScreenState extends State<AccountScreen>
       // A wide window's Password card has the form in it now.
       if (!mounted || data?.sso['fresh'] != true || _wide) return;
     }
-    final signedOut = await showDialog<bool>(
+    final signedOut = await showPsDialog<bool>(
       context: context,
       builder: (_) => _ChangePassword(_server, first: true),
     );
@@ -318,7 +319,7 @@ class _AccountScreenState extends State<AccountScreen>
   }
 
   Future<void> _twoStepOn() async {
-    final codes = await showDialog<List<String>>(
+    final codes = await showPsDialog<List<String>>(
       context: context,
       builder: (_) => _TwoStepSetup(_server),
     );
@@ -391,7 +392,7 @@ class _AccountScreenState extends State<AccountScreen>
     }
   }
 
-  Future<void> _showCodes(List<String> codes) => showDialog<void>(
+  Future<void> _showCodes(List<String> codes) => showPsDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: DialogTitle(ctx.l10n.accountRecoveryTitle),

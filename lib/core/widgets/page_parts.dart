@@ -6,6 +6,7 @@ import '../../l10n/l10n.dart';
 import '../theme/ps_icons.g.dart';
 import '../theme/tokens.dart';
 import 'spinner.dart';
+import 'dialog_motion.dart';
 
 /// The parts every page is made of, the same on every page and the same as
 /// the web console's (PageHead.svelte, LoadError.svelte, Empty.svelte,
@@ -579,7 +580,7 @@ Future<T?> showChooser<T>(
     ],
   );
   if (MediaQuery.sizeOf(context).width >= pageHeaderCompactWidth) {
-    return showDialog<T>(
+    return showPsDialog<T>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: DialogTitle(title),

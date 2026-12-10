@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../l10n/l10n.dart';
 import 'page_parts.dart';
+import 'dialog_motion.dart';
 
 /// Whether [prompt] asks for a one-time code (an authenticator app, Duo, a
 /// text message) rather than a password: those get a number pad and the
@@ -22,7 +23,7 @@ Future<List<String>?> promptSignIn(
   BuildContext context, {
   required String host,
   required SSHUserInfoRequest request,
-}) => showDialog<List<String>>(
+}) => showPsDialog<List<String>>(
   context: context,
   barrierDismissible: false,
   builder: (_) => _SignInDialog(host: host, request: request),

@@ -15,6 +15,7 @@ import '../periscope_server.dart';
 import 'about_facts.dart';
 import 'ping_output.dart';
 import '../../../core/widgets/spinner.dart';
+import '../../../core/widgets/dialog_motion.dart';
 
 /// A computer's response times, the last hour (one per server ping), as a
 /// line; a ping never answered is a mark in the danger color at the foot.
@@ -89,7 +90,7 @@ Future<void> showPing(
   PeriscopeServer server,
   int id,
   String name,
-) => showDialog<void>(
+) => showPsDialog<void>(
   context: context,
   builder: (_) => _PingDialog(server: server, id: id, name: name),
 );
@@ -282,7 +283,7 @@ Future<void> showProbe(
   String name,
   String address,
   List<Host> Function() hosts,
-) => showDialog<void>(
+) => showPsDialog<void>(
   context: context,
   builder: (_) => _ProbeDialog(
     server: server,

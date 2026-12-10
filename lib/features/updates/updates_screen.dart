@@ -13,6 +13,7 @@ import 'app_updates.dart';
 import 'update_controller.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/loading_bar.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// Updates on a page of its own, where the update banner leads.
 class UpdatesScreen extends StatelessWidget {
@@ -325,7 +326,7 @@ class _TokenGroupState extends State<UpdateTokenGroup> {
     final scope = AppScope.of(context);
     final l = context.l10n;
     final controller = TextEditingController();
-    final saved = await showDialog<String>(
+    final saved = await showPsDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: DialogTitle(l.updateTokenTitle),

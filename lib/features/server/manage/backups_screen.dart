@@ -24,6 +24,7 @@ import '../../../core/widgets/page_parts.dart';
 import '../../lock/app_lock.dart' show leavingBriefly;
 import '../../../core/theme/theme.dart' show monoFont;
 import '../../../core/widgets/loading_bar.dart';
+import '../../../core/widgets/dialog_motion.dart';
 
 /// The server's backups, as the web console's Settings > Backups has them: a
 /// schedule, the last few kept (download, restore, delete), a backup now, and
@@ -127,7 +128,7 @@ class _BackupsScreenState extends State<BackupsScreen>
     final pass = TextEditingController();
     final again = TextEditingController();
     String? generated;
-    return showDialog<String>(
+    return showPsDialog<String>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setInner) {
@@ -380,7 +381,7 @@ class _BackupsScreenState extends State<BackupsScreen>
     if (mounted) setState(() => _busy = false);
     if (!ok || !mounted) return;
     final command = 'curl -fsS -H "Authorization: Bearer $token" -o periscope-\$(date +\\%F).db.gz ${_server.url}/api/backups/pull';
-    await showDialog<void>(
+    await showPsDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: DialogTitle(l.bkPullMadeTitle),
@@ -671,7 +672,7 @@ class _BackupsScreenState extends State<BackupsScreen>
 Future<String?> askBackupPassphrase(BuildContext context, {String? why}) {
   final l = context.l10n;
   final pass = TextEditingController();
-  return showDialog<String>(
+  return showPsDialog<String>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setInner) => AlertDialog(

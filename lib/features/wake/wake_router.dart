@@ -13,6 +13,7 @@ import 'router_networks.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/spinner.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// The routers machines wake through, with their saved hosts, in order (the
 /// first is the default). Routers whose host has been deleted are left out.
@@ -45,7 +46,7 @@ Future<Host?> addWakeRouter(BuildContext context, {String? near}) async {
   Host? router;
   if (existing.isNotEmpty) {
     // A router already saved as an SSH host needn't be entered again.
-    final picked = await showDialog<String>(
+    final picked = await showPsDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
         title: DialogTitle(l.wakeRouterAddTitle),
@@ -184,7 +185,7 @@ Future<void> editRouterNetworks(
   Host router,
 ) async {
   final settings = AppScope.of(context).settings;
-  final text = await showDialog<String>(
+  final text = await showPsDialog<String>(
     context: context,
     builder: (_) => _NetworksDialog(
       router: router,

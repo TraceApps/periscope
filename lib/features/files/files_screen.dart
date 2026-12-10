@@ -35,6 +35,7 @@ import '../lock/app_lock.dart';
 import '../../core/file_names.dart';
 import '../../core/widgets/spinner.dart';
 import '../../core/widgets/loading_bar.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// Browses an SSH host's files over SFTP.
 ///
@@ -260,7 +261,7 @@ class _FilesScreenState extends State<FilesScreen> {
 
   /// Leaving with transfers going: asked first, as the web console asks.
   Future<void> _askToLeave() async {
-    final leave = await showDialog<bool>(
+    final leave = await showPsDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(ctx.l10n.filesLeaveTitle),
@@ -1065,7 +1066,7 @@ class _FilesScreenState extends State<FilesScreen> {
     required String initial,
     required String confirm,
     required FolderNames taken,
-  }) => showDialog<String>(
+  }) => showPsDialog<String>(
     context: context,
     builder: (_) => _NameDialog(
       title: title,
@@ -1109,7 +1110,7 @@ class _FilesScreenState extends State<FilesScreen> {
   }
 
   Future<bool> _confirmDelete(RemoteEntry entry, String where) async {
-    final go = await showDialog<bool>(
+    final go = await showPsDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(

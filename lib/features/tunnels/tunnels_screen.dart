@@ -16,6 +16,7 @@ import '../../core/widgets/pill_choice.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/spinner.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// Saved port forwards on one SSH host, each started and stopped here.
 class TunnelsScreen extends StatelessWidget {
@@ -67,7 +68,7 @@ Future<void> _edit(
 ) async {
   final scope = AppScope.of(context);
   final messenger = ScaffoldMessenger.of(context);
-  final result = await showDialog<PortForward>(
+  final result = await showPsDialog<PortForward>(
     context: context,
     builder: (_) => _ForwardDialog(
       existing: existing,

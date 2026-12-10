@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// One line in the command bar: what it does, under a heading.
 class CommandEntry {
@@ -44,19 +45,13 @@ commandComputers;
 Future<void> showCommandBar(
   BuildContext context, {
   required List<CommandEntry> Function(String query) places,
-}) => showGeneralDialog<void>(
+}) => showPsDialog<void>(
   context: context,
-  barrierDismissible: true,
-  barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
   barrierColor: Colors.black.withValues(alpha: 0.45),
-  transitionDuration: MediaQuery.disableAnimationsOf(context)
-      ? Duration.zero
-      : Tk.quick,
-  pageBuilder: (context, _, _) => _CommandBar(places: places),
-  transitionBuilder: (context, animation, _, child) => FadeTransition(
-    opacity: CurvedAnimation(parent: animation, curve: Tk.ease),
-    child: child,
-  ),
+  useSafeArea: false,
+  // As every dialog: in over Tk.move, up a little; out quickly. The web
+  // console's command bar is its <dialog>, on the same motion.
+  builder: (context) => _CommandBar(places: places),
 );
 
 class _CommandBar extends StatefulWidget {

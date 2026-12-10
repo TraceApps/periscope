@@ -21,6 +21,7 @@ import 'key_store.dart';
 import '../lock/app_lock.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// Lists, creates and imports SSH keys, and installs them on hosts.
 class KeysScreen extends StatelessWidget {
@@ -84,7 +85,7 @@ class KeysScreen extends StatelessWidget {
   }
 
   Future<void> _import(BuildContext context) async {
-    final result = await showDialog<(String, String)>(
+    final result = await showPsDialog<(String, String)>(
       context: context,
       builder: (_) => const _ImportDialog(),
     );
@@ -131,7 +132,7 @@ Future<String?> _askLabel(
 }) async {
   final controller = TextEditingController(text: initial);
   try {
-    return await showDialog<String>(
+    return await showPsDialog<String>(
       context: context,
       builder: (ctx) {
         void submit() {
@@ -311,7 +312,7 @@ class _KeyCard extends StatelessWidget {
         final users = scope.hosts.hosts
             .where((h) => h.sshKeyId == sshKey.id)
             .toList();
-        final go = await showDialog<bool>(
+        final go = await showPsDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
             title: DialogTitle(context.l10n.keysDeleteTitle),

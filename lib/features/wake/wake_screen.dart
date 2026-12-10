@@ -11,6 +11,7 @@ import '../../l10n/l10n.dart';
 import '../hosts/model/host.dart';
 import '../hosts/ui/status_dot.dart';
 import 'wake_relay.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// Wake-on-LAN, as the web console's (WakeDialog.svelte): a dialog in the
 /// middle of a wide window, a page of its own on a phone.
@@ -20,7 +21,7 @@ Future<void> showWakeScreen(
   required Future<void> Function(Host host) onSetUp,
 }) {
   if (MediaQuery.sizeOf(context).width >= pageHeaderCompactWidth) {
-    return showDialog<void>(
+    return showPsDialog<void>(
       context: context,
       builder: (_) =>
           WakeScreen(onWake: onWake, onSetUp: onSetUp, dialog: true),

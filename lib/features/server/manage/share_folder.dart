@@ -13,6 +13,7 @@ import '../periscope_server.dart';
 import '../../../core/widgets/person_avatar.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/spinner.dart';
+import '../../../core/widgets/dialog_motion.dart';
 
 /// Who a folder of this person's hosts is shared with on the server's web
 /// console: everyone, or chosen people. They open every host in it, now or
@@ -21,7 +22,7 @@ Future<void> showShareFolder(
   BuildContext context,
   PeriscopeServer server,
   String folder,
-) => showDialog<void>(
+) => showPsDialog<void>(
   context: context,
   builder: (ctx) => _ShareDialog(
     server: server,
@@ -59,7 +60,7 @@ Future<({bool everyone, int people})?> showShareHost(
   Host host,
 ) {
   final path = '/hosts/mirror/${Uri.encodeComponent(host.id)}/shares';
-  return showDialog<({bool everyone, int people})>(
+  return showPsDialog<({bool everyone, int people})>(
     context: context,
     builder: (ctx) => _ShareDialog(
       server: server,

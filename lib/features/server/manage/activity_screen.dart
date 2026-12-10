@@ -19,6 +19,7 @@ import 'events.dart';
 import 'manage_common.dart';
 import '../../../core/widgets/spinner.dart';
 import '../../../core/widgets/loading_bar.dart';
+import '../../../core/widgets/dialog_motion.dart';
 
 /// What happened on the server, newest first, narrowed to a kind of thing or
 /// to a name. Admins only. The same entries, worded the same, as the web
@@ -226,7 +227,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
   Future<void> _undo(Map<String, Object?> e) async {
     final l = context.l10n;
     // What's undone, and the change, in view before saying yes (the web's).
-    final go = await showDialog<bool>(
+    final go = await showPsDialog<bool>(
       context: context,
       builder: (ctx) {
         final c = PsColors.of(ctx);

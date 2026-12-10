@@ -33,6 +33,7 @@ import '../../server/manage/manage_common.dart' show confirmAction;
 import '../../vault/vault.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/dialog_motion.dart';
 
 /// Add or edit a host. Returns true when something was saved or deleted.
 /// Edits [existing], or adds a new host, optionally pre-filled from
@@ -52,7 +53,7 @@ Future<bool> showHostEditor(
   final width = MediaQuery.sizeOf(context).width;
   final compact = width < 600;
   final wide = width >= 1000 && verticalHingeX(context) == null;
-  final result = await showDialog<bool>(
+  final result = await showPsDialog<bool>(
     context: context,
     builder: (_) {
       final editor = _HostEditor(
@@ -287,7 +288,7 @@ class _HostEditorState extends State<_HostEditor> {
     if (_saving) return;
     if (_dirty) {
       final l = context.l10n;
-      final discard = await showDialog<bool>(
+      final discard = await showPsDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: DialogTitle(l.editorDiscardTitle),

@@ -40,6 +40,7 @@ import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/spinner.dart';
 import '../../../core/widgets/loading_bar.dart';
+import '../../../core/widgets/dialog_motion.dart';
 
 /// One computer: what it is, who can reach it and how, and what its owner
 /// or an admin can do (rename, tag, share, wake, update, log, remove).
@@ -461,7 +462,7 @@ class _ComputerScreenState extends State<ComputerScreen>
   }
 
   Future<void> _share() async {
-    final saved = await showDialog<bool>(
+    final saved = await showPsDialog<bool>(
       context: context,
       builder: (_) => _ShareDialog(_server, data!),
     );
@@ -1378,7 +1379,7 @@ Future<bool> showShareComputer(
     return false;
   }
   if (!context.mounted || device == null) return false;
-  return await showDialog<bool>(
+  return await showPsDialog<bool>(
         context: context,
         builder: (_) => _ShareDialog(server, device!),
       ) ==
@@ -1398,7 +1399,7 @@ Future<bool> removeComputer(
 }) async {
   final l = context.l10n;
   final uninstall = ValueNotifier<bool>(true);
-  final go = await showDialog<bool>(
+  final go = await showPsDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: DialogTitle(l.deviceRemoveTitle(name)),
@@ -1658,7 +1659,7 @@ class _ShareLinksState extends State<_ShareLinks> {
   }
 
   Future<void> _make() async {
-    final choice = await showDialog<_LinkChoice>(
+    final choice = await showPsDialog<_LinkChoice>(
       context: context,
       builder: (_) => const _LinkDialog(),
     );

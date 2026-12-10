@@ -15,10 +15,11 @@ import '../../../core/widgets/pill_choice.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/spinner.dart';
+import '../../../core/widgets/dialog_motion.dart';
 
 /// Add Computer: an install link to run on it, and a wait for it to join.
 Future<void> showAddComputer(BuildContext context, PeriscopeServer server) =>
-    showDialog<void>(context: context, builder: (_) => _AddComputer(server));
+    showPsDialog<void>(context: context, builder: (_) => _AddComputer(server));
 
 /// One action for several computers ([ids]); each is answered on its own,
 /// and anything that didn't work is listed with why. Resolves to whether it
@@ -84,7 +85,7 @@ Future<bool> runBulk(
         .toast(summary?.call(changed, went) ?? done ?? l.bulkAllDone(went));
     return true;
   }
-  await showDialog<void>(
+  await showPsDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: DialogTitle(l.bulkResultTitle(went, went + failed, failed)),
@@ -128,7 +129,7 @@ Future<bool> bulkRemove(
   final l = context.l10n;
   // Their agents uninstalled too, as the web console starts it.
   final uninstall = ValueNotifier<bool>(true);
-  final go = await showDialog<bool>(
+  final go = await showPsDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: DialogTitle(l.bulkRemoveTitle(ids.length)),
@@ -178,7 +179,7 @@ Future<bool> endHelpSession(
   String name,
 ) async {
   final l = context.l10n;
-  final go = await showDialog<bool>(
+  final go = await showPsDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: DialogTitle(l.computerEndHelpAsk(name)),

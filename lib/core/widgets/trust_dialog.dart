@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../theme/theme.dart';
 import '../theme/tokens.dart';
 import '../../l10n/l10n.dart';
+import 'dialog_motion.dart';
 
 /// A fingerprint as it's compared by eye against the host: a hex digest
 /// (a certificate's) as colon-separated pairs, two lines for SHA-256, the way
@@ -38,7 +39,7 @@ Future<bool> showTrustDialog(
   bool danger = false,
 }) async {
   final c = PsColors.of(context);
-  final result = await showDialog<bool>(
+  final result = await showPsDialog<bool>(
     context: context,
     barrierDismissible: false,
     builder: (ctx) {

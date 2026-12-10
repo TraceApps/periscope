@@ -8,6 +8,7 @@ import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
 import 'periscope_server.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// "Home" or "Remote": which of the server's two addresses is in use now.
 /// Nothing when it has one address, where there is no choice to report.
@@ -47,7 +48,7 @@ class ServerAddressPill extends StatelessWidget {
 Future<void> showServerAddresses(
   BuildContext context,
   PeriscopeServer server,
-) => showDialog<void>(
+) => showPsDialog<void>(
   context: context,
   builder: (_) => _AddressesDialog(server),
 );

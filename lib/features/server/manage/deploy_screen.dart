@@ -20,6 +20,7 @@ import 'install_command.dart';
 import 'manage_common.dart';
 import '../../../core/widgets/choice_cards.dart';
 import '../../../core/widgets/toast.dart';
+import '../../../core/widgets/dialog_motion.dart';
 
 /// The agent builds the server holds, which computers are behind them (and
 /// the button that brings them up), and the deploy keys scripts use to add
@@ -63,7 +64,7 @@ class _DeployScreenState extends State<DeployScreen>
   }
 
   Future<void> _newKey() async {
-    await showDialog<void>(context: context, builder: (_) => _NewKey(_server));
+    await showPsDialog<void>(context: context, builder: (_) => _NewKey(_server));
     if (mounted) unawaited(reload());
   }
 

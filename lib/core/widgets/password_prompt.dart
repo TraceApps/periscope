@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'password_field.dart';
 import '../../l10n/l10n.dart';
 import 'page_parts.dart';
+import 'dialog_motion.dart';
 
 /// Asks for a password or passphrase. Resolves null when canceled.
 Future<String?> promptPassword(
@@ -11,7 +12,7 @@ Future<String?> promptPassword(
   String? message,
   String? fieldLabel,
   String? confirmLabel,
-}) => showDialog<String>(
+}) => showPsDialog<String>(
   context: context,
   builder: (_) => _PasswordDialog(
     title: title,

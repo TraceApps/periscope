@@ -31,6 +31,7 @@ import 'recovery_key.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/spinner.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// Restores from a backup file: picks it, asks for its password, shows what
 /// it holds and brings it in. For places other than Settings (the Hosts
@@ -49,7 +50,7 @@ Future<void> turnServerSync(BuildContext context, bool on) async {
   }
   final remembered = await scope.vault.secret(_syncSecret);
   if (!context.mounted) return;
-  final choice = await showDialog<_BackupChoice>(
+  final choice = await showPsDialog<_BackupChoice>(
     context: context,
     builder: (_) => _BackupDialog(
       title: l.syncAuto,
@@ -87,7 +88,7 @@ Future<void> offerServerRestore(BuildContext context) async {
   final latest = status?.latest;
   if (latest == null || !context.mounted) return;
   final l = context.l10n;
-  final yes = await showDialog<bool>(
+  final yes = await showPsDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       icon: const Icon(PsIcons.cloudArrowDown),
@@ -391,7 +392,7 @@ class BackupSettings extends StatelessWidget {
                     icon: PsIcons.gitMerge,
                     title: l.syncConflicts(sync.conflicts.length),
                     subtitle: l.syncConflictsBody,
-                    onTap: () => showDialog<void>(
+                    onTap: () => showPsDialog<void>(
                       context: context,
                       builder: (_) => _ConflictsDialog(sync),
                     ),
@@ -436,7 +437,7 @@ class BackupSettings extends StatelessWidget {
             icon: PsIcons.keyhole,
             title: l.syncKeyLink,
             subtitle: l.syncKeyLinkBody,
-            onTap: () => showDialog<void>(
+            onTap: () => showPsDialog<void>(
               context: context,
               builder: (_) => const _SyncKeyDialog(),
             ),
@@ -467,7 +468,7 @@ class BackupSettings extends StatelessWidget {
     final scope = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final l = context.l10n;
-    final choice = await showDialog<_BackupChoice>(
+    final choice = await showPsDialog<_BackupChoice>(
       context: context,
       builder: (_) => const _BackupDialog(),
     );
@@ -545,7 +546,7 @@ class BackupSettings extends StatelessWidget {
     }
     if (!context.mounted) return;
     final known = remembered != null && remembered.isNotEmpty;
-    final choice = await showDialog<_BackupChoice>(
+    final choice = await showPsDialog<_BackupChoice>(
       context: context,
       builder: (_) => _BackupDialog(
         title: l.syncBackUp,
@@ -633,7 +634,7 @@ class BackupSettings extends StatelessWidget {
       } on SyncConflict catch (c) {
         if (!context.mounted) return;
         final latest = c.status.latest;
-        final overwrite = await showDialog<bool>(
+        final overwrite = await showPsDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
             title: DialogTitle(l.syncConflictTitle),
@@ -680,7 +681,7 @@ class BackupSettings extends StatelessWidget {
     final l = context.l10n;
     final remembered = await scope.vault.secret(_syncSecret);
     if (!context.mounted) return;
-    final pair = await showDialog<(String, String)>(
+    final pair = await showPsDialog<(String, String)>(
       context: context,
       builder: (_) => _ChangePassphraseDialog(current: remembered),
     );
@@ -729,7 +730,7 @@ class BackupSettings extends StatelessWidget {
       await _explain(context, l.syncNothingTitle, l.syncNothingBody);
       return;
     }
-    final version = await showDialog<SyncVersion>(
+    final version = await showPsDialog<SyncVersion>(
       context: context,
       builder: (_) => _VersionsDialog(status!.versions),
     );
@@ -748,7 +749,7 @@ class BackupSettings extends StatelessWidget {
     }
     final remembered = await scope.vault.secret(_syncSecret);
     if (!context.mounted) return;
-    final backup = await showDialog<Backup>(
+    final backup = await showPsDialog<Backup>(
       context: context,
       builder: (_) => _PasswordDialog(
         codec: codec,
@@ -758,7 +759,7 @@ class BackupSettings extends StatelessWidget {
       ),
     );
     if (backup == null || !context.mounted) return;
-    final plan = await showDialog<_RestoreChoice>(
+    final plan = await showPsDialog<_RestoreChoice>(
       context: context,
       builder: (_) => _RestoreDialog(backup: backup),
     );
@@ -787,7 +788,7 @@ class BackupSettings extends StatelessWidget {
     final scope = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final l = context.l10n;
-    final sure = await showDialog<bool>(
+    final sure = await showPsDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: DialogTitle(l.syncDelete),
@@ -836,12 +837,12 @@ class BackupSettings extends StatelessWidget {
       await _explain(context, l.backupRestore, l.backupTooNew);
       return;
     }
-    final backup = await showDialog<Backup>(
+    final backup = await showPsDialog<Backup>(
       context: context,
       builder: (_) => _PasswordDialog(codec: codec, data: data),
     );
     if (backup == null || !context.mounted) return;
-    final plan = await showDialog<_RestoreChoice>(
+    final plan = await showPsDialog<_RestoreChoice>(
       context: context,
       builder: (_) => _RestoreDialog(backup: backup),
     );
@@ -863,7 +864,7 @@ class BackupSettings extends StatelessWidget {
   }
 
   Future<void> _explain(BuildContext context, String title, String body) =>
-      showDialog<void>(
+      showPsDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text(title),
@@ -886,7 +887,7 @@ class BackupSettings extends StatelessWidget {
   ) async {
     // The dialog opens on the root navigator, above Settings' own.
     final navigator = Navigator.of(context, rootNavigator: true);
-    showDialog<void>(
+    showPsDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => PopScope(

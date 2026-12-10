@@ -645,6 +645,14 @@
      and the web console's PowerTiles. */
   #powerAsk { position: fixed; inset: 0; display: grid; place-items: center; padding: var(--s4); background: rgb(0 0 0 / 0.7); z-index: 5; }
   #powerAsk[hidden] { display: none; }
+  /* The page's dialogs arrive as the console's and the app's do: up a
+     little and in over --move, their backdrop fading with them; they leave
+     with a quick fade (dialogFades, below). Not with less motion. */
+  :is(#info, #auth, #leaveAsk, #fileAsk, #powerAsk):not([hidden]) { animation: dialog-backdrop-in var(--move) var(--ease); }
+  :is(#info, #auth, #leaveAsk, #fileAsk, #powerAsk):not([hidden]) > .card { animation: dialog-in var(--move) var(--ease); }
+  @keyframes dialog-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
+  @keyframes dialog-backdrop-in { from { background-color: transparent; } }
+  @media (prefers-reduced-motion: reduce) { :is(#info, #auth, #leaveAsk, #fileAsk, #powerAsk) > .card, :is(#info, #auth, #leaveAsk, #fileAsk, #powerAsk) { animation: none !important; } }
   #powerCard { width: min(480px, 100%); }
   #powerCard .via { margin: 0 0 var(--s3); font-size: var(--fs-meta); }
   #powerCard .tiles { display: flex; flex-direction: column; gap: var(--s3); margin-bottom: var(--s3); }
@@ -6055,6 +6063,36 @@ const tabs = (() => {
     },
   };
 })();
+
+// A dialog put away fades out quickly (--quick on --exit), as the app's
+// and the console's, rather than vanishing: a copy of how it looked, over
+// the page as it now is, taken out after. Not with less motion.
+function dialogFades(el) {
+  let shown = !el.hidden;
+  let last = null;
+  new MutationObserver(() => {
+    const now = !el.hidden;
+    if (now === shown) return;
+    shown = now;
+    if (shown) return;
+    const ms = motionMs('quick');
+    if (!ms || !last) return;
+    const ghost = last;
+    ghost.hidden = false;
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.inert = true;
+    ghost.style.pointerEvents = 'none';
+    ghost.style.animation = 'none';
+    ghost.querySelector('.card')?.style.setProperty('animation', 'none');
+    el.after(ghost);
+    ghost.animate({ opacity: [1, 0] }, { duration: ms, easing: motionCurve('exit') }).finished.finally(() => ghost.remove());
+  }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
+  // How it looks while shown, kept up to date for the moment it's hidden
+  // (whatever runs after hiding it may empty it).
+  new MutationObserver(() => { if (!el.hidden) last = el.cloneNode(true); })
+    .observe(el, { attributes: true, childList: true, subtree: true, characterData: true });
+}
+for (const id of ['info', 'auth', 'leaveAsk', 'fileAsk', 'powerAsk']) dialogFades(document.getElementById(id));
 
 // The state page's parts.
 const stateEl = document.getElementById('ended');

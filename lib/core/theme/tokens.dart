@@ -47,6 +47,12 @@ abstract final class Tk {
   static const Curve ease = _Gen.ease;
   static const Curve exit = _Gen.exit;
 
+  /// [exit] for something leaving on an animation run backwards (a route
+  /// closing, an AnimatedSwitcher's outgoing child, a reverseCurve): it
+  /// starts slowly and speeds away, as the web's CSS `var(--exit)` and
+  /// Svelte's out transitions do. Plain [exit] there would play mirrored.
+  static const Curve exitReverse = FlippedCurve(_Gen.exit);
+
   // Typefaces (see theme.dart's uiFont and monoFont).
   static const String uiFont = _Gen.uiFont;
   static const String monoFont = _Gen.monoFont;

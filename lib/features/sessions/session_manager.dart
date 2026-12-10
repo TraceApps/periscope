@@ -5,6 +5,7 @@ import '../../app/app_scope.dart';
 import '../hosts/model/host.dart';
 import '../../l10n/l10n.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// What an open tab is showing.
 enum SessionKind { desktop, terminal, files }
@@ -228,7 +229,7 @@ bool isSessionVisible(BuildContext context) =>
 /// browser viewer ask the same, from the same setting in their Settings).
 Future<bool> confirmDisconnect(BuildContext context, String hostLabel) async {
   if (!AppScope.of(context).settings.confirmDisconnect) return true;
-  final go = await showDialog<bool>(
+  final go = await showPsDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: DialogTitle(context.l10n.sessionsDisconnectTitle(hostLabel)),

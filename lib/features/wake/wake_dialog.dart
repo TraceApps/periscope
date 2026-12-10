@@ -16,6 +16,7 @@ import 'wake_job.dart';
 import '../../l10n/l10n.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// Wakes [host] and waits for it, showing progress, to connect once it's
 /// up.
@@ -23,7 +24,7 @@ import '../../core/widgets/page_parts.dart';
 /// Resolves true when the host came up, or the user chose to connect anyway;
 /// false when they gave up.
 Future<bool> wakeAndWaitFor(BuildContext context, Host host) async {
-  final result = await showDialog<WakeOutcome>(
+  final result = await showPsDialog<WakeOutcome>(
     context: context,
     barrierDismissible: false,
     builder: (ctx) =>
@@ -61,7 +62,7 @@ Future<WakeOutcome> showWake(
   WakeJob Function() job, {
   bool connecting = false,
 }) async {
-  final result = await showDialog<WakeOutcome>(
+  final result = await showPsDialog<WakeOutcome>(
     context: context,
     barrierDismissible: false,
     builder: (_) => WakeDialog(job: job, connecting: connecting),
@@ -79,7 +80,7 @@ Future<bool> confirmWake(
 }) async {
   if (!AppScope.of(context).settings.confirmBeforeWake) return true;
   final l = context.l10n;
-  final go = await showDialog<bool>(
+  final go = await showPsDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: DialogTitle(

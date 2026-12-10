@@ -21,6 +21,7 @@ import '../files/upload_conflicts.dart';
 import '../lock/app_lock.dart';
 import 'transfer_folder.dart';
 import '../../core/file_names.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// Puts [file] in [dir] as [name], copied a piece at a time (a big file
 /// never whole in memory) beside it first, so a copy that fails or is
@@ -348,7 +349,7 @@ class _SharedFilesState extends State<_SharedFiles> {
     final l = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     final name = p.basename(file.path);
-    final go = await showDialog<bool>(
+    final go = await showPsDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l.filesDeleteFileTitle),

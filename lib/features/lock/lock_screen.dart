@@ -11,6 +11,7 @@ import '../../l10n/l10n.dart';
 import 'app_lock.dart';
 import 'pin_pad.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// Covers the whole app, sessions and dialogs included, while [lock] is
 /// locked.
@@ -164,7 +165,7 @@ class _LockScreenState extends State<LockScreen> {
 
   Future<void> _forgot() async {
     final l = context.l10n;
-    final erase = await showDialog<bool>(
+    final erase = await showPsDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(PsIcons.broom),

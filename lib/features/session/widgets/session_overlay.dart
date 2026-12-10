@@ -243,7 +243,7 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
                   child: AnimatedSwitcher(
                     duration: fade,
                     switchInCurve: Tk.ease,
-                    switchOutCurve: Tk.exit,
+                    switchOutCurve: Tk.exitReverse,
                     child: ended
                         ? _ended(context, c, t, l)
                         : _connecting(context, c, t, l),
@@ -997,7 +997,7 @@ class SessionNoticeView extends StatelessWidget {
         return AnimatedSwitcher(
           duration: motion,
           switchInCurve: Tk.ease,
-          switchOutCurve: Tk.exit,
+          switchOutCurve: Tk.exitReverse,
           transitionBuilder: (child, a) => FadeTransition(
             opacity: a,
             child: SlideTransition(

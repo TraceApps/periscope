@@ -331,6 +331,8 @@ ThemeData buildTheme(
       ),
     ),
     dialogTheme: DialogThemeData(
+      // The web console's ::backdrop (rgb(3 5 8 / 0.7)).
+      barrierColor: const Color(0xB3030508),
       backgroundColor: ps.surfaceRaised,
       surfaceTintColor: Colors.transparent,
       elevation: 0,

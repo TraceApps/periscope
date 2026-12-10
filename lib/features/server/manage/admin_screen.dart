@@ -27,6 +27,7 @@ import '../../../core/widgets/choice_cards.dart';
 import '../../../core/widgets/ps_select.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/spinner.dart';
+import '../../../core/widgets/dialog_motion.dart';
 
 /// From this page width on, Server shows its sections as tabs across the
 /// top (as the web console's); narrower, a list of pages.
@@ -124,7 +125,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
   }
 
   Future<void> _editEmail() async {
-    final saved = await showDialog<bool>(
+    final saved = await showPsDialog<bool>(
       context: context,
       builder: (_) => _EmailDialog(_server, data!.email),
     );
@@ -132,7 +133,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
   }
 
   Future<void> _editProvider([Map<String, Object?>? provider]) async {
-    final saved = await showDialog<bool>(
+    final saved = await showPsDialog<bool>(
       context: context,
       builder: (_) => _ProviderDialog(
         _server,

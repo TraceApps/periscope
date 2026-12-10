@@ -5,6 +5,7 @@ import '../core/theme/theme.dart';
 import '../core/theme/tokens.dart';
 import '../l10n/l10n.dart';
 import '../core/widgets/settings_widgets.dart';
+import '../core/widgets/dialog_motion.dart';
 
 /// Every keyboard shortcut, in one place (Ctrl+/).
 Future<void> showKeyboardShortcuts(BuildContext context) {
@@ -39,7 +40,7 @@ Future<void> showKeyboardShortcuts(BuildContext context) {
       ],
     ),
   ];
-  return showDialog<void>(
+  return showPsDialog<void>(
     context: context,
     builder: (context) {
       final c = PsColors.of(context);

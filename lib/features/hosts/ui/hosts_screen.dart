@@ -63,6 +63,7 @@ import '../model/same_machine.dart';
 import '../../../core/widgets/pill_choice.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/spinner.dart';
+import '../../../core/widgets/dialog_motion.dart';
 
 class HostsScreen extends StatefulWidget {
   const HostsScreen({this.onShowDeploy, super.key});
@@ -1049,7 +1050,7 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
     required bool allowNone,
   }) async {
     final l = context.l10n;
-    final choice = await showDialog<(bool, String?)>(
+    final choice = await showPsDialog<(bool, String?)>(
       context: context,
       builder: (ctx) => SimpleDialog(
         title: DialogTitle(title),
@@ -1543,7 +1544,7 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
         scope.settings.syncWeb &&
         (scope.server?.signedIn ?? false) &&
         own.any((h) => scope.shared?.isMirrored(h.id) ?? false);
-    final go = await showDialog<bool>(
+    final go = await showPsDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: DialogTitle(l.bulkDeleteTitle(_what(0, own.length))),
@@ -1766,7 +1767,7 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
         if (local.isEmpty) return;
         final pick = local.length == 1
             ? local.first
-            : await showDialog<Host>(
+            : await showPsDialog<Host>(
                 context: context,
                 builder: (ctx) => SimpleDialog(
                   title: DialogTitle(context.l10n.hostAlsoSaved),
@@ -3620,7 +3621,7 @@ Future<String?> _askGroupName(
   required String action,
   String initial = '',
 }) async {
-  final name = await showDialog<String>(
+  final name = await showPsDialog<String>(
     context: context,
     builder: (_) =>
         _GroupNameDialog(title: title, action: action, initial: initial),

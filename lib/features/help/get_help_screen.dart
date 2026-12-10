@@ -15,6 +15,7 @@ import 'help_session.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/spinner.dart';
 import '../../core/widgets/loading_bar.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// Opens Get Help: this phone shared with someone helping. [link]: from a
 /// server's /help page (periscope://help?link=...), straight to who it's from.
@@ -142,7 +143,7 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
   Future<void> _ask(String by, String code) async {
     final l = context.l10n;
     final c = PsColors.of(context);
-    final choice = await showDialog<String>(
+    final choice = await showPsDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => Builder(

@@ -47,6 +47,7 @@ import '../updates/updates_screen.dart';
 import 'trusted_identities_screen.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/spinner.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// The version shown before the running one has been read.
 const String _fallbackVersion = '1.0.0';
@@ -1938,7 +1939,7 @@ class AccentPicker extends StatelessWidget {
           selected: false,
           tooltip: context.l10n.settingsAccentCustom,
           onTap: () async {
-            final picked = await showDialog<Color>(
+            final picked = await showPsDialog<Color>(
               context: context,
               builder: (_) => CustomColorDialog(initial: current),
             );

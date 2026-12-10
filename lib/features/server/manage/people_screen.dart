@@ -17,6 +17,7 @@ import 'manage_common.dart';
 import 'person_screen.dart';
 import '../../../core/widgets/person_avatar.dart';
 import '../../../core/widgets/choice_cards.dart';
+import '../../../core/widgets/dialog_motion.dart';
 
 class _People {
   const _People(this.people, this.invites);
@@ -49,7 +50,7 @@ class _PeopleScreenState extends State<PeopleScreen>
   }
 
   Future<void> _invite() async {
-    await showDialog<void>(
+    await showPsDialog<void>(
       context: context,
       builder: (_) => _InviteDialog(_server),
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/theme.dart';
 import '../../l10n/l10n.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// What to do with a file sent to a folder that already has one by its
 /// name: the same three answers, in the same order, in the app, the web
@@ -127,7 +128,7 @@ Future<(UploadChoice, bool)?> askUploadConflict(
   required bool more,
 }) {
   var rest = false;
-  return showDialog<(UploadChoice, bool)>(
+  return showPsDialog<(UploadChoice, bool)>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setInner) {

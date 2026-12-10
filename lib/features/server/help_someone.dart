@@ -19,13 +19,14 @@ import 'periscope_server.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/spinner.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// Helping someone who isn't on the server, as the web console does it: a
 /// code to read out (they type it at the server's help page), or a link to
 /// send them; how far they've got, live; then their computer, once they've
 /// run it, to connect to. Their computer asks them first.
 Future<void> showHelpSomeone(BuildContext context, PeriscopeServer server) =>
-    showDialog<void>(context: context, builder: (_) => _HelpSomeone(server));
+    showPsDialog<void>(context: context, builder: (_) => _HelpSomeone(server));
 
 class _HelpSomeone extends StatefulWidget {
   const _HelpSomeone(this.server);

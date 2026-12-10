@@ -27,6 +27,7 @@ import 'sso_flow.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/spinner.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// Account, signed out: signing in to a Periscope Server.
 class ServerSettings extends StatelessWidget {
@@ -71,7 +72,7 @@ Future<void> confirmServerSignOut(
   PeriscopeServer server,
 ) async {
   final l = context.l10n;
-  final go = await showDialog<bool>(
+  final go = await showPsDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: DialogTitle(l.serverSignOutTitle),
@@ -166,7 +167,7 @@ Future<bool> showServerSignIn(
   PeriscopeServer server,
 ) async {
   final signedIn =
-      await showDialog<bool>(
+      await showPsDialog<bool>(
         context: context,
         builder: (_) => _SignInDialog(server),
       ) ??
@@ -315,7 +316,7 @@ class _SignInDialogState extends State<_SignInDialog> {
   String? _serverName;
 
   Future<void> _join({bool setup = false}) async {
-    final signedIn = await showDialog<bool>(
+    final signedIn = await showPsDialog<bool>(
       context: context,
       builder: (_) => _JoinDialog(
         widget.server,
@@ -332,7 +333,7 @@ class _SignInDialogState extends State<_SignInDialog> {
   Future<void> _forgot() async {
     if (!(_options?.canReset ?? false)) {
       final l = context.l10n;
-      await showDialog<void>(
+      await showPsDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: DialogTitle(l.serverForgotTitle),
@@ -360,7 +361,7 @@ class _SignInDialogState extends State<_SignInDialog> {
       );
       return;
     }
-    final sent = await showDialog<String>(
+    final sent = await showPsDialog<String>(
       context: context,
       builder: (_) => _ForgotDialog(
         widget.server,

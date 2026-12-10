@@ -6,6 +6,7 @@ import '../../../l10n/l10n.dart';
 import '../../server/periscope_server.dart';
 import '../model/host.dart';
 import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/dialog_motion.dart';
 
 /// What leans on [host]: the saved hosts that connect through it (their
 /// jump host), and the saved hosts and server computers ([devices]) woken
@@ -47,7 +48,7 @@ Future<bool> deleteHostAsking(BuildContext context, Host host) async {
       scope.settings.syncWeb &&
       (scope.server?.signedIn ?? false) &&
       (scope.shared?.isMirrored(host.id) ?? false);
-  final go = await showDialog<bool>(
+  final go = await showPsDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: DialogTitle(l.hostsDeleteTitle(host.label)),

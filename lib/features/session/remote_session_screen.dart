@@ -96,6 +96,7 @@ import 'widgets/stats_overlay.dart';
 
 import 'package:share_plus/share_plus.dart';
 import '../hosts/model/same_machine.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// A live remote desktop session, VNC or RDP.
 ///
@@ -2054,7 +2055,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     }
 
     unawaited(
-      showDialog<bool>(
+      showPsDialog<bool>(
         context: context,
         barrierDismissible: false,
         builder: (dialog) {
@@ -4900,7 +4901,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                   : l.sessionInfoVncPlain),
       ),
     ];
-    await showDialog<void>(
+    await showPsDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l.sessionInfoTitle),
@@ -5595,7 +5596,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                     child: AnimatedSwitcher(
                       duration: motion,
                       switchInCurve: Tk.ease,
-                      switchOutCurve: Tk.exit,
+                      switchOutCurve: Tk.exitReverse,
                       child: stage == SessionStage.live
                           ? const SizedBox.shrink()
                           : SessionStateOverlay(

@@ -12,6 +12,7 @@ import '../hosts/model/host.dart';
 import 'importers.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// [hosts] as a Periscope host list, the file the web console's Export Hosts
 /// writes (see host-import.js there): each host with the app's field names
@@ -83,7 +84,7 @@ Future<void> exportHostsToFile(BuildContext context) async {
     messenger.toast(l.exportHostsNone);
     return;
   }
-  final go = await showDialog<bool>(
+  final go = await showPsDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       icon: const Icon(PsIcons.trayArrowUp),

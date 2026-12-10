@@ -20,6 +20,7 @@ import 'removal.dart';
 import '../../../core/widgets/person_avatar.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/dialog_motion.dart';
 
 class _Person {
   const _Person(
@@ -176,7 +177,7 @@ class _PersonScreenState extends State<PersonScreen>
         !mounted) {
       return;
     }
-    await showDialog<void>(
+    await showPsDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: DialogTitle(l.peopleResetTitle),

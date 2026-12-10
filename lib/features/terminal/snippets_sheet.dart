@@ -10,6 +10,7 @@ import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
 import 'snippets.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/dialog_motion.dart';
 
 /// The snippets: tap one to send it to [onSend]'s terminal, or manage them
 /// when opened from Settings (no [onSend]).
@@ -217,7 +218,7 @@ class _SnippetsState extends State<_Snippets> {
     SnippetStore store,
     Snippet? existing,
   ) async {
-    final result = await showDialog<(String, String, bool)>(
+    final result = await showPsDialog<(String, String, bool)>(
       context: context,
       builder: (_) => _SnippetEditor(existing: existing),
     );
