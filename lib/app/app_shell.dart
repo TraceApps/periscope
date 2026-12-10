@@ -738,10 +738,10 @@ class _You extends StatelessWidget {
             name: name,
             id: server!.accountId,
             picture: server.accountPicture,
-            radius: 16,
+            radius: 18,
           )
         : CircleAvatar(
-            radius: 16,
+            radius: 18,
             backgroundColor: c.surfaceHigh,
             child: Icon(PsIcons.userCircle, size: 18, color: c.textSecondary),
           );
@@ -778,13 +778,17 @@ class _You extends StatelessWidget {
           borderRadius: BorderRadius.circular(Tk.radius),
           onTap: () => menu.isOpen ? menu.close() : menu.open(),
           child: Container(
-            height: 56,
-            padding: EdgeInsets.symmetric(horizontal: expanded ? Tk.s3 : 0),
-            decoration: BoxDecoration(
-              color: selected ? c.accentMuted : c.surfaceRaised,
-              borderRadius: BorderRadius.circular(Tk.radius),
-              border: Border.all(color: selected ? c.accent : c.border),
-            ),
+            height: expanded ? 48 : 56,
+            padding: EdgeInsets.symmetric(horizontal: expanded ? Tk.s1 : 0),
+            // Open, the card is around you and the gear together (below);
+            // slim, you are the card.
+            decoration: expanded
+                ? null
+                : BoxDecoration(
+                    color: selected ? c.accentMuted : c.surfaceRaised,
+                    borderRadius: BorderRadius.circular(Tk.radius),
+                    border: Border.all(color: selected ? c.accent : c.border),
+                  ),
             child: expanded
                 ? Row(
                     children: <Widget>[
@@ -814,7 +818,6 @@ class _You extends StatelessWidget {
                           ],
                         ),
                       ),
-                      Icon(PsIcons.caretUpDown, size: 16, color: c.textFaint),
                     ],
                   )
                 : Center(child: avatar),
@@ -845,12 +848,24 @@ class _You extends StatelessWidget {
       onPressed: onSettings,
     );
     return expanded
-        ? Row(
-            children: <Widget>[
-              Expanded(child: chip),
-              const SizedBox(width: Tk.s1),
-              gear,
-            ],
+        // One card around you and the gear, as the web console's.
+        ? Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Tk.s2,
+              vertical: Tk.s1,
+            ),
+            decoration: BoxDecoration(
+              color: c.surfaceRaised,
+              borderRadius: BorderRadius.circular(Tk.radius),
+              border: Border.all(color: selected ? c.accent : c.border),
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(child: chip),
+                const SizedBox(width: Tk.s1),
+                gear,
+              ],
+            ),
           )
         : Column(
             mainAxisSize: MainAxisSize.min,
