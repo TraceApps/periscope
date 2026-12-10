@@ -37,10 +37,11 @@ test("a computer's select box has a label to tap round it", () => {
 });
 
 test('the ways back are tall enough to tap', () => {
-  for (const f of ['pages/HostFiles.svelte', 'pages/ComputerFiles.svelte', 'pages/Screen.svelte', 'pages/DeviceDetail.svelte', 'pages/Person.svelte', 'lib/PageHead.svelte']) {
+  for (const f of ['pages/HostFiles.svelte', 'pages/ComputerFiles.svelte', 'pages/Screen.svelte', 'pages/DeviceDetail.svelte', 'lib/PageHead.svelte']) {
     assert.match(src(f), /class="(link|back) tall-hit"/, f);
   }
-  // Terminal's way back is the page header's, above its title.
+  // Terminal's and a person's way back is the page header's, above its title.
   assert.match(src('pages/Terminal.svelte'), /<PageHead [^>]*back=/);
+  assert.match(src('pages/Person.svelte'), /<PageHead [^>]*back=/);
   assert.match(src('app.css'), /\.tall-hit::after \{ content: ''; position: absolute; inset: -11px -4px; \}/);
 });
