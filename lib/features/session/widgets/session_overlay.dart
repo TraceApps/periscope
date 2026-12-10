@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/widgets/adaptive.dart';
+import '../../../core/widgets/toast.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/periscope_mark.dart';
@@ -953,7 +954,7 @@ class SessionNotices {
     if (_gone) {
       fallback
         ?..hideCurrentSnackBar()
-        ..showSnackBar(bar);
+        ..showPsSnackBar(bar);
       return;
     }
     _timer?.cancel();

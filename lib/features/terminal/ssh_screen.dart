@@ -9,6 +9,7 @@ import 'package:xterm/xterm.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/widgets/sign_in_prompt.dart';
+import '../../core/widgets/toast.dart';
 import '../../core/platform/full_screen_button.dart';
 import '../../core/settings/settings_store.dart' show SettingsStore;
 import '../../core/theme/theme.dart';
@@ -260,7 +261,7 @@ class _SshScreenState extends State<SshScreen> {
     final updated = host.copyWith(macAddress: mac);
     await scope.hosts.update(updated);
     await shareMacWithSameMachine(scope, updated);
-    messenger.showSnackBar(
+    messenger.showPsSnackBar(
       SnackBar(content: Text(l.wakeLearnedMac(host.label))),
     );
   }
@@ -358,7 +359,7 @@ class _SshScreenState extends State<SshScreen> {
       // Deleted, or the keychain would not give it up. Say so rather than
       // failing over to a password prompt that looks unexplained.
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(tr.sshKeyUnloadable)));
+          .showPsSnackBar(SnackBar(content: Text(tr.sshKeyUnloadable)));
     }
 
     // Through the host's Connect Through, when it has one.
@@ -472,7 +473,7 @@ class _SshScreenState extends State<SshScreen> {
       case SshNeedsPassword(:final keyRejected):
         if (keyRejected) {
           ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(tr.sshKeyNotAccepted)));
+              .showPsSnackBar(SnackBar(content: Text(tr.sshKeyNotAccepted)));
         }
         // The one kept didn't work (changed on the host since): asked again.
         _typedPassword = null;
@@ -509,7 +510,7 @@ class _SshScreenState extends State<SshScreen> {
       return;
     }
     _agentNoted[keyName] = now;
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).showPsSnackBar(
       SnackBar(content: Text(context.l10n.sshAgentUsed(_host.label, keyName))),
     );
   }
@@ -738,13 +739,13 @@ class _SshScreenState extends State<SshScreen> {
     if (text.isEmpty) {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(l.terminalSelectFirst)));
+        ..showPsSnackBar(SnackBar(content: Text(l.terminalSelectFirst)));
       return;
     }
     await Clipboard.setData(ClipboardData(text: text));
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l.terminalCopied)));
+      ..showPsSnackBar(SnackBar(content: Text(l.terminalCopied)));
   }
 
   /// Paste: the clipboard's text, typed into the shell as a paste.

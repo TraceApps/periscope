@@ -263,18 +263,23 @@ class PeriscopeApp extends StatelessWidget {
               ),
               disableAnimations: mq.disableAnimations || settings.reduceMotion,
             ),
-            // Periscope's own title bar on computers, over everything,
-            // the lock screen included.
-            child: MouseCaptureShield(
-              child: WindowFrame(
-                child: HingeAwareDialogs(
-                  child: lock == null
-                      ? child!
-                      : LockGate(
-                          lock: lock,
-                          onErase: onErase ?? () async {},
-                          child: child!,
-                        ),
+            // Toasts are said under these choices, so a snackbar keeps
+            // still with Reduce Motion (MaterialApp's own messenger sits
+            // above this builder and never sees it).
+            child: ScaffoldMessenger(
+              // Periscope's own title bar on computers, over everything,
+              // the lock screen included.
+              child: MouseCaptureShield(
+                child: WindowFrame(
+                  child: HingeAwareDialogs(
+                    child: lock == null
+                        ? child!
+                        : LockGate(
+                            lock: lock,
+                            onErase: onErase ?? () async {},
+                            child: child!,
+                          ),
+                  ),
                 ),
               ),
             ),

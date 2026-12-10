@@ -22,6 +22,7 @@ import '../lock/app_lock.dart';
 import 'transfer_folder.dart';
 import '../../core/file_names.dart';
 import '../../core/widgets/dialog_motion.dart';
+import '../../core/widgets/toast.dart';
 
 /// Puts [file] in [dir] as [name], copied a piece at a time (a big file
 /// never whole in memory) beside it first, so a copy that fails or is
@@ -272,7 +273,7 @@ class _SharedFilesState extends State<_SharedFiles> {
         going.add(_Sending(f, name, await f.length()));
       }
       if (conflicts.skipped > 0) {
-        messenger.showSnackBar(
+        messenger.showPsSnackBar(
           SnackBar(content: Text(l.filesSkipped(conflicts.skipped))),
         );
       }
@@ -310,11 +311,11 @@ class _SharedFilesState extends State<_SharedFiles> {
         sent++;
       } on TransferCancelled {
         if (mounted) {
-          messenger.showSnackBar(SnackBar(content: Text(l.filesCanceled)));
+          messenger.showPsSnackBar(SnackBar(content: Text(l.filesCanceled)));
         }
       } catch (e) {
         if (mounted) {
-          messenger.showSnackBar(
+          messenger.showPsSnackBar(
             SnackBar(content: Text(l.sharedAddFailed(s.name, '$e'))),
           );
         }
@@ -324,7 +325,7 @@ class _SharedFilesState extends State<_SharedFiles> {
       await _load();
     });
     if (ran && sent > 0 && mounted) {
-      messenger.showSnackBar(
+      messenger.showPsSnackBar(
         SnackBar(content: Text(l.sessionFilesSentToDrive(sent))),
       );
     }
@@ -340,7 +341,7 @@ class _SharedFilesState extends State<_SharedFiles> {
     );
     final saved = await saveDownload(temp, name);
     if (saved != null) {
-      messenger.showSnackBar(SnackBar(content: Text(l.filesSaved(saved))));
+      messenger.showPsSnackBar(SnackBar(content: Text(l.filesSaved(saved))));
     }
   }
 
@@ -371,7 +372,7 @@ class _SharedFilesState extends State<_SharedFiles> {
     try {
       await file.delete();
     } catch (e) {
-      messenger.showSnackBar(
+      messenger.showPsSnackBar(
         SnackBar(content: Text(l.filesDeleteFailed(_why(e)))),
       );
     }

@@ -271,7 +271,7 @@ class _ComputerScreenState extends State<ComputerScreen>
     await reload();
     if (!mounted) return;
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
+    messenger.showPsSnackBar(
       up
           ? toastBar(
               context,

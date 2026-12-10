@@ -152,7 +152,7 @@ class _PersonScreenState extends State<PersonScreen>
                       if (mounted) unawaited(reload());
                     })
                     .catchError((Object e) {
-                      messenger.showSnackBar(
+                      messenger.showPsSnackBar(
                         SnackBar(
                           content: Text(
                             e is ServerException ? e.message : '$e',

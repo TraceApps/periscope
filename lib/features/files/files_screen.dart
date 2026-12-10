@@ -15,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app/app_scope.dart';
 import '../../l10n/l10n.dart';
 import '../../core/widgets/adaptive.dart';
+import '../../core/widgets/toast.dart';
 import '../../core/widgets/dashed_border.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
@@ -486,7 +487,7 @@ class _FilesScreenState extends State<FilesScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showPsSnackBar(SnackBar(content: Text(message)));
   }
 
   // Transfers ------------------------------------------------------------------

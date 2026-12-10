@@ -518,7 +518,7 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() => _waking.remove(host.id));
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
+    messenger.showPsSnackBar(
       state == Reachability.reachable
           ? toastBar(
               messenger.context,
@@ -577,7 +577,7 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
     setState(() => _waking.removeAll(mine.map((h) => h.id)));
     final late = mine.where((h) => !up.contains(h.id)).toList();
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
+    messenger.showPsSnackBar(
       late.isEmpty
           ? toastBar(messenger.context, l.bulkWakeAwake(mine.length))
           : toastBar(

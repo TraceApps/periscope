@@ -36,7 +36,7 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showToast(
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return null;
   messenger.hideCurrentSnackBar();
-  return messenger.showSnackBar(
+  return messenger.showPsSnackBar(
     toastBar(
       context,
       message,
@@ -106,7 +106,7 @@ extension Toasts on ScaffoldMessengerState {
     Widget? leading,
   }) {
     hideCurrentSnackBar();
-    return showSnackBar(
+    return showPsSnackBar(
       toastBar(
         context,
         message,
@@ -117,4 +117,16 @@ extension Toasts on ScaffoldMessengerState {
       ),
     );
   }
+
+  /// [showSnackBar] that keeps still with motion turned down (Reduce
+  /// Motion, or the system's), as the web console's toast: a snackbar
+  /// otherwise plays its rise and fade regardless.
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showPsSnackBar(
+    SnackBar bar,
+  ) => showSnackBar(
+    bar,
+    snackBarAnimationStyle: MediaQuery.maybeDisableAnimationsOf(context) == true
+        ? AnimationStyle.noAnimation
+        : null,
+  );
 }
