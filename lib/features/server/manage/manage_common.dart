@@ -53,6 +53,7 @@ Future<String?> askText(
   int maxLines = 1,
   bool allowEmpty = false,
   TextInputType? keyboard,
+  Future<String?> Function(String value)? save,
 }) => showDialog<String>(
   context: context,
   builder: (_) => _AskText(
@@ -65,6 +66,7 @@ Future<String?> askText(
     maxLines: maxLines,
     allowEmpty: allowEmpty,
     keyboard: keyboard,
+    save: save,
   ),
 );
 
@@ -79,7 +81,13 @@ class _AskText extends StatefulWidget {
     required this.maxLines,
     required this.allowEmpty,
     required this.keyboard,
+    this.save,
   });
+
+  /// Saves the answer before the dialog closes: why it couldn't, or null
+  /// once saved. What was typed stays, with why, until it's saved or
+  /// canceled.
+  final Future<String?> Function(String value)? save;
   final String title;
   final String label;
   final String initial;
@@ -105,10 +113,29 @@ class _AskTextState extends State<_AskText> {
     super.dispose();
   }
 
-  bool get _ok => widget.allowEmpty || _text.text.trim().isNotEmpty;
+  bool get _ok =>
+      !_saving && (widget.allowEmpty || _text.text.trim().isNotEmpty);
+  bool _saving = false;
+  String? _error;
 
-  void _submit() {
-    if (_ok) Navigator.of(context).pop(_text.text.trim());
+  Future<void> _submit() async {
+    if (!_ok) return;
+    final value = _text.text.trim();
+    final save = widget.save;
+    if (save != null) {
+      setState(() {
+        _saving = true;
+        _error = null;
+      });
+      final why = await save(value);
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = why;
+      });
+      if (why != null) return;
+    }
+    Navigator.of(context).pop(value);
   }
 
   @override
@@ -134,8 +161,20 @@ class _AskTextState extends State<_AskText> {
               keyboardType: widget.keyboard,
               decoration: InputDecoration(),
               onChanged: (_) => setState(() {}),
-              onSubmitted: widget.maxLines == 1 ? (_) => _submit() : null,
+              onSubmitted: widget.maxLines == 1
+                  ? (_) => unawaited(_submit())
+                  : null,
             )),
+            if (_error case final why?) ...<Widget>[
+              const SizedBox(height: Tk.s2),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  why,
+                  style: TextStyle(color: PsColors.of(context).danger),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -145,7 +184,7 @@ class _AskTextState extends State<_AskText> {
           child: Text(l.commonCancel),
         ),
         FilledButton(
-          onPressed: _ok ? _submit : null,
+          onPressed: _ok ? () => unawaited(_submit()) : null,
           child: Text(widget.confirm ?? l.manageSave),
         ),
       ],

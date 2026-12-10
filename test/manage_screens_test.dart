@@ -89,6 +89,9 @@ class _Fake {
   /// Paths the server refuses this time, each with its sentence (409).
   final Map<String, String> refusing = <String, String>{};
 
+  /// Paths whose changes the server refuses (reading them still works).
+  final Map<String, String> refusingWrites = <String, String>{};
+
   /// The computers the server lists, when not Desk and Laptop.
   List<Map<String, Object?>>? devices;
 
@@ -183,6 +186,13 @@ class _Fake {
         http.Response(jsonEncode(body), 200, headers: json);
     if (r.url.path.endsWith('/power')) {
       if (holdPower case final hold?) await hold.future;
+    }
+    if (r.method != 'GET' && refusingWrites[r.url.path] != null) {
+      return http.Response(
+        jsonEncode({'error': refusingWrites[r.url.path]}),
+        409,
+        headers: json,
+      );
     }
     if (refusing[r.url.path] case final why?) {
       return http.Response(jsonEncode({'error': why}), 409, headers: json);
@@ -1774,6 +1784,49 @@ void main() {
     expect(
       fake.changes,
       contains(('POST', '/api/devices/1/lock-on-disconnect', '{"on":true}')),
+    );
+  });
+
+  testWidgets("a computer's notes that didn't save stay in their dialog, "
+      'with why', (tester) async {
+    final fake = await open(tester, const _Launcher(), phone: true);
+    await tester.tap(find.text('Desk Page'));
+    await settle(tester);
+    await tester.scrollUntilVisible(
+      find.text('Under the desk'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Under the desk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Notes'), findsOneWidget);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'Under the desk, left side',
+    );
+    fake.refusingWrites['/api/devices/1'] = 'database is locked';
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await settle(tester);
+    expect(find.text('Edit Notes'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('database is locked'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Under the desk, left side'), findsOneWidget);
+    // Saved the second time: closed, and said.
+    fake.refusingWrites.clear();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await settle(tester);
+    expect(find.text('Edit Notes'), findsNothing);
+    expect(
+      fake.changes.last,
+      ('PATCH', '/api/devices/1', '{"notes":"Under the desk, left side"}'),
     );
   });
 

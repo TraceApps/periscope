@@ -107,9 +107,11 @@
     else el.value = value ?? '';
   }
 
-  // [el]: the control it came from, put back if the save fails.
-  async function save(field, value, el = null) {
+  // [el]: the control it came from, put back if the save fails. Whether it
+  // saved; [here]: why not is said by the caller (a dialog, in itself).
+  async function save(field, value, el = null, here = false) {
     saving = true;
+    let ok = false;
     try {
       await api('PATCH', `/devices/${id}`, { [field]: value });
       d[field] = value;
@@ -120,11 +122,21 @@
         toast(t('manageSaved'));
       }
       load();
+      ok = true;
     } catch (e) {
-      error = e.message;
+      if (here) notesError = e.message;
+      else error = e.message;
       undo(el, d[field]);
     }
     saving = false;
+    return ok;
+  }
+  // The phone's Notes dialog: closed once saved; one that didn't save stays
+  // open with why, the notes as typed.
+  let notesError = $state('');
+  async function saveNotes(close) {
+    notesError = '';
+    if (await save('notes', notesDraft, null, true)) close(true);
   }
 
   // Tags: chips to take off, and a box to put one on.
@@ -650,7 +662,7 @@
         {/if}
         {#if d.manage && narrow}
           <!-- A phone: a row that opens them, as the app's. -->
-          <button class="row link-row" type="button" onclick={() => (notesDraft = d.notes ?? '')}>
+          <button class="row link-row" type="button" onclick={() => { notesError = ''; notesDraft = d.notes ?? ''; }}>
             <span class="label">{t('deviceNotes')}</span>
             <span class="value"><Icon name="caret-right" size={16} /></span>
             <span class="hint notes-line">{d.notes || t('deviceNotesNone')}</span>
@@ -731,13 +743,14 @@
   <Modal title={t('deviceNotesEdit')} onClose={() => (notesDraft = null)} phoneFull>
     {#snippet children()}
       <textarea aria-label={t('deviceNotes')} rows="6" maxlength="4000" placeholder={t('deviceNotesNone')} bind:value={notesDraft}></textarea>
+      {#if notesError}<p class="error" role="alert">{notesError}</p>{/if}
     {/snippet}
     {#snippet headAction(close)}
-      <button class="button primary small" type="button" disabled={saving} onclick={async () => { await save('notes', notesDraft); close(true); }}>{t('manageSave')}</button>
+      <button class="button primary small" type="button" disabled={saving} onclick={() => saveNotes(close)}>{t('manageSave')}</button>
     {/snippet}
     {#snippet footer(close)}
       <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
-      <button class="button primary" type="button" disabled={saving} onclick={async () => { await save('notes', notesDraft); close(true); }}>{t('manageSave')}</button>
+      <button class="button primary" type="button" disabled={saving} onclick={() => saveNotes(close)}>{t('manageSave')}</button>
     {/snippet}
   </Modal>
 {/if}

@@ -188,8 +188,24 @@ class _ComputerScreenState extends State<ComputerScreen>
       maxLength: 4000,
       maxLines: 6,
       allowEmpty: true,
+      // Saved from the dialog: one that didn't save stays open with why,
+      // the notes as typed, as the web console's.
+      save: (v) async {
+        try {
+          await _server.api(
+            'PATCH',
+            '/devices/${widget.id}',
+            body: <String, Object>{'notes': v},
+          );
+          return null;
+        } on ServerException catch (e) {
+          return e.message;
+        }
+      },
     );
-    if (notes != null) await _patch({'notes': notes});
+    if (notes == null || !mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.toast(l.manageSaved);
+    await reload();
   }
 
   /// Wakes it as a saved host is woken: asked first if that's on, then the
